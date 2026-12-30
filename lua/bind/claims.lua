@@ -34,6 +34,7 @@ local EVIDENCE = { from = true, documented = true, seen_in_code = true, conclude
 
 local function fail(reading, message)
 	--: is(reading, Reading); is(message, String)
+	--: returns()
 	if not reading.trouble then
 		local token = reading.items[reading.at] ?? reading.items[#reading.items]
 		reading.trouble = { file = reading.path, at = token and token.at or 1, message = message }
@@ -42,12 +43,14 @@ end
 
 local function text_of(reading)
 	--: is(reading, Reading)
+	--: returns(String)
 	local token = reading.items[reading.at]
 	return token and token.text or ""
 end
 
 local function accept(reading, text)
 	--: is(reading, Reading); is(text, String)
+	--: returns(Boolean)
 	if text_of(reading) == text then
 		reading.at = reading.at + 1
 		return true
@@ -57,6 +60,7 @@ end
 
 local function expect(reading, text)
 	--: is(reading, Reading); is(text, String)
+	--: returns()
 	if not accept(reading, text) then
 		fail(reading, "'" .. text .. "' expected near '" .. text_of(reading) .. "'")
 	end
@@ -65,6 +69,7 @@ end
 -- A name, including parts after dots.
 local function read_path(reading)
 	--: is(reading, Reading)
+	--: returns(String)
 	local token = reading.items[reading.at]
 	if not token or token.kind ~= "name" then
 		fail(reading, "a name expected near '" .. text_of(reading) .. "'")
@@ -122,6 +127,7 @@ end
 -- The arguments in parentheses after a name.
 local function read_arguments(reading)
 	--: is(reading, Reading)
+	--: returns(List(Argument))
 	local list = {}
 	--: is(list, List(Argument))
 	expect(reading, "(")
@@ -138,6 +144,7 @@ end
 -- Only the annotation lines. All others become blank, so that positions stay the same.
 local function only_annotations(text)
 	--: is(text, String)
+	--: returns(String)
 	local lines = {}
 	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 		local prefix, rest = line:match("^(%s*%-%-:)(.*)$")
@@ -245,6 +252,7 @@ end
 -- Formats a claim as it's written.
 function claims.show(claim)
 	--: is(claim, Claim)
+	--: returns(String)
 	local texts = {}
 	for index, argument in ipairs(claim.arguments) do
 		texts[index] = argument.kind == "string" and '"' .. argument.text .. '"'

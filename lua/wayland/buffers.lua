@@ -56,6 +56,7 @@ end
 -- unless its memory is written again.
 function Pool:drop(b)
 	--: is(b, Buffer)
+	--: returns()
 	local id, own, place = b.id, b.memory, b.place
 	if id then self.conn:destroy(id, 0) end
 	if own then own:free() end
@@ -69,6 +70,7 @@ end
 function Pool:add_on_card(dmabuf, card, writer, w, h)
 	--: is(dmabuf, dmabufs.Dmabuf); is(card, cards.Card); is(writer, on_card.Cards)
 	--: is(w, Number); is(h, Number)
+	--: returns(Buffer)
 	local id = card:new_id()
 	local b = { id = nil, w = w, h = h, memory = nil, px = nil, place = { card = card, writer = writer, id = id }, busy = false, stale = { { 0, 0, w, h } } }
 	--: is(b, Buffer)
@@ -112,6 +114,7 @@ end
 -- A buffer of w x h pixels for the next frame, or nil while the compositor uses all of them. writer: of the card that it stays on, or nil
 function Pool:take(w, h, writer)
 	--: is(writer, Optional(on_card.Cards))
+	--: returns(Optional(Buffer))
 	local fitting = {}
 	for _, b in ipairs(self.list) do
 		local place = b.place
@@ -137,6 +140,7 @@ function Pool:draw_here(b, list, changed, scale)
 	--: is(b, Buffer)
 	--: is(list, lists.DisplayList)
 	--: is(changed, List(region.Rect))
+	--: returns()
 	local surface, w, h, px = self.surface, b.w, b.h, b.px
 	if not px then error("the processor can't draw into this buffer", 0) end
 	if not surface or surface.w ~= w or surface.h ~= h then
@@ -158,6 +162,7 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 	--: is(list, lists.DisplayList)
 	--: is(changed, List(region.Rect))
 	--: is(done, pictures.Done)
+	--: returns()
 	local w, h, rects, on = b.w, b.h, changed, self.on
 	if not on or on.writer ~= writer or on.w ~= w or on.h ~= h then
 		self:leave_card()
@@ -208,6 +213,7 @@ end
 function Pool:forget_later(rects, w, h)
 	--: is(rects, List(region.Rect))
 	--: is(w, Number); is(h, Number)
+	--: returns()
 	local left = {}
 	--: is(left, List(scaled.Later))
 	for _, one in ipairs(self.later) do
@@ -225,6 +231,7 @@ function Pool:has_later() return #self.later > 0 end
 
 function Pool:go_on(now_ms)
 	--: is(now_ms, Function({}, { Number }))
+	--: returns()
 	local stop = now_ms() + SLICE
 	while now_ms() < stop do
 		local one = table.remove(self.later, 1)
@@ -248,6 +255,7 @@ function Pool:draw(list, changed, w, h, scale, done)
 	--: is(list, lists.DisplayList)
 	--: is(changed, List(region.Rect))
 	--: is(done, pictures.Done)
+	--: returns()
 	local card, dmabuf = self.card, self.dmabuf
 	if card and dmabuf then dmabuf:prepare(card) elseif card then card:prefer(nil, nil) end
 	local writer = card and card:writer()

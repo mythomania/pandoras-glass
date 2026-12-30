@@ -30,6 +30,7 @@ end
 function Movable:put(map, is_going_on)
 	--: is(map, List(Number))
 	--: is(is_going_on, Boolean)
+	--: returns()
 	local a, b, c, d, e, f = map[1], map[2], map[3], map[4], map[5], map[6]
 	if not (a and b and c and d and e and f) then error("a map has six numbers", 0) end
 	local own = { a = a, b = b, c = c, d = d, e = e, f = f }

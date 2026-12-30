@@ -8,6 +8,7 @@ local path = require("path")
 
 local function trim(s)
 	--: is(s, String)
+	--: returns(String)
 	return (s:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 

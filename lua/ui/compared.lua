@@ -18,6 +18,7 @@ Compared.__index = Compared
 -- Compares self.field with self.base, in their current roles.
 local function begin(self)
 	--: is(self, Compared)
+	--: returns()
 	local field, base = self.field, self.base
 	field:compare(base.on.content, self.how, self.colors(base))
 	local comparison = field.comparison
@@ -29,6 +30,7 @@ end
 
 function M.new(one, other, how, colors, told)
 	--: is(one, fields.Field); is(other, fields.Field); is(how, difference.How); is(colors, Colors); is(told, Function({}, {}))
+	--: returns(Compared)
 	local self = setmetatable({ field = one, base = other, how = how, colors = colors, told = told, unfollow = function() end }, Compared)
 	begin(self)
 	return self

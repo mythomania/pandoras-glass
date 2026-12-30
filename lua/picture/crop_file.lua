@@ -130,6 +130,7 @@ function M.new(o)
 		local rows = max(1, floor(BAND / part.width))
 		local function band(y)
 			--: is(y, Number)
+			--: returns()
 			if y >= part.height then return told(nil) end
 			local high = min(rows, part.height - y)
 			local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.Part)
@@ -212,6 +213,7 @@ function M.new(o)
 		end
 		local function write(has_alpha)
 			--: is(has_alpha, Boolean)
+			--: returns()
 			local rows = new_rows({ w = part.width, h = part.height, bits = is_deep and 16 or 8, is_gray = is_gray, has_alpha = has_alpha, chunks = chunks, has_color = has_color })
 			local top, paint = 0, painter(map)
 			bands(picture, part, is_deep, function(image, pause)
@@ -309,6 +311,7 @@ function M.new(o)
 			local across, rows = ceil(area.width / step_x), max(1, floor(BAND / area.width / step_y)) * step_y
 			local function band(top)
 				--: is(top, Number)
+				--: returns()
 				if top >= area.height then return done(nil) end
 				local high = min(rows, area.height - top)
 				local seen = turned.as_seen(way, w, h, { x = area.x, y = area.y + top, width = area.width, height = high })
@@ -581,8 +584,10 @@ function M.new(o)
 
 	local function crop(wanted, told)
 		--: is(wanted, Wanted); is(told, Told)
+		--: returns()
 		local function go(read)
 			--: is(read, Optional(readings.Read))
+			--: returns()
 			local quality, other = wanted.quality, OTHERS[wanted.format or ""]
 			local most, step = quality and quality.most_bytes, quality and quality.step or ""
 			local number = quality and quality.number

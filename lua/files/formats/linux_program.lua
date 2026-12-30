@@ -27,6 +27,7 @@ return function(tools)
 			if head:sub(1, 4) ~= MAGIC or #head < 52 then return fail(results.failed("it isn't a Linux program")) end
 			local function number(text, at, count)
 				--: is(text, String); is(at, Number); is(count, Number)
+				--: returns(Number)
 				local value = 0
 				for i = 1, count do value = value * 256 + (text:byte(at + (is_big_endian and i or count + 1 - i)) or 0) end
 				return value
@@ -39,6 +40,7 @@ return function(tools)
 			local function take(from_byte, count_bytes, properties)
 				--: is(from_byte, Number); is(count_bytes, Number)
 				--: is(properties, List(property.Property))
+				--: returns()
 				if from_byte + count_bytes <= size then listing.parts[#listing.parts + 1] = { from_byte = from_byte, count_bytes = count_bytes, properties = properties }
 				else listing.problems[#listing.problems + 1] = "it's truncated" end
 			end
@@ -55,6 +57,7 @@ return function(tools)
 					-- sh_offset and sh_size follow sh_name, sh_type, sh_flags and sh_addr
 					local function place(index)
 						--: is(index, Number)
+						--: returns(Number, Number, Number, Number)
 						local at = section_bytes * index
 						return number(text, at + 8 + 2 * width, width), number(text, at + 8 + 3 * width, width), number(text, at + 4, 4), number(text, at, 4)
 					end

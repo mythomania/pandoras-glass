@@ -49,14 +49,17 @@ local word, sorted = xml_values.word, schema.sorted
 
 local function is_json(media)
 	--: is(media, String)
+	--: returns(Boolean)
 	return media:find("^application/json") ~= nil or media:find("[+/]json$") ~= nil or media:find("[+/]json;") ~= nil
 end
 local function is_xml(media)
 	--: is(media, String)
+	--: returns(Boolean)
 	return media:find("[+/]xml$") ~= nil or media:find("[+/]xml;") ~= nil
 end
 local function is_stream(media)
 	--: is(media, String)
+	--: returns(Boolean)
 	return media:find("^text/event%-stream") ~= nil or media:find("ndjson") ~= nil or media:find("jsonl") ~= nil or media:find("json%-seq") ~= nil or media:find("stream%+json") ~= nil
 end
 M.is_stream = is_stream
@@ -68,6 +71,7 @@ local function styled(place, value)
 	--: returns(List(http.Header))
 	local function escape(text)
 		--: is(text, String)
+		--: returns(String)
 		return place.is == "header" and text or http.escape(text)
 	end
 	local style, name = place.style, http.escape(place.name, "[]$")
@@ -405,6 +409,7 @@ function M.connect(tools, reach, about, list, options)
 		--: is(stop_request, Optional(Function({}, { Boolean })))
 		local function finish(outcome)
 			--: is(outcome, services.Outcome)
+			--: returns()
 			if is_over then return end
 			is_over = true
 			hearing.ended(outcome)
@@ -418,6 +423,7 @@ function M.connect(tools, reach, about, list, options)
 		-- Told of only once the caller has the Call.
 		local function later(outcome)
 			--: is(outcome, services.Outcome)
+			--: returns(services.Call)
 			tools.wake(function() finish(outcome) end, tools.now_ms())
 			return handle
 		end

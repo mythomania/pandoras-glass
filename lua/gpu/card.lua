@@ -145,6 +145,7 @@ return function(vk, memory, shaders)
 	--: is(PIXEL, Map(String, Number))
 	local function use(layout, stage, access, writes)
 		--: is(layout, Number); is(stage, Number); is(access, Number); is(writes, Boolean)
+		--: returns(Use)
 		local one = { layout = layout, stage = stage, access = access, writes = writes }
 		--: is(one, Use)
 		return one
@@ -170,6 +171,7 @@ return function(vk, memory, shaders)
 
 	local function extensions_of(physical)
 		--: is(physical, vulkan.VkPhysicalDevice)
+		--: returns(Set(String))
 		local has = {}
 		--: is(has, Set(String))
 		for _, one in ipairs(vk.vkEnumerateDeviceExtensionProperties(physical) or {}) do has[one.extensionName] = true end
@@ -212,6 +214,7 @@ return function(vk, memory, shaders)
 	Ticket_.__index = Ticket_
 	function Ticket_:wait(ms)
 		--: is(ms, Number)
+		--: returns(String)
 		if self.state == "waiting" then
 			local code = vk.vkWaitForFences(self.device, { self.fence }, max(0, floor(ms * 1e6)))
 			if code == 0 then
@@ -336,6 +339,7 @@ return function(vk, memory, shaders)
 
 	function Card:give_back(one)
 		--: is(one, OneOf(Buffer, Room))
+		--: returns()
 		local own = inside[one]
 		if not own then return end
 		inside[one] = nil
@@ -413,6 +417,7 @@ return function(vk, memory, shaders)
 		--: is(w, Number)
 		--: is(h, Number)
 		--: is(wanted, List(Modifier))
+		--: returns(List(Modifier), Number, Number)
 		local format, usage, can = FORMATS.color or 0, vk.VK_IMAGE_USAGE_TRANSFER_DST_BIT, {}
 		--: is(can, List(Modifier))
 		local most_w, most_h = math.huge, math.huge
@@ -525,6 +530,7 @@ return function(vk, memory, shaders)
 	local function uses(order, one)
 		--: is(order, Order)
 		--: is(one, OneOf(Buffer, Room))
+		--: returns()
 		local own = inside[one]
 		if not own then error("this was given back", 4) end
 		order.shared[#order.shared + 1] = own
@@ -537,6 +543,7 @@ return function(vk, memory, shaders)
 		--: is(order, Order)
 		--: is(picture, Picture)
 		--: is(wanted, Use)
+		--: returns()
 		local before = order.uses[picture] or picture.use
 		if before == wanted and not wanted.writes then return end
 		-- Both that an exported picture is given away and that it's taken back.
@@ -554,6 +561,7 @@ return function(vk, memory, shaders)
 	local function within(picture, x, y, w, h)
 		--: is(picture, Picture)
 		--: is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+		--: returns(Boolean)
 		if not (w > 0 and h > 0 and x >= 0 and y >= 0 and x + w <= picture.w and y + h <= picture.h) then
 			error(("a rectangle of %g x %g at %g, %g in a picture of %g x %g"):format(w, h, x, y, picture.w, picture.h), 4)
 		end
@@ -562,6 +570,7 @@ return function(vk, memory, shaders)
 	local function readable(order, picture)
 		--: is(order, Order)
 		--: is(picture, Picture)
+		--: returns()
 		-- Its image can only be an attachment, and is one while triangles are drawn.
 		if picture.kind == "depth" then error("a picture of depths can only be drawn into by triangles", 4) end
 		if picture.is_exported then error("a picture for others can only be filled", 4) end
@@ -572,6 +581,7 @@ return function(vk, memory, shaders)
 		--: is(order, Order)
 		--: is(picture, Picture)
 		--: is(is_all, Boolean)
+		--: returns()
 		if not is_all and not picture.is_whole and not order.whole[picture] then error("a picture has to be filled or cleared as a whole first", 4) end
 		order.whole[picture] = true
 	end
@@ -579,6 +589,7 @@ return function(vk, memory, shaders)
 	function Card:frame(picture, keeps)
 		--: is(picture, Picture)
 		--: is(keeps, Boolean)
+		--: returns(Optional(vulkan.VkFramebuffer))
 		local pass = self.passes[keeps]
 		local known, view = picture.frames[keeps], picture.view
 		if known or not pass or not view then return known end
@@ -628,6 +639,7 @@ return function(vk, memory, shaders)
 		--: is(step, Drawing)
 		--: is(by, By)
 		--: is(first, Number); is(count, Number); is(how, String)
+		--: returns()
 		local layout, pipeline = card.layout, card.pipelines[how]
 		if not layout or not pipeline then return end
 		local constants = memory.UInt32s(CONSTANTS)
@@ -807,6 +819,7 @@ return function(vk, memory, shaders)
 		--: is(picture, Picture)
 		--: is(depth, Picture)
 		--: is(keeps, Boolean)
+		--: returns(Optional(vulkan.VkFramebuffer))
 		local pass = self.solid_passes[keeps]
 		local known, view, deep = picture.solid_frames[keeps], picture.view, depth.view
 		if known or not pass or not view or not deep then return known end
@@ -865,6 +878,7 @@ return function(vk, memory, shaders)
 		-- one: what is drawn; nil: a triangle over all of the picture
 		local function draw(pipeline, set, one)
 			--: is(pipeline, Optional(vulkan.VkPipeline)); is(set, vulkan.VkDescriptorSet); is(one, Optional(SolidDraw))
+			--: returns()
 			if not pipeline then return end
 			if bound ~= pipeline then vk.vkCmdBindPipeline(commands, pipeline) end
 			if bound_set ~= set then vk.vkCmdBindDescriptorSets(commands, layout, 0, { set }) end
@@ -934,6 +948,7 @@ return function(vk, memory, shaders)
 	-- What "solid" and "shrink" steps cost here from now on, or nil: nobody knows.
 	function Card:measured(costs)
 		--: is(costs, Optional(solid.Costs))
+		--: returns()
 		self.costs = costs
 	end
 
@@ -1005,6 +1020,7 @@ return function(vk, memory, shaders)
 	-- Says that something isn't needed any more, before Lua finds that out: it's gone once the card is done with it.
 	function Card:let_go(picture)
 		--: is(picture, Picture)
+		--: returns()
 		for _, frame in pairs(picture.frames) do vk.vkDestroyFramebuffer(frame) end
 		for _, frame in pairs(picture.solid_frames) do vk.vkDestroyFramebuffer(frame) end
 		local depth = picture.depth

@@ -32,6 +32,7 @@ local MOST_TEXT = 4096
 
 local function headers_of(topic)
 	--: is(topic, Topic)
+	--: returns(List(http.Header))
 	local headers, token = {}, topic.token
 	--: is(headers, List(http.Header))
 	if token then headers[1] = { "Authorization", "Bearer " .. token } end
@@ -40,12 +41,14 @@ end
 local function target_of(topic, rest)
 	--: is(topic, Topic)
 	--: is(rest, String)
+	--: returns(String)
 	return topic.path .. "/" .. http.escape(topic.name) .. rest
 end
 
 local function why_not(status, body)
 	--: is(status, Number)
 	--: is(body, String)
+	--: returns(String)
 	local fields = schema.fields((json.read(body)))
 	return schema.text(fields and fields.error) or ("the server says %d"):format(status)
 end
@@ -61,6 +64,7 @@ local function send(tools, reach, topic, steps, method, target, body, fail, next
 	--: is(body, String)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ schema.Fields }, {}))
+	--: returns()
 	local status, pieces, is_over = 0, {}, false
 	--: is(pieces, List(String))
 	local stop = http.ask(tools, reach, { method = method, target = target, headers = headers_of(topic), body = body, silent_ms = nil }, { head = function(head) status = head.status end,
@@ -130,6 +134,7 @@ function M.notices(tools, reach, topic)
 		--: is(stop, Function({}, {}))
 		local function heard(line)
 			--: is(line, String)
+			--: returns()
 			local fields = schema.fields((json.read(line)))
 			if not fields then return end
 			local event, id = schema.text(fields.event), schema.text(fields.id)

@@ -60,6 +60,7 @@ function M.mailbox(options)
 		--: is(steps, results.Steps)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		steps.now(mailpit.GetHeadersParams(connection, { ID = id }, function(answer, outcome)
 			if answer then next_() else told(outcomes.trouble(outcome, false)) end
 		end))
@@ -145,6 +146,7 @@ function M.mailbox(options)
 	end
 	local function told_mail(about)
 		--: is(about, mailpit.MessageSummary)
+		--: returns(Mail)
 		return mail(about.ID or "", about, about.Read == true, about.Tags or {})
 	end
 
@@ -162,6 +164,7 @@ function M.mailbox(options)
 		--: is(count, Number)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Summaries }, {}))
+		--: returns()
 		local hear = outcomes.expect(false, fail, function(answer)
 			--: is(answer, mailpit.MessagesSummary)
 			next_(answer.messages or {})
@@ -210,6 +213,7 @@ function M.mailbox(options)
 	-- All with this one are few: it's copies of one mail.
 	local function look_for(steps, message_id, is_it, told)
 		--: is(steps, results.Steps); is(message_id, String); is(is_it, Function({ mailpit.MessageSummary }, { Boolean })); is(told, results.Told(Optional(Mail)))
+		--: returns()
 		local own = message_id:match("^%s*<([^<>%s\"]+)>%s*$")
 		if not own then return told(results.done(nil)) end
 		ask(steps, '"message-id:' .. own .. '"', 0, PART, told, function(found)
@@ -240,6 +244,7 @@ function M.mailbox(options)
 		local function add(prefix, value)
 			--: is(prefix, String)
 			--: is(value, Optional(String))
+			--: returns()
 			if value then query[#query + 1] = '"' .. prefix .. value .. '"' end
 		end
 		-- It takes the U+FEFF away only once it has looked for "to:" or "-" at the beginning.
@@ -252,6 +257,7 @@ function M.mailbox(options)
 		local function add_time(prefix, seconds)
 			--: is(prefix, String)
 			--: is(seconds, Optional(Number))
+			--: returns()
 			-- It takes ten digits to be seconds since 1970, and what it can't read it leaves out.
 			if seconds and seconds >= 1e9 and seconds < 1e10 - 1 then query[#query + 1] = ("%s%d"):format(prefix, seconds) end
 		end
@@ -271,6 +277,7 @@ function M.mailbox(options)
 		end
 		local function fail(result)
 			--: is(result, results.Trouble)
+			--: returns()
 			if is_over then return end
 			follower.interrupted(results.why(result))
 			again()

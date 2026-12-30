@@ -133,6 +133,7 @@ end
 local function each_line(text, before)
 	--: is(text, String)
 	--: is(before, String)
+	--: returns(String)
 	if text == "" then return "" end
 	return before .. text:gsub("\n$", ""):gsub("\n", "\n" .. before) .. "\n"
 end

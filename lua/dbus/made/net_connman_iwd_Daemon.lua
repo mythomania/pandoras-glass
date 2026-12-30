@@ -25,6 +25,7 @@ function call.GetInfo(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetInfoAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetInfo", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a{sv}", function(from)
 		--: is(from, wire.Reader)

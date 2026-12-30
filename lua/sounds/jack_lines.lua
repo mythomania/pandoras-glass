@@ -25,6 +25,7 @@ end
 
 local function quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return '"' .. text:gsub('["\\%c]', "") .. '"'
 end
 

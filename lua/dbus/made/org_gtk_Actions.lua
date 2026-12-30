@@ -71,12 +71,14 @@ end
 function writing.av(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(values.Variant))
+	--: returns()
 	wire.write_items(to, 1, value, values.write_variant)
 end
 
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
@@ -84,6 +86,7 @@ function call.List(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(ListAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "List", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "as", function(from)
 		--: is(from, wire.Reader)
@@ -98,6 +101,7 @@ function call.Describe(object, action_name, options, done)
 	--: is(action_name, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(DescribeAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Describe", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -114,6 +118,7 @@ function call.DescribeAll(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(DescribeAllAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "DescribeAll", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a{s(bgav)}", function(from)
 		--: is(from, wire.Reader)
@@ -130,6 +135,7 @@ function call.Activate(object, action_name, parameter, platform_data, options, d
 	--: is(platform_data, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Activate", signature = "sava{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -146,6 +152,7 @@ function call.SetState(object, action_name, value, platform_data, options, done)
 	--: is(platform_data, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetState", signature = "sva{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -158,6 +165,7 @@ end
 function hear.Changed(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Changed", "asa{sb}a{sv}a{s(bgav)}", function(from)
 		--: is(from, wire.Reader)
 		local all = { removals = reading.as(from), enable_changes = reading.aDsbE(from), state_changes = reading.aDsvE(from), additions = reading.aDsSbgavEE(from) }

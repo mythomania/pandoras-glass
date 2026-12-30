@@ -36,6 +36,7 @@ local DISPLAY, REGISTRY = 1, 2
 function Connection:new_id(handler, fd_events)
 	--: is(handler, Optional(Function({ Number, String, Optional(Descriptor) }, {})))
 	--: is(fd_events, Optional(Map(Number, Boolean)))
+	--: returns(Number)
 	local id = table.remove(self.free_ids)
 	if not id then
 		self.last_id = self.last_id + 1
@@ -49,6 +50,7 @@ end
 -- whose handler needs its id.
 function Connection:adopt(id, handler)
 	--: is(handler, Function({ Number, String, Optional(Descriptor) }, {}))
+	--: returns()
 	self.handlers[id] = handler
 end
 
@@ -65,6 +67,7 @@ end
 
 function Connection:send(obj, opcode, payload, fds)
 	--: is(payload, Optional(String))
+	--: returns()
 	if self.dead then return end
 	payload = payload or ""
 	local ok, err = self.socket:send(u32(obj) .. u32((8 + #payload) * 65536 + opcode) .. payload, fds)
@@ -121,6 +124,7 @@ end
 -- Calls fn once the compositor has processed everything that was sent, without waiting.
 function Connection:after_all(fn)
 	--: is(fn, Function({}, {}))
+	--: returns()
 	local callback = self:new_id(function() fn() end)
 	self:send(DISPLAY, 0, u32(callback)) -- sync
 end
@@ -129,6 +133,7 @@ end
 -- object and its version.
 function Connection:bind(global, version, handler)
 	--: is(global, wire.Global)
+	--: returns(Number, Number)
 	version = math.min(version, global.version)
 	local id = self:new_id(handler)
 	self:send(REGISTRY, 0, u32(global.name) .. wire.string(global.interface) .. u32(version) .. u32(id))
@@ -148,6 +153,7 @@ end
 function Connection:each_global(interface, added, removed)
 	--: is(added, Function({ wire.Global }, {}))
 	--: is(removed, Function({ wire.Global }, {}))
+	--: returns()
 	self.watchers[interface] = { added = added, removed = removed }
 	for _, g in ipairs({ unpack(self.globals) }) do
 		if g.interface == interface then added(g) end
@@ -187,6 +193,7 @@ end
 
 function Connection:stay(is_wanted)
 	--: is(is_wanted, Function({}, { Boolean }))
+	--: returns()
 	self.is_wanted = is_wanted
 end
 

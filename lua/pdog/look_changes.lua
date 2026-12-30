@@ -97,6 +97,7 @@ local function arranged(layer, kind, own, below)
 	if not to then return out end
 	local function add(change)
 		--: is(change, Change)
+		--: returns()
 		out[#out + 1] = change
 	end
 	if sort then

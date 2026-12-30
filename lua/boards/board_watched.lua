@@ -29,6 +29,7 @@ local kinds, texts, walks, M = {}, {}, {}, {}
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, ContentPlace)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -40,6 +41,7 @@ function kinds.Place(_)
 end
 function texts.Place(value)
 	--: is(value, board.Place)
+	--: returns(String)
 	return watching.fields("Place", watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("width", watching.number_text(value.width)) .. watching.field("height", watching.number_text(value.height)) .. watching.field("turned_radians", watching.number_text(value.turned_radians)))
 end
 
@@ -50,6 +52,7 @@ function kinds.Point(_)
 end
 function texts.Point(value)
 	--: is(value, board.Point)
+	--: returns(String)
 	return watching.fields("Point", watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)))
 end
 
@@ -60,6 +63,7 @@ function kinds.Dash(_)
 end
 function texts.Dash(value)
 	--: is(value, board.Dash)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -70,6 +74,7 @@ function kinds.Align(_)
 end
 function texts.Align(value)
 	--: is(value, board.Align)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -80,6 +85,7 @@ function kinds.Look(_)
 end
 function texts.Look(value)
 	--: is(value, board.Look)
+	--: returns(String)
 	return watching.fields("Look", watching.field("color", watching.optional_text(watching.quoted)(value.color)) .. watching.field("fill", watching.optional_text(watching.quoted)(value.fill)) .. watching.field("line_width", watching.optional_text(watching.number_text)(value.line_width)) .. watching.field("opacity", watching.optional_text(watching.number_text)(value.opacity)) .. watching.field("text_size", watching.optional_text(watching.number_text)(value.text_size)) .. watching.field("dash", watching.optional_text(texts.Dash)(value.dash)) .. watching.field("align", watching.optional_text(texts.Align)(value.align)) .. watching.field("is_rounded", watching.boolean_text(value.is_rounded)))
 end
 
@@ -96,6 +102,7 @@ function kinds.Belongs(watcher)
 end
 function texts.Belongs(value)
 	--: is(value, Belongs)
+	--: returns(String)
 	return watching.fields("Belongs", watching.field("groups", watching.list_text(watching.quoted)(value.groups)) .. watching.field("frame", watching.optional_text(watching.quoted)(value.frame)) .. watching.field("link", watching.optional_text(watching.content_text)(value.link)) .. watching.field("is_locked", watching.boolean_text(value.is_locked)))
 end
 
@@ -106,6 +113,7 @@ function kinds.ShapeKind(_)
 end
 function texts.ShapeKind(value)
 	--: is(value, board.ShapeKind)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -122,6 +130,7 @@ function kinds.Text(watcher)
 end
 function texts.Text(value)
 	--: is(value, Text)
+	--: returns(String)
 	return watching.fields("Text", watching.field("text", watching.content_text(value.text)) .. watching.field("is_markdown", watching.boolean_text(value.is_markdown)) .. watching.field("is_wrapped", watching.boolean_text(value.is_wrapped)))
 end
 
@@ -138,6 +147,7 @@ function kinds.Shape(watcher)
 end
 function texts.Shape(value)
 	--: is(value, Shape)
+	--: returns(String)
 	return watching.fields("Shape", watching.field("shape", texts.ShapeKind(value.shape)) .. watching.field("text", watching.optional_text(watching.content_text)(value.text)))
 end
 
@@ -154,6 +164,7 @@ function kinds.FileThere(watcher)
 end
 function texts.FileThere(value)
 	--: is(value, FileThere)
+	--: returns(String)
 	return watching.fields("FileThere", watching.field("address", watching.content_text(value.address)) .. watching.field("part", watching.optional_text(watching.content_text)(value.part)))
 end
 
@@ -170,6 +181,7 @@ function kinds.Address(watcher)
 end
 function texts.Address(value)
 	--: is(value, Address)
+	--: returns(String)
 	return watching.fields("Address", watching.field("address", watching.content_text(value.address)))
 end
 
@@ -186,6 +198,7 @@ function kinds.Group(watcher)
 end
 function texts.Group(value)
 	--: is(value, Group)
+	--: returns(String)
 	return watching.fields("Group", watching.field("text", watching.content_text(value.text)))
 end
 
@@ -196,6 +209,7 @@ function kinds.Crop(_)
 end
 function texts.Crop(value)
 	--: is(value, board.Crop)
+	--: returns(String)
 	return watching.fields("Crop", watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("width", watching.number_text(value.width)) .. watching.field("height", watching.number_text(value.height)) .. watching.field("of_width", watching.number_text(value.of_width)) .. watching.field("of_height", watching.number_text(value.of_height)))
 end
 
@@ -212,6 +226,7 @@ function kinds.Picture(watcher)
 end
 function texts.Picture(value)
 	--: is(value, Picture)
+	--: returns(String)
 	return watching.fields("Picture", watching.field("address", watching.optional_text(watching.content_text)(value.address)) .. watching.field("crop", watching.optional_text(texts.Crop)(value.crop)) .. watching.field("is_mirrored_across", watching.boolean_text(value.is_mirrored_across)) .. watching.field("is_mirrored_down", watching.boolean_text(value.is_mirrored_down)))
 end
 
@@ -222,6 +237,7 @@ function kinds.Stroke(_)
 end
 function texts.Stroke(value)
 	--: is(value, board.Stroke)
+	--: returns(String)
 	return watching.fields("Stroke", watching.field("points", watching.list_text(texts.Point)(value.points)) .. watching.field("is_free", watching.boolean_text(value.is_free)))
 end
 
@@ -232,6 +248,7 @@ function kinds.End(_)
 end
 function texts.End(value)
 	--: is(value, board.End)
+	--: returns(String)
 	return watching.fields("End", watching.field("thing", watching.optional_text(watching.quoted)(value.thing)) .. watching.field("has_arrow", watching.boolean_text(value.has_arrow)) .. watching.field("is_aimed", watching.boolean_text(value.is_aimed)))
 end
 
@@ -248,6 +265,7 @@ function kinds.Line(watcher)
 end
 function texts.Line(value)
 	--: is(value, Line)
+	--: returns(String)
 	return watching.fields("Line", watching.field("points", watching.list_text(texts.Point)(value.points)) .. watching.field("from", texts.End(value.from)) .. watching.field("to", texts.End(value.to)) .. watching.field("text", watching.optional_text(watching.content_text)(value.text)) .. watching.field("is_square", watching.boolean_text(value.is_square)))
 end
 
@@ -258,6 +276,7 @@ function kinds.Unknown(_)
 end
 function texts.Unknown(value)
 	--: is(value, board.Unknown)
+	--: returns(String)
 	return watching.fields("Unknown", watching.field("name", watching.quoted(value.name)))
 end
 
@@ -266,6 +285,7 @@ function kinds.What(watcher)
 	--: returns(watching.Kind(board.What, What))
 	local function note(value)
 		--: is(value, board.What)
+		--: returns(What)
 		if value.is == "text" then return kinds.Text(watcher).note(value)
 		elseif value.is == "shape" then return kinds.Shape(watcher).note(value)
 		elseif value.is == "file" then return kinds.FileThere(watcher).note(value)
@@ -280,6 +300,7 @@ function kinds.What(watcher)
 end
 function texts.What(value)
 	--: is(value, What)
+	--: returns(String)
 		if value.is == "text" then return texts.Text(value)
 		elseif value.is == "shape" then return texts.Shape(value)
 		elseif value.is == "file" then return texts.FileThere(value)
@@ -304,6 +325,7 @@ function kinds.Item(watcher)
 end
 function texts.Item(value)
 	--: is(value, Item)
+	--: returns(String)
 	return watching.fields("Item", watching.field("id", watching.quoted(value.id)) .. watching.field("place", texts.Place(value.place)) .. watching.field("look", texts.Look(value.look)) .. watching.field("belongs", texts.Belongs(value.belongs)) .. watching.field("what", texts.What(value.what)))
 end
 
@@ -320,6 +342,7 @@ function kinds.Add(watcher)
 end
 function texts.Add(value)
 	--: is(value, Add)
+	--: returns(String)
 	return watching.fields("Add", watching.field("item", texts.Item(value.item)) .. watching.field("above", watching.optional_text(watching.quoted)(value.above)))
 end
 
@@ -330,6 +353,7 @@ function kinds.Remove(_)
 end
 function texts.Remove(value)
 	--: is(value, board.Remove)
+	--: returns(String)
 	return watching.fields("Remove", watching.field("id", watching.quoted(value.id)))
 end
 
@@ -340,6 +364,7 @@ function kinds.NewPlace(_)
 end
 function texts.NewPlace(value)
 	--: is(value, board.NewPlace)
+	--: returns(String)
 	return watching.fields("NewPlace", watching.field("id", watching.quoted(value.id)) .. watching.field("place", texts.Place(value.place)))
 end
 
@@ -356,6 +381,7 @@ function kinds.NewWhat(watcher)
 end
 function texts.NewWhat(value)
 	--: is(value, NewWhat)
+	--: returns(String)
 	return watching.fields("NewWhat", watching.field("id", watching.quoted(value.id)) .. watching.field("what", texts.What(value.what)))
 end
 
@@ -366,6 +392,7 @@ function kinds.NewLook(_)
 end
 function texts.NewLook(value)
 	--: is(value, board.NewLook)
+	--: returns(String)
 	return watching.fields("NewLook", watching.field("id", watching.quoted(value.id)) .. watching.field("look", texts.Look(value.look)))
 end
 
@@ -382,6 +409,7 @@ function kinds.NewBelongs(watcher)
 end
 function texts.NewBelongs(value)
 	--: is(value, NewBelongs)
+	--: returns(String)
 	return watching.fields("NewBelongs", watching.field("id", watching.quoted(value.id)) .. watching.field("belongs", texts.Belongs(value.belongs)))
 end
 
@@ -392,6 +420,7 @@ function kinds.NewOrder(_)
 end
 function texts.NewOrder(value)
 	--: is(value, board.NewOrder)
+	--: returns(String)
 	return watching.fields("NewOrder", watching.field("id", watching.quoted(value.id)) .. watching.field("above", watching.optional_text(watching.quoted)(value.above)))
 end
 
@@ -400,6 +429,7 @@ function kinds.Edit(watcher)
 	--: returns(watching.Kind(board.Edit, Edit))
 	local function note(value)
 		--: is(value, board.Edit)
+		--: returns(Edit)
 		if value.is == "add" then return kinds.Add(watcher).note(value)
 		elseif value.is == "remove" then return kinds.Remove(watcher).note(value)
 		elseif value.is == "place" then return kinds.NewPlace(watcher).note(value)
@@ -412,6 +442,7 @@ function kinds.Edit(watcher)
 end
 function texts.Edit(value)
 	--: is(value, Edit)
+	--: returns(String)
 		if value.is == "add" then return texts.Add(value)
 		elseif value.is == "remove" then return texts.Remove(value)
 		elseif value.is == "place" then return texts.NewPlace(value)
@@ -434,6 +465,7 @@ function kinds.Board(watcher)
 end
 function texts.Board(value)
 	--: is(value, Board)
+	--: returns(String)
 	return watching.fields("Board", watching.field("items", watching.list_text(texts.Item)(value.items)) .. watching.field("holds", watching.list_text(watching.quoted)(value.holds)) .. watching.field("background", watching.optional_text(watching.quoted)(value.background)))
 end
 
@@ -450,6 +482,7 @@ function kinds.Changed(watcher)
 end
 function texts.Changed(value)
 	--: is(value, Changed)
+	--: returns(String)
 	return watching.fields("Changed", watching.field("board", texts.Board(value.board)) .. watching.field("back", watching.list_text(texts.Edit)(value.back)) .. watching.field("unfit", watching.list_text(texts.Edit)(value.unfit)))
 end
 
@@ -466,6 +499,7 @@ function kinds.File(watcher)
 end
 function texts.File(value)
 	--: is(value, File)
+	--: returns(String)
 	return watching.fields("File", watching.field("format", watching.quoted(value.format)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("board", texts.Board(value.board)))
 end
 

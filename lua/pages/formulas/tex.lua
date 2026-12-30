@@ -31,6 +31,7 @@ local DEEPEST = 60
 -- Nothing more is read after the first problem.
 local function fail(p, why)
 	--: is(p, Parser); is(why, String)
+	--: returns()
 	if not p.problem then p.problem = why end
 	p.at = #p.source + 1
 end
@@ -39,6 +40,7 @@ end
 
 local function skip(p)
 	--: is(p, Parser)
+	--: returns()
 	while true do
 		local after = p.source:match("^%s+()", p.at) or p.source:match("^%%[^\n]*\n?()", p.at)
 		if not after then return end
@@ -840,6 +842,7 @@ end
 -- stretches: as wide as what it is on; is_below: under it. The sign is one that MathML's dictionary has.
 local function accent(name, text, is_stretched, is_below)
 	--: is(name, String); is(text, String); is(is_stretched, Boolean); is(is_below, Boolean)
+	--: returns()
 	COMMANDS[name] = function(p, state)
 		local base = argument(p, state, "\\" .. name)
 		local mark = is_stretched and stretching(p, "ord", text, nil) or operator(p, "ord", text, nil)

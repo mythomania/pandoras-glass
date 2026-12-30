@@ -27,11 +27,13 @@ local SECTION = "\n[ ]\n"
 
 local function line_end(text, p)
 	--: is(text, String); is(p, Number)
+	--: returns(Number)
 	return (find(text, "\n", p, true) or #text + 1) - 1
 end
 
 local function trimmed_end(text, from, to)
 	--: is(text, String); is(from, Number); is(to, Number)
+	--: returns(Number)
 	while to >= from and find(sub(text, to, to), "%s") do to = to - 1 end
 	return to
 end
@@ -102,6 +104,7 @@ return function(o)
 		end
 		local function hand_out(over)
 			--: is(over, Node)
+			--: returns()
 			for _, one in ipairs(waiting) do over.comments[#over.comments + 1] = one end
 			waiting = {}
 		end

@@ -140,6 +140,7 @@ local function parse(source, ignores_case)
 	local at, groups, wrong = 1, 0, nil --: is(wrong, Optional(String))
 	local function fail(why)
 		--: is(why, String)
+		--: returns()
 		wrong = wrong or why
 	end
 	-- In small letters, as the text is.

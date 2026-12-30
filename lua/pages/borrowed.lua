@@ -72,6 +72,7 @@ end
 
 function M.new(viewing, options)
 	--: is(viewing, viewings.Viewing); is(options, Options)
+	--: returns(Borrowed)
 	local spoken = {}
 	--: is(spoken, List(engines.Spoken))
 	local self = setmetatable({ viewing = viewing, options = options, changes = changes.new(), bar = bars.new(), view = nil, image = nil, running = nil, shown = nil, trouble = nil, copied = "", spoken = spoken, list = nil, arranged = nil, fill = nil, stamp = 0, w = 0, h = 0, density = 1, dark = false, searched = nil }, Borrowed)
@@ -96,6 +97,7 @@ end
 -- What it says is asked for again when it may be something else.
 local function read(self, view)
 	--: is(self, Borrowed); is(view, engines.View)
+	--: returns()
 	view.copy(function(result)
 		--: is(result, results.Result(String))
 		if result.is == "done" then if self.view == view then self.copied = result.value end else end
@@ -122,6 +124,7 @@ end
 
 local function start(self, source)
 	--: is(self, Borrowed); is(source, viewings.Source)
+	--: returns()
 	self:close()
 	self.shown, self.trouble = source, nil
 	local options = self.options
@@ -187,6 +190,7 @@ function Borrowed:is_wanted() return self.options.when == "always" or #self.view
 -- Whoever shows it says how large.
 function Borrowed:fit(w, h, density)
 	--: is(w, Number); is(h, Number); is(density, Number)
+	--: returns()
 	local dark = self.options.is_dark()
 	if w == self.w and h == self.h and density == self.density and dark == self.dark then return end
 	self.w, self.h, self.density, self.dark = w, h, density, dark
@@ -197,12 +201,14 @@ end
 
 local function point(self, does, x, y, count, how)
 	--: is(self, Borrowed); is(does, OneOf("down", "up", "move")); is(x, Number); is(y, Number); is(count, Number); is(how, Optional(controls.Press))
+	--: returns()
 	local view = self.view
 	if view then view.point({ does = does, x = x, y = y, button = "left", count = count, by_x = 0, by_y = 0, shift = how ~= nil and how.shift, ctrl = how ~= nil and how.ctrl, alt = false }) end
 end
 
 local function press(self, x, y, p)
 	--: is(self, Borrowed); is(x, Number); is(y, Number); is(p, controls.Press)
+	--: returns()
 	point(self, "move", x, y, 0, p)
 	-- A second press counts on from the first, which was told already.
 	point(self, "down", x, y, p.count, p)
@@ -211,6 +217,7 @@ end
 
 local function drag(self, x, y, d)
 	--: is(self, Borrowed); is(x, Number); is(y, Number); is(d, controls.Drag)
+	--: returns()
 	point(self, d.start and "down" or d.ends and "up" or "move", x, y, 1, nil)
 end
 

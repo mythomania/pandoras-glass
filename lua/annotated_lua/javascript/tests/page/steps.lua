@@ -16,6 +16,7 @@ local TEXTS = { "a", "b", "B", "z", "日", "😀", " ", "l", "Ä", "\t", "！" }
 
 local function dice(seed)
 	--: is(seed, Number)
+	--: returns(Function({ Number }, { Number }))
 	local state = seed
 	-- A whole number from 1 to n.
 	return function(n)
@@ -27,11 +28,13 @@ end
 
 local function text_of(is)
 	--: is(is, controls.Is)
+	--: returns(String)
 	return is.role .. "/" .. (is.name or "-") .. "/" .. (is.value or "-") .. "/" .. (is.active or "-") .. "/" .. (is.selected and "yes" or "no")
 end
 
 local function sorted(keys)
 	--: is(keys, Optional(List(String)))
+	--: returns(String)
 	if not keys then return "all" end
 	local copy = {}
 	--: is(copy, List(String))
@@ -44,6 +47,7 @@ function M.run(seed, count, line)
 	--: is(seed, Number)
 	--: is(count, Number)
 	--: is(line, Function({ String }, {}))
+	--: returns()
 	local roll = dice(seed)
 	local ids, name_of = {}, {}
 	--: is(ids, List(String))

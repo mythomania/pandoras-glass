@@ -79,6 +79,7 @@ local function write_head(header, own, path, leads_to)
 	if leads_to and #leads_to > 100 then records.linkpath = leads_to end
 	local function field(value)
 		--: is(value, String)
+		--: returns(String)
 		value = value:sub(1, 100)
 		return value .. ("\0"):rep(100 - #value)
 	end

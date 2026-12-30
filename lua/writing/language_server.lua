@@ -79,6 +79,7 @@ function M.serve(tools, helper, folder, options)
 	local peer = nil --: is(peer, Optional(rpc.Peer))
 	local function note(method, params)
 		--: is(method, String); is(params, Fields)
+		--: returns()
 		local own = peer
 		if own and state ~= "over" then own.note(method, params) end
 	end
@@ -100,6 +101,7 @@ function M.serve(tools, helper, folder, options)
 		--: returns(Json)
 		local function position(byte)
 			--: is(byte, Number)
+			--: returns(Json)
 			local line, character = lsp_texts.position_of(text.whole_text, text.line_starts, byte, is_utf8)
 			return object({ line = line, character = character })
 		end
@@ -238,6 +240,7 @@ function M.serve(tools, helper, folder, options)
 
 	local function opened(params)
 		--: is(params, Fields)
+		--: returns()
 		local about = fields_of(params.textDocument) or NOTHING
 		local uri = text_of(about.uri) or ""
 		local name = name_of(uri)
@@ -256,6 +259,7 @@ function M.serve(tools, helper, folder, options)
 	end
 	local function changed(params)
 		--: is(params, Fields)
+		--: returns()
 		local own = open_one(params)
 		if not own then return end
 		for _, one in ipairs(items_of(params.contentChanges) or {}) do
@@ -273,6 +277,7 @@ function M.serve(tools, helper, folder, options)
 	end
 	local function closed(params)
 		--: is(params, Fields)
+		--: returns()
 		local own = open_one(params)
 		if not own then return end
 		own.wanted_text, own.told_version = nil, nil
@@ -293,6 +298,7 @@ function M.serve(tools, helper, folder, options)
 	end
 	local function files_changed(params)
 		--: is(params, Fields)
+		--: returns()
 		local is_first = #changed_names == 0
 		for _, one in ipairs(items_of(params.changes) or {}) do changed_names[#changed_names + 1] = name_of(text_of((fields_of(one) or NOTHING).uri) or "") end
 		if is_first and #changed_names > 0 then tools.wake(tell_changes, tools.now_ms()) end
@@ -311,6 +317,7 @@ function M.serve(tools, helper, folder, options)
 		local id = question.id
 		local function finish(reply)
 			--: is(reply, Function({}, {}))
+			--: returns()
 			if is_over then return end
 			is_over, asked[id] = true, nil
 			if own.wanted_text ~= wanted then return question.fail_with(CHANGED, "the text was changed") end
@@ -357,6 +364,7 @@ function M.serve(tools, helper, folder, options)
 			if not find_uses then return give(NULL) end
 			local function tell(places)
 				--: is(places, List(helpers.TextPlace))
+				--: returns()
 				locate(places, steps, function(locations) give(#locations > 0 and list(locations) or NULL) end)
 			end
 			steps.now(find_uses(at_byte, function(result)

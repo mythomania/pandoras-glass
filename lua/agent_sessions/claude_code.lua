@@ -142,11 +142,13 @@ return function(options)
 		local function say(make, hear)
 			--: is(make, talking.MakeMessage)
 			--: is(hear, results.Told(results.Nothing))
+			--: returns()
 			local to = talk
 			if to then to.say_message(make, hear) end
 		end
 		local function drop(numbers)
 			--: is(numbers, List(Number))
+			--: returns()
 			local to = talk
 			if to and #numbers > 0 then to.drop_heard(numbers, nil) end
 		end

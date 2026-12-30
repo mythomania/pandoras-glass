@@ -248,6 +248,7 @@ function M.plan(from, to, told)
 		if #notes == 0 then return finish({ pages = {}, count_others = 0, losses = {} }, notes) end
 		local function no(why)
 			--: is(why, String)
+			--: returns()
 			told(results.failed("they can't all be moved: " .. why))
 		end
 		ask(notes, no, function(foreseen) finish(foreseen, notes) end)

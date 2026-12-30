@@ -26,6 +26,7 @@ local message = require("locked.message")
 local function child(inside, prepare)
 	--: is(inside, Inside)
 	--: is(prepare, Prepare)
+	--: returns()
 	local helps = false
 	local worked, answer_or_why = pcall(function()
 		inside.begin()

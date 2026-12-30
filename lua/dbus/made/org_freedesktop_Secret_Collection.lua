@@ -42,18 +42,21 @@ end
 function writing.aDssE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, String))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, calls.writing.s)
 end
 
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
 function writing.SoayaysE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_oayays)
+	--: returns()
 	to:struct()
 	to:o(value.item1)
 	to:ay(value.item2)
@@ -65,6 +68,7 @@ function call.Delete(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(DeleteAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Delete", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "o", function(from)
 		--: is(from, wire.Reader)
@@ -79,6 +83,7 @@ function call.SearchItems(object, attributes, options, done)
 	--: is(attributes, Map(String, String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(SearchItemsAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SearchItems", signature = "a{ss}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -98,6 +103,7 @@ function call.CreateItem(object, properties, secret, replace, options, done)
 	--: is(replace, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(CreateItemAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CreateItem", signature = "a{sv}(oayays)b", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -115,6 +121,7 @@ end
 function hear.ItemCreated(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ItemCreatedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ItemCreated", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { item = from:o() }
@@ -126,6 +133,7 @@ end
 function hear.ItemDeleted(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ItemDeletedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ItemDeleted", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { item = from:o() }
@@ -137,6 +145,7 @@ end
 function hear.ItemChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ItemChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ItemChanged", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { item = from:o() }
@@ -149,6 +158,7 @@ function read.Items(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Items", "ao", reading.ao, options, done)
 end
 
@@ -156,6 +166,7 @@ function read.Label(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Label", "s", calls.reading.s, options, done)
 end
 
@@ -164,6 +175,7 @@ function write.Label(object, value, options, done)
 	--: is(value, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "Label", "s", function(to)
 		--: is(to, wire.Writer)
 		to:s(value)
@@ -174,6 +186,7 @@ function read.Locked(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Locked", "b", calls.reading.b, options, done)
 end
 
@@ -181,6 +194,7 @@ function read.Created(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Created", "t", calls.reading.t, options, done)
 end
 
@@ -188,6 +202,7 @@ function read.Modified(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Modified", "t", calls.reading.t, options, done)
 end
 
@@ -246,6 +261,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

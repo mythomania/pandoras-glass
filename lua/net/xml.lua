@@ -260,6 +260,7 @@ end
 function M.add(element, inner)
 	--: is(element, Element)
 	--: is(inner, Element)
+	--: returns()
 	local node = { is = "element", element = inner }
 	--: is(node, Node)
 	element.nodes[#element.nodes + 1] = node
@@ -267,6 +268,7 @@ end
 function M.say(element, text)
 	--: is(element, Element)
 	--: is(text, String)
+	--: returns()
 	local node = { is = "text", text = text }
 	--: is(node, Node)
 	element.nodes[#element.nodes + 1] = node

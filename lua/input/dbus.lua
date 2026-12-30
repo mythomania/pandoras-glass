@@ -58,6 +58,7 @@ local SIZE = { y = 1, n = 2, q = 2, i = 4, u = 4, h = 4, x = 8, t = 8 }
 
 local function alignment(t)
 	--: is(t, String)
+	--: returns(Number)
 	return ALIGN[t:sub(1, 1)] or 1
 end
 
@@ -86,6 +87,7 @@ end
 
 local function types(sig)
 	--: is(sig, String)
+	--: returns(List(String))
 	local out, i = {}, 1
 	while i <= #sig do
 		local t, after = single(sig, i)
@@ -103,6 +105,7 @@ Writer.__index = Writer
 -- n: the offset the writer starts at, which alignment is relative to.
 local function writer(memory, n)
 	--: is(memory, memories.Memory)
+	--: returns(Writer)
 	local parts = {}
 	--: is(parts, List(String))
 	return setmetatable({ memory = memory, parts = parts, n = n }, Writer)
@@ -110,6 +113,7 @@ end
 
 function Writer:raw(s)
 	--: is(s, String)
+	--: returns()
 	self.parts[#self.parts + 1] = s
 	self.n = self.n + #s
 end
@@ -132,6 +136,7 @@ end
 function Writer:value(t, v)
 	--: is(t, String)
 	--: is(v, value.Value)
+	--: returns()
 	local c = t:sub(1, 1)
 	self:align(alignment(t))
 	local size = SIZE[c]
@@ -173,6 +178,7 @@ end
 -- Writes a list of values with these types.
 function Writer:values(sig, list)
 	--: is(list, List(value.Value))
+	--: returns()
 	for k, t in ipairs(types(sig)) do
 		local v = list[k]
 		if not v then error("too few values for D-Bus signature " .. sig) end
@@ -192,6 +198,7 @@ Reader.__index = Reader
 local function reader(memory, message, pos)
 	--: is(memory, memories.Memory)
 	--: is(message, String)
+	--: returns(Reader)
 	return setmetatable({ memory = memory, message = message, pos = pos }, Reader)
 end
 
@@ -385,6 +392,7 @@ local function send(self, kind, flags, fields, sig, args)
 	--: is(fields, Map(Number, String))
 	--: is(sig, String)
 	--: is(args, List(value.Value))
+	--: returns()
 	self.serial = self.serial + 1
 	local memory = self.opts.memory
 	local body = writer(memory, 0)
@@ -393,6 +401,7 @@ local function send(self, kind, flags, fields, sig, args)
 	--: is(list, List(value.Value))
 	local function field(code, t)
 		--: is(t, String)
+		--: returns()
 		local text = fields[code]
 		if text then list[#list + 1] = value.items({ value.number(code), value.variant(t, value.text(text)) }) end
 	end
@@ -423,6 +432,7 @@ function Conn:call(dest, path, iface, member, sig, args, on_reply)
 	--: is(sig, String)
 	--: is(args, List(value.Value))
 	--: is(on_reply, Optional(Function({ Reply }, {})))
+	--: returns()
 	self.waiting[self.serial + 1] = on_reply
 	send(self, METHOD_CALL, on_reply and 0 or NO_REPLY_EXPECTED,
 		{ [PATH] = path, [INTERFACE] = iface, [MEMBER] = member, [DESTINATION] = dest }, sig, args)
@@ -432,6 +442,7 @@ end
 function Conn:signal(path, iface, member, sig, args)
 	--: is(sig, String)
 	--: is(args, List(value.Value))
+	--: returns()
 	send(self, SIGNAL, NO_REPLY_EXPECTED, { [PATH] = path, [INTERFACE] = iface, [MEMBER] = member }, sig, args)
 end
 
@@ -439,12 +450,14 @@ end
 -- told so.
 function Conn:serve(server)
 	--: is(server, Server)
+	--: returns()
 	self.server = server
 end
 
 local function answer(self, message)
 	--: is(self, Conn)
 	--: is(message, Message)
+	--: returns()
 	local server, sender = self.server, message.sender
 	local call = { path = message.path or "", interface = message.interface, member = message.member or "", body = message.body,
 		sender = sender }
@@ -470,9 +483,11 @@ end
 -- any more ("RemoveMatch").
 function Conn:route(method, match)
 	--: is(match, Match)
+	--: returns()
 	local rule = { "type='signal'" }
 	local function add(key, wanted)
 		--: is(wanted, Optional(String))
+		--: returns()
 		if wanted then rule[#rule + 1] = key .. "='" .. wanted .. "'" end
 	end
 	add("sender", match.sender)
@@ -488,6 +503,7 @@ end
 function Conn:subscribe(match, fn)
 	--: is(match, Match)
 	--: is(fn, Listener)
+	--: returns(Function({}, {}))
 	local sub = { match = match, fn = fn }
 	--: is(sub, Subscription)
 	self:route("AddMatch", match)
@@ -506,9 +522,11 @@ end
 local function matches(match, message)
 	--: is(match, Match)
 	--: is(message, Message)
+	--: returns(Boolean)
 	local function agrees(wanted, got)
 		--: is(wanted, Optional(String))
 		--: is(got, Optional(String))
+		--: returns(Boolean)
 		return wanted == nil or wanted == got
 	end
 	for k, v in ipairs(match.args or {}) do
@@ -520,6 +538,7 @@ end
 
 function Conn:dispatch(bytes)
 	--: is(bytes, String)
+	--: returns()
 	local worked, message = pcall(function() return read_message(self.opts.memory, bytes) end)
 	if not worked then message = nil end
 	-- One that can't be read is passed over: the next starts where it ends.
@@ -570,6 +589,7 @@ end
 
 function Conn:pump_until(done, timeout_ms)
 	--: is(done, Function({}, { Boolean }))
+	--: returns()
 	local start = self.opts.now_ms()
 	while not done() and not self.dead do
 		local left = timeout_ms - (self.opts.now_ms() - start)
@@ -582,6 +602,7 @@ end
 -- waits; nil stops it.
 function Conn:watch(handler)
 	--: is(handler, Optional(Function({}, {})))
+	--: returns()
 	local fd = self.socket.fd
 	if fd then self.opts.watch(fd, handler) end
 end

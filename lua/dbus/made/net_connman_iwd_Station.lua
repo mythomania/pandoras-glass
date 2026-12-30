@@ -71,12 +71,14 @@ end
 function writing.an(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Number))
+	--: returns()
 	wire.write_items(to, 2, value, calls.writing.n)
 end
 
 function writing.ao(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.o)
 end
 
@@ -85,6 +87,7 @@ function call.ConnectHiddenNetwork(object, name, options, done)
 	--: is(name, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ConnectHiddenNetwork", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -96,6 +99,7 @@ function call.Disconnect(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Disconnect", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -104,6 +108,7 @@ function call.GetOrderedNetworks(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetOrderedNetworksAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetOrderedNetworks", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(on)", function(from)
 		--: is(from, wire.Reader)
@@ -117,6 +122,7 @@ function call.GetHiddenAccessPoints(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetHiddenAccessPointsAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetHiddenAccessPoints", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(sns)", function(from)
 		--: is(from, wire.Reader)
@@ -130,6 +136,7 @@ function call.Scan(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Scan", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -140,6 +147,7 @@ function call.RegisterSignalLevelAgent(object, path, levels, options, done)
 	--: is(levels, List(Number))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "RegisterSignalLevelAgent", signature = "oan", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -153,6 +161,7 @@ function call.UnregisterSignalLevelAgent(object, path, options, done)
 	--: is(path, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "UnregisterSignalLevelAgent", signature = "o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -164,6 +173,7 @@ function read.ConnectedNetwork(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ConnectedNetwork", "o", calls.reading.o, options, done)
 end
 
@@ -171,6 +181,7 @@ function read.ConnectedAccessPoint(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ConnectedAccessPoint", "o", calls.reading.o, options, done)
 end
 
@@ -178,6 +189,7 @@ function read.Scanning(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Scanning", "b", calls.reading.b, options, done)
 end
 
@@ -185,6 +197,7 @@ function read.State(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "State", "s", calls.reading.s, options, done)
 end
 
@@ -192,6 +205,7 @@ function read.Affinities(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Affinities", "ao", reading.ao, options, done)
 end
 
@@ -200,6 +214,7 @@ function write.Affinities(object, value, options, done)
 	--: is(value, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "Affinities", "ao", function(to)
 		--: is(to, wire.Writer)
 		writing.ao(to, value)
@@ -261,6 +276,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

@@ -138,6 +138,7 @@ local function start(given, folder, output)
 	local waiting, last = {}, 0 --: is(waiting, Map(Number, ServerAnswered))
 	local function send(message)
 		--: is(message, JsonFields)
+		--: returns()
 		message.jsonrpc = "2.0"
 		local bytes = encoder.encode(json.write(object(message)))
 		child.stdin.write(encoder.encode("Content-Length: " .. bytes.length .. "\r\n\r\n"))
@@ -145,6 +146,7 @@ local function start(given, folder, output)
 	end
 	local function note(method, params)
 		--: is(method, String); is(params, JsonFields)
+		--: returns()
 		send({ method = method, params = object(params) })
 	end
 	-- told(result, failure): the "error" of the answer; both nil: the server has ended
@@ -203,6 +205,7 @@ local function start(given, folder, output)
 	end
 	local function open(document)
 		--: is(document, vscodes.TextDocument)
+		--: returns()
 		local uri = document.uri.toString()
 		if not is_ready or versions[uri] ~= nil or not is_ours(document) then return end
 		versions[uri] = document.version
@@ -210,6 +213,7 @@ local function start(given, folder, output)
 	end
 	local function change(event)
 		--: is(event, vscodes.TextDocumentChangeEvent)
+		--: returns()
 		local document = event.document
 		local uri = document.uri.toString()
 		-- It's also told when only something else changed, such as whether the text is saved.
@@ -220,6 +224,7 @@ local function start(given, folder, output)
 	end
 	local function close(document)
 		--: is(document, vscodes.TextDocument)
+		--: returns()
 		local uri = document.uri.toString()
 		if versions[uri] == nil then return end
 		versions[uri] = nil
@@ -308,6 +313,7 @@ function M.activate(given, context)
 	local is_open = {} --: is(is_open, Set(String))
 	local function add(folder)
 		--: is(folder, vscodes.WorkspaceFolder)
+		--: returns()
 		local uri = folder.uri.toString()
 		if folder.uri.scheme ~= "file" then return end
 		is_open[uri] = true

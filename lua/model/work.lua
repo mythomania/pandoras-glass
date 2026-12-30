@@ -27,6 +27,7 @@ return function(sys)
 	local function write(at, bytes)
 		--: is(at, Number)
 		--: is(bytes, memories.Bytes)
+		--: returns()
 		if not place.write(at, bytes) then error("the shared memory can't be written", 0) end
 	end
 

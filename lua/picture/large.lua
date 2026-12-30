@@ -57,6 +57,7 @@ local firsts = weak_map() --: is(firsts, Map(Source, Begin))
 function M.say_first(picture, begin)
 	--: is(picture, Source)
 	--: is(begin, Begin)
+	--: returns()
 	firsts[picture] = begin
 end
 
@@ -64,6 +65,7 @@ function M.say_part(source, picture, part)
 	--: is(source, Source)
 	--: is(picture, Source)
 	--: is(part, pictures.Part)
+	--: returns()
 	within[source] = { of = picture, part = part }
 end
 
@@ -108,6 +110,7 @@ end
 function M.new(picture, all)
 	--: is(picture, Source)
 	--: is(all, timers.Timers)
+	--: returns(Large)
 	local whole, part, inside = picture, { x = 0, y = 0, width = picture.width, height = picture.height }, within[picture]
 	--: is(part, pictures.Part)
 	if inside then whole, part = inside.of, inside.part end
@@ -149,6 +152,7 @@ function Large:draw(list, w, h, seen, scale)
 	--: is(h, Number)
 	--: is(seen, controls.Box)
 	--: is(scale, Number)
+	--: returns()
 	local part, whole, of = self.part, self.whole, self.steps
 	if not of or w <= 0 or h <= 0 or seen.w <= 0 or seen.h <= 0 then return end
 	-- How many of the picture's pixels there are for a logical one.
@@ -188,6 +192,7 @@ end
 -- passed are left out.
 local function advance(large)
 	--: is(large, Large)
+	--: returns()
 	local now = large.timers.now
 	local ends = large.ends or now
 	if now - ends > LOST then ends = now end

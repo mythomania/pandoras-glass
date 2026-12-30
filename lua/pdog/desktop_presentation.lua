@@ -281,6 +281,7 @@ local function open_window(o, options, over, is_added)
 		local lines = { { kind = "text", text = now.label, style = person.style(14), color = colors.ink, halo = colors.halo, whole = true } } --: is(lines, List(elements.Element))
 		local function line(text)
 			--: is(text, String)
+			--: returns()
 			lines[#lines + 1] = { kind = "group", arrange = WRAPPED, children = { { kind = "text", text = text, style = person.style(12), color = colors.pale, halo = colors.halo } } }
 		end
 		for _, text in ipairs(now.lines) do line(text) end

@@ -53,11 +53,13 @@ local MONTHS = { jan = 1, feb = 2, mar = 3, apr = 4, may = 5, jun = 6, jul = 7, 
 
 local function object(fields)
 	--: is(fields, Map(String, Json))
+	--: returns(Json)
 	local value = { is = "object", fields = fields } --: is(value, Json)
 	return value
 end
 local function items(list)
 	--: is(list, List(Json))
+	--: returns(Json)
 	local value = { is = "list", items = list } --: is(value, Json)
 	return value
 end
@@ -75,6 +77,7 @@ local function each(value)
 end
 local function text(value)
 	--: is(value, Optional(Json))
+	--: returns(String)
 	return schema.text(value) or ""
 end
 
@@ -176,6 +179,7 @@ end
 local function add_all(set, list)
 	--: is(set, Set(String))
 	--: is(list, Optional(Json))
+	--: returns()
 	for _, one in ipairs(each(list)) do set[text(one):lower()] = true end
 end
 
@@ -194,6 +198,7 @@ local function resting(tools, connect, close_after_ms, happened)
 	--: is(closed_why, Optional(String))
 	local function let_go(why)
 		--: is(why, String)
+		--: returns()
 		local own = current
 		current = nil
 		local close = own and own.close
@@ -218,6 +223,7 @@ local function resting(tools, connect, close_after_ms, happened)
 			local is_over = false
 			local function ended(outcome)
 				--: is(outcome, services.Outcome)
+				--: returns()
 				if not is_over then is_over = true hearing.ended(outcome) end
 			end
 			tools.wake(function() ended({ is = "refused", code = "CLOSED", why = why, value = { is = "null" } }) end, tools.now_ms())
@@ -257,6 +263,7 @@ local function mailbox_of(options, surroundings)
 	--: is(followers, Set(Function({ services.Happening }, {})))
 	local function tell(happening)
 		--: is(happening, services.Happening)
+		--: returns()
 		local all = {}
 		--: is(all, List(Function({ services.Happening }, {})))
 		for hear in pairs(followers) do all[#all + 1] = hear end
@@ -271,6 +278,7 @@ local function mailbox_of(options, surroundings)
 	-- What a server tells of new mails while it answers something else comes with that answer, and nobody else hears it.
 	local function notice(data)
 		--: is(data, List(Json))
+		--: returns()
 		for _, one in ipairs(data) do
 			if field(one, "EXISTS") then return tools.wake(function() tell({ is = "changed", what = "EXISTS", value = one }) end, tools.now_ms()) end
 		end
@@ -290,6 +298,7 @@ local function mailbox_of(options, surroundings)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Number }, {}))
+		--: returns()
 		local own = validity
 		if own then return next_(own) end
 		steps.now(imap.capability(connection, {}, function(about, asked)
@@ -323,6 +332,7 @@ local function mailbox_of(options, surroundings)
 		--: is(before, Number)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		open(steps, fail, function(now)
 			if now ~= before then return tools.wake(function() fail(results.failed("the server has assigned new IDs, so this mail can't be identified anymore")) end, tools.now_ms()) end
 			next_()
@@ -337,6 +347,7 @@ local function mailbox_of(options, surroundings)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Map(Number, Map(String, Json)) }, {}))
 		--: is(progress, Optional(Function({ Number, Optional(Number) }, {})))
+		--: returns()
 		if #numbers == 0 then return next_({}) end
 		steps.now(imap.uid_fetch(connection, { ["sequence-set"] = table.concat(numbers, ","), word = items(wanted) }, function(answer, outcome)
 			if not answer then return fail(trouble(outcome, false)) end
@@ -351,6 +362,7 @@ local function mailbox_of(options, surroundings)
 		--: is(numbers, List(Number))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Mail) }, {}))
+		--: returns()
 		fetch(steps, numbers, { "UID", "FLAGS", "INTERNALDATE", "ENVELOPE" }, fail, function(found)
 			local all = {}
 			--: is(all, List(Mail))
@@ -368,6 +380,7 @@ local function mailbox_of(options, surroundings)
 		--: is(keys, List(Json))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Number) }, {}))
+		--: returns()
 		-- What came since isn't found until the server has told of it, which it may put off until it's asked (RFC 9051, section 7).
 		steps.now(imap.noop(connection, {}, function(news, noticed)
 			if not news then return fail(trouble(noticed, false)) end
@@ -397,6 +410,7 @@ local function mailbox_of(options, surroundings)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		open_again(steps, own, fail, function()
 			steps.now(imap.uid_store(connection, { ["sequence-set"] = ("%d"):format(number), ["store-att-flags"] = { word = sign, FLAGS = { [".SILENT"] = nil, word = items(flags) } } }, function(answer, outcome)
 				if not answer then return fail(trouble(outcome, true)) end
@@ -456,6 +470,7 @@ local function mailbox_of(options, surroundings)
 		local function now(steps, told)
 			--: is(steps, results.Steps)
 			--: is(told, results.Told(Mail))
+			--: returns()
 			mails_of(steps, own, { number }, function() told({ is = "unclear", why = "the server didn't confirm whether it was marked" }) end, function(all)
 				--: is(all, List(Mail))
 				local mail = all[1]
@@ -638,6 +653,7 @@ local function mailbox_of(options, surroundings)
 	-- The one of these that is the one, or nil.
 	local function one_of(steps, own, numbers, is_it, told)
 		--: is(steps, results.Steps); is(own, Number); is(numbers, List(Number)); is(is_it, Function({ Mail }, { Boolean })); is(told, results.Told(Optional(Mail)))
+		--: returns()
 		mails_of(steps, own, numbers, told, function(all)
 			for _, one in ipairs(all) do if is_it(one) then return told(results.done(one)) end end
 			told(results.done(nil))
@@ -662,6 +678,7 @@ local function mailbox_of(options, surroundings)
 			local steps = results.steps()
 			local function is_it(one)
 				--: is(one, Mail)
+				--: returns(Boolean)
 				return one.reference ~= nil and one.reference.message_id == message_id
 			end
 			local function having(text, next_)
@@ -745,12 +762,14 @@ local function mailbox_of(options, surroundings)
 			end
 			local function looked(has_new)
 				--: is(has_new, Boolean)
+				--: returns()
 				tools.wake(check, tools.now_ms() + (is_check and not has_new and RARELY_MS or SOON_MS))
 				is_looking, is_check = false, false
 				if is_again and not is_over then look() end
 			end
 			local function fail(result)
 				--: is(result, results.Trouble)
+				--: returns()
 				if is_over then return end
 				follower.interrupted(results.why(result))
 				is_looking, is_check = false, false
@@ -784,6 +803,7 @@ local function mailbox_of(options, surroundings)
 			end
 			local function hear(happening)
 				--: is(happening, services.Happening)
+				--: returns()
 				if happening.is == "away" then follower.interrupted(happening.why)
 				else look() end
 			end
@@ -822,6 +842,7 @@ local function account(options)
 	local function forget(name, why)
 		--: is(name, String)
 		--: is(why, String)
+		--: returns()
 		local one = known[name]
 		known[name] = nil
 		if one then
@@ -904,6 +925,7 @@ local function account(options)
 		local function ask(returns, refused)
 			--: is(returns, Optional(List(Json)))
 			--: is(refused, Function({ services.Outcome }, {}))
+			--: returns()
 			steps.now(imap.list(own, { ["list-select-opts"] = nil, mailbox = "", ["mbox-or-pat"] = "*", ["list-return-opts"] = returns and { RETURN = returns } or nil }, function(answer, outcome)
 				if not answer then return refused(outcome) end
 				local all, found, is_there = {}, {}, {}

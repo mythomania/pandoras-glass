@@ -83,6 +83,7 @@ function M.new(opener, installing)
 	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		if kinds.of(around.thing.name) ~= "font" then return told(nil) end
 		local noted, saved = changes.new(), around.saved
 		local before = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(before, Map(String, Json))
@@ -386,6 +387,7 @@ function M.new(opener, installing)
 	end
 	local function small(_, _, side, told, of)
 		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: returns()
 		if kinds.of(of.name) ~= "font" then return told(nil) end
 		opener.small(side, told, of)
 	end

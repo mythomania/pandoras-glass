@@ -62,6 +62,7 @@ local VERSION = " left out 1"
 -- Whether what is left out may be something else if this changes.
 local function is_rules(key)
 	--: is(key, String)
+	--: returns(Boolean)
 	local name = key:match("[^/]*$")
 	return name == ".gitignore" or name == ".git"
 end

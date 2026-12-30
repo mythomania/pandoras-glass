@@ -58,16 +58,19 @@ function M.path_of(gives)
 end
 local function wants_change(gives)
 	--: is(gives, String)
+	--: returns(Boolean)
 	local worked, can_change = pcall(function() return values.fields(json.read_any(gives)).can_change == true end)
 	return worked and can_change
 end
 M.wants_change = wants_change
 function M.may_change(settings, gives, is_private)
 	--: is(settings, Settings); is(gives, String); is(is_private, Boolean)
+	--: returns(Boolean)
 	return wants_change(gives) and (is_private or settings.changes_without_encryption)
 end
 function M.is_private(link)
 	--: is(link, String)
+	--: returns(Boolean)
 	return link:sub(1, 6) == "https:" or servers.is_here(link)
 end
 
@@ -94,6 +97,7 @@ end
 
 local function same(one, other)
 	--: is(one, Settings); is(other, Settings)
+	--: returns(Boolean)
 	return one.is_on == other.is_on and one.port == other.port and one.changes_without_encryption == other.changes_without_encryption and one.keeps_versions == other.keeps_versions
 		and table.concat(one.listen, "\n") == table.concat(other.listen, "\n") and table.concat(one.addresses, "\n") == table.concat(other.addresses, "\n")
 end
@@ -124,6 +128,7 @@ function M.new(o)
 		local all, seen = {}, {} --: is(all, List(String)); is(seen, Set(String))
 		local function add(address)
 			--: is(address, String)
+			--: returns()
 			if not seen[address] then all[#all + 1] = address end
 			seen[address] = true
 		end
@@ -150,6 +155,7 @@ function M.new(o)
 		local mine = starts
 		local function start(why)
 			--: is(why, Optional(String))
+			--: returns()
 			if starts ~= mine then return end
 			is_preparing = false
 			if why then

@@ -87,6 +87,7 @@ return function(options)
 	-- Must use the same fields as disk_work's comparison. folders.told_by reads it.
 	local function told_by(status)
 		--: is(status, Status)
+		--: returns(String)
 		local own = ("%s %.0f %.0f %s"):format(status.kind, status.device, status.number, status.born)
 		return status.kind == "file" and ("%s %.0f %.0f.%09.0f"):format(own, status.size, status.mtime, status.mtime_ns) or own
 	end
@@ -137,6 +138,7 @@ return function(options)
 		end
 		local function below(where, name)
 			--: is(where, Where); is(name, String)
+			--: returns(String)
 			return where.path .. (where.path:sub(-1) == "/" and "" or "/") .. name
 		end
 
@@ -534,6 +536,7 @@ return function(options)
 			end
 			local function outline(told)
 				--: is(told, Function({ Optional(Outline), String }, {}))
+				--: returns()
 				ask("list", { path, was }, false, function(trouble) told(nil, results.why(trouble)) end, function(values)
 					local found = values[1]
 					local packed = type(found) == "table" and found.kind == "items" and found.items or {} --: is(packed, List(Value))
@@ -570,6 +573,7 @@ return function(options)
 			end
 			local function glance(most, told)
 				--: is(most, Number); is(told, Function({ Optional(Glance), String }, {}))
+				--: returns()
 				ask("glance", { path, was, most }, false, function(trouble) told(nil, results.why(trouble)) end, function(values)
 					local count, names = values[1], {} --: is(names, List(String))
 					for i, one in ipairs(values) do if i > 1 and type(one) == "string" then names[#names + 1] = one end end
@@ -676,11 +680,13 @@ return function(options)
 		disk.hold()
 		local function finish(result)
 			--: is(result, results.Result(results.WithLosses(results.Nothing)))
+			--: returns()
 			disk.let_go()
 			told(result)
 		end
 		local function fail(why)
 			--: is(why, Optional(String))
+			--: returns()
 			finish(why and results.failed(why) or { is = "unclear", why = "the process for disk access ended unexpectedly" })
 		end
 		local was = where.is == "listed" and disk_work.to_value(where.status) or disk_work.OUTERMOST --: is(was, Value)

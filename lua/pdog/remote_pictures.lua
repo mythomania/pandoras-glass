@@ -47,6 +47,7 @@ function M.new(o)
 	end
 	local function make_room(folder)
 		--: is(folder, String)
+		--: returns()
 		local all, sum = {}, 0 --: is(all, List({ path = String, size = Number, at = Number }))
 		for _, name in ipairs(o.files.list(folder) or {}) do
 			local path = folder .. "/" .. name.name
@@ -67,6 +68,7 @@ function M.new(o)
 	end
 	local function keep(address, content)
 		--: is(address, String); is(content, String)
+		--: returns()
 		local folder, path = o.folder, path_of(address)
 		if not folder or not path then return end
 		local ok, why = o.files.make_private(folder)

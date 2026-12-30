@@ -82,6 +82,7 @@ function M.new(o, saved, beside)
 	--: is(beside, Optional(Field))
 	--: is(o, Options)
 	--: is(saved, Optional(Saved))
+	--: returns(Field)
 	local before = nil
 	--: is(before, Optional(edits.Saved))
 	if saved then
@@ -145,6 +146,7 @@ function Field:has_lines() return self.on.multiline end
 local function is_middle(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Boolean)
 	local byte = text:byte(at + 1)
 	return byte ~= nil and byte >= 128 and byte < 192
 end
@@ -197,11 +199,13 @@ end
 
 function Field:replace_with(text)
 	--: is(text, String)
+	--: returns()
 	self:become(pieces.of(text))
 end
 
 function Field:become(version)
 	--: is(version, Version)
+	--: returns()
 	local on = self.on
 	local from, to, other_to = pieces.changed(on.content, version)
 	if from == to and from == other_to then return end
@@ -210,6 +214,7 @@ function Field:become(version)
 	--: is(parts, List(edits.Part))
 	local function moved(at)
 		--: is(at, Number)
+		--: returns(Number)
 		local by = 0
 		for _, one in ipairs(parts) do
 			if at <= one.pos then break end
@@ -225,6 +230,7 @@ end
 
 function Field:can_step(is_forth)
 	--: is(is_forth, Boolean)
+	--: returns(Boolean)
 	self.changes:read("")
 	return #(is_forth and self.on.undone or self.on.done) > 0
 end
@@ -240,6 +246,7 @@ end
 
 function Field:adopt(o)
 	--: is(o, Options)
+	--: returns()
 	self.changed = o.changed
 	if o.can_change ~= nil then self:let_change(o.can_change) end
 end
@@ -251,6 +258,7 @@ end
 
 function Field:let_change(so)
 	--: is(so, Boolean)
+	--: returns()
 	local on, help, worn = self.on, self.help, self.worn
 	if on.can_change == so then return end
 	if not so then
@@ -271,6 +279,7 @@ end
 
 function Field:compare(base, how, colored)
 	--: is(base, Optional(Version)); is(how, Optional(difference.How)); is(colored, Optional(colorers.Colored))
+	--: returns()
 	local before = self.comparison
 	if before then before:close() end
 	local new = base and comparisons.new(self.on, base, how or { ignores_space = false }, function() self:touched() end) or nil
@@ -286,6 +295,7 @@ end
 
 function Field:mark_changes(base, later)
 	--: is(base, Optional(Version)); is(later, Function({ Function({}, {}) }, {}))
+	--: returns()
 	local before, stop = self.marks, self.stop_marking
 	if stop then stop() end
 	self.stop_marking = nil
@@ -323,6 +333,7 @@ end
 M.text_of, M.is_same, M.sharing = pieces.whole, pieces.is_equal, pieces.sharing
 function Field:outlines_by(read)
 	--: is(read, Outline)
+	--: returns()
 	self.outline = read
 end
 
@@ -338,6 +349,7 @@ end
 
 function Field:share(version)
 	--: is(version, Version)
+	--: returns()
 	local shared = pieces.sharing(self.on.content, version)
 	self.on:hold(shared)
 	self.before = shared
@@ -347,6 +359,7 @@ end
 
 function Field:know(version)
 	--: is(version, Version)
+	--: returns()
 	self.on:know(version)
 end
 
@@ -372,6 +385,7 @@ end
 
 function Field:show_place(place)
 	--: is(place, Place)
+	--: returns()
 	local on, from, to = self.on, place.from_byte, place.to_byte
 	if pieces.between(on.content, from, to) ~= place.text then
 		local text = on:text()
@@ -393,6 +407,7 @@ end
 
 function Field:write_as(code)
 	--: is(code, Optional(Code))
+	--: returns()
 	self.code = code
 	local folding = self.folding
 	if code and not folding then
@@ -417,6 +432,7 @@ end
 
 function Field:mark_tokens(read)
 	--: is(read, Optional(Function({ String }, { List(editors.Token) })))
+	--: returns()
 	local content, known = nil, {} --: is(content, Optional(Version)); is(known, List(editors.Token))
 	local tokens = nil --: is(tokens, Optional(editors.Tokens))
 	if read then
@@ -434,6 +450,7 @@ end
 
 function Field:help_with(help)
 	--: is(help, Optional(field_help.Help))
+	--: returns()
 	local before = self.help
 	if before then before:close() end
 	self.help = help
@@ -464,6 +481,7 @@ end
 
 function Field:color(colored)
 	--: is(colored, Optional(colorers.Colored))
+	--: returns()
 	local before = self.coloring
 	if before then before:close() end
 	local unfollow = self.unfollow

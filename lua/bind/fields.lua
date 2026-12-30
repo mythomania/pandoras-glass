@@ -48,6 +48,7 @@ local fields = {}
 -- The type of a value for LuaJIT, or "".
 function fields.value_type(type)
 	--: is(type, Type)
+	--: returns(String)
 	local target = resolve(type)
 	if target.kind == "boolean" then
 		-- Read as a number, because C's memory could contain any value.
@@ -63,6 +64,7 @@ end
 -- A field of a struct, including those of anonymous structs in it.
 local function field_of(record, name)
 	--: is(record, Record); is(name, String)
+	--: returns(Optional(Found))
 	for _, field in ipairs(record.fields) do
 		local inner = resolve(field.type).record
 		if field.name == name then
@@ -98,6 +100,7 @@ end
 
 local function parts_of(path)
 	--: is(path, String)
+	--: returns(List(String))
 	local parts = {}
 	--: is(parts, List(String))
 	for part in path:gmatch("[^.]+") do
@@ -146,6 +149,7 @@ local function walk(start, parts, about, is_address)
 	--: is(bases, List(Base)); is(shared, List(Number))
 	local function enter(own, path, offset)
 		--: is(own, Record); is(path, String); is(offset, Number)
+		--: returns()
 		local base = { key = own.tag, path = "", record = own, access = path, offset = offset }
 		--: is(base, Base)
 		bases[#bases + 1] = base
@@ -353,6 +357,7 @@ end
 
 function fields.names(record, about, is_left_out)
 	--: is(record, Record); is(about, About); is(is_left_out, Map(Record, String))
+	--: returns(List(String))
 	local names = {}
 	--: is(names, List(String))
 	local inside = {}
@@ -361,6 +366,7 @@ function fields.names(record, about, is_left_out)
 	-- that are already on the way.
 	local function add(own, prefix, outer)
 		--: is(own, Record); is(prefix, String); is(outer, List(Level))
+		--: returns()
 		inside[own] = true
 		for _, field in ipairs(own.fields) do
 			local target, name = resolve(field.type), field.name

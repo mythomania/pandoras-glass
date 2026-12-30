@@ -100,6 +100,7 @@ for cp = 0, 255 do cache[cp] = lookup(cp) end
 
 function M.class(cp)
 	--: is(cp, Number)
+	--: returns(Number)
 	local c = cache[cp]
 	if not c then
 		c = lookup(cp)
@@ -373,6 +374,7 @@ end
 -- X10: resolves the isolating run sequences.
 local function sequences(runs, levels, para_level, cps)
 	--: is(runs, List(Run))
+	--: returns()
 	local run_at, is_continuation = {}, {}
 	for _, run in ipairs(runs) do run_at[run.first] = run end
 	for _, run in ipairs(runs) do
@@ -404,6 +406,7 @@ function M.resolve(cls, base, cps)
 	--: is(cls, List(Number))
 	--: is(base, Optional(String))
 	--: is(cps, Optional(List(Number)))
+	--: returns(Para)
 	local is_ltr = base ~= "rtl"
 	for _, c in ipairs(cls) do
 		if NOT_LTR[c] then is_ltr = false end
@@ -424,6 +427,7 @@ end
 
 function M.paragraph(cps, base)
 	--: is(cps, List(Number))
+	--: returns(Para)
 	local is_ltr = base ~= "rtl"
 	for _, cp in ipairs(cps) do
 		if NOT_LTR[M.class(cp)] then is_ltr = false end

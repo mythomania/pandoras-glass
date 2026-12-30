@@ -104,6 +104,7 @@ return function(o)
 	local CHECKER, checkers = 32, {} --: is(checkers, Map(String, paints.Image))
 	local function checkers_of(one, other)
 		--: is(one, Number); is(other, Number)
+		--: returns(paints.Image)
 		local key = one .. " " .. other
 		local known = checkers[key]
 		if known then return known end
@@ -117,6 +118,7 @@ return function(o)
 	local SUBTITLES = { srt = true, ass = true, ssa = true, vtt = true } --: is(SUBTITLES, Set(String))
 	local function subtitles_beside(path)
 		--: is(path, String)
+		--: returns(List(film_ways.Beside))
 		local folder, name = path:match("^(.*)/([^/]*)$")
 		local stem, out = name and name:match("^(.+)%.[^.]*$"), {}
 		--: is(out, List(film_ways.Beside))
@@ -146,6 +148,7 @@ return function(o)
 	-- The stamp that an index has of the file with this mark of a listing, if it's as it is now; "": the mark isn't a file's status on a disk, or the file is too new for a stamp.
 	local function stamp_of(mark, unix_seconds)
 		--: is(mark, String); is(unix_seconds, Number)
+		--: returns(String)
 		local worked, status = pcall(function() return (disk_work.from_text(mark)) end)
 		if not worked then status = nil end
 		if not status or status.kind ~= "file" then return "" end
@@ -244,6 +247,7 @@ return function(o)
 	end
 	local function pixels_of(items, area, by)
 		--: is(items, List(boards.Item)); is(area, pictures.Part); is(by, Number)
+		--: returns(memories.UInt32s)
 		return require("drawings.drawn").pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, w = area.width, h = area.height }, by, letters)
 	end
 	local pdf_fonts = require("pdf.fonts")()
@@ -310,6 +314,7 @@ return function(o)
 	local SVG = { id = "svg", value = "text", label = "SVG" } --: is(SVG, also.Kind)
 	local function svg_of(around)
 		--: is(around, way.Around)
+		--: returns(Optional(also.Kind))
 		return require("files.kinds").ending(around.thing.name) == "svg" and SVG or nil
 	end
 	local font_folder = sys.font_folder

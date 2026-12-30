@@ -88,6 +88,7 @@ end
 
 function Popups:close(told)
 	--: is(told, Boolean)
+	--: returns()
 	for i = #self.list, 1, -1 do
 		local p = self.list[i]
 		if p then p:finish(told) end
@@ -119,6 +120,7 @@ function Popup:is_placed()
 end
 function Popup:show(list, changed)
 	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: returns()
 	if self.is_told then self.pane:show(list, changed) end
 end
 
@@ -135,6 +137,7 @@ end
 
 function Popup:move(place)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local popups, pane, root = self.popups, self.pane, self.popups.root
 	if self.closed or not root then return false end
 	self.place = place
@@ -153,6 +156,7 @@ end
 -- Closes it after those in it.
 function Popup:finish(told)
 	--: is(told, Boolean)
+	--: returns()
 	if self.closed then return end
 	local popups = self.popups
 	local list = popups.list

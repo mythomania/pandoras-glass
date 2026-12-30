@@ -29,6 +29,7 @@ local TAKEN = { Function = true, Optional = true, String = true, Natural = true,
 
 local function word_of(name)
 	--: is(name, String)
+	--: returns(String)
 	local own = name:gsub("[^%w_]+", "_"):gsub("^_+", ""):gsub("_+$", "")
 	if own == "" or own:find("^%d") or RESERVED[own] then own = "_" .. own end
 	return own
@@ -54,6 +55,7 @@ function M.write(service, wanted, about)
 	for word in pairs(TAKEN) do taken[word:lower()] = true end
 	local function free(name)
 		--: is(name, String)
+		--: returns(String)
 		local own, count = word_of(name), 1
 		own = own:sub(1, 1):upper() .. own:sub(2)
 		if own:sub(1, 1) == "_" then own = "T" .. own end
@@ -74,6 +76,7 @@ function M.write(service, wanted, about)
 		--: is(text, String)
 		--: is(writing, String)
 		--: is(reading, String)
+		--: returns()
 		functions[#functions + 1] = ("function M.write_%s(value)\n\t--: is(value, %s)\n\t--: returns(Json)\n%send\nfunction M.read_%s(value)\n\t--: is(value, Optional(Json))\n\t--: returns(Optional(%s))\n%send\n")
 			:format(name, text, writing, name, text, reading)
 	end
@@ -92,6 +95,7 @@ function M.write(service, wanted, about)
 	-- May be null, which is nil then.
 	local function can_be_null(type_)
 		--: is(type_, Type)
+		--: returns(Boolean)
 		local either = types.as_either(types.flat(type_, names))
 		if not either then return false end
 		local one, has_null = real_one(either)
@@ -245,6 +249,7 @@ local M = {}
 
 function M.is_something(value)
 	--: is(value, Optional(Json))
+	--: returns(Boolean)
 	return value ~= nil and not (type(value) == "table" and value.is == "null")
 end
 function M.write_any(value)

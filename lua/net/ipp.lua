@@ -170,6 +170,7 @@ end
 -- Writing (RFC 8010, section 3).
 local function short(text)
 	--: is(text, String)
+	--: returns(String)
 	return packets.number(#text, 2) .. text
 end
 local function signed(value)
@@ -186,6 +187,7 @@ local function encode(registry, name, attribute, value)
 	--: returns(Optional(Number), String, String)
 	local function tag(called)
 		--: is(called, String)
+		--: returns(Number)
 		return registry.tags[TAGS[called] or called] or 0
 	end
 	local kinds = attribute and attribute.kinds or {}
@@ -266,6 +268,7 @@ local function value_at(self, tag, name, length, attribute)
 	self.at = at + length
 	local function whole(from)
 		--: is(from, Number)
+		--: returns(Number)
 		local n = packets.number_at(bytes, from, 4) or 0
 		return n >= 2 ^ 31 and n - 2 ^ 32 or n
 	end
@@ -279,6 +282,7 @@ local function value_at(self, tag, name, length, attribute)
 	elseif tag == tags.dateTime and #bytes >= 11 then
 		local function at_(i)
 			--: is(i, Number)
+			--: returns(String)
 			return ("%02d"):format(bytes:byte(i) or 0)
 		end
 		return ("%04d"):format(packets.number_at(bytes, 1, 2) or 0) .. "-" .. at_(3) .. "-" .. at_(4) .. "T" .. at_(5) .. ":" .. at_(6) .. ":" .. at_(7) .. bytes:sub(9, 9) .. at_(10) .. ":" .. at_(11)
@@ -499,6 +503,7 @@ function M.request(registry, number, options, arguments)
 		--: is(group, String)
 		--: is(name, String)
 		--: is(value, Json)
+		--: returns()
 		parts[#parts + 1] = write_attribute(registry, name, attribute_of(registry, group, name), value, false)
 	end
 	-- The first ones have an order (RFC 8011, section 4.1.4).
@@ -594,6 +599,7 @@ function M.connect(tools, reach, registry, options, done)
 				local is_over = false
 				local function ended(own)
 					--: is(own, services.Outcome)
+					--: returns()
 					if not is_over then is_over = true hearing.ended(own) end
 				end
 				tools.wake(function() ended({ is = "wrong", problems = problems }) end, tools.now_ms())

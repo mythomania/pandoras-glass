@@ -29,6 +29,7 @@ function M.helper(options)
 	--: is(open_text, Optional(Function({ helpers.NewText }, { helpers.OpenText })))
 	open_text = function(new)
 		--: is(new, helpers.NewText)
+		--: returns(helpers.OpenText)
 		local is_old = false
 		local function list_problems(told)
 			--: is(told, results.Told(List(helpers.Problem)))

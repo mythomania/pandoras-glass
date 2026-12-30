@@ -47,12 +47,14 @@ Lines.__index = Lines
 local function begin_anew(self, from)
 	--: is(self, Lines)
 	--: is(from, Number)
+	--: returns()
 	self.lines, self.size, self.from, self.read_to = {}, 0, from, nil
 	self.is_at_start, self.is_over, self.trouble = from == -math.huge, false, nil
 end
 
 local function size_of(line)
 	--: is(line, Line)
+	--: returns(Number)
 	local size = #line.event
 	for _, one in ipairs(line.drawn or {}) do size = size + one.pixels:size() + one.colors:size() end
 	return size
@@ -63,6 +65,7 @@ end
 local function add(self, line)
 	--: is(self, Lines)
 	--: is(line, Line)
+	--: returns()
 	local lines, goal = self.lines, self.goal
 	self.size = self.size + size_of(line)
 	if line.drawn then
@@ -92,6 +95,7 @@ local function drawn_of(self, sub, i)
 	--: is(self, Lines)
 	--: is(sub, ffmpeg.AVSubtitle)
 	--: is(i, Number)
+	--: returns(Optional(Drawn))
 	local f = self.f
 	local w, h, line = f.AVSubtitle_rects_w(sub, i) or 0, f.AVSubtitle_rects_h(sub, i) or 0, f.AVSubtitle_rects_linesize(sub, i, 0) or 0
 	if w < 1 or h < 1 or line < w then return nil end
@@ -128,6 +132,7 @@ local function add_drawn(self, sub, at, duration)
 	--: is(sub, ffmpeg.AVSubtitle)
 	--: is(at, Number)
 	--: is(duration, Number)
+	--: returns()
 	local f, second = self.f, self.second
 	local from, to = f.AVSubtitle_start_display_time(sub), f.AVSubtitle_end_display_time(sub)
 	local drawn, length = {}, -1
@@ -176,6 +181,7 @@ end
 -- Reads one packet.
 local function read(self)
 	--: is(self, Lines)
+	--: returns()
 	local f, track = self.f, self.track
 	local packet = track.packet
 	local is_there, reason = f.av_read_frame(track.film, packet)
@@ -292,6 +298,7 @@ local function lines(sys, track, clock_unit, start, write, times, stored)
 	--: is(start, Number)
 	--: is(times, Times)
 	--: is(stored, Stored)
+	--: returns(Lines)
 	local second = track.den / track.num
 	local found = {}
 	--: is(found, List(Line))

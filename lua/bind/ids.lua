@@ -25,6 +25,7 @@ Id.__index = Id
 
 local function refuse_busy(label, kind)
 	--: is(label, String); is(kind, Kind)
+	--: returns()
 	error(label .. ": no " .. kind.name .. " can be used while a call of its library is still running", 4)
 end
 
@@ -43,6 +44,7 @@ return function(drop)
 	-- key: its bytes. value: for C, in its own memory
 	function ids.new(kind, key, value)
 		--: is(kind, Kind); is(key, String); is(value, Address)
+		--: returns(Id)
 		local id = setmetatable({ kind = kind, value = value }, Id)
 		--: is(id.called, Optional(Map(String, Number)))
 		kind.known[key] = id
@@ -51,6 +53,7 @@ return function(drop)
 
 	function ids.id(label, kind, value)
 		--: is(label, String); is(kind, Kind); is(value, Id)
+		--: returns()
 		if type(value) ~= "table" or value.kind ~= kind then
 			checks.refuse(label, "a " .. kind.name, value)
 		elseif kind.owner.busy > 0 then
@@ -62,6 +65,7 @@ return function(drop)
 
 	function ids.purge(owner)
 		--: is(owner, Owner)
+		--: returns()
 		if owner.busy > 0 or #owner.kept == 0 then
 			return
 		end
@@ -84,6 +88,7 @@ return function(drop)
 
 	function ids.keep(owner, id, cell)
 		--: is(owner, Owner); is(id, Optional(Id)); is(cell, Optional(Cell))
+		--: returns()
 		if not id then
 			return
 		elseif #owner.kept >= owner.next_purge then

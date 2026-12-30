@@ -51,16 +51,19 @@ function M.new(o)
 
 	local function call(at, name, given, told)
 		--: is(at, String); is(name, String); is(given, Optional(Json)); is(told, Function({ Optional(Json), Optional(String) }, {}))
+		--: returns()
 		reach.call(at, name, given, function(got) if got.is == "done" then told(got.value.value, nil) else told(nil, results.why(got)) end end)
 	end
 	-- As a text, which is what goes to the computer.
 	local function read(blob, told)
 		--: is(blob, browsers.Blob); is(told, Function({ Optional(String), Optional(String) }, {}))
+		--: returns()
 		blob.arrayBuffer()["then"](function(buffer) told(bytes.text_of(browser.Uint8Array.new(buffer)), nil) end, function(trouble) told(nil, trouble.message) end)
 	end
 
 	local function add(files, folder_at, from)
 		--: is(files, List(Came)); is(folder_at, String); is(from, Own)
+		--: returns()
 		local state = { is_stopped = false } --: is(state, State)
 		local done, total, said = 0, 0, now_ms()
 		running[#running + 1] = { from = from, state = state }
@@ -69,6 +72,7 @@ function M.new(o)
 		-- Goes on, unless it was stopped.
 		local function sent(count, told, go_on)
 			--: is(count, Number); is(told, Told); is(go_on, Function({}, {}))
+			--: returns()
 			if state.is_stopped then return told("Upload canceled.") end
 			done = done + count
 			if now_ms() - said >= PROGRESS_MS then
@@ -79,6 +83,7 @@ function M.new(o)
 		end
 		local function write_file(at, name, file, told)
 			--: is(at, String); is(name, String); is(file, browsers.File); is(told, Told)
+			--: returns()
 			if file.size <= AT_ONCE then
 				return read(file, function(content, why)
 					if not content then return told(why) end
@@ -93,10 +98,12 @@ function M.new(o)
 				if type(own_at) ~= "string" then return told("Unexpected response from the computer.") end
 				local function give_up(trouble)
 					--: is(trouble, Optional(String))
+					--: returns()
 					call(own_at, "give_up", nil, function() told(trouble) end)
 				end
 				local function go(at_byte)
 					--: is(at_byte, Number)
+					--: returns()
 					if at_byte >= file.size then
 						return call(own_at, "finish", nil, function(_, trouble) if trouble then give_up(trouble) else told(nil) end end)
 					end
@@ -114,6 +121,7 @@ function M.new(o)
 		end
 		local function write(at, name, came, told)
 			--: is(at, String); is(name, String); is(came, Came); is(told, Told)
+			--: returns()
 			local file, list = came.file, came.list
 			if file then return write_file(at, name, file, told) end
 			if not list then return told("It can't be read.") end
@@ -128,6 +136,7 @@ function M.new(o)
 					end
 					local function go(i)
 						--: is(i, Number)
+						--: returns()
 						local one = all[i]
 						if not one then return told(nil) end
 						write(own_at, one.name, one, function(wrong) if wrong then told(wrong) else go(i + 1) end end)

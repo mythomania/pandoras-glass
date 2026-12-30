@@ -44,6 +44,7 @@ local function nothing() end
 -- What is at the place of `around` now: the same part of it, or nil.
 local function now_of(around, part, told)
 	--: is(around, Around); is(part, Thing); is(told, Function({ Optional(Thing), Optional(String) }, {}))
+	--: returns()
 	around.reach.find(around.thing.at, function(found)
 		if found.is ~= "done" then return told(nil, results.why(found)) end
 		local one = thing.read(around.types, found.value.type, found.value.value)

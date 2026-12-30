@@ -13,6 +13,7 @@ local DEEPEST = 200
 
 local function utf8(code)
 	--: is(code, Number)
+	--: returns(String)
 	local floor, char = math.floor, string.char
 	if code < 0x80 then return char(code) end
 	if code < 0x800 then return char(0xC0 + floor(code / 64), 0x80 + code % 64) end
@@ -22,6 +23,7 @@ end
 
 function M.plain(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("&(#?x?)(%w+);", function(kind, name)
 		if kind == "" then return ENTITIES[name] or "&" .. name .. ";" end
 		local code = tonumber(name, kind == "#x" and 16 or 10)
@@ -57,6 +59,7 @@ local function read(text)
 		local function past(ending, what)
 			--: is(ending, String)
 			--: is(what, String)
+			--: returns(Number)
 			local _, stop = text:find(ending, open, true)
 			if not stop then error(what .. " has no end", 0) end
 			return stop + 1

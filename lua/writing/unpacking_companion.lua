@@ -18,6 +18,7 @@ return function(sys)
 
 	local function is_right(bytes, sum)
 		--: is(bytes, String); is(sum, String)
+		--: returns(Boolean)
 		return hash.hex(hash.sha256(bytes)) == sum
 	end
 	local function unpack_to(packed, to, sum)

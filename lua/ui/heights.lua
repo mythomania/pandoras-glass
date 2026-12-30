@@ -40,6 +40,7 @@ function Heights:note(count, i, high)
 	--: is(count, Number)
 	--: is(i, Number)
 	--: is(high, Number)
+	--: returns()
 	if count ~= self.count then self.count, self.at, self.sums, self.knowns, self.logs, self.n = count, {}, {}, {}, 0, 0 end
 	local before = self.at[i]
 	if before == high then return end
@@ -56,6 +57,7 @@ end
 
 function Heights:before(i)
 	--: is(i, Number)
+	--: returns(Optional(Number))
 	if self.n == 0 then return nil end
 	local sums, knowns, sum, known, j = self.sums, self.knowns, 0, 0, min(i - 1, self.count)
 	while j > 0 do

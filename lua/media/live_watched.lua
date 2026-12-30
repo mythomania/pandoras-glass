@@ -28,6 +28,7 @@ local Live_originals = weak_map() --: is(Live_originals, Map(live.Live, live.Liv
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -39,6 +40,7 @@ local function images_watcher(watcher)
 end
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Image, images_watched.Image))
 	return images_watched.kinds.Image(images_watcher(watcher))
 end
 
@@ -60,6 +62,7 @@ local function sounds_visitor(visitor)
 end
 local function kind_sounds_Samples(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(sounds.Samples, sounds_watched.Samples))
 	return sounds_watched.kinds.Samples(sounds_watcher(watcher))
 end
 
@@ -70,6 +73,7 @@ function kinds.LivePictures(_)
 end
 function texts.LivePictures(value)
 	--: is(value, live.LivePictures)
+	--: returns(String)
 	return watching.fields("LivePictures", watching.field("width_px", watching.number_text(value.width_px)) .. watching.field("height_px", watching.number_text(value.height_px)) .. watching.field("pictures_per_second", watching.optional_text(watching.number_text)(value.pictures_per_second)))
 end
 
@@ -80,6 +84,7 @@ function kinds.LiveSound(_)
 end
 function texts.LiveSound(value)
 	--: is(value, live.LiveSound)
+	--: returns(String)
 	return watching.fields("LiveSound", watching.field("channels", watching.number_text(value.channels)) .. watching.field("samples_per_second", watching.number_text(value.samples_per_second)))
 end
 
@@ -90,6 +95,7 @@ function kinds.Kind(_)
 end
 function texts.Kind(value)
 	--: is(value, live.Kind)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -106,6 +112,7 @@ function kinds.PictureNow(watcher)
 end
 function texts.PictureNow(value)
 	--: is(value, PictureNow)
+	--: returns(String)
 	return watching.fields("PictureNow", watching.field("image", images_watched.texts.Image(value.image)) .. watching.field("at_seconds", watching.number_text(value.at_seconds)))
 end
 
@@ -122,6 +129,7 @@ function kinds.SoundNow(watcher)
 end
 function texts.SoundNow(value)
 	--: is(value, SoundNow)
+	--: returns(String)
 	return watching.fields("SoundNow", watching.field("samples", sounds_watched.texts.Samples(value.samples)) .. watching.field("at_seconds", watching.number_text(value.at_seconds)))
 end
 
@@ -132,6 +140,7 @@ function kinds.Missed(_)
 end
 function texts.Missed(value)
 	--: is(value, live.Missed)
+	--: returns(String)
 	return watching.fields("Missed", watching.field("what", texts.Kind(value.what)) .. watching.field("seconds", watching.number_text(value.seconds)))
 end
 
@@ -174,11 +183,13 @@ function kinds.On(watcher)
 end
 function texts.On(_)
 	--: is(_, live.On)
+	--: returns(String)
 	return "On"
 end
 function walks.On(value, visitor)
 	--: is(value, live.On)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.On
 	if take then take(value) end
 end
@@ -216,11 +227,13 @@ function kinds.Live(watcher)
 end
 function texts.Live(value)
 	--: is(value, live.Live)
+	--: returns(String)
 	return watching.fields("Live", watching.field("pictures", watching.optional_text(texts.LivePictures)(value.pictures)) .. watching.field("sound", watching.optional_text(texts.LiveSound)(value.sound)))
 end
 function walks.Live(value, visitor)
 	--: is(value, live.Live)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Live
 	if take then take(value) end
 end
@@ -242,6 +255,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "sounds.SoundSource.read" then
 		sounds_watched.visit(call, sounds_visitor(visitor))
 	elseif call.does == "live.On.picture" then

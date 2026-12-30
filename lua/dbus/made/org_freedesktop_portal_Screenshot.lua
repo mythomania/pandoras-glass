@@ -23,6 +23,7 @@ local writing = {}
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
@@ -32,6 +33,7 @@ function call.Screenshot(object, parent_window, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(ScreenshotAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Screenshot", signature = "sa{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -51,6 +53,7 @@ function call.PickColor(object, parent_window, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(PickColorAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "PickColor", signature = "sa{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -68,6 +71,7 @@ function read.AvailableTargets(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "AvailableTargets", "u", calls.reading.u, options, done)
 end
 
@@ -75,6 +79,7 @@ function read.version(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
 end
 
@@ -115,6 +120,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

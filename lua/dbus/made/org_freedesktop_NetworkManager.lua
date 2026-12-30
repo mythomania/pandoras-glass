@@ -103,18 +103,21 @@ end
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
 function writing.aDsaDsvEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, Map(String, values.Variant)))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, writing.aDsvE)
 end
 
 function writing.ao(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.o)
 end
 
@@ -123,6 +126,7 @@ function call.Reload(object, flags, options, done)
 	--: is(flags, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Reload", signature = "u", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -134,6 +138,7 @@ function call.GetDevices(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetDevicesAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetDevices", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ao", function(from)
 		--: is(from, wire.Reader)
@@ -147,6 +152,7 @@ function call.GetAllDevices(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetAllDevicesAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetAllDevices", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ao", function(from)
 		--: is(from, wire.Reader)
@@ -161,6 +167,7 @@ function call.GetDeviceByIpIface(object, iface, options, done)
 	--: is(iface, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetDeviceByIpIfaceAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetDeviceByIpIface", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -180,6 +187,7 @@ function call.ActivateConnection(object, connection, device, specific_object, op
 	--: is(specific_object, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(ActivateConnectionAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ActivateConnection", signature = "ooo", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -201,6 +209,7 @@ function call.AddAndActivateConnection(object, connection, device, specific_obje
 	--: is(specific_object, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(AddAndActivateConnectionAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "AddAndActivateConnection", signature = "a{sa{sv}}oo", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -223,6 +232,7 @@ function call.AddAndActivateConnection2(object, connection, device, specific_obj
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(AddAndActivateConnection2Answer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "AddAndActivateConnection2", signature = "a{sa{sv}}ooa{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -243,6 +253,7 @@ function call.DeactivateConnection(object, active_connection, options, done)
 	--: is(active_connection, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "DeactivateConnection", signature = "o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -255,6 +266,7 @@ function call.Sleep(object, sleep, options, done)
 	--: is(sleep, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Sleep", signature = "b", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -267,6 +279,7 @@ function call.Enable(object, enable, options, done)
 	--: is(enable, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Enable", signature = "b", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -278,6 +291,7 @@ function call.GetPermissions(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetPermissionsAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetPermissions", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a{ss}", function(from)
 		--: is(from, wire.Reader)
@@ -293,6 +307,7 @@ function call.SetLogging(object, level, domains, options, done)
 	--: is(domains, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetLogging", signature = "ss", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -305,6 +320,7 @@ function call.GetLogging(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetLoggingAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetLogging", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ss", function(from)
 		--: is(from, wire.Reader)
@@ -318,6 +334,7 @@ function call.CheckConnectivity(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(CheckConnectivityAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CheckConnectivity", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "u", function(from)
 		--: is(from, wire.Reader)
@@ -331,6 +348,7 @@ function call.state(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(stateAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "state", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "u", function(from)
 		--: is(from, wire.Reader)
@@ -347,6 +365,7 @@ function call.CheckpointCreate(object, devices, rollback_timeout, flags, options
 	--: is(flags, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(CheckpointCreateAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CheckpointCreate", signature = "aouu", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -366,6 +385,7 @@ function call.CheckpointDestroy(object, checkpoint, options, done)
 	--: is(checkpoint, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CheckpointDestroy", signature = "o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -378,6 +398,7 @@ function call.CheckpointRollback(object, checkpoint, options, done)
 	--: is(checkpoint, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(CheckpointRollbackAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CheckpointRollback", signature = "o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -396,6 +417,7 @@ function call.CheckpointAdjustRollbackTimeout(object, checkpoint, add_timeout, o
 	--: is(add_timeout, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CheckpointAdjustRollbackTimeout", signature = "ou", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -407,12 +429,14 @@ end
 function hear.CheckPermissions(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "CheckPermissions", "", calls.nothing, heard)
 end
 
 function hear.StateChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(StateChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "StateChanged", "u", function(from)
 		--: is(from, wire.Reader)
 		local all = { state = from:u() }
@@ -424,6 +448,7 @@ end
 function hear.DeviceAdded(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(DeviceAddedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "DeviceAdded", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { device_path = from:o() }
@@ -435,6 +460,7 @@ end
 function hear.DeviceRemoved(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(DeviceRemovedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "DeviceRemoved", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { device_path = from:o() }
@@ -447,6 +473,7 @@ function read.Devices(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Devices", "ao", reading.ao, options, done)
 end
 
@@ -454,6 +481,7 @@ function read.AllDevices(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "AllDevices", "ao", reading.ao, options, done)
 end
 
@@ -461,6 +489,7 @@ function read.Checkpoints(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Checkpoints", "ao", reading.ao, options, done)
 end
 
@@ -468,6 +497,7 @@ function read.NetworkingEnabled(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NetworkingEnabled", "b", calls.reading.b, options, done)
 end
 
@@ -475,6 +505,7 @@ function read.WirelessEnabled(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "WirelessEnabled", "b", calls.reading.b, options, done)
 end
 
@@ -483,6 +514,7 @@ function write.WirelessEnabled(object, value, options, done)
 	--: is(value, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "WirelessEnabled", "b", function(to)
 		--: is(to, wire.Writer)
 		to:b(value)
@@ -493,6 +525,7 @@ function read.WirelessHardwareEnabled(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "WirelessHardwareEnabled", "b", calls.reading.b, options, done)
 end
 
@@ -500,6 +533,7 @@ function read.WwanEnabled(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "WwanEnabled", "b", calls.reading.b, options, done)
 end
 
@@ -508,6 +542,7 @@ function write.WwanEnabled(object, value, options, done)
 	--: is(value, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "WwanEnabled", "b", function(to)
 		--: is(to, wire.Writer)
 		to:b(value)
@@ -518,6 +553,7 @@ function read.WwanHardwareEnabled(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "WwanHardwareEnabled", "b", calls.reading.b, options, done)
 end
 
@@ -525,6 +561,7 @@ function read.WimaxEnabled(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "WimaxEnabled", "b", calls.reading.b, options, done)
 end
 
@@ -533,6 +570,7 @@ function write.WimaxEnabled(object, value, options, done)
 	--: is(value, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "WimaxEnabled", "b", function(to)
 		--: is(to, wire.Writer)
 		to:b(value)
@@ -543,6 +581,7 @@ function read.WimaxHardwareEnabled(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "WimaxHardwareEnabled", "b", calls.reading.b, options, done)
 end
 
@@ -550,6 +589,7 @@ function read.RadioFlags(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RadioFlags", "u", calls.reading.u, options, done)
 end
 
@@ -557,6 +597,7 @@ function read.ActiveConnections(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ActiveConnections", "ao", reading.ao, options, done)
 end
 
@@ -564,6 +605,7 @@ function read.PrimaryConnection(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PrimaryConnection", "o", calls.reading.o, options, done)
 end
 
@@ -571,6 +613,7 @@ function read.PrimaryConnectionType(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PrimaryConnectionType", "s", calls.reading.s, options, done)
 end
 
@@ -578,6 +621,7 @@ function read.Metered(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Metered", "u", calls.reading.u, options, done)
 end
 
@@ -585,6 +629,7 @@ function read.ActivatingConnection(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ActivatingConnection", "o", calls.reading.o, options, done)
 end
 
@@ -592,6 +637,7 @@ function read.Startup(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Startup", "b", calls.reading.b, options, done)
 end
 
@@ -599,6 +645,7 @@ function read.Version(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Version", "s", calls.reading.s, options, done)
 end
 
@@ -606,6 +653,7 @@ function read.VersionInfo(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Number)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "VersionInfo", "au", reading.au, options, done)
 end
 
@@ -613,6 +661,7 @@ function read.Capabilities(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Number)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Capabilities", "au", reading.au, options, done)
 end
 
@@ -620,6 +669,7 @@ function read.State(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "State", "u", calls.reading.u, options, done)
 end
 
@@ -627,6 +677,7 @@ function read.Connectivity(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Connectivity", "u", calls.reading.u, options, done)
 end
 
@@ -634,6 +685,7 @@ function read.ConnectivityCheckAvailable(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ConnectivityCheckAvailable", "b", calls.reading.b, options, done)
 end
 
@@ -641,6 +693,7 @@ function read.ConnectivityCheckEnabled(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ConnectivityCheckEnabled", "b", calls.reading.b, options, done)
 end
 
@@ -649,6 +702,7 @@ function write.ConnectivityCheckEnabled(object, value, options, done)
 	--: is(value, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "ConnectivityCheckEnabled", "b", function(to)
 		--: is(to, wire.Writer)
 		to:b(value)
@@ -659,6 +713,7 @@ function read.ConnectivityCheckUri(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ConnectivityCheckUri", "s", calls.reading.s, options, done)
 end
 
@@ -666,6 +721,7 @@ function read.GlobalDnsConfiguration(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Map(String, values.Variant)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "GlobalDnsConfiguration", "a{sv}", reading.aDsvE, options, done)
 end
 
@@ -674,6 +730,7 @@ function write.GlobalDnsConfiguration(object, value, options, done)
 	--: is(value, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "GlobalDnsConfiguration", "a{sv}", function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, value)
@@ -861,6 +918,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

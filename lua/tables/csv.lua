@@ -313,6 +313,7 @@ local function make(tools, held, name, first, seen)
 				--: is(rows, List(tables.Row))
 				local function add(values, number)
 					--: is(values, Texts); is(number, Number)
+					--: returns()
 					local all = {}
 					--: is(all, List(tables.Value))
 					for n, value in ipairs(values) do all[n] = value end
@@ -627,6 +628,7 @@ function M.tables(tools, folder, options)
 			-- "a.csv.csv" keeps all of it, so that it isn't taken for "a.csv".
 			local function add(name)
 				--: is(name, String)
+				--: returns()
 				local short = name:gsub("%.csv$", "")
 				names[#names + 1] = is_named(short) and name or short
 			end

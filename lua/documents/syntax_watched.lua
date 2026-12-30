@@ -18,6 +18,7 @@ local SyntaxReader_originals = weak_map() --: is(SyntaxReader_originals, Map(syn
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -29,6 +30,7 @@ function kinds.What(_)
 end
 function texts.What(value)
 	--: is(value, syntax.What)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -45,6 +47,7 @@ function kinds.Node(watcher)
 end
 function texts.Node(value)
 	--: is(value, Node)
+	--: returns(String)
 	return watching.fields("Node", watching.field("what", texts.What(value.what)) .. watching.field("called", watching.quoted(value.called)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("name", watching.optional_text(watching.content_text)(value.name)) .. watching.field("is_wrong", watching.boolean_text(value.is_wrong)) .. watching.field("nodes", watching.list_text(texts.Node)(value.nodes)))
 end
 
@@ -61,6 +64,7 @@ function kinds.Problem(watcher)
 end
 function texts.Problem(value)
 	--: is(value, Problem)
+	--: returns(String)
 	return watching.fields("Problem", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("message", watching.content_text(value.message)))
 end
 
@@ -77,6 +81,7 @@ function kinds.Syntax(watcher)
 end
 function texts.Syntax(value)
 	--: is(value, Syntax)
+	--: returns(String)
 	return watching.fields("Syntax", watching.field("tree", texts.Node(value.tree)) .. watching.field("problems", watching.list_text(texts.Problem)(value.problems)))
 end
 
@@ -112,11 +117,13 @@ function kinds.SyntaxReader(watcher)
 end
 function texts.SyntaxReader(value)
 	--: is(value, syntax.SyntaxReader)
+	--: returns(String)
 	return watching.fields("SyntaxReader", watching.field("language_name", watching.quoted(value.language_name)))
 end
 function walks.SyntaxReader(value, visitor)
 	--: is(value, syntax.SyntaxReader)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.SyntaxReader
 	if take then take(value) end
 end
@@ -131,6 +138,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.SyntaxReader(call.on, visitor)
 end
 

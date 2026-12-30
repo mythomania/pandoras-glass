@@ -69,6 +69,7 @@ local function rule(name)
 end
 local function are_rules(nodes)
 	--: is(nodes, List(Node))
+	--: returns(Boolean)
 	for _, one in ipairs(nodes) do
 		local is_rule = one.is == "rule"
 		if not is_rule then return false end
@@ -302,6 +303,7 @@ end
 
 function M.missing(grammar)
 	--: is(grammar, Grammar)
+	--: returns(List(String))
 	local seen, list = {}, {}
 	--: is(seen, Set(String)); is(list, List(String))
 	for _, name in ipairs(grammar.order) do
@@ -636,6 +638,7 @@ function M.speaker(grammar, options)
 	local function add(list, one)
 		--: is(list, List(Part))
 		--: is(one, Part)
+		--: returns()
 		for i, each in ipairs(list) do
 			if each.name == one.name then
 				list[i] = { name = one.name, type = each.type, is_many = true, is_optional = each.is_optional and one.is_optional, from_rule = one.from_rule }
@@ -836,6 +839,7 @@ function M.speaker(grammar, options)
 		--: is(many, Set(String))
 		--: is(name, String)
 		--: is(value, Json)
+		--: returns()
 		if not many[name] then found.fields[name] = value return end
 		local list = found.lists[name] or {}
 		list[#list + 1] = value

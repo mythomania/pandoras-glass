@@ -10,6 +10,7 @@ local description = require("commands.description")
 --: Line = { words = List(Word) }
 local function lines(text)
 	--: is(text, String)
+	--: returns(List(Line))
 	local found = {} --: is(found, List(Line))
 	local words = {} --: is(words, List(Word))
 	local at = 1
@@ -67,6 +68,7 @@ return function(text, source)
 	local variables = {} --: is(variables, Map(String, String))
 	local function command_for(words)
 		--: is(words, List(String))
+		--: returns(description.Command)
 		local called = table.concat(words, " ")
 		for _, command in ipairs(commands) do
 			if table.concat(command.words, " ") == called then return command end
@@ -130,6 +132,7 @@ return function(text, source)
 			end
 			local function one(letter)
 				--: is(letter, String)
+				--: returns(Optional(Word))
 				local list = given[letter]
 				return list and list[1]
 			end
@@ -160,6 +163,7 @@ return function(text, source)
 						--: is(list, Optional(List(Word)))
 						--: is(dashes, String)
 						--: is(how, description.How)
+						--: returns()
 						for _, name in ipairs(list or {}) do
 							if not name.is_code and name.text ~= "" then
 								local value = description.value("value", false)

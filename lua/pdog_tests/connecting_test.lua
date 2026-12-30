@@ -21,6 +21,7 @@ local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 
 local function eq(got, want, what)
 	--: is(what, Optional(String))
+	--: returns()
 	if got ~= want then error((what or "") .. ": expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
 end
 
@@ -104,6 +105,7 @@ end
 
 local function word_of(link)
 	--: is(link, String)
+	--: returns(String)
 	return link:match("#(%x+)$") or ""
 end
 
@@ -150,6 +152,7 @@ end
 local function says(t, id)
 	--: is(t, trials.Trial)
 	--: is(id, String)
+	--: returns(String)
 	for path, node in pairs(t.ui.hub.by_path) do
 		local el = node.el
 		if path:find(id .. "/about", 1, true) and el.kind == "text" then return el.text end

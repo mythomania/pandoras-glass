@@ -244,6 +244,7 @@ return function(memory)
 
 			local function whole_block(k, to)
 				--: is(k, Number); is(to, Number)
+				--: returns()
 				values:fill(to, 64, 0)
 				local its_dc, its_ac = dcs[k] or error(DAMAGED, 0), acs[k] or error(DAMAGED, 0)
 				last:set(k - 1, last:get(k - 1) + signed(symbol(its_dc)))
@@ -265,15 +266,18 @@ return function(memory)
 			end
 			local function first_dc(k, to)
 				--: is(k, Number); is(to, Number)
+				--: returns()
 				last:set(k - 1, last:get(k - 1) + signed(symbol(dcs[k] or error(DAMAGED, 0))))
 				values:set(to, lshift(last:get(k - 1), low))
 			end
 			local function more_dc(_, to)
 				--: is(to, Number)
+				--: returns()
 				if take(1) == 1 then values:set(to, bor(values:get(to), lshift(1, low))) end
 			end
 			local function first_ac(k, to)
 				--: is(k, Number); is(to, Number)
+				--: returns()
 				if run > 0 then
 					run = run - 1
 					return
@@ -299,9 +303,11 @@ return function(memory)
 			-- G.1.2.3: one more bit for each value that isn't zero yet, and new values between them.
 			local function more_ac(k, to)
 				--: is(k, Number); is(to, Number)
+				--: returns()
 				local its_ac, i, unit = acs[k] or error(DAMAGED, 0), first, lshift(1, low)
 				local function correct(v)
 					--: is(v, Number)
+					--: returns()
 					if take(1) == 1 and band(v < 0 and -v or v, unit) == 0 then values:set(to + i, v < 0 and v - unit or v + unit) end
 				end
 				if run == 0 then

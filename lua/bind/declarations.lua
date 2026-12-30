@@ -42,6 +42,7 @@ end
 
 local function other(name)
 	--: is(name, String)
+	--: returns(Type)
 	local type = new_type("other", 0, false)
 	type.name = name
 	return type
@@ -68,6 +69,7 @@ local resolve = expressions.resolve
 
 function declarations.size(type)
 	--: is(type, Type)
+	--: returns(Optional(Number))
 	type = resolve(type)
 	local kind, record, to, count = type.kind, type.record, type.to, type.count
 	if kind == "pointer" then
@@ -95,12 +97,14 @@ end
 
 local function up(number, step)
 	--: is(number, Number); is(step, Number)
+	--: returns(Number)
 	return math.ceil(number / step) * step
 end
 
 -- demanded: the alignment set by an attribute, or 0. packed: whether an attribute says so
 local function lay_out(record, packed, demanded)
 	--: is(record, Record); is(packed, Boolean); is(demanded, Number)
+	--: returns()
 	local bit_at, align, size = 0, 1, 0
 	for index, field in ipairs(record.fields) do
 		local own_size, own_align = declarations.size(field.type), declarations.align(field.type)
@@ -159,11 +163,13 @@ end
 
 function Header:fail(message)
 	--: is(message, String)
+	--: returns()
 	self.cursor.trouble = self.cursor.trouble ?? message
 end
 
 function Header:accept(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	if self:text() == text and not self.cursor.trouble then
 		self.cursor.at = self.cursor.at + 1
 		return true
@@ -173,6 +179,7 @@ end
 
 function Header:expect(text)
 	--: is(text, String)
+	--: returns()
 	if not self:accept(text) then
 		self:fail("'" .. text .. "' expected near '" .. self:text() .. "'")
 	end
@@ -210,6 +217,7 @@ end
 -- Adds the attributes that begin here to a list.
 function Header:read_attributes(list)
 	--: is(list, List(Attribute))
+	--: returns()
 	local cursor = self.cursor
 	while true do
 		local text = self:text()
@@ -273,6 +281,7 @@ end
 
 local function find_attribute(attributes, name)
 	--: is(attributes, List(Attribute)); is(name, String)
+	--: returns(Optional(Attribute))
 	for _, attribute in ipairs(attributes) do
 		if attribute.name == name then
 			return attribute
@@ -283,6 +292,7 @@ end
 
 function Header:read_fields(record)
 	--: is(record, Record)
+	--: returns()
 	while not self:is_over() and self:text() ~= "}" do
 		if self:accept(";") then
 			continue
@@ -390,6 +400,7 @@ end
 
 function Header:read_constants(record)
 	--: is(record, Record)
+	--: returns()
 	local cursor = self.cursor
 	local previous = nil
 	--: is(previous, Optional(Value))
@@ -492,6 +503,7 @@ end
 
 function Header:basic_type(counts)
 	--: is(counts, Map(String, Number))
+	--: returns(Type)
 	local unsigned = counts.unsigned ~= nil
 	if counts._Complex or counts.__complex__ then
 		return other("a complex number")
@@ -543,6 +555,7 @@ end
 -- The suffixes of a declarator: array lengths and parameters.
 function Header:read_suffix(type)
 	--: is(type, Type)
+	--: returns(Type)
 	if self:accept("[") then
 		local count
 		while self:text() == "static" or IGNORED[self:text()] do
@@ -601,6 +614,7 @@ end
 
 function Header:read_declarator(type)
 	--: is(type, Type)
+	--: returns(Declarator)
 	self:read_attributes({})
 	while self:text() == "*" or self:text() == "^" or IGNORED[self:text()] do
 		if self:text() == "*" then
@@ -637,6 +651,7 @@ end
 
 function Header:begins_type(token)
 	--: is(token, Token)
+	--: returns(Boolean)
 	local text = token.text
 	return token.kind == "name" and (WORDS[text] or IGNORED[text] or text == "struct" or text == "union" or text == "enum"
 		or self.typedefs[text] ~= nil) or false
@@ -756,6 +771,7 @@ end
 -- Skips a declaration that can't be parsed, and records the reason for each name in it.
 function Header:skip_declaration(start, message)
 	--: is(start, Number); is(message, String)
+	--: returns()
 	local cursor = self.cursor
 	cursor.at, cursor.trouble = start, nil
 	local depth = 0
@@ -869,6 +885,7 @@ end
 -- The file, and the first and last byte, of a range of tokens, which must be in one file.
 function Header:place(from, to)
 	--: is(from, Number); is(to, Number)
+	--: returns(Optional(Place))
 	local first, last = self.cursor.items[from], self.cursor.items[to]
 	if not first then
 		return nil
@@ -913,6 +930,7 @@ end
 
 function declarations.evaluator(platform)
 	--: is(platform, Platform)
+	--: returns(Function({ List(Token) }, { Optional(Boolean), Optional(String) }))
 	return function(items)
 		return evaluate(items, platform)
 	end
@@ -920,6 +938,7 @@ end
 
 function declarations.read(headers, platform)
 	--: is(headers, Headers); is(platform, Platform)
+	--: returns(Header)
 	local whole = { items = headers.tokens, at = 1, wide = false, platform = platform }
 	--: is(whole, Cursor)
 	local self = setmetatable({ cursor = whole, macros = headers.macros, files = headers.files, expand = headers.expand, platform = platform, functions = {},

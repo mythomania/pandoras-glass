@@ -25,6 +25,7 @@ M.NOTHING = "-"
 -- n: whole, from 0 up to 2^53
 function M.number(n)
 	--: is(n, Number)
+	--: returns(String)
 	if n < 128 then return char(n) end
 	-- Most are small, and each value that's written has several.
 	if n < 16384 then return char(n % 128 + 128, floor(n / 128)) end
@@ -58,6 +59,7 @@ local number, read = M.number, M.read
 -- Whether a text is UTF-8 (RFC 3629): only that can be shown, searched and written into an export.
 local function is_text(s)
 	--: is(s, String)
+	--: returns(Boolean)
 	local at = string.find(s, "[\128-\255]")
 	while at do
 		local b, c, d, e = byte(s, at, at + 3)
@@ -85,6 +87,7 @@ M.is_text = is_text
 
 function M.value(value)
 	--: is(value, Plain)
+	--: returns(String)
 	if type(value) == "string" then
 		if not is_text(value) then error("not a text: it isn't UTF-8", 0) end
 		return "s" .. value
@@ -97,6 +100,7 @@ end
 
 function M.link(thing)
 	--: is(thing, Number)
+	--: returns(String)
 	return "l" .. number(thing)
 end
 
@@ -104,6 +108,7 @@ end
 function M.content(hash, size)
 	--: is(hash, String)
 	--: is(size, Number)
+	--: returns(String)
 	return "c" .. number(size) .. hash
 end
 
@@ -138,6 +143,7 @@ end
 
 function M.statements(record)
 	--: is(record, String)
+	--: returns(List(Statement))
 	local list, at = {}, 1
 	--: is(list, List(Statement))
 	while at <= #record do
@@ -155,6 +161,7 @@ end
 
 function M.record(statements)
 	--: is(statements, List(Statement))
+	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
 	for _, one in ipairs(statements) do
@@ -168,6 +175,7 @@ end
 function M.address(one, previous)
 	--: is(one, Address)
 	--: is(previous, Number)
+	--: returns(String)
 	local start = one.thing ~= previous and "\0" .. number(one.thing) or ""
 	return start .. number(one.field + 1) .. number(one.source) .. number(one.item)
 end
@@ -176,6 +184,7 @@ end
 function M.each_address(wrote, f)
 	--: is(wrote, String)
 	--: is(f, Function({ Number, Number, Number, Number }, {}))
+	--: returns()
 	local at, thing = 1, 0
 	while at <= #wrote do
 		local field, source, item
@@ -195,6 +204,7 @@ local function common(a, b, most, from_end)
 	--: is(a, String); is(b, String)
 	--: is(most, Number)
 	--: is(from_end, Boolean)
+	--: returns(Number)
 	local same = 0
 	while same + BLOCK <= most do
 		local one = from_end and sub(a, #a - same - BLOCK + 1, #a - same) or sub(a, same + 1, same + BLOCK)
@@ -224,12 +234,14 @@ end
 
 function M.is_difference(bytes)
 	--: is(bytes, String)
+	--: returns(Boolean)
 	return sub(bytes, 1, 1) == "d"
 end
 
 -- difference, new -> old
 function M.undiffer(difference, new)
 	--: is(difference, String); is(new, String)
+	--: returns(String)
 	local start, rest, at
 	start, at = read(difference, 2)
 	rest, at = read(difference, at)

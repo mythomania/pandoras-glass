@@ -18,6 +18,7 @@ Files.__index = Files
 
 function M.new(texts)
 	--: is(texts, Map(String, String))
+	--: returns(Files)
 	local addresses, contents, scripts = {}, {}, {}
 	--: is(addresses, Map(String, String))
 	--: is(contents, Map(String, servers.Content))
@@ -39,6 +40,7 @@ end
 
 function Files:address(name)
 	--: is(name, String)
+	--: returns(String)
 	return self.addresses[name] or error("no such file of a page: " .. name, 0)
 end
 

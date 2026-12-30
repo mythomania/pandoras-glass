@@ -55,11 +55,13 @@ function kinds.Contrast(watcher)
 end
 function texts.Contrast(_)
 	--: is(_, screen_light.Contrast)
+	--: returns(String)
 	return "Contrast"
 end
 function walks.Contrast(value, visitor)
 	--: is(value, screen_light.Contrast)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Contrast
 	if take then take(value) end
 end
@@ -108,11 +110,13 @@ function kinds.ScreenLight(watcher)
 end
 function texts.ScreenLight(value)
 	--: is(value, screen_light.ScreenLight)
+	--: returns(String)
 	return watching.fields("ScreenLight", watching.field("screen_name", watching.quoted(value.screen_name)) .. watching.field("plug_name", watching.optional_text(watching.quoted)(value.plug_name)) .. watching.field("contrast", watching.optional_text(texts.Contrast)(value.contrast)))
 end
 function walks.ScreenLight(value, visitor)
 	--: is(value, screen_light.ScreenLight)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.ScreenLight
 	if take then take(value) end
 	watching.walk_optional(walks.Contrast)(value.contrast, visitor)
@@ -146,11 +150,13 @@ function kinds.ScreenLights(watcher)
 end
 function texts.ScreenLights(_)
 	--: is(_, screen_light.ScreenLights)
+	--: returns(String)
 	return "ScreenLights"
 end
 function walks.ScreenLights(value, visitor)
 	--: is(value, screen_light.ScreenLights)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.ScreenLights
 	if take then take(value) end
 end
@@ -179,6 +185,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "screen_light.Contrast.find_share" then
 		walks.Contrast(call.on, visitor)
 	elseif call.does == "screen_light.Contrast.change" then

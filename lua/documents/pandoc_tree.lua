@@ -69,6 +69,7 @@ local function text_in(list)
 	--: is(comments, Map(String, documents.Comment))
 	local function say(text)
 		--: is(text, String)
+		--: returns()
 		out[#out + 1] = text
 		length = length + #text
 	end
@@ -81,6 +82,7 @@ local function text_in(list)
 		local own, from_byte = items(inside), length
 		local function go(list_)
 			--: is(list_, List(Json))
+			--: returns()
 			if add then add(list_) end
 		end
 		local look = LOOKS[kind]
@@ -243,6 +245,7 @@ local function one_block(value, out)
 end
 blocks_of = function(list)
 	--: is(list, List(Json))
+	--: returns(List(Block))
 	local out = {}
 	--: is(out, List(Block))
 	for _, one in ipairs(list) do one_block(one, out) end
@@ -350,6 +353,7 @@ function M.write(blocks, title, lose)
 	end
 	local function who(by, at_unix_seconds, id)
 		--: is(by, Optional(String)); is(at_unix_seconds, Optional(Number)); is(id, Optional(String))
+		--: returns(List(List(String)))
 		local values = {}
 		--: is(values, List(List(String)))
 		if id then values[1] = { "id", id } end
@@ -419,6 +423,7 @@ function M.write(blocks, title, lose)
 	end
 	written = function(list)
 		--: is(list, List(Block))
+		--: returns(String)
 		local out = {}
 		--: is(out, List(String))
 		for _, block in ipairs(list) do

@@ -11,6 +11,7 @@ local ESCAPES = { a = "\a", b = "\b", f = "\f", n = "\n", r = "\r", t = "\t", v 
 
 local function utf8(code)
 	--: is(code, Number)
+	--: returns(String)
 	local floor = math.floor
 	if code < 0x80 then return string.char(code) end
 	if code < 0x800 then return string.char(0xc0 + floor(code / 64), 0x80 + code % 64) end
@@ -77,6 +78,7 @@ end
 
 local function quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return "'" .. text:gsub("[\\']", "\\%0"):gsub("%c", function(one) return ("\\u%04x"):format(one:byte() or 0) end) .. "'"
 end
 

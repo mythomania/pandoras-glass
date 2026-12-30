@@ -39,6 +39,7 @@ local Task_whole = weak_map() --: is(Task_whole, Map(Task, task.Task))
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -50,6 +51,7 @@ local function days_watcher(watcher)
 end
 local function kind_days_Day(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(days.Day, days.Day))
 	return days_watched.kinds.Day(days_watcher(watcher))
 end
 
@@ -60,6 +62,7 @@ function kinds.DueDay(_)
 end
 function texts.DueDay(value)
 	--: is(value, task.DueDay)
+	--: returns(String)
 	return watching.fields("DueDay", watching.field("day", days_watched.texts.Day(value.day)))
 end
 
@@ -70,6 +73,7 @@ function kinds.DueTime(_)
 end
 function texts.DueTime(value)
 	--: is(value, task.DueTime)
+	--: returns(String)
 	return watching.fields("DueTime", watching.field("unix_seconds", watching.number_text(value.unix_seconds)) .. watching.field("zone_name", watching.optional_text(watching.quoted)(value.zone_name)))
 end
 
@@ -80,6 +84,7 @@ function kinds.Due(_)
 end
 function texts.Due(value)
 	--: is(value, task.Due)
+	--: returns(String)
 		if value.is == "day" then return texts.DueDay(value)
 		else return texts.DueTime(value) end
 end
@@ -91,6 +96,7 @@ function kinds.Priority(_)
 end
 function texts.Priority(value)
 	--: is(value, task.Priority)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -165,11 +171,13 @@ function kinds.Task(watcher)
 end
 function texts.Task(value)
 	--: is(value, Task)
+	--: returns(String)
 	return watching.fields("Task", watching.field("key", watching.quoted(value.key)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("due", watching.optional_text(texts.Due)(value.due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("is_done", watching.boolean_text(value.is_done)) .. watching.field("done_at_unix_seconds", watching.optional_text(watching.number_text)(value.done_at_unix_seconds)) .. watching.field("comes_back", watching.boolean_text(value.comes_back)) .. watching.field("parts", watching.list_text(texts.Task)(value.parts)))
 end
 function walks.Task(value, visitor)
 	--: is(value, Task)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Task
 	if take then take(value) end
 	watching.walk_list(walks.Task)(value.parts, visitor)
@@ -188,6 +196,7 @@ function kinds.TaskChanges(watcher)
 end
 function texts.TaskChanges(value)
 	--: is(value, TaskChanges)
+	--: returns(String)
 	return watching.fields("TaskChanges", watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("notes", watching.optional_text(watching.content_text)(value.notes)) .. watching.field("due", watching.optional_text(texts.Due)(value.due)) .. watching.field("is_without_due", watching.optional_text(watching.boolean_text)(value.is_without_due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("is_without_priority", watching.optional_text(watching.boolean_text)(value.is_without_priority)) .. watching.field("labels", watching.optional_text(watching.list_text(watching.quoted))(value.labels)))
 end
 
@@ -204,6 +213,7 @@ function kinds.NewTask(watcher)
 end
 function texts.NewTask(value)
 	--: is(value, NewTask)
+	--: returns(String)
 	return watching.fields("NewTask", watching.field("title", watching.content_text(value.title)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("due", watching.optional_text(texts.Due)(value.due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("comes_back_after", watching.optional_text(texts.ComesBack)(value.comes_back_after)))
 end
 
@@ -214,6 +224,7 @@ function kinds.TimeUnit(_)
 end
 function texts.TimeUnit(value)
 	--: is(value, task.TimeUnit)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -224,6 +235,7 @@ function kinds.ComesBack(_)
 end
 function texts.ComesBack(value)
 	--: is(value, task.ComesBack)
+	--: returns(String)
 	return watching.fields("ComesBack", watching.field("unit", texts.TimeUnit(value.unit)) .. watching.field("every", watching.number_text(value.every)))
 end
 
@@ -253,11 +265,13 @@ function kinds.TaskAdded(watcher)
 end
 function texts.TaskAdded(value)
 	--: is(value, TaskAdded)
+	--: returns(String)
 	return watching.fields("TaskAdded", watching.field("task", texts.Task(value.task)))
 end
 function walks.TaskAdded(value, visitor)
 	--: is(value, TaskAdded)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Task(value.task, visitor)
 end
 
@@ -287,11 +301,13 @@ function kinds.TaskChanged(watcher)
 end
 function texts.TaskChanged(value)
 	--: is(value, TaskChanged)
+	--: returns(String)
 	return watching.fields("TaskChanged", watching.field("task", texts.Task(value.task)))
 end
 function walks.TaskChanged(value, visitor)
 	--: is(value, TaskChanged)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Task(value.task, visitor)
 end
 
@@ -321,11 +337,13 @@ function kinds.TaskRemoved(watcher)
 end
 function texts.TaskRemoved(value)
 	--: is(value, TaskRemoved)
+	--: returns(String)
 	return watching.fields("TaskRemoved", watching.field("task", texts.Task(value.task)))
 end
 function walks.TaskRemoved(value, visitor)
 	--: is(value, TaskRemoved)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Task(value.task, visitor)
 end
 
@@ -334,18 +352,21 @@ function kinds.TaskHappening(watcher)
 	--: returns(watching.Kind(task.TaskHappening, TaskHappening))
 	local function note(value)
 		--: is(value, task.TaskHappening)
+		--: returns(TaskHappening)
 		if value.is == "added" then return kinds.TaskAdded(watcher).note(value)
 		elseif value.is == "changed" then return kinds.TaskChanged(watcher).note(value)
 		else return kinds.TaskRemoved(watcher).note(value) end
 	end
 	local function unwrap(value)
 		--: is(value, task.TaskHappening)
+		--: returns(task.TaskHappening)
 		if value.is == "added" then return kinds.TaskAdded(watcher).unwrap(value)
 		elseif value.is == "changed" then return kinds.TaskChanged(watcher).unwrap(value)
 		else return kinds.TaskRemoved(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, task.TaskHappening)
+		--: returns(task.TaskHappening)
 		if value.is == "added" then return kinds.TaskAdded(watcher).wrap(value)
 		elseif value.is == "changed" then return kinds.TaskChanged(watcher).wrap(value)
 		else return kinds.TaskRemoved(watcher).wrap(value) end
@@ -354,6 +375,7 @@ function kinds.TaskHappening(watcher)
 end
 function texts.TaskHappening(value)
 	--: is(value, TaskHappening)
+	--: returns(String)
 		if value.is == "added" then return texts.TaskAdded(value)
 		elseif value.is == "changed" then return texts.TaskChanged(value)
 		else return texts.TaskRemoved(value) end
@@ -361,6 +383,7 @@ end
 function walks.TaskHappening(value, visitor)
 	--: is(value, TaskHappening)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "added" then walks.TaskAdded(value, visitor)
 		elseif value.is == "changed" then walks.TaskChanged(value, visitor)
 		else walks.TaskRemoved(value, visitor) end
@@ -421,11 +444,13 @@ function kinds.TaskList(watcher)
 end
 function texts.TaskList(value)
 	--: is(value, task.TaskList)
+	--: returns(String)
 	return watching.fields("TaskList", watching.field("name", watching.quoted(value.name)))
 end
 function walks.TaskList(value, visitor)
 	--: is(value, task.TaskList)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.TaskList
 	if take then take(value) end
 end
@@ -466,11 +491,13 @@ function kinds.TaskAccount(watcher)
 end
 function texts.TaskAccount(_)
 	--: is(_, task.TaskAccount)
+	--: returns(String)
 	return "TaskAccount"
 end
 function walks.TaskAccount(value, visitor)
 	--: is(value, task.TaskAccount)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.TaskAccount
 	if take then take(value) end
 end
@@ -505,6 +532,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "task.Task.finish" then
 		walks.Task(call.on, visitor)
 		watching.walk_result(walks.Task)(call.result, visitor)

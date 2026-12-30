@@ -40,6 +40,7 @@ Preprocessor.__index = Preprocessor
 
 function Preprocessor:fail(token, message)
 	--: is(token, Optional(Token)); is(message, String)
+	--: returns()
 	if not self.trouble then
 		local file = token and self.files[token.file]
 		self.trouble = { file = file and file.path or "", at = token and token.at or 1, message = message }
@@ -69,6 +70,7 @@ end
 
 function Preprocessor:enter(path, text, directory)
 	--: is(path, String); is(text, String); is(directory, Number)
+	--: returns(Boolean)
 	if self.once[path] then
 		return true
 	end
@@ -127,6 +129,7 @@ end
 
 function Preprocessor:push(items, macro)
 	--: is(items, List(Token)); is(macro, Optional(Macro))
+	--: returns()
 	self.frames[#self.frames + 1] = { items = items, index = 1, macro = macro }
 end
 
@@ -163,6 +166,7 @@ end
 -- Fully expands the tokens of an argument.
 function Preprocessor:expand_alone(items)
 	--: is(items, List(Token))
+	--: returns(List(Token))
 	local frames, was_isolated = self.frames, self.is_isolated
 	self.frames, self.is_isolated = {}, true
 	self:push(items, nil)
@@ -180,6 +184,7 @@ end
 
 local function as_text(items)
 	--: is(items, List(Token))
+	--: returns(String)
 	local texts = {}
 	for index, token in ipairs(items) do
 		texts[#texts + 1] = (index > 1 and token.after_space and " " or "") .. token.text
@@ -189,6 +194,7 @@ end
 
 local function paste(left, right)
 	--: is(left, Token); is(right, Token)
+	--: returns(Optional(Token))
 	local reader = tokens.reader(left.text .. right.text, left.file)
 	local token = reader:next(false)
 	if not token or reader:next(false) then
@@ -201,6 +207,7 @@ end
 -- The body of a macro with its arguments substituted. call: the name token of the call
 function Preprocessor:substitute(macro, given, call)
 	--: is(macro, Macro); is(given, List(List(Token))); is(call, Token)
+	--: returns(List(Token))
 	local places = {}
 	for index, param in ipairs(macro.params or {}) do
 		places[param] = index
@@ -376,6 +383,7 @@ end
 
 local function line_of(reader)
 	--: is(reader, Reader)
+	--: returns(List(Token))
 	local items = {}
 	while true do
 		local token = reader:next(true)
@@ -389,6 +397,7 @@ end
 
 function Preprocessor:define(name, items)
 	--: is(name, Token); is(items, List(Token))
+	--: returns()
 	local params, variadic = nil, false
 	local first = 1
 	local open = items[1]
@@ -431,6 +440,7 @@ end
 -- Evaluates an #if. `defined` and __has_include are replaced before expansion.
 function Preprocessor:condition(items, directive)
 	--: is(items, List(Token)); is(directive, Token)
+	--: returns(Boolean)
 	local plain = {}
 	--: is(plain, List(Token))
 	local index = 1
@@ -483,6 +493,7 @@ end
 -- Skips what an #if excludes, up to the directive that ends it.
 function Preprocessor:skip(reader)
 	--: is(reader, Reader)
+	--: returns()
 	local depth = 0
 	while reader:skip_to_directive() do
 		reader:next(true)
@@ -527,6 +538,7 @@ end
 
 function Preprocessor:include(items, directive, is_next)
 	--: is(items, List(Token)); is(directive, Token); is(is_next, Boolean)
+	--: returns()
 	local first = items[1]
 	if first and first.kind == "name" then
 		items = self:expand_alone(items)
@@ -562,6 +574,7 @@ end
 
 function Preprocessor:pragma(items)
 	--: is(items, List(Token))
+	--: returns()
 	local name, second = items[1], items[2]
 	if name and name.text == "once" then
 		local file = self:current()
@@ -589,6 +602,7 @@ end
 
 function Preprocessor:directive(reader, mark)
 	--: is(reader, Reader); is(mark, Token)
+	--: returns()
 	local name = reader:next(true)
 	if not name then
 		return

@@ -39,6 +39,7 @@ local JUST_NOW_MS = 1000
 -- stands still when such a request is answered from outside.
 function M.policy(runs_scripts)
 	--: is(runs_scripts, Boolean)
+	--: returns(String)
 	return "sandbox" .. (runs_scripts and " allow-scripts" or "") .. "; default-src 'none'; style-src http: https: data: 'unsafe-inline'; img-src http: https: data: blob:; font-src http: https: data:; media-src data: blob:; form-action 'none'"
 		.. (runs_scripts and "; script-src http: https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src http: https: data: blob:; webrtc 'block'" or "")
 end
@@ -238,6 +239,7 @@ function M.view(options, told)
 	local function evaluate(script, hear)
 		--: is(script, String)
 		--: is(hear, Function({ Optional(String) }, {}))
+		--: returns()
 		order(false, function(done)
 			hands.evaluate(script, function(text)
 				hear(text)
@@ -253,6 +255,7 @@ function M.view(options, told)
 	end
 	local function missed(address)
 		--: is(address, String)
+		--: returns()
 		if is_over or was_told[address] then return end
 		was_told[address] = true
 		hearing.asked_for({ address = address, is_link = false })
@@ -351,6 +354,7 @@ function M.view(options, told)
 
 	local function draw(picture)
 		--: is(picture, raster.Image)
+		--: returns()
 		hearing.drew(picture)
 		if is_over then return end
 		ask("place", "", function(text) place = tonumber(text or "") or place end)
@@ -359,6 +363,7 @@ function M.view(options, told)
 
 	local function wanted(request)
 		--: is(request, Request)
+		--: returns()
 		local address = M.written(request.address)
 		if is_over then return end
 		if request.is_going then

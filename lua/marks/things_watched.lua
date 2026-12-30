@@ -47,6 +47,7 @@ local Mark_whole = weak_map() --: is(Mark_whole, Map(Mark, things.Mark))
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -64,10 +65,12 @@ end
 local function walk_chat_Message(value, visitor)
 	--: is(value, chat_watched.Message)
 	--: is(visitor, Visitor)
+	--: returns()
 	chat_watched.walks.Message(value, chat_visitor(visitor))
 end
 local function kind_chat_Message(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(chat.Message, chat_watched.Message))
 	return chat_watched.kinds.Message(chat_watcher(watcher))
 end
 
@@ -83,10 +86,12 @@ local function property_visitor(visitor)
 end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Property, property_watched.Property))
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 local function kind_property_Condition(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Condition, property_watched.Condition))
 	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
@@ -114,10 +119,12 @@ end
 local function walk_folder_PlacedFile(value, visitor)
 	--: is(value, folder.PlacedFile)
 	--: is(visitor, Visitor)
+	--: returns()
 	folder_watched.walks.PlacedFile(value, folder_visitor(visitor))
 end
 local function kind_folder_PlacedFile(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.PlacedFile, folder.PlacedFile))
 	return folder_watched.kinds.PlacedFile(folder_watcher(watcher))
 end
 
@@ -145,10 +152,12 @@ end
 local function walk_game_Entry(value, visitor)
 	--: is(value, game.Entry)
 	--: is(visitor, Visitor)
+	--: returns()
 	game_watched.walks.Entry(value, game_visitor(visitor))
 end
 local function kind_game_Entry(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(game.Entry, game.Entry))
 	return game_watched.kinds.Entry(game_watcher(watcher))
 end
 
@@ -165,10 +174,12 @@ end
 local function walk_mail_Mail(value, visitor)
 	--: is(value, mail_watched.Mail)
 	--: is(visitor, Visitor)
+	--: returns()
 	mail_watched.walks.Mail(value, mail_visitor(visitor))
 end
 local function kind_mail_Mail(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.Mail, mail_watched.Mail))
 	return mail_watched.kinds.Mail(mail_watcher(watcher))
 end
 
@@ -191,10 +202,12 @@ end
 local function walk_page_Page(value, visitor)
 	--: is(value, page_watched.Page)
 	--: is(visitor, Visitor)
+	--: returns()
 	page_watched.walks.Page(value, page_visitor(visitor))
 end
 local function kind_page_Page(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(page.Page, page_watched.Page))
 	return page_watched.kinds.Page(page_watcher(watcher))
 end
 
@@ -224,11 +237,13 @@ function kinds.Page(watcher)
 end
 function texts.Page(value)
 	--: is(value, Page)
+	--: returns(String)
 	return watching.fields("Page", watching.field("page", page_watched.texts.Page(value.page)))
 end
 function walks.Page(value, visitor)
 	--: is(value, Page)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_page_Page(value.page, visitor)
 end
 
@@ -253,11 +268,13 @@ function kinds.Game(watcher)
 end
 function texts.Game(value)
 	--: is(value, things.Game)
+	--: returns(String)
 	return watching.fields("Game", watching.field("library_name", watching.quoted(value.library_name)) .. watching.field("game", game_watched.texts.Entry(value.game)))
 end
 function walks.Game(value, visitor)
 	--: is(value, things.Game)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_game_Entry(value.game, visitor)
 end
 
@@ -287,11 +304,13 @@ function kinds.Mail(watcher)
 end
 function texts.Mail(value)
 	--: is(value, Mail)
+	--: returns(String)
 	return watching.fields("Mail", watching.field("mail", mail_watched.texts.Mail(value.mail)))
 end
 function walks.Mail(value, visitor)
 	--: is(value, Mail)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_mail_Mail(value.mail, visitor)
 end
 
@@ -322,11 +341,13 @@ function kinds.Message(watcher)
 end
 function texts.Message(value)
 	--: is(value, Message)
+	--: returns(String)
 	return watching.fields("Message", watching.field("chat_name", watching.quoted(value.chat_name)) .. watching.field("message", chat_watched.texts.Message(value.message)))
 end
 function walks.Message(value, visitor)
 	--: is(value, Message)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_chat_Message(value.message, visitor)
 end
 
@@ -351,11 +372,13 @@ function kinds.File(watcher)
 end
 function texts.File(value)
 	--: is(value, things.File)
+	--: returns(String)
 	return watching.fields("File", watching.field("folder_names", watching.list_text(watching.quoted)(value.folder_names)) .. watching.field("file", folder_watched.texts.PlacedFile(value.file)))
 end
 function walks.File(value, visitor)
 	--: is(value, things.File)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_folder_PlacedFile(value.file, visitor)
 end
 
@@ -364,6 +387,7 @@ function kinds.Thing(watcher)
 	--: returns(watching.Kind(things.Thing, Thing))
 	local function note(value)
 		--: is(value, things.Thing)
+		--: returns(Thing)
 		if value.is == "page" then return kinds.Page(watcher).note(value)
 		elseif value.is == "game" then return kinds.Game(watcher).note(value)
 		elseif value.is == "mail" then return kinds.Mail(watcher).note(value)
@@ -372,6 +396,7 @@ function kinds.Thing(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, things.Thing)
+		--: returns(things.Thing)
 		if value.is == "page" then return kinds.Page(watcher).unwrap(value)
 		elseif value.is == "game" then return kinds.Game(watcher).unwrap(value)
 		elseif value.is == "mail" then return kinds.Mail(watcher).unwrap(value)
@@ -380,6 +405,7 @@ function kinds.Thing(watcher)
 	end
 	local function wrap(value)
 		--: is(value, things.Thing)
+		--: returns(things.Thing)
 		if value.is == "page" then return kinds.Page(watcher).wrap(value)
 		elseif value.is == "game" then return kinds.Game(watcher).wrap(value)
 		elseif value.is == "mail" then return kinds.Mail(watcher).wrap(value)
@@ -390,6 +416,7 @@ function kinds.Thing(watcher)
 end
 function texts.Thing(value)
 	--: is(value, Thing)
+	--: returns(String)
 		if value.is == "page" then return texts.Page(value)
 		elseif value.is == "game" then return texts.Game(value)
 		elseif value.is == "mail" then return texts.Mail(value)
@@ -399,6 +426,7 @@ end
 function walks.Thing(value, visitor)
 	--: is(value, Thing)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "page" then walks.Page(value, visitor)
 		elseif value.is == "game" then walks.Game(value, visitor)
 		elseif value.is == "mail" then walks.Mail(value, visitor)
@@ -432,11 +460,13 @@ function kinds.NewMark(watcher)
 end
 function texts.NewMark(value)
 	--: is(value, NewMark)
+	--: returns(String)
 	return watching.fields("NewMark", watching.field("thing", texts.Thing(value.thing)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
 end
 function walks.NewMark(value, visitor)
 	--: is(value, NewMark)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Thing(value.thing, visitor)
 end
 
@@ -489,11 +519,13 @@ function kinds.Mark(watcher)
 end
 function texts.Mark(value)
 	--: is(value, Mark)
+	--: returns(String)
 	return watching.fields("Mark", watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
 end
 function walks.Mark(value, visitor)
 	--: is(value, Mark)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Mark
 	if take then take(value) end
 end
@@ -546,11 +578,13 @@ function kinds.Shelf(watcher)
 end
 function texts.Shelf(value)
 	--: is(value, things.Shelf)
+	--: returns(String)
 	return watching.fields("Shelf", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Shelf(value, visitor)
 	--: is(value, things.Shelf)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Shelf
 	if take then take(value) end
 end
@@ -578,6 +612,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "chat.SentFile.read" then
 		chat_watched.visit(call, chat_visitor(visitor))
 	elseif call.does == "chat.Reaction.take_back" then

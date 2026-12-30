@@ -365,6 +365,7 @@ local function read(parts)
 	-- list: the style of the list that this is in, and how deep that is.
 	blocks_in = function(element, out, list, depth)
 		--: is(element, Element); is(out, List(Block)); is(list, Optional(String)); is(depth, Number)
+		--: returns()
 		local go = blocks_in
 		if not go then return end
 		-- Each line of code is a paragraph of its own. The one that is still open:

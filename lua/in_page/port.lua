@@ -40,10 +40,12 @@ function M.new(browser, root, signal)
 	local function y() return node().scrollTop end
 	local function to(at)
 		--: is(at, Number)
+		--: returns()
 		node().scrollTo({ top = at, behavior = "instant" })
 	end
 	local function by(far)
 		--: is(far, Number)
+		--: returns()
 		node().scrollBy({ top = far, behavior = "instant" })
 	end
 	local function header_height()
@@ -53,11 +55,13 @@ function M.new(browser, root, signal)
 	local function main_part() return root.querySelector(":scope > :is(main, section)") end
 	local function set_room(main, before, after)
 		--: is(main, browsers.Element); is(before, Number); is(after, Number)
+		--: returns()
 		main.style.marginBlock = (before ~= 0 or after ~= 0) and before .. "px " .. after .. "px" or ""
 	end
 	-- The page's, without the room.
 	local function height_of(main)
 		--: is(main, browsers.Element)
+		--: returns(Number)
 		local style = browser.getComputedStyle(root)
 		return main.getBoundingClientRect().bottom - top() + y() - over + browser.parseFloat(style.paddingBottom) + browser.parseFloat(style.borderBottomWidth)
 	end

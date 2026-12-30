@@ -44,6 +44,7 @@ function M.order(networks)
 	--: returns()
 	local function rank(one)
 		--: is(one, Network)
+		--: returns(Number)
 		return (one.is_joined and 4 or 0) + (one.is_in_reach and 2 or 0) + (one.is_known and 1 or 0)
 	end
 	table.sort(networks, function(a, b)

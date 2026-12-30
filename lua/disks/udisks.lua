@@ -115,6 +115,7 @@ return function(options)
 		--: is(crypts, List(String))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local at = 0
 		local function next_one()
 			--: returns()
@@ -196,6 +197,7 @@ return function(options)
 		local function add(at, offset)
 			--: is(at, String)
 			--: is(offset, Number)
+			--: returns()
 			local volume, is_this_open, mount_path, crypt_path = volume_of(objects, at)
 			local block = (objects[at] or {})[block_made.NAME]
 			is_open = is_open or is_this_open
@@ -216,6 +218,7 @@ return function(options)
 	end
 	local function identity_of(places)
 		--: is(places, List(Place))
+		--: returns(String)
 		local all = {} --: is(all, List(String))
 		for i, one in ipairs(places) do all[i] = one.identity end
 		return table.concat(all, "\n")
@@ -236,6 +239,7 @@ return function(options)
 			local how_far = "nothing was done"
 			local function fail(trouble)
 				--: is(trouble, results.Trouble)
+				--: returns()
 				if trouble.is == "failed" then return told(results.failed(trouble.why .. "; " .. how_far)) end
 				-- Something was done already, so it can't be tried again as it is.
 				if trouble.is == "not now" and how_far ~= "nothing was done" then return told(results.failed(trouble.why .. "; " .. how_far)) end

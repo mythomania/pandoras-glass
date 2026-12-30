@@ -282,11 +282,13 @@ function Popups:belong_to(surface, xdg_surface, layer)
 	--: is(surface, Surface)
 	--: is(xdg_surface, Optional(Number))
 	--: is(layer, Optional(layers.Layer))
+	--: returns()
 	self.surface, self.xdg_surface, self.layer = surface, xdg_surface, layer
 end
 
 function Popups:blurs_by(blurred)
 	--: is(blurred, Optional(blurs.Blur))
+	--: returns()
 	self.blurred = blurred
 end
 
@@ -312,6 +314,7 @@ end
 
 function Popups:attach(around)
 	--: is(around, Optional(popups.Rect))
+	--: returns()
 	local was = self.around
 	self.around = around
 	if (was == nil) ~= (around == nil) then
@@ -330,6 +333,7 @@ end
 
 function Popups:run(now)
 	--: is(now, Number)
+	--: returns()
 	if self.is_asked then self.is_asked, self.again_at = false, min(self.again_at or math.huge, now + AGAIN_MS) end
 	local at = self.again_at
 	if not at or now < at then return end
@@ -358,6 +362,7 @@ end
 
 function Popups:close(told)
 	--: is(told, Optional(Boolean))
+	--: returns()
 	for i = #self.list, 1, -1 do
 		local p = self.list[i]
 		if p then p:finish(told or false) end
@@ -366,6 +371,7 @@ end
 
 function Popup:configure(m)
 	--: is(m, String)
+	--: returns()
 	local surface, p, first = self.surface, self.pending, not self.configured
 	local xdg_surface = self.xdg_surface
 	if not xdg_surface then return end
@@ -440,6 +446,7 @@ end
 function Popup:show(list, changed)
 	--: is(list, lists.DisplayList)
 	--: is(changed, List(region.Rect))
+	--: returns()
 	if self.configured and not self.closed then self.surface:show(list, changed) end
 end
 
@@ -469,6 +476,7 @@ end
 -- The window has been shown: some places may only fit now.
 function Popups:shown(is_resized)
 	--: is(is_resized, Boolean)
+	--: returns()
 	if not is_resized then return end
 	for _, p in ipairs(self.list) do
 		local short = p.short
@@ -496,6 +504,7 @@ end
 
 function Popup:move(place)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local popups, parent = self.popups, self.parent
 	self.place = place
 	if self.closed then return false end
@@ -521,6 +530,7 @@ end
 -- to send "popup_done".
 function Popup:finish(told)
 	--: is(told, Boolean)
+	--: returns()
 	if self.closed then return end
 	local popups = self.popups
 	local list, conn = popups.list, popups.shared.conn

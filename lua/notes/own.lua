@@ -93,6 +93,7 @@ function M.open(options)
 		local said, body_from = header.read(content)
 		local function set(field, value)
 			--: is(field, String); is(value, Optional(stores.Plain))
+			--: returns()
 			if thing.text(field) ~= value then thing.set(field, value) end
 		end
 		if thing.text("kind") ~= "note" then thing.set("kind", "note") end

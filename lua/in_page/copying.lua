@@ -13,6 +13,7 @@ local function put(browser, texts)
 	local is_done = false
 	local function give(e)
 		--: is(e, browsers.ClipboardEvent)
+		--: returns()
 		local data = e.clipboardData
 		if data then for mime, text in pairs(texts) do data.setData(mime, text) end end
 		e.preventDefault()

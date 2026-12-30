@@ -101,6 +101,7 @@ function M.new(o)
 	local history = o.history
 	local function later(fn)
 		--: is(fn, Function({}, {}))
+		--: returns()
 		o.wake(fn, o.now_ms())
 	end
 
@@ -162,6 +163,7 @@ function M.new(o)
 	end
 	local function learn(name)
 		--: is(name, Optional(String))
+		--: returns()
 		if name then return history.one(name, function(copy) known[name] = copy end) end
 		history.find("", function(all)
 			known = {}

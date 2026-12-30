@@ -48,6 +48,7 @@ local DESCRIBE = { "cmap", "name", "OS/2", "head", "hhea", "maxp", "fvar", "avar
 -- Encodes ranges { first1, last1, ... } as a string of uint32 pairs.
 local function pack_ranges(r)
 	--: is(r, List(Number))
+	--: returns(String)
 	local parts = {}
 	for i, v in ipairs(r) do
 		parts[i] = string.char(v % 256, floor(v / 256) % 256, floor(v / 65536) % 256, floor(v / 16777216))
@@ -62,17 +63,20 @@ end
 local function put_string(out, s)
 	--: is(out, List(String))
 	--: is(s, String)
+	--: returns()
 	out[#out + 1] = #s .. ":"
 	out[#out + 1] = s
 end
 
 local function put_number(out, v)
 	--: is(out, List(String))
+	--: returns()
 	out[#out + 1] = ("%.17g;"):format(v)
 end
 
 local function put_face(out, r)
 	--: is(r, Record)
+	--: returns()
 	put_number(out, r.index)
 	put_number(out, #r.families)
 	for _, family in ipairs(r.families) do put_string(out, family) end
@@ -96,6 +100,7 @@ end
 
 local function serialize(directories)
 	--: is(directories, Directories)
+	--: returns(String)
 	local out = {}
 	put_number(out, CACHE_VERSION)
 	for dir, entry in pairs(directories) do
@@ -170,6 +175,7 @@ end
 
 local function deserialize(text)
 	--: is(text, String)
+	--: returns(Directories)
 	local reader = setmetatable({ text = text, at = 1 }, Reader)
 	assert(reader:number() == CACHE_VERSION)
 	local directories = {}
@@ -184,6 +190,7 @@ end
 -- What changes when a file or directory does.
 local function stamp_of(st)
 	--: is(st, Stat)
+	--: returns(String)
 	return st.mtime .. "." .. st.mtime_ns .. ":" .. st.size
 end
 
@@ -285,6 +292,7 @@ return function(opts)
 	-- were (previous) is reused.
 	local function read_directory(dir, stamp, previous)
 		--: is(previous, Optional(Directory))
+		--: returns(Directory)
 		local known = {}
 		if previous then
 			for _, file in ipairs(previous.files) do known[file.name] = file end
@@ -317,6 +325,7 @@ return function(opts)
 		--: is(known, Directories)
 		--: is(fresh, Fresh)
 		--: is(add, Function({ String, List(Record) }, {}))
+		--: returns()
 		local real = files.realpath(dir) or dir
 		if visited[real] or not config:accept_filename(dir) then return end
 		visited[real] = true
@@ -363,6 +372,7 @@ return function(opts)
 		local function add(file, records)
 			--: is(file, String)
 			--: is(records, List(Record))
+			--: returns()
 			local real = files.realpath(file) or file
 			if seen[real] then return end
 			seen[real] = true
@@ -406,6 +416,7 @@ return function(opts)
 	local function preferred(tag, families)
 		--: is(tag, Optional(String))
 		--: is(families, Optional(List(String)))
+		--: returns(List(fonts.Preference))
 		local key = (tag or "") .. "\0" .. table.concat(families or {}, "\0")
 		local p = preferences[key]
 		if p then return p end

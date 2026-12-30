@@ -10,6 +10,7 @@ local M = {}
 
 local function dice(seed)
 	--: is(seed, Number)
+	--: returns(Function({ Number }, { Number }))
 	local state = seed
 	-- A whole number from 1 to n.
 	return function(n)
@@ -31,6 +32,7 @@ end
 function Child:measure(w, h)
 	--: is(w, Number)
 	--: is(h, Optional(Number))
+	--: returns(Number, Number)
 	local own = math.min(w, self.narrow + self.wide)
 	return own, h or self.high + math.floor(200 / math.max(1, own)) * 7
 end
@@ -41,6 +43,7 @@ end
 function Child:put(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	self.said[#self.said + 1] = self.name .. ":" .. self.shown(x) .. "," .. self.shown(y)
 end
 
@@ -49,6 +52,7 @@ end
 -- To a millionth, so that all that counts is seen, and both languages write it the same way.
 local function shown(n)
 	--: is(n, Number)
+	--: returns(String)
 	return ("%d"):format(math.floor(n * 1e6 + 0.5))
 end
 
@@ -56,6 +60,7 @@ function M.run(seed, count, line)
 	--: is(seed, Number)
 	--: is(count, Number)
 	--: is(line, Function({ String }, {}))
+	--: returns()
 	local roll = dice(seed)
 	for step = 1, count do
 		local said = {}
@@ -65,6 +70,7 @@ function M.run(seed, count, line)
 			--: is(wide, Number)
 			--: is(high, Number)
 			--: is(name, String)
+			--: returns(Child)
 			return setmetatable({ narrow = narrow, wide = wide, high = high, name = name, said = said, shown = shown }, Child)
 		end
 		local children, shares = {}, {}

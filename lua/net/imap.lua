@@ -55,6 +55,7 @@ local function literal(value)
 end
 local function after_count(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("^{%d+%+?}\r\n", "", 1))
 end
 
@@ -104,6 +105,7 @@ function M.speaker(text)
 		--: is(name, String)
 		--: is(rule, String)
 		--: is(fields, List(types.Field))
+		--: returns()
 		if LEFT_OUT[name] then return end
 		rules[name] = rule
 		operations[#operations + 1] = { name = name, about = "", takes = { is = "record", fields = fields, others = nil }, gives = gives, effect = EFFECTS[name] or "unknown", is_in_parts = true, is_old = false }
@@ -167,6 +169,7 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 	--: is(wants_news, Function({}, { Boolean }))
 	--: is(happened, Function({ services.Happening }, {}))
 	--: Done = Function({ Optional(Session), Optional(String), Optional(services.Outcome) }, {})
+	--: returns(Function({ Done, Function({ String }, {}) }, { Function({}, {}) }))
 	return function(done, lost)
 		--: is(done, Done)
 		--: is(lost, Function({ String }, {}))
@@ -182,6 +185,7 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 		local function finish(why, outcome)
 			--: is(why, String)
 			--: is(outcome, Optional(services.Outcome))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			tools.wake(give_up, nil)
@@ -200,6 +204,7 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 		-- A literal is only sent when the server has said that it wants it (section 4.3).
 		local function send(text)
 			--: is(text, String)
+			--: returns()
 			local pieces, at = {}, 1
 			--: is(pieces, List(String))
 			-- from: where to look for the next, which is after what is in the one before.
@@ -221,6 +226,7 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 		local begin
 		local function first(command)
 			--: is(command, Command)
+			--: returns()
 			table.insert(queue, 1, command)
 		end
 		local function idle()
@@ -341,6 +347,7 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 
 		local function got(piece)
 			--: is(piece, String)
+			--: returns()
 			buffer = buffer .. piece
 			local current = now
 			if current and not current.is_idle then tools.wake(give_up, tools.now_ms() + SILENT_MS) end
@@ -392,6 +399,7 @@ function M.connect(tools, reach, speech, keys)
 	--: is(tell, Function({ services.Happening }, {}))
 	local function happened(happening)
 		--: is(happening, services.Happening)
+		--: returns()
 		tell(happening)
 	end
 	local kept = keeping.keep(tools, open(tools, reach, speech, keys, function() return followers > 0 end, happened))
@@ -405,6 +413,7 @@ function M.connect(tools, reach, speech, keys)
 			local is_over, was_sent = false, false
 			local function ended(outcome)
 				--: is(outcome, services.Outcome)
+				--: returns()
 				if not is_over then is_over = true hearing.ended(outcome) end
 			end
 			local problems = services.checked(speech.about, name, arguments)

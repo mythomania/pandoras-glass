@@ -95,6 +95,7 @@ end
 -- How loud a channel of a sound is on one of the line's.
 local function share_of(channels, channel, to_channels, to)
 	--: is(channels, Number); is(channel, Number); is(to_channels, Number); is(to, Number)
+	--: returns(Number)
 	if channels == 1 then return 1 end
 	local both = (MIXES[channels] or {})[channel] or { 0, 0 }
 	return to_channels == 1 and ((both[1] or 0) + (both[2] or 0)) / 2 or both[to] or 0
@@ -102,6 +103,7 @@ end
 
 local function finish(self)
 	--: is(self, Playing)
+	--: returns()
 	if self.is_over then return end
 	position(self)
 	self.is_over = true
@@ -195,6 +197,7 @@ local step
 local function run_at(output, time)
 	--: is(output, Output)
 	--: is(time, Number)
+	--: returns()
 	local due = output.due_at
 	if due and due <= time then return end
 	output.due_at = time
@@ -212,6 +215,7 @@ end
 local function time_next(output, line)
 	--: is(output, Output)
 	--: is(line, sound_lines.Line)
+	--: returns()
 	local timing = { frame = output.written, at_ms = output.options.tools.now_ms(), before_ms = on_its_way_ms(output, line) } --: is(timing, Timing)
 	output.timing = timing
 end
@@ -219,6 +223,7 @@ end
 -- Has a sound begin on the line, from where it is by now.
 local function join(self)
 	--: is(self, Playing)
+	--: returns()
 	local at = floor(position(self))
 	self.at, self.next, self.since, self.is_on_line, self.is_waiting, self.ends_at = at, at, nil, true, false, nil
 	local piece = { frame = self.output.written, at = at, ends = nil } --: is(piece, Piece)
@@ -228,6 +233,7 @@ end
 
 local function send(output)
 	--: is(output, Output)
+	--: returns()
 	local line = output.line
 	local write = line and line.write
 	if not line or not write then return end
@@ -301,6 +307,7 @@ end
 local function lost(output, why)
 	--: is(output, Output)
 	--: is(why, String)
+	--: returns()
 	local now = output.options.tools.now_ms()
 	for playing in pairs(output.playing) do
 		playing.at = position(playing)
@@ -314,6 +321,7 @@ end
 
 local function open(output)
 	--: is(output, Output)
+	--: returns()
 	local tools = output.options.tools
 	if output.opening or output.is_closed then return end
 	output.tried_at = tools.now_ms()
@@ -395,6 +403,7 @@ function Playing:heard() return position(self) end
 
 local function checked_volume(volume)
 	--: is(volume, Number)
+	--: returns(Number)
 	if not (volume >= 0 and volume <= 1) then error("a volume is from 0 to 1, not " .. volume) end
 	return volume
 end
@@ -405,6 +414,7 @@ function Playing:stop() finish(self) end
 function Output:play(sound, options)
 	--: is(sound, sound_outputs.Sound)
 	--: is(options, Optional(sound_outputs.Wanted))
+	--: returns(Playing)
 	local rate, from, now = sound.rate, options and options.from or 0, self.options.tools.now_ms()
 	if not MIXES[sound.channels] then error("a sound has 1, 2, 6 or 8 channels, not " .. sound.channels) end
 	if not (rate >= 1 and rate <= 384000 and rate % 1 == 0) then error("a sound can't have " .. rate .. " samples a second") end
@@ -431,6 +441,7 @@ function Output:set_master(volume) self.master = checked_volume(volume) end
 
 function Output:keep_ready(is_wanted)
 	--: is(is_wanted, Boolean)
+	--: returns()
 	self.is_kept_ready = is_wanted
 	run_at(self, self.options.tools.now_ms())
 end

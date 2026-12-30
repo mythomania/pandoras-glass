@@ -63,10 +63,12 @@ local function quoted(text)
 end
 local function file(path)
 	--: is(path, String)
+	--: returns(String)
 	return "root-file:" .. quoted(path)
 end
 local function exact(name)
 	--: is(name, String)
+	--: returns(String)
 	return "exact:" .. quoted(name)
 end
 
@@ -94,6 +96,7 @@ return function(options)
 		--: is(call, words.Call)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
+		--: returns()
 		running.look(runner, steps, common(call), fail, next_)
 	end
 	local function run(steps, call, fail, next_)
@@ -101,6 +104,7 @@ return function(options)
 		--: is(call, words.Call)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		running.run(runner, steps, common(call), fail, function() next_() end)
 	end
 	local function ids_of(steps, revisions, fail, next_)
@@ -108,6 +112,7 @@ return function(options)
 		--: is(revisions, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(String) }, {}))
+		--: returns()
 		look(steps, jj.log.call({ jj.log.no_graph(), jj.log.revision(revisions), jj.log.template('commit_id ++ "\\0"') }), fail, function(output) next_(split(output)) end)
 	end
 	local function log(steps, revisions, count, fail, next_)
@@ -116,6 +121,7 @@ return function(options)
 		--: is(count, Optional(Number))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(keeping.Found) }, {}))
+		--: returns()
 		look(steps, jj.log.call({ jj.log.no_graph(), jj.log.raw(count and ("--limit=%d"):format(count) or "--no-graph"), jj.log.revision(revisions), jj.log.template('json(self) ++ "\\n"') }), fail, function(output)
 			local found, all = {}, read_lines(output)
 			--: is(found, List(keeping.Found))
@@ -133,6 +139,7 @@ return function(options)
 		--: is(id, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(String) }, {}))
+		--: returns()
 		look(steps, jj.file_list.call({ jj.file_list.revision(id), jj.file_list.template('path ++ "\\0"') }), fail, function(output) next_(split(output)) end)
 	end
 	-- before, after: nil for what isn't saved
@@ -142,6 +149,7 @@ return function(options)
 		--: is(after, Optional(String))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(keeping.Differing) }, {}))
+		--: returns()
 		local diff = jj.diff
 		local which = { diff.template('if(status == "renamed", "removed\\0" ++ source.path() ++ "\\0added\\0", status ++ "\\0") ++ path ++ "\\0"') }
 		if before and after then which[2], which[3] = diff.from(before), diff.to(after) end
@@ -161,6 +169,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Bookmark) }, {}))
+		--: returns()
 		look(steps, jj.bookmark_list.call({ jj.bookmark_list.all_remotes(), jj.bookmark_list.template('json(self) ++ "\\n"') }), fail, function(output)
 			local found, all = {}, read_lines(output)
 			--: is(found, List(Bookmark))
@@ -178,6 +187,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(String) }, {}))
+		--: returns()
 		local function read(name, told)
 			--: is(name, String); is(told, Function({ Optional(String) }, {}))
 			--: returns()
@@ -194,6 +204,7 @@ return function(options)
 		--: is(name, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		run(steps, jj.config_set.call({ jj.config_set.repo(), jj.config_set.text(CURRENT), jj.config_set.text(quoted(name)) }), fail, next_)
 	end
 	-- next_(all bookmarks, the name of the current one or "", the newest version or "")
@@ -201,6 +212,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Bookmark), String, String }, {}))
+		--: returns()
 		ids_of(steps, "first_parent(@) ~ root()", fail, function(ids) list_bookmarks(steps, fail, function(all) kept(steps, fail, function(name)
 			local newest = ids[1] or ""
 			local here = {}
@@ -221,6 +233,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
+		--: returns()
 		local list = jj.operation_log
 		look(steps, list.call({ list.no_graph(), list.raw("--limit=1"), list.template("id") }), fail, next_)
 	end
@@ -238,6 +251,7 @@ return function(options)
 			end, function()
 				local function noted(after)
 					--: is(after, Optional(String))
+					--: returns()
 					last = after and { before = before, after = after, branch = branch } or nil
 					next_()
 				end
@@ -251,6 +265,7 @@ return function(options)
 		--: is(branch, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		if branch == "" then return next_() end
 		run(steps, jj.bookmark_set.call({ jj.bookmark_set.revision("@-"), jj.bookmark_set.text(quoted(branch)) }), fail, next_)
 	end
@@ -261,6 +276,7 @@ return function(options)
 		--: is(branch, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		-- In one word, as jj doesn't take a value of its own that begins with "-".
 		local all = { jj.commit.raw("--message=" .. description) }
 		for _, path in ipairs(paths or {}) do all[#all + 1] = jj.commit.text(file(path)) end
@@ -272,6 +288,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(keeping.OpenMerge) }, {}))
+		--: returns()
 		ids_of(steps, "@-", fail, function(parents)
 			if #parents < 2 then return next_(nil) end
 			ids_of(steps, "first_parent(@)", fail, function(first)
@@ -314,12 +331,14 @@ return function(options)
 		--: is(description, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ keeping.Became }, {}))
+		--: returns()
 		ids_of(steps, theirs .. " & ::@-", fail, function(known)
 			if #known > 0 then return next_("nothing new") end
 			-- Only what isn't in theirs keeps it from being the newest version as it is.
 			ids_of(steps, ("(@- ~ root()) ~ ::%s"):format(theirs), fail, function(own)
 				local function done(became)
 					--: is(became, keeping.Became)
+					--: returns(Function({}, {}))
 					return function() next_(became) end
 				end
 				if #own == 0 then
@@ -345,6 +364,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(repositories.NewSource) }, {}))
+		--: returns()
 		look(steps, jj.git_remote_list.call({}), fail, function(output)
 			local all = {}
 			--: is(all, List(repositories.NewSource))
@@ -360,6 +380,7 @@ return function(options)
 		--: is(login, Optional(results.Login))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(String) }, {}))
+		--: returns()
 		git_login.ask(runner, steps, common(call), source, login, fail, next_)
 	end
 	-- jj moves a bookmark of our own along with the one it's for in a source. Nothing here is to change by getting versions, so they're put back.
@@ -368,6 +389,7 @@ return function(options)
 		--: is(before, List(Bookmark))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		list_bookmarks(steps, fail, function(after)
 			local own, left = {}, {}
 			--: is(own, Map(String, Bookmark)); is(left, List(Bookmark))

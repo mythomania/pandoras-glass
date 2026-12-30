@@ -79,6 +79,7 @@ local function look_for_page(all, name_of)
 	out.color_notation = all.color_notation
 	local function only(from, is_kept)
 		--: is(from, String); is(is_kept, Function({ String }, { Boolean }))
+		--: returns()
 		local value, own = all[from], {} --: is(own, Map(String, Json))
 		for name, one in pairs(type(value) == "table" and value.is == "object" and value.fields or {}) do if is_kept(name) then own[name] = without_paths(one, name_of) end end
 		out[from] = { is = "object", fields = own }

@@ -72,10 +72,12 @@ end
 
 local function above(path)
 	--: is(path, String)
+	--: returns(String)
 	return path:match("^(.*)/") or ""
 end
 local function name_of(path)
 	--: is(path, String)
+	--: returns(String)
 	return path:match("[^/]*$") or path
 end
 
@@ -90,6 +92,7 @@ local function state_of(file, listing)
 	--: is(paths, List(String)); is(is_there, Set(String))
 	local function add(path)
 		--: is(path, String)
+		--: returns()
 		if is_there[path] then return end
 		is_there[path] = true
 		local beside = names[above(path)] or {}
@@ -98,6 +101,7 @@ local function state_of(file, listing)
 	end
 	local function add_folder(path)
 		--: is(path, String)
+		--: returns()
 		while path ~= "" and not is_folder[path] do
 			is_folder[path] = true
 			add(path)
@@ -159,6 +163,7 @@ local function pour(steps, file, segments, total, take, fail, next_)
 	local go_on
 	local function hand_over(after)
 		--: is(after, Function({}, {}))
+		--: returns()
 		local piece = table.concat(waiting)
 		waiting, waiting_bytes = {}, 0
 		steps.now(take(piece, function(taken)
@@ -242,6 +247,7 @@ local function look_inside(options, archive_file, listing)
 	--: is(came_at, Map(String, Number))
 	local function came(path)
 		--: is(path, String)
+		--: returns()
 		changes = changes + 1
 		came_at[path] = changes
 	end
@@ -249,6 +255,7 @@ local function look_inside(options, archive_file, listing)
 	local at_first = archive_file.version or ("%.0f %.9f"):format(archive_file.size_bytes or 0, archive_file.changed_at_unix_seconds or 0)
 	local function told_by(version)
 		--: is(version, Number)
+		--: returns(String)
 		return ("%s %.0f"):format(at_first, version)
 	end
 	-- The item at this path, if it's still the one that was returned.
@@ -279,6 +286,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(new, files.File)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		codec.list(steps, new, function(trouble) fail({ is = "unclear", why = "it was written, but can't be read back: " .. results.why(trouble) }) end, function(listed)
 			now = state_of(new, listed)
 			next_()
@@ -311,6 +319,7 @@ local function look_inside(options, archive_file, listing)
 			local writing = begun.value
 			local function give_up(trouble)
 				--: is(trouble, results.Trouble)
+				--: returns()
 				writing.give_up(function() fail(trouble) end)
 			end
 			pour(steps, file, segments, total, writing.write, give_up, function()
@@ -321,6 +330,7 @@ local function look_inside(options, archive_file, listing)
 
 	local function joined(all, more)
 		--: is(all, List(Segment)); is(more, List(Segment))
+		--: returns(List(Segment))
 		for _, one in ipairs(more) do all[#all + 1] = one end
 		return all
 	end
@@ -334,6 +344,7 @@ local function look_inside(options, archive_file, listing)
 		queue[#queue + 1] = function(done)
 			local function fail(trouble)
 				--: is(trouble, results.Trouble)
+				--: returns()
 				done()
 				told(trouble)
 			end
@@ -362,6 +373,7 @@ local function look_inside(options, archive_file, listing)
 	end
 	local function is_there(path)
 		--: is(path, String)
+		--: returns(Boolean)
 		return now.found[path] ~= nil or now.is_folder[path] ~= nil
 	end
 	-- Why nothing can be added there, or nil. path, version: of a folder
@@ -423,6 +435,7 @@ local function look_inside(options, archive_file, listing)
 						queue[#queue + 1] = function(done)
 							local function fail(trouble)
 								--: is(trouble, results.Trouble)
+								--: returns()
 								done()
 								finish_failed(trouble)
 							end
@@ -660,6 +673,7 @@ local function look_inside(options, archive_file, listing)
 		--: returns(folders.Folder)
 		local function full(name)
 			--: is(name, String)
+			--: returns(String)
 			return path == "" and name or path .. "/" .. name
 		end
 		local function entry(name)

@@ -63,6 +63,7 @@ M.stride = stride
 local function line(acc, w, h, x0, y0, x1, y1)
 	--: is(acc, Floats)
 	--: is(y0, Number)
+	--: returns()
 	if y0 == y1 then return end
 	local dir = 1
 	if y0 > y1 then
@@ -111,6 +112,7 @@ end
 -- fine: the maximum distance between the curve and its chords is 1/7 pixel divided by the square root of this.
 local function quad(acc, w, h, x0, y0, x1, y1, x2, y2, fine)
 	--: is(acc, Floats)
+	--: returns()
 	local ddx, ddy = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
 	local devsq = (ddx * ddx + ddy * ddy) * fine
 	if devsq < 0.333 then
@@ -131,6 +133,7 @@ end
 
 local function cubic(acc, w, h, x0, y0, x1, y1, x2, y2, x3, y3, fine)
 	--: is(acc, Floats)
+	--: returns()
 	local ax, ay = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
 	local bx, by = x1 - 2 * x2 + x3, y1 - 2 * y2 + y3
 	local devsq = max(ax * ax + ay * ay, bx * bx + by * by) * fine
@@ -160,6 +163,7 @@ local function fill(acc, w, h, shape, fine)
 	--: is(acc, Floats)
 	--: is(shape, Shape)
 	--: is(fine, Number)
+	--: returns()
 	local at = shape.at
 	for _, ring in ipairs(shape.rings) do
 		local o = 3 * ring.from
@@ -201,6 +205,7 @@ function M.coverage(memory, contours, w, h, by)
 	--: is(memory, memories.Memory)
 	--: is(contours, List(Contour))
 	--: is(by, Affine)
+	--: returns(Floats)
 	local shape = M.shape(memory, contours, M.every)
 	local at = shape.at
 	for o = 0, at:size() - 3, 3 do

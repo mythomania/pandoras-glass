@@ -39,6 +39,7 @@ function M.new()
 	end
 	local function renamed(from, to)
 		--: is(from, String); is(to, String)
+		--: returns()
 		local identity = of(from)
 		local taken = take(from)
 		take(to)

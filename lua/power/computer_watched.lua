@@ -47,11 +47,13 @@ function kinds.Hold(watcher)
 end
 function texts.Hold(_)
 	--: is(_, computer.Hold)
+	--: returns(String)
 	return "Hold"
 end
 function walks.Hold(value, visitor)
 	--: is(value, computer.Hold)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Hold
 	if take then take(value) end
 end
@@ -63,6 +65,7 @@ function kinds.Happening(_)
 end
 function texts.Happening(value)
 	--: is(value, computer.Happening)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -122,11 +125,13 @@ function kinds.Computer(watcher)
 end
 function texts.Computer(_)
 	--: is(_, computer.Computer)
+	--: returns(String)
 	return "Computer"
 end
 function walks.Computer(value, visitor)
 	--: is(value, computer.Computer)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Computer
 	if take then take(value) end
 end
@@ -148,6 +153,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "computer.Hold.let_go" then
 		walks.Hold(call.on, visitor)
 	elseif call.does == "computer.Computer.turn_off" then

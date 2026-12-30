@@ -66,6 +66,7 @@ return function(options, program)
 	local function newest(steps, told)
 		--: is(steps, Steps)
 		--: is(told, results.Told(Version))
+		--: returns()
 		program.log(steps, nil, 1, function(trouble) told({ is = "unclear", why = "it was saved, but can't be read: " .. results.why(trouble) }) end, function(found)
 			local first = found[1]
 			if first then told(results.done(M.version(first))) else told({ is = "unclear", why = "it was saved, but isn't there" }) end
@@ -75,6 +76,7 @@ return function(options, program)
 		--: is(description, String)
 		--: is(tell, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		if description:find("%z") or not description:find("%S") then return tell(results.failed("it needs a description")) end
 		next_()
 	end
@@ -83,6 +85,7 @@ return function(options, program)
 		--: is(name, String)
 		--: is(tell, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		if name == "" or name:find("[%c%s\"'\\~^:?*%[%]{}@]") or name:find("^[-./]") or name:find("[./]$") or name:find("..", 1, true) or name:find("//", 1, true) then return tell(results.failed(("%q isn't a valid name here"):format(name))) end
 		next_()
 	end
@@ -90,6 +93,7 @@ return function(options, program)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local merges = program.merges
 		if not merges then return next_() end
 		merges.open(steps, fail, function(open)
@@ -100,6 +104,7 @@ return function(options, program)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		unless_open(steps, fail, function() program.unsaved(steps, fail, function(differing)
 			if #differing > 0 then fail(results.failed("something isn't saved")) else next_() end
 		end) end)
@@ -109,6 +114,7 @@ return function(options, program)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
+		--: returns()
 		program.log(steps, nil, 1, fail, function(found)
 			local first = found[1]
 			next_(first and first.id or "")
@@ -120,9 +126,11 @@ return function(options, program)
 		--: is(id, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		current_id(steps, fail, function(current)
 			local function clash(now)
 				--: is(now, List(String))
+				--: returns()
 				program.files(steps, id, fail, function(wanted)
 					local tracked = {}
 					--: is(tracked, Set(String))
@@ -159,6 +167,7 @@ return function(options, program)
 				--: is(tell, results.Told(String))
 				local function heard(content)
 					--: is(content, String)
+					--: returns()
 					tell(results.done(content))
 				end
 				if id then program.content(steps, id, path, tell, heard) else files_of.read(steps, folder, path, tell, heard) end
@@ -177,6 +186,7 @@ return function(options, program)
 		--: is(differing, List(Differing))
 		--: is(before, String)
 		--: is(after, Optional(String))
+		--: returns(List(repositories.Change))
 		local all = {}
 		--: is(all, List(repositories.Change))
 		for i, one in ipairs(differing) do
@@ -200,10 +210,12 @@ return function(options, program)
 				--: is(tell, results.Told(Version))
 				local function change(current)
 					--: is(current, String)
+					--: returns()
 					-- From here on nobody stops it.
 					local own = results.steps()
 					local function give_up(trouble)
 						--: is(trouble, results.Trouble)
+						--: returns()
 						program.restore(own, current, function(other)
 							tell({ is = "unclear", why = results.why(trouble) .. "; and the files can't be made as they were: " .. results.why(other) })
 						end, function() tell(trouble) end)
@@ -259,6 +271,7 @@ return function(options, program)
 			local count = after and PART + 1 or PART
 			local function from(id)
 				--: is(id, Optional(String))
+				--: returns()
 				program.log(steps, id, count, tell, function(found)
 					local all, last = {}, found[count]
 					--: is(all, List(Version))
@@ -317,6 +330,7 @@ return function(options, program)
 		--: returns()
 		local function done(merged)
 			--: is(merged, repositories.Merged)
+			--: returns()
 			tell(results.done(merged))
 		end
 		if how == "nothing new" then return done({ is = "nothing new" }) end
@@ -345,6 +359,7 @@ return function(options, program)
 			--: is(steps, Steps)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ OpenMerge }, {}))
+			--: returns()
 			merges.open(steps, fail, function(now)
 				if not now then return fail(results.failed("this merge isn't open any more")) end
 				for _, one in ipairs(now.conflicts) do if not own_paths[one.path] then return fail(results.failed("there is another merge now")) end end
@@ -362,6 +377,7 @@ return function(options, program)
 			local function settle(content, told)
 				--: is(content, Optional(String))
 				--: is(told, results.Told(Nothing))
+				--: returns(results.Running)
 				return plain(function(steps, fail, next_) still(steps, fail, function() merges.settle(results.steps(), path, content, fail, next_) end) end, told)
 			end
 			conflicts[i] = { path = path, before = side(one.before), ours = side(one.ours), theirs = side(one.theirs), settle = settle, settle_by_removing = function(told) return settle(nil, told) end }
@@ -392,6 +408,7 @@ return function(options, program)
 			--: is(steps, Steps)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ String, FoundBranch }, {}))
+			--: returns()
 			branches.list(steps, fail, function(all)
 				for _, one in ipairs(all) do
 					if one.name == name then

@@ -57,6 +57,7 @@ local InAnother_originals = weak_map() --: is(InAnother_originals, Map(folder.In
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -85,10 +86,12 @@ end
 local function walk_file_File(value, visitor)
 	--: is(value, file.File)
 	--: is(visitor, Visitor)
+	--: returns()
 	file_watched.walks.File(value, file_visitor(visitor))
 end
 local function kind_file_File(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(file.File, file.File))
 	return file_watched.kinds.File(file_watcher(watcher))
 end
 
@@ -105,6 +108,7 @@ function kinds.NewFile(watcher)
 end
 function texts.NewFile(value)
 	--: is(value, NewFile)
+	--: returns(String)
 	return watching.fields("NewFile", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 
@@ -115,6 +119,7 @@ function kinds.ComingFile(_)
 end
 function texts.ComingFile(value)
 	--: is(value, folder.ComingFile)
+	--: returns(String)
 	return watching.fields("ComingFile", watching.field("name", watching.quoted(value.name)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
 
@@ -125,6 +130,7 @@ function kinds.NewLink(_)
 end
 function texts.NewLink(value)
 	--: is(value, folder.NewLink)
+	--: returns(String)
 	return watching.fields("NewLink", watching.field("name", watching.quoted(value.name)) .. watching.field("leads_to", watching.quoted(value.leads_to)))
 end
 
@@ -148,11 +154,13 @@ function kinds.NewPlace(watcher)
 end
 function texts.NewPlace(value)
 	--: is(value, folder.NewPlace)
+	--: returns(String)
 	return watching.fields("NewPlace", watching.field("folder", texts.Folder(value.folder)) .. watching.field("name", watching.quoted(value.name)))
 end
 function walks.NewPlace(value, visitor)
 	--: is(value, folder.NewPlace)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Folder(value.folder, visitor)
 end
 
@@ -176,11 +184,13 @@ function kinds.NewPlaceOfFile(watcher)
 end
 function texts.NewPlaceOfFile(value)
 	--: is(value, folder.NewPlaceOfFile)
+	--: returns(String)
 	return watching.fields("NewPlaceOfFile", watching.field("file", file_watched.texts.File(value.file)) .. watching.field("name", watching.quoted(value.name)))
 end
 function walks.NewPlaceOfFile(value, visitor)
 	--: is(value, folder.NewPlaceOfFile)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_file_File(value.file, visitor)
 end
 
@@ -225,11 +235,13 @@ function kinds.NewFileWriting(watcher)
 end
 function texts.NewFileWriting(_)
 	--: is(_, folder.NewFileWriting)
+	--: returns(String)
 	return "NewFileWriting"
 end
 function walks.NewFileWriting(value, visitor)
 	--: is(value, folder.NewFileWriting)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.NewFileWriting
 	if take then take(value) end
 end
@@ -290,11 +302,13 @@ function kinds.PlacedFile(watcher)
 end
 function texts.PlacedFile(value)
 	--: is(value, folder.PlacedFile)
+	--: returns(String)
 	return watching.fields("PlacedFile", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("file", file_watched.texts.File(value.file)) .. watching.field("count_places", watching.optional_text(watching.number_text)(value.count_places)))
 end
 function walks.PlacedFile(value, visitor)
 	--: is(value, folder.PlacedFile)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.PlacedFile
 	if take then take(value) end
 	walk_file_File(value.file, visitor)
@@ -381,11 +395,13 @@ function kinds.Folder(watcher)
 end
 function texts.Folder(_)
 	--: is(_, folder.Folder)
+	--: returns(String)
 	return "Folder"
 end
 function walks.Folder(value, visitor)
 	--: is(value, folder.Folder)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Folder
 	if take then take(value) end
 end
@@ -397,6 +413,7 @@ function kinds.ToMove(_)
 end
 function texts.ToMove(value)
 	--: is(value, folder.ToMove)
+	--: returns(String)
 	return watching.fields("ToMove", watching.field("name", watching.quoted(value.name)) .. watching.field("mark", watching.quoted(value.mark)) .. watching.field("to_name", watching.quoted(value.to_name)))
 end
 
@@ -407,6 +424,7 @@ function kinds.MovedItem(_)
 end
 function texts.MovedItem(value)
 	--: is(value, folder.MovedItem)
+	--: returns(String)
 	return watching.fields("MovedItem", watching.field("name", watching.quoted(value.name)) .. watching.field("mark", watching.quoted(value.mark)))
 end
 
@@ -520,11 +538,13 @@ function kinds.Subfolder(watcher)
 end
 function texts.Subfolder(value)
 	--: is(value, folder.Subfolder)
+	--: returns(String)
 	return watching.fields("Subfolder", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)))
 end
 function walks.Subfolder(value, visitor)
 	--: is(value, folder.Subfolder)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Subfolder
 	if take then take(value) end
 end
@@ -562,11 +582,13 @@ function kinds.Link(watcher)
 end
 function texts.Link(value)
 	--: is(value, folder.Link)
+	--: returns(String)
 	return watching.fields("Link", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("leads_to", watching.quoted(value.leads_to)))
 end
 function walks.Link(value, visitor)
 	--: is(value, folder.Link)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Link
 	if take then take(value) end
 end
@@ -603,11 +625,13 @@ function kinds.Other(watcher)
 end
 function texts.Other(value)
 	--: is(value, folder.Other)
+	--: returns(String)
 	return watching.fields("Other", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)))
 end
 function walks.Other(value, visitor)
 	--: is(value, folder.Other)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Other
 	if take then take(value) end
 end
@@ -617,6 +641,7 @@ function kinds.Entry(watcher)
 	--: returns(watching.Kind(folder.Entry, folder.Entry))
 	local function unwrap(value)
 		--: is(value, folder.Entry)
+		--: returns(folder.Entry)
 		if value.is == "file" then return kinds.PlacedFile(watcher).unwrap(value)
 		elseif value.is == "folder" then return kinds.Subfolder(watcher).unwrap(value)
 		elseif value.is == "link" then return kinds.Link(watcher).unwrap(value)
@@ -624,6 +649,7 @@ function kinds.Entry(watcher)
 	end
 	local function wrap(value)
 		--: is(value, folder.Entry)
+		--: returns(folder.Entry)
 		if value.is == "file" then return kinds.PlacedFile(watcher).wrap(value)
 		elseif value.is == "folder" then return kinds.Subfolder(watcher).wrap(value)
 		elseif value.is == "link" then return kinds.Link(watcher).wrap(value)
@@ -633,6 +659,7 @@ function kinds.Entry(watcher)
 end
 function texts.Entry(value)
 	--: is(value, folder.Entry)
+	--: returns(String)
 		if value.is == "file" then return texts.PlacedFile(value)
 		elseif value.is == "folder" then return texts.Subfolder(value)
 		elseif value.is == "link" then return texts.Link(value)
@@ -641,6 +668,7 @@ end
 function walks.Entry(value, visitor)
 	--: is(value, folder.Entry)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "file" then walks.PlacedFile(value, visitor)
 		elseif value.is == "folder" then walks.Subfolder(value, visitor)
 		elseif value.is == "link" then walks.Link(value, visitor)
@@ -696,11 +724,13 @@ function kinds.InAnother(watcher)
 end
 function texts.InAnother(value)
 	--: is(value, folder.InAnother)
+	--: returns(String)
 	return watching.fields("InAnother", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("told_by", watching.quoted(value.told_by)))
 end
 function walks.InAnother(value, visitor)
 	--: is(value, folder.InAnother)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.InAnother
 	if take then take(value) end
 end
@@ -757,6 +787,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "file.Writing.write" then

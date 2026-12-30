@@ -6,6 +6,7 @@ local M = {}
 
 local function set(text)
 	--: is(text, String)
+	--: returns(Set(String))
 	local all = {}
 	--: is(all, Set(String))
 	for one in text:gmatch("%S+") do all[one] = true end
@@ -39,6 +40,7 @@ M.taken = {}
 --: is(M.taken, Map(String, Set(String)))
 local function take(names, words)
 	--: is(names, String); is(words, String)
+	--: returns()
 	local all = set(words)
 	for name in names:gmatch("%S+") do M.taken[name] = all end
 end

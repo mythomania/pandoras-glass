@@ -46,6 +46,7 @@ local Event_whole = weak_map() --: is(Event_whole, Map(Event, calendar.Event))
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -57,6 +58,7 @@ local function days_watcher(watcher)
 end
 local function kind_days_Day(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(days.Day, days.Day))
 	return days_watched.kinds.Day(days_watcher(watcher))
 end
 
@@ -67,6 +69,7 @@ local function repeats_watcher(watcher)
 end
 local function kind_repeats_Repeats(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(repeats.Repeats, repeats.Repeats))
 	return repeats_watched.kinds.Repeats(repeats_watcher(watcher))
 end
 
@@ -77,6 +80,7 @@ function kinds.OnDays(_)
 end
 function texts.OnDays(value)
 	--: is(value, calendar.OnDays)
+	--: returns(String)
 	return watching.fields("OnDays", watching.field("first_day", days_watched.texts.Day(value.first_day)) .. watching.field("last_day", days_watched.texts.Day(value.last_day)))
 end
 
@@ -87,6 +91,7 @@ function kinds.AtTimes(_)
 end
 function texts.AtTimes(value)
 	--: is(value, calendar.AtTimes)
+	--: returns(String)
 	return watching.fields("AtTimes", watching.field("from_unix_seconds", watching.number_text(value.from_unix_seconds)) .. watching.field("to_unix_seconds", watching.number_text(value.to_unix_seconds)) .. watching.field("zone_name", watching.optional_text(watching.quoted)(value.zone_name)))
 end
 
@@ -97,6 +102,7 @@ function kinds.ByTheWall(_)
 end
 function texts.ByTheWall(value)
 	--: is(value, calendar.ByTheWall)
+	--: returns(String)
 	return watching.fields("ByTheWall", watching.field("from_clock", watching.number_text(value.from_clock)) .. watching.field("to_clock", watching.number_text(value.to_clock)))
 end
 
@@ -107,6 +113,7 @@ function kinds.When(_)
 end
 function texts.When(value)
 	--: is(value, calendar.When)
+	--: returns(String)
 		if value.is == "days" then return texts.OnDays(value)
 		elseif value.is == "times" then return texts.AtTimes(value)
 		else return texts.ByTheWall(value) end
@@ -119,6 +126,7 @@ function kinds.Answer(_)
 end
 function texts.Answer(value)
 	--: is(value, calendar.Answer)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -129,6 +137,7 @@ function kinds.Guest(_)
 end
 function texts.Guest(value)
 	--: is(value, calendar.Guest)
+	--: returns(String)
 	return watching.fields("Guest", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)) .. watching.field("answer", texts.Answer(value.answer)) .. watching.field("is_needed", watching.boolean_text(value.is_needed)) .. watching.field("is_me", watching.boolean_text(value.is_me)))
 end
 
@@ -139,6 +148,7 @@ function kinds.Invited(_)
 end
 function texts.Invited(value)
 	--: is(value, calendar.Invited)
+	--: returns(String)
 	return watching.fields("Invited", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)) .. watching.field("is_needed", watching.boolean_text(value.is_needed)))
 end
 
@@ -149,6 +159,7 @@ function kinds.Reminder(_)
 end
 function texts.Reminder(value)
 	--: is(value, calendar.Reminder)
+	--: returns(String)
 	return watching.fields("Reminder", watching.field("seconds_before", watching.number_text(value.seconds_before)))
 end
 
@@ -165,6 +176,7 @@ function kinds.EventChanges(watcher)
 end
 function texts.EventChanges(value)
 	--: is(value, EventChanges)
+	--: returns(String)
 	return watching.fields("EventChanges", watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("when", watching.optional_text(texts.When)(value.when)) .. watching.field("place", watching.optional_text(watching.content_text)(value.place)) .. watching.field("notes", watching.optional_text(watching.content_text)(value.notes)) .. watching.field("link", watching.optional_text(watching.quoted)(value.link)) .. watching.field("labels", watching.optional_text(watching.list_text(watching.quoted))(value.labels)) .. watching.field("is_busy", watching.optional_text(watching.boolean_text)(value.is_busy)) .. watching.field("is_canceled", watching.optional_text(watching.boolean_text)(value.is_canceled)) .. watching.field("guests", watching.optional_text(watching.list_text(texts.Invited))(value.guests)) .. watching.field("reminders", watching.optional_text(watching.list_text(texts.Reminder))(value.reminders)))
 end
 
@@ -236,11 +248,13 @@ function kinds.Series(watcher)
 end
 function texts.Series(value)
 	--: is(value, calendar.Series)
+	--: returns(String)
 	return watching.fields("Series", watching.field("repeats", watching.optional_text(repeats_watched.texts.Repeats)(value.repeats)) .. watching.field("extra_clocks", watching.list_text(watching.number_text)(value.extra_clocks)) .. watching.field("left_out_clocks", watching.list_text(watching.number_text)(value.left_out_clocks)))
 end
 function walks.Series(value, visitor)
 	--: is(value, calendar.Series)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Series
 	if take then take(value) end
 end
@@ -310,11 +324,13 @@ function kinds.Event(watcher)
 end
 function texts.Event(value)
 	--: is(value, Event)
+	--: returns(String)
 	return watching.fields("Event", watching.field("key", watching.quoted(value.key)) .. watching.field("icalendar", watching.optional_text(watching.content_text)(value.icalendar)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("when", texts.When(value.when)) .. watching.field("place", watching.content_text(value.place)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("link", watching.quoted(value.link)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("is_busy", watching.boolean_text(value.is_busy)) .. watching.field("is_canceled", watching.boolean_text(value.is_canceled)) .. watching.field("guests", watching.list_text(texts.Guest)(value.guests)) .. watching.field("organizer", watching.optional_text(texts.Guest)(value.organizer)) .. watching.field("reminders", watching.list_text(texts.Reminder)(value.reminders)) .. watching.field("series", watching.optional_text(texts.Series)(value.series)))
 end
 function walks.Event(value, visitor)
 	--: is(value, Event)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Event
 	if take then take(value) end
 	watching.walk_optional(walks.Series)(value.series, visitor)
@@ -333,6 +349,7 @@ function kinds.NewEvent(watcher)
 end
 function texts.NewEvent(value)
 	--: is(value, NewEvent)
+	--: returns(String)
 	return watching.fields("NewEvent", watching.field("title", watching.content_text(value.title)) .. watching.field("when", texts.When(value.when)) .. watching.field("place", watching.content_text(value.place)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("link", watching.quoted(value.link)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("is_busy", watching.boolean_text(value.is_busy)) .. watching.field("guests", watching.list_text(texts.Invited)(value.guests)) .. watching.field("reminders", watching.list_text(texts.Reminder)(value.reminders)) .. watching.field("repeats", watching.optional_text(repeats_watched.texts.Repeats)(value.repeats)))
 end
 
@@ -343,6 +360,7 @@ function kinds.Period(_)
 end
 function texts.Period(value)
 	--: is(value, calendar.Period)
+	--: returns(String)
 	return watching.fields("Period", watching.field("from_unix_seconds", watching.number_text(value.from_unix_seconds)) .. watching.field("before_unix_seconds", watching.number_text(value.before_unix_seconds)))
 end
 
@@ -372,11 +390,13 @@ function kinds.EventAdded(watcher)
 end
 function texts.EventAdded(value)
 	--: is(value, EventAdded)
+	--: returns(String)
 	return watching.fields("EventAdded", watching.field("event", texts.Event(value.event)))
 end
 function walks.EventAdded(value, visitor)
 	--: is(value, EventAdded)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Event(value.event, visitor)
 end
 
@@ -406,11 +426,13 @@ function kinds.EventChanged(watcher)
 end
 function texts.EventChanged(value)
 	--: is(value, EventChanged)
+	--: returns(String)
 	return watching.fields("EventChanged", watching.field("event", texts.Event(value.event)))
 end
 function walks.EventChanged(value, visitor)
 	--: is(value, EventChanged)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Event(value.event, visitor)
 end
 
@@ -440,11 +462,13 @@ function kinds.EventRemoved(watcher)
 end
 function texts.EventRemoved(value)
 	--: is(value, EventRemoved)
+	--: returns(String)
 	return watching.fields("EventRemoved", watching.field("event", texts.Event(value.event)))
 end
 function walks.EventRemoved(value, visitor)
 	--: is(value, EventRemoved)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Event(value.event, visitor)
 end
 
@@ -453,18 +477,21 @@ function kinds.EventHappening(watcher)
 	--: returns(watching.Kind(calendar.EventHappening, EventHappening))
 	local function note(value)
 		--: is(value, calendar.EventHappening)
+		--: returns(EventHappening)
 		if value.is == "added" then return kinds.EventAdded(watcher).note(value)
 		elseif value.is == "changed" then return kinds.EventChanged(watcher).note(value)
 		else return kinds.EventRemoved(watcher).note(value) end
 	end
 	local function unwrap(value)
 		--: is(value, calendar.EventHappening)
+		--: returns(calendar.EventHappening)
 		if value.is == "added" then return kinds.EventAdded(watcher).unwrap(value)
 		elseif value.is == "changed" then return kinds.EventChanged(watcher).unwrap(value)
 		else return kinds.EventRemoved(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, calendar.EventHappening)
+		--: returns(calendar.EventHappening)
 		if value.is == "added" then return kinds.EventAdded(watcher).wrap(value)
 		elseif value.is == "changed" then return kinds.EventChanged(watcher).wrap(value)
 		else return kinds.EventRemoved(watcher).wrap(value) end
@@ -473,6 +500,7 @@ function kinds.EventHappening(watcher)
 end
 function texts.EventHappening(value)
 	--: is(value, EventHappening)
+	--: returns(String)
 		if value.is == "added" then return texts.EventAdded(value)
 		elseif value.is == "changed" then return texts.EventChanged(value)
 		else return texts.EventRemoved(value) end
@@ -480,6 +508,7 @@ end
 function walks.EventHappening(value, visitor)
 	--: is(value, EventHappening)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "added" then walks.EventAdded(value, visitor)
 		elseif value.is == "changed" then walks.EventChanged(value, visitor)
 		else walks.EventRemoved(value, visitor) end
@@ -543,11 +572,13 @@ function kinds.Calendar(watcher)
 end
 function texts.Calendar(value)
 	--: is(value, calendar.Calendar)
+	--: returns(String)
 	return watching.fields("Calendar", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Calendar(value, visitor)
 	--: is(value, calendar.Calendar)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Calendar
 	if take then take(value) end
 end
@@ -588,11 +619,13 @@ function kinds.CalendarAccount(watcher)
 end
 function texts.CalendarAccount(_)
 	--: is(_, calendar.CalendarAccount)
+	--: returns(String)
 	return "CalendarAccount"
 end
 function walks.CalendarAccount(value, visitor)
 	--: is(value, calendar.CalendarAccount)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.CalendarAccount
 	if take then take(value) end
 end
@@ -604,6 +637,7 @@ function kinds.Free(_)
 end
 function texts.Free(value)
 	--: is(value, calendar.Free)
+	--: returns(String)
 	return watching.fields("Free", watching.field("from_unix_seconds", watching.number_text(value.from_unix_seconds)) .. watching.field("to_unix_seconds", watching.number_text(value.to_unix_seconds)))
 end
 
@@ -644,6 +678,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "calendar.Series.change_all" then
 		walks.Series(call.on, visitor)
 		watching.walk_result(walks.Event)(call.result, visitor)

@@ -35,19 +35,23 @@ end
 local function walk_plan_Plan(value, visitor)
 	--: is(value, plan.Plan)
 	--: is(visitor, Visitor)
+	--: returns()
 	plan_watched.walks.Plan(value, plan_visitor(visitor))
 end
 local function kind_plan_Plan(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(plan.Plan, plan.Plan))
 	return plan_watched.kinds.Plan(plan_watcher(watcher))
 end
 local function walk_plan_Earlier(value, visitor)
 	--: is(value, plan.Earlier)
 	--: is(visitor, Visitor)
+	--: returns()
 	plan_watched.walks.Earlier(value, plan_visitor(visitor))
 end
 local function kind_plan_Earlier(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(plan.Earlier, plan.Earlier))
 	return plan_watched.kinds.Earlier(plan_watcher(watcher))
 end
 
@@ -87,11 +91,13 @@ function kinds.Installed(watcher)
 end
 function texts.Installed(value)
 	--: is(value, program_source.Installed)
+	--: returns(String)
 	return watching.fields("Installed", watching.field("name", watching.quoted(value.name)) .. watching.field("version", watching.optional_text(watching.quoted)(value.version)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
 function walks.Installed(value, visitor)
 	--: is(value, program_source.Installed)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Installed
 	if take then take(value) end
 end
@@ -128,11 +134,13 @@ function kinds.Available(watcher)
 end
 function texts.Available(value)
 	--: is(value, program_source.Available)
+	--: returns(String)
 	return watching.fields("Available", watching.field("name", watching.quoted(value.name)) .. watching.field("version", watching.optional_text(watching.quoted)(value.version)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("is_installed", watching.optional_text(watching.boolean_text)(value.is_installed)))
 end
 function walks.Available(value, visitor)
 	--: is(value, program_source.Available)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Available
 	if take then take(value) end
 end
@@ -183,11 +191,13 @@ function kinds.ProgramSource(watcher)
 end
 function texts.ProgramSource(_)
 	--: is(_, program_source.ProgramSource)
+	--: returns(String)
 	return "ProgramSource"
 end
 function walks.ProgramSource(value, visitor)
 	--: is(value, program_source.ProgramSource)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.ProgramSource
 	if take then take(value) end
 end
@@ -216,6 +226,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "plan.Plan.carry_out" then
 		plan_watched.visit(call, plan_visitor(visitor))
 	elseif call.does == "plan.Plan.give_up" then

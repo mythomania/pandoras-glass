@@ -71,6 +71,7 @@ end
 -- s, or nil when it holds a control character.
 local function without_controls(s)
 	--: is(s, String)
+	--: returns(Optional(String))
 	if s:find("[%z\1-\31\127]") or s:find("\194[\128-\159]") then return nil end
 	return s
 end
@@ -92,6 +93,7 @@ end
 local function new(keymap, load_compose)
 	--: is(keymap, xkb.Keymap)
 	--: is(load_compose, Function({}, { Optional(compose.Table) }))
+	--: returns(Kb)
 	return setmetatable({ keymap = keymap, load_compose = load_compose, compose = nil, mods = 0, group = 0,
 		alt_mask = mask_of(keymap, "Alt", MOD1), super_mask = mask_of(keymap, "Super", MOD4) }, Kb)
 end

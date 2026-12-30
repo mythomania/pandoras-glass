@@ -28,6 +28,7 @@ return function(memory)
 
 	local function four(value)
 		--: is(value, Number)
+		--: returns(String)
 		return string.char(floor(value / 2 ^ 24) % 256, floor(value / 65536) % 256, floor(value / 256) % 256, value % 256)
 	end
 
@@ -35,6 +36,7 @@ return function(memory)
 	local function adler(bytes, count)
 		--: is(bytes, memories.Bytes)
 		--: is(count, Number)
+		--: returns(String)
 		local a, b, at = 1, 0, 0
 		while at < count do
 			local stop = min(count, at + AT_ONCE)

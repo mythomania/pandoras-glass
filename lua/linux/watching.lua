@@ -47,6 +47,7 @@ return function(opts)
 
 	local function tell(list, what, name)
 		--: is(list, List(Watch)); is(what, String); is(name, String)
+		--: returns()
 		local all = {}
 		--: is(all, List(Watch))
 		for index, one in ipairs(list) do all[index] = one end
@@ -63,6 +64,7 @@ return function(opts)
 		local at = 0
 		local function whole(from)
 			--: is(from, Number)
+			--: returns(Number)
 			return room:get(at + from) + room:get(at + from + 1) * 2 ^ 8 + room:get(at + from + 2) * 2 ^ 16 + room:get(at + from + 3) * 2 ^ 24
 		end
 		while count and at + HEAD <= count do
@@ -71,6 +73,7 @@ return function(opts)
 			at = at + HEAD + length
 			local function has(flag)
 				--: is(flag, Number)
+				--: returns(Boolean)
 				return math.floor(bits / flag) % 2 == 1
 			end
 			if has(c.IN_Q_OVERFLOW) then
@@ -121,6 +124,7 @@ return function(opts)
 	--: is(ends, Map(Descriptor, Boolean))
 	local function let_go(own)
 		--: is(own, Descriptor)
+		--: returns()
 		if not ends[own] then return end
 		ends[own] = nil
 		opts.socket.watch(own, nil)

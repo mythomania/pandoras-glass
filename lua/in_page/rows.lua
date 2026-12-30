@@ -52,6 +52,7 @@ end
 
 local function add(self, node)
 	--: is(self, Rows); is(node, Element)
+	--: returns(Element)
 	local group = { node = node, lines = nil, is_near = false, names = "", height = nil, stands = nil, reader = changes.reader(self.soon) } --: is(group, Group)
 	self.groups[#self.groups + 1] = group
 	self.sight.observe(node)
@@ -60,6 +61,7 @@ end
 
 local function forget(self, group)
 	--: is(self, Rows); is(group, Group)
+	--: returns()
 	for _, line in ipairs(group.lines or {}) do
 		-- It may stand in another group by now.
 		if self.lines[line.id] == line then
@@ -73,6 +75,7 @@ end
 -- Whether all lines are in the page, also those that nobody sees.
 local function has_all(self)
 	--: is(self, Rows)
+	--: returns(Boolean)
 	local source = self.el.source
 	return not source.is_far and source.count() <= MOST_LINES
 end
@@ -80,6 +83,7 @@ end
 -- Has the browser lay it out only while it's near. count: of its lines.
 local function stand(self, group, count)
 	--: is(self, Rows); is(group, Group); is(count, Number)
+	--: returns()
 	local size = group.is_near and "" or (group.height or count * self.each) .. "px"
 	-- The browser writes it in a way of its own, so it's compared with what was set.
 	if group.stands == size then return end
@@ -173,12 +177,14 @@ end
 
 local function show_near(self)
 	--: is(self, Rows)
+	--: returns()
 	for at, group in ipairs(self.groups) do if group.is_near then show(self, group, at) end end
 end
 
 -- height: what it is guessed to be.
 local function empty(self, group, height)
 	--: is(self, Rows); is(group, Group); is(height, Number)
+	--: returns()
 	local node = group.node
 	local style = node.style
 	if not group.is_near then changes.forget(group.reader) end
@@ -200,6 +206,7 @@ end
 -- Groups that aren't near are as high as when they were, or as their lines would be: by the geometric mean of those that are near, as in ui.heights, since a single line can be a hundred times as high as the others.
 local function measure(self)
 	--: is(self, Rows)
+	--: returns()
 	local logs, height, measured = 0, 0, 0
 	for _, group in ipairs(self.groups) do
 		if group.lines and group.is_near then
@@ -259,6 +266,7 @@ end
 -- Brings the groups that aren't near up to date, a few at a time: with their lines, or only the names of these.
 local function fill_later(self)
 	--: is(self, Rows)
+	--: returns()
 	if self.el.source.is_far then return end
 	local is_going_on = self.later ~= nil
 	self.later = 1
@@ -267,6 +275,7 @@ end
 
 local function fill(self)
 	--: is(self, Rows)
+	--: returns()
 	show_near(self)
 	measure(self)
 	fill_later(self)
@@ -352,6 +361,7 @@ end
 
 function Rows:refresh(active)
 	--: is(active, Optional(String))
+	--: returns()
 	local is_other = self.going.changed
 	for _, group in ipairs(self.groups) do is_other = is_other or group.is_near and group.reader.changed end
 	for _, line in pairs(self.lines) do is_other = is_other or line.reader.changed end
@@ -368,6 +378,7 @@ end
 
 function Rows:update(el)
 	--: is(el, Table)
+	--: returns()
 	self.el = el
 	local document, first = self.browser.document, self.groups[1]
 	if not first then
@@ -464,6 +475,7 @@ end
 
 function Rows:go(place)
 	--: is(place, Optional(Place))
+	--: returns()
 	self.held, self.stood = nil, place and place.id
 	changes.forget(self.going)
 	if not place then return end
@@ -510,6 +522,7 @@ end
 
 function Rows:mark(node)
 	--: is(node, Optional(Element))
+	--: returns()
 	local before = self.marked
 	if before and before ~= node then
 		before.tabIndex = -1

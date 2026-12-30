@@ -50,6 +50,7 @@ local function mines(columns, rows, count, random)
 	end
 	local function lay(first)
 		--: is(first, Number)
+		--: returns()
 		is_laid = true
 		local free = {}
 		--: is(free, List(Number))

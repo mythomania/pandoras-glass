@@ -32,6 +32,7 @@ local set, sum_of, padding, new_header, write_head = heads.set, heads.sum_of, he
 local function text(header, where)
 	--: is(header, String)
 	--: is(where, List(Number))
+	--: returns(String)
 	local from, count = where[1] or 0, where[2] or 0
 	return header:sub(from + 1, from + count):match("^[^%z]*") or ""
 end
@@ -46,6 +47,7 @@ local function number(header, from, count)
 end
 local function is_header(header)
 	--: is(header, String)
+	--: returns(Boolean)
 	return #header == BLOCK and header:find("[^%z]") ~= nil and number(header, 148, 8) == sum_of(header)
 end
 
@@ -88,6 +90,7 @@ return function(tools)
 		--: is(file, files.File)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ archives.Listing }, {}))
+		--: returns()
 		local items, blocks, problems, by_path = {}, {}, {}, {}
 		--: is(items, List(archives.Item)); is(blocks, List(Block)); is(problems, List(String)); is(by_path, Map(String, archives.Item))
 		-- global: what pax says about all that follow. own: about the next one. begins_at: where what is said about it begins. map_bytes: of what else is before a sparse file
@@ -154,6 +157,7 @@ return function(tools)
 		end
 		function look(header)
 			--: is(header, String)
+			--: returns()
 			if #header == 0 then return finish() end
 			if #header < BLOCK then return broken() end
 			if not header:find("[^%z]") then
@@ -233,6 +237,7 @@ return function(tools)
 		--: is(job, archives.Job)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ archives.Writer }, {}))
+		--: returns()
 		local new, before, stays, holders = job.new, {}, {}, {}
 		--: is(before, List(archives.Segment)); is(stays, Map(archives.Item, archives.Kept)); is(holders, Map(archives.Item, String))
 		for _, kept in ipairs(job.kept) do stays[kept.item] = kept end

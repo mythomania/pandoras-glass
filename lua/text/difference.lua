@@ -160,6 +160,7 @@ local function read(side, known, how)
 	local ids, starts = side.ids, side.starts
 	local function add(last)
 		--: is(last, Number)
+		--: returns()
 		local key = key_of(text:sub(from, last), how)
 		local id = known.ids[key]
 		if not id then
@@ -184,6 +185,7 @@ Work.__index = Work
 
 local function work_on(before, after, how)
 	--: is(before, Side); is(after, Side); is(how, How)
+	--: returns(Work)
 	local known, stack, regions = { count = 0, ids = {} }, nil, {}
 	--: is(known, Known); is(stack, Optional(List(Span))); is(regions, List(Region))
 	return setmetatable({ before = before, after = after, how = how, known = known, stack = stack, regions = regions }, Work)
@@ -191,6 +193,7 @@ end
 
 function M.new(before, after, how)
 	--: is(before, pieces.Pieces); is(after, pieces.Pieces); is(how, How)
+	--: returns(Work)
 	return work_on(side_of(before, 0, before.bytes), side_of(after, 0, after.bytes), how)
 end
 
@@ -237,6 +240,7 @@ local function around(content, at)
 	local first = at > 0 and at - 1 or 0
 	local function start_of(place)
 		--: is(place, Number)
+		--: returns(Number)
 		while place > 0 do
 			local window = pieces.between(content, max(0, place - 4096), place)
 			local last = window:match("^.*()\n")
@@ -321,6 +325,7 @@ function M.words(before, after)
 	--: is(removed, List(Range)); is(added, List(Range)); is(stack, List(Span))
 	local function put(list, from, to)
 		--: is(list, List(Range)); is(from, Number); is(to, Number)
+		--: returns()
 		if from >= to then return end
 		local last = list[#list]
 		if last and last.to_byte == from then last.to_byte = to else list[#list + 1] = { from_byte = from, to_byte = to } end

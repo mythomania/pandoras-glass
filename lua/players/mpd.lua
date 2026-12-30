@@ -13,6 +13,7 @@ local PATIENCE_MS = 10000
 
 local function quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return '"' .. text:gsub('[\\"]', "\\%0") .. '"'
 end
 
@@ -40,6 +41,7 @@ return function(tools, reach, name)
 		end
 		local function lost(why)
 			--: is(why, String)
+			--: returns()
 			if is_over then return end
 			finish()
 			if is_change and was_said then fail({ is = "unclear", why = why }) else fail({ is = "not now", why = why, again_in_ms = nil }) end
@@ -160,6 +162,7 @@ return function(tools, reach, name)
 		local again = function() end
 		local function fail(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			if is_stopped then return end
 			steady.interrupted(results.why(trouble))
 			tools.wake(again, tools.now_ms() + 1000)

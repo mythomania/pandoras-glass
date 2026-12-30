@@ -52,6 +52,7 @@ end
 
 local function writes_nothing(kind)
 	--: is(kind, String)
+	--: returns()
 	local bun = support.program("BUN", "bun")
 	local browser = kind == "firefox" and support.program("FIREFOX", "firefox") or support.program("CHROMIUM", "chromium")
 	local ok, said, written = as_person([["$root/bin/luajit" "$root/lua/pdog_tests/apart.lua" "$1" "$root/data/tests/apart.js" "$2" "$3" "$dir/own"]], bun, kind, browser)

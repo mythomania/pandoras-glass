@@ -125,6 +125,7 @@ function M.new(o)
 	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local found = format_of(around.thing.name)
 		if not found then return told(nil) end
 		local format = found

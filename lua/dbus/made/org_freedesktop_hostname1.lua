@@ -62,6 +62,7 @@ end
 function writing.as(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.s)
 end
 
@@ -71,6 +72,7 @@ function call.SetHostname(object, hostname, interactive, options, done)
 	--: is(interactive, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetHostname", signature = "sb", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -85,6 +87,7 @@ function call.SetStaticHostname(object, hostname, interactive, options, done)
 	--: is(interactive, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetStaticHostname", signature = "sb", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -99,6 +102,7 @@ function call.SetPrettyHostname(object, hostname, interactive, options, done)
 	--: is(interactive, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetPrettyHostname", signature = "sb", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -113,6 +117,7 @@ function call.SetIconName(object, icon, interactive, options, done)
 	--: is(interactive, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetIconName", signature = "sb", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -127,6 +132,7 @@ function call.SetChassis(object, chassis, interactive, options, done)
 	--: is(interactive, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetChassis", signature = "sb", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -141,6 +147,7 @@ function call.SetDeployment(object, deployment, interactive, options, done)
 	--: is(interactive, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetDeployment", signature = "sb", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -155,6 +162,7 @@ function call.SetLocation(object, location, interactive, options, done)
 	--: is(interactive, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetLocation", signature = "sb", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -168,6 +176,7 @@ function call.SetTags(object, tags, options, done)
 	--: is(tags, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetTags", signature = "as", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -181,6 +190,7 @@ function call.AddAndRemoveTags(object, add, remove, options, done)
 	--: is(remove, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "AddAndRemoveTags", signature = "asas", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -194,6 +204,7 @@ function call.GetProductUUID(object, interactive, options, done)
 	--: is(interactive, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetProductUUIDAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetProductUUID", signature = "b", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -210,6 +221,7 @@ function call.GetHardwareSerial(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetHardwareSerialAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetHardwareSerial", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
@@ -223,6 +235,7 @@ function call.Describe(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(DescribeAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Describe", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
@@ -237,6 +250,7 @@ function call.GetMachineInfo(object, field, options, done)
 	--: is(field, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetMachineInfoAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetMachineInfo", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -253,6 +267,7 @@ function read.Hostname(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Hostname", "s", calls.reading.s, options, done)
 end
 
@@ -260,6 +275,7 @@ function read.StaticHostname(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "StaticHostname", "s", calls.reading.s, options, done)
 end
 
@@ -267,6 +283,7 @@ function read.PrettyHostname(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PrettyHostname", "s", calls.reading.s, options, done)
 end
 
@@ -274,6 +291,7 @@ function read.DefaultHostname(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DefaultHostname", "s", calls.reading.s, options, done)
 end
 
@@ -281,6 +299,7 @@ function read.HostnameSource(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "HostnameSource", "s", calls.reading.s, options, done)
 end
 
@@ -288,6 +307,7 @@ function read.IconName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IconName", "s", calls.reading.s, options, done)
 end
 
@@ -295,6 +315,7 @@ function read.Chassis(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Chassis", "s", calls.reading.s, options, done)
 end
 
@@ -302,6 +323,7 @@ function read.Deployment(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Deployment", "s", calls.reading.s, options, done)
 end
 
@@ -309,6 +331,7 @@ function read.Location(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Location", "s", calls.reading.s, options, done)
 end
 
@@ -316,6 +339,7 @@ function read.Tags(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Tags", "as", reading.as, options, done)
 end
 
@@ -323,6 +347,7 @@ function read.KernelName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "KernelName", "s", calls.reading.s, options, done)
 end
 
@@ -330,6 +355,7 @@ function read.KernelRelease(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "KernelRelease", "s", calls.reading.s, options, done)
 end
 
@@ -337,6 +363,7 @@ function read.KernelVersion(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "KernelVersion", "s", calls.reading.s, options, done)
 end
 
@@ -344,6 +371,7 @@ function read.OperatingSystemPrettyName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OperatingSystemPrettyName", "s", calls.reading.s, options, done)
 end
 
@@ -351,6 +379,7 @@ function read.OperatingSystemFancyName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OperatingSystemFancyName", "s", calls.reading.s, options, done)
 end
 
@@ -358,6 +387,7 @@ function read.OperatingSystemCPEName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OperatingSystemCPEName", "s", calls.reading.s, options, done)
 end
 
@@ -365,6 +395,7 @@ function read.OperatingSystemSupportEnd(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OperatingSystemSupportEnd", "t", calls.reading.t, options, done)
 end
 
@@ -372,6 +403,7 @@ function read.HomeURL(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "HomeURL", "s", calls.reading.s, options, done)
 end
 
@@ -379,6 +411,7 @@ function read.OperatingSystemImageID(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OperatingSystemImageID", "s", calls.reading.s, options, done)
 end
 
@@ -386,6 +419,7 @@ function read.OperatingSystemImageVersion(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OperatingSystemImageVersion", "s", calls.reading.s, options, done)
 end
 
@@ -393,6 +427,7 @@ function read.HardwareVendor(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "HardwareVendor", "s", calls.reading.s, options, done)
 end
 
@@ -400,6 +435,7 @@ function read.HardwareModel(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "HardwareModel", "s", calls.reading.s, options, done)
 end
 
@@ -407,6 +443,7 @@ function read.HardwareSKU(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "HardwareSKU", "s", calls.reading.s, options, done)
 end
 
@@ -414,6 +451,7 @@ function read.HardwareVersion(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "HardwareVersion", "s", calls.reading.s, options, done)
 end
 
@@ -421,6 +459,7 @@ function read.FirmwareVersion(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "FirmwareVersion", "s", calls.reading.s, options, done)
 end
 
@@ -428,6 +467,7 @@ function read.FirmwareVendor(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "FirmwareVendor", "s", calls.reading.s, options, done)
 end
 
@@ -435,6 +475,7 @@ function read.FirmwareDate(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "FirmwareDate", "t", calls.reading.t, options, done)
 end
 
@@ -442,6 +483,7 @@ function read.MachineID(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "MachineID", "ay", calls.reading.ay, options, done)
 end
 
@@ -449,6 +491,7 @@ function read.BootID(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "BootID", "ay", calls.reading.ay, options, done)
 end
 
@@ -456,6 +499,7 @@ function read.VSockCID(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "VSockCID", "u", calls.reading.u, options, done)
 end
 
@@ -463,6 +507,7 @@ function read.ChassisAssetTag(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ChassisAssetTag", "s", calls.reading.s, options, done)
 end
 
@@ -677,6 +722,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

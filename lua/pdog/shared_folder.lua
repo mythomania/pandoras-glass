@@ -63,6 +63,7 @@ function M.new(o)
 		local replace = file.replace
 		local function written(result, told)
 			--: is(result, results.Result(files.File)); is(told, results.Told(files.File))
+			--: returns()
 			if result.is ~= "done" then return told(result) end
 			history.written[path] = result.value.version
 			told(results.done(file_of(result.value, path)))
@@ -226,6 +227,7 @@ function M.new(o)
 			if text_files.digest(before.value) ~= what.expects then return told(CHANGED) end
 			local function write(in_trash)
 				--: is(in_trash, Optional(String))
+				--: returns()
 				if steps.is_stopped() then return told({ is = "stopped" }) end
 				steps.now(replace(content, function(result)
 					if result.is ~= "done" then return told(result) end

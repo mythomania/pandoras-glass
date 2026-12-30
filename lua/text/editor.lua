@@ -116,6 +116,7 @@ local SURROUNDING = 4000
 -- The largest code point boundary of s at or before byte offset i.
 local function boundary_before(s, i)
 	--: is(s, pieces.Pieces)
+	--: returns(Number)
 	i = max(0, min(i, s.bytes))
 	while i > 0 and pieces.between(s, i, i + 1):find("^[\128-\191]") do i = i - 1 end
 	return i
@@ -123,6 +124,7 @@ end
 
 local function boundary_after(s, i)
 	--: is(s, pieces.Pieces)
+	--: returns(Number)
 	i = max(0, min(i, s.bytes))
 	while pieces.between(s, i, i + 1):find("^[\128-\191]") do i = i + 1 end
 	return i
@@ -142,6 +144,7 @@ Masked.__index = Masked
 
 function Masked:take(text)
 	--: is(text, String)
+	--: returns()
 	local cps, starts = utf8.decode(text)
 	local breaks = segment.grapheme_breaks(cps)
 	local bounds, bullets = { 0 }, { [0] = 0 }
@@ -166,6 +169,7 @@ end
 -- the one before it), and back.
 function Masked:to_shown(v)
 	--: is(v, Number)
+	--: returns(Number)
 	local n = self.bullets[v]
 	while not n do
 		v = v - 1
@@ -265,6 +269,7 @@ M.named = named
 
 function M.new(on, style)
 	--: is(on, edits.Text)
+	--: returns(Editor)
 	local tl, drawn, parts = lay_out(on, style, false, nil)
 	local coloring = nil
 	--: is(coloring, Optional(colorings.Coloring))
@@ -383,6 +388,7 @@ end
 function Editor:restyle(style, revealed)
 	--: is(style, layout.Wanted)
 	--: is(revealed, Optional(Boolean))
+	--: returns()
 	self:drop_preedit()
 	self.tl, self.layout, self.parts = lay_out(self.on, style, revealed == true, self.parts)
 	self.removed, self.compared = {}, -1
@@ -423,6 +429,7 @@ end
 -- While it's compared, only unchanged lines are folded.
 function Editor:show_folds(parts)
 	--: is(parts, long.Long)
+	--: returns()
 	local folding = self.folding
 	if not folding then return end
 	folding:follow_carets()
@@ -435,6 +442,7 @@ end
 
 function Editor:fold_with(folding)
 	--: is(folding, Optional(foldings.Folding))
+	--: returns()
 	if self.folding == folding then return end
 	self.folding, self.compared = folding, -1
 	local parts = self.parts
@@ -524,6 +532,7 @@ end
 
 function Editor:compare(comparison)
 	--: is(comparison, Optional(comparisons.Comparison))
+	--: returns()
 	if self.comparison == comparison then return end
 	self.comparison, self.removed, self.compared = comparison, {}, -1
 	local parts = self.parts
@@ -556,6 +565,7 @@ end
 -- Whether this is the end of a text without a line break there, below which there can't be a row.
 function Editor:is_open_end(at)
 	--: is(at, Number)
+	--: returns(Boolean)
 	local content = self.on.content
 	return at > 0 and at == content.bytes and not pieces.between(content, at - 1, at):find("[\r\n]")
 end
@@ -563,6 +573,7 @@ end
 -- Whether the base is shown beside the text, rather than what was removed between its lines. by: how far left of the text it is; edge: how far left of the text its column ends.
 function Editor:set_beside(is_beside, by, edge)
 	--: is(is_beside, Boolean); is(by, Number); is(edge, Number)
+	--: returns()
 	self.base_by, self.base_edge = by, edge
 	if self.is_beside == is_beside then return end
 	self.is_beside, self.compared, self.base_chosen = is_beside, -1, nil
@@ -571,6 +582,7 @@ end
 -- Whether a place, relative to the text, lies in the column of the base.
 function Editor:is_in_base(x)
 	--: is(x, Number)
+	--: returns(Boolean)
 	return self.is_beside and self.comparison ~= nil and x < -self.base_edge
 end
 
@@ -639,6 +651,7 @@ end
 -- place for what they need below the added ones when they are beside these.
 function Editor:set_rows(parts)
 	--: is(parts, long.Long)
+	--: returns()
 	local comparison, caret = self.comparison, self.on.caret
 	if not comparison or self.compared == comparison.stamp and not parts:is_hidden(caret) then return end
 	self.compared = comparison.stamp
@@ -646,6 +659,7 @@ function Editor:set_rows(parts)
 	--: is(rows, List(long.Row))
 	local function add_folds(upto)
 		--: is(upto, Number)
+		--: returns()
 		local one = folds[next_fold]
 		while one and one.from < upto do
 			rows[#rows + 1] = { from = one.from, to = one.to, height = parts.line_height * FOLD, name = ("fold %d %d"):format(one.lines, one.from) }
@@ -877,6 +891,7 @@ end
 
 function Editor:set_width(width)
 	--: is(width, Optional(Number))
+	--: returns()
 	-- Removed lines wrap at it, too.
 	if width ~= self.width then self.compared = -1 end
 	self.width = width
@@ -1133,6 +1148,7 @@ end
 
 local function caret_place(self)
 	--: is(self, Editor)
+	--: returns(Number, Number, Number)
 	local pe = self.preedit
 	local pos = pe and self.on.caret + (pe.cursor or #pe.text) or self.on.caret
 	local x, y, _, h = self.tl:caret_rect(pos, pe and "down" or self.on.affinity)
@@ -1186,6 +1202,7 @@ local function move(self, extend, to)
 	--: is(self, Editor)
 	--: is(extend, Optional(Boolean))
 	--: is(to, Function({ edits.Selection }, { Number, String }))
+	--: returns()
 	self:drop_preedit()
 	local all = {}
 	--: is(all, List(edits.Selection))
@@ -1203,6 +1220,7 @@ local function choose(self, others, anchor, caret, affinity)
 	--: is(anchor, Number)
 	--: is(caret, Number)
 	--: is(affinity, Optional(String))
+	--: returns()
 	local all = {}
 	--: is(all, List(edits.Selection))
 	for i, one in ipairs(others) do all[i] = one end

@@ -64,6 +64,7 @@ local Document_whole = weak_map() --: is(Document_whole, Map(Document, document.
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -75,6 +76,7 @@ function kinds.Format(_)
 end
 function texts.Format(value)
 	--: is(value, document.Format)
+	--: returns(String)
 	return watching.fields("Format", watching.field("name", watching.quoted(value.name)) .. watching.field("file_extension", watching.quoted(value.file_extension)))
 end
 
@@ -85,6 +87,7 @@ function kinds.LookOf(_)
 end
 function texts.LookOf(value)
 	--: is(value, document.LookOf)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -95,6 +98,7 @@ function kinds.Notation(_)
 end
 function texts.Notation(value)
 	--: is(value, document.Notation)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -105,6 +109,7 @@ function kinds.Look(_)
 end
 function texts.Look(value)
 	--: is(value, document.Look)
+	--: returns(String)
 	return watching.fields("Look", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("look", texts.LookOf(value.look)))
 end
 
@@ -115,6 +120,7 @@ function kinds.InlineCode(_)
 end
 function texts.InlineCode(value)
 	--: is(value, document.InlineCode)
+	--: returns(String)
 	return watching.fields("InlineCode", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)))
 end
 
@@ -131,6 +137,7 @@ function kinds.Link(watcher)
 end
 function texts.Link(value)
 	--: is(value, Link)
+	--: returns(String)
 	return watching.fields("Link", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("address", watching.content_text(value.address)) .. watching.field("title", watching.optional_text(watching.content_text)(value.title)))
 end
 
@@ -147,6 +154,7 @@ function kinds.Picture(watcher)
 end
 function texts.Picture(value)
 	--: is(value, Picture)
+	--: returns(String)
 	return watching.fields("Picture", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("address", watching.content_text(value.address)) .. watching.field("title", watching.optional_text(watching.content_text)(value.title)))
 end
 
@@ -163,6 +171,7 @@ function kinds.Formula(watcher)
 end
 function texts.Formula(value)
 	--: is(value, Formula)
+	--: returns(String)
 	return watching.fields("Formula", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("notation", texts.Notation(value.notation)) .. watching.field("source", watching.content_text(value.source)) .. watching.field("is_alone", watching.boolean_text(value.is_alone)))
 end
 
@@ -179,6 +188,7 @@ function kinds.Note(watcher)
 end
 function texts.Note(value)
 	--: is(value, Note)
+	--: returns(String)
 	return watching.fields("Note", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
 end
 
@@ -195,6 +205,7 @@ function kinds.Cited(watcher)
 end
 function texts.Cited(value)
 	--: is(value, Cited)
+	--: returns(String)
 	return watching.fields("Cited", watching.field("key", watching.content_text(value.key)) .. watching.field("before", watching.content_text(value.before)) .. watching.field("after", watching.content_text(value.after)))
 end
 
@@ -211,6 +222,7 @@ function kinds.Citation(watcher)
 end
 function texts.Citation(value)
 	--: is(value, Citation)
+	--: returns(String)
 	return watching.fields("Citation", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("cited", watching.list_text(texts.Cited)(value.cited)))
 end
 
@@ -227,6 +239,7 @@ function kinds.Insertion(watcher)
 end
 function texts.Insertion(value)
 	--: is(value, Insertion)
+	--: returns(String)
 	return watching.fields("Insertion", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("by", watching.optional_text(watching.content_text)(value.by)) .. watching.field("at_unix_seconds", watching.optional_text(watching.number_text)(value.at_unix_seconds)))
 end
 
@@ -243,6 +256,7 @@ function kinds.Deletion(watcher)
 end
 function texts.Deletion(value)
 	--: is(value, Deletion)
+	--: returns(String)
 	return watching.fields("Deletion", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("by", watching.optional_text(watching.content_text)(value.by)) .. watching.field("at_unix_seconds", watching.optional_text(watching.number_text)(value.at_unix_seconds)))
 end
 
@@ -259,6 +273,7 @@ function kinds.Comment(watcher)
 end
 function texts.Comment(value)
 	--: is(value, Comment)
+	--: returns(String)
 	return watching.fields("Comment", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("by", watching.optional_text(watching.content_text)(value.by)) .. watching.field("text", watching.content_text(value.text)))
 end
 
@@ -275,6 +290,7 @@ function kinds.Tag(watcher)
 end
 function texts.Tag(value)
 	--: is(value, Tag)
+	--: returns(String)
 	return watching.fields("Tag", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("name", watching.content_text(value.name)))
 end
 
@@ -291,6 +307,7 @@ function kinds.Embedded(watcher)
 end
 function texts.Embedded(value)
 	--: is(value, Embedded)
+	--: returns(String)
 	return watching.fields("Embedded", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("address", watching.content_text(value.address)))
 end
 
@@ -307,6 +324,7 @@ function kinds.Substituted(watcher)
 end
 function texts.Substituted(value)
 	--: is(value, Substituted)
+	--: returns(String)
 	return watching.fields("Substituted", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("written", watching.content_text(value.written)))
 end
 
@@ -323,6 +341,7 @@ function kinds.UnknownMark(watcher)
 end
 function texts.UnknownMark(value)
 	--: is(value, UnknownMark)
+	--: returns(String)
 	return watching.fields("UnknownMark", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("what", watching.content_text(value.what)))
 end
 
@@ -331,6 +350,7 @@ function kinds.Mark(watcher)
 	--: returns(watching.Kind(document.Mark, Mark))
 	local function note(value)
 		--: is(value, document.Mark)
+		--: returns(Mark)
 		if value.is == "look" then return kinds.Look(watcher).note(value)
 		elseif value.is == "code" then return kinds.InlineCode(watcher).note(value)
 		elseif value.is == "link" then return kinds.Link(watcher).note(value)
@@ -350,6 +370,7 @@ function kinds.Mark(watcher)
 end
 function texts.Mark(value)
 	--: is(value, Mark)
+	--: returns(String)
 		if value.is == "look" then return texts.Look(value)
 		elseif value.is == "code" then return texts.InlineCode(value)
 		elseif value.is == "link" then return texts.Link(value)
@@ -379,6 +400,7 @@ function kinds.Paragraph(watcher)
 end
 function texts.Paragraph(value)
 	--: is(value, Paragraph)
+	--: returns(String)
 	return watching.fields("Paragraph", watching.field("text", watching.content_text(value.text)) .. watching.field("marks", watching.list_text(texts.Mark)(value.marks)))
 end
 
@@ -395,6 +417,7 @@ function kinds.Heading(watcher)
 end
 function texts.Heading(value)
 	--: is(value, Heading)
+	--: returns(String)
 	return watching.fields("Heading", watching.field("text", watching.content_text(value.text)) .. watching.field("marks", watching.list_text(texts.Mark)(value.marks)) .. watching.field("level", watching.number_text(value.level)) .. watching.field("name", watching.optional_text(watching.quoted)(value.name)))
 end
 
@@ -411,6 +434,7 @@ function kinds.Code(watcher)
 end
 function texts.Code(value)
 	--: is(value, Code)
+	--: returns(String)
 	return watching.fields("Code", watching.field("text", watching.content_text(value.text)) .. watching.field("marks", watching.list_text(texts.Mark)(value.marks)) .. watching.field("language", watching.optional_text(watching.quoted)(value.language)))
 end
 
@@ -419,6 +443,7 @@ function kinds.TextBlock(watcher)
 	--: returns(watching.Kind(document.TextBlock, TextBlock))
 	local function note(value)
 		--: is(value, document.TextBlock)
+		--: returns(TextBlock)
 		if value.is == "paragraph" then return kinds.Paragraph(watcher).note(value)
 		elseif value.is == "heading" then return kinds.Heading(watcher).note(value)
 		else return kinds.Code(watcher).note(value) end
@@ -427,6 +452,7 @@ function kinds.TextBlock(watcher)
 end
 function texts.TextBlock(value)
 	--: is(value, TextBlock)
+	--: returns(String)
 		if value.is == "paragraph" then return texts.Paragraph(value)
 		elseif value.is == "heading" then return texts.Heading(value)
 		else return texts.Code(value) end
@@ -445,6 +471,7 @@ function kinds.Item(watcher)
 end
 function texts.Item(value)
 	--: is(value, Item)
+	--: returns(String)
 	return watching.fields("Item", watching.field("blocks", watching.list_text(texts.Block)(value.blocks)) .. watching.field("is_checked", watching.optional_text(watching.boolean_text)(value.is_checked)))
 end
 
@@ -461,6 +488,7 @@ function kinds.ListBlock(watcher)
 end
 function texts.ListBlock(value)
 	--: is(value, ListBlock)
+	--: returns(String)
 	return watching.fields("ListBlock", watching.field("items", watching.list_text(texts.Item)(value.items)) .. watching.field("is_numbered", watching.boolean_text(value.is_numbered)) .. watching.field("first_number", watching.number_text(value.first_number)))
 end
 
@@ -477,6 +505,7 @@ function kinds.Quote(watcher)
 end
 function texts.Quote(value)
 	--: is(value, Quote)
+	--: returns(String)
 	return watching.fields("Quote", watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
 end
 
@@ -493,6 +522,7 @@ function kinds.Group(watcher)
 end
 function texts.Group(value)
 	--: is(value, Group)
+	--: returns(String)
 	return watching.fields("Group", watching.field("what", watching.content_text(value.what)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
 end
 
@@ -509,6 +539,7 @@ function kinds.Cell(watcher)
 end
 function texts.Cell(value)
 	--: is(value, Cell)
+	--: returns(String)
 	return watching.fields("Cell", watching.field("blocks", watching.list_text(texts.Block)(value.blocks)) .. watching.field("is_heading", watching.boolean_text(value.is_heading)) .. watching.field("align", watching.optional_text(watching.quoted)(value.align)) .. watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.number_text(value.rows)))
 end
 
@@ -525,6 +556,7 @@ function kinds.TableBlock(watcher)
 end
 function texts.TableBlock(value)
 	--: is(value, TableBlock)
+	--: returns(String)
 	return watching.fields("TableBlock", watching.field("rows", watching.list_text(watching.list_text(texts.Cell))(value.rows)))
 end
 
@@ -535,6 +567,7 @@ function kinds.Line(_)
 end
 function texts.Line(_)
 	--: is(_, document.Line)
+	--: returns(String)
 	return "Line"
 end
 
@@ -551,6 +584,7 @@ function kinds.Unknown(watcher)
 end
 function texts.Unknown(value)
 	--: is(value, Unknown)
+	--: returns(String)
 	return watching.fields("Unknown", watching.field("what", watching.content_text(value.what)))
 end
 
@@ -559,6 +593,7 @@ function kinds.Block(watcher)
 	--: returns(watching.Kind(document.Block, Block))
 	local function note(value)
 		--: is(value, document.Block)
+		--: returns(Block)
 		if value.is == "paragraph" then return kinds.Paragraph(watcher).note(value)
 		elseif value.is == "heading" then return kinds.Heading(watcher).note(value)
 		elseif value.is == "code" then return kinds.Code(watcher).note(value)
@@ -573,6 +608,7 @@ function kinds.Block(watcher)
 end
 function texts.Block(value)
 	--: is(value, Block)
+	--: returns(String)
 		if value.is == "paragraph" then return texts.Paragraph(value)
 		elseif value.is == "heading" then return texts.Heading(value)
 		elseif value.is == "code" then return texts.Code(value)
@@ -597,6 +633,7 @@ function kinds.Passage(watcher)
 end
 function texts.Passage(value)
 	--: is(value, Passage)
+	--: returns(String)
 	return watching.fields("Passage", watching.field("block", texts.TextBlock(value.block)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)))
 end
 
@@ -607,6 +644,7 @@ function kinds.Span(_)
 end
 function texts.Span(value)
 	--: is(value, document.Span)
+	--: returns(String)
 	return watching.fields("Span", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)))
 end
 
@@ -623,6 +661,7 @@ function kinds.Lead(watcher)
 end
 function texts.Lead(value)
 	--: is(value, Lead)
+	--: returns(String)
 	return watching.fields("Lead", watching.field("link", texts.Link(value.link)) .. watching.field("block", texts.TextBlock(value.block)))
 end
 
@@ -639,6 +678,7 @@ function kinds.NewText(watcher)
 end
 function texts.NewText(value)
 	--: is(value, NewText)
+	--: returns(String)
 	return watching.fields("NewText", watching.field("block", texts.TextBlock(value.block)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("text", watching.content_text(value.text)))
 end
 
@@ -655,6 +695,7 @@ function kinds.Marking(watcher)
 end
 function texts.Marking(value)
 	--: is(value, Marking)
+	--: returns(String)
 	return watching.fields("Marking", watching.field("block", texts.TextBlock(value.block)) .. watching.field("mark", texts.Mark(value.mark)))
 end
 
@@ -671,6 +712,7 @@ function kinds.Unmarking(watcher)
 end
 function texts.Unmarking(value)
 	--: is(value, Unmarking)
+	--: returns(String)
 	return watching.fields("Unmarking", watching.field("block", texts.TextBlock(value.block)) .. watching.field("mark", texts.Mark(value.mark)))
 end
 
@@ -687,6 +729,7 @@ function kinds.Removal(watcher)
 end
 function texts.Removal(value)
 	--: is(value, Removal)
+	--: returns(String)
 	return watching.fields("Removal", watching.field("block", texts.Block(value.block)))
 end
 
@@ -703,6 +746,7 @@ function kinds.Addition(watcher)
 end
 function texts.Addition(value)
 	--: is(value, Addition)
+	--: returns(String)
 	return watching.fields("Addition", watching.field("after", watching.optional_text(texts.Block)(value.after)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
 end
 
@@ -719,6 +763,7 @@ function kinds.Acceptance(watcher)
 end
 function texts.Acceptance(value)
 	--: is(value, Acceptance)
+	--: returns(String)
 	return watching.fields("Acceptance", watching.field("block", texts.TextBlock(value.block)) .. watching.field("mark", texts.Mark(value.mark)))
 end
 
@@ -735,6 +780,7 @@ function kinds.Rejection(watcher)
 end
 function texts.Rejection(value)
 	--: is(value, Rejection)
+	--: returns(String)
 	return watching.fields("Rejection", watching.field("block", texts.TextBlock(value.block)) .. watching.field("mark", texts.Mark(value.mark)))
 end
 
@@ -743,6 +789,7 @@ function kinds.Change(watcher)
 	--: returns(watching.Kind(document.Change, Change))
 	local function note(value)
 		--: is(value, document.Change)
+		--: returns(Change)
 		if value.is == "new text" then return kinds.NewText(watcher).note(value)
 		elseif value.is == "marking" then return kinds.Marking(watcher).note(value)
 		elseif value.is == "unmarking" then return kinds.Unmarking(watcher).note(value)
@@ -755,6 +802,7 @@ function kinds.Change(watcher)
 end
 function texts.Change(value)
 	--: is(value, Change)
+	--: returns(String)
 		if value.is == "new text" then return texts.NewText(value)
 		elseif value.is == "marking" then return texts.Marking(value)
 		elseif value.is == "unmarking" then return texts.Unmarking(value)
@@ -777,6 +825,7 @@ function kinds.Suggestion(watcher)
 end
 function texts.Suggestion(value)
 	--: is(value, Suggestion)
+	--: returns(String)
 	return watching.fields("Suggestion", watching.field("by", watching.quoted(value.by)) .. watching.field("at_unix_seconds", watching.optional_text(watching.number_text)(value.at_unix_seconds)) .. watching.field("texts", watching.list_text(texts.NewText)(value.texts)))
 end
 
@@ -848,11 +897,13 @@ function kinds.Document(watcher)
 end
 function texts.Document(value)
 	--: is(value, Document)
+	--: returns(String)
 	return watching.fields("Document", watching.field("format", texts.Format(value.format)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("author_names", watching.list_text(watching.content_text)(value.author_names)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)) .. watching.field("leads_to", watching.optional_text(watching.list_text(texts.Lead))(value.leads_to)))
 end
 function walks.Document(value, visitor)
 	--: is(value, Document)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Document
 	if take then take(value) end
 end
@@ -870,6 +921,7 @@ function kinds.Original(watcher)
 end
 function texts.Original(value)
 	--: is(value, Original)
+	--: returns(String)
 	return watching.fields("Original", watching.field("content", watching.content_text(value.content)) .. watching.field("format", texts.Format(value.format)))
 end
 
@@ -905,11 +957,13 @@ function kinds.Reader(watcher)
 end
 function texts.Reader(value)
 	--: is(value, document.Reader)
+	--: returns(String)
 	return watching.fields("Reader", watching.field("formats", watching.list_text(texts.Format)(value.formats)))
 end
 function walks.Reader(value, visitor)
 	--: is(value, document.Reader)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Reader
 	if take then take(value) end
 end
@@ -927,6 +981,7 @@ function kinds.New(watcher)
 end
 function texts.New(value)
 	--: is(value, New)
+	--: returns(String)
 	return watching.fields("New", watching.field("format", texts.Format(value.format)) .. watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
 end
 
@@ -962,11 +1017,13 @@ function kinds.Writer(watcher)
 end
 function texts.Writer(value)
 	--: is(value, document.Writer)
+	--: returns(String)
 	return watching.fields("Writer", watching.field("formats", watching.list_text(texts.Format)(value.formats)))
 end
 function walks.Writer(value, visitor)
 	--: is(value, document.Writer)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Writer
 	if take then take(value) end
 end
@@ -1001,6 +1058,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "document.Document.change" then
 		walks.Document(call.on, visitor)
 		watching.walk_result(watching.walk_losses(walks.Document))(call.result, visitor)

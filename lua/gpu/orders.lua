@@ -59,6 +59,7 @@ M.MAP = MAP
 
 local function add(out, ...)
 	--: is(out, List(Number))
+	--: returns()
 	for _, value in ipairs({ ... }) do out[#out + 1] = value end
 end
 

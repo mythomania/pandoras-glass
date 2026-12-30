@@ -56,6 +56,7 @@ Lens.__index = Lens
 
 function M.new(kind, x, y, r, own)
 	--: is(kind, Kind); is(x, Number); is(y, Number); is(r, Number); is(own, Own)
+	--: returns(Lens)
 	local range = own.amount or kind.amount
 	return setmetatable({ kind = kind, x = x, y = y, r = r, amount = max(range.least, min(range.most, range.first)), range = range, fonts = own.fonts, said = nil, laid = nil, is_held = false, count = 0 }, Lens)
 end
@@ -84,12 +85,14 @@ end
 
 function Lens:move(x, y)
 	--: is(x, Number); is(y, Number)
+	--: returns()
 	if x == self.x and y == self.y then return end
 	self.x, self.y, self.count = x, y, self.count + 1
 end
 
 function Lens:hold(whether)
 	--: is(whether, Boolean)
+	--: returns()
 	if whether == self.is_held then return end
 	self.is_held = whether
 	if not self.kind.plain then self.count = self.count + 1 end
@@ -98,6 +101,7 @@ end
 -- steps: of the wheel, more than 0 for larger
 function Lens:strengthen(steps)
 	--: is(steps, Number)
+	--: returns()
 	local range = self.range
 	local now = max(range.least, min(range.most, self.amount * (range.step or STEP) ^ steps))
 	if now ~= self.amount then self.amount, self.count = now, self.count + 1 end
@@ -159,6 +163,7 @@ end
 -- What of list lies in it, unchanged.
 function Lens:cut_to(on, list)
 	--: is(on, display.DisplayList); is(list, display.DisplayList)
+	--: returns()
 	on:group(list, { cut = circle(self.x, self.y, self.r) })
 end
 
@@ -181,6 +186,7 @@ end
 -- The ring and what is on it.
 function Lens:draw_frame(on)
 	--: is(on, display.DisplayList)
+	--: returns()
 	local x, y, r = self.x, self.y, self.r
 	local out = r + RIM
 	local shadow = circle(x, y + 2, out + SHADOW * 2)
@@ -212,6 +218,7 @@ end
 
 function Lens:draw_through(on, content)
 	--: is(on, display.DisplayList); is(content, display.DisplayList)
+	--: returns()
 	local x, y, r, kind, amount = self.x, self.y, self.r, self.kind, self.amount
 	local plain, own = kind.plain, kind.draw
 	if plain then
@@ -230,6 +237,7 @@ end
 
 function Lens:draw(on, content, w, h)
 	--: is(on, display.DisplayList); is(content, display.DisplayList); is(w, Number); is(h, Number)
+	--: returns()
 	-- Without the hole, content that isn't opaque would be seen twice.
 	on:group(content, { cut = { x = 0, y = 0, w = w, h = h, hole = circle(self.x, self.y, self.r) } })
 	self:draw_through(on, content)

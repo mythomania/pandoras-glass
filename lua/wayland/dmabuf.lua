@@ -36,6 +36,7 @@ local function key(high, low) return ("%x:%x"):format(high, low) end
 -- The modifiers that the compositor supports, by format. Only those supported for both formats are used.
 function Dmabuf:offer(format, high, low)
 	--: is(format, Number); is(high, Number); is(low, Number)
+	--: returns()
 	local offered = self.offered[format]
 	local modifier = { high = high, low = low }
 	--: is(modifier, Modifier)
@@ -44,6 +45,7 @@ end
 
 function Dmabuf:feedback(opcode, m, fd)
 	--: is(opcode, Number); is(m, String); is(fd, Optional(Descriptor))
+	--: returns()
 	if opcode == 0 then -- done
 		self.is_known = true
 	elseif opcode == 1 and fd then -- format_table: of each format, 4 bytes for it, 4 unused, and 8 for the modifier
@@ -62,6 +64,7 @@ end
 
 function Dmabuf:prepare(card)
 	--: is(card, cards.Card)
+	--: returns()
 	if not self.is_known then return end
 	local major, minor = self.major, self.minor
 	if not self.is_told then card:prefer(major, minor) end
@@ -90,6 +93,7 @@ function Dmabuf:prepare(card)
 		local params = self:params(export)
 		local function finish(state)
 			--: is(state, String)
+			--: returns()
 			conn:destroy(params, 0)
 			self:close()
 			self.state, self.modifiers, self.most_w, self.most_h = state, { modifier }, most_w, most_h
@@ -108,6 +112,7 @@ end
 
 function Dmabuf:works(card, w, h)
 	--: is(card, cards.Card); is(w, Number); is(h, Number)
+	--: returns(Boolean)
 	return self.state == "works" and w <= self.most_w and h <= self.most_h and card:shares(self.major, self.minor)
 end
 
@@ -121,6 +126,7 @@ end
 
 function Dmabuf:params(export)
 	--: is(export, cards.Export)
+	--: returns(Number)
 	local conn, modifier = self.conn, export.modifier
 	local params = conn:new_id()
 	conn:send(self.id, 1, u32(params)) -- create_params
@@ -133,6 +139,7 @@ function Dmabuf:buffer(export, w, h, translucent, on_release)
 	--: is(export, cards.Export)
 	--: is(w, Number); is(h, Number); is(translucent, Boolean)
 	--: is(on_release, Function({}, {}))
+	--: returns(Number)
 	local conn = self.conn
 	local params = self:params(export)
 	local id = conn:new_id(function(opcode)

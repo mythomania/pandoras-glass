@@ -26,6 +26,7 @@ return function(o)
 
 	local function answered(why)
 		--: is(why, String)
+		--: returns()
 		local question = asked
 		asked = nil
 		if question then question.told(why) end
@@ -59,6 +60,7 @@ return function(o)
 
 	local function ask(words, told)
 		--: is(words, List(String)); is(told, Function({ String }, {}))
+		--: returns()
 		waiting[#waiting + 1] = { words = words, told = told }
 	end
 
@@ -76,6 +78,7 @@ return function(o)
 	end
 	local function name_of(name, sum)
 		--: is(name, String); is(sum, String)
+		--: returns(String)
 		local stem, ending = name:match("^(.*)(%.[^.]*)$")
 		return (stem or name) .. "-" .. sum:sub(1, SHORT) .. (ending or "")
 	end

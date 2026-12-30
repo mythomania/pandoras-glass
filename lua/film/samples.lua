@@ -46,6 +46,7 @@ Samples.__index = Samples
 local function forget(self, count)
 	--: is(self, Samples)
 	--: is(count, Number)
+	--: returns()
 	for _ = 1, count do
 		local one = table.remove(self.blocks, 1)
 		if one then
@@ -58,6 +59,7 @@ end
 local function enter(self, goal)
 	--: is(self, Samples)
 	--: is(goal, Goal)
+	--: returns()
 	forget(self, #self.blocks)
 	local track = self.track
 	local back = SETTLES + (goal.tries > 0 and 2 ^ (goal.tries - 1) or 0)
@@ -105,6 +107,7 @@ local function placed(self, told, count)
 	--: is(self, Samples)
 	--: is(told, Number)
 	--: is(count, Number)
+	--: returns(Number)
 	local first_end, each = self.first_end, self.step
 	if first_end and each then
 		local ends_at = first_end + floor((told + count - first_end) / each + 0.5) * each
@@ -162,6 +165,7 @@ end
 local function step(self, goal)
 	--: is(self, Samples)
 	--: is(goal, Goal)
+	--: returns(Boolean)
 	local track, ends_at = self.track, self.ends_at
 	if not ends_at then
 		if track.is_over and self.is_at_start then return true end
@@ -217,6 +221,7 @@ local function samples(sys, track, start_us, write, words)
 	--: is(start_us, Number)
 	--: is(write, Function({ memories.Bytes }, {}))
 	--: is(words, Function({ String, Optional(Number) }, { String }))
+	--: returns(Samples)
 	local f = sys.libraries.ffmpeg
 	local stream = f.AVFormatContext_streams(track.film, track.number)
 	local about = stream and f.AVStream_codecpar(stream)

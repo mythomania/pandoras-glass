@@ -53,6 +53,7 @@ end
 -- As GLib writes it: every program has to come to the same name.
 function M.address(path)
 	--: is(path, String)
+	--: returns(String)
 	return "file://" .. path:gsub("[^%w!$&'()*+,%-./:=@_~]", function(one)
 		--: is(one, String)
 		return ("%%%02X"):format(one:byte() or 0)
@@ -100,6 +101,7 @@ function M.new(o)
 	local function line(name, own)
 		--: is(name, String)
 		--: is(own, Own)
+		--: returns(String)
 		return ("%s %d %d %s\n"):format(name, own.bytes, own.seen_at, own.disk)
 	end
 	local function all()
@@ -134,6 +136,7 @@ function M.new(o)
 	local function note(name, own)
 		--: is(name, String)
 		--: is(own, Optional(Own))
+		--: returns()
 		local known = all()
 		local before = known[name]
 		known[name], total = own, total - (before and before.bytes or 0) + (own and own.bytes or 0)
@@ -142,6 +145,7 @@ function M.new(o)
 	-- Another program may have put its own there since.
 	local function is_ours(name)
 		--: is(name, String)
+		--: returns(Boolean)
 		local file = files.open(root .. "/" .. name)
 		local begins = file and file:read(MOST_BEFORE)
 		if file then file:close() end
@@ -149,11 +153,13 @@ function M.new(o)
 	end
 	local function remove(name)
 		--: is(name, String)
+		--: returns()
 		if is_ours(name) then files.remove(root .. "/" .. name) end
 		note(name, nil)
 	end
 	local function make_room(made)
 		--: is(made, String)
+		--: returns()
 		local most = o.most_bytes()
 		if total <= most then return end
 		local names, known = {}, all() --: is(names, List(String))
@@ -207,6 +213,7 @@ function M.new(o)
 		--: is(name, String)
 		--: is(bytes, String)
 		--: is(path, String)
+		--: returns()
 		-- Asked again, as making it took a while.
 		local disk = kept_from(path)
 		if not disk then return end
@@ -236,6 +243,7 @@ function M.new(o)
 		--: is(path, String)
 		--: is(side, Number)
 		--: is(told, Function({ looks.Found }, {}))
+		--: returns()
 		local size = SIZES[#SIZES]
 		for i = #SIZES, 1, -1 do
 			local one = SIZES[i]
@@ -301,6 +309,7 @@ function M.new(o)
 
 	local function forget(path)
 		--: is(path, String)
+		--: returns()
 		local name = hash.hex(hash.md5(M.address(path))) .. ".png"
 		local folders = { failed_in } --: is(folders, List(String))
 		for _, one in ipairs(SIZES) do folders[#folders + 1] = one.name end

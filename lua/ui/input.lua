@@ -66,6 +66,7 @@ function M.new(ui, now_ms, clipboard, dragged)
 	--: is(now_ms, Function({}, { Number }))
 	--: is(clipboard, Clipboard)
 	--: is(dragged, Optional(Function({ Dragged }, { Boolean })))
+	--: returns(Input)
 	-- lifted: the field whose selected text was dragged last, and what was in it. dropping: the text over which something is held
 	return setmetatable({ lifted = nil, dropping = nil, dragged = dragged, ui = ui, now_ms = now_ms, clipboard = clipboard, gesture = nil, last_at = -huge, last_x = 0,
 		last_y = 0, last_count = 0, panning = nil, panned = nil, scroll_path = nil, scroll_at = -huge, inside = false, x = 0, y = 0, over = nil, held = nil, pointing = nil }, Input)
@@ -76,6 +77,7 @@ local function lies_in(node, x, y)
 	--: is(node, tree.Node)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Boolean)
 	-- Uses the last drawn position, because users react to what they see.
 	return x >= node.sx and y >= node.sy and x < node.sx + node.w and y < node.sy + node.h
 end
@@ -84,6 +86,7 @@ end
 local function add(node, found)
 	--: is(node, tree.Node)
 	--: is(found, List(tree.Node))
+	--: returns()
 	local last = found[#found]
 	if tree.is_one(node.el) and not (last and last.el.is) then found[#found + 1] = tree.speaker(node) end
 	if node.el.is or node.el.kind == "view" or tree.is_felt(node.el) then found[#found + 1] = node end
@@ -172,6 +175,7 @@ local function is_at(node, x, y)
 	--: is(node, tree.Node)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Boolean)
 	x, y = tree.place_in(node, x, y)
 	return lies_in(node, x, y)
 end
@@ -180,6 +184,7 @@ end
 function Input:at(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(List(tree.Node))
 	local found, tops = {}, self.ui.hub.tops
 	--: is(found, List(tree.Node))
 	for i = #tops, 1, -1 do
@@ -214,6 +219,7 @@ local function holds(node, gesture, x, y)
 	--: is(gesture, Gesture)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Boolean)
 	if is_at(node, x, y) then return true end
 	local now, was, at = tree.laid(node), gesture.was, gesture.at
 	if not now or not was or gesture.is_loose and not (at and at.x == now.x and at.y == now.y) then return false end
@@ -308,6 +314,7 @@ local function drag(node, x, y, start, how, ends)
 	--: is(y, Number)
 	--: is(start, Boolean)
 	--: is(ends, Optional(Boolean))
+	--: returns()
 	local is = is_of(node)
 	local to = is and is.drag
 	if not node or not to then return end
@@ -318,6 +325,7 @@ end
 -- Several events can arrive between two frames. Each has to see the UI as updated by the previous one.
 local function catch_up(self)
 	--: is(self, Input)
+	--: returns()
 	self.ui:update()
 end
 
@@ -328,6 +336,7 @@ local function press_field(node, field, x, y, count, extend, adds)
 	--: is(y, Number)
 	--: is(count, Number)
 	--: is(extend, Boolean)
+	--: returns()
 	x, y = tree.place_in(node, x, y)
 	local opens = count == 2 and not extend and not field.on.can_change and field.opens
 	if opens then
@@ -344,6 +353,7 @@ local function is_on_selected(node, field, x, y)
 	--: is(field, fields.Field)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Boolean)
 	local from, to = field.on:selection()
 	if from == to or field.on.password then return false end
 	x, y = tree.place_in(node, x, y)
@@ -686,6 +696,7 @@ local function claim(self, gesture, x, y)
 	--: is(gesture, Gesture)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	local touch, dragged = gesture.how.device == "touch", self.dragged
 	local lifted, lifting = node_of(self, gesture.lifting), gesture.lifting
 	local field = lifted and lifted.el.is and lifted.el.is.edit
@@ -738,6 +749,7 @@ local FRAME_EDGE, FRAME_EVERY = 24, 16
 
 local function end_frame(self, framing)
 	--: is(self, Input); is(framing, Framing)
+	--: returns()
 	local node, timer = node_of(self, framing.path), framing.timer
 	if timer then self.ui.hub.kept:timers():stop(timer) end
 	framing.timer = nil
@@ -991,6 +1003,7 @@ end
 -- disabled in the meantime.
 function Input:tab(back)
 	--: is(back, Boolean)
+	--: returns()
 	-- The key may already have closed something.
 	catch_up(self)
 	local found, focus = {}, self.ui.hub.focus
@@ -1277,6 +1290,7 @@ end
 
 function Input:key(e)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	if e.key == "escape" and self:give_up() then return true end
 	local taken = hand_on(self, e)
 	-- Like :focus-visible in browsers: the focus indicator is only shown when the keyboard is used.

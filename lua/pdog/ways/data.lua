@@ -110,6 +110,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local format = languages.of(around.thing.name)
 		if not format then return told(nil) end
 		local spoken = format.language
@@ -183,6 +184,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				local all, places, labels, installed = {}, {}, {}, {} --: is(all, List(String)); is(places, Map(String, Number)); is(labels, Map(String, String)); is(installed, Set(String))
 				local function add(one)
 					--: is(one, String)
+					--: returns()
 					if not places[one] then all[#all + 1], places[one] = one, #all + 1 end
 				end
 				local families = families_of and families_of() or {}
@@ -596,6 +598,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			-- as: "text", "tree", "table" or "graph".
 			show = function(as)
 				--: is(as, String)
+				--: returns()
 				local now, was = view, seen
 				if was and not was.shown:end_typing() then return end
 				if was then was.grid:end_cut(nil) end
@@ -768,6 +771,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				for _, one in ipairs(text.actions()) do if not of_text[one.id] then out[#out + 1] = one end end
 				local function add(id, run)
 					--: is(id, String); is(run, Function({}, {}))
+					--: returns()
 					out[#out + 1] = { id = id, needs = {}, run = function(_, context)
 						run()
 						context.finish()

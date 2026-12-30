@@ -74,6 +74,7 @@ return function(sys, settings, shipped, path_of, folder_at)
 	local open_ones = {} --: is(open_ones, List(HelpedField))
 	local function each_open(run)
 		--: is(run, Function({ HelpedField }, {}))
+		--: returns()
 		local left = {} --: is(left, List(HelpedField))
 		for _, one in ipairs(open_ones) do if one.helped.help == one.field_helps then left[#left + 1] = one end end
 		open_ones = left

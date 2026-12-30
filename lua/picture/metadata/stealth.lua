@@ -75,6 +75,7 @@ function M.read(picture, inflate, told)
 	end
 	local function read(columns, done)
 		--: is(columns, Number); is(done, Function({ pictures.Image }, {}))
+		--: returns()
 		local part = part_of(picture, columns)
 		local wanted = { part = part, size = { width = part.width, height = part.height }, is_stored = true } --: is(wanted, pictures.Wanted)
 		picture:read(wanted, function(image, why)

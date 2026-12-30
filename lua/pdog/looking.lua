@@ -438,6 +438,7 @@ function M.new(o)
 		--: is(heard, results.Told(results.Part(finding.Arrival(folder_finding.Found))))
 		local function find_contents(next_)
 			--: is(next_, Function({}, {}))
+			--: returns()
 			after_contents = next_
 			if only_names and #folded > 0 or #sources == 0 then return next_() end
 			steps.now(finding.all(o.tools, sources).find(conditions, heard))

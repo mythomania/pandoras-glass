@@ -155,6 +155,7 @@ return function(memory, dictionary)
 
 	function brotli.decoder(most)
 		--: is(most, Number)
+		--: returns(Decoder)
 		local ring = memory.Int32s(4)
 		for i, distance in ipairs({ 4, 11, 15, 16 }) do ring:set(i - 1, distance) end
 		return setmetatable({ input = "", at = 1, hold = 0, bits = 0, out = memory.Bytes(1), room = 1, filled = 0, sent = 0, gone = 0, window = 0, most = most, step = "start", is_last = false, left = 0,
@@ -175,6 +176,7 @@ return function(memory, dictionary)
 	-- The next count bits, at most 24.
 	function Decoder:take(count)
 		--: is(count, Number)
+		--: returns(Number)
 		self:fill()
 		local hold = self.hold
 		self.hold, self.bits = rshift(hold, count), self.bits - count
@@ -183,6 +185,7 @@ return function(memory, dictionary)
 
 	function Decoder:symbol(slot)
 		--: is(slot, Number)
+		--: returns(Number)
 		self:fill()
 		local codes, hold = self.codes, self.hold
 		local entry = codes:get(slot * STRIDE + band(hold, 511))
@@ -243,6 +246,7 @@ return function(memory, dictionary)
 	-- Reads a prefix code (section 3) with so many symbols. False: it's damaged.
 	function Decoder:read_code(slot, count)
 		--: is(slot, Number); is(count, Number)
+		--: returns(Boolean)
 		local lengths, skipped = self.lengths, self:take(2)
 		lengths:fill(0, MOST_SYMBOLS, 0)
 		if skipped == 1 then
@@ -318,6 +322,7 @@ return function(memory, dictionary)
 	-- A number whose code has so many extra bits, and a start.
 	function Decoder:extended(starts, extra, code)
 		--: is(starts, List(Number)); is(extra, List(Number)); is(code, Number)
+		--: returns(Number)
 		return (starts[code + 1] or 0) + self:take(extra[code + 1] or 0)
 	end
 
@@ -441,6 +446,7 @@ return function(memory, dictionary)
 	-- Section 6: the next block of this category.
 	function Decoder:switch(category)
 		--: is(category, Number)
+		--: returns()
 		local symbol, own, types = self:symbol(1 + 2 * category), self.block_type:get(category), self.block_types:get(category)
 		local count = self:extended(COUNT_START, COUNT_BITS, self:symbol(2 + 2 * category))
 		if self:is_short() then return end
@@ -452,6 +458,7 @@ return function(memory, dictionary)
 
 	function Decoder:flush(emit)
 		--: is(emit, Function({ String }, {}))
+		--: returns()
 		if self.filled > self.sent then emit(self.out:text(self.sent, self.filled - self.sent)) end
 		self.sent = self.filled
 	end
@@ -459,6 +466,7 @@ return function(memory, dictionary)
 	-- Makes sure that so many more bytes fit, at most CHUNK. It grows as it's needed, as few streams fill the window that they ask for.
 	function Decoder:make_room(count, emit)
 		--: is(count, Number); is(emit, Function({ String }, {}))
+		--: returns()
 		local full = 2 * self.window + CHUNK
 		while self.filled + count > self.room do
 			if self.room < full then
@@ -477,6 +485,7 @@ return function(memory, dictionary)
 
 	function Decoder:put(text, emit)
 		--: is(text, String); is(emit, Function({ String }, {}))
+		--: returns()
 		self:make_room(#text, emit)
 		self.out:put(self.filled, text)
 		self.filled = self.filled + #text
@@ -484,6 +493,7 @@ return function(memory, dictionary)
 
 	function Decoder:stored(emit)
 		--: is(emit, Function({ String }, {}))
+		--: returns()
 		while self.left > 0 and self.at <= #self.input do
 			local text = self.input:sub(self.at, self.at + math.min(self.left, CHUNK) - 1)
 			self:put(text, emit)
@@ -507,6 +517,7 @@ return function(memory, dictionary)
 	-- As many literals as there are in this block and in the input.
 	function Decoder:literals(emit)
 		--: is(emit, Function({ String }, {}))
+		--: returns(Boolean)
 		local block_left, own = self.block_left, self.block_type:get(LITERAL)
 		local count = math.min(self.insert, block_left:get(LITERAL), CHUNK)
 		self:make_room(count, emit)
@@ -588,6 +599,7 @@ return function(memory, dictionary)
 
 	function Decoder:copy_back(emit)
 		--: is(emit, Function({ String }, {}))
+		--: returns()
 		while self.copy > 0 do
 			local count = math.min(self.copy, CHUNK)
 			self:make_room(count, emit)

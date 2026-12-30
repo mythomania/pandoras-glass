@@ -45,11 +45,13 @@ function M.read(text)
 
 	local function is_next(what)
 		--: is(what, String)
+		--: returns(Boolean)
 		local token = tokens[at]
 		return token ~= nil and token.is ~= "text" and token.text == what
 	end
 	local function take(what)
 		--: is(what, String)
+		--: returns(Boolean)
 		if not is_next(what) then return false end
 		at = at + 1
 		return true

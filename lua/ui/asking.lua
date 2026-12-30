@@ -57,6 +57,7 @@ local function answers_of(source)
 	local function from_to(a, b)
 		--: is(a, Number)
 		--: is(b, Number)
+		--: returns(List(String))
 		local keys = {}
 		--: is(keys, List(String))
 		for i = a, b do
@@ -127,6 +128,7 @@ end
 local function become(self, busy)
 	--: is(self, Asking)
 	--: is(busy, Boolean)
+	--: returns()
 	if self.busy == busy then return end
 	self.busy = busy
 	self.changes:wrote("busy")
@@ -135,6 +137,7 @@ end
 local function ask(self, question)
 	--: is(self, Asking)
 	--: is(question, Question)
+	--: returns()
 	local list = self.inside or self.due
 	list[#list + 1] = question
 end
@@ -143,6 +146,7 @@ end
 local function go_on(self, work)
 	--: is(self, Asking)
 	--: is(work, Function({}, {}))
+	--: returns()
 	local inside, round = {}, self.round
 	--: is(inside, List(Question))
 	self.inside = inside
@@ -189,6 +193,7 @@ end
 
 local function is_idle(self)
 	--: is(self, Asking)
+	--: returns(Boolean)
 	return not self.inside and not self.waits and #self.due == 0
 end
 

@@ -15,6 +15,7 @@ return function(c, log)
 
 	local function watch(is_ready, handler)
 		--: is(is_ready, Function({}, { Boolean })); is(handler, Function({}, {}))
+		--: returns(Function({}, {}))
 		last = last + 1
 		local own = last
 		watched[own] = { is_ready = is_ready, handler = handler }
@@ -22,12 +23,14 @@ return function(c, log)
 	end
 	local function wake(handler, time)
 		--: is(handler, Function({}, {})); is(time, Optional(Number))
+		--: returns()
 		wakes[handler] = time
 	end
 
 	-- Returns what went wrong, or nil.
 	local function serve(handler)
 		--: is(handler, Function({}, {}))
+		--: returns(Optional(LuaErrorMessage))
 		in_handler = true
 		local ok, err = pcall(function()
 			handler()
@@ -38,6 +41,7 @@ return function(c, log)
 
 	local function wait(timeout_ms)
 		--: is(timeout_ms, Number)
+		--: returns(Boolean)
 		if in_handler then error("a handler can't wait: what it would wait for runs after it") end
 		local now = c.win_now_ms()
 		for _, time in pairs(wakes) do

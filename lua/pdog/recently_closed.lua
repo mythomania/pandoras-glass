@@ -25,6 +25,7 @@ local MOST, DAYS = 25, 60
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Closed)
 	-- The last closed one is the last.
 	local entries = {} --: is(entries, List(Entry))
 	local function is_old(one)

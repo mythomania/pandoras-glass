@@ -34,6 +34,7 @@ return function(options)
 			--: is(is_change, Boolean)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ String }, {}))
+			--: returns()
 			if is_locked then return tools.wake(function() fail(results.failed("it was locked")) end, tools.now_ms()) end
 			running.ask(runner, steps, call, { is_change = is_change, input = password .. "\n" .. more, environment = nil, network = false }, function(trouble)
 				if trouble.is ~= "failed" then return fail(trouble) end

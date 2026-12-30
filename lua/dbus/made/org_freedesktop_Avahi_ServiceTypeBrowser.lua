@@ -18,6 +18,7 @@ function call.Free(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Free", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -26,6 +27,7 @@ function call.Start(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Start", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -33,6 +35,7 @@ end
 function hear.ItemNew(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ItemNewSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ItemNew", "iissu", function(from)
 		--: is(from, wire.Reader)
 		local all = { interface = from:i(), protocol = from:i(), type_ = from:s(), domain = from:s(), flags = from:u() }
@@ -44,6 +47,7 @@ end
 function hear.ItemRemove(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ItemRemoveSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ItemRemove", "iissu", function(from)
 		--: is(from, wire.Reader)
 		local all = { interface = from:i(), protocol = from:i(), type_ = from:s(), domain = from:s(), flags = from:u() }
@@ -55,6 +59,7 @@ end
 function hear.Failure(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(FailureSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Failure", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { error = from:s() }
@@ -66,12 +71,14 @@ end
 function hear.AllForNow(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "AllForNow", "", calls.nothing, heard)
 end
 
 function hear.CacheExhausted(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "CacheExhausted", "", calls.nothing, heard)
 end
 

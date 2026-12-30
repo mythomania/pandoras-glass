@@ -26,6 +26,7 @@ local SPECIAL = {
 
 local function split(text)
 	--: is(text, String)
+	--: returns(List(String))
 	local lines = {}
 	for line in (text:gsub("\r\n", "\n") .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
 	return lines
@@ -34,6 +35,7 @@ end
 -- The words of a control line. "a b" is one word, and "" in it a quote.
 local function words_of(rest)
 	--: is(rest, String)
+	--: returns(List(String))
 	local words, at = {}, 1
 	while true do
 		at = rest:find("[^ \t]", at) or #rest + 1
@@ -67,6 +69,7 @@ end
 local function pieces(text, by)
 	--: is(text, String)
 	--: is(by, String)
+	--: returns(List(String))
 	local parts, at = {}, 1
 	while true do
 		local from = text:find(by, at, true)
@@ -107,6 +110,7 @@ return function(source, include)
 
 	local function set_font(name)
 		--: is(name, String)
+		--: returns()
 		local next_font = name == "P" and font_before or name == "" and font_before
 			or (name == "B" or name == "3" or name == "CB" or name == "b" or name == "BI" or name == "CBI" or name == "4") and "B"
 			or (name == "I" or name == "2" or name == "CI" or name == "i") and "I" or "R"
@@ -117,6 +121,7 @@ return function(source, include)
 	local function name_at(text, at)
 		--: is(text, String)
 		--: is(at, Number)
+		--: returns(String, Number)
 		local first = text:sub(at, at)
 		if first == "(" then return text:sub(at + 1, at + 2), at + 3 end
 		if first == "[" then
@@ -129,6 +134,7 @@ return function(source, include)
 	local function quoted_at(text, at)
 		--: is(text, String)
 		--: is(at, Number)
+		--: returns(String, Number)
 		local close = text:find(text:sub(at, at), at + 1, true) or #text
 		return text:sub(at + 1, close - 1), close + 1
 	end
@@ -136,6 +142,7 @@ return function(source, include)
 	-- What is replaced before a line is looked at: strings, numbers, and the arguments of a macro.
 	local function interpolate(line)
 		--: is(line, String)
+		--: returns(String)
 		if not line:find("\\[%*n%$w]") then return line end
 		for _ = 1, 8 do
 			local out, at, changed = {}, 1, false
@@ -180,6 +187,7 @@ return function(source, include)
 
 	local function put(text)
 		--: is(text, String)
+		--: returns()
 		if text == "" then return end
 		pending.texts[#pending.texts + 1] = text
 		pending.fonts[#pending.fonts + 1] = font:rep(#text)
@@ -188,6 +196,7 @@ return function(source, include)
 	-- Adds text to the paragraph, with its escapes carried out.
 	local function add(line)
 		--: is(line, String)
+		--: returns()
 		if #pending.texts > 0 and not joins then put(" ") end
 		joins = false
 		local at = 1
@@ -243,6 +252,7 @@ return function(source, include)
 
 	local function flush(kind)
 		--: is(kind, blocks.Kind)
+		--: returns()
 		if #pending.texts == 0 then return end
 		local text, fonts = table.concat(pending.texts), table.concat(pending.fonts)
 		pending = { texts = {}, fonts = {} }
@@ -362,6 +372,7 @@ return function(source, include)
 	-- Passes over a branch that isn't taken, which ends with \}.
 	local function skip(rest)
 		--: is(rest, String)
+		--: returns()
 		if not rest:find("^\\{") then return end
 		local open = 0
 		local line = rest
@@ -374,6 +385,7 @@ return function(source, include)
 	end
 	local function take(rest)
 		--: is(rest, String)
+		--: returns()
 		rest = rest:gsub("^\\{%s*", "")
 		if rest ~= "" and rest ~= "\\" then run(rest) end
 	end
@@ -383,6 +395,7 @@ return function(source, include)
 		--: is(line, String)
 		--: is(arguments, List(String))
 		--: is(name, String)
+		--: returns(String)
 		if not line:find("\\", 1, true) then return line end
 		line = line:gsub("\\\\", "\\"):gsub("\\%$(%d)", function(digit)
 			return digit == "0" and name or arguments[tonumber(digit) or 0] or ""
@@ -445,6 +458,7 @@ return function(source, include)
 		--: is(arguments, List(String))
 		--: is(first, String)
 		--: is(second, String)
+		--: returns()
 		local out = {}
 		for index, word in ipairs(arguments) do out[index] = "\\f" .. (index % 2 == 1 and first or second) .. word end
 		add(table.concat(out) .. "\\fR")
@@ -454,6 +468,7 @@ return function(source, include)
 	local function heading(kind, arguments)
 		--: is(kind, blocks.Kind)
 		--: is(arguments, List(String))
+		--: returns()
 		break_line()
 		plain_font()
 		outer, inner, kept_outer, is_filled = STEP, 0, {}, true
@@ -478,6 +493,7 @@ return function(source, include)
 	-- A line of text, or one for a font alone.
 	local function text_line(line)
 		--: is(line, String)
+		--: returns()
 		if line == "" then
 			if #pending.texts > 0 then break_line() end
 			return
@@ -502,6 +518,7 @@ return function(source, include)
 	local function mdoc_request(name, arguments)
 		--: is(name, String)
 		--: is(arguments, List(String))
+		--: returns(Boolean)
 		if name == "Dd" or name == "Dt" or name == "Os" or name == "Bk" or name == "Ek" then return true end
 		if name == "Sh" then heading("heading", arguments)
 		elseif name == "Ss" then heading("subheading", arguments)

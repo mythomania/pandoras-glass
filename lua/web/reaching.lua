@@ -80,6 +80,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Reached)
 	local function kept(most)
 		--: is(most, Number)
 		--: returns(Kept)
@@ -136,6 +137,7 @@ local function go(self, at, steps, told)
 	--: is(at, String)
 	--: is(steps, results.Steps)
 	--: is(told, results.Told(carried.Entry))
+	--: returns()
 	local way, mark = at:match("^([^#]*)#?(.*)$")
 	if not way then return told(results.failed(GONE)) end
 	-- How many parts of what a function gives were asked for on this way.
@@ -204,6 +206,7 @@ end
 local function addresses(value, found)
 	--: is(value, Json)
 	--: is(found, List(String))
+	--: returns()
 	if type(value) ~= "table" then return end
 	if value.is == "list" then for _, one in ipairs(value.items) do addresses(one, found) end
 	elseif value.is == "object" then
@@ -245,11 +248,13 @@ local function go_to_all(self, at, given, steps, fail, act)
 	--: is(steps, results.Steps)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(act, Function({ carried.Entry, Boolean }, {}))
+	--: returns()
 	local needed, is_dated = {}, true
 	--: is(needed, List(String))
 	if given ~= nil then addresses(given, needed) end
 	local function next_one(i)
 		--: is(i, Number)
+		--: returns()
 		go(self, needed[i] or at, steps, function(found)
 			if found.is ~= "done" then return fail(found) end
 			local way, mark = (needed[i] or at):match("^([^#]*)#?(.*)$")
@@ -326,6 +331,7 @@ function Reached:get(at, name, query, hear)
 	local function tell(told, lasts)
 		--: is(told, carried.Told)
 		--: is(lasts, Boolean)
+		--: returns()
 		hear(answer(told, lasts))
 	end
 	local text = ("&" .. query):match("&with=([^&]*)")

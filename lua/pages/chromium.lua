@@ -62,12 +62,14 @@ return function(options)
 			--: is(method, String)
 			--: is(params, asking.Fields)
 			--: is(hear, asking.Told)
+			--: returns()
 			local own = asked
 			if own and session then own.ask(method, params, { sessionId = session }, hear) end
 		end
 		local function tell(method, params)
 			--: is(method, String)
 			--: is(params, asking.Fields)
+			--: returns()
 			ask(method, params, nothing)
 		end
 
@@ -77,6 +79,7 @@ return function(options)
 		end
 		local function drew(data)
 			--: is(data, Optional(String))
+			--: returns()
 			local picture = data and options.png.decode(hash.from_base64(data), MOST_PIXELS)
 			if picture and steered then steered.drew(picture) end
 		end
@@ -97,12 +100,14 @@ return function(options)
 
 		local function reply(id, status, media_type, content, policy)
 			--: is(id, String); is(status, Number); is(media_type, String); is(content, String); is(policy, String)
+			--: returns()
 			tell("Fetch.fulfillRequest", { requestId = id, responseCode = status, body = hash.base64(content), responseHeaders = list({ object({ name = "Content-Type", value = media_type }),
 				object({ name = "Content-Security-Policy", value = policy }), object({ name = "Access-Control-Allow-Origin", value = "*" }), object({ name = "X-Content-Type-Options", value = "nosniff" }) }) })
 		end
 		local is_sent = false
 		local function paused(params)
 			--: is(params, Optional(json.Json))
+			--: returns()
 			local id, address = text(params, "requestId"), text(params, "request", "url")
 			if not id or not address then return end
 			local policy = steering.policy(source.runs_scripts)
@@ -133,6 +138,7 @@ return function(options)
 
 		local function heard(message)
 			--: is(message, json.Json)
+			--: returns()
 			local method, params = text(message, "method"), asking.at(message, "params")
 			if method == "Page.screencastFrame" then
 				-- These come in logical pixels, however fine the screen is. Taking a picture can bring another one of these, which is the same then.
@@ -158,12 +164,14 @@ return function(options)
 
 		local function modifiers(alt, ctrl, shift)
 			--: is(alt, Boolean); is(ctrl, Boolean); is(shift, Boolean)
+			--: returns(Number)
 			return (alt and 1 or 0) + (ctrl and 2 or 0) + (shift and 8 or 0)
 		end
 		local function call(spoken, declared, done)
 			--: is(spoken, engine.Spoken)
 			--: is(declared, String)
 			--: is(done, steering.Done)
+			--: returns()
 			local id = ids[spoken]
 			if not id or not context then return done() end
 			ask("DOM.resolveNode", { backendNodeId = id, executionContextId = context }, function(answer)
@@ -299,6 +307,7 @@ return function(options)
 
 		local function failed(reason)
 			--: is(reason, Optional(String))
+			--: returns()
 			own.ended("Chromium lacks a required feature: " .. (reason or ""))
 			program.stop()
 		end

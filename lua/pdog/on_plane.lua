@@ -52,6 +52,7 @@ function M.new(around, id, fill_behind)
 		local new, now, text = {}, {}, "" --: is(new, List(looks.Picture)); is(now, Map(String, paints.Image))
 		local function add(name, of, mode, scale, insets)
 			--: is(name, String); is(of, fillings.Filled); is(mode, String); is(scale, Number); is(insets, Optional(List(Number)))
+			--: returns()
 			local image, times = of.image(), mode == "mirrored_tile" and 2 or 1
 			if not image then return end
 			local edges = filling.is_nine(mode) and filling.insets(insets or of.insets, of.width, of.height) or nil

@@ -92,6 +92,7 @@ end
 
 function Writer:need(count)
 	--: is(count, Number)
+	--: returns()
 	if self.at + count <= self.room then return end
 	local room = math.max(self.room * 2, self.at + count)
 	if room > 2 * MOST then fail() end
@@ -102,16 +103,19 @@ end
 -- `need` comes before the others.
 function Writer:byte(value)
 	--: is(value, Number)
+	--: returns()
 	self.bytes:set(self.at, value)
 	self.at = self.at + 1
 end
 function Writer:short(value)
 	--: is(value, Number)
+	--: returns()
 	self:byte(band(rshift(value, 8), 255))
 	self:byte(band(value, 255))
 end
 function Writer:text(text)
 	--: is(text, String)
+	--: returns()
 	self.bytes:put(self.at, text)
 	self.at = self.at + #text
 end

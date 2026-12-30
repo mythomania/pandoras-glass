@@ -24,6 +24,7 @@ local Downloads_originals = weak_map() --: is(Downloads_originals, Map(download.
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, "Downloads.start_torrent")
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -35,6 +36,7 @@ function kinds.LoadedFile(_)
 end
 function texts.LoadedFile(value)
 	--: is(value, download.LoadedFile)
+	--: returns(String)
 	return watching.fields("LoadedFile", watching.field("path", watching.quoted(value.path)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)) .. watching.field("done_bytes", watching.number_text(value.done_bytes)))
 end
 
@@ -45,6 +47,7 @@ function kinds.Stage(_)
 end
 function texts.Stage(value)
 	--: is(value, download.Stage)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -55,6 +58,7 @@ function kinds.State(_)
 end
 function texts.State(value)
 	--: is(value, download.State)
+	--: returns(String)
 	return watching.fields("State", watching.field("is", texts.Stage(value.is)) .. watching.field("why", watching.quoted(value.why)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("done_bytes", watching.number_text(value.done_bytes)) .. watching.field("total_bytes", watching.optional_text(watching.number_text)(value.total_bytes)) .. watching.field("is_shared", watching.boolean_text(value.is_shared)) .. watching.field("files", watching.list_text(texts.LoadedFile)(value.files)))
 end
 
@@ -106,11 +110,13 @@ function kinds.Download(watcher)
 end
 function texts.Download(_)
 	--: is(_, download.Download)
+	--: returns(String)
 	return "Download"
 end
 function walks.Download(value, visitor)
 	--: is(value, download.Download)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Download
 	if take then take(value) end
 end
@@ -167,11 +173,13 @@ function kinds.Downloads(watcher)
 end
 function texts.Downloads(_)
 	--: is(_, download.Downloads)
+	--: returns(String)
 	return "Downloads"
 end
 function walks.Downloads(value, visitor)
 	--: is(value, download.Downloads)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Downloads
 	if take then take(value) end
 end
@@ -193,6 +201,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "download.Download.read_state" then
 		walks.Download(call.on, visitor)
 	elseif call.does == "download.Download.follow" then

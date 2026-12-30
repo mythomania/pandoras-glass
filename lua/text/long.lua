@@ -77,6 +77,7 @@ local sizes = pieces.measure(function(text, first, to)
 	local from, breaks = first + 1, 0
 	local function add(length)
 		--: is(length, Number)
+		--: returns()
 		for k, columns in ipairs(COLUMNS) do
 			if length <= columns then break end
 			out[k + 1] = (out[k + 1] or 0) + floor((length - 1) / columns)
@@ -135,6 +136,7 @@ function M.new(content, style, before)
 	--: is(content, pieces.Pieces)
 	--: is(style, layout.Wanted)
 	--: is(before, Optional(Long))
+	--: returns(Long)
 	local ascent, descent, line = layout.metrics(style.fonts, style.size)
 	local sample = layout.new(SAMPLE:rep(4), { fonts = style.fonts, size = style.size, language = style.language })
 	local other = nil --: is(other, Optional(layout.Layout))
@@ -359,6 +361,7 @@ end
 
 local function ends_paragraph(self, at)
 	--: is(self, Long); is(at, Number)
+	--: returns(Boolean)
 	return at > 0 and paragraph_start(self, at) == at
 end
 
@@ -402,6 +405,7 @@ end
 
 local function place(self, part)
 	--: is(self, Long); is(part, layout.Layout)
+	--: returns()
 	part.from_y = y_of(self, part.from_byte)
 	part:assemble()
 end
@@ -409,6 +413,7 @@ end
 -- Has a part begin with the block that has the byte at `at`.
 local function begin(self, part, at)
 	--: is(self, Long); is(part, layout.Layout); is(at, Number)
+	--: returns()
 	at = max(0, min(at, self.content.bytes))
 	local start = paragraph_start(self, at)
 	start = after_rows(self, start)
@@ -425,12 +430,14 @@ end
 
 local function holds(part, at)
 	--: is(part, layout.Layout); is(at, Number)
+	--: returns(Boolean)
 	return #part.pars > 0 and at >= part.from_byte and at <= part.finish
 end
 
 -- The y of the anchor has changed with what is above it.
 local function settle(self)
 	--: is(self, Long)
+	--: returns()
 	local seen, anchor = self.seen, self.anchor
 	if not holds(seen, anchor.at) then return end
 	local y = seen:line_of(anchor.at, "down").top
@@ -440,6 +447,7 @@ end
 -- Drops blocks at the ends of a part that are further than this from y.
 local function trim(self, part, y, far)
 	--: is(self, Long); is(part, layout.Layout); is(y, Number); is(far, Number)
+	--: returns()
 	local pars = part.pars
 	local kept = {} --: is(kept, List(layout.Para))
 	for _, one in ipairs(pars) do
@@ -492,6 +500,7 @@ end
 
 function Long:show(top, bottom)
 	--: is(top, Number); is(bottom, Number)
+	--: returns(Number)
 	local wanted = self.wanted
 	if wanted then
 		self.wanted = nil
@@ -504,6 +513,7 @@ function Long:show(top, bottom)
 	local far = self.high
 	local function is_near(part, by)
 		--: is(part, layout.Layout); is(by, Number)
+		--: returns(Boolean)
 		return #part.pars > 0 and part.from_y <= bottom + by + far and part.from_y + part.height >= top + by - far
 	end
 	if not is_near(seen, self.moved) then
@@ -545,6 +555,7 @@ end
 
 function Long:begin_at(top)
 	--: is(top, Top)
+	--: returns()
 	self.wanted = top
 end
 
@@ -558,6 +569,7 @@ end
 
 function Long:set_width(width)
 	--: is(width, Optional(Number))
+	--: returns()
 	if width == self.width then return end
 	self.width, self.other, self.known_rows = width, nil, nil
 	self.seen.max_width = width or huge
@@ -587,6 +599,7 @@ local MOST = 200
 
 function Long:replace(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
+	--: returns()
 	local seen, anchor = self.seen, self.anchor
 	local by = #text - (to - from)
 	self.content, self.other = pieces.replaced(self.content, from, to, text), nil
@@ -672,11 +685,13 @@ end
 
 function Long:move_rows(from, to, by)
 	--: is(from, Number); is(to, Number); is(by, Number)
+	--: returns()
 	self.known_rows = nil
 	if #self.rows == 0 then return end
 	local out = {} --: is(out, List(Row))
 	local function is_start(at)
 		--: is(at, Number)
+		--: returns(Boolean)
 		return at == 0 or ends_paragraph(self, at)
 	end
 	for _, one in ipairs(self.rows) do
@@ -693,6 +708,7 @@ end
 
 function Long:set_rows(rows)
 	--: is(rows, List(Row))
+	--: returns()
 	local seen, anchor, valid, last, is_same = self.seen, self.anchor, {}, 0, true
 	--: is(valid, List(Row))
 	for _, one in ipairs(rows) do
@@ -721,6 +737,7 @@ end
 
 function Long:is_hidden(at)
 	--: is(at, Number)
+	--: returns(Boolean)
 	local rows = self.rows
 	local row = rows[last_row(self, function(i) local one = rows[i] return one ~= nil and one.from <= at end)]
 	return row ~= nil and at < row.to
@@ -728,6 +745,7 @@ end
 
 function Long:above(at)
 	--: is(at, Number)
+	--: returns(Number)
 	return (rows_above(self, at))
 end
 
@@ -775,6 +793,7 @@ end
 -- Until found(part) returns something, more is laid out in this direction, in a part of its own. nil at the end of the text.
 local function further(self, at, dir, found)
 	--: is(self, Long); is(at, Number); is(dir, Number); is(found, Function({ layout.Layout }, { Boolean }))
+	--: returns()
 	local part = near(self, at)
 	while not found(part) do
 		if dir > 0 and not has_after(self, part) or dir < 0 and part.from_byte == 0 then return end
@@ -828,6 +847,7 @@ function Long:hit_test(x, y) return self.seen:hit_line(self:line_at_y(y), x) end
 -- Runs this as if no paragraph were hidden.
 local function unhidden(self, run)
 	--: is(self, Long); is(run, Function({}, {}))
+	--: returns()
 	local seen, other, asked, rows, known, hides = self.seen, self.other, self.asked, self.rows, self.known_rows, false
 	for _, row in ipairs(rows) do hides = hides or row.to > row.from end
 	if not hides then return run() end
@@ -895,11 +915,13 @@ end
 -- Whether what is at `at` is laid out near the viewport, so that its coordinates aren't estimated.
 function Long:is_seen(at)
 	--: is(at, Number)
+	--: returns(Boolean)
 	return holds(self.seen, at)
 end
 
 function Long:line_number(at)
 	--: is(at, Number)
+	--: returns(Number)
 	return (pieces.before(self.content, at, pieces.lines)[1] or 0) + 1
 end
 

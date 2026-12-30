@@ -47,6 +47,7 @@ return function(options)
 		local function add(field, content)
 			--: is(field, String)
 			--: is(content, Optional(String))
+			--: returns()
 			if content and content ~= "-" and content ~= "" then fields[#fields + 1] = { name = field, content = content } end
 		end
 		if priority then add("facility", tostring(math.floor(priority / 8))) end
@@ -213,6 +214,7 @@ return function(options)
 	local function find(conditions, told)
 		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(logs.Entry)))
+		--: returns(results.Running)
 		local oldest = logs.span(conditions)
 		-- following: when the entry after this position was.
 		local function part(position, following, hear)
@@ -310,6 +312,7 @@ return function(options)
 		end
 		local function fail(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			if is_stopped then return end
 			steady.interrupted(results.why(trouble))
 			rest()

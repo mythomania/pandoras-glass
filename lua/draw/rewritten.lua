@@ -10,11 +10,13 @@ local counts = weak_map() --: is(counts, Map(memories.UInt32s, Number))
 
 function M.count(px)
 	--: is(px, memories.UInt32s)
+	--: returns(Number)
 	return counts[px] or 0
 end
 
 function M.note(px)
 	--: is(px, memories.UInt32s)
+	--: returns()
 	counts[px] = (counts[px] or 0) + 1
 end
 

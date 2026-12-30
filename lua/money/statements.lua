@@ -124,6 +124,7 @@ local function mt940(text)
 	--: is(own, Optional(Statement)); is(booking, Optional(accounts.Said))
 	local function short_day(short)
 		--: is(short, String)
+		--: returns(days.Day)
 		return day_of("20" .. short)
 	end
 	for _, tag in ipairs(tags) do

@@ -21,6 +21,7 @@ local Log_originals = weak_map() --: is(Log_originals, Map(log.Log, log.Log))
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -37,6 +38,7 @@ local function property_visitor(visitor)
 end
 local function kind_property_Condition(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Condition, property_watched.Condition))
 	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
@@ -47,6 +49,7 @@ function kinds.Severity(_)
 end
 function texts.Severity(value)
 	--: is(value, log.Severity)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -63,6 +66,7 @@ function kinds.Entry(watcher)
 end
 function texts.Entry(value)
 	--: is(value, Entry)
+	--: returns(String)
 	return watching.fields("Entry", watching.field("at_unix_seconds", watching.number_text(value.at_unix_seconds)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("severity", watching.optional_text(texts.Severity)(value.severity)) .. watching.field("program_name", watching.optional_text(watching.quoted)(value.program_name)) .. watching.field("process_number", watching.optional_text(watching.number_text)(value.process_number)) .. watching.field("fields", watching.list_text(texts.Field)(value.fields)))
 end
 
@@ -79,6 +83,7 @@ function kinds.Field(watcher)
 end
 function texts.Field(value)
 	--: is(value, Field)
+	--: returns(String)
 	return watching.fields("Field", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 
@@ -118,11 +123,13 @@ function kinds.Log(watcher)
 end
 function texts.Log(_)
 	--: is(_, log.Log)
+	--: returns(String)
 	return "Log"
 end
 function walks.Log(value, visitor)
 	--: is(value, log.Log)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Log
 	if take then take(value) end
 end
@@ -137,6 +144,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "log.Log.find" then

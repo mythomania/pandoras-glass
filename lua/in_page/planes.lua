@@ -46,6 +46,7 @@ local abs, max = math.abs, math.max
 
 local function holds(a, b)
 	--: is(a, controls.Box); is(b, controls.Box)
+	--: returns(Boolean)
 	return a.x <= b.x and a.y <= b.y and a.x + a.w >= b.x + b.w and a.y + a.h >= b.y + b.h
 end
 
@@ -60,6 +61,7 @@ end
 -- Tells it where it is, as the browser may have scrolled it.
 local function stand(at)
 	--: is(at, At)
+	--: returns()
 	local node = at.node
 	local around, all = node.getBoundingClientRect(), (node.firstElementChild or node).getBoundingClientRect()
 	at.el.plane:stands(all.left - around.left - node.clientLeft, all.top - around.top - node.clientTop)
@@ -85,6 +87,7 @@ function M.new(o)
 	end
 	local function name_of(node)
 		--: is(node, Element)
+		--: returns(String)
 		return texts.after(node.id, o.prefix) or node.id
 	end
 	local function known_of(node)
@@ -113,6 +116,7 @@ function M.new(o)
 	-- What lies over the picture, and the pointer of the tool in use, which a finger would scroll away from, as from an area that is being drawn.
 	local function draw(one, el)
 		--: is(one, One); is(el, things.Plane)
+		--: returns()
 		local node, hand, over = one.node, el.plane.hand, el.over
 		local cursor = hand and (el.plane.pointer or hand.cursor(nil) or ""):gsub("_", "-") or ""
 		local style = node.style
@@ -221,6 +225,7 @@ function M.new(o)
 	end
 	local function drag(node, e, starts, ends)
 		--: is(node, Element); is(e, PointerEvent); is(starts, Boolean); is(ends, Boolean)
+		--: returns()
 		local at = plane_at(node)
 		if not at then return end
 		local x, y = inside(node, e.clientX, e.clientY)
@@ -321,6 +326,7 @@ function M.new(o)
 	end
 	local function begin(e)
 		--: is(e, browsers.TouchEvent)
+		--: returns()
 		local at = plane_at(e.target)
 		pinch = at and between(at.node, e.touches) or nil
 	end

@@ -33,6 +33,7 @@ return function(opts)
 
 	local function reason_of(reason)
 		--: is(reason, Optional(Number))
+		--: returns(String)
 		return reason and c.strerror(reason) or "unknown error"
 	end
 
@@ -40,6 +41,7 @@ return function(opts)
 	local function place(address, port)
 		--: is(address, String)
 		--: is(port, Number)
+		--: returns(memories.View)
 		local rest = string.char(math.floor(port / 256), port % 256)
 		if #address == 4 then return memory.view(string.char(c.AF_INET, 0) .. rest .. address .. ("\0"):rep(8)) end
 		return memory.view(string.char(c.AF_INET6, 0) .. rest .. ("\0"):rep(4) .. address .. ("\0"):rep(4))
@@ -73,6 +75,7 @@ return function(opts)
 		local function ask_next() end
 		local function finish(why)
 			--: is(why, Optional(String))
+			--: returns()
 			if is_done then return end
 			is_done = true
 			socket.wake(ask_next, nil)
@@ -82,6 +85,7 @@ return function(opts)
 		local function ask(server, is_six)
 			--: is(server, String)
 			--: is(is_six, Boolean)
+			--: returns()
 			local fd = c.socket(#server == 4 and c.AF_INET or c.AF_INET6, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
 			if not fd then return end
 			local one = connection(fd)
@@ -159,6 +163,7 @@ return function(opts)
 		local function finish(stream, trouble)
 			--: is(stream, Optional(connections.Connection))
 			--: is(trouble, Optional(String))
+			--: returns()
 			if is_done then return end
 			is_done = true
 			socket.wake(next_one, nil)
@@ -172,6 +177,7 @@ return function(opts)
 		function give_up() finish(nil, "no response within " .. GIVE_UP_MS / 1000 .. " s") end
 		local function failed(trouble)
 			--: is(trouble, String)
+			--: returns()
 			why = trouble
 			if at < #addresses then next_one() elseif going == 0 then finish(nil, why) end
 		end

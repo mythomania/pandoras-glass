@@ -80,6 +80,7 @@ function M.new(first)
 		--: returns(List(Fields))
 		local function add(table_, names)
 			--: is(table_, Fields); is(names, List(String))
+			--: returns()
 			if state then names[#names + 1] = state end
 			local fields = declared.fields_at(table_, names)
 			if next(fields) ~= nil then out[#out + 1] = fields end

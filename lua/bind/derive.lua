@@ -177,6 +177,7 @@ Deriver.__index = Deriver
 -- Whether a claim applies to the version in use.
 local function holds(claim, version)
 	--: is(claim, Claim); is(version, String)
+	--: returns(Boolean)
 	for _, evidence in ipairs(claim.evidence) do
 		if evidence.how == "from" or evidence.how == "documented" or evidence.how == "concluded_for_every_kernel"
 			or evidence.how == "seen_in_code" and evidence.source .. " " .. evidence.version == version then
@@ -189,6 +190,7 @@ end
 -- The index of the parameter that a name in a claim refers to, and the rest of the name.
 local function split(text, params)
 	--: is(text, String); is(params, List(String))
+	--: returns(Number, String)
 	local first, rest = text:match("^([^.]+)(.*)$")
 	for index, name in ipairs(params) do
 		if name == first then
@@ -200,6 +202,7 @@ end
 
 local function key_of(fact)
 	--: is(fact, Fact)
+	--: returns(String)
 	local texts = { fact.word }
 	for _, argument in ipairs(fact.rest) do
 		texts[#texts + 1] = argument.text
@@ -209,6 +212,7 @@ end
 
 local function index_of(facts, fact)
 	--: is(facts, List(Fact)); is(fact, Fact)
+	--: returns(Number)
 	for index, one in ipairs(facts) do
 		if one == fact then
 			return index
@@ -219,6 +223,7 @@ end
 
 local function overrules(fact, other)
 	--: is(fact, Fact); is(other, Fact)
+	--: returns(Boolean)
 	for _, evidence in ipairs(fact.claim.evidence) do
 		if evidence.how == "overrules" then
 			for _, theirs in ipairs(other.claim.evidence) do
@@ -234,6 +239,7 @@ end
 function Deriver:miss(name, question, answers, subject, from, to, list)
 	--: is(name, String); is(question, String); is(answers, String); is(subject, String); is(from, Number)
 	--: is(to, Number); is(list, List(Claim))
+	--: returns()
 	local missing = { name = name, question = question, answers = answers, subject = subject, from = from, to = to,
 		claims = list, is_old = false }
 	--: is(missing, Missing)
@@ -243,6 +249,7 @@ end
 -- The name of a subject for messages.
 function Deriver:show(subject)
 	--: is(subject, String)
+	--: returns(String)
 	local index, rest = subject:match("^p(%d+)(.*)$")
 	local number = index and tonumber(index) or 0
 	return number > 0 and (self.labels[number] or "") .. (rest or "") or subject
@@ -251,6 +258,7 @@ end
 -- Records a missing fact about the current function. `it` in `answers` stands for the subject.
 function Deriver:lack(question, answers, subject, list)
 	--: is(question, String); is(answers, String); is(subject, String); is(list, Optional(List(Claim)))
+	--: returns()
 	local index = subject:match("^p(%d+)")
 	local param = self.params[index and tonumber(index) or 0]
 	local from, to = param and param.from or self.from, param and param.to or self.to
@@ -261,6 +269,7 @@ end
 
 function Deriver:unsupported(what, subject)
 	--: is(what, String); is(subject, String)
+	--: returns()
 	self:lack(what, "", subject, nil)
 end
 
@@ -268,6 +277,7 @@ end
 -- and to the fields of structs. nil if it doesn't exist.
 local function follow(type, path)
 	--: is(type, Type); is(path, String)
+	--: returns(Optional(Type))
 	local one = type
 	--: is(one, Optional(Type))
 	for part in path:gmatch("[^.]+") do
@@ -309,6 +319,7 @@ end
 -- What is wrong with the arguments of a claim, or nil. place(text): the same for the name of a parameter
 function Deriver:wrong_with(claim, place)
 	--: is(claim, Claim); is(place, Function({ String }, { Optional(String) }))
+	--: returns(Optional(String))
 	local word = WORDS[claim.name]
 	if not word then
 		return "there's no claim with this name"
@@ -356,6 +367,7 @@ end
 -- without the invalid ones
 function Deriver:facts_of(name, params, is_open, tier, is_old)
 	--: is(name, String); is(params, List(Param_)); is(is_open, Boolean); is(tier, Number); is(is_old, Boolean)
+	--: returns(List(Fact))
 	local facts = {}
 	--: is(facts, List(Fact))
 	for _, claim in ipairs((is_old and self.old_by_subject or self.by_subject)[name] or {}) do
@@ -410,6 +422,7 @@ end
 -- Whether another fact about the same question overrules this one, regardless of their order.
 local function is_overruled(facts, fact)
 	--: is(facts, List(Fact)); is(fact, Fact)
+	--: returns(Boolean)
 	for _, one in ipairs(facts) do if one.question == fact.question and one.subject == fact.subject and overrules(one, fact) then return true end end
 	return false
 end
@@ -419,6 +432,7 @@ end
 local function choose(facts, old, subject, question, mark, report)
 	--: is(facts, List(Fact)); is(old, List(Fact)); is(subject, String); is(question, String)
 	--: is(mark, Function({ Claim }, {})); is(report, Function({ Fact, Fact }, {}))
+	--: returns(Optional(Fact))
 	local found
 	--: is(found, Optional(Fact))
 	for _, fact in ipairs(facts) do
@@ -452,6 +466,7 @@ end
 -- The answer of the claims to a question about the current function, or nil.
 function Deriver:answer(subject, question)
 	--: is(subject, String); is(question, String)
+	--: returns(Optional(Fact))
 	local found = choose(self.facts, self.old_facts, subject, question, function(claim)
 		self.used[claim] = true
 	end, function(one, other)
@@ -489,6 +504,7 @@ local FLOATS = { float = true, double = true }
 -- The key of claims about a type: the struct's tag, by whichever name the claim uses, or the typedef.
 function Deriver:key_of_type(name)
 	--: is(name, String)
+	--: returns(Optional(String))
 	local type = self.header:type(name) or self.header:type("struct " .. name) or self.header:type("union " .. name)
 	if FLOATS[name] then
 		return name
@@ -507,10 +523,12 @@ end
 -- The facts about a type, applied to a subject of that type.
 function Deriver:facts_about(type, subject)
 	--: is(type, Type); is(subject, String)
+	--: returns(List(Fact), List(Fact))
 	local facts, old = {}, {}
 	--: is(facts, List(Fact)); is(old, List(Fact))
 	local function add(key)
 		--: is(key, String)
+		--: returns()
 		for index, map in ipairs({ self.by_type, self.old_by_type }) do
 			local list = index == 1 and facts or old
 			for _, claim in ipairs(map[key] or {}) do
@@ -547,6 +565,7 @@ end
 -- Whether it's a struct, or a pointer to one.
 local function holds_struct(type)
 	--: is(type, Type)
+	--: returns(Boolean)
 	local target = resolve(type)
 	local to = target.kind == "pointer" and target.to or nil
 	return target.kind == "record" or to ~= nil and resolve(to).kind == "record"
@@ -559,6 +578,7 @@ local OF_LAYOUTS = { followed = true, id = true, checked = true, starts = true, 
 -- Applies the claims about its type to a parameter or result.
 function Deriver:adopt(type, subject)
 	--: is(type, Type); is(subject, String)
+	--: returns()
 	local facts, old = self:facts_about(type, subject)
 	for _, fact in ipairs(facts) do
 		-- Claims about the content of a struct are used when its layout is created.
@@ -574,6 +594,7 @@ end
 
 local function is_boolean_type(self, type)
 	--: is(self, Deriver); is(type, Type)
+	--: returns(Boolean)
 	if resolve(type).kind == "boolean" then
 		return true
 	end
@@ -588,6 +609,7 @@ end
 -- The type in the notation of LuaJIT's C parser. "" if there is none.
 local function c_type(type)
 	--: is(type, Type)
+	--: returns(String)
 	type = resolve(type)
 	if type.kind == "boolean" then
 		return "bool"
@@ -605,6 +627,7 @@ end
 
 local function limits(type)
 	--: is(type, Type)
+	--: returns(Number, Number)
 	type = resolve(type)
 	local bits = type.size * 8
 	if bits >= 64 then
@@ -617,6 +640,7 @@ end
 
 local function is_number(type)
 	--: is(type, Type)
+	--: returns(Boolean)
 	local kind = resolve(type).kind
 	return kind == "integer" or kind == "enum" or kind == "boolean" or kind == "float" and c_type(type) ~= ""
 end
@@ -624,6 +648,7 @@ end
 -- The value of a constant in a claim.
 function Deriver:value_of(argument, subject)
 	--: is(argument, Argument); is(subject, String)
+	--: returns(Number)
 	if argument.kind == "number" then
 		return argument.number
 	end
@@ -638,6 +663,7 @@ end
 -- Writes the numbers that the claims allow into `plan`. Returns whether there is such a claim. get(question) -> the Fact
 function Deriver:allow(plan, type, subject, get)
 	--: is(plan, Param); is(type, Type); is(subject, String); is(get, Function({ String }, { Optional(Fact) }))
+	--: returns(Boolean)
 	plan.lo, plan.hi = limits(type)
 	local target = resolve(type)
 	local range, values, flags = get("number"), get("values"), get("flags")
@@ -720,6 +746,7 @@ local NUMBER_ANSWERS = "is_between(it, ...), is_one_of(it, ...), is_flags(it, ..
 -- The first claim with this word about a type, by its key.
 function Deriver:claim_about(key, word)
 	--: is(key, String); is(word, String)
+	--: returns(Optional(Claim))
 	for _, claim in ipairs(self.by_type[key] or {}) do
 		if claim.name == word then
 			return claim
@@ -731,6 +758,7 @@ end
 -- If a struct is an id: its description, else nil. The layout for memory with several ids has its name plus "s".
 function Deriver:id_of(record)
 	--: is(record, Record)
+	--: returns(Optional(Id))
 	if record.is_enum or not self:claim_about(record.tag, "is_id") then
 		return nil
 	end
@@ -762,6 +790,7 @@ end
 -- The C type for passing a value, or "" if that isn't possible.
 function Deriver:passed_type(type)
 	--: is(type, Type)
+	--: returns(String)
 	local target = resolve(type)
 	local record = target.record
 	if target.kind ~= "record" or not record then
@@ -776,6 +805,7 @@ end
 -- `library.find`, or its access, or "", and the type of the struct that it takes, or "" if it takes an address.
 function Deriver:asked(name, record, subject, others)
 	--: is(name, String); is(record, Optional(Record)); is(subject, String); is(others, Optional(List(Param_)))
+	--: returns(String, String)
 	local fn = self.header.functions[name]
 	local field = not fn and self:field(name, false) or nil
 	if field then
@@ -899,6 +929,7 @@ function Deriver:function_of(field, name)
 	--: is(field, Field_); is(name, String)
 	local function made(kind, to)
 		--: is(kind, String); is(to, Optional(Type))
+		--: returns(Type)
 		local type = { kind = kind, size = 8, unsigned = false, variadic = false, const = false, to = to }
 		--: is(type, Type)
 		return type
@@ -909,6 +940,7 @@ function Deriver:function_of(field, name)
 	--: is(params, List(Param_))
 	local function add(label, type)
 		--: is(label, String); is(type, Type)
+		--: returns()
 		params[#params + 1] = { name = label, type = type, from = field.at, to = field.at }
 	end
 	add("object", made("pointer", object))
@@ -926,6 +958,7 @@ end
 -- A parameter that takes a field of an object. Lua passes the object instead.
 function Deriver:part(index, param, fact)
 	--: is(index, Number); is(param, Param_); is(fact, Fact)
+	--: returns(Param, String)
 	local subject = "p" .. index
 	local plan = make.param("part", self:show(subject))
 	local field = self:field((fact.rest[1] or NO_ARGUMENT).text, true)
@@ -1001,6 +1034,7 @@ end
 -- The name of a struct in Lua, and why it can't have one, or "". Names are unique.
 function Deriver:name_of(record)
 	--: is(record, Record)
+	--: returns(String, String)
 	if not self.typedef_names then
 		-- For each struct, the alphabetically first typedef, or else the first one for its address.
 		local names = {}
@@ -1027,6 +1061,7 @@ function Deriver:name_of(record)
 	local typedef = self.header.typedefs[name]
 	local function is_other(type)
 		--: is(type, Optional(Type))
+		--: returns(Boolean)
 		local target = type and resolve(type)
 		local to = target and target.kind == "pointer" and target.to or nil
 		return target ~= nil and target.record ~= record and not (to and resolve(to).record == record)
@@ -1043,6 +1078,7 @@ end
 -- If a pointer points to an object of the library: the kind of its handle, or nil.
 function Deriver:kind_at(type, subject)
 	--: is(type, Type); is(subject, String)
+	--: returns(Optional(String))
 	local fact = self:answer(subject, "handle")
 	local to = resolve(type).to
 	local target = to and resolve(to)
@@ -1076,6 +1112,7 @@ end
 -- The kind of a number that represents something, such as a descriptor. Only claims have names for these kinds.
 function Deriver:number_kind(name, subject)
 	--: is(name, String); is(subject, String)
+	--: returns(String)
 	if self.header:type(name) or self.header:type("struct " .. name) or PLAIN[name] then
 		self:unsupported("`" .. name .. "` is something else in the header", subject)
 	end
@@ -1084,6 +1121,7 @@ end
 
 function Deriver:kind(name, is_number_, subject)
 	--: is(name, String); is(is_number_, Boolean); is(subject, String)
+	--: returns(String)
 	local known = self.library.kinds[name]
 	if not known then
 		local kind = { name = name, is_number = is_number_ }
@@ -1100,6 +1138,7 @@ end
 -- in C.
 function Deriver:released_by(release, type, subject)
 	--: is(release, String); is(type, Optional(Type)); is(subject, String)
+	--: returns(String)
 	local fn = self.header.functions[release]
 	local params = fn and fn.type.params or {}
 	local first = params[1]
@@ -1131,6 +1170,7 @@ end
 
 function Deriver:declare(c_name, symbol, result, params)
 	--: is(c_name, String); is(symbol, String); is(result, String); is(params, List(String))
+	--: returns()
 	if not self.declared[c_name] then
 		self.declared[c_name] = true
 		local list = self.library.declarations
@@ -1142,6 +1182,7 @@ end
 -- Whether Lua must not change a field, because of a claim about it or about something that contains it.
 function Deriver:is_fixed(levels)
 	--: is(levels, List(Level))
+	--: returns(Boolean)
 	for _, level in ipairs(levels) do
 		local path = level.path:gsub("%.$", "")
 		while path do
@@ -1201,6 +1242,7 @@ end
 -- Macros of a header that abbreviate a path, such as st_atime for st_atim.tv_sec.
 function Deriver:short_name(path)
 	--: is(path, String)
+	--: returns(String)
 	if not self.short_names then
 		local names = {}
 		--: is(names, Map(String, String))
@@ -1227,6 +1269,7 @@ end
 function Deriver:add_field(shape, struct_name, path, type, offset, in_union, levels, whole, outer)
 	--: is(shape, Shape); is(struct_name, String); is(path, String); is(type, Type); is(offset, Number)
 	--: is(in_union, Boolean); is(levels, List(Level)); is(whole, Optional(Claim)); is(outer, Optional(Outer))
+	--: returns(String)
 	local layout = shape.layout
 	local target = resolve(type)
 	local full = struct_name .. "." .. path
@@ -1283,6 +1326,7 @@ function Deriver:add_field(shape, struct_name, path, type, offset, in_union, lev
 	--: is(asked, Map(Claim, Boolean))
 	local function get(question)
 		--: is(question, String)
+		--: returns(Optional(Fact))
 		return choose(facts, old, "", question, function(claim)
 			asked[claim] = true
 		end, function(one, other)
@@ -1491,6 +1535,7 @@ end
 
 function Deriver:any_content(key)
 	--: is(key, String)
+	--: returns(Optional(Claim))
 	for _, claim in ipairs(self.by_type[key] or {}) do
 		if claim.name == "takes_any" then
 			return claim
@@ -1503,6 +1548,7 @@ end
 -- Adds the checks that the library provides for a struct before it's read, also for nested structs.
 function Deriver:add_check(layout, record, path, outer)
 	--: is(layout, Layout); is(record, Record); is(path, String); is(outer, Optional(Outer))
+	--: returns()
 	local claim = self:claim_about(record.tag, "is_checked_by")
 	local by = claim and claim.arguments[2]
 	if by then
@@ -1517,6 +1563,7 @@ end
 function Deriver:add_fields(shape, struct_name, prefix, record, offset, in_union, levels, whole, outer)
 	--: is(shape, Shape); is(struct_name, String); is(prefix, String); is(record, Record); is(offset, Number)
 	--: is(in_union, Boolean); is(levels, List(Level)); is(whole, Optional(Claim)); is(outer, Optional(Outer))
+	--: returns()
 	local layout = shape.layout
 	for _, field in ipairs(record.fields) do
 		local name = field.name
@@ -1574,6 +1621,7 @@ local GET = { number = "Number", flags = "Number", choice = "Number", float = "N
 -- field_types: of callback fields, by "Struct.field"
 local function layout_text(layout, field_types)
 	--: is(layout, Layout); is(field_types, Map(String, String))
+	--: returns(String)
 	local lines = { "size = Method({}, { Number })" }
 	for _, field in ipairs(layout.element == "struct" and layout.fields or {}) do
 		-- Only some calls write to the memory, so a read-only View can be assigned too. `connect` checks it for each call.
@@ -1602,6 +1650,7 @@ end
 -- The cached analysis of a struct. nil, and why, if Lua can't use it.
 function Deriver:shape_of(record)
 	--: is(record, Record)
+	--: returns(Optional(Shape), String)
 	local known = self.shapes[record]
 	if known then
 		return known, ""
@@ -1682,6 +1731,7 @@ end
 -- none.
 function Deriver:memory_name(to, target)
 	--: is(to, Type); is(target, Optional(Fact))
+	--: returns(Optional(String), String)
 	local struct = target ? target.word == "points_to" ? target.rest[1] : nil : nil
 	if struct then
 		to = self.header:type(struct.text) or self.header:type("struct " .. struct.text) or to
@@ -1707,6 +1757,7 @@ end
 -- The same for a parameter or result, where it's required.
 function Deriver:memory_at(to, subject)
 	--: is(to, Type); is(subject, String)
+	--: returns(String)
 	local name, why = self:memory_name(to, self:answer(subject, "target"))
 	if not name then
 		self:lack("`" .. self:show(subject) .. "` can't be passed to Lua: " .. why,
@@ -1720,6 +1771,7 @@ end
 -- The index of the parameter that a claim refers to, or 0
 local function index_in(fact, position)
 	--: is(fact, Fact); is(position, Number)
+	--: returns(Number)
 	local argument = fact.rest[position]
 	return argument and tonumber(argument.text:match("^p(%d+)$") or "") or 0
 end
@@ -1727,6 +1779,7 @@ end
 -- How long C uses an argument after the call. is_read: C only reads it. is_result: it's an out parameter
 function Deriver:keep(plan, subject, is_read, direction, is_result)
 	--: is(plan, Param); is(subject, String); is(is_read, Boolean); is(direction, Optional(Fact)); is(is_result, Boolean)
+	--: returns()
 	if self.own_field then
 		-- Accessing a field runs no code of the library.
 		return
@@ -1794,6 +1847,7 @@ end
 -- The claims by which a parameter is the length of others.
 function Deriver:lengths_for(subject)
 	--: is(subject, String)
+	--: returns(List(Fact))
 	local list = {}
 	--: is(list, List(Fact))
 	for _, fact in ipairs(self.facts) do
@@ -1810,6 +1864,7 @@ end
 -- Requires a claim that any content of a text or a memory is safe.
 function Deriver:check_content(subject)
 	--: is(subject, String)
+	--: returns()
 	local fact = self:answer(subject, "number")
 	if not fact then
 		self:lack("no claim says whether any content of `" .. self:show(subject) .. "` is safe", "takes_any(it)", subject, nil)
@@ -1821,6 +1876,7 @@ end
 -- Whether the claims say that a number is a pattern of 64 bits instead of a quantity.
 function Deriver:allow_bits(type, subject)
 	--: is(type, Type); is(subject, String)
+	--: returns(Boolean)
 	local plan = make.param("number", "")
 	local range = self:answer(subject, "number")
 	return range ~= nil and range.word == "is_bits" and self:allow(plan, type, subject, function(question)
@@ -1830,6 +1886,7 @@ end
 
 function Deriver:callback(type, subject, is_field)
 	--: is(type, Type); is(subject, String); is(is_field, Boolean)
+	--: returns(Callback, String)
 	local pointer = resolve(type)
 	local to = pointer.to
 	local own = to and resolve(to)
@@ -2076,6 +2133,7 @@ end
 -- returns ends. Its claims are about the field, and names after the field are its parameters.
 function Deriver:field_callback(type, struct_name, path)
 	--: is(type, Type); is(struct_name, String); is(path, String)
+	--: returns(Callback, String)
 	local name, is_whole, params, labels = self.name, self.is_whole, self.params, self.labels
 	local facts, old_facts, old, used = self.facts, self.old_facts, self.old, self.used
 	self.name, self.params, self.labels = struct_name .. "." .. path, {}, { path }
@@ -2118,6 +2176,7 @@ end
 -- Checks everything that a struct argument points to. Each address in it needs its own claims.
 function Deriver:check_inside(plan, name, subject, prefix)
 	--: is(plan, Param); is(name, String); is(subject, String); is(prefix, String)
+	--: returns()
 	local record
 	--: is(record, Optional(Record))
 	for one, shape in pairs(self.shapes) do
@@ -2159,6 +2218,7 @@ end
 -- Whether a pointer must be NULL: is_one_of(it, NULL).
 function Deriver:is_left_out(subject)
 	--: is(subject, String)
+	--: returns(Boolean)
 	for _, fact in ipairs(self.facts) do
 		if fact.subject == subject and fact.word == "is_one_of" and (fact.rest[1] or NO_ARGUMENT).text == "NULL" then
 			return true
@@ -2170,6 +2230,7 @@ end
 -- That takes precedence over all other claims about it.
 function Deriver:leave_out(plan, subject)
 	--: is(plan, Param); is(subject, String)
+	--: returns()
 	local values = self:answer(subject, "values")
 	if not plan.nullable or values and #values.rest ~= 1 then
 		self:unsupported("`" .. plan.label .. "` can only be omitted if it may be NULL, and has no other value: may_be_null(it)", subject)
@@ -2179,6 +2240,7 @@ end
 -- A pointer parameter. Returns its plan and its type in Lua, "" if Lua doesn't pass it.
 function Deriver:pointer(param, subject)
 	--: is(param, Param_); is(subject, String)
+	--: returns(Param, String)
 	local plan = make.param("null", self:show(subject))
 	local target = resolve(param.type)
 	local to = target.to
@@ -2402,6 +2464,7 @@ end
 -- A struct that C takes by value.
 function Deriver:value(plan, record, subject)
 	--: is(plan, Param); is(record, Record); is(subject, String)
+	--: returns(Param, String)
 	local id = self:id_of(record)
 	local null = self:answer(subject, "null")
 	if id then
@@ -2424,6 +2487,7 @@ end
 
 function Deriver:parameter(index, param)
 	--: is(index, Number); is(param, Param_)
+	--: returns(Param, String)
 	local subject = "p" .. index
 	local target = resolve(param.type)
 	local own_index = self.own_field and not (self.own_field.is_set) and self.own_field.indexes[index - 1] or nil
@@ -2544,6 +2608,7 @@ end
 -- Sets who ends an object or a number returned by C in `result`. type: nil for a descriptor
 function Deriver:owned_by(result, type, params, subject)
 	--: is(result, Result); is(type, Optional(Type)); is(params, List(Param)); is(subject, String)
+	--: returns()
 	local lives = self:answer(subject, "lives")
 	local first = lives and lives.rest[1]
 	local new = self:answer(subject, "new")
@@ -2583,6 +2648,7 @@ end
 -- For a result that is valid as long as a parameter.
 function Deriver:lies_in(result, fact, params, subject)
 	--: is(result, Result); is(fact, Fact); is(params, List(Param)); is(subject, String)
+	--: returns()
 	local index = index_in(fact, 1)
 	local param = params[index]
 	if not param or param.nullable or param.keep == "release"
@@ -2596,6 +2662,7 @@ end
 -- A returned address.
 function Deriver:returned_pointer(type, params, failure)
 	--: is(type, Type); is(params, List(Param)); is(failure, Failure)
+	--: returns(Result, String)
 	local subject = "result"
 	local result = make.result("window", 0)
 	local target = resolve(type)
@@ -2722,6 +2789,7 @@ end
 
 function Deriver:failure(type, has_places)
 	--: is(type, Type); is(has_places, Boolean)
+	--: returns(Failure)
 	local failure = { how = "never", value = 0, name = "" }
 	--: is(failure, Failure)
 	local target = resolve(type)
@@ -2788,6 +2856,7 @@ end
 -- Declares the type of an object whose struct is in our own memory.
 function Deriver:own_type(record, name, subject)
 	--: is(record, Record); is(name, String); is(subject, String)
+	--: returns(String)
 	local type = "@type_" .. name
 	local body, why = c_fields(record)
 	if not body then
@@ -2802,6 +2871,7 @@ end
 -- A struct that C returns by value.
 function Deriver:returned_value(type, params, failure)
 	--: is(type, Type); is(params, List(Param)); is(failure, Failure)
+	--: returns(Result, String)
 	local subject = "result"
 	local record = resolve(type).record
 	local result = make.result("value", 0)
@@ -2849,6 +2919,7 @@ end
 
 function Deriver:results(type, params, failure)
 	--: is(type, Type); is(params, List(Param)); is(failure, Failure)
+	--: returns(List(Result), List(String))
 	local results, texts = {}, {}
 	local places = {}
 	--: is(results, List(Result)); is(texts, List(String)); is(places, List(String))
@@ -2963,6 +3034,7 @@ end
 -- Derives one function, or one case of it. name: "open" or "open.O_CREAT"
 function Deriver:call(name)
 	--: is(name, String)
+	--: returns()
 	local c_name = name:match("^[^.]+") or name
 	local fn = self.header.functions[c_name]
 	local own_field, why_none
@@ -3185,11 +3257,13 @@ end
 -- Conditions on the arguments that the library or the wrapper can check at run time.
 function Deriver:asks(plans, call)
 	--: is(plans, List(Param)); is(call, Call)
+	--: returns()
 	local nothing = { of = 0, path = "", kind = "" }
 	--: is(nothing, Place)
 	-- The location of a value, and its struct if it is one.
 	local function place_of(subject)
 		--: is(subject, String)
+		--: returns(Place, Optional(Record))
 		local at, path = subject:match("^p(%d+)%.?(.*)$")
 		local index = at and tonumber(at) or 0
 		local plan, param = plans[index], self.params[index]
@@ -3474,6 +3548,7 @@ local ROLES = { part = "F", id = "I", value = "V", handed = "D", handle = "O", m
 -- The kind of a claim's subject, as a letter of FITS. "" if it's checked elsewhere
 function Deriver:role(subject, call)
 	--: is(subject, String); is(call, Call)
+	--: returns(String)
 	local at, path = subject:match("^p(%d+)%.?(.*)$")
 	local plan = call.params[at and tonumber(at) or 0]
 	local param = self.params[at and tonumber(at) or 0]
@@ -3513,6 +3588,7 @@ end
 
 function Deriver:leads_to_void(subject)
 	--: is(subject, String)
+	--: returns(Boolean)
 	local at, path = subject:match("^p(%d+)%.?(.*)$")
 	local param = self.params[at and tonumber(at) or 0]
 	local type = param and follow(param.type, path or "")
@@ -3522,6 +3598,7 @@ end
 
 function Deriver:is_struct_name(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	local type = self.header:type(name) or self.header:type("struct " .. name)
 	return type ~= nil and resolve(type).kind == "record"
 end
@@ -3529,6 +3606,7 @@ end
 -- Checks that each claim is about the kind of subject that its word is for.
 function Deriver:check_fit(call)
 	--: is(call, Call)
+	--: returns()
 	local fn = self.header.functions[call.name:match("^[^.]+") or ""]
 	local is_open = fn ~= nil and fn.type.variadic
 	for _, fact in ipairs(self.facts) do
@@ -3582,6 +3660,7 @@ end
 -- 0 if no callback in this layout, or in what it points to, stays after a call. 1: only in itself. 2: further in
 function Deriver:depth_of_staying(name, seen)
 	--: is(name, String); is(seen, Map(String, Boolean))
+	--: returns(Number)
 	local layout, depth = self.library.layouts[name], 0
 	if not layout or seen[name] then
 		return 0
@@ -3601,6 +3680,7 @@ end
 -- Checks relationships between parameters.
 function Deriver:check_plan(plans, call)
 	--: is(plans, List(Param)); is(call, Call)
+	--: returns()
 	local first = call.results[1]
 	for index, plan in ipairs(plans) do
 		local subject = "p" .. index
@@ -3670,6 +3750,7 @@ end
 -- A name that isn't a function: a constant, or a struct for a constructor.
 function Deriver:other_name(name)
 	--: is(name, String)
+	--: returns()
 	if PLAIN[name] then
 		return
 	end
@@ -3696,6 +3777,7 @@ end
 -- Groups the claims by subject.
 function Deriver:sort_claims(list)
 	--: is(list, List(Claim))
+	--: returns()
 	for _, claim in ipairs(list) do
 		local is_old = not holds(claim, self.version)
 		if (claim.name == "is_never_after" or claim.name == "is_unfinished_until") and not is_old then
@@ -3777,6 +3859,7 @@ end
 -- Finds the structs that any claim calls an object. They count as objects in all functions.
 function Deriver:find_objects(list)
 	--: is(list, List(Claim))
+	--: returns()
 	for _, claim in ipairs(list) do
 		local name = claim.arguments[2]
 		if claim.name == "is_handle" and name then

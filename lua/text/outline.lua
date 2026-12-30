@@ -48,6 +48,7 @@ local BLUES = {
 -- Returns 1 for the former; decided by the contour of largest area.
 local function orientation(shape)
 	--: is(shape, Shape)
+	--: returns(Number)
 	local at, best, sign = shape.at, 0, 1
 	for _, ring in ipairs(shape.rings) do
 		local a = 0
@@ -66,6 +67,7 @@ end
 --: Segment = { y = Number, x0 = Number, x1 = Number, top = Boolean, flat = Boolean, target = Optional(Number) }
 local function segments(shape, eps)
 	--: is(shape, Shape)
+	--: returns(List(Segment))
 	local out = {}
 	--: is(out, List(Segment))
 	local at, orient = shape.at, orientation(shape)
@@ -125,6 +127,7 @@ end
 --: Stem = { top = Segment, bottom = Segment, width = Number }
 local function stems(segs, max_width)
 	--: is(segs, List(Segment))
+	--: returns(List(Stem))
 	local cand = {}
 	--: is(cand, List(Stem))
 	for _, t in ipairs(segs) do
@@ -150,6 +153,7 @@ end
 
 local function mean(t)
 	--: is(t, List(Number))
+	--: returns(Optional(Number))
 	local sum = 0
 	for _, v in ipairs(t) do sum = sum + v end
 	return #t > 0 and sum / #t or nil
@@ -230,6 +234,7 @@ local function hint_y(face, blues, shape, s)
 	--: is(face, fonts.Face)
 	--: is(blues, Blues)
 	--: is(shape, Shape)
+	--: returns(Function({ Number }, { Number }))
 	local eps = face.units / 1000
 	local segs = segments(shape, eps)
 	local std = blues.std_width and blues.std_width * s

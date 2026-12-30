@@ -302,6 +302,7 @@ local function hashed(content)
 	local rest = count % 16
 	local function add(s, last)
 		--: is(s, String); is(last, Number)
+		--: returns()
 		for i = 1, last, 16 do
 			local a, b, c, d, e, f, g, h = byte(s, i, i + 7)
 			local i_, j, k, l, m, n, o, p = byte(s, i + 8, i + 15)

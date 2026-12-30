@@ -29,6 +29,7 @@ end
 -- The bounding box of a mapped box.
 function M.around(m, x0, y0, x1, y1)
 	--: is(m, Affine)
+	--: returns(Number, Number, Number, Number)
 	local ax, bx, cy, dy = m.a * x0, m.a * x1, m.c * y0, m.c * y1
 	local ex, fx, gy, hy = m.b * x0, m.b * x1, m.d * y0, m.d * y1
 	return min(ax, bx) + min(cy, dy) + m.e, min(ex, fx) + min(gy, hy) + m.f, max(ax, bx) + max(cy, dy) + m.e,

@@ -20,6 +20,7 @@ function kinds.Charging(_)
 end
 function texts.Charging(value)
 	--: is(value, power_supply.Charging)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -30,6 +31,7 @@ function kinds.Battery(_)
 end
 function texts.Battery(value)
 	--: is(value, power_supply.Battery)
+	--: returns(String)
 	return watching.fields("Battery", watching.field("name", watching.quoted(value.name)) .. watching.field("charge", watching.number_text(value.charge)) .. watching.field("now", texts.Charging(value.now)) .. watching.field("health", watching.optional_text(watching.number_text)(value.health)) .. watching.field("seconds_left", watching.optional_text(watching.number_text)(value.seconds_left)))
 end
 
@@ -40,6 +42,7 @@ function kinds.PowerState(_)
 end
 function texts.PowerState(value)
 	--: is(value, power_supply.PowerState)
+	--: returns(String)
 	return watching.fields("PowerState", watching.field("is_plugged_in", watching.optional_text(watching.boolean_text)(value.is_plugged_in)) .. watching.field("batteries", watching.list_text(texts.Battery)(value.batteries)))
 end
 
@@ -76,11 +79,13 @@ function kinds.PowerSupply(watcher)
 end
 function texts.PowerSupply(_)
 	--: is(_, power_supply.PowerSupply)
+	--: returns(String)
 	return "PowerSupply"
 end
 function walks.PowerSupply(value, visitor)
 	--: is(value, power_supply.PowerSupply)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.PowerSupply
 	if take then take(value) end
 end
@@ -95,6 +100,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "power_supply.PowerSupply.find_state" then
 		walks.PowerSupply(call.on, visitor)
 	else

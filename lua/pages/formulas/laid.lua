@@ -316,10 +316,12 @@ end
 
 local function put(box, inner, x, y)
 	--: is(box, Box); is(inner, Box); is(x, Number); is(y, Number)
+	--: returns()
 	box.inner[#box.inner + 1] = { box = inner, x = x, y = y }
 end
 local function piece(box, style, one)
 	--: is(box, Box); is(style, Style); is(one, Piece)
+	--: returns()
 	if style.is_hidden then return end
 	one.color = one.color or style.color
 	box.pieces[#box.pieces + 1] = one
@@ -1010,6 +1012,7 @@ end
 -- Adds a glyph's outline to a path. across, down: pixels per font unit; x, y: of its origin.
 local function add_glyph(path, face, gid, x, y, across, down)
 	--: is(path, List(Contour)); is(face, Face); is(gid, Number); is(x, Number); is(y, Number); is(across, Number); is(down, Number)
+	--: returns()
 	for _, contour in ipairs(face.font:outline(gid) or {}) do
 		local out = {}
 		--: is(out, Contour)
@@ -1077,6 +1080,7 @@ function M.laid(element, options)
 	look(box, 0, 0)
 	local function draw(list, x, y, color)
 		--: is(list, DisplayList); is(x, Number); is(y, Number); is(color, Number)
+		--: returns()
 		for _, one in ipairs(all) do
 			local seen, left, base = one.piece, x + one.x, y + one.y
 			local own = seen.color or color

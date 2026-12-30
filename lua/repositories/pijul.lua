@@ -49,6 +49,7 @@ local MOST_STATES = 3
 local function id_of(state, channel)
 	--: is(state, String)
 	--: is(channel, String)
+	--: returns(String)
 	return state .. " " .. channel
 end
 local function parts_of(id)
@@ -67,6 +68,7 @@ return function(options)
 		--: is(call, words.Call)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
+		--: returns()
 		running.look(runner, steps, call, fail, next_)
 	end
 	local function run(steps, call, fail, next_)
@@ -74,6 +76,7 @@ return function(options)
 		--: is(call, words.Call)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		running.run(runner, steps, call, fail, function() next_() end)
 	end
 
@@ -96,6 +99,7 @@ return function(options)
 		--: is(count, Optional(Number))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Logged) }, {}))
+		--: returns()
 		local list = pijul.log
 		local arguments = { list.output_format("json"), list.state(), list.description(), list.raw("--channel=" .. channel) }
 		if count then arguments[#arguments + 1] = list.raw(("--limit=%d"):format(count)) end
@@ -119,6 +123,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Statuses }, {}))
+		--: returns()
 		look(steps, pijul.status.call({ pijul.status.output_format("json") }), fail, function(output)
 			local fields = schema.fields((json.read(output)))
 			local changes, untracked, channel = schema.items(fields and fields.changes), schema.items(fields and fields.untracked), schema.text(fields and fields.channel)
@@ -140,6 +145,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		run(steps, pijul.add.call({ pijul.add.recursive(), pijul.add.text(".") }), fail, next_)
 	end
 	-- next_(the id of the newest state, or "" in an empty repository)
@@ -147,6 +153,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
+		--: returns()
 		read_status(steps, fail, function(status) read_log(steps, status.channel, 1, fail, function(all)
 			next_(all[1] and all[1].found.id or "")
 		end) end)
@@ -158,6 +165,7 @@ return function(options)
 		--: is(file, contents.File)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Files }, {}))
+		--: returns()
 		local files = {}
 		--: is(files, Files)
 		local function walk(folder_there, prefix, done)
@@ -210,6 +218,7 @@ return function(options)
 		--: is(id, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Files }, {}))
+		--: returns()
 		local known = states[id]
 		if known then return next_(known) end
 		local state, channel = parts_of(id)
@@ -253,6 +262,7 @@ return function(options)
 		--: is(files, Files)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		-- Those that go are first, as a folder can take the place of a file.
 		table.sort(paths, function(a, b)
 			local is_gone, is_other_gone = files[a] == nil, files[b] == nil
@@ -272,11 +282,14 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(keeping.Differing) }, {}))
+		--: returns()
 		read_status(steps, fail, function(first)
 			local function told(status)
 				--: is(status, Statuses)
+				--: returns()
 				local function sort_out(before)
 					--: is(before, Optional(Files))
+					--: returns()
 					local all, left = {}, {}
 					--: is(all, List(keeping.Differing)); is(left, List(Status))
 					for i, one in ipairs(status.changes) do left[#status.changes + 1 - i] = one end
@@ -314,6 +327,7 @@ return function(options)
 		--: is(paths, Optional(List(String)))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		-- In one word, as pijul doesn't take a value of its own that begins with "-".
 		local arguments = { pijul.record.all(), pijul.record.identity(options.identity), pijul.record.raw("--message=" .. description) }
 		if paths then arguments[#arguments + 1] = pijul.record.raw("--") end
@@ -334,6 +348,7 @@ return function(options)
 		--: is(status, Statuses)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Clash) }, {}))
+		--: returns()
 		read(steps, id, fail, function(files)
 			local all, left = {}, {}
 			--: is(all, List(Clash)); is(left, List(String))
@@ -364,11 +379,13 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(keeping.OpenMerge) }, {}))
+		--: returns()
 		read_status(steps, fail, function(status) read_log(steps, status.channel, 1, fail, function(log)
 			local id = log[1] and log[1].found.id or ""
 			if id == "" or id == clean then return next_(nil) end
 			local function told(now)
 				--: is(now, Merging)
+				--: returns()
 				if #now.clashes == 0 then
 					clean = id
 					return next_(nil)
@@ -379,6 +396,7 @@ return function(options)
 				local function tell(ours, theirs)
 					--: is(ours, Files)
 					--: is(theirs, Files)
+					--: returns()
 					local conflicts = {}
 					--: is(conflicts, List(keeping.OpenConflict))
 					for _, one in ipairs(now.clashes) do
@@ -419,6 +437,7 @@ return function(options)
 		--: is(channel, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(String) }, {}))
+		--: returns()
 		read_status(steps, fail, function(status) read_log(steps, status.channel, nil, fail, function(own) read_log(steps, channel, nil, fail, function(theirs)
 			local has, only = {}, {}
 			--: is(has, Set(String)); is(only, List(String))
@@ -433,6 +452,7 @@ return function(options)
 		--: is(_, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ keeping.Became }, {}))
+		--: returns()
 		only_in(steps, branch.name, fail, function(hashes)
 			if #hashes == 0 then return next_("nothing new") end
 			current(steps, fail, function(before)
@@ -474,15 +494,18 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local now = merging
 		local ours = now and now.ours
 		if not now or not ours then return fail(results.failed("what was there before the merge isn't known any more")) end
 		local function lost(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			fail({ is = "unclear", why = "the merge is only partly taken back: " .. results.why(trouble) })
 		end
 		local function reset(go_on)
 			--: is(go_on, Function({}, {}))
+			--: returns()
 			run(steps, pijul.reset.call({}), lost, go_on)
 		end
 		read(steps, ours, fail, function(before) read(steps, now.state, fail, function(after)
@@ -516,6 +539,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(repositories.NewSource) }, {}))
+		--: returns()
 		look(steps, pijul.remote.call({}), fail, function(output)
 			local all = {}
 			--: is(all, List(repositories.NewSource))
@@ -532,6 +556,7 @@ return function(options)
 		--: is(call, words.Call)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		running.ask(runner, steps, call, { is_change = true, network = true }, fail, function() next_() end)
 	end
 
@@ -540,6 +565,7 @@ return function(options)
 			local function log(state, channel)
 				--: is(state, Optional(String))
 				--: is(channel, String)
+				--: returns()
 				read_log(steps, channel, not state and count + 1 or nil, fail, function(all)
 					local found, has_begun = {}, state == nil
 					--: is(found, List(keeping.Found))

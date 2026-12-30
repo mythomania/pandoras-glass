@@ -88,6 +88,7 @@ local function aks(k) return e[k] == C.AK or e[k] == C.AS or cpk[k] == DOTTED_CI
 -- one is M.MANDATORY (rule LB3).
 function M.breaks(cps)
 	--: is(cps, List(Number))
+	--: returns(List(Number))
 	local BK, CR, LF, NL, SP, ZW, WJ, GL, ZWJ, SA, SG, AI, CJ, CB = C.BK, C.CR, C.LF, C.NL, C.SP, C.ZW, C.WJ, C.GL, C.ZWJ,
 		C.SA, C.SG, C.AI, C.CJ, C.CB
 	local HL, NU, EB, EM, OP, CL, CP, QU, IS, SY, BB = C.HL, C.NU, C.EB, C.EM, C.OP, C.CL, C.CP, C.QU, C.IS, C.SY, C.BB

@@ -56,6 +56,7 @@ return function(o)
 
 	local function folder(name, otherwise)
 		--: is(name, String); is(otherwise, String)
+		--: returns(String)
 		local named = getenv(name)
 		return named and named ~= "" and named or home .. otherwise
 	end
@@ -65,6 +66,7 @@ return function(o)
 
 	local function find_program(name)
 		--: is(name, String)
+		--: returns(Optional(String))
 		if name:find("/", 1, true) then return nil end
 		for place in (getenv("PATH") or ""):gmatch("[^:]+") do if files.kind(place .. "/" .. name) == "file" then return place .. "/" .. name end end
 		return nil

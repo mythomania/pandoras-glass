@@ -28,6 +28,7 @@ function kinds.Phase(_)
 end
 function texts.Phase(value)
 	--: is(value, service.Phase)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -38,6 +39,7 @@ function kinds.Counted(_)
 end
 function texts.Counted(value)
 	--: is(value, service.Counted)
+	--: returns(String)
 	return watching.fields("Counted", watching.field("count", watching.number_text(value.count)))
 end
 
@@ -48,6 +50,7 @@ function kinds.Uncounted(_)
 end
 function texts.Uncounted(_)
 	--: is(_, service.Uncounted)
+	--: returns(String)
 	return "Uncounted"
 end
 
@@ -58,6 +61,7 @@ function kinds.Failures(_)
 end
 function texts.Failures(value)
 	--: is(value, service.Failures)
+	--: returns(String)
 		if value.is == "counted" then return texts.Counted(value)
 		else return texts.Uncounted(value) end
 end
@@ -69,6 +73,7 @@ function kinds.ServiceState(_)
 end
 function texts.ServiceState(value)
 	--: is(value, service.ServiceState)
+	--: returns(String)
 	return watching.fields("ServiceState", watching.field("is_now", texts.Phase(value.is_now)) .. watching.field("why", watching.optional_text(watching.quoted)(value.why)) .. watching.field("since_unix_seconds", watching.optional_text(watching.number_text)(value.since_unix_seconds)) .. watching.field("failures", texts.Failures(value.failures)))
 end
 
@@ -108,11 +113,13 @@ function kinds.AtStart(watcher)
 end
 function texts.AtStart(_)
 	--: is(_, service.AtStart)
+	--: returns(String)
 	return "AtStart"
 end
 function walks.AtStart(value, visitor)
 	--: is(value, service.AtStart)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.AtStart
 	if take then take(value) end
 end
@@ -168,11 +175,13 @@ function kinds.Service(watcher)
 end
 function texts.Service(value)
 	--: is(value, service.Service)
+	--: returns(String)
 	return watching.fields("Service", watching.field("name", watching.quoted(value.name)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("at_start", watching.optional_text(texts.AtStart)(value.at_start)))
 end
 function walks.Service(value, visitor)
 	--: is(value, service.Service)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Service
 	if take then take(value) end
 	watching.walk_optional(walks.AtStart)(value.at_start, visitor)
@@ -206,11 +215,13 @@ function kinds.Services(watcher)
 end
 function texts.Services(_)
 	--: is(_, service.Services)
+	--: returns(String)
 	return "Services"
 end
 function walks.Services(value, visitor)
 	--: is(value, service.Services)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Services
 	if take then take(value) end
 end
@@ -239,6 +250,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "service.AtStart.find_whether" then
 		walks.AtStart(call.on, visitor)
 	elseif call.does == "service.AtStart.change" then

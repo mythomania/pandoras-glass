@@ -34,6 +34,7 @@ return function(service, told)
 	--: is(said, Map(Number, Boolean))
 	local function take(index, source, value)
 		--: is(index, Number); is(source, Source); is(value, values.Value)
+		--: returns()
 		if is_over then return end
 		said[index] = source.is_still(inside(value))
 		local now = false

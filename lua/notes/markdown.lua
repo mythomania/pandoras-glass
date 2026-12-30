@@ -36,6 +36,7 @@ local PICTURES = { png = true, jpg = true, jpeg = true, gif = true, bmp = true, 
 
 local function read_wikilink(text, at, run)
 	--: is(text, String); is(run, markdown.Run)
+	--: returns(Optional(Number))
 	local is_embedded = text:sub(at, at) == "!"
 	local open = is_embedded and at + 1 or at
 	local ends = text:sub(open, open + 1) == "[[" and text:find("]]", open + 2, true)

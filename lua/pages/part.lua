@@ -47,6 +47,7 @@ local searched
 
 function M.new(viewing, options)
 	--: is(viewing, viewings.Viewing); is(options, Options)
+	--: returns(Part)
 	local spots, draws, arranges, fills = {}, {}, {}, {}
 	--: is(spots, Map(String, Spot)); is(draws, Map(String, elements.Draw)); is(arranges, Map(String, Arranged)); is(fills, Map(String, elements.Fill))
 	local known = {}
@@ -71,23 +72,27 @@ function Noted:least() return self.child:least() end
 function Noted:content() return self.child:content() end
 function Noted:measure(w, h)
 	--: is(w, Number); is(h, Optional(Number))
+	--: returns(Number, Number)
 	local wide, high = self.child:measure(w, h)
 	self.spot.h = high
 	return wide, high
 end
 function Noted:put(x, y)
 	--: is(x, Number); is(y, Number)
+	--: returns()
 	self.spot.y = y
 	self.child:put(x, y)
 end
 local function noted(child, spot)
 	--: is(child, elements.Child); is(spot, Spot)
+	--: returns(Noted)
 	return setmetatable({ child = child, spot = spot }, Noted)
 end
 --: extends(Noted, elements.Child)
 
 local function move(self, key, index, offset)
 	--: is(self, Part); is(key, Optional(String)); is(index, Number); is(offset, Number)
+	--: returns()
 	local place, at = self.options.kept:place(self.options.place), { key = key, index = index, offset = offset, x = nil }
 	--: is(at, places.At)
 	place:set(at)
@@ -115,6 +120,7 @@ end
 
 local function stop_timer(self)
 	--: is(self, Part)
+	--: returns()
 	local timer = self.timer
 	if timer then
 		self.options.kept:timers():stop(timer)
@@ -137,6 +143,7 @@ end
 
 local function scroll(self, by)
 	--: is(self, Part); is(by, Number)
+	--: returns()
 	local place = self.options.kept:place(self.options.place)
 	local at = place:out()
 	at.offset = at.offset - by
@@ -146,6 +153,7 @@ end
 
 local function drag(self, key, d)
 	--: is(self, Part); is(key, String); is(d, controls.Drag)
+	--: returns()
 	stop_timer(self)
 	if d.device == "touch" then return end
 	local spot = self.spots[key]
@@ -175,6 +183,7 @@ end
 
 local function follow(self, lead)
 	--: is(self, Part); is(lead, viewings.Lead)
+	--: returns()
 	local key = self.viewing:press(lead)
 	if key then self:start_at(key) end
 end
@@ -208,6 +217,7 @@ end
 
 local function set_asks(self, so)
 	--: is(self, Part); is(so, Boolean)
+	--: returns()
 	self.asks = so
 	for _, one in ipairs(self.controls) do one.asks = so end
 end
@@ -216,12 +226,14 @@ function Part:let_go() set_asks(self, false) end
 
 function Part:start_at(key)
 	--: is(key, String)
+	--: returns()
 	local index = self.viewing:index_of(key)
 	move(self, key, index, 0)
 end
 
 function Part:show(key)
 	--: is(key, String)
+	--: returns()
 	local spot = self.spots[key]
 	if spot and spot.y >= 0 and spot.y + spot.h <= self.h then return end
 	local index = self.viewing:index_of(key)
@@ -318,6 +330,7 @@ end
 
 function Part:go(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	local key = self.viewing:go(name)
 	if key then self:start_at(key) end
 	return key ~= nil

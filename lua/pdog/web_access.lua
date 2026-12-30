@@ -39,6 +39,7 @@ function M.properties(text, kind)
 	if not address or address.host == "" or address.scheme ~= "https" and address.scheme ~= "http" then return nil end
 	local function add(name, value)
 		--: is(name, String); is(value, String)
+		--: returns()
 		out[#out + 1] = { is = "text", name = name, text = value }
 	end
 	add("scheme", address.scheme)
@@ -104,6 +105,7 @@ function M.new(o)
 
 	local function save(done)
 		--: is(done, Done)
+		--: returns()
 		local items = {} --: is(items, List(Json))
 		for i, one in ipairs(entries) do
 			items[i] = { is = "object", fields = { is_folder = one.is_folder, path = one.path, device = one.device, number = one.number, born = one.born, allow = rules.rules_json(one.allow), block = one.written_block or rules.rules_json(one.block) } }

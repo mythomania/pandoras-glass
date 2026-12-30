@@ -40,6 +40,7 @@ local S = {}
 
 local function there(name)
 	--: is(name, String)
+	--: returns(results.Failed)
 	return results.failed(name .. " already exists")
 end
 S.there = there
@@ -73,6 +74,7 @@ function S.new(options)
 
 	local function is_fixed(name)
 		--: is(name, String)
+		--: returns(Boolean)
 		return name == key_property or name == CONTENT_TYPE or name:sub(1, #METADATA) == METADATA
 	end
 
@@ -139,6 +141,7 @@ function S.new(options)
 
 	local function next_turn(key)
 		--: is(key, String)
+		--: returns()
 		local others = waiting[key]
 		local following = others and table.remove(others, 1)
 		if following then following() else waiting[key] = nil end

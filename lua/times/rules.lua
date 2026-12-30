@@ -76,6 +76,7 @@ function M.write(rule, until_)
 	local function add(name, list)
 		--: is(name, String)
 		--: is(list, List(Number))
+		--: returns()
 		if #list > 0 then words[name] = table.concat(list, ",") end
 	end
 	add("BYMONTH", rule.months)

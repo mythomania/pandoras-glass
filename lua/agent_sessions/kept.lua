@@ -130,6 +130,7 @@ function M.until_now(tools, known, session, key, told)
 		if listed.is ~= "done" then return told(listed, nil) end
 		local function tell(usage)
 			--: is(usage, Optional(sessions.Usage))
+			--: returns()
 			local last = listed.value.items[1]
 			local id = last and known.entry_id(last)
 			local before = { began_with_session = key, last_entry_id = id and id.id or "", taken_before = usage } --: is(before, FromBefore)

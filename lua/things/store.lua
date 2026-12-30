@@ -294,6 +294,7 @@ local function parts(scope, id, with_deleted)
 	if not thing or not of then return ids end
 	local function add(part)
 		--: is(part, Number)
+		--: returns()
 		if known[part] then return end
 		known[part] = true
 		local value = kept:heard(part, of, 0, at)
@@ -312,6 +313,7 @@ end
 local function pack_words(scope, says)
 	--: is(scope, Scope)
 	--: is(says, List(Word))
+	--: returns(String)
 	local kept, out = scope.kept, {}
 	--: is(out, List(String))
 	for i, word in ipairs(says) do
@@ -330,6 +332,7 @@ end
 -- A value as it's quoted in words, which are one line: a title fits, a text only begins.
 local function short(value)
 	--: is(value, String)
+	--: returns(String)
 	-- As a character has at most 4 bytes, that's enough to see whether there are more.
 	local text = kept_things.beginning(value, QUOTED * 8):gsub("%s+", " ")
 	local at, count = 1, 0
@@ -404,12 +407,14 @@ local function log_of(scope, ids, before, most)
 	--: is(scope, Scope)
 	--: is(ids, List(String))
 	--: is(before, Number); is(most, Number)
+	--: returns(List(Entry))
 	local kept, known, numbers, list = scope.kept, {}, {}, {}
 	--: is(known, Map(Number, Boolean))
 	--: is(numbers, List(Number))
 	--: is(list, List(Entry))
 	local function add(n)
 		--: is(n, Optional(Number))
+		--: returns()
 		if n and n < before and not known[n] then numbers[#numbers + 1], known[n] = n, true end
 	end
 	for _, id in ipairs(ids) do
@@ -435,6 +440,7 @@ end
 local function all_inside(scope, root)
 	--: is(scope, Scope)
 	--: is(root, String)
+	--: returns(List(String))
 	local kept, ids, known = scope.kept, { root }, { [root] = true }
 	--: is(known, Map(String, Boolean))
 	local of, i = kept:name("of"), 1
@@ -455,6 +461,7 @@ end
 local function log_of_store(scope, before, most)
 	--: is(scope, Scope)
 	--: is(before, Number); is(most, Number)
+	--: returns(List(Entry))
 	if scope.root then return log_of(scope, all_inside(scope, scope.root), before, most) end
 	scope.kept.changes:read("*")
 	local list, n = {}, math.min(before - 1, scope.kept:last())
@@ -513,6 +520,7 @@ local writing = weak_map()
 local function is_lost(kept, thing)
 	--: is(kept, kept_things.Kept)
 	--: is(thing, Number)
+	--: returns(Boolean)
 	return kept:is_gone(thing, nil) or kept:is_known(thing) and not kept:was_there(thing, nil)
 end
 
@@ -521,6 +529,7 @@ local function write(scope, id, field, item, value)
 	--: is(id, String); is(field, String)
 	--: is(item, Optional(String))
 	--: is(value, Optional(String))
+	--: returns()
 	local kept, root = scope.kept, scope.root
 	local author = writing[kept]
 	if not author then error("nothing is written outside of a change", 0) end
@@ -546,6 +555,7 @@ end
 local function delete(scope, id)
 	--: is(scope, Scope)
 	--: is(id, String)
+	--: returns()
 	local kept, went = scope.kept, nil
 	--: is(went, Optional(Number))
 	for i, other in ipairs(all_inside(scope, id)) do
@@ -562,6 +572,7 @@ end
 local function restore(scope, id)
 	--: is(scope, Scope)
 	--: is(id, String)
+	--: returns()
 	if flag(scope, id, "gone") ~= true then return end
 	local kept, thing, gone, source = scope.kept, scope.kept:find(id), scope.kept:name("gone"), source_of(scope)
 	if not thing or not gone then return end
@@ -586,6 +597,7 @@ end
 local function linkable(scope, thing)
 	--: is(scope, Scope)
 	--: is(thing, Thing)
+	--: returns(String)
 	local given = scope.issued.things[thing]
 	if not given then error("this is no thing of this store", 0) end
 	local other = given.scope
@@ -599,6 +611,7 @@ local function do_waiting(shared, is_again, ms)
 	--: is(shared, Shared)
 	--: is(is_again, Boolean)
 	--: is(ms, Number)
+	--: returns(Boolean)
 	local from = shared.now_ms()
 	while shared.queue[1] and not writing[shared.kept] do
 		local first = shared.queue[1]
@@ -705,6 +718,7 @@ local function fates_of(scope, made, is_ours)
 	-- The outermost of the things around it that were made as well.
 	local function top_of(from)
 		--: is(from, Number)
+		--: returns(Number)
 		local thing = from
 		for _ = 1, DEEP do
 			local on = kept:on(thing, nil)
@@ -741,12 +755,14 @@ local function take_back(scope, n, wrote, back)
 	--: is(n, Number)
 	--: is(wrote, String)
 	--: is(back, Back)
+	--: returns()
 	local kept = scope.kept
 	local of, gone = kept:name("of"), kept:name("gone")
 	local known = {}
 	--: is(known, Map(String, Boolean))
 	local function note_changed(thing)
 		--: is(thing, Number)
+		--: returns()
 		local id = kept:id(thing)
 		if known[id] then return end
 		known[id], back.changed[#back.changed + 1] = true, id
@@ -754,6 +770,7 @@ local function take_back(scope, n, wrote, back)
 	local function note_left(thing, field, why)
 		--: is(thing, Number); is(field, Number)
 		--: is(why, String)
+		--: returns()
 		local id = kept:id(thing)
 		local key = id .. field .. why
 		if known[key] then return end
@@ -780,6 +797,7 @@ local function take_back(scope, n, wrote, back)
 	-- What is said there now, whether that's as this change left it, and what was said before it: a value and when it was written.
 	local function look(address)
 		--: is(address, packed.Address)
+		--: returns(There)
 		local value, when = kept:valid(address.thing, address.field, address.source, address.item, nil)
 		local wanted, wanted_when = kept:valid(address.thing, address.field, address.source, address.item, n - 1)
 		local found_there = { value = value, when = when, is_as_left = is_as_left(address), wanted = wanted, wanted_when = wanted_when }
@@ -792,6 +810,7 @@ local function take_back(scope, n, wrote, back)
 	--: is(of_on, Map(Number, There))
 	local function place_of(address)
 		--: is(address, packed.Address)
+		--: returns(Number)
 		return address.source * 2 ^ 32 + address.thing
 	end
 	-- Before anything is taken back, as each of these can be a part of it.
@@ -959,6 +978,7 @@ local function put_back(scope, id, change, only)
 	--: is(id, String)
 	--: is(change, Number)
 	--: is(only, Optional(String))
+	--: returns()
 	local kept, source, is_person = scope.kept, source_of(scope), scope.author.program == ""
 	local thing, field, of = kept:find(id), only and kept:name(only), kept:name("of")
 	if thing and kept:is_known(thing) and not inside(scope, id) then error("this can't be changed here", 0) end
@@ -972,6 +992,7 @@ local function put_back(scope, id, change, only)
 	local function say(one, value)
 		--: is(one, packed.Address)
 		--: is(value, Optional(String))
+		--: returns()
 		write(scope, id, kept:text(one.field), one.item ~= 0 and kept:id(one.item) or nil, value)
 	end
 	for _, one in ipairs(addresses) do
@@ -1000,6 +1021,7 @@ function look_at(scope, id)
 	--: returns(Look)
 	local function looks(ids)
 		--: is(ids, List(String))
+		--: returns(List(Look))
 		local list = {}
 		--: is(list, List(Look))
 		for i, other in ipairs(ids) do list[i] = look_at(scope, other) end
@@ -1090,6 +1112,7 @@ function thing_of(scope, id)
 	--: returns(Thing)
 	local function things(ids)
 		--: is(ids, List(String))
+		--: returns(List(Thing))
 		local list = {}
 		--: is(list, List(Thing))
 		for i, other in ipairs(ids) do list[i] = thing_of(scope, other) end
@@ -1261,6 +1284,7 @@ local function asked(scope, query)
 		--: is(known, Map(Number, Boolean))
 		local function look_at(part)
 			--: is(part, Number)
+			--: returns()
 			if known[part] or kept:on(part, at) ~= all[next_] or kept:is_gone(part, at) then return end
 			all[#all + 1], known[part] = part, true
 			for i = #missing, 1, -1 do if meets(part, missing[i] or 0, at) then table.remove(missing, i) end end
@@ -1414,6 +1438,7 @@ function M.open(options)
 		coming = coming + 1
 		local function finish(hashed, size, why)
 			--: is(hashed, Optional(String)); is(size, Optional(Number)); is(why, Optional(String))
+			--: returns()
 			coming = coming - 1
 			kept.changes:tell("taking")
 			done(hashed and anywhere and content_of(anywhere, packed.content(hashed, size or 0)) or nil, why)

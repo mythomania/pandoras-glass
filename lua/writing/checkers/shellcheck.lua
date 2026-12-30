@@ -45,6 +45,7 @@ end
 
 local function fits(name, text)
 	--: is(name, String); is(text, String)
+	--: returns(Boolean)
 	local line = text:match("^#![^\r\n]*") or ""
 	if line:find("zsh", 1, true) or line:find("fish", 1, true) then return false end
 	return line ~= "" or not (name:find("zsh", 1, true) or name:find("%.fish$"))
@@ -52,6 +53,7 @@ end
 
 local function words(name, text)
 	--: is(name, String); is(text, String)
+	--: returns(List(String))
 	local out = { "--format=json1", "--color=never" } --: is(out, List(String))
 	local dialect = DIALECTS[name:match("%.([^./]+)$") or ""]
 	if dialect and not text:find("^#!") then out[#out + 1] = "--shell=" .. dialect end

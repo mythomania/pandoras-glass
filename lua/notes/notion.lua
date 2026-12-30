@@ -319,6 +319,7 @@ function M.open(options, told)
 			--: is(out, Map(String, Json)); is(of, Map(String, List(property.Property))); is(had, Map(String, List(property.Property)))
 			local function sort(all, into)
 				--: is(all, List(property.Property)); is(into, Map(String, List(property.Property)))
+				--: returns()
 				for _, one in ipairs(all) do
 					local own = into[one.name] or {}
 					own[#own + 1] = one
@@ -366,6 +367,7 @@ function M.open(options, told)
 				for _, one in ipairs(was) do if one.name == PARTIAL then return heard(results.failed("Notion only returned a part of this page, so it can't be changed here")) end end
 				local function unclear(trouble)
 					--: is(trouble, results.Trouble)
+					--: returns()
 					heard({ is = "unclear", why = "a part of it was written, but then an error occurred: " .. results.why(trouble) })
 				end
 				local function put_properties(fail)

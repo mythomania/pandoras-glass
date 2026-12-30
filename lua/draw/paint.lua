@@ -137,6 +137,7 @@ end
 -- Converts a position in the gradient to an index in t.colors.
 local function index(t, at, repeats)
 	--: is(t, Table)
+	--: returns(Number)
 	if repeats then
 		local span = t.last - t.first
 		if span <= 0 then return t.size - 1 end
@@ -151,6 +152,7 @@ LinearRows.__index = LinearRows
 
 function LinearRows:row(y, out, x0, x1)
 	--: is(out, Pixels)
+	--: returns()
 	local t, dx, repeats = self.t, self.dx, self.repeats
 	local colors, from = t.colors, self.from + self.dy * (y + 0.5) + dx * 0.5
 	-- The color doesn't change along the row.
@@ -171,6 +173,7 @@ RadialRows.__index = RadialRows
 
 function RadialRows:row(y, out, x0, x1)
 	--: is(out, Pixels)
+	--: returns()
 	local t, by, repeats = self.t, self.by, self.repeats
 	local colors = t.colors
 	local u, v = by.a * 0.5 + by.c * (y + 0.5) + by.e, by.b * 0.5 + by.d * (y + 0.5) + by.f
@@ -187,6 +190,7 @@ ConicRows.__index = ConicRows
 
 function ConicRows:row(y, out, x0, x1)
 	--: is(out, Pixels)
+	--: returns()
 	local t, by, angle = self.t, self.by, self.angle
 	local colors = t.colors
 	local u, v = by.a * 0.5 + by.c * (y + 0.5) + by.e, by.b * 0.5 + by.d * (y + 0.5) + by.f
@@ -377,6 +381,7 @@ StraightRows.__index = StraightRows
 
 function StraightRows:row(y, out, x0, x1)
 	--: is(out, Pixels)
+	--: returns()
 	local by, image, left, right, part = self.by, self.image, self.left, self.right, self.part
 	local px, w, base = image.px, image.w, self.x0
 	local i, j, fv = find(self.down, by.d * (y + 0.5) + by.f, self.again)
@@ -398,6 +403,7 @@ BentRows.__index = BentRows
 
 function BentRows:row(y, out, x0, x1)
 	--: is(out, Pixels)
+	--: returns()
 	local by, image, across, down, again = self.by, self.image, self.across, self.down, self.again
 	local px, w = image.px, image.w
 	local u, v = by.a * 0.5 + by.c * (y + 0.5) + by.e, by.b * 0.5 + by.d * (y + 0.5) + by.f
@@ -607,6 +613,7 @@ local M = {}
 
 function M.new(memory)
 	--: is(memory, memories.Memory)
+	--: returns(Paints)
 	local tables, sizes = weak_map(), weak_map()
 	--: is(tables, Map(Paint, Table))
 	--: is(sizes, Map(Image, Sizes))

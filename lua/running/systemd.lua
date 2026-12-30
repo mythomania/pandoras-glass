@@ -43,6 +43,7 @@ return function(tools, service)
 			--: is(steps, results.Steps)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ Optional(unit_made.Properties) }, {}))
+			--: returns()
 			units.look(steps, name, fail, function(now)
 				if now.InvocationID ~= invocation or now.ActiveState == "inactive" or now.ActiveState == "failed" then return next_(nil) end
 				next_(now)

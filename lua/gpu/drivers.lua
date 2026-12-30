@@ -46,6 +46,7 @@ local function number(text, at, size)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(size, Number)
+	--: returns(Number)
 	local value = 0
 	for i = size, 1, -1 do value = value * 256 + (text:byte(at + i) or 0) end
 	return value
@@ -110,6 +111,7 @@ return function(outside)
 		local all = strings
 		local function text(at)
 			--: is(at, Optional(Number))
+			--: returns(String)
 			return at and all:match("^[^%z]*", at + 1) or ""
 		end
 		local names = {}
@@ -124,6 +126,7 @@ return function(outside)
 		local function add(text, fallback)
 			--: is(text, Optional(String))
 			--: is(fallback, String)
+			--: returns()
 			for dir in ((text and text ~= "") and text or fallback):gmatch("[^:]+") do
 				list[#list + 1] = paths.join(dir, "vulkan/icd.d")
 			end
@@ -144,6 +147,7 @@ return function(outside)
 		-- Returns whether it is a directory.
 		local function add(dir)
 			--: is(dir, String)
+			--: returns(Boolean)
 			local entries = outside.list(dir)
 			for _, entry in ipairs(entries or {}) do
 				if entry.name:find("%.json$") then list[#list + 1] = paths.join(dir, entry.name) end
@@ -165,6 +169,7 @@ return function(outside)
 	-- used here.
 	local function library_of(manifest)
 		--: is(manifest, String)
+		--: returns(Optional(String))
 		local file = outside.open(manifest)
 		if not file then return nil end
 		local size = file:size() or 0

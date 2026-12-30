@@ -25,6 +25,7 @@ local function coded(text, kept)
 	--: returns(String)
 	local function write(one)
 		--: is(one, String)
+		--: returns(String)
 		return ("%%%02X"):format(one:byte() or 0)
 	end
 	if kept == "/" then return (text:gsub("[^%w%-%._~/]", write)) end

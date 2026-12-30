@@ -127,6 +127,7 @@ local function color(text)
 end
 local function quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return '"' .. text:gsub('[\\"\n]', { ["\\"] = "\\\\", ['"'] = '\\"', ["\n"] = "\\a " }) .. '"'
 end
 
@@ -180,6 +181,7 @@ function M.hints(element)
 	--: is(out, List(String))
 	local function put(property, value)
 		--: is(property, String); is(value, Optional(String))
+		--: returns()
 		if value then out[#out + 1] = property .. ":" .. value end
 	end
 	local align, valign = own.align and own.align:lower(), own.valign and own.valign:lower()

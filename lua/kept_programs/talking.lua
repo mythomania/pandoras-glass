@@ -57,6 +57,7 @@ function M.new(tools, random, program, uses)
 	local function trouble(saying, result)
 		--: is(saying, Optional(QueuedMessage))
 		--: is(result, results.Trouble)
+		--: returns()
 		if saying then saying.said_to(result) end
 	end
 	-- It's done once it was both told and heard, whichever is first.
@@ -71,6 +72,7 @@ function M.new(tools, random, program, uses)
 	local function send(text, saying)
 		--: is(text, String)
 		--: is(saying, Optional(QueuedMessage))
+		--: returns()
 		local own = { sent_after = last, of_saying = saying } --: is(own, SentMessage)
 		sent = own
 		program.write_message({ heard_number = last, writing_tag = M.random_name(random), written_text = text }, function(result)

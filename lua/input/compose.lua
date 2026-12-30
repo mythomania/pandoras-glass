@@ -60,6 +60,7 @@ end
 -- reason, sends C to en_US.UTF-8).
 local function resolve_locale(source, locale)
 	--: is(locale, String)
+	--: returns(String)
 	local name = resolve_name(source, "locale.alias", locale, false) or locale
 	local codeset = name:match("^[^.@]*%.([^@]*)")
 	if codeset and codeset:lower():gsub("[^%w]", "") ~= "utf8" then
@@ -72,6 +73,7 @@ end
 -- The locale's Compose file path (get_locale_compose_file_path).
 local function locale_file(source, locale)
 	--: is(source, Source)
+	--: returns(Optional(String))
 	if locale == "C" then locale = FALLBACK_LOCALE end
 	local rel = resolve_name(source, "compose.dir", locale, true)
 		or resolve_name(source, "compose.dir", FALLBACK_LOCALE, true)
@@ -100,6 +102,7 @@ end
 
 local function valid_utf8(s)
 	--: is(s, String)
+	--: returns(Boolean)
 	local i = 1
 	local c = s:byte(1)
 	while c do
@@ -120,6 +123,7 @@ end
 -- value (nil when invalid) and the position after the closing quote.
 local function string_token(line, pos)
 	--: is(line, String)
+	--: returns(Optional(String), Number)
 	local out, i = {}, pos
 	while true do
 		local j = line:find('[\\"]', i)
@@ -149,6 +153,7 @@ end
 
 local function add_token(list, kind, value)
 	--: is(list, List(Token))
+	--: returns()
 	list[#list + 1] = { kind = kind, value = value }
 end
 
@@ -156,6 +161,7 @@ end
 -- "include" or "error"; value: what it holds, if anything.
 local function tokens(line)
 	--: is(line, String)
+	--: returns(List(Token))
 	local list, pos, n = {}, 1, #line
 	--: is(list, List(Token))
 
@@ -200,6 +206,7 @@ end
 local function include_path(line, ctx)
 	--: is(line, String)
 	--: is(ctx, Options)
+	--: returns(Optional(String))
 	local q = line:match("^%s*include%s*\"()")
 	if not q then return nil end
 	local out, i = {}, q
@@ -229,6 +236,7 @@ end
 
 local function add(root, lhs, text, sym)
 	--: is(root, Map(Number, Node))
+	--: returns()
 	local nodes = root
 	for i, ks in ipairs(lhs) do
 		local node = nodes[ks]
@@ -247,6 +255,7 @@ end
 -- Returns false on an error (counted), true otherwise.
 local function line_productions(root, list)
 	--: is(list, List(Token))
+	--: returns(Boolean)
 	local i, n = 1, #list
 	while i <= n do
 		local lhs, text, sym = {}, nil, nil
@@ -309,6 +318,7 @@ end
 local function parse_into(root, text, ctx, depth)
 	--: is(text, String)
 	--: is(ctx, Options)
+	--: returns(Optional(String))
 	if text:sub(1, 3) == "\239\187\191" then text = text:sub(4) end
 	local errors = 0
 	for line in text:gmatch("[^\n]*") do
@@ -401,6 +411,7 @@ end
 
 local function in_ranges(ranges, cp)
 	--: is(ranges, List(Range))
+	--: returns(Boolean)
 	for _, range in ipairs(ranges) do
 		if cp >= range.first and cp <= range.last then return true end
 	end
@@ -449,6 +460,7 @@ local NCOUNT = VCOUNT * TCOUNT
 
 local function decompose(cp, out, d)
 	--: is(d, Data)
+	--: returns()
 	local s = cp - SBASE
 	if s >= 0 and s < LCOUNT * NCOUNT then
 		out[#out + 1] = LBASE + math.floor(s / NCOUNT)
@@ -466,6 +478,7 @@ end
 
 local function compose_pair(a, b, d)
 	--: is(d, Data)
+	--: returns(Optional(Number))
 	local l, v = a - LBASE, b - VBASE
 	if l >= 0 and l < LCOUNT and v >= 0 and v < VCOUNT then return SBASE + (l * VCOUNT + v) * TCOUNT end
 	local s, t = a - SBASE, b - TBASE
@@ -557,6 +570,7 @@ end
 
 function M.state(table_)
 	--: is(table_, Optional(Table))
+	--: returns(State)
 	return setmetatable({ root = table_ and table_.root or {}, seq = {} }, State)
 end
 

@@ -680,6 +680,7 @@ function M.helper(options)
 			local is_over = false
 			local function finish(result)
 				--: is(result, results.Trouble)
+				--: returns()
 				if is_over then return end
 				is_over = true
 				told(result)
@@ -688,6 +689,7 @@ function M.helper(options)
 			local function stop() finish(no_server()) end
 			local function hear(problems)
 				--: is(problems, List(Json))
+				--: returns()
 				if is_over then return end
 				own.stops[stop] = nil
 				if not is_current() then return finish(trouble()) end

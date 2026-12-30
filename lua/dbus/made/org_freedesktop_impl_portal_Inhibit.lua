@@ -27,6 +27,7 @@ end
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
@@ -39,6 +40,7 @@ function call.Inhibit(object, handle, app_id, window, flags, options_, options, 
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Inhibit", signature = "ossua{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -58,6 +60,7 @@ function call.CreateMonitor(object, handle, session_handle, app_id, window, opti
 	--: is(window, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(CreateMonitorAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CreateMonitor", signature = "ooss", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -78,6 +81,7 @@ function call.QueryEndResponse(object, session_handle, options, done)
 	--: is(session_handle, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "QueryEndResponse", signature = "o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -88,6 +92,7 @@ end
 function hear.StateChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(StateChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "StateChanged", "oa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { session_handle = from:o(), state = reading.aDsvE(from) }

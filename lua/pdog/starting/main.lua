@@ -86,6 +86,7 @@ return function(outside, start)
 	local state = state_place.place_path
 	local function prepare(path)
 		--: is(path, String)
+		--: returns()
 		local ok, why = sys.files.make_private(path)
 		if not ok then log("Can't create " .. path .. ": " .. tostring(why)) end
 	end
@@ -93,6 +94,7 @@ return function(outside, start)
 
 	local function asks_in(folder)
 		--: is(folder, String)
+		--: returns(asks.Asking)
 		return asks.new({ files = sys.files, directory = folder .. "/asked", unix_time = sys.unix_time, random = sys.random })
 	end
 	local asked = asks_in(state)
@@ -349,6 +351,7 @@ return function(outside, start)
 	local known_commands, known_types, known_cards = {}, {}, {} --: is(known_commands, List(declared.Known)); is(known_types, List(declared.Known)); is(known_cards, List(declared.Known))
 	local function add_known(all, name)
 		--: is(all, List(declared.Known)); is(name, String)
+		--: returns()
 		all[#all + 1] = { name = name }
 	end
 	for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then add_known(known_cards, card.id) end end
@@ -468,6 +471,7 @@ return function(outside, start)
 	end
 	local function picture_of(list, w, h, scale)
 		--: is(list, display.DisplayList); is(w, Number); is(h, Number); is(scale, Number)
+		--: returns(drawing.Surface)
 		local surface = drawing.new(sys.memory, w, h)
 		list:replay(surface, 0, 0, scale, sys.glyphs)
 		return surface

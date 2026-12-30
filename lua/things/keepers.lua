@@ -37,6 +37,7 @@ return function(opts)
 		--: is(link, Optional(streams.Link))
 		local function say(text)
 			--: is(text, String)
+			--: returns()
 			local own = link
 			if own then own:send(messages.framed(text)) end
 		end

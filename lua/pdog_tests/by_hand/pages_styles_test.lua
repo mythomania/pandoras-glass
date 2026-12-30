@@ -53,6 +53,7 @@ local function number(value)
 end
 local function length(value, none)
 	--: is(value, Optional(values.Length)); is(none, String)
+	--: returns(String)
 	if not value then return none end
 	if value.percent == 0 then return number(value.px) .. "px" end
 	if value.px == 0 then return number(value.percent) .. "%" end
@@ -60,6 +61,7 @@ local function length(value, none)
 end
 local function color(value)
 	--: is(value, Number)
+	--: returns(String)
 	return ("%08x"):format(value)
 end
 local function shadows(all, own)
@@ -75,6 +77,7 @@ local function shadows(all, own)
 end
 local function corner(value)
 	--: is(value, properties.Corner)
+	--: returns(String)
 	local across, down = length(value.across, ""), length(value.down, "")
 	return across == down and across or across .. " " .. down
 end
@@ -91,6 +94,7 @@ end
 
 local function families(all)
 	--: is(all, List(String))
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for i, one in ipairs(all) do out[i] = one:find("^[%a_-][%w_ -]*$") and not one:find(" ") and one or '"' .. one .. '"' end
@@ -99,6 +103,7 @@ end
 
 local function lines(all)
 	--: is(all, List(String))
+	--: returns(String)
 	local out, has = {}, {}
 	--: is(out, List(String)); is(has, Set(String))
 	for _, one in ipairs(all) do has[one] = true end
@@ -134,6 +139,7 @@ end
 -- What a mark is about, so that a difference there is no surprise. nil: it can be anything.
 local function about(mark, into)
 	--: is(mark, styles.Mark); is(into, Set(String))
+	--: returns()
 	local name, value = mark.what:match("^([%w%-_]+): ?(.*)$")
 	if type(name) ~= "string" or type(value) ~= "string" then
 		into["*"] = true

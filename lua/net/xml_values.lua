@@ -49,6 +49,7 @@ end
 
 local function name_of(field)
 	--: is(field, types.Field)
+	--: returns(String)
 	local own = field.xml
 	return own and own.name or field.name
 end

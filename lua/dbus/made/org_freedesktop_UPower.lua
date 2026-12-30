@@ -38,6 +38,7 @@ function call.EnumerateDevices(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(EnumerateDevicesAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "EnumerateDevices", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ao", function(from)
 		--: is(from, wire.Reader)
@@ -51,6 +52,7 @@ function call.EnumerateKbdBacklights(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(EnumerateKbdBacklightsAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "EnumerateKbdBacklights", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ao", function(from)
 		--: is(from, wire.Reader)
@@ -64,6 +66,7 @@ function call.GetDisplayDevice(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetDisplayDeviceAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetDisplayDevice", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "o", function(from)
 		--: is(from, wire.Reader)
@@ -77,6 +80,7 @@ function call.GetCriticalAction(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetCriticalActionAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetCriticalAction", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
@@ -89,6 +93,7 @@ end
 function hear.DeviceAdded(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(DeviceAddedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "DeviceAdded", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { device = from:o() }
@@ -100,6 +105,7 @@ end
 function hear.DeviceRemoved(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(DeviceRemovedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "DeviceRemoved", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { device = from:o() }
@@ -112,6 +118,7 @@ function read.DaemonVersion(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DaemonVersion", "s", calls.reading.s, options, done)
 end
 
@@ -119,6 +126,7 @@ function read.OnBattery(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OnBattery", "b", calls.reading.b, options, done)
 end
 
@@ -126,6 +134,7 @@ function read.LidIsClosed(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LidIsClosed", "b", calls.reading.b, options, done)
 end
 
@@ -133,6 +142,7 @@ function read.LidIsPresent(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LidIsPresent", "b", calls.reading.b, options, done)
 end
 
@@ -185,6 +195,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

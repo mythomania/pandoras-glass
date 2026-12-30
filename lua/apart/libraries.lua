@@ -71,6 +71,7 @@ Library.__index = Library
 
 local function trouble(kind, text)
 	--: is(kind, String); is(text, String)
+	--: returns(Trouble)
 	local one = { kind = kind, text = text, domain = "", code = 0 }
 	--: is(one, Trouble)
 	return one
@@ -103,6 +104,7 @@ end
 -- What the kernel is told to refuse, in the numbers of this machine.
 local function limits(c, architecture, root, may, library)
 	--: is(c, libc.Library); is(architecture, String); is(root, String); is(may, May); is(library, String)
+	--: returns(Value)
 	local refused = { c.SYS_ptrace, c.SYS_process_vm_readv, c.SYS_process_vm_writev, c.SYS_process_madvise, c.SYS_kcmp, c.SYS_pidfd_getfd, c.SYS_bpf, c.SYS_perf_event_open, c.SYS_userfaultfd,
 		c.SYS_io_uring_setup, c.SYS_io_uring_enter, c.SYS_io_uring_register, c.SYS_add_key, c.SYS_request_key, c.SYS_keyctl, c.SYS_mount, c.SYS_umount2, c.SYS_move_mount, c.SYS_fsopen, c.SYS_fsmount,
 		c.SYS_open_tree, c.SYS_mount_setattr, c.SYS_pivot_root, c.SYS_chroot, c.SYS_setns, c.SYS_unshare, c.SYS_execve, c.SYS_execveat, c.SYS_init_module, c.SYS_finit_module, c.SYS_delete_module,
@@ -131,6 +133,7 @@ M.limits = limits
 -- Runs a function of the program in the middle of other work, which goes on if that fails.
 local function tell(self, f)
 	--: is(self, Library); is(f, Function({}, {}))
+	--: returns()
 	local ok, why = pcall(function()
 		f()
 	end)
@@ -139,12 +142,14 @@ end
 
 local function change(self, state, why)
 	--: is(self, Library); is(state, String); is(why, Optional(String))
+	--: returns()
 	self.now, self.why = state, why
 	for _, f in ipairs(self.changed) do tell(self, function() f(state, why) end) end
 end
 
 local function forget_all(self, why)
 	--: is(self, Library); is(why, String)
+	--: returns()
 	local connection = self.connection
 	if connection then connection:close() end
 	self.connection, self.fd = nil, nil
@@ -176,6 +181,7 @@ end
 
 local function say(self, word, id, name, list)
 	--: is(self, Library); is(word, String); is(id, Number); is(name, String); is(list, List(Value))
+	--: returns()
 	self.out[#self.out + 1] = values.write({ word = word, id = id, name = name, values = list })
 	flush(self)
 end
@@ -200,6 +206,7 @@ end
 
 local function sweep(self)
 	--: is(self, Library)
+	--: returns()
 	local alive = {}
 	--: is(alive, Set(Number))
 	for _, id in pairs(self.known) do alive[id] = true end
@@ -216,6 +223,7 @@ end
 
 local function hear(self, message)
 	--: is(self, Library); is(message, Message)
+	--: returns()
 	for _, value in ipairs(message.values) do note(self, value) end
 	if message.word == "did" or message.word == "failed" then
 		local done = self.calls[message.id]
@@ -258,6 +266,7 @@ end
 
 local function receive(self)
 	--: is(self, Library)
+	--: returns()
 	local connection = self.connection
 	if not connection then return end
 	if #self.out > 0 then flush(self) end
@@ -286,6 +295,7 @@ end
 
 local function start(self)
 	--: is(self, Library)
+	--: returns(Optional(String))
 	local c, what = self.opts.c, self.what
 	local ours, theirs, reason = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
 	if not ours or not theirs then return "cannot make sockets: " .. (reason and c.strerror(reason) or "") end
@@ -330,6 +340,7 @@ end
 
 local function ask(self, word, name, list, done)
 	--: is(self, Library); is(word, String); is(name, String); is(list, List(Value)); is(done, Done)
+	--: returns(Number)
 	self.last = self.last + 1
 	local id, bad = self.last, nil
 	--: is(bad, Optional(Trouble))
@@ -348,11 +359,13 @@ end
 
 function Library:call(name, list, done)
 	--: is(name, String); is(list, List(Value)); is(done, Done)
+	--: returns(Number)
 	return ask(self, "call", name, list, done)
 end
 
 function Library:describe(name, done)
 	--: is(name, String); is(done, Done)
+	--: returns(Number)
 	return ask(self, "describe", name, {}, done)
 end
 
@@ -374,12 +387,14 @@ end
 
 function Library:forget(hearer)
 	--: is(hearer, values.Hearer)
+	--: returns()
 	self.later_hearers[hearer.id] = nil
 	self.hearers[hearer.id] = nil
 end
 
 function Library:stop(number)
 	--: is(number, Number)
+	--: returns()
 	if self.calls[number] then say(self, "stop", number, "", {}) end
 end
 
@@ -387,6 +402,7 @@ function Library:state() return self.now, self.why end
 
 function Library:on_change(f)
 	--: is(f, Changed)
+	--: returns()
 	self.changed[#self.changed + 1] = f
 end
 

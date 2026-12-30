@@ -222,6 +222,7 @@ function M.new(o)
 	end
 	local function begin_hold(e)
 		--: is(e, browsers.PointerEvent)
+		--: returns()
 		let_go()
 		-- With a second finger it is another gesture.
 		if e.pointerType ~= "touch" or not e.isPrimary then return end

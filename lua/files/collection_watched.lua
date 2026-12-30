@@ -24,6 +24,7 @@ local Collection_originals = weak_map() --: is(Collection_originals, Map(collect
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -40,10 +41,12 @@ local function property_visitor(visitor)
 end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Property, property_watched.Property))
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 local function kind_property_Condition(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Condition, property_watched.Condition))
 	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
@@ -60,19 +63,23 @@ end
 local function walk_file_Writing(value, visitor)
 	--: is(value, file.Writing)
 	--: is(visitor, Visitor)
+	--: returns()
 	file_watched.walks.Writing(value, file_visitor(visitor))
 end
 local function kind_file_Writing(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(file.Writing, file.Writing))
 	return file_watched.kinds.Writing(file_watcher(watcher))
 end
 local function walk_file_File(value, visitor)
 	--: is(value, file.File)
 	--: is(visitor, Visitor)
+	--: returns()
 	file_watched.walks.File(value, file_visitor(visitor))
 end
 local function kind_file_File(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(file.File, file.File))
 	return file_watched.kinds.File(file_watcher(watcher))
 end
 
@@ -89,6 +96,7 @@ function kinds.NewFile(watcher)
 end
 function texts.NewFile(value)
 	--: is(value, NewFile)
+	--: returns(String)
 	return watching.fields("NewFile", watching.field("content", watching.content_text(value.content)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
 end
 
@@ -144,11 +152,13 @@ function kinds.Collection(watcher)
 end
 function texts.Collection(_)
 	--: is(_, collection.Collection)
+	--: returns(String)
 	return "Collection"
 end
 function walks.Collection(value, visitor)
 	--: is(value, collection.Collection)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Collection
 	if take then take(value) end
 end
@@ -163,6 +173,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "file.Writing.write" then

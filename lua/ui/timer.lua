@@ -31,6 +31,7 @@ end
 
 local function is_before(a, b)
 	--: is(a, Timer); is(b, Timer)
+	--: returns(Boolean)
 	return a.at < b.at or a.at == b.at and a.order < b.order
 end
 
@@ -90,12 +91,14 @@ end
 
 function Timers:stop(timer)
 	--: is(timer, Timer)
+	--: returns()
 	timer.is_over = true
 	if timer.place > 0 then take_out(self, timer) end
 end
 
 local function begin_new(self, now)
 	--: is(self, Timers); is(now, Number)
+	--: returns()
 	local new, none = self.new, {}
 	--: is(none, List(Timer))
 	self.new = none

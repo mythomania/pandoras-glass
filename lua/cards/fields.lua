@@ -118,6 +118,7 @@ function M.put_all(component, name, properties)
 	--: is(component, Component)
 	--: is(name, String)
 	--: is(properties, List(Property))
+	--: returns()
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(properties) do
@@ -131,6 +132,7 @@ function M.put(component, name, property)
 	--: is(component, Component)
 	--: is(name, String)
 	--: is(property, Optional(Property))
+	--: returns()
 	M.put_all(component, name, property and { property } or {})
 end
 -- With the parameters that it had, such as its language.
@@ -138,6 +140,7 @@ function M.put_text(component, name, text)
 	--: is(component, Component)
 	--: is(name, String)
 	--: is(text, String)
+	--: returns()
 	local before = M.first(component, name)
 	M.put(component, name, text ~= "" and { value = text, parameters = before and before.parameters or NONE } or nil)
 end
@@ -158,6 +161,7 @@ function M.put_inner(component, name, inner)
 	--: is(component, Component)
 	--: is(name, String)
 	--: is(inner, List(Component))
+	--: returns()
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(inner) do items[i] = object(one) end
@@ -261,6 +265,7 @@ local function described(name, component)
 	if not first_offset then return nil end
 	local function fill(last)
 		--: is(last, Number)
+		--: returns()
 		onsets, until_ = {}, last
 		for _, one in ipairs(parts) do
 			local start, from, to = clock_of(M.text(one, "DTSTART")), offset_of(M.text(one, "TZOFFSETFROM")), offset_of(M.text(one, "TZOFFSETTO"))
@@ -352,6 +357,7 @@ end
 local WEEKDAYS = { "MO", "TU", "WE", "TH", "FR", "SA", "SU" }
 local function offset_text(seconds)
 	--: is(seconds, Number)
+	--: returns(String)
 	local size = math.abs(seconds)
 	return ("%s%02d%02d"):format(seconds < 0 and "-" or "+", math.floor(size / 3600), math.floor(size / 60) % 60)
 end

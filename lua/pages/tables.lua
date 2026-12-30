@@ -114,6 +114,7 @@ function M.new(within)
 		if is_joined then
 			local function put(into, row, column, own, edge, rank)
 				--: is(into, Map(Number, Side)); is(row, Number); is(column, Number); is(own, Style); is(edge, Edge); is(rank, Number)
+				--: returns()
 				if edge.style == "none" then return end
 				local side = { edge = edge, color = edge.color or own.color, rank = rank }
 				--: is(side, Side)
@@ -309,6 +310,7 @@ function M.new(within)
 
 	local function caption_least(made)
 		--: is(made, boxes.Table)
+		--: returns(Number)
 		local least = 0
 		for _, caption in ipairs(made.captions) do least = max(least, (within.block_widths(caption))) end
 		return least
@@ -317,6 +319,7 @@ function M.new(within)
 	-- What a length that a table has for itself is with its border.
 	local function outer(style, grid, length, of)
 		--: is(style, Style); is(grid, Grid); is(length, values.Length); is(of, Number)
+		--: returns(Number)
 		local own = placed.at(length, of)
 		if style.has_border_box then return own end
 		return own + grid.border.left + grid.border.right
@@ -496,6 +499,7 @@ function M.new(within)
 		end
 		local function is_on_baseline(spot)
 			--: is(spot, Spot)
+			--: returns(Boolean)
 			local how = spot.style.vertical_align
 			return how ~= "top" and how ~= "middle" and how ~= "bottom"
 		end
@@ -518,6 +522,7 @@ function M.new(within)
 		end)
 		local function share(from, to, more)
 			--: is(from, Number); is(to, Number); is(more, Number)
+			--: returns()
 			-- By how high they are, those first that don't say how high.
 			local all, free = 0, 0
 			for r = from, to do if not fixed_rows[r] and (heights[r] or 0) > 0 then all = all + (heights[r] or 0) end end
@@ -645,15 +650,18 @@ function M.new(within)
 			--: is(lines, List(placed.Line))
 			local function x_of(c)
 				--: is(c, Number)
+				--: returns(Number)
 				local at = c < count and lefts[c + 1] or (lefts[count] or border.left) + (columns[count] or 0)
 				return style.is_rtl and wide - at or at
 			end
 			local function y_of(r)
 				--: is(r, Number)
+				--: returns(Number)
 				return r < #grid.rows and tops[r + 1] or (tops[#grid.rows] or border.top) + (heights[#grid.rows] or 0)
 			end
 			local function width_at(map, r, c)
 				--: is(map, Map(Number, Side)); is(r, Number); is(c, Number)
+				--: returns(Number)
 				return side_width(map[r * FAR + c])
 			end
 			for r = 1, #grid.rows do
@@ -691,6 +699,7 @@ function M.new(within)
 		local at = 0
 		local function put_captions(is_below)
 			--: is(is_below, Boolean)
+			--: returns()
 			for _, caption in ipairs(made.captions) do
 				if caption.style.is_caption_below == is_below then
 					local own = within.block(caption, wide)

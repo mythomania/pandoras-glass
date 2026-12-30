@@ -24,6 +24,7 @@ return function(service, told)
 	local object, is_over = service.object(PATH), false
 	local function tell(value)
 		--: is(value, values.Value)
+		--: returns()
 		local number = number_in(value)
 		if number and not is_over then told(number == DARK) end
 	end

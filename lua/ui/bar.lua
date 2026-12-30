@@ -31,6 +31,7 @@ end
 
 function Bar:go(from)
 	--: is(from, Number)
+	--: returns()
 	self.wanted = max(0, min(from, 1))
 	self.changes:wrote("wanted")
 end
@@ -40,6 +41,7 @@ function Bar:set(view, from, to)
 	--: is(view, String)
 	--: is(from, Number)
 	--: is(to, Number)
+	--: returns()
 	self.view = view
 	if from == self.from and to == self.to then return end
 	self.from, self.to = from, to

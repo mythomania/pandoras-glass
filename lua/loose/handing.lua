@@ -27,6 +27,7 @@ function M.file(o)
 	-- What asks while it's being made waits for the same.
 	local function path(done)
 		--: is(done, Function({ Optional(String) }, {}))
+		--: returns()
 		if known then return done(known) end
 		if waiting then
 			waiting[#waiting + 1] = done

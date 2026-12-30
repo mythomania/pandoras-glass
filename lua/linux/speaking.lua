@@ -55,6 +55,7 @@ return function(opts)
 
 	local function reap(pid)
 		--: is(pid, Number)
+		--: returns()
 		local kill_at, is_told = opts.now_ms() + LEAVE_MS, false
 		local function step()
 			if c.waitpid(pid, c.WNOHANG) ~= 0 then return end

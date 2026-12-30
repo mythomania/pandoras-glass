@@ -55,6 +55,7 @@ return function(memory)
 
 	function inflate.crc32(crc, data)
 		--: is(crc, Number); is(data, String)
+		--: returns(Number)
 		local value = bit.bnot(crc)
 		for index = 1, #data do
 			value = bxor(rshift(value, 8), crc_table:get(band(bxor(value, data:byte(index) or 0), 255)))
@@ -66,6 +67,7 @@ return function(memory)
 	-- lengths: of the code of each symbol, count of them from `from`. Returns width, or nil if they are no code.
 	local function build(codes, lengths, from, count)
 		--: is(codes, memories.UInt16s); is(lengths, Bytes); is(from, Number); is(count, Number)
+		--: returns(Optional(Number))
 		local counts, next_code = {}, {}
 		--: is(counts, List(Number)); is(next_code, List(Number))
 		for length = 1, 15 do
@@ -142,6 +144,7 @@ return function(memory)
 	-- The next count bits, at most 16, or nil if the input ends before.
 	function Decoder:take(count)
 		--: is(count, Number)
+		--: returns(Optional(Number))
 		local hold, bits = self.hold, self.bits
 		while bits < count do
 			local byte = self.input:byte(self.at)
@@ -160,6 +163,7 @@ return function(memory)
 	-- Emits what is decoded, and keeps what a match can reach.
 	function Decoder:flush(emit)
 		--: is(emit, Function({ String }, {}))
+		--: returns()
 		local count = self.filled - self.sent
 		if count > 0 then
 			local out = self.out
@@ -359,6 +363,7 @@ return function(memory)
 
 	function Decoder:copy_stored(emit)
 		--: is(emit, Function({ String }, {}))
+		--: returns(Optional(String))
 		local input, out = self.input, self.out
 		while self.stored > 0 do
 			local count = math.min(self.stored, #input - self.at + 1, WINDOW)
@@ -380,6 +385,7 @@ return function(memory)
 
 	function Decoder:codes(emit)
 		--: is(emit, Function({ String }, {}))
+		--: returns(Optional(String))
 		local input, out, literals, distances = self.input, self.out, self.literals, self.distances
 		local literal_mask, distance_mask = lshift(1, self.literal_width) - 1, lshift(1, self.distance_width) - 1
 		local at, hold, bits, filled = self.at, self.hold, self.bits, self.filled
@@ -477,6 +483,7 @@ return function(memory)
 	-- Four bytes, the lowest first, or the highest.
 	function Decoder:four(is_high_first)
 		--: is(is_high_first, Boolean)
+		--: returns(Optional(Number))
 		local one, two, three, four = self:take(8), self:take(8), self:take(8), self:take(8)
 		if not one or not two or not three or not four then
 			return nil

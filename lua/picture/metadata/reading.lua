@@ -74,6 +74,7 @@ function M.new(o)
 	end
 	local function read(s, told)
 		--: is(s, String); is(told, Function({ Read }, {}))
+		--: returns()
 		local packed = o.flattened
 		if packed and packed.begins(s:sub(1, 4096)) then
 			packed.read_facts_of(s, function(read_, why)

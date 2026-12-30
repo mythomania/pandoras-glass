@@ -475,6 +475,7 @@ function M.write(parse, name, read)
 		put("local function keeps(watcher, place)")
 		put("\t--: is(watcher, Watcher)")
 		put("\t--: is(place, %s)", place_type)
+		put("\t--: returns(Boolean)")
 		put("\tlocal keeps_content = watcher.keeps_content")
 		put("\treturn keeps_content ~= nil and keeps_content(place)")
 		put("end")
@@ -515,11 +516,13 @@ function M.write(parse, name, read)
 					put("local function walk_%s_%s(value, visitor)", own, name_there)
 					put("\t--: is(value, %s)", noted_type)
 					put("\t--: is(visitor, Visitor)")
+					put("\t--: returns()")
 					put("\t%s_watched.walks.%s(value, %s_visitor(visitor))", own, name_there, own)
 					put("end")
 				end
 				put("local function kind_%s_%s(watcher)", own, name_there)
 				put("\t--: is(watcher, Watcher)")
+				put("\t--: returns(watching.Kind(%s.%s, %s))", own, name_there, noted_type)
 				put("\treturn %s_watched.kinds.%s(%s_watcher(watcher))", own, name_there, own)
 				put("end")
 			end
@@ -673,12 +676,14 @@ function M.write(parse, name, read)
 			put("end")
 			put("function texts.%s(value)", own)
 			put("\t--: is(value, %s)", seen)
+			put("\t--: returns(String)")
 			put("\treturn %s(value)", what_for("text", node))
 			put("end")
 			if has then
 				put("function walks.%s(value, visitor)", own)
 				put("\t--: is(value, %s)", seen)
 				put("\t--: is(visitor, Visitor)")
+				put("\t--: returns()")
 				put("\t%s(value, visitor)", what_for("walk", node))
 				put("end")
 			end
@@ -706,6 +711,7 @@ function M.write(parse, name, read)
 			for _, what in ipairs({ content and "note" or "", has and "unwrap" or "", has and "wrap" or "" }) do
 				if what ~= "" then
 					begin(what)
+					returns(what)
 					branches(function(one, plain) return plain and "return value" or ("return %s.%s(value)"):format(what_for("kind", one, own), what) end)
 					put("\tend")
 				end
@@ -714,6 +720,7 @@ function M.write(parse, name, read)
 			put("end")
 			put("function texts.%s(value)", own)
 			put("\t--: is(value, %s)", seen)
+			put("\t--: returns(String)")
 			if is_choice then put("\treturn watching.quoted(value)") else
 				branches(function(one) return ("return %s(value)"):format(what_for("text", one)) end)
 			end
@@ -722,6 +729,7 @@ function M.write(parse, name, read)
 				put("function walks.%s(value, visitor)", own)
 				put("\t--: is(value, %s)", seen)
 				put("\t--: is(visitor, Visitor)")
+				put("\t--: returns()")
 				branches(function(one)
 					local walk = what_for("walk", one)
 					return walk and ("%s(value, visitor)"):format(walk) or "return"
@@ -743,6 +751,7 @@ function M.write(parse, name, read)
 			end
 			put("function texts.%s(%s)", own, #shown > 0 and "value" or "_")
 			put("\t--: is(%s, %s)", #shown > 0 and "value" or "_", seen)
+			put("\t--: returns(String)")
 			local text = {}
 			for i, one in ipairs(shown) do text[i] = "watching.field(" .. one .. ")" end
 			put("\treturn %s", #text > 0 and ('watching.fields("%s", %s)'):format(own, table.concat(text, " .. ")) or ("%q"):format(own))
@@ -751,6 +760,7 @@ function M.write(parse, name, read)
 				put("function walks.%s(value, visitor)", own)
 				put("\t--: is(value, %s)", seen)
 				put("\t--: is(visitor, Visitor)")
+				put("\t--: returns()")
 				if thing then
 					put("\tlocal take = visitor.%s", own)
 					put("\tif take then take(value) end")
@@ -799,6 +809,7 @@ function M.write(parse, name, read)
 		put("function M.visit(call, visitor)")
 		put("\t--: is(call, Call)")
 		put("\t--: is(visitor, Visitor)")
+		put("\t--: returns()")
 		each_call("\t\t%s_watched.visit(call, %s_visitor(visitor))", function(call, tabs)
 			put("%swalks.%s(call.on, visitor)", tabs, call.own)
 			local given, gives = call.given and what_for("walk", call.given), call.gives and what_for("walk", call.gives)
@@ -836,7 +847,7 @@ function M.write(parse, name, read)
 	for one in pairs(memory_used) do memory_types[#memory_types + 1] = one end
 	table.sort(memory_types)
 	for _, one in ipairs(memory_types) do
-		table.insert(out, place_of_memory, ("local function bytes_of_%s(values)\n\t--: is(values, memories.%s)\n\treturn values:bytes()\nend"):format(one, one))
+		table.insert(out, place_of_memory, ("local function bytes_of_%s(values)\n\t--: is(values, memories.%s)\n\t--: returns(memories.Bytes)\n\treturn values:bytes()\nend"):format(one, one))
 	end
 	if #memory_types > 0 then table.insert(out, place_of_memory, 'local memories = require("bind.memory")') end
 	return table.concat(out, "\n") .. "\n"

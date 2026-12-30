@@ -26,6 +26,7 @@ function M.write(kind, numbers, text)
 	--: is(kind, String)
 	--: is(numbers, List(Number))
 	--: is(text, String)
+	--: returns(String)
 	assert(#kind == 1 and #numbers <= M.COUNT, "a message has a letter and few numbers")
 	local out = { kind }
 	for i = 1, M.COUNT do

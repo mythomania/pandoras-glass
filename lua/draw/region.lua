@@ -14,6 +14,7 @@ M.LIMIT = 16
 local function touches(a, b)
 	--: is(a, Rect)
 	--: is(b, Rect)
+	--: returns(Boolean)
 	return a[1] <= b[3] and b[1] <= a[3] and a[2] <= b[4] and b[2] <= a[4]
 end
 
@@ -25,6 +26,7 @@ end
 
 local function area(r)
 	--: is(r, Rect)
+	--: returns(Number)
 	return (r[3] - r[1]) * (r[4] - r[2])
 end
 
@@ -55,6 +57,7 @@ end
 function M.add(region, r)
 	--: is(region, List(Rect))
 	--: is(r, Optional(Rect))
+	--: returns()
 	if not r or r[1] >= r[3] or r[2] >= r[4] then return end
 	local rect = { r[1], r[2], r[3], r[4] }
 	--: is(rect, Rect)
@@ -76,6 +79,7 @@ end
 function M.add_all(region, other)
 	--: is(region, List(Rect))
 	--: is(other, List(Rect))
+	--: returns()
 	for _, r in ipairs(other) do M.add(region, r) end
 end
 
@@ -84,6 +88,7 @@ function M.within(rects, w, h)
 	--: is(rects, List(Rect))
 	--: is(w, Number)
 	--: is(h, Number)
+	--: returns(List(Rect))
 	local out = {}
 	--: is(out, List(Rect))
 	for _, r in ipairs(rects) do

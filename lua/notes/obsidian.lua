@@ -100,20 +100,24 @@ M.OWN = OWN
 -- A heading as a link has it.
 local function heading_name(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	return (text:gsub("[#|^%[%]\\:]", " "):gsub("%%%%", " "):gsub("%s+", " "):match("^ ?(.-) ?$"))
 end
 -- Obsidian's stripHeading: these signs make no difference.
 local function compared(text)
 	--: is(text, String)
+	--: returns(String, Number)
 	return (" " .. text .. " "):gsub("[!\"#$%%&()*+,.:;<=>?@^`{|}~/%[%]\\\r\n]", " "):gsub("%s+", " ")
 end
 local function same_heading(a, b)
 	--: is(a, String); is(b, String)
+	--: returns(Boolean)
 	return folded(compared(a)) == folded(compared(b))
 end
 
 local function date_written(day)
 	--: is(day, days.Day)
+	--: returns(String)
 	return ("%04d-%02d-%02d"):format(day.year, day.month, day.day)
 end
 
@@ -293,6 +297,7 @@ function M.notation(options)
 
 	local function headings(read_)
 		--: is(read_, keepings.Read)
+		--: returns(List(HeadingThere))
 		local all = {}
 		--: is(all, List(HeadingThere))
 		for _, block in ipairs(documents.texts(read_.document.blocks)) do

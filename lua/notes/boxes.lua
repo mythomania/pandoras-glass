@@ -28,6 +28,7 @@ local function day_of(year, month, day)
 end
 local function date_written(day)
 	--: is(day, days.Day)
+	--: returns(String)
 	return ("%04d-%02d-%02d"):format(day.year, day.month, day.day)
 end
 -- The date behind such a sign, and the text without both.

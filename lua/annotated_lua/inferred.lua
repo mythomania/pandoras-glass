@@ -31,6 +31,9 @@ return function(types, scope, taken, is_own)
 	for _, one in ipairs(scope) do
 		name_of[one.type] = name_of[one.type] or one.name
 	end
+	for name, type in in_order(types.provided) do
+		name_of[type] = name
+	end
 	local with_fields = { { name = "String", type = types.string_library }, unpack(scope) }
 	local find_like, other_of
 	local letters, letter_count = {}, 0

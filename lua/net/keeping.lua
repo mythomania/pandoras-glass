@@ -31,6 +31,7 @@ function M.keep(tools, open)
 
 	local function tell(happening)
 		--: is(happening, services.Happening)
+		--: returns()
 		local all = {}
 		--: is(all, List(Function({ services.Happening }, {})))
 		for hear in pairs(hearers) do all[#all + 1] = hear end
@@ -41,6 +42,7 @@ function M.keep(tools, open)
 	local function away(why, outcome)
 		--: is(why, String)
 		--: is(outcome, Optional(services.Outcome))
+		--: returns()
 		last_outcome = outcome
 		session, is_opening, cancel = nil, false, nil
 		last_why, next_try = why, tools.now_ms() + pause

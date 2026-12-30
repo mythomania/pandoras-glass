@@ -76,6 +76,7 @@ Drawn.__index = Drawn
 
 function Drawn:draw(list, w, h, seen, scale)
 	--: is(list, display_list.DisplayList); is(w, Number); is(h, Number); is(seen, controls.Box); is(scale, Number)
+	--: returns()
 	self.paint(list, w, h, seen, scale)
 end
 --: extends(Drawn, shown.Large)

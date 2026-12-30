@@ -122,6 +122,7 @@ function M.open(o)
 	end
 	local function finish(at)
 		--: is(at, Optional(String))
+		--: returns()
 		if is_over then return end
 		is_over = true
 		if opened then opened.close() end
@@ -241,6 +242,7 @@ function M.open(o)
 			local id, label, is_ended = one.source.id, one.source.label, false
 			local function ended(why)
 				--: is(why, Optional(String))
+				--: returns()
 				if is_ended or is_stopped then return end
 				is_ended = true
 				for i, name in ipairs(mine) do if name == label then

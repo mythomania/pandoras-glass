@@ -24,6 +24,7 @@ local M = {}
 -- What an escape at a place (of the "\") stands for, and what comes after it.
 local function escaped(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(String, Number)
 	local code, after = text:match("^\\(%x%x?%x?%x?%x?%x?)()", at)
 	if type(code) == "string" and type(after) == "number" then
 		local value = tonumber(code, 16) or 0
@@ -56,6 +57,7 @@ end
 
 local function starts_name(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Boolean)
 	return text:find("^%-?[%a_\128-\255]", at) ~= nil or text:find("^%-%-", at) ~= nil or text:find("^%-?\\[^\n\r\f]", at) ~= nil
 end
 
@@ -68,6 +70,7 @@ function M.words(text, from)
 	--: is(words, List(Word))
 	local function add(kind, said, after, number, unit, is_whole)
 		--: is(kind, String); is(said, String); is(after, Number); is(number, Optional(Number)); is(unit, Optional(String)); is(is_whole, Optional(Boolean))
+		--: returns()
 		words[#words + 1] = { kind = kind, text = said, number = number or 0, unit = unit or "", from = from + i - 1, to = from + after - 1, is_whole = is_whole or false }
 		i = after
 	end
@@ -159,6 +162,7 @@ local CLOSES = { ["("] = ")", ["function"] = ")", ["["] = "]", ["{"] = "}" }
 -- Where the word is that closes the one at a place, or past the end.
 local function closing(words, at)
 	--: is(words, List(Word)); is(at, Number)
+	--: returns(Number)
 	local open, i = {}, at
 	--: is(open, List(String))
 	while i <= #words do

@@ -37,6 +37,7 @@ local CHECKS = { { id = "case", text = "Match case" }, { id = "word", text = "Wh
 
 function M.new(kept)
 	--: is(kept, keeping.Kept)
+	--: returns(Search)
 	local self = setmetatable({ kept = kept, changes = changes.new(), name = "", searched = nil, back = nil, mode = "find", returns = nil, said = "" }, Search)
 	--: is(self.searched, Optional(Searched)); is(self.back, Optional(String)); is(self.returns, Optional(Function({}, {})))
 	return self
@@ -74,6 +75,7 @@ end
 
 function Search:open(name, searched, mode)
 	--: is(name, String); is(searched, Searched); is(mode, Optional(String))
+	--: returns()
 	local before, was, field, editing = self.searched, self.mode, field_of(self), searched.editing
 	local wanted = editing and mode or "find"
 	self.name, self.mode, self.said = name, wanted, ""

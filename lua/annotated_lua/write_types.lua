@@ -1,9 +1,11 @@
--- write_types.lua [--check] [--partly] [--say WHAT] <file>...: writes the types that the checker infers for the parameters and the results of functions into the files, as annotations.
+-- write_types.lua [--check] [--partly] [--results] [--say WHAT] <file>...: writes the types that the checker infers for the parameters and the results of functions into the files, as annotations.
 --   The standard input lists all Lua files of the repository, each followed by a zero byte, as check.lua takes it.
 --   --check: writes nothing, only says what it would write, and fails if there is anything
 --   --partly: also says what it would write into files that the checker refuses all the same. It never writes those: nothing would hold what is written there against the code
+--   --results: only writes the results, and only of functions that state a parameter
 --   --say all: also each place that it leaves out, with why. Otherwise it only counts them
 --
+-- Results of which more than one can be nil are left out ("linked"): which of them are there together takes several `returns`. So are those that are too long to read ("long").
 -- It writes what isn't written yet, and only for functions that have a name. A function that is written as an argument or an item gets its types from there, and nothing can be written for it.
 -- Locals are left alone, and so is all that is written already: where that no longer fits, the checker says so.
 -- A type is only named, never made up: it is one that is declared in the file or in a file that it requires. inferred.lua says how it is found and when there is none.
@@ -19,12 +21,14 @@ local top_of_body = require("annotated_lua.top_of_body")
 local repository = require("pdog.conventions")
 local source_edits = outside.library("text.source_edits")
 
-local writes, is_partly, says_all, paths, known = true, false, false, {}, {}
+local writes, is_partly, only_results, says_all, paths, known = true, false, false, false, {}, {}
 for index, argument in ipairs(outside.arguments) do
 	if argument == "--check" then
 		writes = false
 	elseif argument == "--partly" then
 		is_partly = true
+	elseif argument == "--results" then
+		only_results = true
 	elseif argument == "--say" then
 		says_all = outside.arguments[index + 1] == "all"
 	elseif outside.arguments[index - 1] ~= "--say" then
@@ -112,8 +116,26 @@ local function edits_of(source, signatures, decided)
 	return edits
 end
 
+-- What functions give whose type states no results: `return told(nil)` returns nothing that counts.
+local function is_unstated(type, seen)
+	if type.kind ~= "var" then
+		return type.kind == "top"
+	elseif seen[type] then
+		return true
+	end
+	seen[type] = true
+	for _, lower in ipairs(type.lower) do
+		if not is_unstated(lower, seen) then
+			return false
+		end
+	end
+	return #type.lower > 0
+end
+
+-- In bytes. A longer one is better written by hand, with names for its parts.
+local LONGEST = 80
 local function results_of(inferred, func_type)
-	local pack, list = func_type.results, {}
+	local pack, list, nilable = func_type.results, {}, 0
 	if pack.is_never then
 		return "returns()"
 	end
@@ -123,9 +145,12 @@ local function results_of(inferred, func_type)
 			return nil, why, index
 		end
 		list[index] = text
+		nilable = nilable + (text:find("^Optional%(") and 1 or 0)
 	end
 	local rest = pack.rest
-	if rest and rest.packs and #rest.packs == 0 then
+	if #pack == 0 and rest and is_unstated(rest, {}) then
+		return "returns()"
+	elseif rest and rest.packs and #rest.packs == 0 then
 		return nil, { is = "unknown" }, #pack + 1
 	elseif rest and rest.kind ~= "top" then
 		local text, why = inferred.given(rest)
@@ -134,7 +159,13 @@ local function results_of(inferred, func_type)
 		end
 		list[#list + 1] = "Rest(" .. text:gsub("^Optional(%b())$", function(inner) return inner:sub(2, -2) end) .. ")"
 	end
-	return "returns(" .. table.concat(list, ", ") .. ")"
+	local text = "returns(" .. table.concat(list, ", ") .. ")"
+	if nilable > 1 then
+		return nil, { is = "linked", detail = text }
+	elseif #text > LONGEST then
+		return nil, { is = "long", detail = text }
+	end
+	return text
 end
 
 local function letters_in(text, into)
@@ -163,6 +194,18 @@ local function letters_around(before, one, signatures, decided, source)
 	return taken
 end
 
+local function is_asked_for(signature)
+	if not only_results then
+		return true
+	end
+	for _, param in ipairs(signature.params) do
+		if param.stated then
+			return true
+		end
+	end
+	return false
+end
+
 -- What isn't known yet of each function, from the facts of a walk. -> whether there is anything new
 -- A letter that is there only once says that anything would do, which is what a function looks like that says too little: then only calls can tell.
 local function decide(found, signatures, decided, source)
@@ -170,7 +213,7 @@ local function decide(found, signatures, decided, source)
 	for index, one in ipairs(now) do
 		local before, own = signatures[index], decided[index]
 		local func_type, offset = found.function_type(one.func), one.has_self and 1 or 0
-		if not before.whole and not own.is_dropped and func_type then
+		if not before.whole and not own.is_dropped and func_type and is_asked_for(before) then
 			local taken = letters_around(before, one, signatures, decided, source)
 			local inferred, texts = new_inferred(types, one.scope(), taken, function(site)
 				return site.file == found.path and site.node ~= nil and site.node.from >= one.func.from and site.node.to <= one.func.to
@@ -203,7 +246,7 @@ local function decide(found, signatures, decided, source)
 					texts[place] = by_calls
 					own.whys[place] = not by_calls and { is = "open" } or nil
 				end
-				if not before.params[place].stated and not own.params[place] and texts[place] then
+				if not only_results and not before.params[place].stated and not own.params[place] and texts[place] then
 					own.params[place], has_new = texts[place], true
 					own.how = own.how or {}
 					own.how[place] = found.demanded(param.id) and "fields" or "use"
@@ -246,6 +289,13 @@ local function find_blamed(problem, edits, signatures)
 	for _, edit in ipairs(edits) do
 		local one = signatures[edit.of]
 		if one.from <= at and at <= one.to and (not best or signatures[best].from < one.from) then
+			best = edit.of
+		end
+	end
+	-- Its name can stand before the function.
+	for _, edit in ipairs(best and {} or edits) do
+		local one = signatures[edit.of]
+		if one.statement and one.statement.from <= at and at < one.from and (not best or one.from < signatures[best].from) then
 			best = edit.of
 		end
 	end
@@ -383,11 +433,11 @@ local function say(result, path)
 				outside.print(("left  %s: %s: %s%s"):format(where, what, why.is, why.detail and ": " .. why.detail or ""))
 			end
 		end
-		if not one.whole then
+		if not one.whole and is_asked_for(one) then
 			if own.is_dropped then
 				leave("all", { is = "refused", detail = own.dropped_for })
 			else
-				for place, param in ipairs(one.params) do
+				for place, param in ipairs(only_results and {} or one.params) do
 					if not param.stated and not own.params[place] then
 						leave(param.name, own.whys and own.whys[place] or { is = "unknown" })
 					end

@@ -123,6 +123,7 @@ function M.new(o)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		if not is_model(around.thing.name) then return told(nil) end
 		o.opener.open(around, function(opened, why)
 			if not opened then
@@ -177,6 +178,7 @@ function M.new(o)
 
 			local function look(new)
 				--: is(new, cameras.View)
+				--: returns()
 				view = new
 				request()
 				around.keep()
@@ -504,6 +506,7 @@ function M.new(o)
 	end
 	local function small(_, _, side, told, of)
 		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: returns()
 		if not is_model(of.name) then return told(nil) end
 		o.opener.small(side, told, of)
 	end

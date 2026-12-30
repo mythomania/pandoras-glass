@@ -40,6 +40,7 @@ function M.of(page, sheets, options)
 	--: is(counted, Map(Item, Set(Element)))
 	local function add(what, why, place, element, is_pointed)
 		--: is(what, String); is(why, String); is(place, styles.Place); is(element, Element); is(is_pointed, Boolean)
+		--: returns()
 		local key = what .. "\0" .. why .. (is_pointed and "\1" or "\0") .. place.sheet .. (place.sheet == "" and "" or "\0" .. place.from_byte)
 		local known = found[key]
 		local item = known or { what = what, why = why, sheet = place.sheet, line = place.line, from_byte = place.from_byte, count = 0 }
@@ -57,6 +58,7 @@ function M.of(page, sheets, options)
 	end
 	local function add_marks(marks, element)
 		--: is(marks, List(styles.Mark)); is(element, Element)
+		--: returns()
 		for _, mark in ipairs(marks) do add(mark.what, mark.why, mark.place, element, mark.is_pointed) end
 	end
 	local function here(element)
@@ -68,6 +70,7 @@ function M.of(page, sheets, options)
 	--: is(asked, Set(String))
 	local function want(address, what)
 		--: is(address, Optional(String)); is(what, OneOf("picture", "style", "font", "frame", "media"))
+		--: returns()
 		if address and address ~= "" and not address:find("^[dD][aA][tT][aA]:") and not asked[what .. address] then
 			asked[what .. address] = true
 			wanted[#wanted + 1] = { address = address, what = what }
@@ -77,6 +80,7 @@ function M.of(page, sheets, options)
 	-- What an element is by itself, whatever the width.
 	local function look_at(element)
 		--: is(element, Element)
+		--: returns()
 		local own, name = element.attributes, element.name
 		if element.kind == "svg" then
 			if name == "svg" then add("<svg>", "", here(element), element, false) end

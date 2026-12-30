@@ -34,12 +34,14 @@ end
 
 local function code(bytes)
 	--: is(bytes, String)
+	--: returns(Number)
 	local a, b, c = byte(bytes, 1, 3)
 	return ((a or 0) - 224) * 4096 + ((b or 0) - 128) * 64 + (c or 0) - 128
 end
 
 local function three_bytes(n)
 	--: is(n, Number)
+	--: returns(String)
 	return char(224 + math.floor(n / 4096), 128 + math.floor(n / 64) % 64, 128 + n % 64)
 end
 
@@ -47,6 +49,7 @@ end
 local function voice(kana, mark)
 	--: is(kana, String)
 	--: is(mark, String)
+	--: returns(String)
 	local n, by = code(kana), mark == VOICED and 1 or 2
 	-- う to ゔ is the only one that is further away.
 	if n == 0x3046 and by == 1 then return "\227\130\148" end
@@ -59,6 +62,7 @@ end
 -- Hangul that is written as its letters, as in the file names of macOS (Unicode, section 3.12).
 local function syllables(text)
 	--: is(text, String)
+	--: returns(String)
 	text = text:gsub("(\225\132[\128-\146])(\225\133[\161-\181])", function(lead, vowel)
 		return three_bytes(0xAC00 + ((code(lead) - 0x1100) * 21 + code(vowel) - 0x1161) * 28)
 	end)

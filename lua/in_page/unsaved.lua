@@ -19,6 +19,7 @@ function M.new(o)
 	local storage = o.storage
 	local function key(at)
 		--: is(at, String)
+		--: returns(String)
 		return "unsaved " .. o.share .. " " .. at
 	end
 	return { keep = function(at, out, texts)

@@ -36,12 +36,14 @@ function M.new(path, saving)
 	end
 	local function has(disk)
 		--: is(disk, String)
+		--: returns(Boolean)
 		noted:read(disk)
 		for _, each in ipairs(known) do if each.disk == disk then return true end end
 		return false
 	end
 	local function set(disk, name, done)
 		--: is(disk, String); is(name, String); is(done, Done)
+		--: returns()
 		if disk == "" or disk:find("[%c]") then return done("the disk can't be identified") end
 		local one = { disk = disk, name = (name:gsub("%c", " ")) } --: is(one, Known)
 		write(disk, one, done)

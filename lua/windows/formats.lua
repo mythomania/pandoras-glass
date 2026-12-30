@@ -88,6 +88,7 @@ local function html_to(s)
 	--: is(s, String)
 	local function head(start, finish, first, last)
 		--: is(start, Number); is(finish, Number); is(first, Number); is(last, Number)
+		--: returns(String)
 		return ("Version:0.9\r\nStartHTML:%010d\r\nEndHTML:%010d\r\nStartFragment:%010d\r\nEndFragment:%010d\r\n"):format(start, finish, first, last)
 	end
 	local before, after = "<html><body>\r\n<!--StartFragment-->", "<!--EndFragment-->\r\n</body></html>"
@@ -192,6 +193,7 @@ return function(c, memory)
 		--: is(list, List(Out)); is(has, Map(Number, Boolean))
 		local function add(format, mime, to)
 			--: is(format, Number); is(mime, String); is(to, Turned)
+			--: returns()
 			if format == 0 or has[format] then return end
 			has[format] = true
 			list[#list + 1] = { format = format, mime = mime, to = to }

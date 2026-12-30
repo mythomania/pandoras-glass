@@ -463,6 +463,7 @@ function M.new(o)
 	local put_out = function(_, _, _) end --: is(put_out, Function({ String, Own, Optional(presentations.Spot) }, {}))
 	local function keep(done)
 		--: is(done, Function({}, {}))
+		--: returns()
 		local open, lines, use, placed_in = {}, {}, {}, {}
 		--: is(open, List(Json)); is(lines, List(Json)); is(use, Map(String, Json)); is(placed_in, Map(String, Json))
 		for i, one in ipairs(all) do open[i] = tab_state(one, one.out()) end
@@ -559,6 +560,7 @@ function M.new(o)
 	local function remember(at, is_folder)
 		--: is(at, String)
 		--: is(is_folder, Boolean)
+		--: returns()
 		if not disk.path_of(at) then return end
 		local key = kept.key(at)
 		for i, one in ipairs(recent) do
@@ -1572,6 +1574,7 @@ function M.new(o)
 	-- hear: instead of opening it: hear(its address, its name), or hear(nil, why there is none), where "" is that the person refused.
 	local function capture_screen(done, hear)
 		--: is(done, Function({}, {})); is(hear, Optional(Function({ Optional(String), String }, {})))
+		--: returns()
 		local take = o.capture_screen
 		if not take or is_capturing or is_ending then
 			if hear then hear(nil, not take and "The screen can't be captured here." or is_ending and "Pandora's Glass is quitting." or "A screenshot is being taken already.") end
@@ -1580,6 +1583,7 @@ function M.new(o)
 		is_capturing = true
 		local function failed(why)
 			--: is(why, String)
+			--: returns()
 			is_capturing = false
 			if hear then hear(nil, "Can't take a screenshot: " .. why) else notice("Can't take a screenshot: " .. why, nil) end
 			done()
@@ -2084,6 +2088,7 @@ function M.new(o)
 	end
 	local function find(from)
 		--: is(from, Optional(Own))
+		--: returns()
 		open_finder(from, "all", "", function() end, nil)
 	end
 	-- Called from outside the program's windows, the same key closes it again.
@@ -2174,6 +2179,7 @@ function M.new(o)
 	local deletes = nil --: is(deletes, Optional(deleting.Deleting))
 	local function confirm(asked)
 		--: is(asked, confirms.Asked)
+		--: returns()
 		local closed = asked.closed
 		open_questions = open_questions + 1
 		tell_slow()
@@ -2187,6 +2193,7 @@ function M.new(o)
 	local indexes = o.indexes
 	local function is_below(path, outer)
 		--: is(path, String); is(outer, String)
+		--: returns(Boolean)
 		return path == outer or path:sub(1, #outer + 1) == outer .. "/"
 	end
 	-- The path on this computer's disk, or the address on another machine as people see it (folders.remote_address.shown).

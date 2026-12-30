@@ -18,6 +18,7 @@ local M = {}
 function M.name(space, name)
 	--: is(space, String)
 	--: is(name, String)
+	--: returns(String)
 	return space .. " " .. name
 end
 
@@ -44,6 +45,7 @@ function M.reader()
 	local function read(text, around)
 		--: is(text, String)
 		--: is(around, String)
+		--: returns()
 
 		for what, called, rest, mark in text:gmatch("<!(%u+)%s+(%S+)%s+([^>]*)>([^\n]*)") do
 			--: is(what, String); is(called, String); is(rest, String); is(mark, String)
@@ -92,6 +94,7 @@ function M.reader()
 			--: is(name, String)
 			--: is(is_required, Boolean)
 			--: is(is_many, Boolean)
+			--: returns()
 			local space, own = split(name, element.space)
 			local place = by_name[own]
 			local before = place and fields[place]

@@ -62,6 +62,7 @@ return function(tools, bus)
 		local function tell() if is_running then steady.heard({}) end end
 		local function runs(now)
 			--: is(now, Boolean)
+			--: returns()
 			if is_stopped or now == is_running then return end
 			is_running = now
 			if not now then return steady.interrupted("JACK isn't running") end

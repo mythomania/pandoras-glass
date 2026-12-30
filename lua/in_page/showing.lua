@@ -228,6 +228,7 @@ function M.new(browser, native, o)
 	-- The active line of a list has the focus if the list has it, or the table itself while that line isn't there. It's brought into view when that is asked for.
 	local function update_active(own, had_focus)
 		--: is(own, Shown); is(had_focus, Boolean)
+		--: returns()
 		local list = own.el.list
 		if not list then return end
 		local is, why = changes.reading(own.reader, function() return list:grid() end)

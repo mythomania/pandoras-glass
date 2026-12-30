@@ -18,6 +18,7 @@ local M = {}
 -- The number of `size` bytes at offset o, or nil when v ends before.
 local function number(v, o, size)
 	--: is(v, View)
+	--: returns(Optional(Number))
 	if o < 0 or o + size > v:size() then return nil end
 	local value = 0
 	for i = o, o + size - 1 do value = value * 256 + v:get(i) end
@@ -71,6 +72,7 @@ end
 
 function M.faces(file)
 	--: is(file, File)
+	--: returns(List(Tables))
 	local file_size = file:size() or 0
 	local faces, shared = {}, {}
 	--: is(faces, List(Tables))

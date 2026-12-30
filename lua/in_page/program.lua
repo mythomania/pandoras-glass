@@ -171,6 +171,7 @@ return function(browser, parts)
 	local side = asker.side
 	local function log(message)
 		--: is(message, String)
+		--: returns()
 		browser.console.warn(message)
 	end
 	local function now_ms() return browser.performance.now() end
@@ -241,6 +242,7 @@ return function(browser, parts)
 
 	local function link_to(at)
 		--: is(at, String)
+		--: returns(String)
 		return "?" .. browser.encodeURI(at)
 	end
 	local function wanted()
@@ -375,6 +377,7 @@ return function(browser, parts)
 	end
 	local function is_removed(at)
 		--: is(at, String)
+		--: returns(Boolean)
 		return texts.starts(at, REMOVED .. "/")
 	end
 	-- The folders that it's in, the outermost first.
@@ -395,16 +398,19 @@ return function(browser, parts)
 	-- Has the window of what is at that address in front, and makes it if there is none.
 	local function open(at, told)
 		--: is(at, String); is(told, Optional(Function({ Optional(Own), String }, {})))
+		--: returns()
 		if open_at then open_at(at, nil, told, 0) end
 	end
 	local function go(at)
 		--: is(at, String)
+		--: returns()
 		if at ~= wanted() then history.pushState(nil, "", link_to(at)) end
 		open(at, nil)
 	end
 	-- The same from a window: a folder, and what is shown as one, goes on in a window that shows such a place (pdog.travel), unless a window shows it already.
 	local go_from = function(at, from)
 		--: is(at, String); is(from, Optional(Own))
+		--: returns()
 		go(at)
 	end
 
@@ -446,6 +452,7 @@ return function(browser, parts)
 	-- Those that show what is at that address.
 	local function looked(at)
 		--: is(at, String)
+		--: returns()
 		for _, one in ipairs(windows) do if one.own.thing.at == at then one.own.looked() end end
 	end
 	local work = doing.new({ reach = reach, types = types, files = files_there(reach, REMOTE_FILES, REMOVED), is_wanted = function(name)
@@ -749,6 +756,7 @@ return function(browser, parts)
 		local name = name_of(at)
 		local function fail(why)
 			--: is(why, String)
+			--: returns()
 			if not from then opening[key] = nil end
 			local message = name .. ": " .. why
 			log(message)
@@ -863,6 +871,7 @@ return function(browser, parts)
 		-- Each as it was, with where somebody was before in it, and as a tab of the window that it was one of.
 		local function next_one(i)
 			--: is(i, Number)
+			--: returns()
 			local at, go_on = all[i], open_kept
 			if not go_on then return end
 			if at then go_on(at, function() next_one(i + 1) end) elseif was_active then go_on(active, function() end) else open(active, nil) end

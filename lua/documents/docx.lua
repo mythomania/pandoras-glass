@@ -64,6 +64,7 @@ local function value_of(element, name)
 end
 local function is_on(element, name)
 	--: is(element, Optional(Element)); is(name, String)
+	--: returns(Boolean)
 	local own = element and child(element, name)
 	if not own then return false end
 	local value = tags.attribute(own, "val")
@@ -76,6 +77,7 @@ end
 
 local function looks_of(properties, looks)
 	--: is(properties, Optional(Element)); is(looks, Set(String))
+	--: returns()
 	for _, one in ipairs({ { "i", "emphasized" }, { "b", "strong" }, { "strike", "struck" }, { "dstrike", "struck" }, { "u", "underlined" }, { "highlight", "highlighted" } }) do
 		local name, look = one[1] or "", one[2] or ""
 		if properties and child(properties, name) then
@@ -191,6 +193,7 @@ local function read(parts)
 
 		local function end_field(field, from, to)
 			--: is(field, Field); is(from, Number); is(to, Number)
+			--: returns()
 			local code = field.code:match("^%s*(.-)%s*$") or ""
 			local kind, rest = code:match("^(%S*)%s*(.*)$")
 			rest = rest or ""
@@ -227,6 +230,7 @@ local function read(parts)
 		-- How the text here has to be written: "" if it can't be, or where the properties of its run are and how it is in it.
 		local function run_of(run, how)
 			--: is(run, Element); is(how, String)
+			--: returns(String)
 			for _, field in ipairs(fields) do
 				if field.is_result and not field.code:find("^%s*HYPERLINK") then return "field" end
 			end
@@ -238,6 +242,7 @@ local function read(parts)
 		--: is(content, Optional(Function({ Element, Set(String) }, {})))
 		local function run(element_)
 			--: is(element_, Element)
+			--: returns()
 			local its, looks = child(element_, "rPr"), {}
 			--: is(looks, Set(String))
 			local style_name = value_of(its, "rStyle")
@@ -326,6 +331,7 @@ local function read(parts)
 
 		content = function(inside, _)
 			--: is(inside, Element)
+			--: returns()
 			local go = content
 			for _, one in ipairs(children(inside, nil)) do
 				local from_byte = own.length()
@@ -421,6 +427,7 @@ local function read(parts)
 
 	blocks_in = function(number, element, out)
 		--: is(number, Number); is(element, Element); is(out, List(Block))
+		--: returns()
 		-- The lists that are open, from the outermost.
 		local open = {}
 		--: is(open, List(Open))
@@ -544,6 +551,7 @@ end
 
 local function plain(text)
 	--: is(text, String)
+	--: returns(String)
 	-- XML can't hold the others at all.
 	return tags.escaped((text:gsub("[%z\1-\8\11\12\14-\31]", "")))
 end
@@ -609,12 +617,14 @@ end
 
 local function free_number(parts, pattern)
 	--: is(parts, List(String)); is(pattern, String)
+	--: returns(Number)
 	local most = 0
 	for number = BODY, COMMENTS do for one in (parts[number] or ""):gmatch(pattern) do if type(one) == "string" then most = math.max(most, tonumber(one) or 0) end end end
 	return most + 1
 end
 local function person(by, at_unix_seconds)
 	--: is(by, Optional(String)); is(at_unix_seconds, Optional(Number))
+	--: returns(String)
 	return ' w:author="' .. plain(by or "") .. '"' .. (at_unix_seconds and ' w:date="' .. dates.write(at_unix_seconds) .. '"' or "")
 end
 
@@ -670,6 +680,7 @@ local function runs_of(block)
 	--: is(cuts, List(Number)); is(seen, Set(Number))
 	local function cut(at)
 		--: is(at, Number)
+		--: returns()
 		if not seen[at] then
 			seen[at] = true
 			cuts[#cuts + 1] = at
@@ -768,6 +779,7 @@ end
 -- What says that a part is there, if it wasn't.
 local function introduced(parts, number, edits)
 	--: is(parts, List(String)); is(number, Number); is(edits, List(Edit))
+	--: returns()
 	local kind, links, types = KINDS[number] or "", parts[LINKS] or "", parts[TYPES] or ""
 	if links:find("/" .. kind .. '"', 1, true) then return end
 	local ends_at, types_at = links:find("</[%w:]*Relationships>"), types:find("</[%w:]*Types>")
@@ -921,6 +933,7 @@ function M.reader(tools)
 			--: is(paths, Map(Number, String)); is(parts, List(String))
 			local function whole(document_path)
 				--: is(document_path, String)
+				--: returns()
 				local folder = document_path:match("^(.*/)") or ""
 				local function finish()
 					local language, none = language_of(), {}

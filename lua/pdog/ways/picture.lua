@@ -73,6 +73,7 @@ return function(o)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		o.opener.first(around, function(opened)
 				if not opened then return told(nil) end
 				local picture, kept, noted = opened, around.kept, changes.new()
@@ -144,6 +145,7 @@ return function(o)
 				end
 				local function look_at(new)
 					--: is(new, pictures.Part)
+					--: returns()
 					local before = showing
 					part, solid_number = new, solid_number + 1
 					showing = picture.show(not is_cropping and is_cropped() and part or nil, kept:timers(), function() noted:wrote("") end)
@@ -153,6 +155,7 @@ return function(o)
 				end
 				local function show(one)
 					--: is(one, pictures.Part)
+					--: returns()
 					if is_cropping then
 						part = part_of(part_json(one))
 						plane:put_area({ x = part.x, y = part.y, w = part.width, h = part.height })
@@ -179,6 +182,7 @@ return function(o)
 					--: returns(way.Change)
 					local function go(to, change, done)
 						--: is(to, pictures.Part); is(change, Optional(List(boards.Edit))); is(done, Function({ Optional(String) }, {}))
+						--: returns()
 						if change then put(change) end
 						if to.x ~= part.x or to.y ~= part.y or to.width ~= part.width or to.height ~= part.height then show(to) end
 						done(nil)
@@ -191,6 +195,7 @@ return function(o)
 				end
 				local function crop(new)
 					--: is(new, pictures.Part)
+					--: returns()
 					local before = part
 					if new.x == before.x and new.y == before.y and new.width == before.width and new.height == before.height then return end
 					show(new)
@@ -223,6 +228,7 @@ return function(o)
 				local next_part = nil --: is(next_part, Optional(pictures.Part))
 				local function look_again(is_anew, done)
 					--: is(is_anew, Boolean); is(done, Function({ Optional(String) }, {}))
+					--: returns()
 					token = token + 1
 					local mine = token
 					picture.again(around, is_anew, function(now)
@@ -369,6 +375,7 @@ return function(o)
 					if not is_cropping or not area then return out end
 					local function add(key, x, y, w, h)
 						--: is(key, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+						--: returns()
 						if w > 0 and h > 0 then out[#out + 1] = { key = key, x = x, y = y, w = w, h = h } end
 					end
 					local right, bottom = area.x + area.w, area.y + area.h

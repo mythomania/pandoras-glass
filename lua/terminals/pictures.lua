@@ -31,6 +31,7 @@ Pictures.__index = Pictures
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Pictures)
 	local self = setmetatable({ options = options, all = {}, order = {}, by_name = {}, last = 0, bytes = 0, keys = nil, parts = {}, size = 0 }, Pictures)
 	--: is(self.all, Map(Number, Picture)); is(self.order, List(Number)); is(self.by_name, Map(Number, Number))
 	--: is(self.keys, Optional(Map(String, String))); is(self.parts, List(String))
@@ -44,6 +45,7 @@ end
 
 function Pictures:forget(number)
 	--: is(number, Number)
+	--: returns()
 	local one = self.all[number]
 	if not one then return end
 	self.bytes = self.bytes - #one.bytes
@@ -59,6 +61,7 @@ end
 
 function Pictures:let_go(is_used)
 	--: is(is_used, Function({ Number }, { Boolean }))
+	--: returns()
 	local at = 1
 	while self.bytes > self.options.most_bytes do
 		local number = self.order[at]
@@ -71,6 +74,7 @@ end
 local function u32(bytes, at)
 	--: is(bytes, String)
 	--: is(at, Number)
+	--: returns(Number)
 	return (byte(bytes, at) or 0) * 16777216 + (byte(bytes, at + 1) or 0) * 65536 + (byte(bytes, at + 2) or 0) * 256 + (byte(bytes, at + 3) or 0)
 end
 

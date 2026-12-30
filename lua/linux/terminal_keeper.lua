@@ -32,6 +32,7 @@ return function(c, memory, place, say)
 			--: is(pieces, List(String))
 			local function add(chunk)
 				--: is(chunk, String)
+				--: returns()
 				pieces[#pieces + 1], size = chunk, size + #chunk
 			end
 			for at = 1, #data, PIECE do

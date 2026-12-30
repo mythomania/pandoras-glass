@@ -29,6 +29,7 @@ Reader.__index = Reader
 -- size: 1 to 8 bytes. Reading outside of the file returns 0, which isn't valid anywhere it matters.
 function Reader:number(at, size)
 	--: is(at, Number); is(size, Number)
+	--: returns(Number)
 	local value = 0
 	for index = size - 1, 0, -1 do
 		value = value * 256 + (self.bytes:byte(at + index + 1) or 0)
@@ -38,6 +39,7 @@ end
 
 function Reader:text(at)
 	--: is(at, Number)
+	--: returns(String)
 	return self.bytes:match("^[^%z]*", at + 1) or ""
 end
 
@@ -55,6 +57,7 @@ function Reader:pe(header)
 	-- Converts an address relative to the start of the loaded library to an offset in the file. Sections are placed differently when it's loaded.
 	local function place(address)
 		--: is(address, Number)
+		--: returns(Number)
 		for index = 0, count - 1 do
 			local at = sections + index * 40
 			local start, length, from = self:number(at + 12, 4), self:number(at + 16, 4), self:number(at + 20, 4)
@@ -135,6 +138,7 @@ end
 
 function library_file.check(file, platform, provided, symbols)
 	--: is(file, File); is(platform, String); is(provided, Map(String, Boolean)); is(symbols, List(String))
+	--: returns(Optional(String))
 	local system, architecture = platform:match("^(%a+)%-(.*)$")
 	if file.system ~= system then
 		return "it is built for " .. file.system .. ", and this is " .. (system or "")

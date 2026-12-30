@@ -99,6 +99,7 @@ function M.new(o)
 
 	local function check(ok, why)
 		--: is(ok, Boolean); is(why, Optional(String))
+		--: returns()
 		if ok then return end
 		if not is_failing then o.trouble(why or "") end
 		is_failing = true

@@ -311,6 +311,7 @@ function M.new(o)
 		-- rows stay as they are, unread.
 		function look_at(about)
 			--: is(about, About)
+			--: returns()
 			is_looking = true
 			local began = tools.now_ms()
 			local now, changes, has_known = {}, { rows = {}, gone = {} }, false --: is(now, Map(String, Row)); is(changes, Changes)
@@ -375,6 +376,7 @@ function M.new(o)
 		end
 		function ask_about(about)
 			--: is(about, About)
+			--: returns()
 			for _, path in ipairs(about.these) do stale.these[path] = true end
 			for _, path in ipairs(about.with_inside) do stale.with_inside[path] = true end
 			for _, key in ipairs(about.keys) do stale.keys[key] = true end
@@ -382,6 +384,7 @@ function M.new(o)
 		end
 		function current(done)
 			--: is(done, Function({ List(Row) }, {}))
+			--: returns()
 			if is_listed and not is_stale and not is_looking and #followers > 0 and tools.now_ms() - looked_ms < FRESH_MS then return done(rows) end
 			look(done)
 		end

@@ -35,17 +35,20 @@ Meaning.__index = Meaning
 
 function M.new(ui)
 	--: is(ui, tree.UI)
+	--: returns(Meaning)
 	return setmetatable({ ui = ui }, Meaning)
 end
 
 local function is_text(node)
 	--: is(node, tree.Node)
+	--: returns(Boolean)
 	return node.el.kind == "text"
 end
 
 -- Whether node is an item of a view that has an `is`.
 local function is_item(node)
 	--: is(node, tree.Node)
+	--: returns(Boolean)
 	local above = node.parent
 	return above ~= nil and above.seen ~= nil and above.el.is ~= nil
 end
@@ -63,6 +66,7 @@ end
 
 local function below(node)
 	--: is(node, tree.Node)
+	--: returns(List(tree.Node))
 	local found, is = {}, node.el.is
 	--: is(found, List(tree.Node))
 	collect(node, is ~= nil and WHOLE[is.role] == true, found)
@@ -238,6 +242,7 @@ end
 function Meaning:child(id, i)
 	--: is(id, String)
 	--: is(i, Number)
+	--: returns(Optional(String))
 	local node = node_of(self, id)
 	if not node then return nil end
 	if id ~= "" and is_item(node) then node = tree.speaker(node) or node end
@@ -312,6 +317,7 @@ local function is_at(node, x, y)
 	--: is(node, tree.Node)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Boolean)
 	local left, top, w, h = tree.box_of(node)
 	return x >= left and y >= top and x < left + w and y < top + h
 end
@@ -319,6 +325,7 @@ end
 function Meaning:at(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(String)
 	local id = ""
 	local function into(node)
 		--: is(node, tree.Node)
@@ -375,6 +382,7 @@ end
 
 function Meaning:press(id)
 	--: is(id, String)
+	--: returns(Boolean)
 	local about = self:about(id)
 	local press = about and about.is.press
 	local node = node_of(self, id)
@@ -393,6 +401,7 @@ end
 
 function Meaning:take_focus(id)
 	--: is(id, String)
+	--: returns(Boolean)
 	local about = self:about(id)
 	local node = node_of(self, id)
 	if not about or not about.is.focusable or about.is.disabled or not node or not self.ui:in_reach(node) then return false end

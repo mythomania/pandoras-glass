@@ -68,6 +68,7 @@ M.NAMES = {
 
 function M.settings(getenv)
 	--: is(getenv, Function({ String }, { Optional(String) }))
+	--: returns(String, Number)
 	local theme = getenv("XCURSOR_THEME")
 	local size = tonumber(getenv("XCURSOR_SIZE") or "")
 	if not theme or theme == "" then theme = "default" end
@@ -78,6 +79,7 @@ end
 -- Splits s at colons.
 local function split(s)
 	--: is(s, String)
+	--: returns(List(String))
 	local out = {}
 	for part in s:gmatch("[^:]+") do out[#out + 1] = part end
 	return out
@@ -85,6 +87,7 @@ end
 
 function M.search_path(getenv)
 	--: is(getenv, Function({ String }, { Optional(String) }))
+	--: returns(List(String))
 	local listed = getenv("XCURSOR_PATH")
 	if listed and listed ~= "" then return split(listed) end
 	local home = getenv("HOME") or ""
@@ -103,6 +106,7 @@ end
 -- The number at byte o, or nil if s ends before it.
 local function u32(s, o)
 	--: is(s, String)
+	--: returns(Optional(Number))
 	local a, b, c, d = s:byte(o + 1, o + 4)
 	return a and b and c and d and a + b * 256 + c * 65536 + d * 16777216
 end
@@ -125,6 +129,7 @@ end
 
 function M.parse(bytes, size)
 	--: is(bytes, String)
+	--: returns(Optional(Image))
 	local header, ntoc = u32(bytes, 4), u32(bytes, 12)
 	if not header or not ntoc or u32(bytes, 0) ~= MAGIC or #bytes < header + ntoc * 12 then return nil end
 	-- The first image with the closest nominal size, and its position.
@@ -157,6 +162,7 @@ end
 
 local function find(read_file, theme, names, size, dirs, seen)
 	--: is(read_file, Function({ String }, { Optional(String) }))
+	--: returns(Optional(Image))
 	if seen[theme] then return nil end
 	seen[theme] = true
 	for _, name in ipairs(names) do

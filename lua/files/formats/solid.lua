@@ -49,6 +49,7 @@ return function(options, kind)
 		--: is(file, files.File)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(Number) }, {}))
+		--: returns()
 		steps.now(file.read_part({ from_byte = 0, count_bytes = 8 }, function(head)
 			if head.is ~= "done" then return fail(head) end
 			if head.value:sub(1, #beginning) == beginning then return next_(0) end
@@ -66,6 +67,7 @@ return function(options, kind)
 		--: is(file, files.File)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ archives.Listing }, {}))
+		--: returns()
 		find_beginning(steps, file, fail, function(from_byte)
 			if not from_byte then return fail(results.failed("it isn't a " .. kind .. " archive")) end
 			steps.now(files.find_size(file, function(size)

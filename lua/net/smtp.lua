@@ -67,6 +67,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 
 	local function finish(outcome)
 		--: is(outcome, services.Outcome)
+		--: returns()
 		if is_over then return end
 		is_over = true
 		tools.wake(give_up, nil)
@@ -77,12 +78,14 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 	end
 	local function fail(why)
 		--: is(why, String)
+		--: returns()
 		if was_sent then finish({ is = "unclear", why = why }) else finish({ is = "not now", why = why, after_ms = nil }) end
 	end
 	function give_up() fail("the server doesn't respond") end
 	local function say(text, next_)
 		--: is(text, String)
 		--: is(next_, Function({ Reply }, {}))
+		--: returns()
 		hear = next_
 		tools.wake(give_up, tools.now_ms() + (was_sent and END_MS or SILENT_MS))
 		local own = link
@@ -91,12 +94,14 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 	-- 4yz: not now, 5yz: never as it is (section 4.2.1).
 	local function refuse(reply)
 		--: is(reply, Reply)
+		--: returns()
 		local why = table.concat(reply.lines, " ")
 		if reply.code < 500 then finish({ is = "not now", why = why, after_ms = nil })
 		else finish({ is = "refused", code = ("%d"):format(reply.code), why = why, value = { is = "null" } }) end
 	end
 	local function is_good(reply)
 		--: is(reply, Reply)
+		--: returns(Boolean)
 		return reply.code >= 200 and reply.code < 400
 	end
 	local function command(rule, word, value)
@@ -233,6 +238,7 @@ function M.connect(tools, reach, speaker, options)
 			local is_over = false
 			local function ended(outcome)
 				--: is(outcome, services.Outcome)
+				--: returns()
 				if not is_over then is_over = true hearing.ended(outcome) end
 			end
 			tools.wake(function() ended({ is = "wrong", problems = problems }) end, tools.now_ms())

@@ -60,11 +60,13 @@ function M.holds()
 end
 local function write_content(text)
 	--: is(text, String)
+	--: returns(String)
 	if written ~= "a password" then written = "content" end
 	return json.any_text(text)
 end
 local function write_password(text)
 	--: is(text, String)
+	--: returns(String)
 	written = "a password"
 	return json.any_text(text)
 end
@@ -95,11 +97,13 @@ end, key = no_key, version = "" } --: is(M.login, Carried(results.Login))
 function M.field(name, text)
 	--: is(name, String)
 	--: is(text, String)
+	--: returns(String)
 	if text == "null" then return "" end
 	return '"' .. name .. '":' .. text
 end
 function M.join(fields)
 	--: is(fields, List(String))
+	--: returns(String)
 	local all = {} --: is(all, List(String))
 	for _, one in ipairs(fields) do if one ~= "" then all[#all + 1] = one end end
 	return table.concat(all, ",")
@@ -162,6 +166,7 @@ end
 function M.reference(at, fields)
 	--: is(at, String)
 	--: is(fields, List(String))
+	--: returns(String)
 	local all = { M.field("at", json.any_text(at)) } --: is(all, List(String))
 	for _, one in ipairs(fields) do all[#all + 1] = one end
 	return "{" .. M.join(all) .. "}"
@@ -170,6 +175,7 @@ end
 -- What a thing can, as the computer said it.
 function M.names(value)
 	--: is(value, Optional(Json))
+	--: returns(Map(String, Boolean))
 	local all = {} --: is(all, Map(String, Boolean))
 	for _, one in ipairs(values.items(value)) do all[values.text(one)] = true end
 	return all
@@ -179,6 +185,7 @@ end
 function M.is_same(at, other)
 	--: is(at, Optional(String))
 	--: is(other, Optional(String))
+	--: returns(Boolean)
 	return at ~= nil and at == other
 end
 

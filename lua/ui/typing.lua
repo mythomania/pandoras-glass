@@ -167,6 +167,7 @@ function M.edit(o)
 	of:shown()
 	local function finish(how)
 		--: is(how, String)
+		--: returns()
 		if done and not over then
 			over = true
 			done(how)

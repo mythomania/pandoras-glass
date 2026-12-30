@@ -197,6 +197,7 @@ end
 
 local function characters(text)
 	--: is(text, String)
+	--: returns(Number)
 	local _, following = text:gsub("[\128-\191]", "")
 	return #text - following
 end
@@ -207,6 +208,7 @@ local function problems_of(value, type_, names, place)
 	--: is(type_, Type)
 	--: is(names, Names)
 	--: is(place, String)
+	--: returns(List(String))
 	local own = {}
 	--: is(own, List(String))
 	check(value, type_, names, place, own)

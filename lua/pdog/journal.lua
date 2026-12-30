@@ -57,6 +57,7 @@ end
 function M.new(disk, log)
 	--: is(disk, Disk)
 	--: is(log, Function({ String }, {}))
+	--: returns(Journal)
 	local last = 0
 	for _, name in ipairs(disk.list()) do last = math.max(last, number_of(name) or 0) end
 	local self = setmetatable({ disk = disk, log = log, name = "open.json", before = "", last = last, writers = {}, sizes = {}, is_failing = false }, Journal)
@@ -361,6 +362,7 @@ end
 
 function Journal:forget(number)
 	--: is(number, Number)
+	--: returns()
 	local writer = self.writers[number]
 	if writer then writer.close() end
 	self.writers[number], self.sizes[number] = nil, nil

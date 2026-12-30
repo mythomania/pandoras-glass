@@ -34,6 +34,7 @@ function call.RegisterStatusNotifierItem(object, service, options, done)
 	--: is(service, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "RegisterStatusNotifierItem", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -46,6 +47,7 @@ function call.RegisterStatusNotifierHost(object, service, options, done)
 	--: is(service, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "RegisterStatusNotifierHost", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -56,6 +58,7 @@ end
 function hear.StatusNotifierItemRegistered(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(StatusNotifierItemRegisteredSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "StatusNotifierItemRegistered", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { service = from:s() }
@@ -67,6 +70,7 @@ end
 function hear.StatusNotifierItemUnregistered(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(StatusNotifierItemUnregisteredSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "StatusNotifierItemUnregistered", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { service = from:s() }
@@ -78,12 +82,14 @@ end
 function hear.StatusNotifierHostRegistered(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "StatusNotifierHostRegistered", "", calls.nothing, heard)
 end
 
 function hear.StatusNotifierHostUnregistered(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "StatusNotifierHostUnregistered", "", calls.nothing, heard)
 end
 
@@ -91,6 +97,7 @@ function read.ProtocolVersion(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ProtocolVersion", "i", calls.reading.i, options, done)
 end
 
@@ -98,6 +105,7 @@ function read.RegisteredStatusNotifierItems(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RegisteredStatusNotifierItems", "as", reading.as, options, done)
 end
 
@@ -105,6 +113,7 @@ function read.IsStatusNotifierHostRegistered(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IsStatusNotifierHostRegistered", "b", calls.reading.b, options, done)
 end
 
@@ -151,6 +160,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

@@ -84,12 +84,14 @@ M.NO_NAMES = NO_NAMES
 local function bit(mask, i)
 	--: is(mask, Number)
 	--: is(i, Number)
+	--: returns(Boolean)
 	return floor(mask / 2 ^ (i - 1)) % 2 == 1
 end
 
 local function same_names(a, b)
 	--: is(a, List(String))
 	--: is(b, List(String))
+	--: returns(Boolean)
 	if #a ~= #b then return false end
 	for i, name in ipairs(a) do
 		if b[i] ~= name then return false end
@@ -108,6 +110,7 @@ end
 -- Whether it is drawn as one picture.
 local function is_whole(w)
 	--: is(w, looks.When)
+	--: returns(Boolean)
 	return (w.solid or w.turned or w.scaled or w.blend or w.cut or w.front) ~= nil
 end
 
@@ -115,6 +118,7 @@ end
 local function moves(w, rule)
 	--: is(w, looks.When)
 	--: is(rule, looks.Rule)
+	--: returns(Boolean)
 	return (w.lay or w.across or w.down or w.before or w.after or w.top or w.bottom or w.least_w or w.most_w or w.least_h or w.most_h or w.size
 		or w.weight or w.color or w.halo or w.align) ~= nil or is_whole(w)
 		-- A border takes up room, but another color of it doesn't.
@@ -123,11 +127,13 @@ end
 
 local function paints_on(w)
 	--: is(w, looks.When)
+	--: returns(Boolean)
 	return (w.fill or w.line or w.ring or w.behind or w.shadows) ~= nil
 end
 
 local function boxes(w)
 	--: is(w, looks.When)
+	--: returns(Boolean)
 	return paints_on(w) or is_whole(w) or (w.lay or w.across or w.down or w.before or w.after or w.top or w.bottom or w.least_w or w.most_w
 		or w.least_h or w.most_h) ~= nil
 end
@@ -203,6 +209,7 @@ local function put_drawings(children, w, h, o)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: is(o, Shape)
+	--: returns()
 	if o.plate then
 		local plate = children.at(1)
 		plate:measure(w, h)
@@ -326,6 +333,7 @@ local function around_view(rule, bar, o, d)
 			local limit, h = inner < huge and inner or nil, 0 --: is(limit, Optional(Number))
 			local function tries(with_bar)
 				--: is(with_bar, Boolean)
+				--: returns(Boolean)
 				local _, high_ = view:measure(with_bar and inside - BAR or inside, limit)
 				h = high_
 				return bar.to - bar.from < 1 and inside > BAR
@@ -531,11 +539,13 @@ end
 local function value_of(color, ink)
 	--: is(color, looks.Color)
 	--: is(ink, Number)
+	--: returns(Number)
 	return color == looks.INK and ink or color.value
 end
 
 local function is_solid(value)
 	--: is(value, Number)
+	--: returns(Boolean)
 	return value >= 0xff000000
 end
 
@@ -559,6 +569,7 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 	--: is(em, Number)
 	--: is(ink, Number)
 	--: is(pictures, Function({ String }, { Optional(paints.Image) }))
+	--: returns()
 	if layer.kind == "linear" then
 		local x0, y0, x1, y1 = display.line(0, 0, w, h, rad(layer.angle))
 		return list:shape(base, { kind = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, stops = stops_of(layer.stops, ink), repeats = layer.repeats })
@@ -612,6 +623,7 @@ local function draw_shadow(list, shadow, w, h, round, border, em, ink, under)
 	--: is(em, Number)
 	--: is(ink, Number)
 	--: is(under, Boolean)
+	--: returns()
 	local x, y, blur, spread, box = shadow.x * em, shadow.y * em, shadow.blur * em, (shadow.spread or 0) * em, { x = 0, y = 0, w = w, h = h, round = round }
 	--: is(box, shapes.Shape)
 	if shadow.inside then
@@ -637,6 +649,7 @@ local function draw_plate(list, r, w, h, em, ink, pictures, ring)
 	--: is(ink, Number)
 	--: is(pictures, Function({ String }, { Optional(paints.Image) }))
 	--: is(ring, Boolean)
+	--: returns()
 	local round, border = (r.round or 0) * em, r.line and 1 or 0
 	local fill, line, behind, shadows = r.fill and value_of(r.fill, ink), r.line and value_of(r.line, ink), r.behind or {}, r.shadows or {}
 	local under = fill ~= nil and is_solid(fill) and (not line or is_solid(line))
@@ -705,6 +718,7 @@ local SAME = {
 local function has(all, word)
 	--: is(all, Optional(List(String)))
 	--: is(word, String)
+	--: returns(Boolean)
 	for _, one in ipairs(all or NO_NAMES) do
 		if one == word then return true end
 	end
@@ -848,6 +862,7 @@ function M.new(o)
 		local function rule_at(args, status)
 			--: is(args, List(Number))
 			--: is(status, elements.Status)
+			--: returns(looks.Rule)
 			local mask, may = args[1] or 0, args[2] or 0
 			if may > 0 then
 				for i, c in ipairs(conditions) do
@@ -897,6 +912,7 @@ function M.new(o)
 		--: is(w, looks.When)
 		--: is(on, Near)
 		--: is(pointer, Boolean)
+		--: returns(Boolean)
 		if w.chosen and not on.chosen or w.open and not on.open or w.off and not on.off or w.state and not has(on.states, w.state) then return false end
 		if not pointer then return true end
 		if w.hovered and not state:hovered(on.path) or w.pressed and not state:pressed(on.path) then return false end
@@ -909,6 +925,7 @@ function M.new(o)
 		--: is(w, looks.When)
 		--: is(near, Near)
 		--: is(pointer, Boolean)
+		--: returns(Boolean)
 		if w.below and not state:below(w.below * em) or w.above and state:below(w.above * em) or w.dark and not person.dark
 			or w.still and not person.still or w.no_hover and not person.no_hover then return false end
 		if not w.within then return so_of(w, near, pointer) end
@@ -963,6 +980,7 @@ function M.new(o)
 		--: is(worn, Worn)
 		--: is(ring, Boolean)
 		--: is(full, Boolean)
+		--: returns(Number)
 		return (worn.front and 1 or 0) + ((ring or worn.rings and (full or worn.full)) and 1 or 0)
 	end
 	local function drawings(worn, mask, may, ink, ring, children, full)
@@ -973,6 +991,7 @@ function M.new(o)
 		--: is(ring, Boolean)
 		--: is(children, List(elements.Element))
 		--: is(full, Boolean)
+		--: returns()
 		local apart = ring or worn.rings and (full or worn.full)
 		if worn.plate then
 			table.insert(children, 1, { kind = "drawing", w = 0, h = 0, draw = worn.draw, args = { mask, may, ink.color.value, apart and 1 or 0 } })

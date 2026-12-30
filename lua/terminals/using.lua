@@ -88,6 +88,7 @@ local function followed(tools, own, most_ms, late, told, begin)
 	--: is(running, Optional(Running))
 	local function tell(result)
 		--: is(result, results.Result(Screen))
+		--: returns()
 		if is_over then return end
 		is_over = true
 		if running then running.stop() end

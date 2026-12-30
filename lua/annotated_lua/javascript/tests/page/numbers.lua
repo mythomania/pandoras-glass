@@ -14,10 +14,12 @@ function M.run(seed, count, line)
 	--: is(seed, Number)
 	--: is(count, Number)
 	--: is(line, Function({ String }, {}))
+	--: returns()
 	local state = seed
 	-- A whole number from 0 to below - 1.
 	local function random(below)
 		--: is(below, Number)
+		--: returns(Number)
 		state = (state * 48271) % 2147483647
 		return state % below
 	end
@@ -26,11 +28,13 @@ function M.run(seed, count, line)
 		--: is(n, Number)
 		--: is(by, Number)
 		--: is(times, Number)
+		--: returns(Number)
 		for _ = 1, times do n = n * by end
 		return n
 	end
 	local function show(n)
 		--: is(n, Number)
+		--: returns()
 		line(n .. " " .. tostring(-n) .. (" %s "):format(n) .. table.concat({ n, -n }, ","))
 	end
 	if seed == 1 then

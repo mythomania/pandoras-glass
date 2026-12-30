@@ -97,6 +97,7 @@ return function(tools, start)
 	end
 	local function text(got)
 		--: is(got, Got)
+		--: returns(String)
 		local first = got[1]
 		return type(first) == "string" and first or ""
 	end

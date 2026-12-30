@@ -10,6 +10,7 @@ local T = {}
 -- As math.random(most), always the same numbers for the same seed.
 local function random_from(seed)
 	--: is(seed, Number)
+	--: returns(Function({ Number }, { Number }))
 	return function(most)
 		--: is(most, Number)
 		seed = seed * 16807 % 2147483647
@@ -19,6 +20,7 @@ end
 
 local function holds(data, what)
 	--: is(data, String); is(what, String)
+	--: returns(Number)
 	local packed = deflate.gzip(data)
 	local back, why = inflate.decompress(packed)
 	if back ~= data then error(what .. ": " .. (why or "it's something else"), 0) end

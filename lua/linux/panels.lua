@@ -16,11 +16,13 @@ local M = {}
 
 local function last_of(path)
 	--: is(path, Optional(String))
+	--: returns(Optional(String))
 	return path and path:match("([^/]+)/*$")
 end
 -- "card1-DP-2": the graphics card's number and the plug.
 local function plug_of(name)
 	--: is(name, Optional(String))
+	--: returns(Optional(String))
 	return name and name:match("^card%d+%-(.+)$")
 end
 

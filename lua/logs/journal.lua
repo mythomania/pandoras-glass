@@ -184,6 +184,7 @@ function M.new(options)
 	local function find(conditions, told)
 		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(logs.Entry)))
+		--: returns(results.Running)
 		local wanted, of_program, least, has_text, from, before_seconds = { own_words.reverse(), own_words.lines(tostring(PAGE)) }, {}, nil, false, logs.span(conditions)
 		--: is(wanted, List(journalctl.OfJournalctl)); is(of_program, List(property.Condition)); is(least, Optional(Number))
 		for _, one in ipairs(conditions) do
@@ -254,6 +255,7 @@ function M.new(options)
 		local begin = function() end
 		local function fail(trouble)
 			--: is(trouble, Optional(results.Trouble))
+			--: returns()
 			if is_stopped then return end
 			steady.interrupted(trouble and results.why(trouble) or "journalctl ended")
 			tools.wake(begin, tools.now_ms() + AGAIN_MS)

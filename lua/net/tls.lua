@@ -39,6 +39,7 @@ end
 -- What the session wants to say goes on its way.
 local function pump(self)
 	--: is(self, Inside)
+	--: returns()
 	local link = self.link
 	while link and not self.is_closed do
 		local n = self.library.tls_leaves(self.session, self.room)
@@ -50,6 +51,7 @@ end
 -- Whoever listens hears of it later, and once however much happened.
 local function tell(self)
 	--: is(self, Inside)
+	--: returns()
 	if self.is_told then return end
 	self.is_told = true
 	self.tools.wake(function()

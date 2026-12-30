@@ -48,6 +48,7 @@ Drawn.__index = Drawn
 function M.new(style, colors)
 	--: is(style, Style)
 	--: is(colors, Colors)
+	--: returns(Drawn)
 	local plain = style(400)
 	local ascent, descent = layouts.metrics(plain.fonts, plain.size)
 	local laid = weak_map()
@@ -66,6 +67,7 @@ end
 
 local function solid(rgb)
 	--: is(rgb, Number)
+	--: returns(Number)
 	return 0xFF000000 + rgb
 end
 
@@ -124,6 +126,7 @@ end
 -- From left to right, by character unless all of them are as wide as a cell.
 local function add_all(self, pieces, all, text, place, cells)
 	--: is(self, Drawn); is(pieces, List(Piece)); is(all, List(Character)); is(text, String); is(place, Number); is(cells, Number)
+	--: returns()
 	local first = all[1]
 	if not first or not text:find("[^ ]") then return end
 	if add(self, pieces, text, place, cells, first.look, "ltr") or #all == 1 then return end
@@ -240,6 +243,7 @@ function Drawn:row(list, row, shown)
 	--: is(list, display.DisplayList)
 	--: is(row, Row)
 	--: is(shown, Shown)
+	--: returns()
 	local laid, wide, high, changed = lay(self, row), self.cell_width, self.cell_height, shown.changed
 	for _, one in ipairs(laid.stripes) do
 		local _, back = colors_of(self, changed, one.look)
@@ -248,6 +252,7 @@ function Drawn:row(list, row, shown)
 	local places = laid.places
 	local function mark(from, to, color)
 		--: is(from, Number); is(to, Number); is(color, Number)
+		--: returns()
 		for column = from, places and to or from do
 			local place = places and places[column] or column
 			if column <= to then list:fill((place - 1) * wide, 0, places and wide or (to - from + 1) * wide, high, solid(color)) end

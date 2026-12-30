@@ -142,6 +142,7 @@ function M.new(o)
 	-- Names that aren't known yet are columns behind the others.
 	local function note(inside)
 		--: is(inside, Inside)
+		--: returns()
 		for _, one in ipairs(language.entries(inside)) do
 			local name = one.name
 			if name and not column_of[name] then

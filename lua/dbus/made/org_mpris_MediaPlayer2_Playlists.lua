@@ -64,6 +64,7 @@ function call.ActivatePlaylist(object, PlaylistId, options, done)
 	--: is(PlaylistId, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ActivatePlaylist", signature = "o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -79,6 +80,7 @@ function call.GetPlaylists(object, Index, MaxCount, Order, ReverseOrder, options
 	--: is(ReverseOrder, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetPlaylistsAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetPlaylists", signature = "uusb", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -99,6 +101,7 @@ function call.GetPlaylistIconFd(object, PlaylistId, options, done)
 	--: is(PlaylistId, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetPlaylistIconFdAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetPlaylistIconFd", signature = "o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -114,6 +117,7 @@ end
 function hear.PlaylistChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(PlaylistChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "PlaylistChanged", "(oss)", function(from)
 		--: is(from, wire.Reader)
 		local all = { Playlist = reading.SossE(from) }
@@ -126,6 +130,7 @@ function read.PlaylistCount(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PlaylistCount", "u", calls.reading.u, options, done)
 end
 
@@ -133,6 +138,7 @@ function read.Orderings(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Orderings", "as", reading.as, options, done)
 end
 
@@ -140,6 +146,7 @@ function read.ActivePlaylist(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Struct_bSossE), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ActivePlaylist", "(b(oss))", reading.SbSossEE, options, done)
 end
 
@@ -186,6 +193,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

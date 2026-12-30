@@ -640,6 +640,9 @@ the cache is the same whoever wrote it. A wrong order, a process that dies or a 
 them. Locals and what is written already stay as they are. `inferred.lua` says how a type is found: from what the function does with a parameter, from what it is called with if it is a local
 that is only ever called, and from what it returns.
 
+With `--results` it only writes `returns`, and only for functions that state a parameter. Results of which more than one can be nil are left out, as `inferred.lua` doesn't tell which of them are there together:
+that takes several `returns`, written by hand.
+
 It only names types that the file or one that it requires declares, and never adds a `OneOf`. Where several fit or none does, it writes nothing and says why. A type that one declared type extends,
 or a few fixed texts, are left to a person too, as either could be meant. What it wrote is checked, and taken out again if that finds an error, and a file is only written if the checker then accepts all of it.
 

@@ -192,6 +192,7 @@ return function(o)
 
 	local function small(begins, _, _, told, of)
 		--: is(begins, String); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: returns()
 		local kind = kind_of(of.name, begins, o.coloring.language)
 		if not kind then return told(nil) end
 		local function at()
@@ -236,6 +237,7 @@ return function(o)
 
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		around.begins(function(begins)
 			local kind = begins.is == "done" and kind_of(around.thing.name, begins.value, o.coloring.language) or nil
 			if not kind then return told(nil) end

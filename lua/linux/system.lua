@@ -136,6 +136,7 @@ return function(opts)
 	-- getenv for the variables names (separated by spaces) alone.
 	local function variables(names)
 		--: is(names, String)
+		--: returns(Function({ String }, { Optional(String) }))
 		local allowed = {}
 		for name in names:gmatch("%S+") do allowed[name] = true end
 		return function(name)

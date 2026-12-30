@@ -305,6 +305,7 @@ function M.card(content)
 	entries.add(out, "Format", (string_of(all.spec) or "Version 1"):gsub("^chara_card_v(%d)$", "Version %1") .. "")
 	local function add(name, label)
 		--: is(name, String); is(label, String)
+		--: returns()
 		local value = data[name]
 		known[name] = true
 		if value == nil or value == "" then return end

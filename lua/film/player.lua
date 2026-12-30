@@ -92,6 +92,7 @@ end
 -- Makes the clock stand where it is.
 local function stand(self)
 	--: is(self, Player)
+	--: returns()
 	local at, stream = position(self), self.stream
 	self.at, self.stream, self.since = at, nil, nil
 	if stream then stream:stop() end
@@ -107,6 +108,7 @@ end
 local function run_in(self, ms)
 	--: is(self, Player)
 	--: is(ms, Number)
+	--: returns()
 	local time = self.opts.now_ms() + max(ms, 0)
 	local due = self.due_at
 	if due and due <= time then return end
@@ -158,6 +160,7 @@ end
 
 local function forget_sound(self)
 	--: is(self, Player)
+	--: returns()
 	local asking = self.asking_sound
 	if asking then asking:cancel() end
 	self.asking_sound, self.chunks, self.sound_failures, self.sound_good = nil, {}, 0, 0
@@ -181,6 +184,7 @@ function want_sound(self)
 	local count = floor(CHUNK * sound.rate) + 1
 	local function add(samples)
 		--: is(samples, Optional(memories.Floats))
+		--: returns()
 		local chunk = { from = from, count = count, samples = samples }
 		--: is(chunk, Chunk)
 		self.chunks[#self.chunks + 1] = chunk
@@ -208,6 +212,7 @@ end
 -- Has the sound begin where the clock stands.
 local function sound_from(self)
 	--: is(self, Player)
+	--: returns()
 	local sound = self.film.sounds[self.track or 0]
 	if not sound then return end
 	local from = floor(self.at * sound.rate + 0.5)
@@ -225,12 +230,14 @@ local want_pictures, go_steps
 local function advance(self, at)
 	--: is(self, Player)
 	--: is(at, Number)
+	--: returns()
 	local ahead = self.ahead
 	while ahead[1] and ahead[1].at <= at + SAME do self.shown = table.remove(ahead, 1) end
 end
 
 local function forget_pictures(self)
 	--: is(self, Player)
+	--: returns()
 	local asking = self.asking_picture
 	if asking then asking:cancel() end
 	self.asking_picture, self.ahead, self.last, self.no_more = nil, {}, nil, false
@@ -242,6 +249,7 @@ local function got(self, picture, why)
 	--: is(self, Player)
 	--: is(picture, Optional(films.Picture))
 	--: is(why, Optional(String))
+	--: returns()
 	self.asking_picture = nil
 	local now, last = self.opts.now_ms(), self.last
 	table.insert(self.took, 1, now - self.asked_at)
@@ -282,6 +290,7 @@ end
 
 function want_pictures(self)
 	--: is(self, Player)
+	--: returns()
 	local film, last, again_at = self.film, self.last, self.again_at
 	local pictures = film.pictures
 	if not pictures or self.asking_picture or self.no_more or self.is_closed or self.is_dragged or self.is_asleep or self.is_unseen or self.steps < 0 then return end
@@ -318,6 +327,7 @@ end
 -- The pictures that were asked for by step, as far as they're there.
 function go_steps(self)
 	--: is(self, Player)
+	--: returns()
 	if self.steps == 0 and not self.later[1] then return end
 	while self.steps ~= 0 or self.later[1] do
 		if self.steps == 0 then self.steps = table.remove(self.later, 1) or 0 end
@@ -365,6 +375,7 @@ end
 
 local function forget_lines(self)
 	--: is(self, Player)
+	--: returns()
 	local asking = self.asking_lines
 	if asking then asking:cancel() end
 	self.asking_lines, self.lines_again_at, self.line_failures = nil, nil, 0
@@ -374,12 +385,14 @@ end
 local function knows_lines(self, at)
 	--: is(self, Player)
 	--: is(at, Number)
+	--: returns(Boolean)
 	return at >= self.lines_from - SAME and at < self.lines_to
 end
 
 -- What was read before stays until there's something new.
 local function want_lines(self)
 	--: is(self, Player)
+	--: returns()
 	local n, again_at = self.text, self.lines_again_at
 	if not n or self.asking_lines or self.is_closed or self.is_asleep or self.is_dragged and self.rests_at or self.line_failures >= FAILURES then return end
 	local now = self.opts.now_ms()
@@ -408,6 +421,7 @@ end
 local function lines_change_at(self, at)
 	--: is(self, Player)
 	--: is(at, Number)
+	--: returns(Number)
 	local next_at = math.huge
 	if not self.text or not knows_lines(self, at) then return next_at end
 	for _, line in ipairs(self.known_lines) do
@@ -420,6 +434,7 @@ end
 -- While somebody drags: one picture after the other, always of where the hand is by then.
 local function drag(self)
 	--: is(self, Player)
+	--: returns()
 	if self.asking_picture or not self.film.pictures or self.dragged_to == self.at then return end
 	self.dragged_to = self.at
 	self.asking_picture = self.film:key_picture(self.at, function(picture)
@@ -433,6 +448,7 @@ end
 
 local function rested(self)
 	--: is(self, Player)
+	--: returns()
 	self.rests_at = nil
 	want_lines(self)
 	if not self.film.pictures then return end
@@ -453,6 +469,7 @@ end
 -- Has the clock run if it should and there's something to see and to hear.
 function start(self)
 	--: is(self, Player)
+	--: returns()
 	if not self.is_playing or runs(self) or self.is_dragged or self.steps ~= 0 or self.is_closed then return end
 	local film, opts = self.film, self.opts
 	if film.pictures and not self.is_unseen and not self.last and not self.no_more and self.picture_failures == 0 then return end
@@ -503,6 +520,7 @@ end
 -- Keeps nothing but what is seen.
 local function sleep(self)
 	--: is(self, Player)
+	--: returns()
 	local shown = self.shown
 	self.is_asleep = true
 	forget_pictures(self)
@@ -514,6 +532,7 @@ end
 -- Whatever is done with it calls this first. After that, it's awake for SLEEP longer.
 local function awake(self)
 	--: is(self, Player)
+	--: returns()
 	self.sleeps_at = self.opts.now_ms() + SLEEP
 	if self.is_asleep then
 		self.is_asleep = false
@@ -524,6 +543,7 @@ end
 
 local function turn(self)
 	--: is(self, Player)
+	--: returns()
 	self.due_at = nil
 	if self.is_closed then return end
 	local rests_at, now = self.rests_at, self.opts.now_ms()
@@ -641,6 +661,7 @@ end
 function Player:go(at, is_dragged)
 	--: is(at, Number)
 	--: is(is_dragged, Optional(Boolean))
+	--: returns()
 	if self.is_closed then error("the player is closed") end
 	if at ~= at then error("a film has no time that isn't a number") end
 	awake(self)
@@ -667,6 +688,7 @@ end
 
 function Player:step(n)
 	--: is(n, Number)
+	--: returns()
 	if not self.film.pictures then error("this film has no pictures") end
 	if n % 1 ~= 0 then error("there are no " .. n .. " pictures") end
 	awake(self)
@@ -697,6 +719,7 @@ end
 
 function Player:set_speed(speed)
 	--: is(speed, Number)
+	--: returns()
 	if not (speed >= 0.25 and speed <= 4) then error("a film can be from 0.25 to 4 times as fast, not " .. speed) end
 	awake(self)
 	stand(self)
@@ -707,6 +730,7 @@ end
 
 function Player:set_volume(volume)
 	--: is(volume, Number)
+	--: returns()
 	if not (volume >= 0 and volume <= 1) then error("a volume is from 0 to 1, not " .. volume) end
 	self.volume = volume
 	if self.stream then self.stream:set_volume(volume) end
@@ -737,6 +761,7 @@ end
 
 function Player:listen(n)
 	--: is(n, Optional(Number))
+	--: returns()
 	local sound = self.film.sounds[n or 0]
 	if n and not sound then error("this film has no sound " .. n) end
 	awake(self)
@@ -751,6 +776,7 @@ end
 function Player:read(n, from)
 	--: is(n, Optional(Number))
 	--: is(from, Optional(films.Film))
+	--: returns()
 	local film = from or self.film
 	local text = film.texts[n or 0]
 	if n and not text then error("this film has no subtitles " .. n) end
@@ -763,6 +789,7 @@ end
 
 function Player:resize(size)
 	--: is(size, Optional(films.Size))
+	--: returns()
 	self.size = size
 	awake(self)
 	if runs(self) or self.is_dragged or self.steps ~= 0 then return end
@@ -774,6 +801,7 @@ end
 
 function Player:see(is_seen)
 	--: is(is_seen, Boolean)
+	--: returns()
 	if self.is_unseen == not is_seen then return end
 	self.is_unseen = not is_seen
 	-- Those that were decoded for a time that has passed aren't seen any more.

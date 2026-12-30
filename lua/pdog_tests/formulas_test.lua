@@ -49,6 +49,7 @@ end
 -- A slanted letter is written as such: Chromium draws "f" as 𝑓, but takes the height and depth of the upright one for it.
 local function written(node)
 	--: is(node, trees.Node)
+	--: returns(String)
 	if node.is == "text" then
 		local parent, text = node.parent, node.text
 		local cps = utf8.decode(text)
@@ -74,6 +75,7 @@ end
 
 local function picture_of(laid, w, h, x, y)
 	--: is(laid, laid_out.Laid)
+	--: returns(raster.Surface, display.DisplayList)
 	local surface, list = raster.new(support.memory, w, h), display.new()
 	list:fill(0, 0, w, h, 0xFFFFFFFF)
 	laid.draw(list, x, y, 0xFF000000)
@@ -141,6 +143,7 @@ function M.a_font_without_a_table_for_formulas()
 	local low, high = laid("\\left(x\\right)"), laid("\\left(\\frac{\\frac{a}{b}}{\\frac{c}{d}}\\right)")
 	local function fence(one)
 		--: is(one, laid_out.Laid)
+		--: returns(Number)
 		for _, place in ipairs(one.places) do if place.element.name == "mo" then return place.ascent + place.descent end end
 		error("no fence", 0)
 	end

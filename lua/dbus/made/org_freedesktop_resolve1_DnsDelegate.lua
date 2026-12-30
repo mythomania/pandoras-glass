@@ -59,6 +59,7 @@ function read.DNS(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_iiayqs)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DNS", "a(iiayqs)", reading.aSiiayqsE, options, done)
 end
 
@@ -66,6 +67,7 @@ function read.CurrentDNSServer(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Struct_iiayqs), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CurrentDNSServer", "(iiayqs)", reading.SiiayqsE, options, done)
 end
 
@@ -73,6 +75,7 @@ function read.Domains(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_sb)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Domains", "a(sb)", reading.aSsbE, options, done)
 end
 
@@ -80,6 +83,7 @@ function read.DefaultRoute(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DefaultRoute", "b", calls.reading.b, options, done)
 end
 
@@ -132,6 +136,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

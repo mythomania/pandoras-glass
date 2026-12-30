@@ -40,6 +40,7 @@ return function(c, memory, socket, log)
 	local function message(what, reason)
 		--: is(what, String)
 		--: is(reason, Optional(Number))
+		--: returns(String)
 		return what .. ": " .. (reason and c.strerror(reason) or "unknown error")
 	end
 
@@ -77,6 +78,7 @@ return function(c, memory, socket, log)
 
 	local function port_of(fd)
 		--: is(fd, Descriptor)
+		--: returns(Optional(Number))
 		local room = memory.Bytes(28)
 		if not c.getsockname(fd, room) then return nil end
 		return room:get(2) * 256 + room:get(3)

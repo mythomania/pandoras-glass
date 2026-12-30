@@ -151,14 +151,17 @@ function M.compile(style, grammar)
 		-- What is put around something goes around what was put around a part of it.
 		local function before(i, text)
 			--: is(i, Number); is(text, String)
+			--: returns()
 			ahead[i], changed = text .. (ahead[i] or ""), true
 		end
 		local function after(i, text)
 			--: is(i, Number); is(text, String)
+			--: returns()
 			behind[i], changed = (behind[i] or "") .. text, true
 		end
 		local function instead(i, text)
 			--: is(i, Number); is(text, String)
+			--: returns()
 			said[i], changed = text, true
 		end
 		local function kind_at(i)
@@ -196,10 +199,12 @@ function M.compile(style, grammar)
 		-- Whether nothing but a semicolon is between the end of the body and the "end" at `to`. An arrow function has no place for one.
 		local function ends_at(body, to)
 			--: is(body, Number); is(to, Number)
+			--: returns(Boolean)
 			return last[body] == to - 1 or last[body] == to - 2 and kind_at(to - 1) == SEMICOLON
 		end
 		local function without_end(body, to)
 			--: is(body, Number); is(to, Number)
+			--: returns()
 			local final = last[body] or 0
 			if final == to - 2 then instead(to - 1, " ") end
 			-- The one that this round has put there.

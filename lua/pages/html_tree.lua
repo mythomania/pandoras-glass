@@ -126,6 +126,7 @@ Builder.__index = Builder
 
 local function builder(source)
 	--: is(source, String)
+	--: returns(Builder)
 	local self = setmetatable({ tokens = tokens.new(source), mode = "initial", after_text = "in body", stack = {}, open = {}, open_foreign = {}, is_open = {}, formats = {}, is_format = {}, modes = {}, contents = {},
 		parts = {}, head = nil, form = nil, context = nil, quirks = "quirks", is_frameset_ok = true, is_fostering = false, skips_newline = false, budget = 100000 + #source / 4 }, Builder)
 	--: is(self.mode, Mode)
@@ -164,6 +165,7 @@ end
 
 function Builder:count(element, change)
 	--: is(element, tree.Element); is(change, Number)
+	--: returns()
 	if element.kind == "html" then self.open[element.name] = (self.open[element.name] or 0) + change else
 		local name = element.name:lower()
 		self.open_foreign[name] = (self.open_foreign[name] or 0) + change
@@ -173,6 +175,7 @@ end
 
 function Builder:push(element)
 	--: is(element, tree.Element)
+	--: returns()
 	self.stack[#self.stack + 1] = element
 	self:count(element, 1)
 end
@@ -201,6 +204,7 @@ end
 
 function Builder:drop(element)
 	--: is(element, tree.Element)
+	--: returns()
 	local at = self:position(element)
 	if at > 0 then
 		table.remove(self.stack, at)
@@ -217,6 +221,7 @@ end
 -- Up to an element with this name, or one of the headings for "h".
 function Builder:pop_to(name)
 	--: is(name, String)
+	--: returns()
 	while #self.stack > 1 do
 		local current = self:current()
 		self:pop()
@@ -250,6 +255,7 @@ end
 
 function Builder:imply(all, but)
 	--: is(all, Set(String)); is(but, String)
+	--: returns()
 	while true do
 		local current = self:current()
 		if current.kind ~= "html" or not all[current.name] or current.name == but then return end
@@ -266,6 +272,7 @@ end
 
 function Builder:clear_to(names)
 	--: is(names, Set(String))
+	--: returns()
 	while true do
 		local current = self:current()
 		if current.kind == "html" and (names[current.name] or current.name == "template" or current.name == "html") then return end
@@ -296,6 +303,7 @@ end
 
 function Builder:write(text)
 	--: is(text, String)
+	--: returns()
 	if text == "" then return end
 	local parent, before = self:place(nil)
 	local last = parent.nodes[(before and before.index or #parent.nodes + 1) - 1]
@@ -339,6 +347,7 @@ end
 
 function Builder:insert_text_only(within)
 	--: is(within, tokens.Within)
+	--: returns()
 	self:insert_it()
 	self.tokens.within, self.tokens.until_name = within, self.tokens.name
 	self.after_text, self.mode = self.mode, "text"
@@ -352,6 +361,7 @@ end
 
 function Builder:forget(at)
 	--: is(at, Number)
+	--: returns()
 	local format = table.remove(self.formats, at)
 	if format and format.element then self.is_format[format.element] = nil end
 end
@@ -440,6 +450,7 @@ end
 
 function Builder:end_any(name)
 	--: is(name, String)
+	--: returns()
 	if not self:is_there(name) then return end
 	for i = #self.stack, 1, -1 do
 		local one = self.stack[i]
@@ -456,6 +467,7 @@ end
 -- The "adoption agency": the end of a formatting element, or a start that ends it.
 function Builder:end_format(name)
 	--: is(name, String)
+	--: returns()
 	local current = self:current()
 	if current.kind == "html" and current.name == name and not self.is_format[current] then return self:pop() end
 	for _ = 1, 8 do
@@ -597,6 +609,7 @@ end
 
 function Builder:close_item(name, other)
 	--: is(name, String); is(other, String)
+	--: returns()
 	self.is_frameset_ok = false
 	for i = #self.stack, 1, -1 do
 		local one = self.stack[i]
@@ -1145,6 +1158,7 @@ end
 
 function Builder:text_in_body(text)
 	--: is(text, String)
+	--: returns()
 	if text:find("%z") then text = text:gsub("%z", "") end
 	if text == "" then return end
 	self:reopen()
@@ -1154,6 +1168,7 @@ end
 
 function Builder:text_by_mode(text)
 	--: is(text, String)
+	--: returns()
 	while text ~= "" do
 		local mode = self.mode
 		if mode == "text" then return self:write(text)
@@ -1227,6 +1242,7 @@ end
 
 function Builder:insert_foreign(kind)
 	--: is(kind, Language)
+	--: returns()
 	local all = self.tokens
 	local name, known = all.name, MATH_ATTRIBUTES
 	if kind == "svg" then name, known = SVG_NAMES[name] or name, SVG_ATTRIBUTES end
@@ -1279,6 +1295,7 @@ end
 
 function Builder:text(text)
 	--: is(text, String)
+	--: returns()
 	if not self:is_foreign("text") then return self:text_by_mode(text) end
 	if text:find("[^%z\t\n\f\r ]") then self.is_frameset_ok = false end
 	self:write((text:gsub("%z", "\239\191\189")))
@@ -1308,6 +1325,7 @@ end
 -- Puts together the texts that were added to and those that came to be next to each other, and what is too deep beside, as elements that moved took theirs with them.
 function Builder:tidy(root)
 	--: is(root, tree.Element)
+	--: returns()
 	local todo, depths = { root }, { 1 }
 	--: is(todo, List(tree.Element)); is(depths, List(Number))
 	while #todo > 0 do

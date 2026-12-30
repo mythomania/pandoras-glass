@@ -84,6 +84,7 @@ return function(opts)
 		local function fetch(at, into)
 			--: is(at, Number)
 			--: is(into, memories.Bytes)
+			--: returns()
 			for done = 0, into:size() - 1, PIECE do
 				if not process:read(at + done, into:part(done, math.min(PIECE, into:size() - done))) then error("it's gone, or wrote less than it said", 0) end
 				rest()
@@ -149,6 +150,7 @@ return function(opts)
 		end
 		local function fail(why)
 			--: is(why, String)
+			--: returns()
 			if is_over then return end
 			leave()
 			file:close()
@@ -157,6 +159,7 @@ return function(opts)
 		-- why: what locked.process says, or what was wrong with the answer.
 		local function fail_process(why)
 			--: is(why, Optional(String))
+			--: returns()
 			local said = why or "the reader process failed"
 			if said == "it took too long" or said:find("not enough memory", 1, true) then return fail(TOO_LARGE) end
 			-- LuaJIT ends with 1 where it has no memory left even to say so. linux.programs and windows.locked have the words.
@@ -167,6 +170,7 @@ return function(opts)
 		end
 		local function later(f)
 			--: is(f, Function({}, {}))
+			--: returns()
 			step = f
 			wake(step, 0)
 		end
@@ -181,6 +185,7 @@ return function(opts)
 			--: is(it, processes.Process)
 			--: is(count, Number)
 			--: is(size, Number)
+			--: returns()
 			local late_at, scene = 0, nil
 			--: is(scene, Optional(scenes.Scene))
 			local go_on = in_pieces(function(pause)

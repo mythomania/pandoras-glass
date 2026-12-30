@@ -12,12 +12,14 @@ local M = {}
 
 function M.is_abs(p)
 	--: is(p, String)
+	--: returns(Boolean)
 	return p:sub(1, 1) == "/"
 end
 
 local function add(p, part)
 	--: is(p, String)
 	--: is(part, String)
+	--: returns(String)
 	if part == "" then return p end
 	if p == "" or M.is_abs(part) then return part end
 	return p .. (p:sub(-1) == "/" and "" or "/") .. part
@@ -27,6 +29,7 @@ end
 function M.join(a, b, c, d)
 	--: is(c, Optional(String))
 	--: is(d, Optional(String))
+	--: returns(String)
 	local out = add(a, b)
 	if c then out = add(out, c) end
 	if d then out = add(out, d) end

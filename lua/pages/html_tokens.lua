@@ -34,6 +34,7 @@ end
 
 local function number_of(digits, base)
 	--: is(digits, String)
+	--: returns(String)
 	-- More digits than any letter has.
 	digits = digits:gsub("^0+", "")
 	local code = #digits > 8 and 0x110000 or tonumber("0" .. digits, base) or 0
@@ -106,6 +107,7 @@ end
 
 function M.new(source)
 	--: is(source, String)
+	--: returns(Tokens)
 	local self = setmetatable({ source = source, at = 1, kind = "comment", name = "", text = "", attributes = no_attributes(), is_closed = false, from_byte = 0,
 		within = "data", until_name = "", has_cdata = false, public = "", system = "", has_public = false, has_system = false, is_broken = false,
 		has_returns = source:find("\r", 1, true) ~= nil }, Tokens)
@@ -176,6 +178,7 @@ end
 
 local function read_comment(self, at)
 	--: is(self, Tokens); is(at, Number)
+	--: returns()
 	local source = self.source
 	local short = source:match("^%-?>()", at)
 	if type(short) == "number" then self.at = short else
@@ -187,11 +190,13 @@ end
 -- Up to the next ">".
 local function skip(self, at)
 	--: is(self, Tokens); is(at, Number)
+	--: returns()
 	self.at = (self.source:find(">", at, true) or #self.source) + 1
 end
 
 local function read_doctype(self, at)
 	--: is(self, Tokens); is(at, Number)
+	--: returns()
 	local source = self.source
 	self.kind, self.name, self.public, self.system, self.has_public, self.has_system, self.is_broken = "doctype", "", "", "", false, false, true
 	at = source:find("[^\t\n\f\r ]", at) or #source + 1

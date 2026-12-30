@@ -27,6 +27,7 @@ function kinds.State(_)
 end
 function texts.State(value)
 	--: is(value, running_program.State)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -37,6 +38,7 @@ function kinds.Use(_)
 end
 function texts.Use(value)
 	--: is(value, running_program.Use)
+	--: returns(String)
 	return watching.fields("Use", watching.field("processor_seconds", watching.optional_text(watching.number_text)(value.processor_seconds)) .. watching.field("memory_bytes", watching.number_text(value.memory_bytes)) .. watching.field("read_bytes", watching.optional_text(watching.number_text)(value.read_bytes)) .. watching.field("written_bytes", watching.optional_text(watching.number_text)(value.written_bytes)))
 end
 
@@ -73,11 +75,13 @@ function kinds.Pausing(watcher)
 end
 function texts.Pausing(_)
 	--: is(_, running_program.Pausing)
+	--: returns(String)
 	return "Pausing"
 end
 function walks.Pausing(value, visitor)
 	--: is(value, running_program.Pausing)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Pausing
 	if take then take(value) end
 end
@@ -130,11 +134,13 @@ function kinds.RunningProgram(watcher)
 end
 function texts.RunningProgram(value)
 	--: is(value, running_program.RunningProgram)
+	--: returns(String)
 	return watching.fields("RunningProgram", watching.field("name", watching.quoted(value.name)) .. watching.field("command", watching.optional_text(watching.quoted)(value.command)) .. watching.field("started_at_unix_seconds", watching.optional_text(watching.number_text)(value.started_at_unix_seconds)) .. watching.field("pausing", watching.optional_text(texts.Pausing)(value.pausing)))
 end
 function walks.RunningProgram(value, visitor)
 	--: is(value, running_program.RunningProgram)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.RunningProgram
 	if take then take(value) end
 	watching.walk_optional(walks.Pausing)(value.pausing, visitor)
@@ -168,11 +174,13 @@ function kinds.RunningPrograms(watcher)
 end
 function texts.RunningPrograms(_)
 	--: is(_, running_program.RunningPrograms)
+	--: returns(String)
 	return "RunningPrograms"
 end
 function walks.RunningPrograms(value, visitor)
 	--: is(value, running_program.RunningPrograms)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.RunningPrograms
 	if take then take(value) end
 end
@@ -201,6 +209,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "running_program.Pausing.pause" then
 		walks.Pausing(call.on, visitor)
 	elseif call.does == "running_program.Pausing.go_on" then

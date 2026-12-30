@@ -87,6 +87,7 @@ end
 
 function Popped:event(e)
 	--: is(e, windows.Event)
+	--: returns(Boolean)
 	local popup, input = self.popup, self.input
 	if self.gone then return false end
 	if e.type == "popup_done" and e.popup == popup then

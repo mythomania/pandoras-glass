@@ -40,6 +40,7 @@ local PictureSource_originals = weak_map() --: is(PictureSource_originals, Map(p
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -51,6 +52,7 @@ local function values_watcher(watcher)
 end
 local function kind_values_Value(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(values.Value, values.Value))
 	return values_watched.kinds.Value(values_watcher(watcher))
 end
 
@@ -61,6 +63,7 @@ local function formulas_watcher(watcher)
 end
 local function kind_formulas_Formula(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(formulas.Formula, formulas.Formula))
 	return formulas_watched.kinds.Formula(formulas_watcher(watcher))
 end
 
@@ -71,10 +74,12 @@ local function images_watcher(watcher)
 end
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Image, images_watched.Image))
 	return images_watched.kinds.Image(images_watcher(watcher))
 end
 local function kind_images_Color(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Color, images.Color))
 	return images_watched.kinds.Color(images_watcher(watcher))
 end
 
@@ -85,6 +90,7 @@ function kinds.Mixing(_)
 end
 function texts.Mixing(value)
 	--: is(value, pictures.Mixing)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -95,6 +101,7 @@ function kinds.Kernel(_)
 end
 function texts.Kernel(value)
 	--: is(value, pictures.Kernel)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -105,6 +112,7 @@ function kinds.Blend(_)
 end
 function texts.Blend(value)
 	--: is(value, pictures.Blend)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -142,11 +150,13 @@ function kinds.PictureSource(watcher)
 end
 function texts.PictureSource(value)
 	--: is(value, pictures.PictureSource)
+	--: returns(String)
 	return watching.fields("PictureSource", watching.field("width_px", watching.number_text(value.width_px)) .. watching.field("height_px", watching.number_text(value.height_px)) .. watching.field("seconds", watching.optional_text(watching.number_text)(value.seconds)))
 end
 function walks.PictureSource(value, visitor)
 	--: is(value, pictures.PictureSource)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.PictureSource
 	if take then take(value) end
 end
@@ -164,6 +174,7 @@ function kinds.Font(watcher)
 end
 function texts.Font(value)
 	--: is(value, Font)
+	--: returns(String)
 	return watching.fields("Font", watching.field("content", watching.content_text(value.content)))
 end
 
@@ -174,6 +185,7 @@ function kinds.Stop(_)
 end
 function texts.Stop(value)
 	--: is(value, pictures.Stop)
+	--: returns(String)
 	return watching.fields("Stop", watching.field("at", watching.number_text(value.at)) .. watching.field("color", images_watched.texts.Color(value.color)))
 end
 
@@ -197,11 +209,13 @@ function kinds.Given(watcher)
 end
 function texts.Given(value)
 	--: is(value, pictures.Given)
+	--: returns(String)
 	return watching.fields("Given", watching.field("source", texts.PictureSource(value.source)))
 end
 function walks.Given(value, visitor)
 	--: is(value, pictures.Given)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.PictureSource(value.source, visitor)
 end
 
@@ -212,6 +226,7 @@ function kinds.Plain(_)
 end
 function texts.Plain(value)
 	--: is(value, pictures.Plain)
+	--: returns(String)
 	return watching.fields("Plain", watching.field("color", images_watched.texts.Color(value.color)))
 end
 
@@ -222,6 +237,7 @@ function kinds.Gradient(_)
 end
 function texts.Gradient(value)
 	--: is(value, pictures.Gradient)
+	--: returns(String)
 	return watching.fields("Gradient", watching.field("shape", watching.quoted(value.shape)) .. watching.field("from_x_px", values_watched.texts.Value(value.from_x_px)) .. watching.field("from_y_px", values_watched.texts.Value(value.from_y_px)) .. watching.field("to_x_px", values_watched.texts.Value(value.to_x_px)) .. watching.field("to_y_px", values_watched.texts.Value(value.to_y_px)) .. watching.field("stops", watching.list_text(texts.Stop)(value.stops)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
 end
 
@@ -232,6 +248,7 @@ function kinds.Noise(_)
 end
 function texts.Noise(value)
 	--: is(value, pictures.Noise)
+	--: returns(String)
 	return watching.fields("Noise", watching.field("seed", watching.number_text(value.seed)) .. watching.field("mean", watching.number_text(value.mean)) .. watching.field("standard_deviation", watching.number_text(value.standard_deviation)))
 end
 
@@ -248,6 +265,7 @@ function kinds.Text(watcher)
 end
 function texts.Text(value)
 	--: is(value, Text)
+	--: returns(String)
 	return watching.fields("Text", watching.field("text", watching.content_text(value.text)) .. watching.field("font", texts.Font(value.font)) .. watching.field("size_px", watching.number_text(value.size_px)) .. watching.field("color", images_watched.texts.Color(value.color)) .. watching.field("left_px", watching.number_text(value.left_px)) .. watching.field("baseline_px", watching.number_text(value.baseline_px)))
 end
 
@@ -264,6 +282,7 @@ function kinds.Svg(watcher)
 end
 function texts.Svg(value)
 	--: is(value, Svg)
+	--: returns(String)
 	return watching.fields("Svg", watching.field("content", watching.content_text(value.content)) .. watching.field("width_px", watching.number_text(value.width_px)) .. watching.field("height_px", watching.number_text(value.height_px)))
 end
 
@@ -297,11 +316,13 @@ function kinds.Framed(watcher)
 end
 function texts.Framed(value)
 	--: is(value, Framed)
+	--: returns(String)
 	return watching.fields("Framed", watching.field("picture", texts.Picture(value.picture)) .. watching.field("left_px", values_watched.texts.Value(value.left_px)) .. watching.field("top_px", values_watched.texts.Value(value.top_px)) .. watching.field("width_px", values_watched.texts.Value(value.width_px)) .. watching.field("height_px", values_watched.texts.Value(value.height_px)))
 end
 function walks.Framed(value, visitor)
 	--: is(value, Framed)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.picture, visitor)
 end
 
@@ -334,11 +355,13 @@ function kinds.Moved(watcher)
 end
 function texts.Moved(value)
 	--: is(value, Moved)
+	--: returns(String)
 	return watching.fields("Moved", watching.field("picture", texts.Picture(value.picture)) .. watching.field("right_px", values_watched.texts.Value(value.right_px)) .. watching.field("down_px", values_watched.texts.Value(value.down_px)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
 end
 function walks.Moved(value, visitor)
 	--: is(value, Moved)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.picture, visitor)
 end
 
@@ -369,11 +392,13 @@ function kinds.Flipped(watcher)
 end
 function texts.Flipped(value)
 	--: is(value, Flipped)
+	--: returns(String)
 	return watching.fields("Flipped", watching.field("picture", texts.Picture(value.picture)) .. watching.field("exchanged", watching.quoted(value.exchanged)))
 end
 function walks.Flipped(value, visitor)
 	--: is(value, Flipped)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.picture, visitor)
 end
 
@@ -405,11 +430,13 @@ function kinds.Turned(watcher)
 end
 function texts.Turned(value)
 	--: is(value, Turned)
+	--: returns(String)
 	return watching.fields("Turned", watching.field("picture", texts.Picture(value.picture)) .. watching.field("degrees_clockwise", values_watched.texts.Value(value.degrees_clockwise)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
 end
 function walks.Turned(value, visitor)
 	--: is(value, Turned)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.picture, visitor)
 end
 
@@ -443,11 +470,13 @@ function kinds.Resized(watcher)
 end
 function texts.Resized(value)
 	--: is(value, Resized)
+	--: returns(String)
 	return watching.fields("Resized", watching.field("picture", texts.Picture(value.picture)) .. watching.field("width_px", watching.number_text(value.width_px)) .. watching.field("height_px", watching.number_text(value.height_px)) .. watching.field("kernel", watching.optional_text(texts.Kernel)(value.kernel)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
 end
 function walks.Resized(value, visitor)
 	--: is(value, Resized)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.picture, visitor)
 end
 
@@ -480,11 +509,13 @@ function kinds.Blurred(watcher)
 end
 function texts.Blurred(value)
 	--: is(value, Blurred)
+	--: returns(String)
 	return watching.fields("Blurred", watching.field("picture", texts.Picture(value.picture)) .. watching.field("standard_deviation_px", values_watched.texts.Value(value.standard_deviation_px)) .. watching.field("edges", watching.optional_text(watching.quoted)(value.edges)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
 end
 function walks.Blurred(value, visitor)
 	--: is(value, Blurred)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.picture, visitor)
 end
 
@@ -517,11 +548,13 @@ function kinds.Sharpened(watcher)
 end
 function texts.Sharpened(value)
 	--: is(value, Sharpened)
+	--: returns(String)
 	return watching.fields("Sharpened", watching.field("picture", texts.Picture(value.picture)) .. watching.field("standard_deviation_px", values_watched.texts.Value(value.standard_deviation_px)) .. watching.field("amount", values_watched.texts.Value(value.amount)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
 end
 function walks.Sharpened(value, visitor)
 	--: is(value, Sharpened)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.picture, visitor)
 end
 
@@ -555,11 +588,13 @@ function kinds.Recolored(watcher)
 end
 function texts.Recolored(value)
 	--: is(value, Recolored)
+	--: returns(String)
 	return watching.fields("Recolored", watching.field("picture", texts.Picture(value.picture)) .. watching.field("brightness", values_watched.texts.Value(value.brightness)) .. watching.field("contrast", values_watched.texts.Value(value.contrast)) .. watching.field("saturation", values_watched.texts.Value(value.saturation)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
 end
 function walks.Recolored(value, visitor)
 	--: is(value, Recolored)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.picture, visitor)
 end
 
@@ -590,11 +625,13 @@ function kinds.Faded(watcher)
 end
 function texts.Faded(value)
 	--: is(value, Faded)
+	--: returns(String)
 	return watching.fields("Faded", watching.field("picture", texts.Picture(value.picture)) .. watching.field("opacity", values_watched.texts.Value(value.opacity)))
 end
 function walks.Faded(value, visitor)
 	--: is(value, Faded)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.picture, visitor)
 end
 
@@ -626,11 +663,13 @@ function kinds.InTime(watcher)
 end
 function texts.InTime(value)
 	--: is(value, InTime)
+	--: returns(String)
 	return watching.fields("InTime", watching.field("picture", texts.Picture(value.picture)) .. watching.field("from_seconds", watching.number_text(value.from_seconds)) .. watching.field("speed", watching.number_text(value.speed)))
 end
 function walks.InTime(value, visitor)
 	--: is(value, InTime)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.picture, visitor)
 end
 
@@ -663,11 +702,13 @@ function kinds.Laid(watcher)
 end
 function texts.Laid(value)
 	--: is(value, Laid)
+	--: returns(String)
 	return watching.fields("Laid", watching.field("below", texts.Picture(value.below)) .. watching.field("above", texts.Picture(value.above)) .. watching.field("blend", watching.optional_text(texts.Blend)(value.blend)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
 end
 function walks.Laid(value, visitor)
 	--: is(value, Laid)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.below, visitor)
 	walks.Picture(value.above, visitor)
 end
@@ -702,11 +743,13 @@ function kinds.Mixed(watcher)
 end
 function texts.Mixed(value)
 	--: is(value, Mixed)
+	--: returns(String)
 	return watching.fields("Mixed", watching.field("from", texts.Picture(value.from)) .. watching.field("to", texts.Picture(value.to)) .. watching.field("share", values_watched.texts.Value(value.share)) .. watching.field("mask", watching.optional_text(texts.Picture)(value.mask)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
 end
 function walks.Mixed(value, visitor)
 	--: is(value, Mixed)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.from, visitor)
 	walks.Picture(value.to, visitor)
 	watching.walk_optional(walks.Picture)(value.mask, visitor)
@@ -738,11 +781,13 @@ function kinds.Part(watcher)
 end
 function texts.Part(value)
 	--: is(value, Part)
+	--: returns(String)
 	return watching.fields("Part", watching.field("picture", texts.Picture(value.picture)) .. watching.field("seconds", watching.optional_text(watching.number_text)(value.seconds)))
 end
 function walks.Part(value, visitor)
 	--: is(value, Part)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Picture(value.picture, visitor)
 end
 
@@ -772,11 +817,13 @@ function kinds.Sequence(watcher)
 end
 function texts.Sequence(value)
 	--: is(value, Sequence)
+	--: returns(String)
 	return watching.fields("Sequence", watching.field("parts", watching.list_text(texts.Part)(value.parts)))
 end
 function walks.Sequence(value, visitor)
 	--: is(value, Sequence)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.Part)(value.parts, visitor)
 end
 
@@ -811,11 +858,13 @@ function kinds.Calculated(watcher)
 end
 function texts.Calculated(value)
 	--: is(value, Calculated)
+	--: returns(String)
 	return watching.fields("Calculated", watching.field("pictures", watching.list_text(texts.Picture)(value.pictures)) .. watching.field("red", formulas_watched.texts.Formula(value.red)) .. watching.field("green", formulas_watched.texts.Formula(value.green)) .. watching.field("blue", formulas_watched.texts.Formula(value.blue)) .. watching.field("opacity", watching.optional_text(formulas_watched.texts.Formula)(value.opacity)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
 end
 function walks.Calculated(value, visitor)
 	--: is(value, Calculated)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.Picture)(value.pictures, visitor)
 end
 
@@ -824,6 +873,7 @@ function kinds.Picture(watcher)
 	--: returns(watching.Kind(pictures.Picture, Picture))
 	local function note(value)
 		--: is(value, pictures.Picture)
+		--: returns(Picture)
 		if value.is == "given" then return kinds.Given(watcher).note(value)
 		elseif value.is == "color" then return kinds.Plain(watcher).note(value)
 		elseif value.is == "gradient" then return kinds.Gradient(watcher).note(value)
@@ -847,6 +897,7 @@ function kinds.Picture(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Picture)
+		--: returns(pictures.Picture)
 		if value.is == "given" then return kinds.Given(watcher).unwrap(value)
 		elseif value.is == "color" then return kinds.Plain(watcher).unwrap(value)
 		elseif value.is == "gradient" then return kinds.Gradient(watcher).unwrap(value)
@@ -870,6 +921,7 @@ function kinds.Picture(watcher)
 	end
 	local function wrap(value)
 		--: is(value, pictures.Picture)
+		--: returns(pictures.Picture)
 		if value.is == "given" then return kinds.Given(watcher).wrap(value)
 		elseif value.is == "color" then return kinds.Plain(watcher).wrap(value)
 		elseif value.is == "gradient" then return kinds.Gradient(watcher).wrap(value)
@@ -895,6 +947,7 @@ function kinds.Picture(watcher)
 end
 function texts.Picture(value)
 	--: is(value, Picture)
+	--: returns(String)
 		if value.is == "given" then return texts.Given(value)
 		elseif value.is == "color" then return texts.Plain(value)
 		elseif value.is == "gradient" then return texts.Gradient(value)
@@ -919,6 +972,7 @@ end
 function walks.Picture(value, visitor)
 	--: is(value, Picture)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "given" then walks.Given(value, visitor)
 		elseif value.is == "color" then return
 		elseif value.is == "gradient" then return
@@ -951,6 +1005,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.PictureSource(call.on, visitor)
 end
 

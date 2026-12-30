@@ -24,6 +24,7 @@ local PER_SECOND = 1e6
 
 local function seconds(whole)
 	--: is(whole, Optional(wire.Whole))
+	--: returns(Optional(Number))
 	local number = whole and tonumber(whole)
 	return number and number / PER_SECOND or nil
 end
@@ -35,6 +36,7 @@ local function playing_of(all)
 	--: is(artists, List(String))
 	local function text(key)
 		--: is(key, String)
+		--: returns(Optional(String))
 		local value = values.get(about, key)
 		local own = value and values.as_text(value)
 		return own ~= "" and own or nil

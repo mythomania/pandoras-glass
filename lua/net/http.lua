@@ -169,6 +169,7 @@ function M.ask(tools, reach, request, hearing)
 	local function finish(kind, why)
 		--: is(kind, OneOf("whole", "unreachable", "cut", "odd"))
 		--: is(why, String)
+		--: returns()
 		if is_over then return end
 		is_over = true
 		tools.wake(on_silence, nil)
@@ -190,6 +191,7 @@ function M.ask(tools, reach, request, hearing)
 
 	local function piece(data)
 		--: is(data, String)
+		--: returns()
 		if is_over or data == "" then return end
 		if not unpacked then return hearing.body(data) end
 		local ok, why = unpacked:push(data, function(part)
@@ -206,6 +208,7 @@ function M.ask(tools, reach, request, hearing)
 	end
 	local function take_body(data)
 		--: is(data, String)
+		--: returns()
 		if push then
 			if push(data) then whole() end
 		elseif left then

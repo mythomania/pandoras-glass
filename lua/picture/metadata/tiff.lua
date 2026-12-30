@@ -111,6 +111,7 @@ end
 
 local function float(value, exponent_bits, fraction_bits)
 	--: is(value, Number); is(exponent_bits, Number); is(fraction_bits, Number)
+	--: returns(Number)
 	local fraction = value % 2 ^ fraction_bits
 	local exponent = math.floor(value / 2 ^ fraction_bits) % 2 ^ exponent_bits
 	local sign, bias = value >= 2 ^ (exponent_bits + fraction_bits) and -1 or 1, 2 ^ (exponent_bits - 1) - 1
@@ -164,6 +165,7 @@ function M.without(tiff, drops)
 	local dropped = {} --: is(dropped, Set(Tag))
 	local function add(ranges, from, size)
 		--: is(ranges, List(Range)); is(from, Number); is(size, Number)
+		--: returns()
 		if size > 0 and from >= 1 and from + size - 1 <= #s then ranges[#ranges + 1] = { from = from, to = from + size - 1 } end
 	end
 	-- What follows each list in the main chain, once lists without any tag left are taken out of it.
@@ -210,6 +212,7 @@ function M.without(tiff, drops)
 	end
 	local function by_place(a, b)
 		--: is(a, Range); is(b, Range)
+		--: returns(Boolean)
 		return a.from < b.from
 	end
 	table.sort(gone, by_place)

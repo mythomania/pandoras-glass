@@ -41,6 +41,7 @@ return function(o, of)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local reach, types, at = around.reach, around.types, around.part.at
 		local keys, places, kept = {}, {}, {} --: is(keys, List(String)); is(places, Map(String, Number)); is(kept, Map(String, Kept))
 		local token, is_told, is_listed = 0, false, false --: is(token, Number)

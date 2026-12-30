@@ -85,6 +85,7 @@ function M.kept(read, w, h, way)
 	local is_turned = way ~= nil and way ~= 1
 	local function add(kind, name, new)
 		--: is(kind, String); is(name, String); is(new, String)
+		--: returns()
 		if way and #new > MOST_IN_SEGMENT then return leave("large metadata") end
 		if kind == "exif" then is_turned = false end
 		out[#out + 1] = { kind = kind, name = name, bytes = new }

@@ -216,6 +216,7 @@ return function(of)
 	-- The icon that the row names, for the list.
 	local function small(_, _, side, told, of_thing)
 		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of_thing, way.SmallOf)
+		--: returns()
 		local icon = nil --: is(icon, Optional(String))
 		local properties = of_thing.part.value.properties
 		for _, one in ipairs(properties ~= nil and values.is_list(properties) and values.items(properties) or {}) do

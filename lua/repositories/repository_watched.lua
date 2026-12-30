@@ -67,6 +67,7 @@ local NamedVersion_whole = weak_map() --: is(NamedVersion_whole, Map(NamedVersio
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -84,6 +85,7 @@ function kinds.Line(watcher)
 end
 function texts.Line(value)
 	--: is(value, Line)
+	--: returns(String)
 	return watching.fields("Line", watching.field("text", watching.content_text(value.text)) .. watching.field("author_name", watching.quoted(value.author_name)) .. watching.field("saved_at_unix_seconds", watching.number_text(value.saved_at_unix_seconds)) .. watching.field("description", watching.content_text(value.description)))
 end
 
@@ -121,11 +123,13 @@ function kinds.FileThen(watcher)
 end
 function texts.FileThen(value)
 	--: is(value, repository.FileThen)
+	--: returns(String)
 	return watching.fields("FileThen", watching.field("path", watching.quoted(value.path)))
 end
 function walks.FileThen(value, visitor)
 	--: is(value, repository.FileThen)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.FileThen
 	if take then take(value) end
 end
@@ -151,11 +155,13 @@ function kinds.Change(watcher)
 end
 function texts.Change(value)
 	--: is(value, repository.Change)
+	--: returns(String)
 	return watching.fields("Change", watching.field("path", watching.quoted(value.path)) .. watching.field("before", watching.optional_text(texts.FileThen)(value.before)) .. watching.field("after", watching.optional_text(texts.FileThen)(value.after)))
 end
 function walks.Change(value, visitor)
 	--: is(value, repository.Change)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_optional(walks.FileThen)(value.before, visitor)
 	watching.walk_optional(walks.FileThen)(value.after, visitor)
 end
@@ -223,11 +229,13 @@ function kinds.Version(watcher)
 end
 function texts.Version(value)
 	--: is(value, Version)
+	--: returns(String)
 	return watching.fields("Version", watching.field("key", watching.quoted(value.key)) .. watching.field("description", watching.content_text(value.description)) .. watching.field("author_name", watching.quoted(value.author_name)) .. watching.field("saved_at_unix_seconds", watching.number_text(value.saved_at_unix_seconds)))
 end
 function walks.Version(value, visitor)
 	--: is(value, Version)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Version
 	if take then take(value) end
 end
@@ -269,11 +277,13 @@ function kinds.NamedVersion(watcher)
 end
 function texts.NamedVersion(value)
 	--: is(value, NamedVersion)
+	--: returns(String)
 	return watching.fields("NamedVersion", watching.field("name", watching.quoted(value.name)) .. watching.field("version", texts.Version(value.version)))
 end
 function walks.NamedVersion(value, visitor)
 	--: is(value, NamedVersion)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.NamedVersion
 	if take then take(value) end
 	walks.Version(value.version, visitor)
@@ -305,11 +315,13 @@ function kinds.SomeToSave(watcher)
 end
 function texts.SomeToSave(value)
 	--: is(value, SomeToSave)
+	--: returns(String)
 	return watching.fields("SomeToSave", watching.field("description", watching.content_text(value.description)) .. watching.field("changes", watching.list_text(texts.Change)(value.changes)))
 end
 function walks.SomeToSave(value, visitor)
 	--: is(value, SomeToSave)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.Change)(value.changes, visitor)
 end
 
@@ -339,11 +351,13 @@ function kinds.PartToSave(watcher)
 end
 function texts.PartToSave(value)
 	--: is(value, PartToSave)
+	--: returns(String)
 	return watching.fields("PartToSave", watching.field("change", texts.Change(value.change)) .. watching.field("content", watching.optional_text(watching.content_text)(value.content)))
 end
 function walks.PartToSave(value, visitor)
 	--: is(value, PartToSave)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Change(value.change, visitor)
 end
 
@@ -373,11 +387,13 @@ function kinds.PartsToSave(watcher)
 end
 function texts.PartsToSave(value)
 	--: is(value, PartsToSave)
+	--: returns(String)
 	return watching.fields("PartsToSave", watching.field("description", watching.content_text(value.description)) .. watching.field("parts", watching.list_text(texts.PartToSave)(value.parts)))
 end
 function walks.PartsToSave(value, visitor)
 	--: is(value, PartsToSave)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.PartToSave)(value.parts, visitor)
 end
 
@@ -421,11 +437,13 @@ function kinds.Conflict(watcher)
 end
 function texts.Conflict(value)
 	--: is(value, repository.Conflict)
+	--: returns(String)
 	return watching.fields("Conflict", watching.field("path", watching.quoted(value.path)) .. watching.field("before", watching.optional_text(texts.FileThen)(value.before)) .. watching.field("ours", watching.optional_text(texts.FileThen)(value.ours)) .. watching.field("theirs", watching.optional_text(texts.FileThen)(value.theirs)))
 end
 function walks.Conflict(value, visitor)
 	--: is(value, repository.Conflict)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Conflict
 	if take then take(value) end
 	watching.walk_optional(walks.FileThen)(value.before, visitor)
@@ -471,11 +489,13 @@ function kinds.Conflicted(watcher)
 end
 function texts.Conflicted(value)
 	--: is(value, repository.Conflicted)
+	--: returns(String)
 	return watching.fields("Conflicted", watching.field("conflicts", watching.list_text(texts.Conflict)(value.conflicts)))
 end
 function walks.Conflicted(value, visitor)
 	--: is(value, repository.Conflicted)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Conflicted
 	if take then take(value) end
 	watching.walk_list(walks.Conflict)(value.conflicts, visitor)
@@ -507,11 +527,13 @@ function kinds.MergedVersion(watcher)
 end
 function texts.MergedVersion(value)
 	--: is(value, MergedVersion)
+	--: returns(String)
 	return watching.fields("MergedVersion", watching.field("version", texts.Version(value.version)))
 end
 function walks.MergedVersion(value, visitor)
 	--: is(value, MergedVersion)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Version(value.version, visitor)
 end
 
@@ -522,6 +544,7 @@ function kinds.NothingNew(_)
 end
 function texts.NothingNew(_)
 	--: is(_, repository.NothingNew)
+	--: returns(String)
 	return "NothingNew"
 end
 
@@ -530,18 +553,21 @@ function kinds.Merged(watcher)
 	--: returns(watching.Kind(repository.Merged, Merged))
 	local function note(value)
 		--: is(value, repository.Merged)
+		--: returns(Merged)
 		if value.is == "merged" then return kinds.MergedVersion(watcher).note(value)
 		elseif value.is == "nothing new" then return kinds.NothingNew(watcher).note(value)
 		else return kinds.Conflicted(watcher).note(value) end
 	end
 	local function unwrap(value)
 		--: is(value, repository.Merged)
+		--: returns(repository.Merged)
 		if value.is == "merged" then return kinds.MergedVersion(watcher).unwrap(value)
 		elseif value.is == "nothing new" then return kinds.NothingNew(watcher).unwrap(value)
 		else return kinds.Conflicted(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, repository.Merged)
+		--: returns(repository.Merged)
 		if value.is == "merged" then return kinds.MergedVersion(watcher).wrap(value)
 		elseif value.is == "nothing new" then return kinds.NothingNew(watcher).wrap(value)
 		else return kinds.Conflicted(watcher).wrap(value) end
@@ -550,6 +576,7 @@ function kinds.Merged(watcher)
 end
 function texts.Merged(value)
 	--: is(value, Merged)
+	--: returns(String)
 		if value.is == "merged" then return texts.MergedVersion(value)
 		elseif value.is == "nothing new" then return texts.NothingNew(value)
 		else return texts.Conflicted(value) end
@@ -557,6 +584,7 @@ end
 function walks.Merged(value, visitor)
 	--: is(value, Merged)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "merged" then walks.MergedVersion(value, visitor)
 		elseif value.is == "nothing new" then return
 		else walks.Conflicted(value, visitor) end
@@ -610,11 +638,13 @@ function kinds.Branch(watcher)
 end
 function texts.Branch(value)
 	--: is(value, repository.Branch)
+	--: returns(String)
 	return watching.fields("Branch", watching.field("name", watching.quoted(value.name)) .. watching.field("is_current", watching.boolean_text(value.is_current)))
 end
 function walks.Branch(value, visitor)
 	--: is(value, repository.Branch)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Branch
 	if take then take(value) end
 end
@@ -655,11 +685,13 @@ function kinds.Branches(watcher)
 end
 function texts.Branches(_)
 	--: is(_, repository.Branches)
+	--: returns(String)
 	return "Branches"
 end
 function walks.Branches(value, visitor)
 	--: is(value, repository.Branches)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Branches
 	if take then take(value) end
 end
@@ -671,6 +703,7 @@ function kinds.GotAll(_)
 end
 function texts.GotAll(_)
 	--: is(_, repository.GotAll)
+	--: returns(String)
 	return "GotAll"
 end
 
@@ -707,11 +740,13 @@ function kinds.NeedsLogin(watcher)
 end
 function texts.NeedsLogin(value)
 	--: is(value, repository.NeedsLogin)
+	--: returns(String)
 	return watching.fields("NeedsLogin", watching.field("for_what", watching.quoted(value.for_what)))
 end
 function walks.NeedsLogin(value, visitor)
 	--: is(value, repository.NeedsLogin)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.NeedsLogin
 	if take then take(value) end
 end
@@ -721,11 +756,13 @@ function kinds.Got(watcher)
 	--: returns(watching.Kind(repository.Got, repository.Got))
 	local function unwrap(value)
 		--: is(value, repository.Got)
+		--: returns(repository.Got)
 		if value.is == "done" then return kinds.GotAll(watcher).unwrap(value)
 		else return kinds.NeedsLogin(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, repository.Got)
+		--: returns(repository.Got)
 		if value.is == "done" then return kinds.GotAll(watcher).wrap(value)
 		else return kinds.NeedsLogin(watcher).wrap(value) end
 	end
@@ -733,12 +770,14 @@ function kinds.Got(watcher)
 end
 function texts.Got(value)
 	--: is(value, repository.Got)
+	--: returns(String)
 		if value.is == "done" then return texts.GotAll(value)
 		else return texts.NeedsLogin(value) end
 end
 function walks.Got(value, visitor)
 	--: is(value, repository.Got)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "done" then return
 		else walks.NeedsLogin(value, visitor) end
 end
@@ -783,11 +822,13 @@ function kinds.Source(watcher)
 end
 function texts.Source(value)
 	--: is(value, repository.Source)
+	--: returns(String)
 	return watching.fields("Source", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)))
 end
 function walks.Source(value, visitor)
 	--: is(value, repository.Source)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Source
 	if take then take(value) end
 end
@@ -799,6 +840,7 @@ function kinds.NewSource(_)
 end
 function texts.NewSource(value)
 	--: is(value, repository.NewSource)
+	--: returns(String)
 	return watching.fields("NewSource", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)))
 end
 
@@ -838,11 +880,13 @@ function kinds.Sources(watcher)
 end
 function texts.Sources(_)
 	--: is(_, repository.Sources)
+	--: returns(String)
 	return "Sources"
 end
 function walks.Sources(value, visitor)
 	--: is(value, repository.Sources)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Sources
 	if take then take(value) end
 end
@@ -927,11 +971,13 @@ function kinds.Repository(watcher)
 end
 function texts.Repository(value)
 	--: is(value, repository.Repository)
+	--: returns(String)
 	return watching.fields("Repository", watching.field("is_seen_by_others", watching.boolean_text(value.is_seen_by_others)) .. watching.field("branches", watching.optional_text(texts.Branches)(value.branches)) .. watching.field("sources", watching.optional_text(texts.Sources)(value.sources)))
 end
 function walks.Repository(value, visitor)
 	--: is(value, repository.Repository)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Repository
 	if take then take(value) end
 	watching.walk_optional(walks.Branches)(value.branches, visitor)
@@ -1030,6 +1076,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "repository.FileThen.read" then
 		walks.FileThen(call.on, visitor)
 	elseif call.does == "repository.FileThen.list_lines" then

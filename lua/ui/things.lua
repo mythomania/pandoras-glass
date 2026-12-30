@@ -92,6 +92,7 @@ end
 -- Whether a link may have this address. Others, such as javascript:, could run code in the page.
 function M.is_address(to)
 	--: is(to, String)
+	--: returns(Boolean)
 	return to:find("^[Hh][Tt][Tt][Pp][Ss]?://") ~= nil or to:find("^[Mm][Aa][Ii][Ll][Tt][Oo]:") ~= nil or to:find("^[/?#]") ~= nil
 end
 
@@ -99,6 +100,7 @@ end
 function M.is_spread(el, sheet)
 	--: is(el, Choose)
 	--: is(sheet, looks.Sheet)
+	--: returns(Boolean)
 	local own, all = el.look, sheet.one_of
 	return own ~= nil and own.spread == true or all ~= nil and all.spread == true
 end

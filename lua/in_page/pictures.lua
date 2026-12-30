@@ -52,6 +52,7 @@ local Given = {}
 Given.__index = Given
 function Given:draw(list, w, h, seen, scale)
 	--: is(list, display.DisplayList); is(w, Number); is(h, Number); is(seen, controls.Box); is(scale, Number)
+	--: returns()
 	error("the browser draws it", 0)
 end
 --: extends(Given, shown.Large)
@@ -209,6 +210,7 @@ function M.new(o)
 			local left, at = #wanted, 0
 			local function failed(trouble)
 				--: is(trouble, Optional(String))
+				--: returns()
 				if is_over then return end
 				is_over = true
 				told(nil, trouble)

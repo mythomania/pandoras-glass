@@ -48,6 +48,7 @@ Pictures.__index = Pictures
 local function forget(self, count)
 	--: is(self, Pictures)
 	--: is(count, Number)
+	--: returns()
 	for _ = 1, count do
 		local one = table.remove(self.kept, 1)
 		if one then self.f.av_frame_free(one.frame) end
@@ -59,6 +60,7 @@ end
 local function enter(self, goal)
 	--: is(self, Pictures)
 	--: is(goal, Goal)
+	--: returns()
 	forget(self, #self.kept)
 	local track, second = self.track, self.track.den / self.track.num
 	local tick = goal.tick - (goal.tries > 0 and math.ceil(2 ^ (goal.tries - 1) * second) or 0)
@@ -98,6 +100,7 @@ end
 local function answer_in(kept, goal)
 	--: is(kept, List(Kept))
 	--: is(goal, Goal)
+	--: returns(Number)
 	local found = 0
 	for i, one in ipairs(kept) do
 		if one.at <= goal.tick then found = i end
@@ -108,6 +111,7 @@ end
 local function is_interlaced(f, frame)
 	--: is(f, ffmpeg.Library)
 	--: is(frame, ffmpeg.AVFrame)
+	--: returns(Boolean)
 	return f.AVFrame_flags(frame) % (2 * f.AV_FRAME_FLAG_INTERLACED) >= f.AV_FRAME_FLAG_INTERLACED
 end
 
@@ -115,6 +119,7 @@ end
 local function step(self, goal)
 	--: is(self, Pictures)
 	--: is(goal, Goal)
+	--: returns(Boolean)
 	local kept, track = self.kept, self.track
 	local first, last = kept[1], kept[#kept]
 	-- The one after the answer too, as it says how long the answer is seen.
@@ -152,6 +157,7 @@ end
 local function taken(self, at)
 	--: is(self, Pictures)
 	--: is(at, Number)
+	--: returns(ffmpeg.AVFrame)
 	local f, kept = self.f, self.kept
 	local before, one, after = kept[at - 1], kept[at], kept[at + 1]
 	if not one then error("there is no such picture", 0) end
@@ -271,6 +277,7 @@ end
 
 function Pictures:want(mode, tick, width, height, takes_planes)
 	--: is(takes_planes, Boolean)
+	--: returns()
 	self.goal = { mode = mode, tick = tick, width = width, height = height, takes_planes = takes_planes, tries = 0 }
 end
 
@@ -297,6 +304,7 @@ local function pictures(sys, track, write, words)
 	--: is(track, tracks.Track)
 	--: is(write, Function({ memories.Bytes }, {}))
 	--: is(words, Function({ String, Optional(Number) }, { String }))
+	--: returns(Pictures)
 	local f = sys.libraries.ffmpeg
 	local target, scaler = f.av_frame_alloc(), f.sws_alloc_context()
 	if not target or not scaler then error("there isn't enough memory", 0) end

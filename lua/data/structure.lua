@@ -66,6 +66,7 @@ local UNSET = "unset:"
 
 local function is_real(line)
 	--: is(line, Line)
+	--: returns(Boolean)
 	return line.entry.key ~= NEW and line.unset == nil
 end
 
@@ -151,6 +152,7 @@ function M.new(o)
 			local out, seen = {}, {} --: is(out, List(Number)); is(seen, Set(Number))
 			local function put(i)
 				--: is(i, Number)
+				--: returns()
 				if not seen[i] then seen[i], out[#out + 1] = true, i end
 			end
 			if everything or is_all_open then
@@ -185,6 +187,7 @@ function M.new(o)
 		end
 		local function put(index, line)
 			--: is(index, Number); is(line, Line)
+			--: returns()
 			made[index], by_key[line.entry.key] = line, index
 		end
 		local function block_of(inside, level, given_type, path, start)
@@ -194,6 +197,7 @@ function M.new(o)
 			local is_here = draft ~= nil and draft.in_at == inside.at
 			local function put_new(index)
 				--: is(index, Number)
+				--: returns()
 				put(index, { entry = blank(NEW, draft and draft.name), level = level, count = inside.count + 1, over = start, is_open = nil, in_at = inside.at, in_key = inside.key })
 			end
 			local before = is_here and draft and draft.after == 0 and 1 or 0
@@ -457,6 +461,7 @@ function M.new(o)
 	end
 	local function choose(key)
 		--: is(key, Optional(String))
+		--: returns()
 		if not key or not line_of(key) then return end
 		choice:only({ key })
 	end
@@ -532,6 +537,7 @@ function M.new(o)
 	end
 	local function toggle(line, is_open)
 		--: is(line, Line); is(is_open, Boolean)
+		--: returns()
 		if line.unset then unset_open[line.entry.key] = is_open or nil else opened[line.entry.value_from] = is_open or nil end
 		again()
 	end
@@ -717,6 +723,7 @@ function M.new(o)
 	end
 	local function paste(text)
 		--: is(text, String)
+		--: returns()
 		if not may() then return end
 		local inside, after = place()
 		local new, why = o.language.pieces(text, inside.kind == "record")

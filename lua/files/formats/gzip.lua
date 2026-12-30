@@ -55,6 +55,7 @@ return function(tools)
 		--: is(file, files.File)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ one_content.Seen }, {}))
+		--: returns()
 		steps.now(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
 			if got.is ~= "done" then return fail(got) end
 			local head = read_head(got.value)

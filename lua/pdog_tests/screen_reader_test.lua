@@ -32,6 +32,7 @@ local ROW, COLUMN = arrange.row(0), arrange.column(0, { [4] = 1 })
 
 local function eq(got, want, what)
 	--: is(what, Optional(String))
+	--: returns()
 	if got ~= want then error((what or "") .. ": expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
 end
 
@@ -453,6 +454,7 @@ function T.cells_that_are_only_drawn()
 	end
 	local count_rows = function(_, told)
 		--: is(told, results.Told(Number))
+		--: returns(results.Running)
 		told(results.done(300))
 		return results.steps().running
 	end

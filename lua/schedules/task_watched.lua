@@ -36,10 +36,12 @@ end
 local function walk_plan_Plan(value, visitor)
 	--: is(value, plan.Plan)
 	--: is(visitor, Visitor)
+	--: returns()
 	plan_watched.walks.Plan(value, plan_visitor(visitor))
 end
 local function kind_plan_Plan(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(plan.Plan, plan.Plan))
 	return plan_watched.kinds.Plan(plan_watcher(watcher))
 end
 
@@ -50,6 +52,7 @@ function kinds.Outcome(_)
 end
 function texts.Outcome(value)
 	--: is(value, task.Outcome)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -60,6 +63,7 @@ function kinds.Run(_)
 end
 function texts.Run(value)
 	--: is(value, task.Run)
+	--: returns(String)
 	return watching.fields("Run", watching.field("began_at_unix_seconds", watching.number_text(value.began_at_unix_seconds)) .. watching.field("ended_at_unix_seconds", watching.optional_text(watching.number_text)(value.ended_at_unix_seconds)) .. watching.field("became", texts.Outcome(value.became)) .. watching.field("why", watching.optional_text(watching.quoted)(value.why)))
 end
 
@@ -70,6 +74,7 @@ function kinds.History(_)
 end
 function texts.History(value)
 	--: is(value, task.History)
+	--: returns(String)
 	return watching.fields("History", watching.field("runs", watching.list_text(texts.Run)(value.runs)) .. watching.field("known_since_unix_seconds", watching.optional_text(watching.number_text)(value.known_since_unix_seconds)))
 end
 
@@ -80,6 +85,7 @@ function kinds.Span(_)
 end
 function texts.Span(value)
 	--: is(value, task.Span)
+	--: returns(String)
 	return watching.fields("Span", watching.field("from_unix_seconds", watching.number_text(value.from_unix_seconds)) .. watching.field("to_unix_seconds", watching.number_text(value.to_unix_seconds)))
 end
 
@@ -117,11 +123,13 @@ function kinds.Holding(watcher)
 end
 function texts.Holding(value)
 	--: is(value, task.Holding)
+	--: returns(String)
 	return watching.fields("Holding", watching.field("is_held", watching.boolean_text(value.is_held)))
 end
 function walks.Holding(value, visitor)
 	--: is(value, task.Holding)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Holding
 	if take then take(value) end
 end
@@ -158,11 +166,13 @@ function kinds.NotingEnds(watcher)
 end
 function texts.NotingEnds(value)
 	--: is(value, task.NotingEnds)
+	--: returns(String)
 	return watching.fields("NotingEnds", watching.field("is_noted", watching.boolean_text(value.is_noted)))
 end
 function walks.NotingEnds(value, visitor)
 	--: is(value, task.NotingEnds)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.NotingEnds
 	if take then take(value) end
 end
@@ -214,11 +224,13 @@ function kinds.Task(watcher)
 end
 function texts.Task(value)
 	--: is(value, task.Task)
+	--: returns(String)
 	return watching.fields("Task", watching.field("name", watching.quoted(value.name)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("times", watching.quoted(value.times)) .. watching.field("makes_up_for_missed", watching.boolean_text(value.makes_up_for_missed)) .. watching.field("holding", watching.optional_text(texts.Holding)(value.holding)) .. watching.field("noting_ends", watching.optional_text(texts.NotingEnds)(value.noting_ends)))
 end
 function walks.Task(value, visitor)
 	--: is(value, task.Task)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Task
 	if take then take(value) end
 	watching.walk_optional(walks.Holding)(value.holding, visitor)
@@ -253,11 +265,13 @@ function kinds.Tasks(watcher)
 end
 function texts.Tasks(_)
 	--: is(_, task.Tasks)
+	--: returns(String)
 	return "Tasks"
 end
 function walks.Tasks(value, visitor)
 	--: is(value, task.Tasks)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Tasks
 	if take then take(value) end
 end
@@ -269,6 +283,7 @@ function kinds.WentWell(_)
 end
 function texts.WentWell(value)
 	--: is(value, task.WentWell)
+	--: returns(String)
 	return watching.fields("WentWell", watching.field("last", texts.Run(value.last)))
 end
 
@@ -279,6 +294,7 @@ function kinds.Failed(_)
 end
 function texts.Failed(value)
 	--: is(value, task.Failed)
+	--: returns(String)
 	return watching.fields("Failed", watching.field("failures", watching.list_text(texts.Run)(value.failures)) .. watching.field("unknown", watching.list_text(texts.Run)(value.unknown)))
 end
 
@@ -289,6 +305,7 @@ function kinds.Unknown(_)
 end
 function texts.Unknown(value)
 	--: is(value, task.Unknown)
+	--: returns(String)
 	return watching.fields("Unknown", watching.field("runs", watching.list_text(texts.Run)(value.runs)))
 end
 
@@ -299,6 +316,7 @@ function kinds.Verdict(_)
 end
 function texts.Verdict(value)
 	--: is(value, task.Verdict)
+	--: returns(String)
 		if value.is == "went well" then return texts.WentWell(value)
 		elseif value.is == "failed" then return texts.Failed(value)
 		else return texts.Unknown(value) end
@@ -311,6 +329,7 @@ function kinds.NoneMissed(_)
 end
 function texts.NoneMissed(value)
 	--: is(value, task.NoneMissed)
+	--: returns(String)
 	return watching.fields("NoneMissed", watching.field("count_due", watching.number_text(value.count_due)))
 end
 
@@ -321,6 +340,7 @@ function kinds.SomeMissed(_)
 end
 function texts.SomeMissed(value)
 	--: is(value, task.SomeMissed)
+	--: returns(String)
 	return watching.fields("SomeMissed", watching.field("due", watching.list_text(watching.number_text)(value.due)) .. watching.field("unknown", watching.list_text(watching.number_text)(value.unknown)))
 end
 
@@ -331,6 +351,7 @@ function kinds.MissedUnknown(_)
 end
 function texts.MissedUnknown(value)
 	--: is(value, task.MissedUnknown)
+	--: returns(String)
 	return watching.fields("MissedUnknown", watching.field("due", watching.list_text(watching.number_text)(value.due)))
 end
 
@@ -341,6 +362,7 @@ function kinds.Missed(_)
 end
 function texts.Missed(value)
 	--: is(value, task.Missed)
+	--: returns(String)
 		if value.is == "none missed" then return texts.NoneMissed(value)
 		elseif value.is == "missed" then return texts.SomeMissed(value)
 		else return texts.MissedUnknown(value) end
@@ -377,6 +399,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "plan.Plan.carry_out" then
 		plan_watched.visit(call, plan_visitor(visitor))
 	elseif call.does == "plan.Plan.give_up" then

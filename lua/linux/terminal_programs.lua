@@ -58,6 +58,7 @@ return function(options)
 	local function set_size(fd, size)
 		--: is(fd, libc.Descriptor)
 		--: is(size, Size)
+		--: returns()
 		local given = c.new.winsize(1)
 		given:set_ws_col(0, size.columns)
 		given:set_ws_row(0, size.rows)
@@ -115,6 +116,7 @@ return function(options)
 
 	function Program:write(bytes)
 		--: is(bytes, String)
+		--: returns(Boolean)
 		if not self.fd or self.waiting + #bytes > MOST_WAITING then return false end
 		if bytes == "" then return true end
 		-- The kernel takes 4095 bytes at once for one that reads line by line.
@@ -134,6 +136,7 @@ return function(options)
 	end
 	function Program:resize(size)
 		--: is(size, Size)
+		--: returns()
 		local fd = self.fd
 		if fd then set_size(fd, size) end
 	end

@@ -12,12 +12,14 @@ local M = {}
 
 local function side(name, low, high)
 	--: is(name, String); is(low, String); is(high, String)
+	--: returns(Number)
 	return name:find(low, 1, true) and -1 or name:find(high, 1, true) and 1 or 0
 end
 
 local function begins(line, at, to, off)
 	--: is(line, Line)
 	--: is(at, Number); is(to, Number); is(off, Number)
+	--: returns(Number)
 	return line.from + line.size * (at + 1) / 2 + line.own * (to - 1) / 2 + off
 end
 
@@ -28,6 +30,7 @@ local function along(line, may)
 	local low, high, size = line.low, line.high, line.own
 	local function fits(start)
 		--: is(start, Number)
+		--: returns(Boolean)
 		return start >= low and start + size <= high
 	end
 	local start = begins(line, line.at, line.to, line.off)

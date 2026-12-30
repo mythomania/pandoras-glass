@@ -25,6 +25,7 @@ function call.registerMonitor(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "registerMonitor", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -33,6 +34,7 @@ function call.unregisterMonitor(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "unregisterMonitor", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -40,6 +42,7 @@ end
 function hear.startedIndexingFile(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(startedIndexingFileSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "startedIndexingFile", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { filePath = from:s() }
@@ -51,6 +54,7 @@ end
 function hear.finishedIndexingFile(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(finishedIndexingFileSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "finishedIndexingFile", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { filePath = from:s() }
@@ -62,6 +66,7 @@ end
 function hear.finishedIndexingFile1(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(finishedIndexingFile1Signal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "finishedIndexingFile1", "sii", function(from)
 		--: is(from, wire.Reader)
 		local all = { filePath = from:s(), changed = from:i(), fileStatus = from:i() }
@@ -73,6 +78,7 @@ end
 function hear.committedBatch(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(committedBatchSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "committedBatch", "uu", function(from)
 		--: is(from, wire.Reader)
 		local all = { time = from:u(), batchSize = from:u() }
@@ -85,6 +91,7 @@ function read.currentFile(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "currentFile", "s", calls.reading.s, options, done)
 end
 
@@ -92,6 +99,7 @@ function read.indexFast(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "indexFast", "b", calls.reading.b, options, done)
 end
 
@@ -132,6 +140,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

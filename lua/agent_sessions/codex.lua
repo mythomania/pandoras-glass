@@ -87,20 +87,24 @@ return function(options)
 
 		local function drop(numbers)
 			--: is(numbers, List(Number))
+			--: returns()
 			if rpc_talk and #numbers > 0 then rpc_talk.program_talk.drop_heard(numbers, nil) end
 		end
 		local function may_be_lost(message)
 			--: is(message, kept_programs.KeptMessage)
+			--: returns()
 			if rpc_talk then rpc_talk.program_talk.may_be_lost(message.message_number, #message.message_text) end
 		end
 		local function ask(make, hear, answered)
 			--: is(make, Function({}, { Optional(String), Fields, String }))
 			--: is(hear, results.Told(results.Nothing))
 			--: is(answered, rpc_talking.HeardAnswer)
+			--: returns()
 			if rpc_talk then rpc_talk.ask_program(make, hear, answered) end
 		end
 		local function interrupt(hear)
 			--: is(hear, results.Told(results.Nothing))
+			--: returns()
 			ask(function()
 				local thread = main
 				local turn = thread and thread.turn

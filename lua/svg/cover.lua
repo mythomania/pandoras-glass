@@ -28,6 +28,7 @@ end
 
 function Cover:add(points)
 	--: is(points, List(Number))
+	--: returns()
 	local size = #points
 	if size < 4 then return end
 	local x0, y0, y1 = self.x0, self.y0, self.y1

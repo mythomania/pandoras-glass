@@ -63,12 +63,14 @@ end
 function writing.ah(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(libc.Descriptor))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.h)
 end
 
 function writing.as(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.s)
 end
 
@@ -76,6 +78,7 @@ function call.GetMountPoint(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetMountPointAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetMountPoint", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ay", function(from)
 		--: is(from, wire.Reader)
@@ -92,6 +95,7 @@ function call.Add(object, o_path_fd, reuse_existing, persistent, options, done)
 	--: is(persistent, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(AddAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Add", signature = "hbb", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -114,6 +118,7 @@ function call.AddNamed(object, o_path_parent_fd, filename, reuse_existing, persi
 	--: is(persistent, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(AddNamedAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "AddNamed", signature = "haybb", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -137,6 +142,7 @@ function call.AddFull(object, o_path_fds, flags, app_id, permissions, options, d
 	--: is(permissions, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(AddFullAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "AddFull", signature = "ahusas", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -161,6 +167,7 @@ function call.AddNamedFull(object, o_path_fd, filename, flags, app_id, permissio
 	--: is(permissions, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(AddNamedFullAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "AddNamedFull", signature = "hayusas", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -184,6 +191,7 @@ function call.GrantPermissions(object, doc_id, app_id, permissions, options, don
 	--: is(permissions, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GrantPermissions", signature = "ssas", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -200,6 +208,7 @@ function call.RevokePermissions(object, doc_id, app_id, permissions, options, do
 	--: is(permissions, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "RevokePermissions", signature = "ssas", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -214,6 +223,7 @@ function call.Delete(object, doc_id, options, done)
 	--: is(doc_id, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Delete", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -226,6 +236,7 @@ function call.Lookup(object, filename, options, done)
 	--: is(filename, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(LookupAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Lookup", signature = "ay", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -243,6 +254,7 @@ function call.Info(object, doc_id, options, done)
 	--: is(doc_id, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(InfoAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Info", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -260,6 +272,7 @@ function call.List(object, app_id, options, done)
 	--: is(app_id, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(ListAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "List", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -277,6 +290,7 @@ function call.GetHostPaths(object, doc_ids, options, done)
 	--: is(doc_ids, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetHostPathsAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetHostPaths", signature = "as", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -293,6 +307,7 @@ function read.version(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
 end
 
@@ -327,6 +342,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

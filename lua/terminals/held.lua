@@ -87,11 +87,13 @@ function M.new(options)
 
 	local function event(one)
 		--: is(one, Happening)
+		--: returns()
 		for _, other in ipairs(events) do if one.is == "rang" and other.is == "rang" then return end end
 		if #events < MOST_EVENTS then events[#events + 1] = one end
 	end
 	local function hear(one)
 		--: is(one, screens.Event)
+		--: returns()
 		if one.is == "rang" then event({ is = "rang" })
 		elseif one.is == "wants to copy" then if not one.is_selection then event({ is = "wants to copy", text = one.text }) end
 		elseif one.is == "notifies" then event({ is = "notified", title = one.title, text = one.text })
@@ -108,6 +110,7 @@ function M.new(options)
 	local function make(columns, rows)
 		--: is(columns, Number)
 		--: is(rows, Number)
+		--: returns(screens.Screen)
 		local made = screens.new({ columns = columns, rows = rows, history_bytes = options.history_bytes, decompress = options.decompress, tell = hear,
 			answer = function(bytes) if program and not is_loading then program.write(bytes) end end })
 		made:resize(columns, rows, cell_width, cell_height)
@@ -204,6 +207,7 @@ function M.new(options)
 	-- Once what was there before is here, or it's clear that it doesn't come.
 	local function when_loaded(act)
 		--: is(act, Function({}, {}))
+		--: returns()
 		if is_loaded then return act() end
 		pending[#pending + 1] = act
 		local load = options.load

@@ -22,6 +22,7 @@ function call.AuthorizeApp(object, desktop_id, req_accuracy_level, options, done
 	--: is(req_accuracy_level, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(AuthorizeAppAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "AuthorizeApp", signature = "su", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -39,6 +40,7 @@ function read.MaxAccuracyLevel(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "MaxAccuracyLevel", "u", calls.reading.u, options, done)
 end
 
@@ -73,6 +75,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

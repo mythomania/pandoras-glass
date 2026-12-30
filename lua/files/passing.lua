@@ -30,6 +30,7 @@ function M.new(o)
 	local files, last = o.files, 0
 	local function at(place)
 		--: is(place, Number)
+		--: returns(String)
 		return path.join(o.directory, ("%02d"):format(place))
 	end
 	-- The age of the newest file there in seconds; math.huge if it's empty.
@@ -45,6 +46,7 @@ function M.new(o)
 	end
 	local function empty(place)
 		--: is(place, Number)
+		--: returns()
 		for _, entry in ipairs(files.list(at(place)) or {}) do files.remove(path.join(at(place), entry.name)) end
 	end
 	return { put = function(name, bytes)

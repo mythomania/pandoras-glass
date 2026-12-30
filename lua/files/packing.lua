@@ -189,6 +189,7 @@ return function(o)
 	local function write(to, items, total, take, told)
 		--: is(to, Writer); is(items, List(Item)); is(total, Optional(Number))
 		--: is(take, Function({ String, results.Told(results.Nothing) }, { Running })); is(told, results.Told(List(results.Loss)))
+		--: returns(Running)
 		local steps, losses, before = results.steps_with_progress(), {}, 0 --: is(losses, List(results.Loss))
 		-- The next one is the last.
 		local waiting = {} --: is(waiting, List(Item))

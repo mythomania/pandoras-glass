@@ -187,6 +187,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Grid)
 	local self = setmetatable({ o = o, table = o.table, changes = changes.new(), order = {}, conditions = NONE, lines = {}, fixed = {}, top = 0, left = 0, is_first = false, is_last = false, from = 0, to = 1, rows = 20, letters = 80, shape = NO_SHAPE, extras = NO_EXTRAS, by_hand = {}, fitting = {}, offsets = { 0 },
 		first_column = 1, last_column = 0, active = nil, areas = {}, queue = {}, is_busy = false, is_begun = false, turn = 0, running = nil, waits = nil, answered = nil, trouble = nil, count = nil, high = nil, tops = { 0 }, by_number = {}, is_dragged = false, can_change = false, typed = nil, copied_last = nil, cut = nil, hint = nil, asks = false, changing = 0, sought = "", hits = nil, hit = nil, searched = nil, said = "", hint_told = nil, from_saved = nil }, Grid)
 	--: is(self.table, tables.Table); is(self.order, List(tables.Order)); is(self.conditions, List(property.Condition)); is(self.lines, List(Line)); is(self.fixed, List(Line)); is(self.shape, tables.Shape); is(self.extras, tables.Extras); is(self.by_hand, Map(Number, Number)); is(self.fitting, Map(Number, Number)); is(self.offsets, List(Number))
@@ -200,6 +201,7 @@ end
 
 local function tell(self)
 	--: is(self, Grid)
+	--: returns()
 	self.changes:wrote("")
 	local hint, say = self.hint, self.o.say
 	if hint ~= self.hint_told then
@@ -610,6 +612,7 @@ end
 
 run = function(self)
 	--: is(self, Grid)
+	--: returns()
 	if self.is_busy then return end
 	local command = table.remove(self.queue, 1)
 	if not command then

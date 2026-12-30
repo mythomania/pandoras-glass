@@ -140,11 +140,13 @@ return function(tools, bus, radio)
 	end
 	local function is_ours(own)
 		--: is(own, bus_objects.Properties)
+		--: returns(Boolean)
 		return bus_objects.text(own, "Adapter") == adapter.path
 	end
 
 	local function list(told)
 		--: is(told, results.Told(List(nearby.NearbyDevice)))
+		--: returns(results.Running)
 		local steps = results.steps()
 		bus_objects.find(steps, root, told, function(objects)
 			if not objects[adapter.path] then return told(results.failed("there is no Bluetooth radio " .. radio)) end
@@ -183,6 +185,7 @@ return function(tools, bus, radio)
 		end
 		local function fail(why)
 			--: is(why, String)
+			--: returns()
 			if is_stopped then return end
 			is_looking = false
 			steady.interrupted(why)

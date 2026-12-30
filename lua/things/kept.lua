@@ -226,11 +226,13 @@ Kept.__index = Kept
 
 local function forget(self)
 	--: is(self, Kept)
+	--: returns()
 	self.records, self.changed_at, self.remembered, self.ids, self.numbers, self.names, self.texts, self.makers, self.made = {}, {}, 0, {}, {}, {}, {}, {}, 0
 end
 
 local function read_orders(self)
 	--: is(self, Kept)
+	--: returns()
 	local orders, unmade = {}, {}
 	--: is(orders, Map(Number, List(Number)))
 	--: is(unmade, List(Order))
@@ -365,6 +367,7 @@ end
 
 function Kept:query(name)
 	--: is(name, String)
+	--: returns(rows.Query)
 	local query = self.queries[name]
 	if not query then error("no query " .. name, 0) end
 	return query
@@ -410,6 +413,7 @@ end
 
 function Kept:add_name(text)
 	--: is(text, String)
+	--: returns(Number)
 	if not packed.is_text(text) then error("not a name: it isn't UTF-8", 0) end
 	local known = self:name(text)
 	if known then return known end
@@ -432,6 +436,7 @@ end
 
 function Kept:text(n)
 	--: is(n, Number)
+	--: returns(String)
 	local known = self.texts[n]
 	if known then return known end
 	local query = self:query("text")
@@ -444,6 +449,7 @@ end
 -- Nothing is a person's program.
 function Kept:program(n)
 	--: is(n, Number)
+	--: returns(String)
 	return n == 0 and "" or self:text(n)
 end
 
@@ -462,6 +468,7 @@ end
 -- Also one that nothing is said about yet, because something links to it.
 function Kept:add(id)
 	--: is(id, String)
+	--: returns(Number)
 	local known = self:find(id)
 	if known then return known end
 	local query = self:query("add_thing")
@@ -473,6 +480,7 @@ end
 
 function Kept:id(thing)
 	--: is(thing, Number)
+	--: returns(String)
 	local known = self.ids[thing]
 	if known then return known end
 	local query = self:query("thing")
@@ -511,6 +519,7 @@ end
 -- Whether anything was ever said about it.
 function Kept:is_known(thing)
 	--: is(thing, Number)
+	--: returns(Boolean)
 	self:statements(thing)
 	return self.waiting[thing] ~= nil or self.changed_at[thing] ~= nil
 end
@@ -520,12 +529,14 @@ end
 -- Whether nobody has mentioned it before this change.
 function Kept:is_new(thing)
 	--: is(thing, Number)
+	--: returns(Boolean)
 	local current = self.current
 	return current ~= nil and thing >= current.first and not self:is_known(thing)
 end
 
 function Kept:statements(thing)
 	--: is(thing, Number)
+	--: returns(List(Statement))
 	local known = self.waiting[thing] or self.records[thing]
 	if known then return known end
 	local query = self:query("thing")
@@ -552,6 +563,7 @@ local function whole(self, thing, one)
 	--: is(self, Kept)
 	--: is(thing, Number)
 	--: is(one, Statement)
+	--: returns(String)
 	if one.bytes ~= "o" then return one.bytes end
 	local query = self:query("long")
 	query:one({ thing, one.field, one.source })
@@ -620,11 +632,13 @@ end
 function Kept:addresses(thing, field)
 	--: is(thing, Number)
 	--: is(field, Optional(Number))
+	--: returns(List(Address))
 	local list, known = {}, {}
 	--: is(list, List(Address))
 	--: is(known, Map(String, Boolean))
 	local function add(f, source, item)
 		--: is(f, Number); is(source, Number); is(item, Number)
+		--: returns()
 		local key = f .. " " .. source .. " " .. item
 		if known[key] or field and f ~= field then return end
 		known[key] = true
@@ -687,6 +701,7 @@ function Kept:heard(thing, field, item, at)
 	end
 	local function hear(source)
 		--: is(source, Number)
+		--: returns()
 		local other, when = self:valid(thing, field, source, item, at)
 		if other and when and when > made then value, made, by = other, when, source end
 	end
@@ -741,6 +756,7 @@ end
 function Kept:is_gone(thing, at)
 	--: is(thing, Number)
 	--: is(at, Optional(Number))
+	--: returns(Boolean)
 	local gone = self:name("gone")
 	return gone ~= nil and (self:heard(thing, gone, 0, at)) == "t"
 end
@@ -749,6 +765,7 @@ end
 function Kept:kind(thing, at)
 	--: is(thing, Number)
 	--: is(at, Optional(Number))
+	--: returns(Number)
 	local field = self:name("kind")
 	local value = field and self:heard(thing, field, 0, at)
 	local kind = value and packed.plain(value)
@@ -780,6 +797,7 @@ end
 
 local function rank(value)
 	--: is(value, rows.Value)
+	--: returns(Number)
 	return type(value) == "number" and 1 or type(value) == "string" and 2 or 3
 end
 
@@ -787,6 +805,7 @@ end
 function M.comes_before(value, thing, other_value, other)
 	--: is(value, rows.Value); is(other_value, rows.Value)
 	--: is(thing, Number); is(other, Number)
+	--: returns(Boolean)
 	if type(value) == "number" and type(other_value) == "number" and value ~= other_value then return value < other_value end
 	if type(value) == "string" and type(other_value) == "string" and value ~= other_value then return value < other_value end
 	local a, b = rank(value), rank(other_value)
@@ -797,6 +816,7 @@ end
 -- Forgets what the change has written until now and isn't stored.
 local function drop_waiting(self)
 	--: is(self, Kept)
+	--: returns()
 	self.waiting, self.before, self.items, self.written, self.waits = {}, {}, {}, {}, 0
 end
 
@@ -823,6 +843,7 @@ local function rows_of(self, thing)
 	if #list == 0 and #items == 0 then return found end
 	local function add_link(field, target)
 		--: is(field, Number); is(target, Number)
+		--: returns()
 		found["l" .. field .. " " .. target] = { table = "links", a = field, b = target, value = nil }
 	end
 	for _, one in ipairs(list) do
@@ -848,6 +869,7 @@ local function add_order(self, kind, field, is_made)
 	--: is(self, Kept)
 	--: is(kind, Number); is(field, Number)
 	--: is(is_made, Boolean)
+	--: returns()
 	self:query("add_order"):run({ kind, field, is_made and 1 or 0 })
 	-- If the change comes to nothing, the table is as it was read, but this isn't.
 	self.orders_read = "unknown"
@@ -863,6 +885,7 @@ end
 local function flush(self, n)
 	--: is(self, Kept)
 	--: is(n, Number)
+	--: returns()
 	local things = {}
 	--: is(things, List(Number))
 	for thing in pairs(self.waiting) do things[#things + 1] = thing end
@@ -902,6 +925,7 @@ function Kept:unsorted() return self.unmade end
 -- What the things of a kind are sorted by, or being sorted by.
 function Kept:fields(kind)
 	--: is(kind, Number)
+	--: returns(List(Number))
 	local none = {}
 	--: is(none, List(Number))
 	return self.orders[kind] or none
@@ -909,6 +933,7 @@ end
 
 function Kept:is_being_sorted(kind, field)
 	--: is(kind, Number); is(field, Number)
+	--: returns(Boolean)
 	for _, one in ipairs(self.unmade) do if one.kind == kind and one.field == field then return true end end
 	return false
 end
@@ -922,6 +947,7 @@ end
 
 function Kept:is_sorted(kind, field)
 	--: is(kind, Number); is(field, Number)
+	--: returns(Boolean)
 	local is_there = false
 	for _, one in ipairs(self.orders[kind] or {}) do is_there = is_there or one == field end
 	for _, one in ipairs(self.unmade) do if one.kind == kind and one.field == field then return false end end
@@ -941,6 +967,7 @@ end
 local function at_once(self, f)
 	--: is(self, Kept)
 	--: is(f, Function({}, {}))
+	--: returns(Boolean)
 	self.database:wait(0)
 	local worked, is_done = pcall(function() return self.database:change(f) end)
 	self.database:wait(WAIT_MS)
@@ -951,6 +978,7 @@ end
 -- Has the things of a kind sorted by a field from now on, which `tidy` does. If another process is writing, `has_orders` does it later.
 function Kept:sort(kind, field)
 	--: is(kind, Number); is(field, Number)
+	--: returns()
 	-- `has_orders` is at it.
 	for _, one in ipairs(self.wished) do if one.kind == kind and one.field == field then return end end
 	local function add()
@@ -985,6 +1013,7 @@ function Kept:in_order(kind, field, after, most, f)
 	--: is(kind, Number); is(field, Number); is(most, Number)
 	--: is(after, Optional(Sorted))
 	--: is(f, Function({ Number, Function({}, { rows.Value }) }, {}))
+	--: returns()
 	local query = self:query(after and "next_sorted" or "first_sorted")
 	local function by()
 		--: returns(rows.Value)
@@ -1009,6 +1038,7 @@ end
 -- What leads to a thing through a field: at most `most` things with larger numbers than `after`, by their numbers.
 function Kept:linking(field, target, after, most)
 	--: is(field, Number); is(target, Number); is(after, Number); is(most, Number)
+	--: returns(List(Number))
 	local list = {}
 	--: is(list, List(Number))
 	-- What this change has written so far isn't in the tables yet.
@@ -1032,6 +1062,7 @@ local function said(self, thing, at)
 	--: is(seen, Map(Number, Boolean))
 	local function add(field)
 		--: is(field, Number)
+		--: returns()
 		-- Nobody looks for a kind or a place by typing.
 		if seen[field] or field == kind or field == where then return end
 		seen[field] = true
@@ -1071,12 +1102,14 @@ end
 
 function Kept:is_unread(thing)
 	--: is(thing, Number)
+	--: returns(Boolean)
 	return self:query("is_unread"):one({ thing })
 end
 
 -- At most `most` things with larger numbers than `after` that aren't filed as they are now.
 function Kept:unread(after, most)
 	--: is(after, Number); is(most, Number)
+	--: returns(List(Number))
 	local list = {}
 	--: is(list, List(Number))
 	local query = self:query("unread_after")
@@ -1091,6 +1124,7 @@ end
 local function sort_some(self, kind, field)
 	--: is(self, Kept)
 	--: is(kind, Number); is(field, Number)
+	--: returns()
 	local order, things, last = self:query("order"), {}, nil
 	--: is(things, List(Number))
 	--: is(last, Optional(Sorted))
@@ -1148,6 +1182,7 @@ local function tell(self, n, wrote)
 	--: is(self, Kept)
 	--: is(n, Number)
 	--: is(wrote, String)
+	--: returns()
 	local of, last = self:name("of"), 0
 	packed.each_address(wrote, function(thing, field, source)
 		--: is(thing, Number); is(field, Number); is(source, Number)
@@ -1195,6 +1230,7 @@ end
 -- Keeps the log from filling the disk, however fast somebody writes and however slow the disk is.
 local function shorten_log(self)
 	--: is(self, Kept)
+	--: returns()
 	local length = self:query("log_length")
 	length:one({})
 	local pages = length:number(2) or 0
@@ -1220,6 +1256,7 @@ end
 local function use(self, side)
 	--: is(self, Kept)
 	--: is(side, Side)
+	--: returns()
 	self.database, self.queries, self.records, self.changed_at, self.remembered = side.database, side.queries, side.records, side.changed_at, side.remembered
 	self.waiting, self.before, self.items, self.written, self.waits = side.waiting, side.before, side.items, side.written, side.waits
 	self.ids, self.numbers, self.names, self.texts, self.makers = side.ids, side.numbers, side.names, side.texts, side.makers
@@ -1230,6 +1267,7 @@ end
 local function step_aside(self, going)
 	--: is(self, Kept)
 	--: is(going, Going)
+	--: returns(Boolean)
 	local own, spare = side_of(self), self.spare
 	local worked, ready = pcall(function()
 		if spare then
@@ -1298,6 +1336,7 @@ end
 -- Whoever writes knows how many values it will be.
 function Kept:expect(count)
 	--: is(count, Number)
+	--: returns()
 	if self.going then self.going.of = count end
 end
 
@@ -1416,6 +1455,7 @@ local function is_others(self, address, value, made)
 	--: is(self, Kept)
 	--: is(address, Address)
 	--: is(value, String); is(made, Number)
+	--: returns(Boolean)
 	local current = self.current
 	if not current or current.doing == "" or made == current.n then return false end
 	local doing = maker_of(self, self:whose(address, value, made)).doing
@@ -1427,6 +1467,7 @@ function Kept:put(thing, field, source, item, value, is_new)
 	--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
 	--: is(value, Optional(String))
 	--: is(is_new, Optional(Boolean))
+	--: returns()
 	local current = self.current
 	if not current then error("nothing is written outside of a change", 0) end
 	self:pause()
@@ -1517,6 +1558,7 @@ end
 -- The thing keeps its number: other things may link to it, and past changes name it.
 function Kept:erase(thing)
 	--: is(thing, Number)
+	--: returns()
 	local current = self.current
 	if not current then error("nothing is erased outside of a change", 0) end
 	self:flush()
@@ -1577,12 +1619,14 @@ end
 -- Whether a change ever named it. Whoever wants to be sure for longer has to ask inside of a change.
 function Kept:is_content(hash)
 	--: is(hash, String)
+	--: returns(Boolean)
 	return self:query("is_content"):one({ rows.bytes(hash) })
 end
 
 -- f runs while nobody else can write, but it isn't a change: for what is kept outside of the tables. -> false: another process is writing
 function Kept:alone(f)
 	--: is(f, Function({}, {}))
+	--: returns(Boolean)
 	return at_once(self, f)
 end
 
@@ -1617,6 +1661,7 @@ end
 -- The last change until a time, 0 for none.
 function Kept:moment(time)
 	--: is(time, Number)
+	--: returns(Number)
 	local query = self:query("until_time")
 	return query:one({ time }) and query:number(1) or 0
 end
@@ -1625,6 +1670,7 @@ end
 function Kept:was_there(thing, at)
 	--: is(thing, Number)
 	--: is(at, Optional(Number))
+	--: returns(Boolean)
 	for _, one in ipairs(self:statements(thing)) do if not at or one.made <= at then return true end end
 	for _, one in ipairs(self:addresses(thing, nil)) do if self:valid(thing, one.field, one.source, one.item, at) then return true end end
 	return false
@@ -1644,6 +1690,7 @@ end
 -- The change that took back the change n, 0 for none.
 function Kept:undone_by(n)
 	--: is(n, Number)
+	--: returns(Number)
 	local query = self:query("undone_by")
 	return query:one({ n }) and query:number(1) or 0
 end
@@ -1651,12 +1698,14 @@ end
 -- Says that this change takes back the change n. Before anything is put.
 function Kept:undoes(n)
 	--: is(n, Number)
+	--: returns()
 	if self.current then self.current.undoes = n end
 end
 
 -- Whether this change is the one with that number.
 function Kept:is_now(n)
 	--: is(n, Number)
+	--: returns(Boolean)
 	return self.current ~= nil and self.current.n == n
 end
 
@@ -1692,6 +1741,7 @@ end
 function Kept:mark(n, what)
 	--: is(n, Number)
 	--: is(what, String)
+	--: returns()
 	local current = self.current
 	self:query("mark"):run({ what == "again" and 1 or what == "back" and 0 or 2, what == "again" and current and current.n or 0, n })
 end

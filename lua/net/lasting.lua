@@ -25,6 +25,7 @@ return function(tools, reach, uses, gone)
 
 	local function broke(why)
 		--: is(why, String)
+		--: returns()
 		if link then link:close() end
 		link, is_opening = nil, false
 		if is_closed then return end

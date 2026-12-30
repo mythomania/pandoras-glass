@@ -49,6 +49,7 @@ end
 function M.call(object, ask, returns, read, done)
 	--: is(object, Object)
 	--: is(ask, services.Ask)
+	--: returns(Function({}, {}))
 	return object.call(ask, function(got, problem)
 		if not got then return done(nil, problem) end
 		done(take(got, returns, read))
@@ -59,6 +60,7 @@ function M.read(object, interface, property, signature, read, options, done)
 	--: is(object, Object)
 	--: is(signature, String)
 	--: is(options, services.Options)
+	--: returns(Function({}, {}))
 	return object.read(interface, property, options, function(got, problem)
 		if not got then return done(nil, problem) end
 		done(take(got, "v", function(from)
@@ -73,6 +75,7 @@ end
 function M.hear(object, interface, member, signature, read, heard)
 	--: is(object, Object)
 	--: is(member, String)
+	--: returns(Function({}, {}))
 	return object.hear(interface, member, function(got, problem)
 		if not got then return heard(nil, problem) end
 		heard(take(got, signature, read))
@@ -84,6 +87,7 @@ function M.write(object, interface, property, signature, write, options, done)
 	--: is(interface, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return object.write(interface, property, signature, write, options, function(got, problem)
 		if not got then return done(nil, problem) end
 		done(take(got, "", M.nothing))
@@ -104,6 +108,7 @@ function M.write_nothing(_) end
 function M.each_property(from, f)
 	--: is(from, wire.Reader)
 	--: is(f, Function({ String, String }, { Boolean }))
+	--: returns()
 	local stop = from:array(8)
 	while from.at < stop do
 		from:struct()
@@ -196,77 +201,92 @@ end
 function writing.y(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Number)
+	--: returns()
 	to:y(value)
 end
 function writing.n(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Number)
+	--: returns()
 	to:n(value)
 end
 function writing.q(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Number)
+	--: returns()
 	to:q(value)
 end
 function writing.i(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Number)
+	--: returns()
 	to:i(value)
 end
 function writing.u(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Number)
+	--: returns()
 	to:u(value)
 end
 function writing.x(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, wire.Whole)
+	--: returns()
 	to:x(value)
 end
 function writing.t(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, wire.Whole)
+	--: returns()
 	to:t(value)
 end
 function writing.d(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Number)
+	--: returns()
 	to:d(value)
 end
 function writing.b(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Boolean)
+	--: returns()
 	to:b(value)
 end
 function writing.s(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, String)
+	--: returns()
 	to:s(value)
 end
 function writing.o(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, String)
+	--: returns()
 	to:o(value)
 end
 function writing.g(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, String)
+	--: returns()
 	to:g(value)
 end
 function writing.h(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, libc.Descriptor)
+	--: returns()
 	to:h(value)
 end
 function writing.ay(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, String)
+	--: returns()
 	to:ay(value)
 end
 M.reading, M.writing = reading, writing
 
 local function signature_of(args)
 	--: is(args, List(descriptions.Arg))
+	--: returns(String)
 	local parts = {}
 	for place, arg in ipairs(args) do parts[place] = arg.signature end
 	return table.concat(parts)
@@ -275,6 +295,7 @@ M.signature_of = signature_of
 
 local function reader_of(args)
 	--: is(args, List(descriptions.Arg))
+	--: returns(Function({ wire.Reader }, { List(Value) }))
 	return function(from)
 		--: is(from, wire.Reader)
 		local list = {}
@@ -295,6 +316,7 @@ function M.dynamic(object, interface, callable, arguments, options, done)
 	--: is(arguments, List(Value))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Value)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	local ask = { interface = interface, member = callable.name, signature = signature_of(callable.inputs), within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, silent = callable.is_silent, write = function(to)
 			--: is(to, wire.Writer)
@@ -315,6 +337,7 @@ function M.dynamic_signal(object, interface, signal, heard)
 	--: is(interface, String)
 	--: is(signal, descriptions.Signal)
 	--: is(heard, Function({ Optional(List(Value)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return M.hear(object, interface, signal.name, signature_of(signal.args), reader_of(signal.args), heard)
 end
 

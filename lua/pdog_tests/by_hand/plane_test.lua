@@ -252,6 +252,7 @@ for i = 0, 12 * 18 - 1 do MAP.px:set(i, 0xff000000 + i * 0x010307) end
 local function start(rtl, saved)
 	--: is(rtl, Boolean)
 	--: is(saved, Optional(keeping.Saved))
+	--: returns(Used)
 	local person, kept, clock, noted, turned = persons.new(support.style(16).fonts, 1, rtl), keeping.new(saved), { now = 0 }, changes.new(), 0
 	--: is(clock, trials.Clock)
 	local plane = kept:plane("map")
@@ -282,6 +283,7 @@ local NAMES = { "Back", "Next", "Smaller", "Larger", "Whole", "Wide", "New", "Ch
 --: State = { area = String, text = String, percent = Number, numbers = List(Number), focus = String }
 local function state(used)
 	--: is(used, Used)
+	--: returns(State)
 	local t = used.trial
 	local view = t:need("group", "Map")
 	local all, focus = view.nodes[1] or error("there is nothing on it", 0), "nobody"
@@ -347,6 +349,7 @@ local function off_edges(used, line)
 		--: is(from, Number)
 		--: is(start, Number)
 		--: is(long, Number)
+		--: returns(Boolean)
 		return math.min(math.abs(at - from - start * scale), math.abs(at - from - (start + long) * scale)) < 2
 	end
 	for _ = 1, 20 do
@@ -390,6 +393,7 @@ local DOT = "BM" .. "\58\0\0\0" .. "\0\0\0\0" .. "\54\0\0\0" .. "\40\0\0\0" .. "
 
 local function write_page(directory)
 	--: is(directory, handed.Directory)
+	--: returns()
 	directory.write("base.css", pages.BASE)
 	directory.write("letters.ttf", assert(support.read(support.BUNDLED)))
 	directory.write("map.bmp", DOT)
@@ -452,6 +456,7 @@ end
 local function check(kind, steps)
 	--: is(kind, String)
 	--: is(steps, String)
+	--: returns()
 	-- An arrow scrolls as far as the system of the person says there.
 	if kind == "firefox" then steps = steps:gsub("== [^\n]*, not in Firefox\n.*", "") end
 	local want
@@ -530,6 +535,7 @@ local drawn = 1
 local function random(from, to)
 	--: is(from, Number)
 	--: is(to, Number)
+	--: returns(Number)
 	drawn = drawn * 16807 % 2147483647
 	return from + drawn % (to - from + 1)
 end

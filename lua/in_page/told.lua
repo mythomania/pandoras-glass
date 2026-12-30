@@ -39,11 +39,13 @@ function M.new(browser)
 	local function is_needed() return next(followed) ~= nil or next(waiting) ~= nil end
 	local function say(fields)
 		--: is(fields, Map(String, Json))
+		--: returns()
 		local own = socket
 		if own and own.readyState == OPEN then own.send(json.write({ is = "object", fields = fields })) end
 	end
 	local function say_follow(one)
 		--: is(one, Followed)
+		--: returns()
 		say({ is = "follow", id = one.id, at = one.at, name = one.name })
 	end
 	-- As they are now, since hearing of it can change them.
@@ -67,12 +69,14 @@ function M.new(browser)
 	end
 	local function interrupt(one, why)
 		--: is(one, Followed); is(why, String)
+		--: returns()
 		one.is_interrupted = true
 		one.hear({ is = "interrupted", why = why })
 	end
 
 	local function deal(data)
 		--: is(data, String)
+		--: returns()
 		local said = json.read(data)
 		if type(said) ~= "table" or said.is ~= "object" then return end
 		local f = said.fields
@@ -102,6 +106,7 @@ function M.new(browser)
 
 	local function broke(why)
 		--: is(why, String)
+		--: returns()
 		browser.clearTimeout(silent)
 		socket = nil
 		local since = broken_since or performance.now()

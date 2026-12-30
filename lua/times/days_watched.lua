@@ -15,6 +15,7 @@ function kinds.Day(_)
 end
 function texts.Day(value)
 	--: is(value, days.Day)
+	--: returns(String)
 	return watching.fields("Day", watching.field("year", watching.number_text(value.year)) .. watching.field("month", watching.number_text(value.month)) .. watching.field("day", watching.number_text(value.day)))
 end
 

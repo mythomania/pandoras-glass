@@ -134,6 +134,7 @@ function M.new(o)
 	end
 	local function tell_ignored(faults)
 		--: is(faults, List(String))
+		--: returns()
 		if #faults > 0 then o.told("Error in " .. M.NAME .. ": " .. table.concat(faults, "; ") .. ".") end
 	end
 	-- is_told: whether to tell the user about problems.
@@ -153,6 +154,7 @@ function M.new(o)
 	end
 	local function is_readable(text)
 		--: is(text, String)
+		--: returns(Boolean)
 		return data_value.read(spoken, text) ~= nil
 	end
 	local function tell() if changed then changed() end end
@@ -178,6 +180,7 @@ function M.new(o)
 	end
 	local function not_saved(why)
 		--: is(why, String)
+		--: returns()
 		if not is_said and not is_restored then
 			is_said = true
 			o.told(why)

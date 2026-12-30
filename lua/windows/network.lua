@@ -111,6 +111,7 @@ return function(opts)
 	end
 	function Program:watch(handler, mode)
 		--: is(handler, Optional(Function({}, {}))); is(mode, Optional(String))
+		--: returns()
 		self.program.from:watch(mode ~= "write" and handler or nil, "read")
 		self.program.to:watch((mode == "write" or mode == "both") and handler or nil, "write")
 	end

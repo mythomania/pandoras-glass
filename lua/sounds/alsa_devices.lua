@@ -43,6 +43,7 @@ return function(options)
 		--: returns(sound_devices.Levels)
 		local function find_level(told)
 			--: is(told, results.Told(sound_devices.Level))
+			--: returns(results.Running)
 			return alsa.ask("level", { card, is_recording, control }, false, function(result)
 				if result.is ~= "done" then return told(result) end
 				local level = fields_of(result.value[1])
@@ -52,6 +53,7 @@ return function(options)
 		end
 		local function change_volume(volume, told)
 			--: is(volume, Number); is(told, results.Told(results.Nothing))
+			--: returns(results.Running)
 			if not (volume >= 0 and volume < math.huge) then return results.later(tools, told, results.failed("a volume can't be below 0")) end
 			return change("set_volume", { card, is_recording, control, volume }, told)
 		end
@@ -59,6 +61,7 @@ return function(options)
 		if boolean_in(control, "has_switch") then
 			change_is_muted = function(is_muted, told)
 				--: is(is_muted, Boolean); is(told, results.Told(results.Nothing))
+				--: returns(results.Running)
 				return change("set_switch", { card, is_recording, control, not is_muted }, told)
 			end
 		end
@@ -145,6 +148,7 @@ return function(options)
 
 	local function list_playing(told)
 		--: is(told, results.Told(List(sound_devices.Playing)))
+		--: returns(results.Running)
 		local all = {} --: is(all, List(sound_devices.Playing))
 		for _, one in ipairs(list_users("p")) do all[#all + 1] = { program_name = one.name, about = nil, levels = nil, move_to = nil } end
 		return results.later(tools, told, results.done(all))
@@ -179,6 +183,7 @@ return function(options)
 		local begin = function() end
 		local function lost(why)
 			--: is(why, String)
+			--: returns()
 			if is_stopped then return end
 			steady.interrupted(why)
 			tools.wake(begin, tools.now_ms() + AGAIN_MS)

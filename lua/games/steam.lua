@@ -29,6 +29,7 @@ local INSTALLED = 4
 
 local function is_tool(title)
 	--: is(title, String)
+	--: returns(Boolean)
 	return title:find("^Proton ") ~= nil or title:find("^Steam Linux Runtime") ~= nil or title:find("^Steamworks Common") ~= nil
 end
 
@@ -192,6 +193,7 @@ local function steam(options)
 		local function add(text, name)
 			--: is(text, String)
 			--: is(name, String)
+			--: returns()
 			local block = vdf.read(text)
 			local state = block and block.blocks.appstate
 			local app_id, title = state and state.texts.appid, state and state.texts.name

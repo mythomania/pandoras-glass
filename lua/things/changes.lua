@@ -39,6 +39,7 @@ end
 
 function M.forget(reader)
 	--: is(reader, Reader)
+	--: returns()
 	for _, noted in ipairs(reader.reads) do
 		if noted.by[reader] then
 			noted.by[reader], noted.count = nil, noted.count - 1
@@ -74,6 +75,7 @@ end
 
 function Changes:read(key)
 	--: is(key, String)
+	--: returns()
 	local reader = current
 	if not reader then return end
 	local known = self.readers[key]
@@ -90,6 +92,7 @@ end
 function Changes:tell(key)
 	--: is(self, Changes)
 	--: is(key, String)
+	--: returns()
 	local noted = self.readers[key]
 	if not noted then return end
 	-- Whoever runs again notes itself anew, so the old note goes, and no key keeps a place that nobody reads.
@@ -104,6 +107,7 @@ end
 
 function Changes:wrote(key)
 	--: is(key, String)
+	--: returns()
 	self.version = self.version + 1
 	self.log[self.version] = key
 	self.log[self.version - REMEMBERED] = nil
@@ -123,6 +127,7 @@ end
 
 function Changes:since(version)
 	--: is(version, Number)
+	--: returns(Optional(List(String)))
 	if version < self.version - REMEMBERED then return nil end
 	local keys = {}
 	--: is(keys, List(String))

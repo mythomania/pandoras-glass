@@ -69,12 +69,14 @@ end
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
 function writing.SusE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_us)
+	--: returns()
 	to:struct()
 	to:u(value.item1)
 	to:s(value.item2)
@@ -85,6 +87,7 @@ function call.Register(object, operator_id, options, done)
 	--: is(operator_id, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Register", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -96,6 +99,7 @@ function call.Scan(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(ScanAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Scan", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "aa{sv}", function(from)
 		--: is(from, wire.Reader)
@@ -110,6 +114,7 @@ function call.SetEpsUeModeOperation(object, mode, options, done)
 	--: is(mode, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetEpsUeModeOperation", signature = "u", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -122,6 +127,7 @@ function call.SetInitialEpsBearerSettings(object, settings, options, done)
 	--: is(settings, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetInitialEpsBearerSettings", signature = "a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -134,6 +140,7 @@ function call.SetNr5gRegistrationSettings(object, properties, options, done)
 	--: is(properties, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetNr5gRegistrationSettings", signature = "a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -146,6 +153,7 @@ function call.DisableFacilityLock(object, properties, options, done)
 	--: is(properties, Struct_us)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "DisableFacilityLock", signature = "(us)", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -158,6 +166,7 @@ function call.SetCarrierLock(object, data, options, done)
 	--: is(data, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetCarrierLock", signature = "ay", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -170,6 +179,7 @@ function call.SetPacketServiceState(object, state, options, done)
 	--: is(state, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetPacketServiceState", signature = "u", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -181,6 +191,7 @@ function read.Imei(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Imei", "s", calls.reading.s, options, done)
 end
 
@@ -188,6 +199,7 @@ function read.RegistrationState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RegistrationState", "u", calls.reading.u, options, done)
 end
 
@@ -195,6 +207,7 @@ function read.NetworkRejection(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Map(String, values.Variant)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NetworkRejection", "a{sv}", reading.aDsvE, options, done)
 end
 
@@ -202,6 +215,7 @@ function read.OperatorCode(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OperatorCode", "s", calls.reading.s, options, done)
 end
 
@@ -209,6 +223,7 @@ function read.OperatorName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OperatorName", "s", calls.reading.s, options, done)
 end
 
@@ -216,6 +231,7 @@ function read.EnabledFacilityLocks(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "EnabledFacilityLocks", "u", calls.reading.u, options, done)
 end
 
@@ -223,6 +239,7 @@ function read.SubscriptionState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SubscriptionState", "u", calls.reading.u, options, done)
 end
 
@@ -230,6 +247,7 @@ function read.EpsUeModeOperation(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "EpsUeModeOperation", "u", calls.reading.u, options, done)
 end
 
@@ -237,6 +255,7 @@ function read.Pco(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_ubay)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Pco", "a(ubay)", reading.aSubayE, options, done)
 end
 
@@ -244,6 +263,7 @@ function read.InitialEpsBearer(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "InitialEpsBearer", "o", calls.reading.o, options, done)
 end
 
@@ -251,6 +271,7 @@ function read.InitialEpsBearerSettings(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Map(String, values.Variant)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "InitialEpsBearerSettings", "a{sv}", reading.aDsvE, options, done)
 end
 
@@ -258,6 +279,7 @@ function read.PacketServiceState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PacketServiceState", "u", calls.reading.u, options, done)
 end
 
@@ -265,6 +287,7 @@ function read.Nr5gRegistrationSettings(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Map(String, values.Variant)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Nr5gRegistrationSettings", "a{sv}", reading.aDsvE, options, done)
 end
 
@@ -371,6 +394,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

@@ -30,6 +30,7 @@ local function environment_of(base, new)
 	local function set(name, value)
 		--: is(name, String)
 		--: is(value, String)
+		--: returns()
 		if not values[name] then order[#order + 1] = name end
 		values[name] = value
 	end
@@ -47,6 +48,7 @@ end
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(terminal.Terminals, Function({}, {}))
 	local tools = options.tools
 	local all, listening, ends = {}, {}, {}
 	--: is(all, List(Terminal)); is(listening, List(results.Follower(List(Terminal)))); is(ends, List(Function({}, {})))

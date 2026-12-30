@@ -52,6 +52,7 @@ local Mail_whole = weak_map() --: is(Mail_whole, Map(Mail, mail.Mail))
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -68,6 +69,7 @@ local function property_visitor(visitor)
 end
 local function kind_property_Condition(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Condition, property_watched.Condition))
 	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
@@ -78,6 +80,7 @@ function kinds.Person(_)
 end
 function texts.Person(value)
 	--: is(value, mail.Person)
+	--: returns(String)
 	return watching.fields("Person", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)))
 end
 
@@ -113,11 +116,13 @@ function kinds.Attachment(watcher)
 end
 function texts.Attachment(value)
 	--: is(value, mail.Attachment)
+	--: returns(String)
 	return watching.fields("Attachment", watching.field("key", watching.quoted(value.key)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)))
 end
 function walks.Attachment(value, visitor)
 	--: is(value, mail.Attachment)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Attachment
 	if take then take(value) end
 end
@@ -135,6 +140,7 @@ function kinds.NewAttachment(watcher)
 end
 function texts.NewAttachment(value)
 	--: is(value, NewAttachment)
+	--: returns(String)
 	return watching.fields("NewAttachment", watching.field("name", watching.quoted(value.name)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("content", watching.content_text(value.content)))
 end
 
@@ -165,11 +171,13 @@ function kinds.MailContent(watcher)
 end
 function texts.MailContent(value)
 	--: is(value, MailContent)
+	--: returns(String)
 	return watching.fields("MailContent", watching.field("text", watching.optional_text(watching.content_text)(value.text)) .. watching.field("html", watching.optional_text(watching.content_text)(value.html)) .. watching.field("attachments", watching.list_text(texts.Attachment)(value.attachments)))
 end
 function walks.MailContent(value, visitor)
 	--: is(value, MailContent)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.Attachment)(value.attachments, visitor)
 end
 
@@ -180,6 +188,7 @@ function kinds.Reference(_)
 end
 function texts.Reference(value)
 	--: is(value, mail.Reference)
+	--: returns(String)
 	return watching.fields("Reference", watching.field("message_id", watching.quoted(value.message_id)) .. watching.field("earlier_message_ids", watching.list_text(watching.quoted)(value.earlier_message_ids)))
 end
 
@@ -276,11 +285,13 @@ function kinds.Mail(watcher)
 end
 function texts.Mail(value)
 	--: is(value, Mail)
+	--: returns(String)
 	return watching.fields("Mail", watching.field("key", watching.quoted(value.key)) .. watching.field("sender", watching.optional_text(texts.Person)(value.sender)) .. watching.field("recipients", watching.list_text(texts.Person)(value.recipients)) .. watching.field("copy_recipients", watching.list_text(texts.Person)(value.copy_recipients)) .. watching.field("hidden_recipients", watching.list_text(texts.Person)(value.hidden_recipients)) .. watching.field("subject", watching.content_text(value.subject)) .. watching.field("reference", watching.optional_text(texts.Reference)(value.reference)) .. watching.field("arrived_at_unix_seconds", watching.number_text(value.arrived_at_unix_seconds)) .. watching.field("is_read", watching.boolean_text(value.is_read)) .. watching.field("is_flagged", watching.optional_text(watching.boolean_text)(value.is_flagged)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("draft", watching.optional_text(texts.Draft)(value.draft)))
 end
 function walks.Mail(value, visitor)
 	--: is(value, Mail)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Mail
 	if take then take(value) end
 	watching.walk_optional(walks.Draft)(value.draft, visitor)
@@ -322,11 +333,13 @@ function kinds.Draft(watcher)
 end
 function texts.Draft(_)
 	--: is(_, mail.Draft)
+	--: returns(String)
 	return "Draft"
 end
 function walks.Draft(value, visitor)
 	--: is(value, mail.Draft)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Draft
 	if take then take(value) end
 end
@@ -344,6 +357,7 @@ function kinds.NewMail(watcher)
 end
 function texts.NewMail(value)
 	--: is(value, NewMail)
+	--: returns(String)
 	return watching.fields("NewMail", watching.field("recipients", watching.list_text(texts.Person)(value.recipients)) .. watching.field("copy_recipients", watching.list_text(texts.Person)(value.copy_recipients)) .. watching.field("hidden_recipients", watching.list_text(texts.Person)(value.hidden_recipients)) .. watching.field("subject", watching.content_text(value.subject)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("html", watching.optional_text(watching.content_text)(value.html)) .. watching.field("attachments", watching.list_text(texts.NewAttachment)(value.attachments)) .. watching.field("replies_to", watching.optional_text(texts.Reference)(value.replies_to)))
 end
 
@@ -354,6 +368,7 @@ function kinds.MailboxUse(_)
 end
 function texts.MailboxUse(value)
 	--: is(value, mail.MailboxUse)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -445,11 +460,13 @@ function kinds.Mailbox(watcher)
 end
 function texts.Mailbox(value)
 	--: is(value, mail.Mailbox)
+	--: returns(String)
 	return watching.fields("Mailbox", watching.field("name", watching.quoted(value.name)) .. watching.field("is_for", texts.MailboxUse(value.is_for)))
 end
 function walks.Mailbox(value, visitor)
 	--: is(value, mail.Mailbox)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Mailbox
 	if take then take(value) end
 end
@@ -490,11 +507,13 @@ function kinds.MailAccount(watcher)
 end
 function texts.MailAccount(_)
 	--: is(_, mail.MailAccount)
+	--: returns(String)
 	return "MailAccount"
 end
 function walks.MailAccount(value, visitor)
 	--: is(value, mail.MailAccount)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.MailAccount
 	if take then take(value) end
 end
@@ -506,6 +525,7 @@ function kinds.Unreached(_)
 end
 function texts.Unreached(value)
 	--: is(value, mail.Unreached)
+	--: returns(String)
 	return watching.fields("Unreached", watching.field("person", texts.Person(value.person)) .. watching.field("why", watching.quoted(value.why)))
 end
 
@@ -516,6 +536,7 @@ function kinds.SentMail(_)
 end
 function texts.SentMail(value)
 	--: is(value, mail.SentMail)
+	--: returns(String)
 	return watching.fields("SentMail", watching.field("not_sent_to", watching.list_text(texts.Unreached)(value.not_sent_to)) .. watching.field("reference", watching.optional_text(texts.Reference)(value.reference)) .. watching.field("sent_at_unix_seconds", watching.number_text(value.sent_at_unix_seconds)))
 end
 
@@ -532,6 +553,7 @@ function kinds.SentCopy(watcher)
 end
 function texts.SentCopy(value)
 	--: is(value, SentCopy)
+	--: returns(String)
 	return watching.fields("SentCopy", watching.field("mail", texts.NewMail(value.mail)) .. watching.field("sent", texts.SentMail(value.sent)))
 end
 
@@ -566,11 +588,13 @@ function kinds.MailSender(watcher)
 end
 function texts.MailSender(_)
 	--: is(_, mail.MailSender)
+	--: returns(String)
 	return "MailSender"
 end
 function walks.MailSender(value, visitor)
 	--: is(value, mail.MailSender)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.MailSender
 	if take then take(value) end
 end
@@ -626,6 +650,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "mail.Attachment.read" then

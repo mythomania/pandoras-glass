@@ -118,6 +118,7 @@ local go_on
 local function remove(list, one)
 	--: is(list, List(Picture))
 	--: is(one, Picture)
+	--: returns()
 	for i = #list, 1, -1 do
 		if list[i] == one then table.remove(list, i) end
 	end
@@ -125,6 +126,7 @@ end
 
 local function stop(self)
 	--: is(self, Picture)
+	--: returns()
 	local process = self.process
 	self.process = nil
 	remove(self.pool.working, self)
@@ -136,6 +138,7 @@ local function read_about(self, all, profile)
 	--: is(self, Picture)
 	--: is(all, String)
 	--: is(profile, Optional(String))
+	--: returns()
 	local list = {}
 	--: is(list, List(String))
 	for text in all:gmatch("(%Z*)%z") do list[#list + 1] = text end
@@ -173,6 +176,7 @@ local function look(self, process, fit, done)
 	--: is(process, processes.Process)
 	--: is(fit, Optional(Size))
 	--: is(done, Function({ Optional(String), Number, Optional(String) }, {}))
+	--: returns()
 	local drawings = self.is_drawn and self.pool.opts.drawings or nil
 	local function whole(v) return min(2 ^ 30, max(1, floor(v))) end
 	process:ask({ fit and whole(fit.width) or 0, fit and whole(fit.height) or 0, self.is_small and 1 or 0 }, "about", self.step_ms, function(answer, why)
@@ -221,6 +225,7 @@ local function begin(self)
 	end
 	local function fail(why)
 		--: is(why, Optional(String))
+		--: returns()
 		if is_ended then return end
 		-- The next one gets a new one.
 		stop(self)
@@ -335,6 +340,7 @@ end
 
 function go_on(pool)
 	--: is(pool, Pool)
+	--: returns()
 	local waiting = pool.waiting
 	local i = 1
 	while i <= #waiting do
@@ -378,6 +384,7 @@ end
 local function add(self, job)
 	--: is(self, Picture)
 	--: is(job, Job)
+	--: returns()
 	local pool = self.pool
 	self.jobs[#self.jobs + 1] = job
 	if #self.jobs == 1 then pool.waiting[#pool.waiting + 1] = self end
@@ -424,6 +431,7 @@ end
 -- As get_rows and finish, for 16 bits per color: puts the rows into deep, turned. first: where the first pixel goes. done(nil), or done(why).
 local function get_deep(self, process, from, count, wide, deep, first, right, down, done)
 	--: is(self, Picture); is(process, processes.Process); is(from, Number); is(count, Number); is(wide, Number); is(deep, memories.UInt16s); is(first, Number); is(right, Number); is(down, Number); is(done, Function({ Optional(String) }, {}))
+	--: returns()
 	local memory = self.pool.opts.memory
 	process:ask({ from, count, 0 }, "rows", self.step_ms, function(answer, why)
 		if not answer then return done(why or "the image can't be read") end
@@ -456,6 +464,7 @@ local function get_rows(self, process, from, count, wide, done)
 	--: is(count, Number)
 	--: is(wide, Number)
 	--: is(done, Function({ Optional(memories.UInt32s), Optional(memories.Bytes), Optional(String) }, {}))
+	--: returns()
 	local memory = self.pool.opts.memory
 	process:ask({ from, count, 0 }, "rows", self.step_ms, function(answer, why)
 		if not answer then return done(nil, nil, why) end
@@ -478,6 +487,7 @@ function read_with(self, process, options, request, done)
 	--: is(options, Wanted)
 	--: is(request, Request)
 	--: is(done, Shown)
+	--: returns()
 	local opts = self.pool.opts
 	local memory, now_ms, wake = opts.memory, opts.now_ms, opts.socket.wake
 	local part, w, h = wanted(self, options)
@@ -511,6 +521,7 @@ function read_with(self, process, options, request, done)
 		--: is(row, Function({ Number }, {}))
 		--: is(wide, Number)
 		--: is(after, Function({}, {}))
+		--: returns()
 		local y, look_after = 0, max(1, floor(LOOK / wide))
 		local function some()
 			if request.is_cancelled then return after() end
@@ -526,6 +537,7 @@ function read_with(self, process, options, request, done)
 	end
 	local function get(from)
 		--: is(from, Number)
+		--: returns()
 		if request.is_cancelled then return done(nil) end
 		if from >= ask_h then
 			if not reducer then return finish_all() end

@@ -45,6 +45,7 @@ return function(opts)
 
 	local function names(path)
 		--: is(path, String)
+		--: returns(List(String))
 		local list = files.list(path)
 		local out = {}
 		--: is(out, List(String))
@@ -56,6 +57,7 @@ return function(opts)
 	function M.kinds() return names("/sys/class") end
 	function M.devices(kind)
 		--: is(kind, String)
+		--: returns(List(String))
 		return names("/sys/class/" .. kind)
 	end
 
@@ -71,6 +73,7 @@ return function(opts)
 
 	function M.look(path)
 		--: is(path, String)
+		--: returns(Map(String, Reading))
 		local out = {}
 		--: is(out, Map(String, Reading))
 		for _, entry in ipairs(files.list(path) or {}) do
@@ -125,6 +128,7 @@ return function(opts)
 	-- proc_pid_mountinfo(5): what would break the line is written in octal.
 	local function whole(text)
 		--: is(text, String)
+		--: returns(String)
 		return (text:gsub("\\(%d%d%d)", function(digits) return string.char((tonumber(digits, 8) or 0) % 256) end))
 	end
 	function M.mounts()

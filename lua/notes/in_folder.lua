@@ -28,6 +28,7 @@ local TRIES = 1000
 
 local function names_in(path)
 	--: is(path, String)
+	--: returns(List(String))
 	local names = {}
 	--: is(names, List(String))
 	for name in path:gmatch("[^/]+") do names[#names + 1] = name end

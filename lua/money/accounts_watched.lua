@@ -27,6 +27,7 @@ local function amount_watcher(watcher)
 end
 local function kind_amount_Amount(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(amount.Amount, amount.Amount))
 	return amount_watched.kinds.Amount(amount_watcher(watcher))
 end
 
@@ -37,6 +38,7 @@ local function days_watcher(watcher)
 end
 local function kind_days_Day(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(days.Day, days.Day))
 	return days_watched.kinds.Day(days_watcher(watcher))
 end
 
@@ -47,6 +49,7 @@ function kinds.Said(_)
 end
 function texts.Said(value)
 	--: is(value, accounts.Said)
+	--: returns(String)
 	return watching.fields("Said", watching.field("on", days_watched.texts.Day(value.on)) .. watching.field("amount", amount_watched.texts.Amount(value.amount)) .. watching.field("with", watching.quoted(value.with)) .. watching.field("text", watching.quoted(value.text)) .. watching.field("is_pending", watching.boolean_text(value.is_pending)) .. watching.field("categories", watching.list_text(watching.quoted)(value.categories)))
 end
 
@@ -57,6 +60,7 @@ function kinds.Booking(_)
 end
 function texts.Booking(value)
 	--: is(value, accounts.Booking)
+	--: returns(String)
 	return watching.fields("Booking", watching.field("key", watching.quoted(value.key)) .. watching.field("on", days_watched.texts.Day(value.on)) .. watching.field("amount", amount_watched.texts.Amount(value.amount)) .. watching.field("with", watching.quoted(value.with)) .. watching.field("text", watching.quoted(value.text)) .. watching.field("is_pending", watching.boolean_text(value.is_pending)) .. watching.field("categories", watching.list_text(watching.quoted)(value.categories)))
 end
 
@@ -67,6 +71,7 @@ function kinds.Balance(_)
 end
 function texts.Balance(value)
 	--: is(value, accounts.Balance)
+	--: returns(String)
 	return watching.fields("Balance", watching.field("amount", amount_watched.texts.Amount(value.amount)) .. watching.field("on", watching.optional_text(days_watched.texts.Day)(value.on)))
 end
 
@@ -112,11 +117,13 @@ function kinds.Account(watcher)
 end
 function texts.Account(value)
 	--: is(value, accounts.Account)
+	--: returns(String)
 	return watching.fields("Account", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Account(value, visitor)
 	--: is(value, accounts.Account)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Account
 	if take then take(value) end
 end
@@ -149,11 +156,13 @@ function kinds.Accounts(watcher)
 end
 function texts.Accounts(_)
 	--: is(_, accounts.Accounts)
+	--: returns(String)
 	return "Accounts"
 end
 function walks.Accounts(value, visitor)
 	--: is(value, accounts.Accounts)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Accounts
 	if take then take(value) end
 end
@@ -175,6 +184,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "accounts.Account.read_balances" then
 		walks.Account(call.on, visitor)
 	elseif call.does == "accounts.Account.list_bookings" then

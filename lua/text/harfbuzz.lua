@@ -91,6 +91,7 @@ local WHOLE_LETTERS = { Zyyy = true, Zinh = true, Latn = true, Grek = true, Cyrl
 
 local function tag(s)
 	--: is(s, String)
+	--: returns(Number)
 	local value = 0
 	for i = 1, 4 do value = value * 256 + (s:byte(i) or 32) end
 	return value
@@ -98,6 +99,7 @@ end
 
 local function tag_string(t)
 	--: is(t, Number)
+	--: returns(String)
 	return string.char(rshift(t, 24), band(rshift(t, 16), 255), band(rshift(t, 8), 255), band(t, 255))
 end
 
@@ -136,6 +138,7 @@ return function(hb, memory)
 	local function wrap_face(face, split)
 		--: is(face, c.hb_face_t)
 		--: is(split, Optional(Split))
+		--: returns(Face)
 		return setmetatable({
 			hb = face, upem = hb.hb_face_get_upem(face), glyph_count = hb.hb_face_get_glyph_count(face) or 0,
 			color = { paint = hb.hb_ot_color_has_paint(face), layers = hb.hb_ot_color_has_layers(face),
@@ -146,6 +149,7 @@ return function(hb, memory)
 
 	local function blob_of(data)
 		--: is(data, View)
+		--: returns(c.hb_blob_t)
 		return made(hb.hb_blob_create_HB_MEMORY_MODE_READONLY(data), "blob")
 	end
 
@@ -154,6 +158,7 @@ return function(hb, memory)
 	-- nil.
 	function M.face(data, index)
 		--: is(data, View)
+		--: returns(Face)
 		local blob = blob_of(data)
 		if index >= (hb.hb_face_count(blob) or 0) then error("no face " .. index .. " in font data", 2) end
 		return wrap_face(made(hb.hb_face_create(blob, index), "face"))
@@ -161,6 +166,7 @@ return function(hb, memory)
 
 	local function build(tables)
 		--: is(tables, Map(String, View))
+		--: returns(c.hb_face_t)
 		local face = made(hb.hb_face_builder_create(), "face")
 		for t, bytes in pairs(tables) do
 			local blob = blob_of(bytes)
@@ -209,6 +215,7 @@ return function(hb, memory)
 	-- A blob's bytes, or nil when it has none. Ends it.
 	local function take(blob)
 		--: is(blob, Optional(c.hb_blob_t))
+		--: returns(Optional(String))
 		if not blob then return nil end
 		local data = hb.hb_blob_get_data(blob)
 		local s = data and data:size() > 0 and data:text(0, data:size()) or nil
@@ -222,6 +229,7 @@ return function(hb, memory)
 		--: is(data, View)
 		--: is(index, Number)
 		--: is(weight, Number)
+		--: returns(Optional(String))
 		local blob = blob_of(data)
 		local face = made(hb.hb_face_create(blob, index), "face")
 		local wanted = made(hb.hb_subset_input_create_or_fail(), "list of what to keep")
@@ -301,6 +309,7 @@ return function(hb, memory)
 		--: is(face, c.hb_face_t)
 		--: is(variations, c.hb_variation_t)
 		--: is(synthetic, Optional(Synthetic))
+		--: returns(c.hb_font_t)
 		local font = made(hb.hb_font_create(face), "font")
 		hb.hb_font_set_scale(font, scale, scale)
 		if variations:size() > 0 then hb.hb_font_set_variations(font, variations) end
@@ -337,6 +346,7 @@ return function(hb, memory)
 		--: is(features, Optional(Map(String, Number)))
 		--: is(synthetic, Optional(Synthetic))
 		--: is(variations, Optional(Variations))
+		--: returns(Font)
 		local tags = {}
 		for t in pairs(variations or {}) do tags[#tags + 1] = t end
 		local list = new.hb_variation_t(#tags)
@@ -398,6 +408,7 @@ return function(hb, memory)
 	-- with four arguments).
 	local function names_others(font)
 		--: is(font, Font)
+		--: returns(Boolean)
 		local split = font.face.split
 		return split ~= nil and split.tables["CFF "] ~= nil
 	end
@@ -434,6 +445,7 @@ return function(hb, memory)
 		--: is(font, Font)
 		--: is(text, String)
 		--: is(script, Optional(String))
+		--: returns(Boolean)
 		local face = font.face
 		if face.has_positions and script and script ~= "Hebr" then return true end
 		-- Without a script, HarfBuzz takes that of a letter.
@@ -469,6 +481,7 @@ return function(hb, memory)
 		--: is(script, Optional(String))
 		--: is(language, Optional(String))
 		--: is(take, Take)
+		--: returns()
 		local font = self.hb
 		if self.face.split and not needs_no_outline(self, text:sub(offset + 1, offset + length), script) then font = whole(self) end
 		hb.hb_buffer_clear_contents(buffer)
@@ -621,6 +634,7 @@ return function(hb, memory)
 	--: is(painted, List(Paint))
 	local function add(op)
 		--: is(op, Paint)
+		--: returns()
 		painted[#painted + 1] = op
 	end
 
@@ -666,6 +680,7 @@ return function(hb, memory)
 	-- isn't a font's: HarfBuzz itself never starts one.
 	function Font:paint(glyph, palette)
 		--: is(palette, Number)
+		--: returns(Optional(List(Paint)))
 		local funcs = paint_funcs or make_paint_funcs()
 		paint_funcs, painted = funcs, {}
 		local font, id = drawing(self, glyph)

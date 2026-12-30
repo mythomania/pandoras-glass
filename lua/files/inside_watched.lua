@@ -25,6 +25,7 @@ local Format_originals = weak_map() --: is(Format_originals, Map(inside.Format, 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -53,10 +54,12 @@ end
 local function walk_file_File(value, visitor)
 	--: is(value, file.File)
 	--: is(visitor, Visitor)
+	--: returns()
 	file_watched.walks.File(value, file_visitor(visitor))
 end
 local function kind_file_File(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(file.File, file.File))
 	return file_watched.kinds.File(file_watcher(watcher))
 end
 
@@ -73,10 +76,12 @@ end
 local function walk_collection_Collection(value, visitor)
 	--: is(value, collection.Collection)
 	--: is(visitor, Visitor)
+	--: returns()
 	collection_watched.walks.Collection(value, collection_visitor(visitor))
 end
 local function kind_collection_Collection(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(collection.Collection, collection.Collection))
 	return collection_watched.kinds.Collection(collection_watcher(watcher))
 end
 
@@ -93,10 +98,12 @@ end
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
 	--: is(visitor, Visitor)
+	--: returns()
 	folder_watched.walks.Folder(value, folder_visitor(visitor))
 end
 local function kind_folder_Folder(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.Folder, folder.Folder))
 	return folder_watched.kinds.Folder(folder_watcher(watcher))
 end
 
@@ -120,11 +127,13 @@ function kinds.OneContent(watcher)
 end
 function texts.OneContent(value)
 	--: is(value, inside.OneContent)
+	--: returns(String)
 	return watching.fields("OneContent", watching.field("file", file_watched.texts.File(value.file)))
 end
 function walks.OneContent(value, visitor)
 	--: is(value, inside.OneContent)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_file_File(value.file, visitor)
 end
 
@@ -150,11 +159,13 @@ function kinds.FolderInside(watcher)
 end
 function texts.FolderInside(value)
 	--: is(value, inside.FolderInside)
+	--: returns(String)
 	return watching.fields("FolderInside", watching.field("folder", folder_watched.texts.Folder(value.folder)) .. watching.field("problems", watching.list_text(watching.quoted)(value.problems)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.loses_if_changed)))
 end
 function walks.FolderInside(value, visitor)
 	--: is(value, inside.FolderInside)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_folder_Folder(value.folder, visitor)
 end
 
@@ -180,11 +191,13 @@ function kinds.FilesInside(watcher)
 end
 function texts.FilesInside(value)
 	--: is(value, inside.FilesInside)
+	--: returns(String)
 	return watching.fields("FilesInside", watching.field("collection", collection_watched.texts.Collection(value.collection)) .. watching.field("problems", watching.list_text(watching.quoted)(value.problems)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.loses_if_changed)))
 end
 function walks.FilesInside(value, visitor)
 	--: is(value, inside.FilesInside)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_collection_Collection(value.collection, visitor)
 end
 
@@ -193,12 +206,14 @@ function kinds.Inside(watcher)
 	--: returns(watching.Kind(inside.Inside, inside.Inside))
 	local function unwrap(value)
 		--: is(value, inside.Inside)
+		--: returns(inside.Inside)
 		if value.is == "one content" then return kinds.OneContent(watcher).unwrap(value)
 		elseif value.is == "folder" then return kinds.FolderInside(watcher).unwrap(value)
 		else return kinds.FilesInside(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, inside.Inside)
+		--: returns(inside.Inside)
 		if value.is == "one content" then return kinds.OneContent(watcher).wrap(value)
 		elseif value.is == "folder" then return kinds.FolderInside(watcher).wrap(value)
 		else return kinds.FilesInside(watcher).wrap(value) end
@@ -207,6 +222,7 @@ function kinds.Inside(watcher)
 end
 function texts.Inside(value)
 	--: is(value, inside.Inside)
+	--: returns(String)
 		if value.is == "one content" then return texts.OneContent(value)
 		elseif value.is == "folder" then return texts.FolderInside(value)
 		else return texts.FilesInside(value) end
@@ -214,6 +230,7 @@ end
 function walks.Inside(value, visitor)
 	--: is(value, inside.Inside)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "one content" then walks.OneContent(value, visitor)
 		elseif value.is == "folder" then walks.FolderInside(value, visitor)
 		else walks.FilesInside(value, visitor) end
@@ -259,11 +276,13 @@ function kinds.Format(watcher)
 end
 function texts.Format(value)
 	--: is(value, inside.Format)
+	--: returns(String)
 	return watching.fields("Format", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Format(value, visitor)
 	--: is(value, inside.Format)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Format
 	if take then take(value) end
 end
@@ -278,6 +297,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "file.Writing.write" then

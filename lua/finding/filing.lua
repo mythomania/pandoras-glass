@@ -57,6 +57,7 @@ M.LOCK = ".lock"
 
 local function is_damaged(why)
 	--: is(why, String)
+	--: returns(Boolean)
 	return why:find("malformed", 1, true) ~= nil or why:find("not a database", 1, true) ~= nil
 end
 
@@ -67,12 +68,14 @@ function M.serve(options)
 	--: is(files, Map(String, filed.File)); is(dirty, Map(String, Boolean)); is(searches, Map(String, Searching)); is(order, List(String)); is(locks, Map(String, rows.Database))
 	local function unlock(path)
 		--: is(path, String)
+		--: returns()
 		local own = locks[path]
 		locks[path] = nil
 		if own then own:close() end
 	end
 	local function lock(path)
 		--: is(path, String)
+		--: returns()
 		if locks[path] then return end
 		local own, why = rows.open(options.library, path .. M.LOCK)
 		if not own then error(why or "", 0) end
@@ -86,6 +89,7 @@ function M.serve(options)
 	end
 	local function drop(path)
 		--: is(path, String)
+		--: returns()
 		local own = files[path]
 		files[path], dirty[path] = nil, nil
 		if own then own:close() end

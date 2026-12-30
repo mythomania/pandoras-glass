@@ -46,6 +46,7 @@ local OpenedFilm_whole = weak_map() --: is(OpenedFilm_whole, Map(OpenedFilm, ope
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -74,10 +75,12 @@ end
 local function walk_file_File(value, visitor)
 	--: is(value, file.File)
 	--: is(visitor, Visitor)
+	--: returns()
 	file_watched.walks.File(value, file_visitor(visitor))
 end
 local function kind_file_File(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(file.File, file.File))
 	return file_watched.kinds.File(file_watcher(watcher))
 end
 
@@ -112,10 +115,12 @@ end
 local function walk_pictures_Picture(value, visitor)
 	--: is(value, pictures_watched.Picture)
 	--: is(visitor, Visitor)
+	--: returns()
 	pictures_watched.walks.Picture(value, pictures_visitor(visitor))
 end
 local function kind_pictures_Picture(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Picture, pictures_watched.Picture))
 	return pictures_watched.kinds.Picture(pictures_watcher(watcher))
 end
 
@@ -142,15 +147,18 @@ local function films_visitor(visitor)
 end
 local function kind_films_About(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(films.About, films_watched.About))
 	return films_watched.kinds.About(films_watcher(watcher))
 end
 local function walk_films_Film(value, visitor)
 	--: is(value, films_watched.Film)
 	--: is(visitor, Visitor)
+	--: returns()
 	films_watched.walks.Film(value, films_visitor(visitor))
 end
 local function kind_films_Film(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(films.Film, films_watched.Film))
 	return films_watched.kinds.Film(films_watcher(watcher))
 end
 
@@ -167,10 +175,12 @@ end
 local function walk_playing_Player(value, visitor)
 	--: is(value, playing.Player)
 	--: is(visitor, Visitor)
+	--: returns()
 	playing_watched.walks.Player(value, playing_visitor(visitor))
 end
 local function kind_playing_Player(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(playing.Player, playing.Player))
 	return playing_watched.kinds.Player(playing_watcher(watcher))
 end
 
@@ -214,11 +224,13 @@ function kinds.OpenedPicture(watcher)
 end
 function texts.OpenedPicture(value)
 	--: is(value, OpenedPicture)
+	--: returns(String)
 	return watching.fields("OpenedPicture", watching.field("picture", pictures_watched.texts.Picture(value.picture)) .. watching.field("icc_profile", watching.optional_text(watching.content_text)(value.icc_profile)) .. watching.field("exif", watching.optional_text(watching.content_text)(value.exif)) .. watching.field("about", watching.optional_text(films_watched.texts.About)(value.about)))
 end
 function walks.OpenedPicture(value, visitor)
 	--: is(value, OpenedPicture)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.OpenedPicture
 	if take then take(value) end
 	walk_pictures_Picture(value.picture, visitor)
@@ -255,11 +267,13 @@ function kinds.PictureOpener(watcher)
 end
 function texts.PictureOpener(_)
 	--: is(_, opening.PictureOpener)
+	--: returns(String)
 	return "PictureOpener"
 end
 function walks.PictureOpener(value, visitor)
 	--: is(value, opening.PictureOpener)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.PictureOpener
 	if take then take(value) end
 end
@@ -271,6 +285,7 @@ function kinds.Problem(_)
 end
 function texts.Problem(value)
 	--: is(value, opening.Problem)
+	--: returns(String)
 	return watching.fields("Problem", watching.field("at_seconds", watching.optional_text(watching.number_text)(value.at_seconds)) .. watching.field("why", watching.quoted(value.why)))
 end
 
@@ -323,11 +338,13 @@ function kinds.OpenedFilm(watcher)
 end
 function texts.OpenedFilm(value)
 	--: is(value, OpenedFilm)
+	--: returns(String)
 	return watching.fields("OpenedFilm", watching.field("film", films_watched.texts.Film(value.film)))
 end
 function walks.OpenedFilm(value, visitor)
 	--: is(value, OpenedFilm)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.OpenedFilm
 	if take then take(value) end
 	walk_films_Film(value.film, visitor)
@@ -364,11 +381,13 @@ function kinds.FilmOpener(watcher)
 end
 function texts.FilmOpener(_)
 	--: is(_, opening.FilmOpener)
+	--: returns(String)
 	return "FilmOpener"
 end
 function walks.FilmOpener(value, visitor)
 	--: is(value, opening.FilmOpener)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.FilmOpener
 	if take then take(value) end
 end
@@ -416,6 +435,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "file.Writing.write" then

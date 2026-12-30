@@ -65,11 +65,13 @@ local COPIED_AT_ONCE, STEP_MS = 4 * 2 ^ 20, 100
 
 local function text(value)
 	--: is(value, Optional(Value))
+	--: returns(String)
 	if type(value) ~= "string" then error("a text was expected", 0) end
 	return value
 end
 local function number(value)
 	--: is(value, Optional(Value))
+	--: returns(Number)
 	if type(value) ~= "number" then error("a number was expected", 0) end
 	return value
 end
@@ -149,6 +151,7 @@ end
 local function with_program(rights, is_program)
 	--: is(rights, Number)
 	--: is(is_program, Boolean)
+	--: returns(Number)
 	local all = 0
 	for _, who in ipairs({ 64, 8, 1 }) do
 		local own = math.floor(rights / who) % 8
@@ -173,6 +176,7 @@ local function work(disk, memory, random, now_ms)
 	--: is(does, Map(String, Function({ List(Value) }, { Answer, Optional(String) }))); is(writing, Map(String, Writing))
 	local function name_of(path)
 		--: is(path, String)
+		--: returns(String)
 		return path:match("[^/]*$") or path
 	end
 	local function changed(name)
@@ -187,10 +191,12 @@ local function work(disk, memory, random, now_ms)
 	end
 	local function part_of(name)
 		--: is(name, String)
+		--: returns(String)
 		return "." .. name:sub(1, 200) .. ".part-" .. hash.hex(random(8))
 	end
 	local function at(held, name)
 		--: is(held, Held); is(name, String)
+		--: returns(String)
 		return held.path .. "/" .. name
 	end
 	local function at_path(path, name)
@@ -307,6 +313,7 @@ local function work(disk, memory, random, now_ms)
 	end
 	local function named(full, name, status)
 		--: is(full, String); is(name, String); is(status, Status)
+		--: returns(apart_values.Fields)
 		local own = to_value(status)
 		own.fields.name = name
 		if status.kind == "link" then own.fields.leads_to = disk.read_link(full) or "" end
@@ -455,6 +462,7 @@ local function work(disk, memory, random, now_ms)
 	-- is_there: whether it still has its temporary name.
 	local function close(own, is_there)
 		--: is(own, Writing); is(is_there, Boolean)
+		--: returns()
 		writing[own.part] = nil
 		own.file:close()
 		local now = is_there and disk.status(at(own.folder, own.part))
@@ -489,6 +497,7 @@ local function work(disk, memory, random, now_ms)
 		local held, name, part = own.folder, own.name, own.part
 		local function is_that(called)
 			--: is(called, String)
+			--: returns(Boolean)
 			local now = disk.status(at(held, called))
 			-- If it has gained another hard link, only this one would be replaced.
 			return now ~= nil and is_still(now, before) and now.places == before.places

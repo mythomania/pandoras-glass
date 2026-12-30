@@ -134,6 +134,7 @@ end
 local function push(queue, event)
 	--: is(queue, Queue)
 	--: is(event, Event)
+	--: returns()
 	queue.events[#queue.events + 1] = event
 end
 
@@ -141,6 +142,7 @@ end
 local function run_later(queue, fn)
 	--: is(queue, Queue)
 	--: is(fn, Function({}, {}))
+	--: returns()
 	queue.callbacks[#queue.callbacks + 1] = fn
 end
 
@@ -157,6 +159,7 @@ local function setup(conn, system, opts, where)
 	--: is(system, System)
 	--: is(opts, Options)
 	--: is(where, Where)
+	--: returns(Window)
 	local function required(interface)
 		return conn:global(interface) or error("the Wayland compositor offers no " .. interface, 0)
 	end
@@ -400,6 +403,7 @@ end
 
 function Window:decorated(csd)
 	--: is(csd, Boolean)
+	--: returns()
 	if csd == self.csd then return end
 	self.csd = csd
 	if self.opened then push(self.queue, { type = "decoration", csd = csd }) end
@@ -408,6 +412,7 @@ end
 -- The compositor has sent its size, which is required before anything can be shown.
 function Window:shown_as(w, h)
 	--: is(w, Optional(Number)); is(h, Optional(Number))
+	--: returns()
 	local is_first = not self.configured
 	self.configured = true
 	if w and h then self.surface:resize(w, h) end
@@ -416,6 +421,7 @@ end
 
 function Window:remembers(remembered)
 	--: is(remembered, Remembered)
+	--: returns()
 	self.remembered = remembered
 end
 
@@ -585,6 +591,7 @@ end
 -- where: nil for an ordinary window
 function Window:be_toplevel(where)
 	--: is(where, Optional(places.Pinned))
+	--: returns()
 	local conn, opts, surface = self.conn, self.opts, self.surface
 	local xdg_surface = conn:new_id()
 	conn:send(self.wm_base, 2, u32(xdg_surface) .. u32(surface.id)) -- get_xdg_surface
@@ -678,6 +685,7 @@ end
 
 function Window:be_pinned(where)
 	--: is(where, places.Pinned)
+	--: returns()
 	local conn, surface, global = self.conn, self.surface, self.layer_shell
 	self.popups:belong_to(surface, nil, nil)
 	local is_there, output = self:screen_for(where.screen)
@@ -704,6 +712,7 @@ end
 -- The role of a surface can't change, so a different one needs a new surface. There are no further events for the old one.
 function Window:leave_place(w, h)
 	--: is(w, Number); is(h, Number)
+	--: returns()
 	self.popups:close(true)
 	self.popups:attach(nil)
 	self.extent = nil
@@ -787,6 +796,7 @@ end
 
 function Window:shift(left, top)
 	--: is(left, Number); is(top, Number)
+	--: returns()
 	self.shifting = { left = left, top = top }
 end
 
@@ -853,6 +863,7 @@ end
 
 function Window:configure(m)
 	--: is(m, String)
+	--: returns()
 	local xdg_surface = self.xdg_surface
 	if xdg_surface then self.conn:send(xdg_surface, 4, m:sub(1, 4)) end -- ack_configure
 	local p = self.pending
@@ -870,6 +881,7 @@ end
 
 function Window:add_output(global)
 	--: is(global, wire.Global)
+	--: returns()
 	local id, version = self.conn:bind(global, 4)
 	local output = { global = global, id = id, version = version, scale = 1, name = nil, extent = nil }
 	--: is(output, surfaces.Output)
@@ -935,6 +947,7 @@ end
 -- by committing a buffer.
 function Window:resize(w, h)
 	--: is(w, Number); is(h, Number)
+	--: returns(Boolean)
 	local where, layer, tag = self.where, self.layer, self.tagged
 	if where.is == "pinned" then
 		-- Sends a "resize". This is also its size when it becomes an ordinary window again.
@@ -972,12 +985,14 @@ function Window:open_popup(place) return self.popups:open(nil, place) end
 -- Whether the pointer or a finger is on it. If not, the last press was somewhere else, and its serial is outdated.
 local function is_held(self)
 	--: is(self, Window)
+	--: returns(Boolean)
 	local fingers = self.fingers
 	return self:pointed() ~= nil or fingers ~= nil and fingers:are_down()
 end
 
 local function grab(self, opcode, payload)
 	--: is(self, Window)
+	--: returns()
 	local seat, serial = self.seat, is_held(self) and self.button_serial
 	local toplevel = self.toplevel
 	if seat and serial and toplevel then self.conn:send(toplevel, opcode, u32(seat.id) .. u32(serial) .. payload) end
@@ -985,6 +1000,7 @@ end
 
 function Window:set_title(title)
 	--: is(title, String)
+	--: returns()
 	self.title = title
 	local toplevel = self.toplevel
 	if toplevel then self.conn:send(toplevel, 2, wire.string(title .. (self.mark or ""))) end
@@ -1021,6 +1037,7 @@ end
 
 function Window:come_forward(token)
 	--: is(token, String)
+	--: returns()
 	local activator = activator_of(self)
 	if activator then self.conn:send(activator, 2, wire.string(token) .. u32(self.surface.id)) end -- activate
 end
@@ -1073,6 +1090,7 @@ end
 
 function Window:look_through(x, y)
 	--: is(x, Number); is(y, Number)
+	--: returns()
 	local own = self.own
 	local now = self.system.now_ms()
 	-- Don't retry immediately after a failed attempt.
@@ -1097,6 +1115,7 @@ end
 
 function Window:edgeless(whether)
 	--: is(whether, Boolean)
+	--: returns()
 	local own = self.own
 	-- Hyprland doesn't know the window before its first frame.
 	if not own or self.is_edgeless == whether or not self.is_shown or not self.surface:ready() then return end
@@ -1106,6 +1125,7 @@ end
 
 function Window:keep_shape(whether)
 	--: is(whether, Boolean)
+	--: returns()
 	local own = self.own
 	if not own or self.keeps_shape == whether or not self.is_shown or not self.surface:ready() then return end
 	self.keeps_shape = whether
@@ -1114,6 +1134,7 @@ end
 
 function Window:show_menu(x, y)
 	--: is(x, Number); is(y, Number)
+	--: returns()
 	grab(self, 4, u32(floor(x / self.scale)) .. u32(floor(y / self.scale))) -- show_window_menu
 end
 
@@ -1130,6 +1151,7 @@ end
 
 function Window:begin_resize(edge, shape)
 	--: is(edge, String); is(shape, Optional(Number))
+	--: returns()
 	local own, opts = self.own, self.opts
 	local function begin() grab(self, 6, u32(EDGES[edge] or error("a window has no edge " .. tostring(edge)))) end
 	if not own or not shape or #edge ~= 1 or not self:pointed() then return begin() end
@@ -1151,6 +1173,7 @@ end
 -- seat loses the capability, and created again when it regains it.
 function Window:seat_capabilities(seat, caps)
 	--: is(seat, Seat)
+	--: returns()
 	local conn = self.conn
 	local function release(device, opcode)
 		if seat.version >= 3 then conn:destroy(device, opcode) else conn:forget(device) end
@@ -1209,12 +1232,14 @@ end
 -- The pointer's position on that surface, in its device pixels.
 function Window:pointer_position(on)
 	--: is(on, Target)
+	--: returns(Number, Number)
 	return self.pointer_x * on.surface.scale, self.pointer_y * on.surface.scale
 end
 
 -- time: nil if the compositor sends none
 function Window:pointer_moved(m, o, time)
 	--: is(time, Optional(Number))
+	--: returns()
 	self.pointer_x, self.pointer_y = read_fixed(m, o), read_fixed(m, o + 4)
 	local on, asked_at = self:pointed(), self.move_asked_at
 	if not on then return end
@@ -1234,6 +1259,7 @@ end
 
 function Window:pointer_event(seat, opcode, m)
 	--: is(seat, Seat)
+	--: returns()
 	local scrolling = self.scrolling
 	-- A desktop that moves the window takes the pointer away.
 	if self.move_asked_at and (opcode == 0 or opcode == 1 or opcode == 3) then
@@ -1331,6 +1357,7 @@ function Window:hide_cursor() self.cursor:hide() end
 local function set_modifiers(kb, mods)
 	--: is(kb, Keyboard)
 	--: is(mods, Modifiers)
+	--: returns()
 	kb:set_state(mods.depressed, mods.latched, mods.locked, mods.group)
 end
 
@@ -1458,6 +1485,7 @@ end
 
 function Window:push_key(e, time, is_repeat)
 	--: is(e, keyboards.Event)
+	--: returns()
 	push(self.queue, { type = "key", key = e.key, text = e.text, time = time, shift = e.shift, ctrl = e.ctrl, alt = e.alt,
 		super = e.super, ["repeat"] = is_repeat or nil })
 end
@@ -1535,6 +1563,7 @@ end
 
 function Window:get_clipboard(which, fn)
 	--: is(fn, Function({ Optional(String) }, {}))
+	--: returns()
 	if self.seat then
 		self.seat.selections:get(which, fn)
 	else
@@ -1545,6 +1574,7 @@ end
 function Window:offer(which, offered)
 	--: is(which, String)
 	--: is(offered, Optional(Offered))
+	--: returns()
 	if self.seat then self.seat.selections:offer(which, offered, self.input_serial) end
 end
 
@@ -1558,6 +1588,7 @@ function Window:drag(offered, icon, popup)
 	--: is(offered, Offered)
 	--: is(icon, Optional(Icon))
 	--: is(popup, Optional(window_popups.Popup))
+	--: returns(Boolean)
 	local seat, serial = self.seat, self.button_serial
 	if not seat or not serial or not self:pointed() then return false end
 	local on = popup and self.popups:own(popup)
@@ -1584,6 +1615,7 @@ function Window:ready() return self.configured and self.surface:ready() end
 function Window:show(list, changed)
 	--: is(list, lists.DisplayList)
 	--: is(changed, List(region.Rect))
+	--: returns()
 	if self.configured then self.surface:show(list, changed) end
 end
 

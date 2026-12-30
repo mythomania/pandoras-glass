@@ -25,6 +25,7 @@ Link.__index = Link
 local function finish(self, why)
 	--: is(self, Link)
 	--: is(why, String)
+	--: returns()
 	if self.is_closed then return end
 	self:close()
 	self.hearing.ended(why)
@@ -32,6 +33,7 @@ end
 
 local function write(self)
 	--: is(self, Link)
+	--: returns()
 	while #self.queue > 0 and not self.is_closed do
 		local first = self.queue[1] or ""
 		-- Only so much, as cutting a long text again and again would copy it each time.
@@ -55,6 +57,7 @@ end
 
 local function read(self)
 	--: is(self, Link)
+	--: returns()
 	for _ = 1, IN_A_ROW do
 		if self.is_closed then return end
 		local data, why = self.stream:read(PIECE)
@@ -66,6 +69,7 @@ end
 
 local function watch(self)
 	--: is(self, Link)
+	--: returns()
 	if self.is_closed then return end
 	self.stream:watch(function()
 		local had = #self.queue > 0
@@ -78,6 +82,7 @@ end
 function M.link(stream, hearing)
 	--: is(stream, Stream)
 	--: is(hearing, Hearing)
+	--: returns(Link)
 	local self = setmetatable({ stream = stream, hearing = hearing, queue = {}, at = 1, left = 0, is_closed = false, trouble = nil }, Link)
 	--: is(self.queue, List(String))
 	--: is(self.trouble, Optional(String))
@@ -87,6 +92,7 @@ end
 
 function Link:send(data)
 	--: is(data, String)
+	--: returns()
 	if self.is_closed or data == "" or self.trouble then return end
 	local was_empty = #self.queue == 0
 	self.queue[#self.queue + 1] = data

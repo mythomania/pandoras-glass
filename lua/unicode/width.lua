@@ -23,6 +23,7 @@ end
 
 function M.of(cp)
 	--: is(cp, Number)
+	--: returns(Number, Boolean)
 	local value = known[cp]
 	if not value then
 		value = lookup(cp)

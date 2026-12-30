@@ -32,6 +32,7 @@ local File_originals = weak_map() --: is(File_originals, Map(file.File, file.Fil
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -48,6 +49,7 @@ local function property_visitor(visitor)
 end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Property, property_watched.Property))
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 
@@ -58,6 +60,7 @@ function kinds.Coming(_)
 end
 function texts.Coming(value)
 	--: is(value, file.Coming)
+	--: returns(String)
 	return watching.fields("Coming", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
 
@@ -68,6 +71,7 @@ function kinds.Range(_)
 end
 function texts.Range(value)
 	--: is(value, file.Range)
+	--: returns(String)
 	return watching.fields("Range", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("count_bytes", watching.number_text(value.count_bytes)))
 end
 
@@ -112,11 +116,13 @@ function kinds.Writing(watcher)
 end
 function texts.Writing(_)
 	--: is(_, file.Writing)
+	--: returns(String)
 	return "Writing"
 end
 function walks.Writing(value, visitor)
 	--: is(value, file.Writing)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Writing
 	if take then take(value) end
 end
@@ -231,11 +237,13 @@ function kinds.File(watcher)
 end
 function texts.File(value)
 	--: is(value, file.File)
+	--: returns(String)
 	return watching.fields("File", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("version", watching.optional_text(watching.quoted)(value.version)) .. watching.field("is_program", watching.optional_text(watching.boolean_text)(value.is_program)) .. watching.field("unpacks_before_bytes", watching.optional_text(watching.number_text)(value.unpacks_before_bytes)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.loses_if_changed)) .. watching.field("is_size_needed_first", watching.optional_text(watching.boolean_text)(value.is_size_needed_first)))
 end
 function walks.File(value, visitor)
 	--: is(value, file.File)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.File
 	if take then take(value) end
 end
@@ -257,6 +265,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "file.Writing.write" then
