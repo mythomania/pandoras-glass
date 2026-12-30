@@ -22,6 +22,7 @@ return function(files)
 	-- The last line whose place has it is what is seen there.
 	local function mount_of(path)
 		--: is(path, String)
+		--: returns(Optional(Mount))
 		local whole, found = files.realpath(path), nil
 		--: is(found, Optional(Mount))
 		if not whole then return nil end
@@ -32,14 +33,13 @@ return function(files)
 		end
 		return found
 	end
-	--: is_function(mount_of, { String }, { Optional(Mount) })
 	-- nil if it's on none.
 	local function device_of(mount)
 		--: is(mount, Mount)
+		--: returns(Optional(String))
 		local own = mount.source:sub(1, 5) == "/dev/" and files.realpath(mount.source) or nil
 		return own and own:match("[^/]+$") or nil
 	end
-	--: is_function(device_of, { Mount }, { Optional(String) })
 
 	local function said(path)
 		--: is(path, String)
@@ -48,6 +48,7 @@ return function(files)
 	-- Also what it's made of: a partition of a disk, or what is below an encryption or several disks as one.
 	local function look(name, place)
 		--: is(name, String); is(place, indexed.Place)
+		--: returns()
 		local at = "/sys/class/block/" .. name
 		local whole, below = files.realpath(at) or "", files.list(at .. "/slaves") or {}
 		if said(at .. "/dm/uuid"):sub(1, 6) == "CRYPT-" then place.is_encrypted = true end
@@ -59,17 +60,16 @@ return function(files)
 			if disk then look(disk, place) end
 		end
 	end
-	--: is_function(look, { String, indexed.Place }, {})
 
 	-- The file system's own identifier, which is the same wherever it's plugged in.
 	local function disk_of(device)
 		--: is(device, String)
+		--: returns(Optional(String))
 		for _, one in ipairs(files.list(BY_UUID) or {}) do
 			if (files.read_link(BY_UUID .. "/" .. one.name) or ""):match("[^/]+$") == device then return one.name end
 		end
 		return nil
 	end
-	--: is_function(disk_of, { String }, { Optional(String) })
 	-- Whether the system mounts something there at each start.
 	local function is_always_mounted(path)
 		--: is(path, String)

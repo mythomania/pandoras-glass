@@ -104,13 +104,14 @@ local M = {}
 
 function M.text_block(block)
 	--: is(block, Block)
+	--: returns(Optional(TextBlock))
 	if block.is == "paragraph" then return block elseif block.is == "heading" then return block elseif block.is == "code" then return block else return nil end
 end
---: is_function(M.text_block, { Block }, { Optional(TextBlock) })
 
 -- The blocks right in it, without those in notes.
 function M.inner(block)
 	--: is(block, Block)
+	--: returns(List(Block))
 	local all = {}
 	--: is(all, List(Block))
 	if block.is == "quote" then return block.blocks
@@ -122,14 +123,15 @@ function M.inner(block)
 	else return all end
 	return all
 end
---: is_function(M.inner, { Block }, { List(Block) })
 
 function M.texts(blocks)
 	--: is(blocks, List(Block))
+	--: returns(List(TextBlock))
 	local all = {}
 	--: is(all, List(TextBlock))
 	local function add(list)
 		--: is(list, List(Block))
+		--: returns()
 		for _, block in ipairs(list) do
 			local own = M.text_block(block)
 			if own then
@@ -138,30 +140,29 @@ function M.texts(blocks)
 			else add(M.inner(block)) end
 		end
 	end
-	--: is_function(add, { List(Block) }, {})
 	add(blocks)
 	return all
 end
---: is_function(M.texts, { List(Block) }, { List(TextBlock) })
 
 -- Those in a note; none for all other marks.
 function M.noted(mark)
 	--: is(mark, Mark)
+	--: returns(List(TextBlock))
 	if mark.is == "note" then return M.texts(mark.blocks) else return {} end
 end
---: is_function(M.noted, { Mark }, { List(TextBlock) })
 
 function M.plain(blocks)
 	--: is(blocks, List(Block))
+	--: returns(String)
 	local lines = {}
 	--: is(lines, List(String))
 	for _, block in ipairs(M.texts(blocks)) do lines[#lines + 1] = block.text end
 	return table.concat(lines, "\n")
 end
---: is_function(M.plain, { List(Block) }, { String })
 
 function M.accepted(block)
 	--: is(block, TextBlock)
+	--: returns(String)
 	local text, gone = block.text, {}
 	--: is(gone, List(Span))
 	for _, mark in ipairs(block.marks) do if mark.is == "deletion" then gone[#gone + 1] = { from_byte = mark.from_byte, to_byte = mark.to_byte } else continue end end
@@ -169,7 +170,6 @@ function M.accepted(block)
 	for _, one in ipairs(gone) do text = text:sub(1, one.from_byte) .. text:sub(one.to_byte + 1) end
 	return text
 end
---: is_function(M.accepted, { TextBlock }, { String })
 
 -- Where each letter begins, and past the last one.
 local function letters(text)
@@ -183,6 +183,7 @@ end
 
 function M.find(blocks, wanted, ignores_case)
 	--: is(blocks, List(Block)); is(wanted, String); is(ignores_case, Boolean)
+	--: returns(List(Passage))
 	local found = {}
 	--: is(found, List(Passage))
 	if ignores_case then wanted = fold(wanted) end
@@ -217,10 +218,10 @@ function M.find(blocks, wanted, ignores_case)
 	end
 	return found
 end
---: is_function(M.find, { List(Block), String, Boolean }, { List(Passage) })
 
 function M.problem_of_span(block, from_byte, to_byte)
 	--: is(block, TextBlock); is(from_byte, Number); is(to_byte, Number)
+	--: returns(Optional(String))
 	local text = block.text
 	if from_byte < 0 or to_byte < from_byte or to_byte > #text or from_byte % 1 ~= 0 or to_byte % 1 ~= 0 then return ("there is no part of this text from %s to %s"):format(from_byte, to_byte) end
 	for _, at in ipairs({ from_byte, to_byte }) do
@@ -229,10 +230,10 @@ function M.problem_of_span(block, from_byte, to_byte)
 	end
 	return nil
 end
---: is_function(M.problem_of_span, { TextBlock, Number, Number }, { Optional(String) })
 
 function M.any_reader(tools, readers)
 	--: is(tools, results.Tools); is(readers, List(Reader))
+	--: returns(Reader)
 	local formats, by_name = {}, {}
 	--: is(formats, List(Format)); is(by_name, Map(String, Reader))
 	for _, reader in ipairs(readers) do
@@ -246,13 +247,12 @@ function M.any_reader(tools, readers)
 		return reader.read(original, told)
 	end }
 end
---: is_function(M.any_reader, { results.Tools, List(Reader) }, { Reader })
 
 function M.format(formats, name)
 	--: is(formats, List(Format)); is(name, String)
+	--: returns(Optional(Format))
 	for _, one in ipairs(formats) do if one.name == name then return one end end
 	return nil
 end
---: is_function(M.format, { List(Format), String }, { Optional(Format) })
 
 return M

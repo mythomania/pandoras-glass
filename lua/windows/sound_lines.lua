@@ -20,6 +20,7 @@ return function(options)
 
 	local function line_of(own, channels, rate)
 		--: is(own, win.win_sound); is(channels, Number); is(rate, Number)
+		--: returns(lines.Line)
 		local about, following = memory.Doubles(c.WIN_SOUND_ABOUT), {} --: is(following, Map(results.Follower(lines.Happening), Boolean))
 		-- has_told: of the room that there is, until something is written
 		local is_closed, has_told, lost, over = false, false, 0, nil --: is(over, Optional(String))
@@ -76,7 +77,6 @@ return function(options)
 		end } --: is(line, lines.Line)
 		return line
 	end
-	--: is_function(line_of, { win.win_sound, Number, Number }, { lines.Line })
 
 	local function open(wanted, told)
 		--: is(wanted, lines.Wanted); is(told, results.Told(lines.Line))

@@ -67,6 +67,7 @@ return function(files, architecture)
 
 	local function find(path)
 		--: is(path, String)
+		--: returns(Optional(String), Optional(String))
 		local file = path:sub(1, 1) == "/" and files.open(path) or nil
 		if file then
 			local said = asks(file)
@@ -88,6 +89,5 @@ return function(files, architecture)
 		end
 		return nil, "this system has no " .. name
 	end
-	--: is_function(find, { String }, { Optional(String), Optional(String) })
 	return find
 end

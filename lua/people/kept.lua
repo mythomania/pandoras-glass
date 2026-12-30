@@ -32,28 +32,30 @@ local WITHOUT_MEANING = { pref = true, internet = true, voice = true, ["x-intern
 -- Of "a;b;c", where each part can be a list.
 local function parts_of(property)
 	--: is(property, Optional(Property))
+	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
 	if property then for i, one in ipairs(schema.items(property.value) or { property.value }) do all[i] = fields.plain(one) end end
 	return all
 end
---: is_function(parts_of, { Optional(Property) }, { List(String) })
 local function structured(parts)
 	--: is(parts, List(String))
+	--: returns(json.Json)
 	local items = {}
 	--: is(items, List(json.Json))
 	for i, one in ipairs(parts) do items[i] = fields.list({ one }) end
 	return { is = "list", items = items }
 end
---: is_function(structured, { List(String) }, { json.Json })
 
 function M.address_book(options)
 	--: is(options, Options)
+	--: returns(people.AddressBook)
 	local tools, cards, format = options.tools, options.cards, options.format
 
 	local function label_of(own, property)
 		--: is(own, Component)
 		--: is(property, Property)
+		--: returns(String)
 		local group = fields.parameter(property, "group")
 		if group ~= "" then
 			for _, one in ipairs(fields.all(own, "X-ABLABEL")) do
@@ -70,9 +72,9 @@ function M.address_book(options)
 		for one in fields.parameter(property, "TYPE"):lower():gmatch("[^,]+") do if not WITHOUT_MEANING[one] then all[#all + 1] = one end end
 		return table.concat(all, " ")
 	end
-	--: is_function(label_of, { Component, Property }, { String })
 	local function birthday_of(own)
 		--: is(own, Component)
+		--: returns(Optional(people.Birthday))
 		local property = fields.first(own, "BDAY")
 		if not property then return nil end
 		local text = fields.plain(property.value):gsub("T.*$", "")
@@ -84,9 +86,9 @@ function M.address_book(options)
 		local left_out = tonumber(fields.parameter(property, "X-APPLE-OMIT-YEAR"))
 		return { year = year ~= left_out and year or nil, month = own_month, day = own_day }
 	end
-	--: is_function(birthday_of, { Component }, { Optional(people.Birthday) })
 	local function picture_of(own)
 		--: is(own, Component)
+		--: returns(Optional(people.Picture))
 		for _, property in ipairs(fields.all(own, "PHOTO")) do
 			local text = fields.plain(property.value)
 			local kind, content = text:match("^data:([%w/+.-]+);base64,(.*)$")
@@ -99,7 +101,6 @@ function M.address_book(options)
 		end
 		return nil
 	end
-	--: is_function(picture_of, { Component }, { Optional(people.Picture) })
 
 	-- A list whose entries stay as they are, with all that isn't known here, if they are the same; which ones: by what is said of them.
 	local function put_list(own, name, texts, labels, make)
@@ -108,6 +109,7 @@ function M.address_book(options)
 		--: is(texts, List(String))
 		--: is(labels, List(String))
 		--: is(make, Function({ Number, Map(String, String) }, { Property }))
+		--: returns()
 		local before, all, gone = {}, {}, {}
 		--: is(before, Map(String, Property)); is(all, List(Property)); is(gone, Set(String))
 		for _, one in ipairs(fields.all(own, name)) do
@@ -142,11 +144,11 @@ function M.address_book(options)
 		for _, one in ipairs(fields.all(own, "X-ABLABEL")) do if not gone[fields.parameter(one, "group")] then kept[#kept + 1] = one end end
 		fields.put_all(own, "X-ABLABEL", kept)
 	end
-	--: is_function(put_list, { Component, String, List(String), List(String), Function({ Number, Map(String, String) }, { Property }) }, {})
 
 	local function apply(own, changes)
 		--: is(own, Component)
 		--: is(changes, people.PersonChanges)
+		--: returns(Optional(String))
 		local is_new = fields.text(own, "VERSION"):find("^4") ~= nil
 		local name, nicknames, organization, position, notes, labels, links = changes.name, changes.nicknames, changes.organization, changes.position, changes.notes, changes.labels, changes.links
 		local mail_addresses, phone_numbers, postal_addresses, birthday, picture = changes.mail_addresses, changes.phone_numbers, changes.postal_addresses, changes.birthday, changes.picture
@@ -217,24 +219,24 @@ function M.address_book(options)
 		end
 		return nil
 	end
-	--: is_function(apply, { Component, people.PersonChanges }, { Optional(String) })
 	local function text_of(own)
 		--: is(own, Component)
+		--: returns(String)
 		return content_lines.write(format, { is = "object", fields = own }, "VCARD")
 	end
-	--: is_function(text_of, { Component }, { String })
 	local function no(told, why)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(why, String)
+		--: returns(Running)
 		local trouble = results.failed(why)
 		tools.wake(function() told(trouble) end, tools.now_ms())
 		return { stop = function() end }
 	end
-	--: is_function(no, { Function({ results.Trouble }, {}), String }, { Running })
 
 	local make
 	local function tell(told)
 		--: is(told, results.Told(Person))
+		--: returns(results.Told(card.Card))
 		return function(result)
 			--: is(result, results.Result(card.Card))
 			if result.is ~= "done" then return told(result) end
@@ -242,9 +244,9 @@ function M.address_book(options)
 			if person then told(results.done(person)) else told({ is = "unclear", why = "it was written, but can't be read back" }) end
 		end
 	end
-	--: is_function(tell, { results.Told(Person) }, { results.Told(card.Card) })
 	make = function(kept)
 		--: is(kept, card.Card)
+		--: returns(Optional(Person))
 		local own, replace = schema.fields(content_lines.parse(format, kept.text)[1]), kept.replace
 		if not own then return nil end
 		local component = own
@@ -279,13 +281,15 @@ function M.address_book(options)
 				return replace(text_of(new), tell(told))
 			end or nil, remove = kept.remove }
 	end
-	--: is_function(make, { card.Card }, { Optional(Person) })
 
-	local function look(told) return cards.list({ component = "VCARD",
+	local function look(told)
+		--: is(told, results.Told(List(card.Card)))
+		--: returns(Running)
+		return cards.list({ component = "VCARD",
  from_unix_seconds = nil, before_unix_seconds = nil }, told) end
-	--: is_function(look, { results.Told(List(card.Card)) }, { Running })
 	local function list(told)
 		--: is(told, results.Told(results.Part(Person)))
+		--: returns(Running)
 		return look(function(listed)
 			if listed.is ~= "done" then return told(listed) end
 			local all, losses = {}, {}
@@ -298,10 +302,10 @@ function M.address_book(options)
 			told(results.part(all, nil, losses))
 		end)
 	end
-	--: is_function(list, { results.Told(results.Part(Person)) }, { Running })
 	local add = cards.add
 	local function find_one(key, told)
 		--: is(key, String); is(told, results.Told(Optional(Person)))
+		--: returns(Running)
 		return cards.find_one(key, function(found)
 			if found.is ~= "done" then return told(found) end
 			local own = found.value
@@ -310,7 +314,6 @@ function M.address_book(options)
 			told(results.done(person))
 		end)
 	end
-	--: is_function(find_one, { String, results.Told(Optional(Person)) }, { Running })
 	local book = { name = options.name, list_people = list, find_one = find_one, add_person = add and function(person, told)
 		local uid, own = hash.hex(tools.random(16)), {}
 		--: is(own, Component)
@@ -330,6 +333,5 @@ function M.address_book(options)
 	people.sources[book] = card.source({ tools = tools, poll_ms = options.poll_ms, cards = cards, make = make, find_one = find_one, properties_of = people.properties_of })
 	return book
 end
---: is_function(M.address_book, { Options }, { people.AddressBook })
 
 return M

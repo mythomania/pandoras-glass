@@ -104,6 +104,7 @@ li :is(dir, menu, ol, ul) { list-style-position: outside }
 -- "rules for parsing dimension values" and "nonzero dimension values": digits, then what isn't one ends it.
 local function length(text, is_nonzero)
 	--: is(text, Optional(String)); is(is_nonzero, Boolean)
+	--: returns(Optional(String))
 	if not text then return nil end
 	local digits, rest = text:match("^[ \t\r\n\f]*%+?(%d+%.?%d*)(.?)")
 	if type(digits) ~= "string" or type(rest) ~= "string" then return nil end
@@ -111,20 +112,19 @@ local function length(text, is_nonzero)
 	if is_nonzero and value == 0 then return nil end
 	return ("%g"):format(value) .. (rest == "%" and "%" or "px")
 end
---: is_function(length, { Optional(String), Boolean }, { Optional(String) })
 local function pixels(text)
 	--: is(text, Optional(String))
+	--: returns(Optional(String))
 	if not text then return nil end
 	local digits = text:match("^[ \t\r\n\f]*%+?(%d+)")
 	return type(digits) == "string" and digits .. "px" or nil
 end
---: is_function(pixels, { Optional(String) }, { Optional(String) })
 local function color(text)
 	--: is(text, Optional(String))
+	--: returns(Optional(String))
 	local argb = text and values.old_color(text)
 	return argb and ("#%06x"):format(argb % 0x1000000) or nil
 end
---: is_function(color, { Optional(String) }, { Optional(String) })
 local function quoted(text)
 	--: is(text, String)
 	return '"' .. text:gsub('[\\"\n]', { ["\\"] = "\\\\", ['"'] = '\\"', ["\n"] = "\\a " }) .. '"'
@@ -139,6 +139,7 @@ local OL_TYPES = { ["1"] = "decimal", a = "lower-alpha", A = "upper-alpha", i = 
 
 local function table_around(element)
 	--: is(element, Element)
+	--: returns(Optional(Element))
 	local at = element.parent
 	while at and at.name ~= "table" do
 		if at.name ~= "tr" and at.name ~= "tbody" and at.name ~= "thead" and at.name ~= "tfoot" then return nil end
@@ -146,21 +147,21 @@ local function table_around(element)
 	end
 	return at
 end
---: is_function(table_around, { Element }, { Optional(Element) })
 
 local function first_direction(text)
 	--: is(text, String)
+	--: returns(Optional(Boolean))
 	for _, cp in ipairs(utf8.decode(text)) do
 		local class = bidi.class(cp)
 		if class == bidi.classes.L then return false elseif class == bidi.classes.R or class == bidi.classes.AL then return true end
 	end
 	return nil
 end
---: is_function(first_direction, { String }, { Optional(Boolean) })
 
 -- Whether text goes from right to left by its first letter that goes anywhere (dir="auto"). nil: there is none.
 local function direction_of(element)
 	--: is(element, Element)
+	--: returns(Optional(Boolean))
 	for _, node in ipairs(element.nodes) do
 		local found = nil
 		--: is(found, Optional(Boolean))
@@ -170,10 +171,10 @@ local function direction_of(element)
 	end
 	return nil
 end
---: is_function(direction_of, { Element }, { Optional(Boolean) })
 
 function M.hints(element)
 	--: is(element, Element)
+	--: returns(String)
 	if element.kind ~= "html" then return "" end
 	local own, name, out = element.attributes, element.name, {}
 	--: is(out, List(String))
@@ -303,6 +304,5 @@ function M.hints(element)
 	end
 	return table.concat(out, ";")
 end
---: is_function(M.hints, { Element }, { String })
 
 return M

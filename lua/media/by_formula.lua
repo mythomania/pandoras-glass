@@ -12,31 +12,50 @@ local M = {}
 --: local Image = images.Image
 --: Common = { frame = images.Frame, mixing = pictures.Mixing }
 
-local function color_of(picture, channel) return { is = "color of", picture = picture, channel = channel } end
---: is_function(color_of, { Number, formulas.Channel }, { Formula })
-local function sum(list) return { is = "sum", of = list } end
---: is_function(sum, { List(Formula) }, { Formula })
-local function product(list) return { is = "product", of = list } end
---: is_function(product, { List(Formula) }, { Formula })
-local function without(formula) return { is = "difference", a = 1, b = formula } end
---: is_function(without, { Formula }, { Formula })
-local function at_most_1(formula) return { is = "least", of = { formula, 1 } } end
---: is_function(at_most_1, { Formula }, { Formula })
+local function color_of(picture, channel)
+	--: is(picture, Number); is(channel, formulas.Channel)
+	--: returns(Formula)
+	return { is = "color of", picture = picture, channel = channel }
+end
+local function sum(list)
+	--: is(list, List(Formula))
+	--: returns(Formula)
+	return { is = "sum", of = list }
+end
+local function product(list)
+	--: is(list, List(Formula))
+	--: returns(Formula)
+	return { is = "product", of = list }
+end
+local function without(formula)
+	--: is(formula, Formula)
+	--: returns(Formula)
+	return { is = "difference", a = 1, b = formula }
+end
+local function at_most_1(formula)
+	--: is(formula, Formula)
+	--: returns(Formula)
+	return { is = "least", of = { formula, 1 } }
+end
 
 -- of: the number of a channel, times opacity; opacity itself has only itself.
 local function all_channels(step, list, of)
 	--: is(step, Common)
 	--: is(list, List(Image))
 	--: is(of, Function({ Optional(formulas.Channel) }, { Formula }))
+	--: returns(painting.CalculatedStep)
 	local opacity = at_most_1(of(nil))
-	local function one(channel) return { is = "quotient", a = at_most_1(of(channel)), b = opacity } end
-	--: is_function(one, { formulas.Channel }, { Formula })
+	local function one(channel)
+		--: is(channel, formulas.Channel)
+		--: returns(Formula)
+		return { is = "quotient", a = at_most_1(of(channel)), b = opacity }
+	end
 	return { is = "calculated", frame = step.frame, images = list, px_per_unit = 1, red = one("red"), green = one("green"), blue = one("blue"), opacity = opacity, mixing = step.mixing }
 end
---: is_function(all_channels, { Common, List(Image), Function({ Optional(formulas.Channel) }, { Formula }) }, { painting.CalculatedStep })
 
 function M.mixed(step)
 	--: is(step, painting.MixedStep)
+	--: returns(painting.CalculatedStep)
 	local mask, all, share = step.mask, { step.from, step.to }, step.share
 	--: is(all, List(Image))
 	--: is(share, Formula)
@@ -44,12 +63,12 @@ function M.mixed(step)
 		all[3] = mask
 		local function stored(channel)
 			--: is(channel, formulas.Channel)
+			--: returns(Formula)
 			local value = color_of(3, channel)
 			if step.mixing == "sRGB" then return value end
 			-- The mask is meant in numbers of sRGB, whatever the pictures are mixed in.
 			return { is = "if less", a = value, b = 0.0031308, then_ = product({ value, 12.92 }), otherwise = sum({ product({ 1.055, { is = "power", base = value, exponent = 1 / 2.4 } }), -0.055 }) }
 		end
-		--: is_function(stored, { formulas.Channel }, { Formula })
 		share = product({ share, color_of(3, "opacity"), sum({ product({ 0.2126, stored("red") }), product({ 0.7152, stored("green") }), product({ 0.0722, stored("blue") }) }) })
 	end
 	return all_channels({ frame = step.frame, mixing = step.mixing }, all, function(channel)
@@ -58,10 +77,10 @@ function M.mixed(step)
 		return sum({ product({ a, without(share) }), product({ b, share }) })
 	end)
 end
---: is_function(M.mixed, { painting.MixedStep }, { painting.CalculatedStep })
 
 function M.laid(step)
 	--: is(step, painting.LaidStep)
+	--: returns(painting.CalculatedStep)
 	local blend = step.blend
 	return all_channels({ frame = step.frame, mixing = step.mixing }, { step.below, step.above }, function(channel)
 		local opacity_below, opacity_above = color_of(1, "opacity"), color_of(2, "opacity")
@@ -73,6 +92,5 @@ function M.laid(step)
 		else return sum({ product({ above, below }), product({ above, without(opacity_below) }), product({ below, without(opacity_above) }) }) end
 	end)
 end
---: is_function(M.laid, { painting.LaidStep }, { painting.CalculatedStep })
 
 return M

@@ -13,25 +13,39 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGot)
 		return { is = "got", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGot })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGot))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfGot) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGot })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGot })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGot })
-	function command.h() return made({ "-h" }, {}) end
-	--: is_function(command.h, {  }, { OfGot })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfGot })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGot)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGot)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGot)
+		return made({ words.text(value) }, {})
+	end
+	function command.h()
+		--: returns(OfGot)
+		return made({ "-h" }, {})
+	end
+	function command.version()
+		--: returns(OfGot)
+		return made({ "--version" }, {})
+	end
 	M.itself = command
 end
 
@@ -42,25 +56,39 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotAdd)
 		return { is = "got add", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotAdd })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotAdd))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "add" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotAdd) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotAdd })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotAdd })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotAdd })
-	function command.I() return made({ "-I" }, {}) end
-	--: is_function(command.I, {  }, { OfGotAdd })
-	function command.R() return made({ "-R" }, {}) end
-	--: is_function(command.R, {  }, { OfGotAdd })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotAdd)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotAdd)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotAdd)
+		return made({ words.text(value) }, {})
+	end
+	function command.I()
+		--: returns(OfGotAdd)
+		return made({ "-I" }, {})
+	end
+	function command.R()
+		--: returns(OfGotAdd)
+		return made({ "-R" }, {})
+	end
 	M.add = command
 end
 
@@ -71,25 +99,39 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotBackout)
 		return { is = "got backout", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotBackout })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotBackout))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "backout" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotBackout) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotBackout })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotBackout })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotBackout })
-	function command.l() return made({ "-l" }, {}) end
-	--: is_function(command.l, {  }, { OfGotBackout })
-	function command.X() return made({ "-X" }, {}) end
-	--: is_function(command.X, {  }, { OfGotBackout })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotBackout)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotBackout)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotBackout)
+		return made({ words.text(value) }, {})
+	end
+	function command.l()
+		--: returns(OfGotBackout)
+		return made({ "-l" }, {})
+	end
+	function command.X()
+		--: returns(OfGotBackout)
+		return made({ "-X" }, {})
+	end
 	M.backout = command
 end
 
@@ -100,25 +142,41 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotBlame)
 		return { is = "got blame", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotBlame })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotBlame))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "blame" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotBlame) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotBlame })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotBlame })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotBlame })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfGotBlame })
-	function command.r(value) return made({ "-r", value.path }, { value }) end
-	--: is_function(command.r, { Place }, { OfGotBlame })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotBlame)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotBlame)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotBlame)
+		return made({ words.text(value) }, {})
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfGotBlame)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.r(value)
+		--: is(value, Place)
+		--: returns(OfGotBlame)
+		return made({ "-r", value.path }, { value })
+	end
 	M.blame = command
 end
 
@@ -129,33 +187,58 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotBranch)
 		return { is = "got branch", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotBranch })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotBranch))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "branch" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotBranch) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotBranch })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotBranch })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotBranch })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfGotBranch })
-	function command.d(value) return made({ "-d", words.text(value) }, {  }) end
-	--: is_function(command.d, { String }, { OfGotBranch })
-	function command.l() return made({ "-l" }, {}) end
-	--: is_function(command.l, {  }, { OfGotBranch })
-	function command.n() return made({ "-n" }, {}) end
-	--: is_function(command.n, {  }, { OfGotBranch })
-	function command.r(value) return made({ "-r", value.path }, { value }) end
-	--: is_function(command.r, { Place }, { OfGotBranch })
-	function command.t() return made({ "-t" }, {}) end
-	--: is_function(command.t, {  }, { OfGotBranch })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotBranch)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotBranch)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotBranch)
+		return made({ words.text(value) }, {})
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfGotBranch)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.d(value)
+		--: is(value, String)
+		--: returns(OfGotBranch)
+		return made({ "-d", words.text(value) }, {  })
+	end
+	function command.l()
+		--: returns(OfGotBranch)
+		return made({ "-l" }, {})
+	end
+	function command.n()
+		--: returns(OfGotBranch)
+		return made({ "-n" }, {})
+	end
+	function command.r(value)
+		--: is(value, Place)
+		--: returns(OfGotBranch)
+		return made({ "-r", value.path }, { value })
+	end
+	function command.t()
+		--: returns(OfGotBranch)
+		return made({ "-t" }, {})
+	end
 	M.branch = command
 end
 
@@ -166,27 +249,45 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotCat)
 		return { is = "got cat", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotCat })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotCat))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "cat" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotCat) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotCat })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotCat })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotCat })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfGotCat })
-	function command.P() return made({ "-P" }, {}) end
-	--: is_function(command.P, {  }, { OfGotCat })
-	function command.r(value) return made({ "-r", value.path }, { value }) end
-	--: is_function(command.r, { Place }, { OfGotCat })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotCat)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotCat)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotCat)
+		return made({ words.text(value) }, {})
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfGotCat)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.P()
+		--: returns(OfGotCat)
+		return made({ "-P" }, {})
+	end
+	function command.r(value)
+		--: is(value, Place)
+		--: returns(OfGotCat)
+		return made({ "-r", value.path }, { value })
+	end
 	M.cat = command
 end
 
@@ -197,31 +298,54 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotCheckout)
 		return { is = "got checkout", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotCheckout })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotCheckout))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "checkout" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotCheckout) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotCheckout })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotCheckout })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotCheckout })
-	function command.b(value) return made({ "-b", words.text(value) }, {  }) end
-	--: is_function(command.b, { String }, { OfGotCheckout })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfGotCheckout })
-	function command.E() return made({ "-E" }, {}) end
-	--: is_function(command.E, {  }, { OfGotCheckout })
-	function command.p(value) return made({ "-p", words.text(value) }, {  }) end
-	--: is_function(command.p, { String }, { OfGotCheckout })
-	function command.q() return made({ "-q" }, {}) end
-	--: is_function(command.q, {  }, { OfGotCheckout })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotCheckout)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotCheckout)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotCheckout)
+		return made({ words.text(value) }, {})
+	end
+	function command.b(value)
+		--: is(value, String)
+		--: returns(OfGotCheckout)
+		return made({ "-b", words.text(value) }, {  })
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfGotCheckout)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.E()
+		--: returns(OfGotCheckout)
+		return made({ "-E" }, {})
+	end
+	function command.p(value)
+		--: is(value, String)
+		--: returns(OfGotCheckout)
+		return made({ "-p", words.text(value) }, {  })
+	end
+	function command.q()
+		--: returns(OfGotCheckout)
+		return made({ "-q" }, {})
+	end
 	M.checkout = command
 end
 
@@ -232,25 +356,39 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotCherrypick)
 		return { is = "got cherrypick", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotCherrypick })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotCherrypick))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "cherrypick" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotCherrypick) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotCherrypick })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotCherrypick })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotCherrypick })
-	function command.l() return made({ "-l" }, {}) end
-	--: is_function(command.l, {  }, { OfGotCherrypick })
-	function command.X() return made({ "-X" }, {}) end
-	--: is_function(command.X, {  }, { OfGotCherrypick })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotCherrypick)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotCherrypick)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotCherrypick)
+		return made({ words.text(value) }, {})
+	end
+	function command.l()
+		--: returns(OfGotCherrypick)
+		return made({ "-l" }, {})
+	end
+	function command.X()
+		--: returns(OfGotCherrypick)
+		return made({ "-X" }, {})
+	end
 	M.cherrypick = command
 end
 
@@ -261,39 +399,71 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotClone)
 		return { is = "got clone", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotClone })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotClone))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "clone" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotClone) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotClone })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotClone })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotClone })
-	function command.a() return made({ "-a" }, {}) end
-	--: is_function(command.a, {  }, { OfGotClone })
-	function command.b(value) return made({ "-b", words.text(value) }, {  }) end
-	--: is_function(command.b, { String }, { OfGotClone })
-	function command.i(value) return made({ "-i", value.path }, { value }) end
-	--: is_function(command.i, { Place }, { OfGotClone })
-	function command.J(value) return made({ "-J", words.text(value) }, {  }) end
-	--: is_function(command.J, { String }, { OfGotClone })
-	function command.l() return made({ "-l" }, {}) end
-	--: is_function(command.l, {  }, { OfGotClone })
-	function command.m() return made({ "-m" }, {}) end
-	--: is_function(command.m, {  }, { OfGotClone })
-	function command.q() return made({ "-q" }, {}) end
-	--: is_function(command.q, {  }, { OfGotClone })
-	function command.R(value) return made({ "-R", words.text(value) }, {  }) end
-	--: is_function(command.R, { String }, { OfGotClone })
-	function command.v() return made({ "-v" }, {}) end
-	--: is_function(command.v, {  }, { OfGotClone })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotClone)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotClone)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotClone)
+		return made({ words.text(value) }, {})
+	end
+	function command.a()
+		--: returns(OfGotClone)
+		return made({ "-a" }, {})
+	end
+	function command.b(value)
+		--: is(value, String)
+		--: returns(OfGotClone)
+		return made({ "-b", words.text(value) }, {  })
+	end
+	function command.i(value)
+		--: is(value, Place)
+		--: returns(OfGotClone)
+		return made({ "-i", value.path }, { value })
+	end
+	function command.J(value)
+		--: is(value, String)
+		--: returns(OfGotClone)
+		return made({ "-J", words.text(value) }, {  })
+	end
+	function command.l()
+		--: returns(OfGotClone)
+		return made({ "-l" }, {})
+	end
+	function command.m()
+		--: returns(OfGotClone)
+		return made({ "-m" }, {})
+	end
+	function command.q()
+		--: returns(OfGotClone)
+		return made({ "-q" }, {})
+	end
+	function command.R(value)
+		--: is(value, String)
+		--: returns(OfGotClone)
+		return made({ "-R", words.text(value) }, {  })
+	end
+	function command.v()
+		--: returns(OfGotClone)
+		return made({ "-v" }, {})
+	end
 	M.clone = command
 end
 
@@ -304,35 +474,62 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotCommit)
 		return { is = "got commit", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotCommit })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotCommit))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "commit" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotCommit) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotCommit })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotCommit })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotCommit })
-	function command.A(value) return made({ "-A", words.text(value) }, {  }) end
-	--: is_function(command.A, { String }, { OfGotCommit })
-	function command.C() return made({ "-C" }, {}) end
-	--: is_function(command.C, {  }, { OfGotCommit })
-	function command.F(value) return made({ "-F", value.path }, { value }) end
-	--: is_function(command.F, { Place }, { OfGotCommit })
-	function command.m(value) return made({ "-m", words.text(value) }, {  }) end
-	--: is_function(command.m, { String }, { OfGotCommit })
-	function command.N() return made({ "-N" }, {}) end
-	--: is_function(command.N, {  }, { OfGotCommit })
-	function command.n() return made({ "-n" }, {}) end
-	--: is_function(command.n, {  }, { OfGotCommit })
-	function command.S() return made({ "-S" }, {}) end
-	--: is_function(command.S, {  }, { OfGotCommit })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotCommit)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotCommit)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotCommit)
+		return made({ words.text(value) }, {})
+	end
+	function command.A(value)
+		--: is(value, String)
+		--: returns(OfGotCommit)
+		return made({ "-A", words.text(value) }, {  })
+	end
+	function command.C()
+		--: returns(OfGotCommit)
+		return made({ "-C" }, {})
+	end
+	function command.F(value)
+		--: is(value, Place)
+		--: returns(OfGotCommit)
+		return made({ "-F", value.path }, { value })
+	end
+	function command.m(value)
+		--: is(value, String)
+		--: returns(OfGotCommit)
+		return made({ "-m", words.text(value) }, {  })
+	end
+	function command.N()
+		--: returns(OfGotCommit)
+		return made({ "-N" }, {})
+	end
+	function command.n()
+		--: returns(OfGotCommit)
+		return made({ "-n" }, {})
+	end
+	function command.S()
+		--: returns(OfGotCommit)
+		return made({ "-S" }, {})
+	end
 	M.commit = command
 end
 
@@ -343,37 +540,66 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotDiff)
 		return { is = "got diff", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotDiff })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotDiff))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "diff" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotDiff) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotDiff })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotDiff })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotDiff })
-	function command.a() return made({ "-a" }, {}) end
-	--: is_function(command.a, {  }, { OfGotDiff })
-	function command.C(value) return made({ "-C", words.number(value) }, {  }) end
-	--: is_function(command.C, { Number }, { OfGotDiff })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfGotDiff })
-	function command.d() return made({ "-d" }, {}) end
-	--: is_function(command.d, {  }, { OfGotDiff })
-	function command.P() return made({ "-P" }, {}) end
-	--: is_function(command.P, {  }, { OfGotDiff })
-	function command.r(value) return made({ "-r", value.path }, { value }) end
-	--: is_function(command.r, { Place }, { OfGotDiff })
-	function command.s() return made({ "-s" }, {}) end
-	--: is_function(command.s, {  }, { OfGotDiff })
-	function command.w() return made({ "-w" }, {}) end
-	--: is_function(command.w, {  }, { OfGotDiff })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotDiff)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotDiff)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotDiff)
+		return made({ words.text(value) }, {})
+	end
+	function command.a()
+		--: returns(OfGotDiff)
+		return made({ "-a" }, {})
+	end
+	function command.C(value)
+		--: is(value, Number)
+		--: returns(OfGotDiff)
+		return made({ "-C", words.number(value) }, {  })
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfGotDiff)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.d()
+		--: returns(OfGotDiff)
+		return made({ "-d" }, {})
+	end
+	function command.P()
+		--: returns(OfGotDiff)
+		return made({ "-P" }, {})
+	end
+	function command.r(value)
+		--: is(value, Place)
+		--: returns(OfGotDiff)
+		return made({ "-r", value.path }, { value })
+	end
+	function command.s()
+		--: returns(OfGotDiff)
+		return made({ "-s" }, {})
+	end
+	function command.w()
+		--: returns(OfGotDiff)
+		return made({ "-w" }, {})
+	end
 	M.diff = command
 end
 
@@ -384,45 +610,84 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotFetch)
 		return { is = "got fetch", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotFetch })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotFetch))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "fetch" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotFetch) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotFetch })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotFetch })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotFetch })
-	function command.a() return made({ "-a" }, {}) end
-	--: is_function(command.a, {  }, { OfGotFetch })
-	function command.b(value) return made({ "-b", words.text(value) }, {  }) end
-	--: is_function(command.b, { String }, { OfGotFetch })
-	function command.d() return made({ "-d" }, {}) end
-	--: is_function(command.d, {  }, { OfGotFetch })
-	function command.i(value) return made({ "-i", value.path }, { value }) end
-	--: is_function(command.i, { Place }, { OfGotFetch })
-	function command.J(value) return made({ "-J", words.text(value) }, {  }) end
-	--: is_function(command.J, { String }, { OfGotFetch })
-	function command.l() return made({ "-l" }, {}) end
-	--: is_function(command.l, {  }, { OfGotFetch })
-	function command.q() return made({ "-q" }, {}) end
-	--: is_function(command.q, {  }, { OfGotFetch })
-	function command.R(value) return made({ "-R", words.text(value) }, {  }) end
-	--: is_function(command.R, { String }, { OfGotFetch })
-	function command.r(value) return made({ "-r", value.path }, { value }) end
-	--: is_function(command.r, { Place }, { OfGotFetch })
-	function command.t() return made({ "-t" }, {}) end
-	--: is_function(command.t, {  }, { OfGotFetch })
-	function command.v() return made({ "-v" }, {}) end
-	--: is_function(command.v, {  }, { OfGotFetch })
-	function command.X() return made({ "-X" }, {}) end
-	--: is_function(command.X, {  }, { OfGotFetch })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotFetch)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotFetch)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotFetch)
+		return made({ words.text(value) }, {})
+	end
+	function command.a()
+		--: returns(OfGotFetch)
+		return made({ "-a" }, {})
+	end
+	function command.b(value)
+		--: is(value, String)
+		--: returns(OfGotFetch)
+		return made({ "-b", words.text(value) }, {  })
+	end
+	function command.d()
+		--: returns(OfGotFetch)
+		return made({ "-d" }, {})
+	end
+	function command.i(value)
+		--: is(value, Place)
+		--: returns(OfGotFetch)
+		return made({ "-i", value.path }, { value })
+	end
+	function command.J(value)
+		--: is(value, String)
+		--: returns(OfGotFetch)
+		return made({ "-J", words.text(value) }, {  })
+	end
+	function command.l()
+		--: returns(OfGotFetch)
+		return made({ "-l" }, {})
+	end
+	function command.q()
+		--: returns(OfGotFetch)
+		return made({ "-q" }, {})
+	end
+	function command.R(value)
+		--: is(value, String)
+		--: returns(OfGotFetch)
+		return made({ "-R", words.text(value) }, {  })
+	end
+	function command.r(value)
+		--: is(value, Place)
+		--: returns(OfGotFetch)
+		return made({ "-r", value.path }, { value })
+	end
+	function command.t()
+		--: returns(OfGotFetch)
+		return made({ "-t" }, {})
+	end
+	function command.v()
+		--: returns(OfGotFetch)
+		return made({ "-v" }, {})
+	end
+	function command.X()
+		--: returns(OfGotFetch)
+		return made({ "-X" }, {})
+	end
 	M.fetch = command
 end
 
@@ -433,41 +698,72 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotHistedit)
 		return { is = "got histedit", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotHistedit })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotHistedit))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "histedit" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotHistedit) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotHistedit })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotHistedit })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotHistedit })
-	function command.a() return made({ "-a" }, {}) end
-	--: is_function(command.a, {  }, { OfGotHistedit })
-	function command.C() return made({ "-C" }, {}) end
-	--: is_function(command.C, {  }, { OfGotHistedit })
-	function command.c() return made({ "-c" }, {}) end
-	--: is_function(command.c, {  }, { OfGotHistedit })
-	function command.d() return made({ "-d" }, {}) end
-	--: is_function(command.d, {  }, { OfGotHistedit })
-	function command.e() return made({ "-e" }, {}) end
-	--: is_function(command.e, {  }, { OfGotHistedit })
-	function command.F(value) return made({ "-F", words.text(value) }, {  }) end
-	--: is_function(command.F, { String }, { OfGotHistedit })
-	function command.f() return made({ "-f" }, {}) end
-	--: is_function(command.f, {  }, { OfGotHistedit })
-	function command.l() return made({ "-l" }, {}) end
-	--: is_function(command.l, {  }, { OfGotHistedit })
-	function command.m() return made({ "-m" }, {}) end
-	--: is_function(command.m, {  }, { OfGotHistedit })
-	function command.X() return made({ "-X" }, {}) end
-	--: is_function(command.X, {  }, { OfGotHistedit })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotHistedit)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotHistedit)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotHistedit)
+		return made({ words.text(value) }, {})
+	end
+	function command.a()
+		--: returns(OfGotHistedit)
+		return made({ "-a" }, {})
+	end
+	function command.C()
+		--: returns(OfGotHistedit)
+		return made({ "-C" }, {})
+	end
+	function command.c()
+		--: returns(OfGotHistedit)
+		return made({ "-c" }, {})
+	end
+	function command.d()
+		--: returns(OfGotHistedit)
+		return made({ "-d" }, {})
+	end
+	function command.e()
+		--: returns(OfGotHistedit)
+		return made({ "-e" }, {})
+	end
+	function command.F(value)
+		--: is(value, String)
+		--: returns(OfGotHistedit)
+		return made({ "-F", words.text(value) }, {  })
+	end
+	function command.f()
+		--: returns(OfGotHistedit)
+		return made({ "-f" }, {})
+	end
+	function command.l()
+		--: returns(OfGotHistedit)
+		return made({ "-l" }, {})
+	end
+	function command.m()
+		--: returns(OfGotHistedit)
+		return made({ "-m" }, {})
+	end
+	function command.X()
+		--: returns(OfGotHistedit)
+		return made({ "-X" }, {})
+	end
 	M.histedit = command
 end
 
@@ -478,29 +774,51 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotImport)
 		return { is = "got import", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotImport })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotImport))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "import" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotImport) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotImport })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotImport })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotImport })
-	function command.b(value) return made({ "-b", words.text(value) }, {  }) end
-	--: is_function(command.b, { String }, { OfGotImport })
-	function command.I(value) return made({ "-I", words.text(value) }, {  }) end
-	--: is_function(command.I, { String }, { OfGotImport })
-	function command.m(value) return made({ "-m", words.text(value) }, {  }) end
-	--: is_function(command.m, { String }, { OfGotImport })
-	function command.r(value) return made({ "-r", value.path }, { value }) end
-	--: is_function(command.r, { Place }, { OfGotImport })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotImport)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotImport)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotImport)
+		return made({ words.text(value) }, {})
+	end
+	function command.b(value)
+		--: is(value, String)
+		--: returns(OfGotImport)
+		return made({ "-b", words.text(value) }, {  })
+	end
+	function command.I(value)
+		--: is(value, String)
+		--: returns(OfGotImport)
+		return made({ "-I", words.text(value) }, {  })
+	end
+	function command.m(value)
+		--: is(value, String)
+		--: returns(OfGotImport)
+		return made({ "-m", words.text(value) }, {  })
+	end
+	function command.r(value)
+		--: is(value, Place)
+		--: returns(OfGotImport)
+		return made({ "-r", value.path }, { value })
+	end
 	M.import = command
 end
 
@@ -511,21 +829,31 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotInfo)
 		return { is = "got info", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotInfo })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotInfo))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "info" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotInfo) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotInfo })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotInfo })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotInfo })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotInfo)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotInfo)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotInfo)
+		return made({ words.text(value) }, {})
+	end
 	M.info = command
 end
 
@@ -536,25 +864,41 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotInit)
 		return { is = "got init", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotInit })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotInit))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "init" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotInit) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotInit })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotInit })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotInit })
-	function command.A(value) return made({ "-A", words.text(value) }, {  }) end
-	--: is_function(command.A, { String }, { OfGotInit })
-	function command.b(value) return made({ "-b", words.text(value) }, {  }) end
-	--: is_function(command.b, { String }, { OfGotInit })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotInit)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotInit)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotInit)
+		return made({ words.text(value) }, {})
+	end
+	function command.A(value)
+		--: is(value, String)
+		--: returns(OfGotInit)
+		return made({ "-A", words.text(value) }, {  })
+	end
+	function command.b(value)
+		--: is(value, String)
+		--: returns(OfGotInit)
+		return made({ "-b", words.text(value) }, {  })
+	end
 	M.init = command
 end
 
@@ -565,47 +909,89 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotLog)
 		return { is = "got log", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotLog })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotLog))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "log" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotLog) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotLog })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotLog })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotLog })
-	function command.b() return made({ "-b" }, {}) end
-	--: is_function(command.b, {  }, { OfGotLog })
-	function command.C(value) return made({ "-C", words.number(value) }, {  }) end
-	--: is_function(command.C, { Number }, { OfGotLog })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfGotLog })
-	function command.d() return made({ "-d" }, {}) end
-	--: is_function(command.d, {  }, { OfGotLog })
-	function command.l(value) return made({ "-l", words.number(value) }, {  }) end
-	--: is_function(command.l, { Number }, { OfGotLog })
-	function command.P() return made({ "-P" }, {}) end
-	--: is_function(command.P, {  }, { OfGotLog })
-	function command.p() return made({ "-p" }, {}) end
-	--: is_function(command.p, {  }, { OfGotLog })
-	function command.R() return made({ "-R" }, {}) end
-	--: is_function(command.R, {  }, { OfGotLog })
-	function command.r(value) return made({ "-r", value.path }, { value }) end
-	--: is_function(command.r, { Place }, { OfGotLog })
-	function command.S(value) return made({ "-S", words.text(value) }, {  }) end
-	--: is_function(command.S, { String }, { OfGotLog })
-	function command.s() return made({ "-s" }, {}) end
-	--: is_function(command.s, {  }, { OfGotLog })
-	function command.t() return made({ "-t" }, {}) end
-	--: is_function(command.t, {  }, { OfGotLog })
-	function command.x(value) return made({ "-x", words.text(value) }, {  }) end
-	--: is_function(command.x, { String }, { OfGotLog })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotLog)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotLog)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotLog)
+		return made({ words.text(value) }, {})
+	end
+	function command.b()
+		--: returns(OfGotLog)
+		return made({ "-b" }, {})
+	end
+	function command.C(value)
+		--: is(value, Number)
+		--: returns(OfGotLog)
+		return made({ "-C", words.number(value) }, {  })
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfGotLog)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.d()
+		--: returns(OfGotLog)
+		return made({ "-d" }, {})
+	end
+	function command.l(value)
+		--: is(value, Number)
+		--: returns(OfGotLog)
+		return made({ "-l", words.number(value) }, {  })
+	end
+	function command.P()
+		--: returns(OfGotLog)
+		return made({ "-P" }, {})
+	end
+	function command.p()
+		--: returns(OfGotLog)
+		return made({ "-p" }, {})
+	end
+	function command.R()
+		--: returns(OfGotLog)
+		return made({ "-R" }, {})
+	end
+	function command.r(value)
+		--: is(value, Place)
+		--: returns(OfGotLog)
+		return made({ "-r", value.path }, { value })
+	end
+	function command.S(value)
+		--: is(value, String)
+		--: returns(OfGotLog)
+		return made({ "-S", words.text(value) }, {  })
+	end
+	function command.s()
+		--: returns(OfGotLog)
+		return made({ "-s" }, {})
+	end
+	function command.t()
+		--: returns(OfGotLog)
+		return made({ "-t" }, {})
+	end
+	function command.x(value)
+		--: is(value, String)
+		--: returns(OfGotLog)
+		return made({ "-x", words.text(value) }, {  })
+	end
 	M.log = command
 end
 
@@ -616,31 +1002,51 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotMerge)
 		return { is = "got merge", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotMerge })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotMerge))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "merge" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotMerge) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotMerge })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotMerge })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotMerge })
-	function command.a() return made({ "-a" }, {}) end
-	--: is_function(command.a, {  }, { OfGotMerge })
-	function command.C() return made({ "-C" }, {}) end
-	--: is_function(command.C, {  }, { OfGotMerge })
-	function command.c() return made({ "-c" }, {}) end
-	--: is_function(command.c, {  }, { OfGotMerge })
-	function command.M() return made({ "-M" }, {}) end
-	--: is_function(command.M, {  }, { OfGotMerge })
-	function command.n() return made({ "-n" }, {}) end
-	--: is_function(command.n, {  }, { OfGotMerge })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotMerge)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotMerge)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotMerge)
+		return made({ words.text(value) }, {})
+	end
+	function command.a()
+		--: returns(OfGotMerge)
+		return made({ "-a" }, {})
+	end
+	function command.C()
+		--: returns(OfGotMerge)
+		return made({ "-C" }, {})
+	end
+	function command.c()
+		--: returns(OfGotMerge)
+		return made({ "-c" }, {})
+	end
+	function command.M()
+		--: returns(OfGotMerge)
+		return made({ "-M" }, {})
+	end
+	function command.n()
+		--: returns(OfGotMerge)
+		return made({ "-n" }, {})
+	end
 	M.merge = command
 end
 
@@ -651,29 +1057,49 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotPatch)
 		return { is = "got patch", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotPatch })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotPatch))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "patch" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotPatch) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotPatch })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotPatch })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotPatch })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfGotPatch })
-	function command.n() return made({ "-n" }, {}) end
-	--: is_function(command.n, {  }, { OfGotPatch })
-	function command.p(value) return made({ "-p", words.number(value) }, {  }) end
-	--: is_function(command.p, { Number }, { OfGotPatch })
-	function command.R() return made({ "-R" }, {}) end
-	--: is_function(command.R, {  }, { OfGotPatch })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotPatch)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotPatch)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotPatch)
+		return made({ words.text(value) }, {})
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfGotPatch)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.n()
+		--: returns(OfGotPatch)
+		return made({ "-n" }, {})
+	end
+	function command.p(value)
+		--: is(value, Number)
+		--: returns(OfGotPatch)
+		return made({ "-p", words.number(value) }, {  })
+	end
+	function command.R()
+		--: returns(OfGotPatch)
+		return made({ "-R" }, {})
+	end
 	M.patch = command
 end
 
@@ -684,31 +1110,51 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotRebase)
 		return { is = "got rebase", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotRebase })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotRebase))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "rebase" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotRebase) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotRebase })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotRebase })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotRebase })
-	function command.a() return made({ "-a" }, {}) end
-	--: is_function(command.a, {  }, { OfGotRebase })
-	function command.C() return made({ "-C" }, {}) end
-	--: is_function(command.C, {  }, { OfGotRebase })
-	function command.c() return made({ "-c" }, {}) end
-	--: is_function(command.c, {  }, { OfGotRebase })
-	function command.l() return made({ "-l" }, {}) end
-	--: is_function(command.l, {  }, { OfGotRebase })
-	function command.X() return made({ "-X" }, {}) end
-	--: is_function(command.X, {  }, { OfGotRebase })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotRebase)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotRebase)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotRebase)
+		return made({ words.text(value) }, {})
+	end
+	function command.a()
+		--: returns(OfGotRebase)
+		return made({ "-a" }, {})
+	end
+	function command.C()
+		--: returns(OfGotRebase)
+		return made({ "-C" }, {})
+	end
+	function command.c()
+		--: returns(OfGotRebase)
+		return made({ "-c" }, {})
+	end
+	function command.l()
+		--: returns(OfGotRebase)
+		return made({ "-l" }, {})
+	end
+	function command.X()
+		--: returns(OfGotRebase)
+		return made({ "-X" }, {})
+	end
 	M.rebase = command
 end
 
@@ -719,33 +1165,58 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotRef)
 		return { is = "got ref", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotRef })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotRef))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "ref" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotRef) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotRef })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotRef })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotRef })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfGotRef })
-	function command.d() return made({ "-d" }, {}) end
-	--: is_function(command.d, {  }, { OfGotRef })
-	function command.l() return made({ "-l" }, {}) end
-	--: is_function(command.l, {  }, { OfGotRef })
-	function command.r(value) return made({ "-r", value.path }, { value }) end
-	--: is_function(command.r, { Place }, { OfGotRef })
-	function command.s(value) return made({ "-s", words.text(value) }, {  }) end
-	--: is_function(command.s, { String }, { OfGotRef })
-	function command.t() return made({ "-t" }, {}) end
-	--: is_function(command.t, {  }, { OfGotRef })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotRef)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotRef)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotRef)
+		return made({ words.text(value) }, {})
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfGotRef)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.d()
+		--: returns(OfGotRef)
+		return made({ "-d" }, {})
+	end
+	function command.l()
+		--: returns(OfGotRef)
+		return made({ "-l" }, {})
+	end
+	function command.r(value)
+		--: is(value, Place)
+		--: returns(OfGotRef)
+		return made({ "-r", value.path }, { value })
+	end
+	function command.s(value)
+		--: is(value, String)
+		--: returns(OfGotRef)
+		return made({ "-s", words.text(value) }, {  })
+	end
+	function command.t()
+		--: returns(OfGotRef)
+		return made({ "-t" }, {})
+	end
 	M.ref = command
 end
 
@@ -756,31 +1227,52 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotRemove)
 		return { is = "got remove", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotRemove })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotRemove))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "remove" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotRemove) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotRemove })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotRemove })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotRemove })
-	function command.f() return made({ "-f" }, {}) end
-	--: is_function(command.f, {  }, { OfGotRemove })
-	function command.I() return made({ "-I" }, {}) end
-	--: is_function(command.I, {  }, { OfGotRemove })
-	function command.k() return made({ "-k" }, {}) end
-	--: is_function(command.k, {  }, { OfGotRemove })
-	function command.R() return made({ "-R" }, {}) end
-	--: is_function(command.R, {  }, { OfGotRemove })
-	function command.s(value) return made({ "-s", words.text(value) }, {  }) end
-	--: is_function(command.s, { String }, { OfGotRemove })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotRemove)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotRemove)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotRemove)
+		return made({ words.text(value) }, {})
+	end
+	function command.f()
+		--: returns(OfGotRemove)
+		return made({ "-f" }, {})
+	end
+	function command.I()
+		--: returns(OfGotRemove)
+		return made({ "-I" }, {})
+	end
+	function command.k()
+		--: returns(OfGotRemove)
+		return made({ "-k" }, {})
+	end
+	function command.R()
+		--: returns(OfGotRemove)
+		return made({ "-R" }, {})
+	end
+	function command.s(value)
+		--: is(value, String)
+		--: returns(OfGotRemove)
+		return made({ "-s", words.text(value) }, {  })
+	end
 	M.remove = command
 end
 
@@ -791,27 +1283,44 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotRevert)
 		return { is = "got revert", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotRevert })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotRevert))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "revert" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotRevert) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotRevert })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotRevert })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotRevert })
-	function command.F(value) return made({ "-F", words.text(value) }, {  }) end
-	--: is_function(command.F, { String }, { OfGotRevert })
-	function command.p() return made({ "-p" }, {}) end
-	--: is_function(command.p, {  }, { OfGotRevert })
-	function command.R() return made({ "-R" }, {}) end
-	--: is_function(command.R, {  }, { OfGotRevert })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotRevert)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotRevert)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotRevert)
+		return made({ words.text(value) }, {})
+	end
+	function command.F(value)
+		--: is(value, String)
+		--: returns(OfGotRevert)
+		return made({ "-F", words.text(value) }, {  })
+	end
+	function command.p()
+		--: returns(OfGotRevert)
+		return made({ "-p" }, {})
+	end
+	function command.R()
+		--: returns(OfGotRevert)
+		return made({ "-R" }, {})
+	end
 	M.revert = command
 end
 
@@ -822,43 +1331,81 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotSend)
 		return { is = "got send", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotSend })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotSend))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "send" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotSend) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotSend })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotSend })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotSend })
-	function command.a() return made({ "-a" }, {}) end
-	--: is_function(command.a, {  }, { OfGotSend })
-	function command.b(value) return made({ "-b", words.text(value) }, {  }) end
-	--: is_function(command.b, { String }, { OfGotSend })
-	function command.d(value) return made({ "-d", words.text(value) }, {  }) end
-	--: is_function(command.d, { String }, { OfGotSend })
-	function command.f() return made({ "-f" }, {}) end
-	--: is_function(command.f, {  }, { OfGotSend })
-	function command.i(value) return made({ "-i", value.path }, { value }) end
-	--: is_function(command.i, { Place }, { OfGotSend })
-	function command.J(value) return made({ "-J", words.text(value) }, {  }) end
-	--: is_function(command.J, { String }, { OfGotSend })
-	function command.q() return made({ "-q" }, {}) end
-	--: is_function(command.q, {  }, { OfGotSend })
-	function command.r(value) return made({ "-r", value.path }, { value }) end
-	--: is_function(command.r, { Place }, { OfGotSend })
-	function command.T() return made({ "-T" }, {}) end
-	--: is_function(command.T, {  }, { OfGotSend })
-	function command.t(value) return made({ "-t", words.text(value) }, {  }) end
-	--: is_function(command.t, { String }, { OfGotSend })
-	function command.v() return made({ "-v" }, {}) end
-	--: is_function(command.v, {  }, { OfGotSend })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotSend)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotSend)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotSend)
+		return made({ words.text(value) }, {})
+	end
+	function command.a()
+		--: returns(OfGotSend)
+		return made({ "-a" }, {})
+	end
+	function command.b(value)
+		--: is(value, String)
+		--: returns(OfGotSend)
+		return made({ "-b", words.text(value) }, {  })
+	end
+	function command.d(value)
+		--: is(value, String)
+		--: returns(OfGotSend)
+		return made({ "-d", words.text(value) }, {  })
+	end
+	function command.f()
+		--: returns(OfGotSend)
+		return made({ "-f" }, {})
+	end
+	function command.i(value)
+		--: is(value, Place)
+		--: returns(OfGotSend)
+		return made({ "-i", value.path }, { value })
+	end
+	function command.J(value)
+		--: is(value, String)
+		--: returns(OfGotSend)
+		return made({ "-J", words.text(value) }, {  })
+	end
+	function command.q()
+		--: returns(OfGotSend)
+		return made({ "-q" }, {})
+	end
+	function command.r(value)
+		--: is(value, Place)
+		--: returns(OfGotSend)
+		return made({ "-r", value.path }, { value })
+	end
+	function command.T()
+		--: returns(OfGotSend)
+		return made({ "-T" }, {})
+	end
+	function command.t(value)
+		--: is(value, String)
+		--: returns(OfGotSend)
+		return made({ "-t", words.text(value) }, {  })
+	end
+	function command.v()
+		--: returns(OfGotSend)
+		return made({ "-v" }, {})
+	end
 	M.send = command
 end
 
@@ -869,29 +1416,48 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotStage)
 		return { is = "got stage", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotStage })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotStage))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "stage" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotStage) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotStage })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotStage })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotStage })
-	function command.F(value) return made({ "-F", words.text(value) }, {  }) end
-	--: is_function(command.F, { String }, { OfGotStage })
-	function command.l() return made({ "-l" }, {}) end
-	--: is_function(command.l, {  }, { OfGotStage })
-	function command.p() return made({ "-p" }, {}) end
-	--: is_function(command.p, {  }, { OfGotStage })
-	function command.S() return made({ "-S" }, {}) end
-	--: is_function(command.S, {  }, { OfGotStage })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotStage)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotStage)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotStage)
+		return made({ words.text(value) }, {})
+	end
+	function command.F(value)
+		--: is(value, String)
+		--: returns(OfGotStage)
+		return made({ "-F", words.text(value) }, {  })
+	end
+	function command.l()
+		--: returns(OfGotStage)
+		return made({ "-l" }, {})
+	end
+	function command.p()
+		--: returns(OfGotStage)
+		return made({ "-p" }, {})
+	end
+	function command.S()
+		--: returns(OfGotStage)
+		return made({ "-S" }, {})
+	end
 	M.stage = command
 end
 
@@ -902,27 +1468,45 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotStatus)
 		return { is = "got status", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotStatus })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotStatus))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "status" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotStatus) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotStatus })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotStatus })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotStatus })
-	function command.I() return made({ "-I" }, {}) end
-	--: is_function(command.I, {  }, { OfGotStatus })
-	function command.S(value) return made({ "-S", words.text(value) }, {  }) end
-	--: is_function(command.S, { String }, { OfGotStatus })
-	function command.s(value) return made({ "-s", words.text(value) }, {  }) end
-	--: is_function(command.s, { String }, { OfGotStatus })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotStatus)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotStatus)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotStatus)
+		return made({ words.text(value) }, {})
+	end
+	function command.I()
+		--: returns(OfGotStatus)
+		return made({ "-I" }, {})
+	end
+	function command.S(value)
+		--: is(value, String)
+		--: returns(OfGotStatus)
+		return made({ "-S", words.text(value) }, {  })
+	end
+	function command.s(value)
+		--: is(value, String)
+		--: returns(OfGotStatus)
+		return made({ "-s", words.text(value) }, {  })
+	end
 	M.status = command
 end
 
@@ -933,37 +1517,67 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotTag)
 		return { is = "got tag", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotTag })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotTag))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "tag" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotTag) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotTag })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotTag })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotTag })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfGotTag })
-	function command.l() return made({ "-l" }, {}) end
-	--: is_function(command.l, {  }, { OfGotTag })
-	function command.m(value) return made({ "-m", words.text(value) }, {  }) end
-	--: is_function(command.m, { String }, { OfGotTag })
-	function command.r(value) return made({ "-r", value.path }, { value }) end
-	--: is_function(command.r, { Place }, { OfGotTag })
-	function command.S(value) return made({ "-S", words.text(value) }, {  }) end
-	--: is_function(command.S, { String }, { OfGotTag })
-	function command.s() return made({ "-s" }, {}) end
-	--: is_function(command.s, {  }, { OfGotTag })
-	function command.V() return made({ "-V" }, {}) end
-	--: is_function(command.V, {  }, { OfGotTag })
-	function command.v() return made({ "-v" }, {}) end
-	--: is_function(command.v, {  }, { OfGotTag })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotTag)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotTag)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotTag)
+		return made({ words.text(value) }, {})
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfGotTag)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.l()
+		--: returns(OfGotTag)
+		return made({ "-l" }, {})
+	end
+	function command.m(value)
+		--: is(value, String)
+		--: returns(OfGotTag)
+		return made({ "-m", words.text(value) }, {  })
+	end
+	function command.r(value)
+		--: is(value, Place)
+		--: returns(OfGotTag)
+		return made({ "-r", value.path }, { value })
+	end
+	function command.S(value)
+		--: is(value, String)
+		--: returns(OfGotTag)
+		return made({ "-S", words.text(value) }, {  })
+	end
+	function command.s()
+		--: returns(OfGotTag)
+		return made({ "-s" }, {})
+	end
+	function command.V()
+		--: returns(OfGotTag)
+		return made({ "-V" }, {})
+	end
+	function command.v()
+		--: returns(OfGotTag)
+		return made({ "-v" }, {})
+	end
 	M.tag = command
 end
 
@@ -974,29 +1588,49 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotTree)
 		return { is = "got tree", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotTree })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotTree))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "tree" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotTree) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotTree })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotTree })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotTree })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfGotTree })
-	function command.i() return made({ "-i" }, {}) end
-	--: is_function(command.i, {  }, { OfGotTree })
-	function command.R() return made({ "-R" }, {}) end
-	--: is_function(command.R, {  }, { OfGotTree })
-	function command.r(value) return made({ "-r", value.path }, { value }) end
-	--: is_function(command.r, { Place }, { OfGotTree })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotTree)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotTree)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotTree)
+		return made({ words.text(value) }, {})
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfGotTree)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.i()
+		--: returns(OfGotTree)
+		return made({ "-i" }, {})
+	end
+	function command.R()
+		--: returns(OfGotTree)
+		return made({ "-R" }, {})
+	end
+	function command.r(value)
+		--: is(value, Place)
+		--: returns(OfGotTree)
+		return made({ "-r", value.path }, { value })
+	end
 	M.tree = command
 end
 
@@ -1007,25 +1641,40 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotUnstage)
 		return { is = "got unstage", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotUnstage })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotUnstage))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "unstage" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotUnstage) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotUnstage })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotUnstage })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotUnstage })
-	function command.F(value) return made({ "-F", words.text(value) }, {  }) end
-	--: is_function(command.F, { String }, { OfGotUnstage })
-	function command.p() return made({ "-p" }, {}) end
-	--: is_function(command.p, {  }, { OfGotUnstage })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotUnstage)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotUnstage)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotUnstage)
+		return made({ words.text(value) }, {})
+	end
+	function command.F(value)
+		--: is(value, String)
+		--: returns(OfGotUnstage)
+		return made({ "-F", words.text(value) }, {  })
+	end
+	function command.p()
+		--: returns(OfGotUnstage)
+		return made({ "-p" }, {})
+	end
 	M.unstage = command
 end
 
@@ -1036,27 +1685,45 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGotUpdate)
 		return { is = "got update", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGotUpdate })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGotUpdate))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("got", { "update" }, list)
-	 end
-	--: is_function(command.call, { List(OfGotUpdate) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGotUpdate })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGotUpdate })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGotUpdate })
-	function command.b(value) return made({ "-b", words.text(value) }, {  }) end
-	--: is_function(command.b, { String }, { OfGotUpdate })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfGotUpdate })
-	function command.q() return made({ "-q" }, {}) end
-	--: is_function(command.q, {  }, { OfGotUpdate })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGotUpdate)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGotUpdate)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGotUpdate)
+		return made({ words.text(value) }, {})
+	end
+	function command.b(value)
+		--: is(value, String)
+		--: returns(OfGotUpdate)
+		return made({ "-b", words.text(value) }, {  })
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfGotUpdate)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.q()
+		--: returns(OfGotUpdate)
+		return made({ "-q" }, {})
+	end
 	M.update = command
 end
 

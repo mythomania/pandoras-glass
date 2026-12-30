@@ -69,6 +69,7 @@ end
 
 local function share_of(picture)
 	--: is(picture, Source)
+	--: returns(Shared)
 	local known = shares[picture]
 	if known then return known end
 	local shown = {} --: is(shown, List(Large))
@@ -103,7 +104,6 @@ local function share_of(picture)
 	end
 	return new
 end
---: is_function(share_of, { Source }, { Shared })
 
 function M.new(picture, all)
 	--: is(picture, Source)
@@ -166,14 +166,15 @@ end
 -- How long one of the pictures is seen (ms).
 function Large:length(number)
 	--: is(number, Number)
+	--: returns(Number)
 	local lengths = self.lengths
 	local ms = (lengths and lengths[number + 1] or 0) * 1000
 	return ms <= TOO_SHORT and INSTEAD or ms
 end
---: is_function(Large.length, { Large, Number }, { Number })
 
 -- How many of the next pictures are fetched now.
 function Large:ahead()
+	--: returns(Number)
 	local count, ms = 0, 0
 	if not self.lengths or self.bytes == 0 then return 0 end
 	while count < self.whole.count - 1 and (count == 0 or ms < AHEAD and (count + 1) * self.bytes <= MOST_AHEAD) do
@@ -182,7 +183,6 @@ function Large:ahead()
 	end
 	return count
 end
---: is_function(Large.ahead, { Large }, { Number })
 
 -- Goes on to the picture whose time it is. The times are on a clock that began with the first picture, so one that was late doesn't delay those after it, and those whose time has
 -- passed are left out.

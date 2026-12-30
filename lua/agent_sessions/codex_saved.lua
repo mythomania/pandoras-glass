@@ -33,12 +33,12 @@ local AT_ONCE, BEGINNING = 20, 262144
 
 local function set(names)
 	--: is(names, String)
+	--: returns(Set(String))
 	local all = {}
 	--: is(all, Set(String))
 	for name in names:gmatch("%S+") do all[name] = true end
 	return all
 end
---: is_function(set, { String }, { Set(String) })
 local QUIET_LINES = set("session_meta turn_context world_state token_usage_record")
 -- What is told by something else, too, or is only for the program.
 local QUIET_EVENTS = set("task_started turn_started token_count agent_message agent_message_delta agent_reasoning agent_reasoning_section_break agent_reasoning_raw_content thread_settings_applied context_compacted "
@@ -47,6 +47,7 @@ local QUIET_ITEMS = set("ghost_snapshot compaction context_compaction")
 
 local function output_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(String)
 	local whole = text_of(value)
 	if whole then return whole end
 	local all = {}
@@ -54,7 +55,6 @@ local function output_of(value)
 	for _, one in ipairs(items_of(value) or {}) do all[#all + 1] = text_of((fields_of(one) or NONE).text) end
 	return table.concat(all, "\n")
 end
---: is_function(output_of, { Optional(json.Json) }, { String })
 
 return function(options)
 	--: is(options, Options)
@@ -66,15 +66,16 @@ return function(options)
 	local open
 	local function find_session(id)
 		--: is(id, String)
+		--: returns(Optional(sessions.Session))
 		local found = sources[id]
 		return found and open(found.source, id, { program_name = "Codex", changed_at_unix_seconds = found.changed_at_unix_seconds }) or nil
 	end
-	--: is_function(find_session, { String }, { Optional(sessions.Session) })
 
 	-- What an event says of a call, for older files.
 	local function outcome_of(kind, event)
 		--: is(kind, String)
 		--: is(event, Fields)
+		--: returns(Optional(Outcome))
 		if kind == "exec_command_end" then
 			local code = number_of(event.exit_code)
 			return { how = code == 0 and "done" or "failed", result = text_of(event.aggregated_output) or text_of(event.formatted_output) }
@@ -85,7 +86,6 @@ return function(options)
 		end
 		return nil
 	end
-	--: is_function(outcome_of, { String, Fields }, { Optional(Outcome) })
 
 	-- The Action of a call, with what is known of what became of it.
 	local function call_entry(place, payload, directory, outcome)
@@ -93,6 +93,7 @@ return function(options)
 		--: is(payload, Fields)
 		--: is(directory, Optional(String))
 		--: is(outcome, Optional(Outcome))
+		--: returns(sessions.Entry)
 		local name = text_of(payload.name) or text_of(payload.type) or ""
 		local arguments = text_of(payload.arguments) or text_of(payload.input) or json.write(payload.action or "")
 		local does = payload.type == "local_shell_call" and items.of_call("shell", arguments, directory) or items.of_call(name, arguments, directory)
@@ -102,26 +103,27 @@ return function(options)
 		local how = outcome and outcome.how or outcome and outcome.result and "done" or "unknown" --: is(how, sessions.How)
 		return known.action(place, does, how, outcome and outcome.result)
 	end
-	--: is_function(call_entry, { known_ones.Id, Fields, Optional(String), Optional(Outcome) }, { sessions.Entry })
 
 	function open(source, id, about)
 		--: is(source, lines.Source)
 		--: is(id, String)
 		--: is(about, sessions.About)
+		--: returns(sessions.Session)
 
 		local function message_entry(place, payload)
 			--: is(place, known_ones.Id)
 			--: is(payload, Fields)
+			--: returns(Optional(sessions.Entry))
 			local text = output_of(payload.content)
 			if text == "" then return nil end
 			return known.text(place, payload.role == "assistant" and "agent" or "program", text)
 		end
-		--: is_function(message_entry, { known_ones.Id, Fields }, { Optional(sessions.Entry) })
 
 		-- What a line says, read from the end of the file on.
 		local function look(state, line)
 			--: is(state, State)
 			--: is(line, lines.Line)
+			--: returns(Optional(sessions.Entry))
 			local own = fields_of((json.read(line.text, 200)))
 			local place = { session = id, id = "byte " .. ("%d"):format(line.from_byte) } --: is(place, known_ones.Id)
 			if not own then return known.unknown(place, "a broken line", line.text) end
@@ -207,12 +209,12 @@ return function(options)
 			end
 			return known.unknown(place, what, line.text)
 		end
-		--: is_function(look, { State, lines.Line }, { Optional(sessions.Entry) })
 
 		local function list(before, end_byte, told)
 			--: is(before, State)
 			--: is(end_byte, Optional(Number))
 			--: is(told, results.Told(results.Part(sessions.Entry)))
+			--: returns(Running)
 			local steps, all = results.steps(), {}
 			--: is(all, List(sessions.Entry))
 			-- Whoever asks for the same part twice gets the same.
@@ -222,6 +224,7 @@ return function(options)
 			for key, one in pairs(before.said) do state.said[key] = one end
 			local function take(line)
 				--: is(line, lines.Line)
+				--: returns()
 				local entry = look(state, line)
 				if not entry then return end
 				local text = entry.is == "text" and entry
@@ -235,9 +238,9 @@ return function(options)
 					all[#all + 1] = known.with_point(entry, point)
 				else all[#all + 1] = entry end
 			end
-			--: is_function(take, { lines.Line }, {})
 			local function go(stop)
 				--: is(stop, Optional(Number))
+				--: returns()
 				steps.now(lines.before(source, stop, function(result)
 					if result.is ~= "done" then return told(result) end
 					for _, line in ipairs(result.value.lines) do take(line) end
@@ -247,19 +250,21 @@ return function(options)
 					told(results.part(all, function(hear) return list(state, more, hear) end))
 				end))
 			end
-			--: is_function(go, { Optional(Number) }, {})
 			go(end_byte)
 			return steps.running
 		end
-		--: is_function(list, { State, Optional(Number), results.Told(results.Part(sessions.Entry)) }, { Running })
-		local function new_state() return { outcomes = {}, seen = {}, said = {}, goes_back = 0 } end
-		--: is_function(new_state, {}, { State })
+		local function new_state()
+			--: returns(State)
+			return { outcomes = {}, seen = {}, said = {}, goes_back = 0 }
+		end
 
 		local function find_usage(told)
 			--: is(told, results.Told(sessions.Usage))
+			--: returns(Running)
 			local steps, usage, left, was_there = results.steps(), { input_tokens = 0, cached_input_tokens = 0, output_tokens = 0 }, { source }, {}
 			--: is(usage, sessions.Usage); is(left, List(lines.Source)); is(was_there, Set(String))
 			local function next_one()
+				--: returns()
 				local one = table.remove(left)
 				if not one then return told(results.done(usage)) end
 				local is_found = false
@@ -280,16 +285,15 @@ return function(options)
 					end
 				end, function(result) if result.is == "done" then next_one() else told(result) end end))
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 			return steps.running
 		end
-		--: is_function(find_usage, { results.Told(sessions.Usage) }, { Running })
 
 		local folder_changes = source.folder.follow_changes
 		local function follow(changes, follower)
 			--: is(changes, Function({ results.Follower(String) }, { Running }))
 			--: is(follower, results.Follower(sessions.Happening))
+			--: returns(Running)
 			-- What becomes of a call comes after it here, so it's told as a change.
 			local state, calls, last = new_state(), {}, nil
 			--: is(calls, Map(String, { place = known_ones.Id, payload = Fields })); is(last, Optional(sessions.Entry))
@@ -333,7 +337,6 @@ return function(options)
 				end
 			end })
 		end
-		--: is_function(follow, { Function({ results.Follower(String) }, { Running }), results.Follower(sessions.Happening) }, { Running })
 
 		local session = { key = id, about = about, list_entries = function(told) return list(new_state(), nil, told) end, find_usage = find_usage, follow = folder_changes and function(follower)
 			return follow(folder_changes, follower)
@@ -341,11 +344,11 @@ return function(options)
 		known.session(id, session)
 		return session
 	end
-	--: is_function(open, { lines.Source, String, sessions.About }, { sessions.Session })
 
 	local function find_about(found, told)
 		--: is(found, listing.Found)
 		--: is(told, results.Told(listing.Made(sessions.Session)))
+		--: returns(Running)
 		local steps, source = results.steps(), found.source
 		local about = { program_name = "Codex", changed_at_unix_seconds = found.changed_at_unix_seconds } --: is(about, sessions.About)
 		steps.now(lines.beginning(source, BEGINNING, function(beginning)
@@ -373,7 +376,6 @@ return function(options)
 		end))
 		return steps.running
 	end
-	--: is_function(find_about, { listing.Found, results.Told(listing.Made(sessions.Session)) }, { Running })
 
 	return { find_one = function(key, told)
 		--: is(key, String); is(told, results.Told(Optional(sessions.Session)))

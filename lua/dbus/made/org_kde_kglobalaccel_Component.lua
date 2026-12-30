@@ -33,44 +33,44 @@ local reading = {}
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.ai(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Number))
 	local list = wire.items(from, 4, calls.reading.i)
 	--: is(list, List(Number))
 	return list
 end
---: is_function(reading.ai, { wire.Reader }, { List(Number) })
 
 function reading.SssssssaiaiE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ssssssaiai)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:s(), item3 = from:s(), item4 = from:s(), item5 = from:s(), item6 = from:s(), item7 = reading.ai(from), item8 = reading.ai(from) }
 	--: is(struct, Struct_ssssssaiai)
 	return struct
 end
---: is_function(reading.SssssssaiaiE, { wire.Reader }, { Struct_ssssssaiai })
 
 function reading.aSssssssaiaiE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ssssssaiai))
 	local list = wire.items(from, 8, reading.SssssssaiaiE)
 	--: is(list, List(Struct_ssssssaiai))
 	return list
 end
---: is_function(reading.aSssssssaiaiE, { wire.Reader }, { List(Struct_ssssssaiai) })
 
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, values.Variant))
 	local map = wire.map(from, calls.reading.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
---: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
 
 function call.cleanUp(object, options, done)
 	--: is(object, services.Object)
@@ -254,6 +254,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -267,7 +268,6 @@ local function read_onto(old, from)
 		uniqueName = calls.newer(all.uniqueName, old.uniqueName)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

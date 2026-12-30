@@ -7,6 +7,8 @@ local checker = require("annotated_lua.names")
 local conventions = require("annotated_lua.conventions")
 local declared = require("annotated_lua.declared")
 local repository = require("pdog.conventions")
+local show_all = require("annotated_lua.errors").show_all
+local signatures_below = require("annotated_lua.signatures_below")
 local source_file = require("annotated_lua.source_file")
 local syntax = require("annotated_lua.syntax")
 
@@ -35,13 +37,16 @@ for _, path in ipairs(files) do
 		local result
 		result, errors = check(path, chunk)
 		if is_ours(path, source) then all.add(path, chunk, result, true) end
+		for _, one in ipairs(signatures_below(source, chunk)) do
+			errors[#errors + 1] = one
+		end
 	else
 		is_readable = false
 	end
 	for _, found in ipairs(errors) do
 		failures = failures + 1
 		found.file = path
-		outside.print_error(source_file.show(found, function()
+		outside.print_error(show_all({ found }, function()
 			return source
 		end))
 	end

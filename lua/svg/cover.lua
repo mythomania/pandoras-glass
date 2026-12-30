@@ -16,11 +16,11 @@ Cover.__index = Cover
 
 function M.new(memory, x0, y0, x1, y1)
 	--: is(memory, memories.Memory); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: returns(Cover)
 	local w = max(0, x1 - x0)
 	local top, bottom, x, slope, turn, after, heads = {}, {}, {}, {}, {}, {}, {} --: is(top, List(Number)); is(bottom, List(Number)); is(x, List(Number)); is(slope, List(Number)); is(turn, List(Number)); is(after, List(Number)); is(heads, Map(Number, Number))
 	return setmetatable({ x0 = x0, y0 = y0, x1 = x1, y1 = y1, count = 0, top = top, bottom = bottom, x = x, slope = slope, turn = turn, heads = heads, after = after, delta = memory.Floats(w + 2), row = memory.Floats(w + 2) }, Cover)
 end
---: is_function(M.new, { memories.Memory, Number, Number, Number, Number }, { Cover })
 
 function Cover:clear()
 	self.count, self.heads = 0, {}
@@ -54,6 +54,7 @@ end
 
 function Cover:rows(is_even_odd, take)
 	--: is(is_even_odd, Boolean); is(take, Function({ Number, memories.Floats, Number, Number }, {}))
+	--: returns()
 	if self.count == 0 then return end
 	local w, x0, y1, delta, row = self.x1 - self.x0, self.x0, self.y1, self.delta, self.row
 	local tops, bottoms, xs, slopes, turns, heads, after = self.top, self.bottom, self.x, self.slope, self.turn, self.heads, self.after
@@ -136,7 +137,6 @@ function Cover:rows(is_even_odd, take)
 		end
 	end
 end
---: is_function(Cover.rows, { Cover, Boolean, Function({ Number, memories.Floats, Number, Number }, {}) }, {})
 
 M.Cover = Cover
 

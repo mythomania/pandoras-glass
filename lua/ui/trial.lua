@@ -88,6 +88,7 @@ local function search(node, role, name, seen)
 	--: is(role, String)
 	--: is(name, String)
 	--: is(seen, List(String))
+	--: returns(Optional(tree.Node))
 	if node.y == -math.huge then return nil end
 	local is = node.el.is
 	if is then
@@ -100,7 +101,6 @@ local function search(node, role, name, seen)
 	end
 	return nil
 end
---: is_function(search, { tree.Node, String, String, List(String) }, { Optional(tree.Node) })
 
 function Trial:find(role, name)
 	--: is(role, String)

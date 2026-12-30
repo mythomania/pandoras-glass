@@ -12,24 +12,25 @@ local M = {}
 
 function M.label(id, grid)
 	--: is(id, String); is(grid, grids.Grid)
+	--: returns(Optional(String))
 	if not grid.active then return nil end
 	local name = "“" .. grid:about().column .. "”"
 	if id == "sort_up" then return "Sort ascending by " .. name elseif id == "sort_down" then return "Sort descending by " .. name
 	elseif id == "filter_by" then return "Filter by " .. name .. "…" end
 	return nil
 end
---: is_function(M.label, { String, grids.Grid }, { Optional(String) })
 
 function M.add(out, grid, shown, around)
 	--: is(out, List(invoking.Action)); is(grid, grids.Grid); is(shown, grid_shown.Shown); is(around, way.Around)
+	--: returns()
 	local function add(id, run)
 		--: is(id, String); is(run, Function({}, {}))
+		--: returns()
 		out[#out + 1] = { id = id, needs = {}, run = function(_, context)
 			run()
 			context.finish()
 		end }
 	end
-	--: is_function(add, { String, Function({}, {}) }, {})
 	local table_, active = grid.table, grid.active
 	local column = active and table_.columns[active.column]
 	if #grid.order > 0 then add("sort_none", function()
@@ -43,13 +44,13 @@ function M.add(out, grid, shown, around)
 	local index = active.column
 	local function only_also(condition)
 		--: is(condition, property.Condition)
+		--: returns()
 		local conditions = {}
 		--: is(conditions, List(property.Condition))
 		for i, one in ipairs(grid.conditions) do conditions[i] = one end
 		conditions[#conditions + 1] = condition
 		grid:only(conditions)
 	end
-	--: is_function(only_also, { property.Condition }, {})
 	add("sort_up", function() grid:sort(index, "up") end)
 	add("sort_down", function() grid:sort(index, "down") end)
 	local same = grid:same()
@@ -72,12 +73,12 @@ function M.add(out, grid, shown, around)
 	-- Each turns on editing, so that they're found without it.
 	local function add_change(id, run)
 		--: is(id, String); is(run, Function({}, {}))
+		--: returns()
 		add(id, function()
 			if not grid.can_change and begin then begin() end
 			run()
 		end)
 	end
-	--: is_function(add_change, { String, Function({}, {}) }, {})
 	add_change("paste_cells", function()
 		around.copied(function(given) if given then shown:take(given) else around.say("The clipboard is empty.") end end)
 	end)
@@ -85,6 +86,5 @@ function M.add(out, grid, shown, around)
 	if table_.adds then add_change("add_row", function() grid:add_row() end) end
 	if table_.removes then add_change("remove_rows", function() grid:remove_rows() end) end
 end
---: is_function(M.add, { List(invoking.Action), grids.Grid, grid_shown.Shown, way.Around }, {})
 
 return M

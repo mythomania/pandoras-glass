@@ -35,16 +35,18 @@ local VERSION = "image metadata 4"
 
 function M.json(read)
 	--: is(read, Read)
+	--: returns(String)
 	return entries.write(read.sections)
 end
---: is_function(M.json, { Read }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Reading)
 	local inflate = bytes_.inflater(o.memory)
 	local all = containers(inflate, o.chunk)
 	local function found_in(s)
 		--: is(s, String)
+		--: returns(Optional(containers.Container), founds.Found)
 		local container = nil --: is(container, Optional(containers.Container))
 		for _, one in ipairs(all) do if not container and one.is(s:sub(1, 64)) then container = one end end
 		local found = founds.new(container and container.label or "Unknown")
@@ -54,10 +56,10 @@ function M.new(o)
 		end
 		return container, found
 	end
-	--: is_function(found_in, { String }, { Optional(containers.Container), founds.Found })
 	-- Of a file with a flattened image: what its format says, then what every file has. size: of the file, in bytes.
 	local function interpret_packed(read_, why, size)
 		--: is(read_, Optional(flattened_reading.Found)); is(why, Optional(String)); is(size, Number)
+		--: returns(founds.Found, List(entries.Entry), List(property.Property))
 		local found = founds.new(read_ and read_.format.label or "Unknown")
 		if not read_ then founds.fail(found, "File", why or "it can't be read") end
 		local facts = read_ and read_.facts
@@ -70,7 +72,6 @@ function M.new(o)
 		for _, one in ipairs(facts and facts.properties or {}) do meaning.properties[#meaning.properties + 1] = one end
 		return found, sections, meaning.properties
 	end
-	--: is_function(interpret_packed, { Optional(flattened_reading.Found), Optional(String), Number }, { founds.Found, List(entries.Entry), List(property.Property) })
 	local function read(s, told)
 		--: is(s, String); is(told, Function({ Read }, {}))
 		local packed = o.flattened
@@ -84,10 +85,10 @@ function M.new(o)
 		local container, found = found_in(s)
 		local function finish(hidden)
 			--: is(hidden, Optional(stealth.Hidden))
+			--: returns()
 			local meaning = interpreting.interpret(found, hidden, #s)
 			told({ container = container, found = found, hidden = hidden, sections = meaning.sections, contents = meaning.contents })
 		end
-		--: is_function(finish, { Optional(stealth.Hidden) }, {})
 		-- More bits are rounded when the image is decoded, and no known program writes metadata there.
 		local open = o.open
 		if not open or not found.is_lossless or (found.bits or 8) > 8 then return finish(nil) end
@@ -112,12 +113,12 @@ function M.new(o)
 		local packed = o.flattened
 		local function read_packed(with)
 			--: is(with, flattened_reading.Reading)
+			--: returns(results.Running)
 			return with.read_facts(file, function(read_, why)
 				local _, _, all = interpret_packed(read_, why, file.size_bytes or 0)
 				told(results.done(read_ and all or nil))
 			end)
 		end
-		--: is_function(read_packed, { flattened_reading.Reading }, { results.Running })
 		-- By its name, or without one by how it begins: a search reads each image, and one more read of each would be felt.
 		if packed and name and flattened.has_ending(name) then return read_packed(packed) end
 		local steps = results.steps()
@@ -139,6 +140,5 @@ function M.new(o)
 	local new = { read = read, properties = { version = VERSION, read = read_properties } } --: is(new, Reading)
 	return new
 end
---: is_function(M.new, { Options }, { Reading })
 
 return M

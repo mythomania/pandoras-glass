@@ -63,6 +63,7 @@ return function(memory)
 	-- How long the code of each symbol is, by how often it comes; 0 for one that doesn't (Huffman).
 	local function sizes_of(counts, size, longest)
 		--: is(counts, Integers); is(size, Number); is(longest, Number)
+		--: returns(Integers)
 		local sizes, scale = integers(size), 1
 		while true do
 			local leaves, joined, leaf, node = {}, {}, 1, 1
@@ -76,6 +77,7 @@ return function(memory)
 				return a.symbol < b.symbol
 			end)
 			local function least()
+				--: returns(Node)
 				local a, b = leaves[leaf], joined[node]
 				if a and (not b or a.count <= b.count) then
 					leaf = leaf + 1
@@ -84,7 +86,6 @@ return function(memory)
 				node = node + 1
 				return b or error("nothing is left to join", 0)
 			end
-			--: is_function(least, {}, { Node })
 			for _ = 2, #leaves do
 				local one, other = least(), least()
 				joined[#joined + 1] = { count = one.count + other.count, symbol = 0, one = one, other = other }
@@ -92,6 +93,7 @@ return function(memory)
 			local deepest = 0
 			local function go(at, depth)
 				--: is(at, Node); is(depth, Number)
+				--: returns()
 				local one, other = at.one, at.other
 				if one and other then
 					go(one, depth + 1)
@@ -101,7 +103,6 @@ return function(memory)
 					deepest = max(deepest, depth)
 				end
 			end
-			--: is_function(go, { Node, Number }, {})
 			local top, only = joined[#joined], leaves[1]
 			if top then go(top, 0) elseif only then sizes:set(only.symbol, 1) end
 			if deepest <= longest then return sizes end
@@ -109,7 +110,6 @@ return function(memory)
 			scale = scale * 2
 		end
 	end
-	--: is_function(sizes_of, { Integers, Number, Number }, { Integers })
 
 	-- The codes that belong to these sizes, the first bit lowest, as they are written (section 3.2.2).
 	local function codes_of(sizes, size)
@@ -142,6 +142,7 @@ return function(memory)
 
 	local function pack(data, is_last)
 		--: is(data, String); is(is_last, Boolean)
+		--: returns(String)
 		local size = #data
 		-- What is written, one after another: the length of a match and how far back it is, or 0 and a byte.
 		local pieces, lengths, values = 0, integers(size + 1), integers(size + 1)
@@ -284,17 +285,16 @@ return function(memory)
 		if bits > 0 then put(0, 8 - bits) end
 		return table.concat(out) .. (is_last and "" or "\0\0\255\255")
 	end
-	--: is_function(pack, { String, Boolean }, { String })
 
 	local function gzip(data)
 		--: is(data, String)
+		--: returns(String)
 		local function four(value)
 			--: is(value, Number)
 			return string.char(value % 256, floor(value / 256) % 256, floor(value / 65536) % 256, floor(value / 16777216) % 256)
 		end
 		return "\31\139\8\0\0\0\0\0\0\255" .. pack(data, true) .. four(crc32(0, data)) .. four(#data)
 	end
-	--: is_function(gzip, { String }, { String })
 
 	return { gzip = gzip, pack = pack }
 end

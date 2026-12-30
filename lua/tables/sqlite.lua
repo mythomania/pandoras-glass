@@ -33,15 +33,25 @@ local EXACT = 2 ^ 53
 local LARGE, MOST_SIZED = 16384, 900
 M.KINDS = { "text", "number", "nothing", "bytes", "integer" } --: is(M.KINDS, List(tables.Kind))
 
-local function hex(text) return (text:gsub(".", function(one) return ("%02X"):format(one:byte() or 0) end)) end
---: is_function(hex, { String }, { String })
-local function unhex(text) return (text:gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end)) end
---: is_function(unhex, { String }, { String })
-local function named(name) return '"' .. name:gsub('"', '""') .. '"' end
---: is_function(named, { String }, { String })
+local function hex(text)
+	--: is(text, String)
+	--: returns(String)
+	return (text:gsub(".", function(one) return ("%02X"):format(one:byte() or 0) end))
+end
+local function unhex(text)
+	--: is(text, String)
+	--: returns(String)
+	return (text:gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end))
+end
+local function named(name)
+	--: is(name, String)
+	--: returns(String)
+	return '"' .. name:gsub('"', '""') .. '"'
+end
 
 local function literal(value)
 	--: is(value, Value)
+	--: returns(String)
 	if type(value) == "string" then return value == "" and "''" or "CAST(X'" .. hex(value) .. "' AS TEXT)"
 	elseif type(value) == "number" then
 		if value % 1 == 0 and math.abs(value) < EXACT then return ("%.0f"):format(value) end
@@ -54,10 +64,10 @@ local function literal(value)
 	elseif value.is == "integer" then return value.digits
 	else return "NULL" end
 end
---: is_function(literal, { Value }, { String })
 
 local function problem_of(shape, values)
 	--: is(shape, Shape); is(values, List(Value))
+	--: returns(Optional(String))
 	for _, value in ipairs(values) do
 		if type(value) == "table" then
 			if value.is == "integer" then
@@ -67,11 +77,11 @@ local function problem_of(shape, values)
 	end
 	return tables.problem_of(shape.name, M.KINDS, values)
 end
---: is_function(problem_of, { Shape, List(Value) }, { Optional(String) })
 
 -- A value of a key, with its kind before it, in digits that nothing in it can be mistaken for.
 local function sign_of(value)
 	--: is(value, Value)
+	--: returns(String)
 	if type(value) == "string" then return "t" .. hex(value)
 	elseif type(value) == "number" then return "r" .. ("%.17g"):format(value)
 	elseif type(value) == "boolean" then return "n"
@@ -79,9 +89,9 @@ local function sign_of(value)
 	elseif value.is == "integer" then return "i" .. value.digits
 	else return "n" end
 end
---: is_function(sign_of, { Value }, { String })
 local function value_of(sign)
 	--: is(sign, String)
+	--: returns(Value)
 	local kind, inside = sign:sub(1, 1), sign:sub(2)
 	if kind == "t" then return unhex(inside)
 	elseif kind == "r" then return tonumber(inside) or 0
@@ -89,23 +99,23 @@ local function value_of(sign)
 	elseif kind == "b" then return { is = "bytes", bytes = unhex(inside) } end
 	return tables.NOTHING
 end
---: is_function(value_of, { String }, { Value })
 local function digits_of(value)
 	--: is(value, Optional(Value))
+	--: returns(String)
 	if type(value) == "number" then return ("%.0f"):format(value) end
 	if type(value) == "table" then if value.is == "integer" then return value.digits else return "" end end
 	return ""
 end
---: is_function(digits_of, { Optional(Value) }, { String })
 local function text_of(value)
 	--: is(value, Optional(Value))
+	--: returns(String)
 	return type(value) == "string" and value or ""
 end
---: is_function(text_of, { Optional(Value) }, { String })
 
 -- Whether what is there is this value and nobody could tell them apart. Without the plus sign the type of the column would turn it into another one first.
 local function is_it(name, value)
 	--: is(name, String); is(value, Value)
+	--: returns(String)
 	local x = "(+" .. named(name) .. ")"
 	local size = nil
 	--: is(size, Optional(Number))
@@ -114,10 +124,10 @@ local function is_it(name, value)
 	local wanted = literal(value)
 	return "typeof(" .. x .. ")=typeof(" .. wanted .. ") AND " .. x .. " COLLATE BINARY IS " .. wanted
 end
---: is_function(is_it, { String, Value }, { String })
 
 local function all_of(answer)
 	--: is(answer, Optional(Answer))
+	--: returns(List(List(Value)))
 	local rows = {}
 	--: is(rows, List(List(Value)))
 	if not answer then return rows end
@@ -125,11 +135,11 @@ local function all_of(answer)
 	while row do rows[#rows + 1], row = row, answer.next() end
 	return rows
 end
---: is_function(all_of, { Optional(Answer) }, { List(List(Value)) })
 
 -- What a condition is in SQL. SQLite knows nothing of folding beyond ASCII, so there are two: whether a row can meet it, and whether it surely does. What is only the first is looked at here.
 local function condition_of(shape, ids, one)
 	--: is(shape, Shape); is(ids, List(String)); is(one, property.Condition)
+	--: returns(String, String)
 	if one.is == "not" then
 		local may, must = condition_of(shape, ids, one.condition)
 		return "(NOT " .. must .. ")", "(NOT " .. may .. ")"
@@ -153,8 +163,11 @@ local function condition_of(shape, ids, one)
 			elseif one.is == "text has" or one.is == "text is" then
 				local wanted, is_part = fold(one.text), one.is == "text has"
 				local as = literal(wanted)
-				local function fits(text) return is_part and "instr(" .. text .. "," .. as .. ")>0" or text .. "=" .. as end
-				--: is_function(fits, { String }, { String })
+				local function fits(text)
+					--: is(text, String)
+					--: returns(String)
+					return is_part and "instr(" .. text .. "," .. as .. ")>0" or text .. "=" .. as
+				end
 				-- As tables.text writes it, but for "Inf".
 				local real = "(typeof(" .. x .. ")='real' AND " .. fits("lower(iif(" .. x .. "=CAST(" .. x .. " AS INTEGER) AND abs(" .. x .. ")<9007199254740992,CAST(CAST(" .. x .. " AS INTEGER) AS TEXT),format('%.15g'," .. x .. ")))") .. ")"
 				local other = "(" .. x .. " GLOB '*[^ -~]*' OR instr(" .. x .. ",'  ')>0)"
@@ -168,7 +181,6 @@ local function condition_of(shape, ids, one)
 	if #mays == 0 then return "0", "0" end
 	return "(" .. table.concat(mays, " OR ") .. ")", "(" .. table.concat(musts, " OR ") .. ")"
 end
---: is_function(condition_of, { Shape, List(String), property.Condition }, { String, String })
 
 -- What is to be done, and who gets which answer.
 --: Doing = { statements = List(String), hears = Map(Number, Function({ Answer }, {})) }
@@ -178,13 +190,18 @@ end
 
 function M.tables(options)
 	--: is(options, Options)
+	--: returns(tables.Tables)
 	local tools, ask = options.tools, options.asking.ask
-	local function lane() return { waiting = {}, is_running = false } end
-	--: is_function(lane, {}, { Lane })
+	local function lane()
+		--: returns(Lane)
+		return { waiting = {}, is_running = false }
+	end
 	local quick, long, change_lane = lane(), lane(), lane()
 	-- Starts when all that was asked before in this lane is over. start(steps, done)
 	local function queued(name, start, told)
 		--: is(name, LaneName)
+		--: is(start, Function({ results.Steps, results.Told(T) }, {})); is(told, results.Told(T))
+		--: returns(results.Running)
 		local own, steps, has_begun, is_over = name == "quick" and quick or name == "long" and long or change_lane, results.steps(), false, false
 		local function go_on()
 			local following = table.remove(own.waiting, 1)
@@ -211,10 +228,10 @@ function M.tables(options)
 			tools.wake(function() told({ is = "stopped" }) end, tools.now_ms())
 		end }
 	end
-	--: is_function(queued, { LaneName, Function({ results.Steps, results.Told(T) }, {}), results.Told(T) }, { results.Running })
 
 	local function table_of(shape)
 		--: is(shape, Shape)
+		--: returns(Own)
 		local names, ids, key_count = shape.columns, {}, #shape.keys
 		--: is(ids, List(String))
 		local columns = tables.columns(names, false)
@@ -229,49 +246,53 @@ function M.tables(options)
 		-- What the key is called whose values are these, from the first one of a row on.
 		local function key_of(row)
 			--: is(row, List(Value))
+			--: returns(String)
 			if by_number then return digits_of(row[1]) end
 			local parts = {}
 			--: is(parts, List(String))
 			for i = 1, key_count do parts[i] = sign_of(tables.given(row[i])) end
 			return table.concat(parts, "|")
 		end
-		--: is_function(key_of, { List(Value) }, { String })
 
 		local function key_values(key)
 			--: is(key, String)
+			--: returns(List(Value))
 			local values = {}
 			--: is(values, List(Value))
 			if by_number then values[1] = { is = "integer", digits = key:match("^%-?%d+$") or "0" } else for one in (key .. "|"):gmatch("([^|]*)|") do values[#values + 1] = value_of(one) end end
 			return values
 		end
-		--: is_function(key_values, { String }, { List(Value) })
 		local function key_literals(key)
 			--: is(key, String)
+			--: returns(List(String))
 			local out = {}
 			--: is(out, List(String))
 			for i, value in ipairs(key_values(key)) do out[i] = literal(value) end
 			return out
 		end
-		--: is_function(key_literals, { String }, { List(String) })
 		local function where_key(literals)
 			--: is(literals, List(String))
+			--: returns(String)
 			local parts = {}
 			--: is(parts, List(String))
 			for i, key in ipairs(shape.keys) do parts[i] = key .. " IS " .. (literals[i] or "NULL") end
 			return " WHERE " .. table.concat(parts, " AND ")
 		end
-		--: is_function(where_key, { List(String) }, { String })
 
 		-- Which columns are asked for.
 		local function span(asked)
 			--: is(asked, tables.Asked)
+			--: returns(Number, Number)
 			return math.max(1, asked.from_column or 1), math.min(#names, asked.to_column or #names)
 		end
-		--: is_function(span, { tables.Asked }, { Number, Number })
-		local function is_sized(first, last) return last - first < MOST_SIZED end
-		--: is_function(is_sized, { Number, Number }, { Boolean })
+		local function is_sized(first, last)
+			--: is(first, Number); is(last, Number)
+			--: returns(Boolean)
+			return last - first < MOST_SIZED
+		end
 		local function row_of(line, first, last)
 			--: is(line, List(Value)); is(first, Number); is(last, Number)
+			--: returns(tables.Row)
 			local values, count = {}, last - first + 1
 			--: is(values, List(Value))
 			for i = 1, count do
@@ -281,9 +302,9 @@ function M.tables(options)
 			end
 			return { key = key_of(line), at = 0, number = nil, values = values, looks = nil, is_hidden = nil }
 		end
-		--: is_function(row_of, { List(Value), Number, Number }, { tables.Row })
 		local function selection(first, last)
 			--: is(first, Number); is(last, Number)
+			--: returns(String)
 			local out, sizes = { key_order }, {}
 			--: is(out, List(String)); is(sizes, List(String))
 			for i = first, last do
@@ -294,11 +315,11 @@ function M.tables(options)
 			for _, size in ipairs(sizes) do out[#out + 1] = size end
 			return table.concat(out, ",")
 		end
-		--: is_function(selection, { Number, Number }, { String })
 
 		-- By the hidden number, which any place among them can be found by.
 		local function by_key(lane, asked, steps, done)
 			--: is(lane, LaneName); is(asked, tables.Asked); is(steps, results.Steps); is(done, results.Told(tables.Rows))
+			--: returns()
 			local place, key, count = asked.place, shape.keys[1] or "", ("%d"):format(math.max(1, asked.count))
 			local first, last = span(asked)
 			local lowest, highest = "(SELECT min(" .. key .. ")" .. from .. ")", "(SELECT max(" .. key .. ")" .. from .. ")"
@@ -322,29 +343,29 @@ function M.tables(options)
 				local low, high = tonumber(lowest_key) or 0, tonumber(highest_key) or 0
 				local function part_of(row, by)
 					--: is(row, Optional(tables.Row)); is(by, Number)
+					--: returns(Number)
 					if not row then return (place.is == "after" or place.is == "about") and 1 or 0 end
 					return ((tonumber(row.key) or 0) - low + by) / (high - low + 1)
 				end
-				--: is_function(part_of, { Optional(tables.Row), Number }, { Number })
 				local top, bottom = rows[1], rows[#rows]
 				local told = { rows = rows, from = part_of(top, 0), to = part_of(bottom, 1), is_first = top and top.key == lowest_key or not top and (lowest_key == "" or place.is == "before"), is_last = bottom and bottom.key == highest_key or not bottom and (highest_key == "" or place.is ~= "before") }
 				--: is(told, tables.Rows)
 				done(results.done(told))
 			end)
 		end
-		--: is_function(by_key, { LaneName, tables.Asked, results.Steps, results.Told(tables.Rows) }, {})
 
 		local questions = {}
 		--: is(questions, List(Found))
 		local function known(conditions, order)
 			--: is(conditions, List(property.Condition)); is(order, List(tables.Order))
+			--: returns(Boolean)
 			local sign = walked.sign_of(conditions, order)
 			for _, one in ipairs(questions) do if one.sign == sign then return true end end
 			return false
 		end
-		--: is_function(known, { List(property.Condition), List(tables.Order) }, { Boolean })
 		local function find(lane, conditions, order, steps, fail, next_)
 			--: is(lane, LaneName); is(conditions, List(property.Condition)); is(order, List(tables.Order)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Found }, {}))
+			--: returns()
 			local sign = walked.sign_of(conditions, order)
 			for i, one in ipairs(questions) do
 				if one.sign == sign then
@@ -409,10 +430,10 @@ function M.tables(options)
 				end)
 			end)
 		end
-		--: is_function(find, { LaneName, List(property.Condition), List(tables.Order), results.Steps, Function({ results.Trouble }, {}), Function({ Found }, {}) }, {})
 
 		local function read_rows(asked, told)
 			--: is(asked, tables.Asked); is(told, results.Told(tables.Rows))
+			--: returns(results.Running)
 			local is_by_key = shape.has_number and #asked.conditions == 0 and #asked.order == 0
 			local lane = (is_by_key or known(asked.conditions, asked.order)) and "quick" or "long" --: is(lane, LaneName)
 			return queued(lane, function(steps, done)
@@ -422,6 +443,7 @@ function M.tables(options)
 					local place, count, all = asked.place, math.max(1, asked.count), #found.keys
 					local function tell_from(from_row, to_row)
 						--: is(from_row, Number); is(to_row, Number)
+						--: returns()
 						from_row, to_row = math.max(1, from_row), math.min(all, to_row)
 						local first, last = span(asked)
 						local wanted = {}
@@ -429,6 +451,7 @@ function M.tables(options)
 						for i = from_row, to_row do wanted[#wanted + 1] = "(" .. table.concat(key_literals(found.keys[i] or ""), ",") .. ")" end
 						local function tell(lines)
 							--: is(lines, List(List(Value)))
+							--: returns()
 							local by_name, rows = {}, {}
 							--: is(by_name, Map(String, tables.Row)); is(rows, List(tables.Row))
 							for _, line in ipairs(lines) do
@@ -443,19 +466,17 @@ function M.tables(options)
 							local part = { rows = rows, from = all > 0 and (from_row - 1) / all or 0, to = all > 0 and to_row / all or 1, is_first = from_row <= 1, is_last = to_row >= all } --: is(part, tables.Rows)
 							done(results.done(part))
 						end
-						--: is_function(tell, { List(List(Value)) }, {})
 						if #wanted == 0 then return tell({}) end
 						ask(lane, { "SELECT " .. selection(first, last) .. from .. " WHERE (" .. key_order .. ") IN (VALUES " .. table.concat(wanted, ",") .. ")" }, steps, done, function(answers) tell(all_of(answers[1])) end)
 					end
-					--: is_function(tell_from, { Number, Number }, {})
 					-- is_it: whether the one at that index is the row, or else the first behind it.
 					local function beside(own, is_it)
 						--: is(own, Number); is(is_it, Boolean)
+						--: returns()
 						if place.is == "before" then return tell_from(own - count, own - 1) end
 						local from_row = place.is == "after" and is_it and own + 1 or own
 						tell_from(from_row, from_row + count - 1)
 					end
-					--: is_function(beside, { Number, Boolean }, {})
 					if place.is == "first" then return tell_from(1, count)
 					elseif place.is == "last" then return tell_from(all - count + 1, all)
 					elseif place.is == "about" then
@@ -483,7 +504,6 @@ function M.tables(options)
 				end)
 			end, told)
 		end
-		--: is_function(read_rows, { tables.Asked, results.Told(tables.Rows) }, { results.Running })
 
 		local result = { name = shape.name, columns = columns, kinds = M.KINDS, adds = not shape.is_view and "at the end" or nil, removes = not shape.is_view, read_rows = read_rows, count_rows = function(conditions, told)
 			--: is(conditions, List(property.Condition)); is(told, results.Told(Number))
@@ -498,22 +518,23 @@ function M.tables(options)
 		-- Adds what changes this table, or says why it can't.
 		local function add_changes(changes, called, doing)
 			--: is(changes, tables.Changes); is(called, tables.Called); is(doing, Doing)
+			--: returns(Optional(String))
 			if shape.is_view then return shape.name .. " is a view and can't be changed" end
 			local itself, out = "main." .. named(shape.name), doing.statements
 			local problem = nil
 			--: is(problem, Optional(String))
 			local function hear_key(hear)
 				--: is(hear, Function({ String }, {}))
+				--: returns()
 				doing.hears[#out] = function(answer) hear(key_of(answer.next() or {})) end
 			end
-			--: is_function(hear_key, { Function({ String }, {}) }, {})
 			local function as_it_was(row)
 				--: is(row, tables.ChangedRow)
+				--: returns(String)
 				local where = where_key(key_literals(row.key))
 				for _, cell in ipairs(row.cells) do where = where .. " AND " .. is_it(names[cell.column] or "", cell.was) end
 				return where
 			end
-			--: is_function(as_it_was, { tables.ChangedRow }, { String })
 			for _, row in ipairs(changes.removed) do
 				out[#out + 1] = "DELETE FROM " .. itself .. as_it_was(row)
 				out[#out + 1] = "INSERT INTO temp.was SELECT changes()"
@@ -566,14 +587,13 @@ function M.tables(options)
 			end
 			return problem
 		end
-		--: is_function(add_changes, { tables.Changes, tables.Called, Doing }, { Optional(String) })
 		return { table_ = result, add_changes = add_changes }
 	end
-	--: is_function(table_of, { Shape }, { Own })
 
 	-- What there is of these tables, in their order. One that isn't there is left out.
 	local function read_own(names, steps, done)
 		--: is(names, List(String)); is(steps, results.Steps); is(done, results.Told(List(Own)))
+		--: returns()
 		local statements = {}
 		--: is(statements, List(String))
 		for i, name in ipairs(names) do statements[i] = "SELECT t.name,t.type,t.wr,c.name,c.pk,c.hidden,upper(c.type) FROM pragma_table_list AS t JOIN pragma_table_xinfo(" .. literal(name) .. ") AS c WHERE t.schema='main' AND t.name=" .. literal(name) .. " ORDER BY c.cid" end
@@ -623,9 +643,9 @@ function M.tables(options)
 			done(results.done(all))
 		end)
 	end
-	--: is_function(read_own, { List(String), results.Steps, results.Told(List(Own)) }, {})
 	local function list(told)
 		--: is(told, results.Told(tables.Listing))
+		--: returns(results.Running)
 		return queued("quick", function(steps, done)
 			--: is(steps, results.Steps); is(done, results.Told(tables.Listing))
 			-- Tables that belong to a virtual one are "shadow", and SQLite's own are called sqlite_…
@@ -638,9 +658,9 @@ function M.tables(options)
 			end)
 		end, told)
 	end
-	--: is_function(list, { results.Told(tables.Listing) }, { results.Running })
 	local function open(name, told)
 		--: is(name, String); is(told, results.Told(tables.Table))
+		--: returns(results.Running)
 		return queued("quick", function(steps, done)
 			--: is(steps, results.Steps); is(done, results.Told(tables.Table))
 			read_own({ name }, steps, function(read)
@@ -650,9 +670,9 @@ function M.tables(options)
 			end)
 		end, told)
 	end
-	--: is_function(open, { String, results.Told(tables.Table) }, { results.Running })
 	local function change(all, told)
 		--: is(all, List(tables.Changes)); is(told, results.Told(List(tables.Called)))
+		--: returns(results.Running)
 		return queued("change", function(steps, done)
 			--: is(steps, results.Steps); is(done, results.Told(List(tables.Called)))
 			local names = {}
@@ -686,7 +706,6 @@ function M.tables(options)
 			end)
 		end, told)
 	end
-	--: is_function(change, { List(tables.Changes), results.Told(List(tables.Called)) }, { results.Running })
 	return { list = list, open = open, change = change, add_table = function(new, told)
 		--: is(new, tables.NewTable); is(told, results.Told(tables.Table))
 		local names = {}
@@ -704,6 +723,5 @@ function M.tables(options)
 		return steps.running
 	end }
 end
---: is_function(M.tables, { Options }, { tables.Tables })
 
 return M

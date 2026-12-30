@@ -58,6 +58,7 @@ end
 -- steps of 100 ns since 1601. The time of 4.4.6 isn't taken, because it's in the time zone of whoever packed it, which the archive doesn't say.
 local function changed_at(extra)
 	--: is(extra, String)
+	--: returns(Optional(Number))
 	local at = 1
 	while at + 4 <= #extra do
 		local size = number(extra, at + 2, 2)
@@ -67,10 +68,10 @@ local function changed_at(extra)
 	end
 	return nil
 end
---: is_function(changed_at, { String }, { Optional(Number) })
 -- The extra field without the one for ZIP64 (4.5.3), and that one.
 local function without_64(extra)
 	--: is(extra, String)
+	--: returns(String, Optional(String))
 	local at, kept, found = 1, {}, nil
 	--: is(kept, List(String)); is(found, Optional(String))
 	while at + 4 <= #extra + 1 do
@@ -81,13 +82,13 @@ local function without_64(extra)
 	kept[#kept + 1] = extra:sub(at)
 	return table.concat(kept), found
 end
---: is_function(without_64, { String }, { String, Optional(String) })
 
 local function read_entries(list, count, shift, listed_at)
 	--: is(list, String)
 	--: is(count, Number)
 	--: is(shift, Number)
 	--: is(listed_at, Number)
+	--: returns(Optional(Directory), Optional(String))
 	local entries, own = {}, 1
 	--: is(entries, List(Entry))
 	for i = 1, count do
@@ -126,7 +127,6 @@ local function read_entries(list, count, shift, listed_at)
 	local first = by_place[1]
 	return { entries = entries, first_at = first and first.at or listed_at, comment = "" }, nil
 end
---: is_function(read_entries, { String, Number, Number, Number }, { Optional(Directory), Optional(String) })
 
 return function(tools)
 	--: is(tools, Tools)
@@ -170,6 +170,7 @@ return function(tools)
 				local function read_64(place, or_else)
 					--: is(place, Number)
 					--: is(or_else, Function({}, {}))
+					--: returns()
 					if place < 0 or place + END_64_BYTES > ends_at then return or_else() end
 					steps.now(file.read_part({ from_byte = place, count_bytes = END_64_BYTES }, function(long)
 						if long.is ~= "done" then return fail(long) end
@@ -181,7 +182,6 @@ return function(tools)
 						next_(number(own, 33, 8), long_bytes, listed_at, listed_at - long_from, comment)
 					end))
 				end
-				--: is_function(read_64, { Number, Function({}, {}) }, {})
 				read_64(ends_at - PLACE_64_BYTES - END_64_BYTES, function()
 					read_64(said, function() fail(results.failed("this ZIP archive is incomplete")) end)
 				end)
@@ -207,6 +207,7 @@ return function(tools)
 	local function content(file, item)
 		--: is(file, files.File)
 		--: is(item, archives.Item)
+		--: returns(archives.Content)
 		local entry = assert(known[item])
 		local why = entry.flags % 2 == IS_ENCRYPTED and "it's encrypted" or entry.method ~= STORED and entry.method ~= DEFLATED and "its compression method isn't supported" or nil
 		if why then return { unpacks_before_bytes = nil, read_part = function(_, told) return results.later(tools, told, results.failed(why)) end } end
@@ -216,6 +217,7 @@ return function(tools)
 			local function read_part(range, told)
 				--: is(range, files.Range)
 				--: is(told, results.Told(String))
+				--: returns(Running)
 				local steps, count = results.steps(), math.max(0, math.min(range.count_bytes, entry.size - range.from_byte))
 				local function go_on(begins_at)
 					--: is(begins_at, Number)
@@ -240,10 +242,10 @@ return function(tools)
 				if from then go_on(from) else find_content(steps, file, entry, told, go_on) end
 				return steps.running
 			end
-			--: is_function(read_part, { files.Range, results.Told(String) }, { Running })
 			return { read_part = read_part, unpacks_before_bytes = file.unpacks_before_bytes and file.unpacks_before_bytes + entry.at }
 		end
 		local function start()
+			--: returns(unpacked.Stream)
 			local stream = nil
 			--: is(stream, Optional(unpacked.Stream))
 			return { read = function(told)
@@ -263,10 +265,8 @@ return function(tools)
 				return steps.running
 			end, close = function() if stream then stream.close() end end }
 		end
-		--: is_function(start, {}, { unpacked.Stream })
 		return { read_part = unpacked.reader(tools, start, entry.size), unpacks_before_bytes = (file.unpacks_before_bytes or 0) + (file.unpacks_before_bytes and entry.at or 0) }
 	end
-	--: is_function(content, { files.File, archives.Item }, { archives.Content })
 
 	local function list(steps, file, fail, next_)
 		--: is(steps, results.Steps)
@@ -301,6 +301,7 @@ return function(tools)
 				-- An APK can have its signature right before the directory.
 				local at = 0
 				local function next_link()
+					--: returns()
 					at = at + 1
 					local link = links[at]
 					if link then
@@ -320,7 +321,6 @@ return function(tools)
 						finish()
 					end))
 				end
-				--: is_function(next_link, {}, {})
 				next_link()
 			end))
 		end)
@@ -371,15 +371,15 @@ return function(tools)
 			--: is(entry, Entry)
 			--: is(path, String)
 			--: is(from, Number)
+			--: returns()
 			count = count + 1
 			listed[#listed + 1] = parts.listed(entry, path, from)
 		end
-		--: is_function(list_entry, { Entry, String, Number }, {})
 		local function ending(from)
 			--: is(from, Number)
+			--: returns(List(archives.Segment))
 			return { archives.text(parts.ending(count, table.concat(listed), from, directory.comment)) }
 		end
-		--: is_function(ending, { Number }, { List(archives.Segment) })
 
 		local function add_new()
 			if not new then return next_({ before = before, piece = function() return "" end, after = function() return ending(at) end, size_bytes = nil }) end
@@ -425,6 +425,7 @@ return function(tools)
 
 		local function go_on(index)
 			--: is(index, Number)
+			--: returns()
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
 			for i = index, #job.kept do
 				local kept = job.kept[i]
@@ -467,13 +468,13 @@ return function(tools)
 			end
 			add_new()
 		end
-		--: is_function(go_on, { Number }, {})
 		go_on(1)
 	end
 
 	local function recognize(file, told)
 		--: is(file, files.File)
 		--: is(told, results.Told(Boolean))
+		--: returns(Running)
 		if file.size_bytes == 0 then return results.later(tools, told, results.done(false)) end
 		if not file.size_bytes then
 			-- Its end can only be found by unpacking all of it.
@@ -485,7 +486,6 @@ return function(tools)
 		find_end(steps, file, function(trouble) if trouble.is == "failed" then told(results.done(false)) else told(trouble) end end, function() told(results.done(true)) end)
 		return steps.running
 	end
-	--: is_function(recognize, { files.File, results.Told(Boolean) }, { Running })
 
 	return archives.format({ tools = tools, codec = { name = "ZIP", needs_size = false, takes_pieces = true, has_links = true, has_programs = true, has_same_files = false, recognize = recognize, list = list, content = content, write = write } })
 end

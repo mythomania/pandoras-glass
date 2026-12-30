@@ -49,28 +49,29 @@ M.CHOICES = {
 local NOWHERE = { inside = "", after = "", before = "" } --: is(NOWHERE, styles.Place)
 local function answer(style, choice)
 	--: is(style, styles.Style); is(choice, String)
+	--: returns(String)
 	local first = styles.cases(styles.said(style, choice, NOWHERE, styles.new_ties()))[1]
 	return first and first.answer or "keep"
 end
---: is_function(answer, { styles.Style, String }, { String })
 
 function M.looks(style)
 	--: is(style, styles.Style)
+	--: returns(layout.Looks)
 	local function step(choice)
 		--: is(choice, String)
+		--: returns(String)
 		local text = answer(style, choice)
 		return text == "tab" and "\t" or (" "):rep(tonumber(text:match("^%d+")) or 0)
 	end
-	--: is_function(step, { String }, { String })
 	return {
 		unit = step("indentation"), annotation_unit = step("annotation indentation"), tab_width = tonumber(answer(style, "tab width")) or 4,
 		line_end = answer(style, "line end") == "line feed" and "\n" or "\r\n", separator = answer(style, "last separator"), mark = answer(style, "table separators") == ";" and ";" or ",", parts_notes = answer(style, "annotation semicolons") == "on one line",
 	}
 end
---: is_function(M.looks, { styles.Style }, { layout.Looks })
 
 local function lower_number(text, has_upper_digits)
 	--: is(text, String); is(has_upper_digits, Boolean)
+	--: returns(String)
 	text = text:lower()
 	if not has_upper_digits then return text end
 	local digits, rest = text:match("^0x([%x_.]*)(.*)$")
@@ -79,29 +80,38 @@ local function lower_number(text, has_upper_digits)
 	if digits then return "0x" .. digits:upper() .. shown end
 	return text:sub(1, #text - #marks) .. shown
 end
---: is_function(lower_number, { String, Boolean }, { String })
 
 -- The same string between other quotes, or nil if it has that quote in it.
 local function requoted(text, quote)
 	--: is(text, String); is(quote, String)
+	--: returns(Optional(String))
 	local old, inner = text:sub(1, 1), text:sub(2, -2)
 	if old == quote or inner:find(quote, 1, true) then return nil end
 	inner = inner:gsub("\\(.)", function(letter) return letter == old and letter or "\\" .. letter end)
 	return quote .. inner .. quote
 end
---: is_function(requoted, { String, String }, { Optional(String) })
 
 function M.compile(style, grammar)
 	--: is(style, styles.Style); is(grammar, programs.Grammar)
+	--: returns(Function({ programs.Program }, { List(edits.Edit) }))
 	local token_of, kind_of, field_of = programs.numbers(grammar), {}, {} --: is(kind_of, Map(String, Number)); is(field_of, Map(String, Number))
 	for number, name in ipairs(grammar.node_kinds) do kind_of[name] = number end
 	for number, name in ipairs(grammar.fields) do field_of[name] = #grammar.tokens + number end
-	local function number_of(name) return token_of[name] or 0 end
-	--: is_function(number_of, { String }, { Number })
-	local function node_of(name) return kind_of[name] or 0 end
-	--: is_function(node_of, { String }, { Number })
-	local function field(name) return field_of[name] or 0 end
-	--: is_function(field, { String }, { Number })
+	local function number_of(name)
+		--: is(name, String)
+		--: returns(Number)
+		return token_of[name] or 0
+	end
+	local function node_of(name)
+		--: is(name, String)
+		--: returns(Number)
+		return kind_of[name] or 0
+	end
+	local function field(name)
+		--: is(name, String)
+		--: returns(Number)
+		return field_of[name] or 0
+	end
 	local WHITESPACE, MARKER, COMMENT, LONG_COMMENT = number_of("whitespace"), number_of("annotation_line"), number_of("comment"), number_of("long_comment")
 	local OPENED, CLOSED, END = number_of("annotation"), number_of("annotation_end"), number_of("end_of_source")
 	local STRING, LONG_STRING, NUMBER, MARK = number_of("string"), number_of("long_string"), number_of("number"), number_of("byte_order_mark")
@@ -151,13 +161,17 @@ function M.compile(style, grammar)
 			--: is(i, Number); is(text, String)
 			said[i], changed = text, true
 		end
-		local function kind_at(i) return kinds[token[i] or 0] or 0 end
-		--: is_function(kind_at, { Number }, { Number })
+		local function kind_at(i)
+			--: is(i, Number)
+			--: returns(Number)
+			return kinds[token[i] or 0] or 0
+		end
 		local function text_at(i)
+			--: is(i, Number)
+			--: returns(String)
 			local t = token[i] or 0
 			return source:sub((ends[t - 1] or 0) + 1, ends[t] or 0)
 		end
-		--: is_function(text_at, { Number }, { String })
 
 		local open, element, first, last, held, only = {}, {}, {}, {}, {}, {}
 		--: is(open, List(Number)); is(element, List(Number)); is(first, List(Number)); is(last, List(Number)); is(held, List(Number)); is(only, List(Number))
@@ -170,6 +184,7 @@ function M.compile(style, grammar)
 		-- Whether something after a function would be read as a part of its value, if that weren't closed by "end".
 		local function is_last(node)
 			--: is(node, Number)
+			--: returns(Boolean)
 			while true do
 				local above, own = node_parent[node] or 0, node_field[node] or 0
 				local kind = node_kind[above] or 0
@@ -177,7 +192,6 @@ function M.compile(style, grammar)
 				else return kind ~= BINARY and kind ~= TERNARY end
 			end
 		end
-		--: is_function(is_last, { Number }, { Boolean })
 
 		-- Whether nothing but a semicolon is between the end of the body and the "end" at `to`. An arrow function has no place for one.
 		local function ends_at(body, to)
@@ -195,6 +209,7 @@ function M.compile(style, grammar)
 		end
 		local function close_function(node)
 			--: is(node, Number)
+			--: returns()
 			local from, to = first[node] or 0, last[node] or 0
 			local own, body = kind_at(from), only[node] or 0
 			local is_value = held[node] == 1 and node_kind[body] == RETURN and held[body] == 1
@@ -251,11 +266,11 @@ function M.compile(style, grammar)
 				end
 			end
 		end
-		--: is_function(close_function, { Number }, {})
 
 		-- The token that comes now is behind the node.
 		local function pop(kind)
 			--: is(kind, Number)
+			--: returns()
 			local node = open[depth] or 0
 			last[node] = count
 			depth = depth - 1
@@ -271,7 +286,6 @@ function M.compile(style, grammar)
 			end
 			if own == FUNCTION then close_function(node) end
 		end
-		--: is_function(pop, { Number }, {})
 
 		for t = 1, #kinds do
 			local kind = kinds[t] or 0
@@ -393,6 +407,5 @@ function M.compile(style, grammar)
 		return out
 	end
 end
---: is_function(M.compile, { styles.Style, programs.Grammar }, { Function({ programs.Program }, { List(edits.Edit) }) })
 
 return M

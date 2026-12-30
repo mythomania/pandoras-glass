@@ -18,18 +18,21 @@ M.WITHIN_MS = 30000
 function M.trouble(problem, is_change)
 	--: is(problem, Optional(problems.Problem))
 	--: is(is_change, Boolean)
+	--: returns(results.Trouble)
 	if not problem then return results.failed("nothing came back") end
 	local why = problem.text ~= "" and problem.text or problem.name or problem.kind
 	if is_change and problem.is_done == "unknown" and problem.kind ~= "failed" then return { is = "unclear", why = why } end
 	if problem.kind == "not_now" or problem.kind == "absent" or problem.kind == "late" or problem.kind == "gone" or problem.kind == "lost" then return { is = "not now", why = why, again_in_ms = nil } end
 	return results.failed(why)
 end
---: is_function(M.trouble, { Optional(problems.Problem), Boolean }, { results.Trouble })
 
 function M.ask(steps, is_change, start, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(is_change, Boolean)
 	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(start, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
+	--: is(next_, Function({ T }, {}))
+	--: returns()
 	local is_over = false
 	local stop = start(function(answer, problem)
 		if is_over then return end
@@ -44,23 +47,24 @@ function M.ask(steps, is_change, start, fail, next_)
 		if is_change then fail({ is = "unclear", why = "it was stopped on the way" }) else fail({ is = "stopped" }) end
 	end })
 end
---: is_function(M.ask, { results.Steps, Boolean, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }), Function({ results.Trouble }, {}), Function({ T }, {}) }, {})
 
 function M.tell(is_change, start, told)
 	--: is(is_change, Boolean)
 	--: is(told, results.Told(T))
+	--: is(start, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
+	--: returns(results.Running)
 	local steps = results.steps()
 	M.ask(steps, is_change, start, told, function(answer) told(results.done(answer)) end)
 	return steps.running
 end
---: is_function(M.tell, { Boolean, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }), results.Told(T) }, { results.Running })
 
 function M.tell_done(start, told)
 	--: is(told, results.Told(results.Nothing))
+	--: is(start, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
+	--: returns(results.Running)
 	local steps = results.steps()
 	M.ask(steps, true, start, told, function() told(results.nothing) end)
 	return steps.running
 end
---: is_function(M.tell_done, { Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }), results.Told(results.Nothing) }, { results.Running })
 
 return M

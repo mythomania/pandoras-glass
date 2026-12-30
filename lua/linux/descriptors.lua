@@ -110,12 +110,12 @@ return function(c, memory, watch, share)
 	-- A pipe's ends, or nil and why: both close-on-exec, the read end
 	-- non-blocking (the write end is meant for the other process).
 	function M.pipe()
+		--: returns(Optional(Pipe), Optional(String))
 		local read, write = c.pipe2(c.O_CLOEXEC)
 		if not read or not write then return nil, "cannot make a pipe" end
 		nonblocking(read)
 		return { read = read, write = write }
 	end
-	--: is_function(M.pipe, {}, { Optional(Pipe), Optional(String) })
 
 	-- write(2) with SIGPIPE blocked for the call, and a SIGPIPE it raised
 	-- taken back, so the process's disposition (inherited by programs it

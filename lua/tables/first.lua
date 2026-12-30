@@ -12,16 +12,17 @@ local ROWS, COLUMNS, LONG, MOST_TRIED = 14, 10, 120, 5
 
 local function short(value)
 	--: is(value, tables.Value)
+	--: returns(tables.Value)
 	if type(value) == "string" then
 		if #value > LONG then return (value:sub(1, LONG):gsub("[\192-\255]?[\128-\191]*$", "")) end
 	end
 	return value
 end
---: is_function(short, { tables.Value }, { tables.Value })
 
 -- Which one somebody sees first.
 function M.of(listing)
 	--: is(listing, tables.Listing)
+	--: returns(Optional(String))
 	local first = listing.tables[1]
 	for i = #listing.tables, 1, -1 do
 		local one = listing.tables[i]
@@ -29,10 +30,10 @@ function M.of(listing)
 	end
 	return listing.at_first or first and first.name
 end
---: is_function(M.of, { tables.Listing }, { Optional(String) })
 
 local function in_memory(tools, from, rows, shape)
 	--: is(tools, results.Tools); is(from, tables.Table); is(rows, List(tables.Row)); is(shape, Optional(tables.Shape))
+	--: returns(tables.Table)
 	local columns, at = {}, {}
 	--: is(columns, List(tables.Column)); is(at, Map(String, Number))
 	for i = 1, math.min(#from.columns, COLUMNS) do columns[i] = from.columns[i] end
@@ -49,10 +50,10 @@ local function in_memory(tools, from, rows, shape)
 	local known = shape
 	return { name = from.name, columns = columns, kinds = {}, removes = false, read_rows = own.read_rows, count_rows = own.count_rows, read_shape = known and function(told) return results.later(tools, told, results.done(known)) end or nil }
 end
---: is_function(in_memory, { results.Tools, tables.Table, List(tables.Row), Optional(tables.Shape) }, { tables.Table })
 
 function M.read(tools, all, told)
 	--: is(tools, results.Tools); is(all, tables.Tables); is(told, results.Told(tables.Table))
+	--: returns(results.Running)
 	local steps = results.steps()
 	steps.now(all.list(function(listed)
 		if listed.is ~= "done" then return told(listed) end
@@ -64,11 +65,13 @@ function M.read(tools, all, told)
 		for _, one in ipairs(listed.value.tables) do if #names < MOST_TRIED and one.name ~= first and not one.is_hidden then names[#names + 1] = one.name end end
 		local function try(i)
 			--: is(i, Number)
+			--: returns()
 			steps.now(all.open(names[i] or first, function(opened)
 				if opened.is ~= "done" then return told(opened) end
 				local table_ = opened.value
 				local function read(shape)
 					--: is(shape, Optional(tables.Shape))
+					--: returns()
 					steps.now(table_.read_rows({ conditions = {}, order = {}, place = { is = "first" }, count = ROWS, from_column = 1, to_column = math.min(#table_.columns, COLUMNS) }, function(rows)
 						if rows.is ~= "done" then return told(rows) end
 						local all_rows, begins = rows.value.rows, {}
@@ -78,7 +81,6 @@ function M.read(tools, all, told)
 						told(results.done(in_memory(tools, table_, begins, shape)))
 					end))
 				end
-				--: is_function(read, { Optional(tables.Shape) }, {})
 				local read_shape = table_.read_shape
 				if not read_shape then return read(nil) end
 				steps.now(read_shape(function(shape)
@@ -87,11 +89,9 @@ function M.read(tools, all, told)
 				end))
 			end))
 		end
-		--: is_function(try, { Number }, {})
 		try(1)
 	end))
 	return steps.running
 end
---: is_function(M.read, { results.Tools, tables.Tables, results.Told(tables.Table) }, { results.Running })
 
 return M

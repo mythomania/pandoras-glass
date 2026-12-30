@@ -18,6 +18,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 function M.draw(list, lines, o)
 	--: is(list, display_list.DisplayList); is(lines, List(films.Line)); is(o, Options)
+	--: returns()
 	local size = max(SMALLEST, min(LARGEST, o.h * SHARE))
 	-- At the bottom, in the middle and at the top.
 	local rows = { {}, {}, {} } --: is(rows, List(List(Row)))
@@ -50,6 +51,5 @@ function M.draw(list, lines, o)
 		end
 	end
 end
---: is_function(M.draw, { display_list.DisplayList, List(films.Line), Options }, {})
 
 return M

@@ -6,17 +6,19 @@ local shelves = require("clipboard.shelf")
 --: One = { copy = Copy, key = String, expires = Optional(Number), is_hidden = Boolean }
 
 local function new()
+	--: returns(shelves.Shelf)
 	-- Newest first.
 	local all, notes, count = {}, {}, 0
 	--: is(all, List(One)); is(notes, Map(String, Number)); is(count, Number)
 	local function format_of(given)
 		--: is(given, shelves.NewFormat)
+		--: returns(shelves.Format)
 		local bytes = given.bytes
 		return { type = given.type, size = #bytes, read = function(at, length) return bytes:sub(at + 1, at + length), nil end }
 	end
-	--: is_function(format_of, { shelves.NewFormat }, { shelves.Format })
 	local function free_name(name)
 		--: is(name, String)
+		--: returns(String)
 		local number, is_taken = 0, true
 		while is_taken do
 			number, is_taken = number + 1, false
@@ -24,27 +26,26 @@ local function new()
 		end
 		return shelves.numbered(name, number)
 	end
-	--: is_function(free_name, { String }, { String })
 	local function without(is_out)
 		--: is(is_out, Function({ One }, { Boolean }))
+		--: returns()
 		local left = {} --: is(left, List(One))
 		for _, one in ipairs(all) do if not is_out(one) then left[#left + 1] = one end end
 		all = left
 	end
-	--: is_function(without, { Function({ One }, { Boolean }) }, {})
 	local function ids(copies)
 		--: is(copies, List(Copy))
+		--: returns(Set(String))
 		local out = {} --: is(out, Set(String))
 		for _, one in ipairs(copies) do out[one.id] = true end
 		return out
 	end
-	--: is_function(ids, { List(Copy) }, { Set(String) })
 	local function bytes()
+		--: returns(Number)
 		local sum = 0
 		for _, one in ipairs(all) do sum = sum + one.copy.bytes end
 		return sum
 	end
-	--: is_function(bytes, {}, { Number })
 	local shelf = { bytes = bytes, keep = function(given, told)
 		local before = nil --: is(before, Optional(One))
 		for _, one in ipairs(all) do if one.key == given.key then before = one end end
@@ -109,6 +110,5 @@ local function new()
 	end, note = function(name, value) notes[name] = value end, noted = function(name) return notes[name] end } --: is(shelf, shelves.Shelf)
 	return shelf
 end
---: is_function(new, {}, { shelves.Shelf })
 
 return new

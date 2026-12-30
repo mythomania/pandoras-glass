@@ -9,12 +9,12 @@ local MOST = 107
 
 local function one_name(name, user)
 	--: is(name, String); is(user, Number)
+	--: returns(String)
 	local all = ("%s %d"):format(name, user)
 	if #all <= MOST then return all end
 	local hash = require("web.hash")
 	local mark = " " .. hash.hex(hash.sha256(all))
 	return all:sub(1, MOST - #mark) .. mark
 end
---: is_function(one_name, { String, Number }, { String })
 
 return one_name

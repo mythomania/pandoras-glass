@@ -34,24 +34,24 @@ local LABELS = {} --: is(LABELS, Map(String, String))
 for _, one in ipairs(M.all) do LABELS[one.id] = one.label end
 function M.label(id)
 	--: is(id, String)
+	--: returns(String)
 	return LABELS[id] or id
 end
---: is_function(M.label, { String }, { String })
 
 local MARKS = { ["utf-8"] = "\239\187\191", ["utf-16le"] = "\255\254", ["utf-16be"] = "\254\255" } --: is(MARKS, Map(String, String))
 function M.found(begins)
 	--: is(begins, String)
+	--: returns(Optional(String), String)
 	for id, mark in pairs(MARKS) do if begins:sub(1, #mark) == mark then return id, mark end end
 	return nil, ""
 end
---: is_function(M.found, { String }, { Optional(String), String })
 
 local function new_own(id)
 	--: is(id, String)
+	--: returns(Own)
 	local own = { id = id, codes = {}, broken = 0 } --: is(own, Own)
 	return own
 end
---: is_function(new_own, { String }, { Own })
 M.new = new_own
 
 local RAW_AT, HALF, ODD = 0xF700, 0x100000, 0x10E000
@@ -64,6 +64,7 @@ end
 
 local function code_point(letter)
 	--: is(letter, String)
+	--: returns(Number)
 	local a, b, c, d = byte(letter, 1, 4)
 	if not a then return 0 end
 	if not b then return a end
@@ -71,11 +72,11 @@ local function code_point(letter)
 	if not d then return ((a - 0xE0) * 64 + b - 128) * 64 + c - 128 end
 	return (((a - 0xF0) * 64 + b - 128) * 64 + c - 128) * 64 + d - 128
 end
---: is_function(code_point, { String }, { Number })
 
 -- For encodings where a character can be cut off at the end of what was pushed.
 local function decoder_of(own, whole)
 	--: is(own, Own); is(whole, Function({ String }, { String }))
+	--: returns(Decoder)
 	-- Only a byte below 0x30 is always a character of its own.
 	local waits = ""
 	return { own = own, push = function(bytes, is_last)
@@ -91,12 +92,12 @@ local function decoder_of(own, whole)
 		return whole(all)
 	end }
 end
---: is_function(decoder_of, { Own, Function({ String }, { String }) }, { Decoder })
 
 -- UTF-8 with bytes that aren't ----------------------------------------------------------------------------------
 
 local function utf8_whole(own)
 	--: is(own, Own)
+	--: returns(Function({ String }, { String }))
 	return function(bytes)
 		--: is(bytes, String)
 		local out, from, at = {}, 1, bytes:find("[\128-\255]")
@@ -133,7 +134,6 @@ local function utf8_whole(own)
 		return table.concat(out)
 	end
 end
---: is_function(utf8_whole, { Own }, { Function({ String }, { String }) })
 
 -- UTF-16 ----------------------------------------------------------------------------------------------------------
 
@@ -141,6 +141,7 @@ local units = {} --: is(units, Map(String, Map(String, String)))
 local unit_codes = {} --: is(unit_codes, Map(String, Map(String, String)))
 local function utf16_unit(id, pair)
 	--: is(id, String); is(pair, String)
+	--: returns(String)
 	local a, b = byte(pair, 1, 2)
 	if not a or not b then return pair end
 	local unit = id == "utf-16be" and a * 256 + b or b * 256 + a
@@ -148,24 +149,24 @@ local function utf16_unit(id, pair)
 	if unit < 0x800 then return utf8.char(unit) end
 	return char(0xE0 + floor(unit / 4096), 0x80 + floor(unit / 64) % 64, 0x80 + unit % 64)
 end
---: is_function(utf16_unit, { String, String }, { String })
 local function utf16_letter(id, code)
 	--: is(id, String); is(code, Number)
+	--: returns(String)
 	local function unit(n)
 		--: is(n, Number)
+		--: returns(String)
 		if id == "utf-16be" then return char(floor(n / 256), n % 256) end
 		return char(n % 256, floor(n / 256))
 	end
-	--: is_function(unit, { Number }, { String })
 	if code >= HALF + 0xD800 and code <= HALF + 0xDFFF then return unit(code - HALF) end
 	if code < 0x10000 then return unit(code) end
 	code = code - 0x10000
 	return unit(0xD800 + floor(code / 1024)) .. unit(0xDC00 + code % 1024)
 end
---: is_function(utf16_letter, { String, Number }, { String })
 
 local function utf16_decoder(own)
 	--: is(own, Own)
+	--: returns(Decoder)
 	local id, waits = own.id, ""
 	local known = units[id]
 	if not known then
@@ -213,10 +214,10 @@ local function utf16_decoder(own)
 		return text .. odd
 	end }
 end
---: is_function(utf16_decoder, { Own }, { Decoder })
 
 local function utf16_encoder(own)
 	--: is(own, Own)
+	--: returns(Encoder)
 	local id = own.id
 	local known = unit_codes[id]
 	if not known then
@@ -246,13 +247,13 @@ local function utf16_encoder(own)
 		return bytes .. last, nil
 	end }
 end
---: is_function(utf16_encoder, { Own }, { Encoder })
 
 -- A byte a letter -------------------------------------------------------------------------------------------------
 
 local singles = {} --: is(singles, Map(String, Pairs))
 local function single_of(id)
 	--: is(id, String)
+	--: returns(Pairs)
 	local known = singles[id]
 	if known then return known end
 	local new, b = { of = {}, back = {}, several = {} }, 128 --: is(new, Pairs)
@@ -264,39 +265,38 @@ local function single_of(id)
 	singles[id] = new
 	return new
 end
---: is_function(single_of, { String }, { Pairs })
 
 -- Two bytes a letter ----------------------------------------------------------------------------------------------
 
 -- The bytes of a pointer; "" if it has none in this encoding.
 local function shift_jis_code(at)
 	--: is(at, Number)
+	--: returns(String)
 	local lead, trail = floor(at / 188), at % 188
 	return char(lead + (lead < 0x1F and 0x81 or 0xC1), trail + (trail < 0x3F and 0x40 or 0x41))
 end
---: is_function(shift_jis_code, { Number }, { String })
 local function euc_jp_code(at)
 	--: is(at, Number)
+	--: returns(String)
 	return at < 94 * 94 and char(floor(at / 94) + 0xA1, at % 94 + 0xA1) or ""
 end
---: is_function(euc_jp_code, { Number }, { String })
 local function gb18030_code(at)
 	--: is(at, Number)
+	--: returns(String)
 	local trail = at % 190
 	return char(floor(at / 190) + 0x81, trail + (trail < 0x3F and 0x40 or 0x41))
 end
---: is_function(gb18030_code, { Number }, { String })
 local function big5_code(at)
 	--: is(at, Number)
+	--: returns(String)
 	local trail = at % 157
 	return char(floor(at / 157) + 0x81, trail + (trail < 0x3F and 0x40 or 0x62))
 end
---: is_function(big5_code, { Number }, { String })
 local function euc_kr_code(at)
 	--: is(at, Number)
+	--: returns(String)
 	return char(floor(at / 190) + 0x81, at % 190 + 0x41)
 end
---: is_function(euc_kr_code, { Number }, { String })
 
 -- Of several pointers of a character the first is written, but for these: https://encoding.spec.whatwg.org/#index-big5-pointer
 local BIG5_LAST = { [0x2550] = true, [0x255E] = true, [0x2561] = true, [0x256A] = true, [0x5341] = true, [0x5345] = true } --: is(BIG5_LAST, Set(Number))
@@ -307,22 +307,23 @@ local NEC_FROM, NEC_TO, OWN_FROM, OWN_TO = 8272, 8835, 8836, 10715
 
 local function digits(text)
 	--: is(text, String)
+	--: returns(Function({}, { Optional(Number) }), Function({}, { Boolean }))
 	local at = 1
 	local function digit()
+		--: returns(Optional(Number))
 		local b = byte(text, at)
 		if not b then return nil end
 		at = at + 1
 		return b > 92 and b - 36 or b - 35
 	end
-	--: is_function(digit, {}, { Optional(Number) })
 	local function number()
+		--: returns(Optional(Number))
 		local first = digit()
 		if not first or first < 30 then return first end
 		if first < 40 then return 30 + (first - 30) * 90 + (digit() or 0) end
 		local second = digit() or 0
 		return 930 + ((first - 40) * 90 + second) * 90 + (digit() or 0)
 	end
-	--: is_function(number, {}, { Optional(Number) })
 	-- Whether it's followed by a number of pointers without a character.
 	return number, function()
 		if byte(text, at) ~= 33 then return false end
@@ -330,11 +331,11 @@ local function digits(text)
 		return true
 	end
 end
---: is_function(digits, { String }, { Function({}, { Optional(Number) }), Function({}, { Boolean }) })
 
 local doubles = {} --: is(doubles, Map(String, Pairs))
 local function double_of(id)
 	--: is(id, String)
+	--: returns(Pairs)
 	local known = doubles[id]
 	if known then return known end
 	local data = require("unicode.encodings_data")
@@ -377,12 +378,12 @@ local function double_of(id)
 	doubles[id] = new
 	return new
 end
---: is_function(double_of, { String }, { Pairs })
 
 -- The four bytes of GB18030, as a pointer: https://encoding.spec.whatwg.org/#index-gb18030-ranges-code-point
 local PLANES = 189000
 local function range_of(list, value)
 	--: is(list, List(Number)); is(value, Number)
+	--: returns(Number)
 	local low, high = 1, #list
 	while low < high do
 		local middle = math.ceil((low + high) / 2)
@@ -390,9 +391,9 @@ local function range_of(list, value)
 	end
 	return low
 end
---: is_function(range_of, { List(Number), Number }, { Number })
 local function gb18030_letter(code)
 	--: is(code, String)
+	--: returns(Optional(String))
 	local data = require("unicode.encodings_data")
 	local a, b, c, d = byte(code, 1, 4)
 	if not a or not b or not c or not d then return nil end
@@ -407,9 +408,9 @@ local function gb18030_letter(code)
 	local letter = utf8.char((data.gb18030_to[i] or 0) + at - (data.gb18030_from[i] or 0))
 	return not raw_back[letter] and letter or nil
 end
---: is_function(gb18030_letter, { String }, { Optional(String) })
 local function gb18030_four(letter)
 	--: is(letter, String)
+	--: returns(String)
 	local data, point = require("unicode.encodings_data"), code_point(letter)
 	local at = 7457 --: is(at, Number)
 	if point >= 0x10000 then at = PLANES + point - 0x10000
@@ -421,16 +422,17 @@ local function gb18030_four(letter)
 	local high = floor(rest / 126)
 	return char(0x81 + floor(high / 10), 0x30 + high % 10, 0x81 + rest % 126, 0x30 + at % 10)
 end
---: is_function(gb18030_four, { String }, { String })
 
 local function double_decoder(own)
 	--: is(own, Own)
+	--: returns(Decoder)
 	local id, codes = own.id, own.codes
 	local pairs_ = double_of(id)
 	local of, back, several = pairs_.of, pairs_.back, pairs_.several
 	-- "": it has several codes, and this text uses another one.
 	local function letter_of(code)
 		--: is(code, String)
+		--: returns(Optional(String))
 		local letter = of[code]
 		if not letter or not several[letter] then return letter end
 		local used = codes[letter]
@@ -440,9 +442,9 @@ local function double_decoder(own)
 		end
 		return used == code and letter or nil
 	end
-	--: is_function(letter_of, { String }, { Optional(String) })
 	local function run(bytes)
 		--: is(bytes, String)
+		--: returns(String)
 		local out, at, n = {}, 1, #bytes
 		--: is(out, List(String))
 		while at <= n do
@@ -470,16 +472,15 @@ local function double_decoder(own)
 		end
 		return table.concat(out)
 	end
-	--: is_function(run, { String }, { String })
 	-- A second byte is never below 0x30, so nothing is cut off at the end of a run.
 	return decoder_of(own, function(bytes) return (bytes:gsub("[\128-\255][\48-\255]*", run)) end)
 end
---: is_function(double_decoder, { Own }, { Decoder })
 
 -- All -------------------------------------------------------------------------------------------------------------
 
 local function decoder(id)
 	--: is(id, String)
+	--: returns(Decoder)
 	local own = new_own(id)
 	if id == "utf-8" then return decoder_of(own, utf8_whole(own)) end
 	if id == "utf-16le" or id == "utf-16be" then return utf16_decoder(own) end
@@ -495,11 +496,11 @@ local function decoder(id)
 		return text
 	end }
 end
---: is_function(decoder, { String }, { Decoder })
 M.decoder = decoder
 
 local function encoder(own)
 	--: is(own, Own)
+	--: returns(Encoder)
 	local id = own.id
 	if id == "utf-16le" or id == "utf-16be" then return utf16_encoder(own) end
 	-- Characters of UTF-8 are their own code there. More than one bit is set in the first byte of one that isn't ASCII.
@@ -526,35 +527,34 @@ local function encoder(own)
 		return bytes, nil
 	end }
 end
---: is_function(encoder, { Own }, { Encoder })
 M.encoder = encoder
 
 local function decoded(bytes, id)
 	--: is(bytes, String); is(id, String)
+	--: returns(String, Own)
 	local one = decoder(id)
 	return one.push(bytes, true), one.own
 end
---: is_function(decoded, { String, String }, { String, Own })
 M.decoded = decoded
 function M.encoded(text, own)
 	--: is(text, String); is(own, Own)
+	--: returns(Optional(String), Optional(String))
 	return encoder(own).push(text, true)
 end
---: is_function(M.encoded, { String, Own }, { Optional(String), Optional(String) })
 
 -- Whether decoded(encoded(text)) is this text for certain, which is far faster than trying: a byte is a letter there whatever is beside it, and the text has none that stands for a byte
 -- without a meaning, all of which begin with this one.
 function M.is_exact(text, id)
 	--: is(text, String); is(id, String)
+	--: returns(Boolean)
 	return charsets.bytes[id] ~= nil and not text:find("\239", 1, true)
 end
---: is_function(M.is_exact, { String, String }, { Boolean })
 
 local guess = guessing(function(bytes, id) return (decoded(bytes, id)) end, function(id, code) return double_of(id).of[code] end)
 function M.guessed(bytes, language)
 	--: is(bytes, String); is(language, Optional(String))
+	--: returns(String)
 	return guess(bytes, language)
 end
---: is_function(M.guessed, { String, Optional(String) }, { String })
 
 return M

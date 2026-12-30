@@ -31,27 +31,27 @@ M.FOLDER = "programs-1"
 function M.framed(fields, body)
 	--: is(fields, Fields)
 	--: is(body, String)
+	--: returns(String)
 	-- Names and paths can have any bytes in them.
 	return messages.framed(json.write_any({ is = "object", fields = fields }) .. "\n" .. body)
 end
---: is_function(M.framed, { Fields, String }, { String })
 
 -- nil for what isn't one.
 function M.read(message)
 	--: is(message, String)
+	--: returns(Optional(Fields), String)
 	local stop = message:find("\n", 1, true)
 	if not stop then return nil, "" end
 	return schema.fields((json.read_any(message:sub(1, stop - 1)))), message:sub(stop + 1)
 end
---: is_function(M.read, { String }, { Optional(Fields), String })
 
 function M.texts(value)
 	--: is(value, Optional(json.Json))
+	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
 	for _, one in ipairs(schema.items(value) or {}) do all[#all + 1] = schema.text(one) end
 	return all
 end
---: is_function(M.texts, { Optional(json.Json) }, { List(String) })
 
 return M

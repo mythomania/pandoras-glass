@@ -44,18 +44,18 @@ function M.of(name, text, known)
 	--: is(name, String)
 	--: is(text, String)
 	--: is(known, Map(String, String))
+	--: returns(Problem)
 	-- Spawn.ServiceNotFound, Spawn.ChildExited and others.
 	local kind = known[name] or KINDS[name] or name:find(BUS .. "Spawn.", 1, true) == 1 and "absent" or "failed"
 	return { kind = kind, name = name, text = text, is_done = (kind == "failed" or kind == "gone") and "unknown" or "no" }
 end
---: is_function(M.of, { String, String, Map(String, String) }, { Problem })
 
 function M.new(kind, text)
 	--: is(kind, String)
 	--: is(text, String)
+	--: returns(Problem)
 	local is_open = kind == "late" or kind == "lost" or kind == "gone" or kind == "unfit"
 	return { kind = kind, text = text, is_done = is_open and "unknown" or "no", name = nil }
 end
---: is_function(M.new, { String, String }, { Problem })
 
 return M

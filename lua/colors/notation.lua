@@ -10,20 +10,27 @@ local floor, max, min = math.floor, math.max, math.min
 
 local function parts(color)
 	--: is(color, Number)
+	--: returns(Number, Number, Number, Number)
 	return floor(color / 2 ^ 16) % 256, floor(color / 2 ^ 8) % 256, floor(color) % 256, floor(color / 2 ^ 24) % 256
 end
---: is_function(parts, { Number }, { Number, Number, Number, Number })
 
 local DIGITS = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f" } --: is(DIGITS, List(String))
-local function two(byte) return (DIGITS[floor(byte / 16) + 1] or "") .. (DIGITS[byte % 16 + 1] or "") end
---: is_function(two, { Number }, { String })
+local function two(byte)
+	--: is(byte, Number)
+	--: returns(String)
+	return (DIGITS[floor(byte / 16) + 1] or "") .. (DIGITS[byte % 16 + 1] or "")
+end
 -- With one decimal place, if it needs one.
-local function tenths(v) return tostring(floor(v * 10 + 0.5) / 10) end
---: is_function(tenths, { Number }, { String })
+local function tenths(v)
+	--: is(v, Number)
+	--: returns(String)
+	return tostring(floor(v * 10 + 0.5) / 10)
+end
 
 -- CSS writes the alpha from 0 to 1. Two digits are enough to get back to the same byte for most, three for all.
 local function share(alpha)
 	--: is(alpha, Number)
+	--: returns(String)
 	for digits = 0, 2 do
 		local by = 10 ^ digits
 		local rounded = floor(alpha / 255 * by + 0.5) / by
@@ -31,17 +38,16 @@ local function share(alpha)
 	end
 	return tostring(floor(alpha / 255 * 1000 + 0.5) / 1000)
 end
---: is_function(share, { Number }, { String })
 
 local function hsl(r, g, b)
 	--: is(r, Number); is(g, Number); is(b, Number)
+	--: returns(Number, Number, Number)
 	local most, least = max(r, g, b) / 255, min(r, g, b) / 255
 	local spread, light, hue = most - least, (most + least) / 2, 0
 	if spread == 0 then return 0, 0, light * 100 end
 	if most == r / 255 then hue = (g - b) / 255 / spread % 6 elseif most == g / 255 then hue = (b - r) / 255 / spread + 2 else hue = (r - g) / 255 / spread + 4 end
 	return hue * 60, spread / (1 - math.abs(2 * light - 1)) * 100, light * 100
 end
---: is_function(hsl, { Number, Number, Number }, { Number, Number, Number })
 
 M.all = {
 	{ id = "hex", label = "#rrggbbaa", write = function(color)
@@ -67,11 +73,11 @@ M.all = {
 
 function M.by_id(id)
 	--: is(id, Optional(String))
+	--: returns(Notation)
 	local first = M.all[1]
 	for _, one in ipairs(M.all) do if one.id == id then return one end end
 	if not first then error("there are no notations", 0) end
 	return first
 end
---: is_function(M.by_id, { Optional(String) }, { Notation })
 
 return M

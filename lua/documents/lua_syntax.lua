@@ -20,6 +20,7 @@ local KINDS = { Chunk = "file", LocalFunction = "function", FunctionDecl = "func
 
 function M.reader(tools, parser)
 	--: is(tools, results.Tools); is(parser, Parser)
+	--: returns(syntax.SyntaxReader)
 	return { language_name = "Lua", read = function(text, told)
 		--: is(text, String); is(told, results.Told(syntax.Syntax))
 		local parsed, mistake, tokens = parser.read(text)
@@ -30,13 +31,13 @@ function M.reader(tools, parser)
 		if mistake then problems[1] = { from_byte = mistake.from - 1, to_byte = mistake.to, message = mistake.message } end
 		local function add(node, into)
 			--: is(node, Parsed); is(into, List(Node))
+			--: returns()
 			local kind = KINDS[node.type] or "other"
 			local own = { what = kind, called = node.type, from_byte = node.from - 1, to_byte = node.to, name = node.name, is_wrong = false, nodes = {} }
 			--: is(own, Node)
 			into[#into + 1] = own
 			for _, one in ipairs(node.nodes) do add(one, own.nodes) end
 		end
-		--: is_function(add, { Parsed, List(Node) }, {})
 		if parsed then
 			for _, one in ipairs(parsed.nodes) do add(one, top.nodes) end
 			for _, token in ipairs(tokens) do
@@ -54,6 +55,5 @@ function M.reader(tools, parser)
 		return results.later(tools, told, results.done(all))
 	end }
 end
---: is_function(M.reader, { results.Tools, Parser }, { syntax.SyntaxReader })
 
 return M

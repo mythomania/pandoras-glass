@@ -40,6 +40,7 @@ local AFTER_MS = 100
 
 local function items_of(items)
 	--: is(items, List(things.Item))
+	--: returns(List(menus.Item))
 	local out = {} --: is(out, List(menus.Item))
 	for i, one in ipairs(items) do
 		local inner = one.items
@@ -47,20 +48,20 @@ local function items_of(items)
 	end
 	return out
 end
---: is_function(items_of, { List(things.Item) }, { List(menus.Item) })
 
 local function items_now(owner)
 	--: is(owner, Optional(Thing))
+	--: returns(List(menus.Item))
 	local items = nil --: is(items, Optional(Function({}, { List(things.Item) })))
 	if owner then
 		if owner.kind == "button" then items = owner.menu elseif owner.kind == "group" then items = owner.menu elseif owner.kind == "table" then items = owner.menu else end
 	end
 	return items and items_of(items()) or {}
 end
---: is_function(items_now, { Optional(Thing) }, { List(menus.Item) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Menus)
 	local browser, matcher, root, signal, settle = o.browser, o.matcher, o.root, o.signal, o.settle
 	local document, origin, is_rtl = browser.document, matcher.origin, browser.document.dir == "rtl"
 	local opened, hold = {}, nil --: is(opened, Map(String, Opened)); is(hold, Optional(Hold))
@@ -69,6 +70,7 @@ function M.new(o)
 	-- The menu of a button, a group or a table, with its items as they are now.
 	local function menu_of(id, owner, before)
 		--: is(id, String); is(owner, Thing); is(before, String)
+		--: returns(menus.Menu)
 		local known = opened[id]
 		if known then known.owner = owner else
 			local own = { owner = owner, menu = menus.new({ name = "", asking = o.asking, timers = o.timers, rtl = is_rtl, items = function()
@@ -82,20 +84,20 @@ function M.new(o)
 		if node and wanted and wanted.kind == "element" then matcher.match(node, wanted) else end
 		return known.menu
 	end
-	--: is_function(menu_of, { String, Thing, String }, { menus.Menu })
 
 	local function item_of(target)
 		--: is(target, Optional(browsers.EventTarget))
+		--: returns(Optional(things.Item))
 		local at = origin(target)
 		local from = at and at.from
 		if from and from.is == "item" then return from.item end
 		return nil
 	end
-	--: is_function(item_of, { Optional(browsers.EventTarget) }, { Optional(things.Item) })
 
 	-- Opens its element where the menu says.
 	local function show_popover(node, menu, owner)
 		--: is(node, Element); is(menu, menus.Menu); is(owner, Optional(Element))
+		--: returns()
 		local held, active = hold and hold.held, document.activeElement
 		if held then
 			-- A mouse gives what the menu is about the focus as it goes down, a finger only when it comes up, which then does nothing else. Coming up also closes the menu, so it can be the second time.
@@ -120,11 +122,11 @@ function M.new(o)
 			style.top = math.max(0, math.min(y, browser.innerHeight - box.height)) .. "px"
 		end
 	end
-	--: is_function(show_popover, { Element, menus.Menu, Optional(Element) }, {})
 
 	-- Opens or closes its element, and gives the active item the focus.
 	local function show(id, menu)
 		--: is(id, String); is(menu, menus.Menu)
+		--: returns()
 		local node = document.getElementById(id)
 		if not node then return end
 		local is_open, owner, above = node.matches(":popover-open"), node.previousElementSibling, node.parentElement
@@ -153,10 +155,10 @@ function M.new(o)
 			end
 		end
 	end
-	--: is_function(show, { String, menus.Menu }, {})
 
 	local function menu_at(node)
 		--: is(node, Element)
+		--: returns(Optional(menus.Menu))
 		local parent = node.parentElement
 		local above = parent and parent.closest("menu")
 		if not above then
@@ -167,10 +169,10 @@ function M.new(o)
 		if menu and own then for _, item in ipairs(menu.items()) do if item.key == own.key then return menu:sub(item) end end end
 		return nil
 	end
-	--: is_function(menu_at, { Element }, { Optional(menus.Menu) })
 
 	local function item_at(target)
 		--: is(target, Optional(browsers.EventTarget))
+		--: returns(Optional(controls.Is))
 		local at, own = origin(target), item_of(target)
 		if not at or not own or own.off then return nil end
 		local above = at.node.closest("menu")
@@ -178,18 +180,18 @@ function M.new(o)
 		if menu then for _, item in ipairs(menu.items()) do if item.key == own.key then return menu:item(item) end end end
 		return nil
 	end
-	--: is_function(item_at, { Optional(browsers.EventTarget) }, { Optional(controls.Is) })
 
 	local function open(owner, id, before, x, y)
 		--: is(owner, Thing); is(id, String); is(before, String); is(x, Optional(Number)); is(y, Optional(Number))
+		--: returns()
 		local menu = menu_of("menu:" .. id, owner, before)
 		if x and y then menu:show_at(x, y) else menu:show() end
 	end
-	--: is_function(open, { Thing, String, String, Optional(Number), Optional(Number) }, {})
 
 	-- What opens the menu there of what target belongs to, if that has one.
 	local function way_for(target, x, y)
 		--: is(target, Optional(browsers.EventTarget)); is(x, Number); is(y, Number)
+		--: returns(Optional(Way))
 		local at = origin(target)
 		while at do
 			local node, from = at.node, at.from
@@ -211,7 +213,6 @@ function M.new(o)
 		if not other or not node or node.closest("menu") or not selected or not selected.isCollapsed then return nil end
 		return { node = node, choose = function() end, open = function() other(x, y) end }
 	end
-	--: is_function(way_for, { Optional(browsers.EventTarget), Number, Number }, { Optional(Way) })
 
 	-- A finger that stays -----------------------------------------------------------------------------------------------------
 
@@ -353,6 +354,5 @@ function M.new(o)
 		return true
 	end, is_held = function() return hold ~= nil and hold.held ~= nil end }
 end
---: is_function(M.new, { Options }, { Menus })
 
 return M

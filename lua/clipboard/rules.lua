@@ -30,15 +30,16 @@ local MIB = 2 ^ 20
 
 function M.of(history)
 	--: is(history, History)
+	--: returns(Settings)
 	local rules = {} --: is(rules, List(Rule))
 	for i, one in ipairs(history.excluded_programs.value) do rules[i] = { when = { rule_kind.condition_of("program", one) }, remember = "no", days = nil, said = one } end
 	for _, one in ipairs(history.rules.value) do rules[#rules + 1] = one end
 	return { is_on = history.enabled.value, rules = rules, other_programs = history.record_other_programs.value, most_format_bytes = history.max_format_mebibytes.value * MIB, most_bytes = history.max_total_mebibytes.value * MIB }
 end
---: is_function(M.of, { History }, { Settings })
 
 function M.properties(about)
 	--: is(about, About)
+	--: returns(List(property.Property))
 	local out = { { is = "text", name = "origin", text = about.origin }, { is = "number", name = "hour", number = about.hour } }
 	--: is(out, List(property.Property))
 	if about.program then out[#out + 1] = { is = "text", name = "program", text = about.program } end
@@ -46,20 +47,20 @@ function M.properties(about)
 	for name, is_so in pairs({ secret = about.is_secret, encrypted = about.is_encrypted, removable = about.is_removable }) do if is_so then out[#out + 1] = { is = "yes or no", name = name, is_so = true } end end
 	return out
 end
---: is_function(M.properties, { About }, { List(property.Property) })
 
 function M.leaves_out(settings, program)
 	--: is(settings, Settings); is(program, String)
+	--: returns(Boolean)
 	for _, one in ipairs(settings.rules) do
 		local first = one.when[1]
 		if #one.when == 1 and first and first.is == "text is" and first.name == "program" and first.text:lower() == program:lower() and one.remember == "no" then return true end
 	end
 	return false
 end
---: is_function(M.leaves_out, { Settings, String }, { Boolean })
 
 function M.decide(settings)
 	--: is(settings, Settings)
+	--: returns(Function({ List(property.Property) }, { Optional(Rule) }))
 	local rules = by.new() --: is(rules, by.Fitting(Number))
 	for i, one in ipairs(settings.rules) do rules.add(one.when, i) end
 	return function(properties)
@@ -68,6 +69,5 @@ function M.decide(settings)
 		return settings.rules[first]
 	end
 end
---: is_function(M.decide, { Settings }, { Function({ List(property.Property) }, { Optional(Rule) }) })
 
 return M

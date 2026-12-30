@@ -4,9 +4,9 @@ return {
 
 	-- The names that only annotations may use, besides those they declare.
 	annotation_names = {
-		is = true, is_whole = true, extends = true, is_function = true,
-		Function = true, Optional = true, String = true, List = true, Number = true, Boolean = true,
-		Map = true, Set = true, OneOf = true, Method = true, Rest = true,
+		is = true, is_whole = true, returns = true, extends = true, is_function = true,
+		Function = true, Optional = true, String = true, Nil = true, List = true, Number = true, Boolean = true,
+		Map = true, Set = true, OneOf = true, Method = true, Rest = true, Mutable = true,
 	},
 
 	-- Which files find their modules in which directories.

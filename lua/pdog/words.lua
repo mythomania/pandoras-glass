@@ -38,6 +38,7 @@ end
 
 function M.label(name)
 	--: is(name, String)
+	--: returns(String)
 	for _, one in ipairs(ENDS) do
 		if name:sub(-#one) == one and #name > #one then
 			name = name:sub(1, -#one - 1)
@@ -47,27 +48,27 @@ function M.label(name)
 	name = name:gsub("_", " ")
 	return name:sub(1, 1):upper() .. name:sub(2)
 end
---: is_function(M.label, { String }, { String })
 
 -- "folders.folder.Subfolder" -> "Subfolder", "notes.notebook.OldVersion" -> "Old version"
 function M.type(name)
 	--: is(name, String)
+	--: returns(String)
 	local own = (name:match("[^.]*$") or ""):gsub("(%l)(%u)", "%1 %2"):lower()
 	return own:sub(1, 1):upper() .. own:sub(2)
 end
---: is_function(M.type, { String }, { String })
 
 function M.line(text)
 	--: is(text, String)
+	--: returns(String)
 	local first = text:match("^%s*([^\r\n]*)") or ""
 	if #first > LINE then first = first:sub(1, LINE):gsub("[\192-\255]?[\128-\191]*$", "") .. "…" end
 	if not json.is_utf8(first) then first = first:gsub("[\128-\255]", "?") end
 	return (first:gsub("%c", " "))
 end
---: is_function(M.line, { String }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Words)
 	local function time_text(at)
 		--: is(at, Number)
 		local day, hour, minute = days.parts(zones.clock(o.zone, at))
@@ -98,6 +99,5 @@ function M.new(o)
 		return nil
 	end }
 end
---: is_function(M.new, { Options }, { Words })
 
 return M

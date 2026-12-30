@@ -104,6 +104,7 @@ local function synopsis(text, fonts, skip)
 	--: is(text, String)
 	--: is(fonts, String)
 	--: is(skip, Number)
+	--: returns(Synopsis)
 	-- What isn't needed stands between "?" in the usage of Tcl and fossil.
 	if fonts == "" then text = text:gsub("%f[%S]%?([%w%-][^%?]*)%?", "[%1]") end
 	local list = tokens(text, fonts)
@@ -229,7 +230,6 @@ local function synopsis(text, fonts, skip)
 	while at <= #list do sequence(0, false) end
 	return { form = form, options = options, has_command = has_command }
 end
---: is_function(synopsis, { String, String, Number }, { Synopsis })
 
 -- What clap, argparse and others say of a value in the text of an option.
 local function note_choices(option)

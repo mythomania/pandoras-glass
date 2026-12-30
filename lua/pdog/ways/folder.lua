@@ -42,11 +42,11 @@ return function(o, voices, stage, repositories, more)
 		local playing = nil --: is(playing, Optional(playing_here.Playing))
 		local function at_of(key)
 			--: is(key, String)
+			--: returns(String)
 			local at = folder_at
 			for name in key:gmatch("[^/]+") do at = thing.in_folder(reach, at, name) end
 			return at
 		end
-		--: is_function(at_of, { String }, { String })
 		local tools = { now_ms = around.now_ms, wake = function(run) around.timers:after(0, run) end } --: is(tools, results.Tools)
 		local told_measured = function() end --: is_function(told_measured, {}, {})
 		-- On a disk of this computer its process measures; anything else is measured through its lists, with what is hidden.
@@ -69,6 +69,7 @@ return function(o, voices, stage, repositories, more)
 		local below = nil --: is(below, Optional({ key = String, all = listed.Listed }))
 		local function find(key, got)
 			--: is(key, String); is(got, Function({ Optional(thing.Thing) }, {}))
+			--: returns()
 			local parent, name = key:match("^(.*)/([^/]+)$")
 			if not parent or not name then return got(all_now.thing(key)) end
 			local known = below
@@ -78,7 +79,6 @@ return function(o, voices, stage, repositories, more)
 				got(all and all.thing(name) or nil)
 			end)
 		end
-		--: is_function(find, { String, Function({ Optional(thing.Thing) }, {}) }, {})
 		local signs = nil --: is(signs, Optional(repository_signs.Signs))
 		local shown = list_view.new(o, around, { measured = space, find = find, sign = repositories and function(key)
 			local status = signs and signs.status(key)
@@ -152,6 +152,7 @@ return function(o, voices, stage, repositories, more)
 		local read_keys, is_telling, values = {}, false, o.values --: is(read_keys, List(String))
 		local function came(key)
 			--: is(key, String)
+			--: returns()
 			read_keys[#read_keys + 1] = key
 			if is_telling then return end
 			is_telling = true
@@ -161,10 +162,10 @@ return function(o, voices, stage, repositories, more)
 				if not shown.is_closed() then shown.changed(keys) end
 			end)
 		end
-		--: is_function(came, { String }, {})
 		told_more = came
 		local function read_of(now)
 			--: is(now, listed.Listed)
+			--: returns(Optional(arranging.Read))
 			if not values then return nil end
 			local read = { known = function(key)
 				local i = now.index[key]
@@ -175,7 +176,6 @@ return function(o, voices, stage, repositories, more)
 			end, stop = values.stop } --: is(read, arranging.Read)
 			return read
 		end
-		--: is_function(read_of, { listed.Listed }, { Optional(arranging.Read) })
 
 		-- What was last said of each thing's bytes with its contents; the view is told those that are different, at most every 100 ms.
 		local said_bytes, is_saying = {}, false --: is(said_bytes, Map(String, Number))

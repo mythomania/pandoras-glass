@@ -90,6 +90,7 @@ local TURN = 64
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Kept)
 	local by_id, by_path, by_token, sorted = {}, {}, {}, sorted_texts.new()
 	--: is(by_id, Map(String, Record)); is(by_path, Map(String, Record)); is(by_token, Map(String, Map(String, Record)))
 	-- in_folder: how many of the followed ones each folder has. followed: how many folders that is.
@@ -121,15 +122,18 @@ function M.new(o)
 	end
 	local function is_in_trash(path)
 		--: is(path, String)
+		--: returns(Boolean)
 		local ask = o.is_in_trash
 		return ask ~= nil and ask(path)
 	end
-	--: is_function(is_in_trash, { String }, { Boolean })
-	local function today() return math.floor(o.unix_time() / 86400) end
-	--: is_function(today, {}, { Number })
+	local function today()
+		--: returns(Number)
+		return math.floor(o.unix_time() / 86400)
+	end
 
 	local function token_of(path, status)
 		--: is(path, String); is(status, on_disk.Status)
+		--: returns(String)
 		local volume = volumes[status.device]
 		if not volume then
 			local ask = o.volume
@@ -138,31 +142,31 @@ function M.new(o)
 		end
 		return ("%s %.0f %s"):format(volume, status.number, status.born)
 	end
-	--: is_function(token_of, { String, on_disk.Status }, { String })
 	-- nil: nothing is there.
 	local function token_at(path)
 		--: is(path, String)
+		--: returns(Optional(String))
 		local status = o.status(path)
 		return status and token_of(path, status) or nil
 	end
-	--: is_function(token_at, { String }, { Optional(String) })
 	-- Without a time of birth, another file that got the inode number later has the same token.
 	local function is_sure(token)
 		--: is(token, String)
+		--: returns(Boolean)
 		return token ~= "" and token:sub(-1) ~= " "
 	end
-	--: is_function(is_sure, { String }, { Boolean })
 
 	local function tell(moves)
 		--: is(moves, List(Move))
+		--: returns()
 		local all = {} --: is(all, List(Function({ List(Move) }, {})))
 		for hear in pairs(hearers) do all[#all + 1] = hear end
 		for _, hear in ipairs(all) do hear(moves) end
 	end
-	--: is_function(tell, { List(Move) }, {})
 
 	local function watch(one)
 		--: is(one, Record)
+		--: returns()
 		local follow = o.follow
 		local folder, name = one.path:match("^(.*)/([^/]+)$")
 		if not follow or not folder or not name or stops[one.id] then return end
@@ -181,17 +185,17 @@ function M.new(o)
 			stop()
 		end
 	end
-	--: is_function(watch, { Record }, {})
 	local function unwatch(one)
 		--: is(one, Record)
+		--: returns()
 		local stop = stops[one.id]
 		if not stop then return end
 		stops[one.id] = nil
 		stop()
 	end
-	--: is_function(unwatch, { Record }, {})
 	local function set_token(one, token)
 		--: is(one, Record); is(token, String)
+		--: returns()
 		local before = by_token[one.token]
 		if before then
 			before[one.id] = nil
@@ -202,34 +206,34 @@ function M.new(o)
 		local same = by_token[token] or {}
 		by_token[token], same[one.id] = same, one
 	end
-	--: is_function(set_token, { Record, String }, {})
 	local function set_state(one, state)
 		--: is(one, Record); is(state, String)
+		--: returns()
 		if (one.state == "there") ~= (state == "there") then astray = astray + (state == "there" and -1 or 1) end
 		one.state = state
 	end
-	--: is_function(set_state, { Record, String }, {})
 	-- Takes it from its path, which then leads to nothing that is kept.
 	local function leave(one)
 		--: is(one, Record)
+		--: returns()
 		if by_path[one.path] ~= one then return end
 		by_path[one.path] = nil
 		sorted.take(one.path)
 		unwatch(one)
 	end
-	--: is_function(leave, { Record }, {})
 	-- Something else has its path: from now on only its token says where it is.
 	local function lose(one, moves)
 		--: is(one, Record); is(moves, List(Move))
+		--: returns()
 		leave(one)
 		set_state(one, "lost")
 		since[one.id] = nil
 		moves[#moves + 1] = { key = M.PREFIX .. one.id, from = one.path, to = nil }
 	end
-	--: is_function(lose, { Record, List(Move) }, {})
 	-- What was kept at `to` isn't there any more, as this one is.
 	local function put(one, to, moves)
 		--: is(one, Record); is(to, String); is(moves, List(Move))
+		--: returns()
 		local there = by_path[to]
 		if there and there ~= one then lose(there, moves) end
 		leave(one)
@@ -244,9 +248,9 @@ function M.new(o)
 		since[one.id] = nil
 		watch(one)
 	end
-	--: is_function(put, { Record, String, List(Move) }, {})
 	local function learn(one, to)
 		--: is(one, Record); is(to, String)
+		--: returns()
 		local moves, from = {}, one.path --: is(moves, List(Move))
 		local below = sorted.from(from, from .. "/")
 		put(one, to, moves)
@@ -264,20 +268,20 @@ function M.new(o)
 		changed()
 		tell(moves)
 	end
-	--: is_function(learn, { Record, String }, {})
 
 	-- Where the thing with its token is, looking only where it was: at the deepest folder of its path that is still there, each entry is tried in place of the name that is
 	-- missing there, with the rest of the path as it was. That finds it after it was renamed, or a folder above it was.
 	local function search(one)
 		--: is(one, Record)
+		--: returns(Optional(String))
 		local names = {} --: is(names, List(String))
 		for name in one.path:gmatch("[^/]+") do names[#names + 1] = name end
 		local depth = #names - 1
 		local function above(count)
 			--: is(count, Number)
+			--: returns(String)
 			return "/" .. table.concat(names, "/", 1, count)
 		end
-		--: is_function(above, { Number }, { String })
 		while depth > 0 do
 			local status = o.status(above(depth))
 			if status and status.kind == "dir" then break end
@@ -286,9 +290,9 @@ function M.new(o)
 		local folder, missing, rest = above(depth), names[depth + 1] or "", table.concat(names, "/", depth + 2)
 		local function candidate(name)
 			--: is(name, String)
+			--: returns(String)
 			return (folder == "/" and "" or folder) .. "/" .. name .. (rest ~= "" and "/" .. rest or "")
 		end
-		--: is_function(candidate, { String }, { String })
 		local spot = candidate(missing)
 		local hint, failed, now = hints[spot], fails[spot], o.now_ms()
 		if hint and token_at(candidate(hint)) == one.token then return candidate(hint) end
@@ -305,7 +309,6 @@ function M.new(o)
 		fails[spot] = { count = count, until_ms = now + AGAIN_MS }
 		return nil
 	end
-	--: is_function(search, { Record }, { Optional(String) })
 
 	look = function(one)
 		if one.state == "lost" or by_id[one.id] ~= one then return end
@@ -349,6 +352,7 @@ function M.new(o)
 
 	local function add(id, path, token, state, used, was)
 		--: is(id, String); is(path, String); is(token, String); is(state, String); is(used, Number); is(was, List(String))
+		--: returns(Record)
 		local one = { id = id, path = path, token = "", state = "there", used = used, was = was } --: is(one, Record)
 		for _, before in ipairs(was) do earlier[before] = one end
 		by_id[id] = one
@@ -360,7 +364,6 @@ function M.new(o)
 		elseif state ~= "lost" then set_state(one, "lost") end
 		return one
 	end
-	--: is_function(add, { String, String, String, String, Number, List(String) }, { Record })
 
 	local text = o.read()
 	local read = text and json.read_any(text)
@@ -377,9 +380,9 @@ function M.new(o)
 	end) then o.log("What is kept of files can't be read; they're known by their paths from here on.") end
 	local function hex(bytes)
 		--: is(bytes, String)
+		--: returns(String)
 		return (bytes:gsub(".", function(c) return ("%02x"):format(c:byte() or 0) end))
 	end
-	--: is_function(hex, { String }, { String })
 	-- A table that can't be read gets another maker, so that no key from before means another thing now.
 	if #maker < REF then
 		by_id, by_path, by_token, sorted, astray, earlier = {}, {}, {}, sorted_texts.new(), 0, {}
@@ -391,6 +394,7 @@ function M.new(o)
 		for _, one in pairs(by_id) do waiting[#waiting + 1] = one end
 		local at = 0
 		local function go_on()
+			--: returns()
 			for _ = 1, TURN do
 				at = at + 1
 				local one = waiting[at]
@@ -402,12 +406,12 @@ function M.new(o)
 			end
 			o.wake(go_on, o.now_ms())
 		end
-		--: is_function(go_on, {}, {})
 		if #waiting > 0 then o.wake(go_on, o.now_ms()) end
 	end
 
 	local function of(key)
 		--: is(key, String)
+		--: returns(Optional(Record))
 		if key:sub(1, #M.PREFIX) ~= M.PREFIX then return nil end
 		local one = by_id[key:sub(#M.PREFIX + 1)]
 		if one and one.used ~= today() then
@@ -416,10 +420,10 @@ function M.new(o)
 		end
 		return one
 	end
-	--: is_function(of, { String }, { Optional(Record) })
 	-- The one with this token that isn't where it was: it's here now.
 	local function strayed(token, path)
 		--: is(token, String); is(path, String)
+		--: returns(Optional(Record))
 		for _, one in pairs(by_token[token] or {}) do
 			if one.path ~= path or one.state == "lost" then
 				if one.state == "lost" or token_at(one.path) ~= token then return one end
@@ -427,11 +431,11 @@ function M.new(o)
 		end
 		return nil
 	end
-	--: is_function(strayed, { String, String }, { Optional(Record) })
 
 	-- What is kept at this path. In the trash another item can have the name by now, also without anything having been heard of it.
 	local function known_at(path)
 		--: is(path, String)
+		--: returns(Optional(Record))
 		local known = by_path[path]
 		if known and is_in_trash(path) then
 			look(known)
@@ -439,7 +443,6 @@ function M.new(o)
 		end
 		return known
 	end
-	--: is_function(known_at, { String }, { Optional(Record) })
 
 	local own = { key_for = function(path)
 		local known = known_at(path)
@@ -526,6 +529,5 @@ function M.new(o)
 	end, settle = function() if is_due then write() end end } --: is(own, Kept)
 	return own
 end
---: is_function(M.new, { Options }, { Kept })
 
 return M

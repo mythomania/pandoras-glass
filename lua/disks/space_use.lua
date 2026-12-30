@@ -93,20 +93,22 @@ local NO_NODES = {} --: is(NO_NODES, List(Node))
 
 function M.tally(share, most_depth)
 	--: is(share, Number); is(most_depth, Number)
+	--: returns(Tally)
 	local root = { name = "", depth = 0, is_folder = true, is_open = true, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0, kept = {}, unnamed_count = 0, unnamed_bytes = 0 } --: is(root, Node)
 	-- open: the folders that the pass is in, the measured one first. count: how many nodes are kept; after: how many were, when small ones were last given up everywhere.
 	local open, count, after = { root }, 1, 0 --: is(open, List(Node))
 	local all_bytes, all_files = 0, 0
 	local function count_of(node)
 		--: is(node, Node)
+		--: returns(Number)
 		local n = 1 + node.unnamed_count
 		for _, one in ipairs(node.kept) do n = n + count_of(one) end
 		return n
 	end
-	--: is_function(count_of, { Node }, { Number })
 	-- What is directly in the measured folder stays, as a list of that folder says each of them. So does a folder that the pass is in, whose bytes aren't all known.
 	local function give_up(node, least)
 		--: is(node, Node); is(least, Number)
+		--: returns()
 		if node.depth == 0 then return end
 		node.smaller_count, node.smaller_bytes, count = node.smaller_count + node.unnamed_count, node.smaller_bytes + node.unnamed_bytes, count - node.unnamed_count
 		node.unnamed_count, node.unnamed_bytes = 0, 0
@@ -121,16 +123,16 @@ function M.tally(share, most_depth)
 		end
 		node.kept = kept
 	end
-	--: is_function(give_up, { Node, Number }, {})
 	local function give_up_all(node, least)
 		--: is(node, Node); is(least, Number)
+		--: returns()
 		give_up(node, least)
 		for _, one in ipairs(node.kept) do if #one.kept > 0 or one.unnamed_count > 0 then give_up_all(one, least) end end
 	end
-	--: is_function(give_up_all, { Node, Number }, {})
 	-- One more is kept in `into`, as a Node or unnamed.
 	local function count_one(into)
 		--: is(into, Node)
+		--: returns()
 		count = count + 1
 		-- A folder with very many files: those that are small beside the folder alone are small beside everything.
 		if #into.kept + into.unnamed_count > 2 / share then give_up(into, share * all_bytes) end
@@ -139,14 +141,13 @@ function M.tally(share, most_depth)
 			after = count
 		end
 	end
-	--: is_function(count_one, { Node }, {})
 	local function put(node)
 		--: is(node, Node)
+		--: returns()
 		local into = open[#open] or root
 		into.kept[#into.kept + 1] = node
 		count_one(into)
 	end
-	--: is_function(put, { Node }, {})
 	local own = { enter = function(name)
 		local node = { name = name, depth = #open, is_folder = true, is_open = true, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0, kept = {}, unnamed_count = 0, unnamed_bytes = 0 } --: is(node, Node)
 		put(node)
@@ -187,32 +188,33 @@ function M.tally(share, most_depth)
 		end
 		local function tell(node, key)
 			--: is(node, Node); is(key, String)
+			--: returns()
 			local at = node.is_open and node.depth + 1 or 0
 			out[#out + 1] = { key = key, is_folder = node.is_folder, bytes = node.bytes + (bytes_below[at] or 0), files = node.files + (files_below[at] or 0), unknown = node.unknown + (unknown_below[at] or 0), smaller_count = node.smaller_count + node.unnamed_count, smaller_bytes = node.smaller_bytes + node.unnamed_bytes }
 			for _, one in ipairs(node.kept) do tell(one, key == "" and one.name or key .. "/" .. one.name) end
 		end
-		--: is_function(tell, { Node, String }, {})
 		tell(root, "")
 		return out
 	end, files = function() return all_files end, bytes = function() return all_bytes end } --: is(own, Tally)
 	return own
 end
---: is_function(M.tally, { Number, Number }, { Tally })
 
 function M.walk(tools, share, most_depth, list, hear)
 	--: is(tools, results.Tools); is(share, Number); is(most_depth, Number); is(list, Look); is(hear, Function({ State }, {}))
+	--: returns(Function({}, {}))
 	local tally, is_over, told_at = M.tally(share, most_depth), false, tools.now_ms()
 	-- The folders that it is in, the measured one first.
 	local within = { { key = "", all = nil, at = 0 } } --: is(within, List(Within))
 	local function tell(is_done, why)
 		--: is(is_done, Boolean); is(why, Optional(String))
+		--: returns()
 		told_at = tools.now_ms()
 		hear({ uses = tally.uses(), files = tally.files(), bytes = tally.bytes(), is_done = is_done, why = why })
 	end
-	--: is_function(tell, { Boolean, Optional(String) }, {})
 	local go_on
 	-- Lists the folder that was entered last. -> whether the answer is there already.
 	local function look()
+		--: returns(Boolean)
 		local here, has_come, is_asking = within[#within], false, true
 		if not here then return true end
 		list(here.key, function(found)
@@ -231,7 +233,6 @@ function M.walk(tools, share, most_depth, list, hear)
 		is_asking = false
 		return has_come
 	end
-	--: is_function(look, {}, { Boolean })
 	go_on = function()
 		while not is_over do
 			local here = within[#within]
@@ -265,12 +266,12 @@ function M.walk(tools, share, most_depth, list, hear)
 	tools.wake(go_on, tools.now_ms())
 	return function() is_over = true end
 end
---: is_function(M.walk, { results.Tools, Number, Number, Look, Function({ State }, {}) }, { Function({}, {}) })
 
 local NAMES = { bytes = "contained_bytes", files = "file_count", unknown = "unknown_folder_count", smaller_count = "smaller_item_count", smaller_bytes = "smaller_items_bytes" }
 
 local function row_of(use)
 	--: is(use, Use)
+	--: returns(listing.Row)
 	local key = use.key
 	local parent, name = key:match("^(.*)/([^/]*)$")
 	local properties = { { is = "number", name = NAMES.bytes, number = use.bytes }, { is = "number", name = NAMES.files, number = use.files }, { is = "number", name = NAMES.unknown, number = use.unknown },
@@ -280,10 +281,10 @@ local function row_of(use)
 	local row = { key = key, name = name or key, properties = properties } --: is(row, listing.Row)
 	return row
 end
---: is_function(row_of, { Use }, { listing.Row })
 
 function M.use_of(row)
 	--: is(row, listing.Row)
+	--: returns(Use)
 	local use = { key = row.key, is_folder = false, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0 } --: is(use, Use)
 	for _, one in ipairs(row.properties) do
 		if one.is == "text" then
@@ -296,16 +297,16 @@ function M.use_of(row)
 	end
 	return use
 end
---: is_function(M.use_of, { listing.Row }, { Use })
 
 local function is_same(one, other)
 	--: is(one, Use); is(other, Use)
+	--: returns(Boolean)
 	return one.bytes == other.bytes and one.files == other.files and one.unknown == other.unknown and one.smaller_count == other.smaller_count and one.smaller_bytes == other.smaller_bytes and one.is_folder == other.is_folder
 end
---: is_function(is_same, { Use, Use }, { Boolean })
 
 function M.listing(begin)
 	--: is(begin, Begin)
+	--: returns(listing.Listing)
 	local last = {} --: is(last, List(Use))
 	local own = { list = function(told)
 		local steps = results.steps_with_progress()
@@ -352,6 +353,5 @@ function M.listing(begin)
 	end } --: is(own, listing.Listing)
 	return own
 end
---: is_function(M.listing, { Begin }, { listing.Listing })
 
 return M

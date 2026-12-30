@@ -43,9 +43,10 @@ function Table:all()
 end
 
 local function new_table(file, at, size)
+	--: is(file, File); is(at, Number); is(size, Number)
+	--: returns(Table)
 	return setmetatable({ file = file, at = at, size = size, whole = nil }, Table)
 end
---: is_function(new_table, { File, Number, Number }, { Table })
 
 --: Tables = Map(String, Table)
 
@@ -103,6 +104,7 @@ local function u32(v) return u16(math.floor(v / 65536)) .. u16(v % 65536) end
 -- The tables of a font, whose directory starts at `start` in the file. at_of: where the content of each table is that is in the file already; contents and at: what follows the directories, and where the next one comes.
 local function directory_of(tables, at_of, contents, at)
 	--: is(tables, Map(String, String)); is(at_of, Map(String, Number)); is(contents, List(String)); is(at, Number)
+	--: returns(String, Number)
 	local tags = {}
 	for tag in pairs(tables) do tags[#tags + 1] = tag end
 	table.sort(tags)
@@ -121,28 +123,28 @@ local function directory_of(tables, at_of, contents, at)
 	end
 	return "\0\1\0\0" .. u16(#tags) .. ("\0"):rep(6) .. table.concat(directory), at
 end
---: is_function(directory_of, { Map(String, String), Map(String, Number), List(String), Number }, { String, Number })
 
 local function size_of(tables)
 	--: is(tables, Map(String, String))
+	--: returns(Number)
 	local size = 12
 	for _ in pairs(tables) do size = size + 16 end
 	return size
 end
---: is_function(size_of, { Map(String, String) }, { Number })
 
 -- A font file of some tables.
 function M.join(tables)
 	--: is(tables, Map(String, String))
+	--: returns(String)
 	local contents = {} --: is(contents, List(String))
 	local directory = directory_of(tables, {}, contents, size_of(tables))
 	return directory .. table.concat(contents)
 end
---: is_function(M.join, { Map(String, String) }, { String })
 
 -- A collection of fonts, each its tables. Equal tables are there once.
 function M.collect(fonts)
 	--: is(fonts, List(Map(String, String)))
+	--: returns(String)
 	local start, at_of, contents, starts, directories = 12 + 4 * #fonts, {}, {}, {}, {} --: is(at_of, Map(String, Number)); is(contents, List(String)); is(starts, List(String)); is(directories, List(String))
 	local at = start
 	for _, tables in ipairs(fonts) do at = at + size_of(tables) end
@@ -153,6 +155,5 @@ function M.collect(fonts)
 	end
 	return "ttcf" .. u32(65536) .. u32(#fonts) .. table.concat(starts) .. table.concat(directories) .. table.concat(contents)
 end
---: is_function(M.collect, { List(Map(String, String)) }, { String })
 
 return M

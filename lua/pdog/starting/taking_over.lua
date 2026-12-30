@@ -31,13 +31,14 @@ local ADDED = ".added"
 
 function M.begun(files, stand_in)
 	--: is(files, on_disk.Files); is(stand_in, String)
+	--: returns()
 	local before = stand_in .. "/" .. BEFORE
 	if not files.kind(before) then files.replace_file(before, files.read_file(stand_in .. "/" .. SESSION) or "", true) end
 end
---: is_function(M.begun, { on_disk.Files, String }, {})
 
 function M.moved(taking, own)
 	--: is(taking, stand_ins.StandIns); is(own, List(own_places.OwnPlace))
+	--: returns(List(joined_sessions.MovedFolder))
 	local out = {} --: is(out, List(joined_sessions.MovedFolder))
 	for _, place in ipairs(own) do
 		for from, to in pairs(taking.renamed_in(place.place_path)) do out[#out + 1] = { moved_from = from, moved_to = to } end
@@ -45,10 +46,10 @@ function M.moved(taking, own)
 	end
 	return out
 end
---: is_function(M.moved, { stand_ins.StandIns, List(own_places.OwnPlace) }, { List(joined_sessions.MovedFolder) })
 
 function M.renamed(files, folders)
 	--: is(files, on_disk.Files); is(folders, List(String))
+	--: returns(List(joined_sessions.MovedFolder))
 	local out = {} --: is(out, List(joined_sessions.MovedFolder))
 	for _, folder in ipairs(folders) do
 		local before, now = paths.join(folder, earlier_name.EARLIER), paths.join(folder, earlier_name.NAME)
@@ -56,20 +57,20 @@ function M.renamed(files, folders)
 	end
 	return out
 end
---: is_function(M.renamed, { on_disk.Files, List(String) }, { List(joined_sessions.MovedFolder) })
 
 function M.lead_on(files, taking, state, own, others)
 	--: is(files, on_disk.Files); is(taking, stand_ins.StandIns); is(state, String); is(own, List(own_places.OwnPlace)); is(others, List(joined_sessions.MovedFolder))
+	--: returns()
 	local all_moved = M.moved(taking, own)
 	for _, one in ipairs(others) do all_moved[#all_moved + 1] = one end
 	local function change(name, now)
 		--: is(name, String); is(now, Function({ String }, { String }))
+		--: returns()
 		local path = state .. "/" .. name
 		local text = files.kind(path) and files.read_file(path)
 		local new = text and now(text)
 		if new and new ~= text then files.replace_file(path, new) end
 	end
-	--: is_function(change, { String, Function({ String }, { String }) }, {})
 	for _, name in ipairs({ SESSION, NEWER_SESSION }) do change(name, function(text) return joined_sessions.steps_at(text, all_moved) end) end
 	-- Drafts are found by their folder, so those of the folder itself are followed into its stand-in too. Things in the data folder can be read where they were.
 	local all = { unpack(all_moved) }
@@ -77,26 +78,26 @@ function M.lead_on(files, taking, state, own, others)
 	for _, place in ipairs(own) do if place.place_path == state and place.is_stand_in then all[#all + 1] = { moved_from = place.stands_for, moved_to = state } end end
 	change(KEPT, function(text) return joined_sessions.kept_at(text, joined_sessions.led(all)) end)
 end
---: is_function(M.lead_on, { on_disk.Files, stand_ins.StandIns, String, List(own_places.OwnPlace), List(joined_sessions.MovedFolder) }, {})
 
 local function part_of(name)
 	--: is(name, String)
+	--: returns(String)
 	if name == SESSION or name == NEWER_SESSION or name == KEPT or name:find("^written%.%d+$") or name:find("^drafts/") then return "session" end
 	return name:find("^stores/") and "store" or "file"
 end
---: is_function(part_of, { String }, { String })
 
 -- What the file of a typed text says.
 local function text_in(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(journals.Written))
 	local disk = { read = function(name) return name == "written.1" and bytes or nil end, replace = function() end, begin = function() error("nothing is written here", 0) end, remove = function() end,
 		list = function() return { "written.1" } end } --: is(disk, journals.Disk)
 	return journals.new(disk, function() end):text(1)
 end
---: is_function(text_in, { String }, { Optional(journals.Written) })
 
 function M.take(o, folder, stand_in, places)
 	--: is(o, abilities.Computer); is(folder, String); is(stand_in, String); is(places, List(joined_sessions.MovedFolder))
+	--: returns(Optional(List(String)), Optional(String))
 	local files, taking, tells = o.files, stand_ins.new(o.files, o.memory.view), {} --: is(tells, List(String))
 	-- The marks (files.stand_ins) that they had, by path. planned: the session that names them, once nothing else is missing.
 	local added, planned = {}, "" --: is(added, Map(String, String)); is(planned, String)
@@ -109,12 +110,12 @@ function M.take(o, folder, stand_in, places)
 	end
 	local function adding(path)
 		--: is(path, String)
+		--: returns(stand_ins.BeforeNaming)
 		return function(mark)
 			added[path] = mark
 			note_added()
 		end
 	end
-	--: is_function(adding, { String }, { stand_ins.BeforeNaming })
 	-- All of it is still in the stand-in. What somebody changed since is no copy any more.
 	local function take_back()
 		for path, mark in pairs(added) do
@@ -125,18 +126,27 @@ function M.take(o, folder, stand_in, places)
 		added, tells, planned = {}, {}, ""
 	end
 	local since = taking.changes_since(folder, stand_in)
-	local function must(ok, why) if not ok then error(why or "it can't be written", 0) end end
-	--: is_function(must, { Optional(Boolean), Optional(String) }, {})
-	local function there(name) return folder .. "/" .. name end
-	--: is_function(there, { String }, { String })
-	local function here(name) return stand_in .. "/" .. name end
-	--: is_function(here, { String }, { String })
+	local function must(ok, why)
+		--: is(ok, Optional(Boolean)); is(why, Optional(String))
+		--: returns()
+		if not ok then error(why or "it can't be written", 0) end
+	end
+	local function there(name)
+		--: is(name, String)
+		--: returns(String)
+		return folder .. "/" .. name
+	end
+	local function here(name)
+		--: is(name, String)
+		--: returns(String)
+		return stand_in .. "/" .. name
+	end
 	local function is_file_here(name)
 		--: is(name, String)
+		--: returns(Boolean)
 		local status = files.status(here(name))
 		return status ~= nil and status.kind == "file"
 	end
-	--: is_function(is_file_here, { String }, { Boolean })
 	local parts = { session = {}, store = {}, file = {} } --: is(parts, Map(String, List(String)))
 	for _, name in ipairs(since.all_names()) do
 		if name ~= BEFORE and name ~= ADDED and own_places.begins_state(name) ~= "nothing" then
@@ -146,30 +156,30 @@ function M.take(o, folder, stand_in, places)
 	end
 	local function any(names, is_so)
 		--: is(names, List(String)); is(is_so, Function({ String }, { Boolean }))
+		--: returns(Boolean)
 		for _, name in ipairs(names) do if is_so(name) then return true end end
 		return false
 	end
-	--: is_function(any, { List(String), Function({ String }, { Boolean }) }, { Boolean })
 	-- The folder has these as it had them, so they're only older.
 	local function put(names)
 		--: is(names, List(String))
+		--: returns()
 		for _, name in ipairs(names) do if since.is_stand_in_changed(name) and is_file_here(name) then must(taking.copy_safely(here(name), there(name))) end end
 		-- Only now is nothing needed any more that the program had removed.
 		for _, name in ipairs(names) do if since.was_in_both(name) and not files.status(here(name)) and files.status(there(name)) then must(files.remove(there(name))) end end
 		for _, name in ipairs(names) do since.now_equal(name) end
 		since.keep_marks()
 	end
-	--: is_function(put, { List(String) }, {})
 	local function set_apart(name)
 		--: is(name, String)
+		--: returns(String)
 		return taking.first_free(there(name) .. APART)
 	end
-	--: is_function(set_apart, { String }, { String })
 	local function tell_apart(what, path)
 		--: is(what, String); is(path, String)
+		--: returns()
 		tells[#tells + 1] = what .. " had been changed in two places, which can't be brought together. The changes that were only in memory are kept in " .. path .. ", but aren't shown."
 	end
-	--: is_function(tell_apart, { String, String }, {})
 
 	local function take_files()
 		for _, name in ipairs(parts.file or {}) do
@@ -197,21 +207,21 @@ function M.take(o, folder, stand_in, places)
 			local move, why = o.move_database, "SQLite is missing" --: is(why, Optional(String))
 			local function moved(to, coming)
 				--: is(to, String); is(coming, stand_ins.BeforeNaming)
+				--: returns(Optional(Boolean))
 				if not move then return nil end
 				local ok, trouble = move(here(store), to, function(path) coming(taking.mark_at(path) or "") end)
 				why = trouble
 				return ok
 			end
-			--: is_function(moved, { String, stand_ins.BeforeNaming }, { Optional(Boolean) })
 			-- Of the large contents, those that the folder has already are links. They come first, as the store names them.
 			local function take_contents(to, is_whole)
 				--: is(to, String); is(is_whole, Boolean)
+				--: returns()
 				for _, name in ipairs(contents) do
 					local target = to .. "-contents/" .. name:sub(#store + 11)
 					if (is_file_here(name) or is_whole and files.kind(here(name)) == "file") and files.is_free(target) then must(taking.copy_safely(here(name), target, is_whole and adding(target) or nil)) end
 				end
 			end
-			--: is_function(take_contents, { String, Boolean }, {})
 			if not any(own, since.is_folder_changed) then
 				take_contents(there(store), false)
 				if moved(there(store), function(mark) since.comes(store, mark) end) then
@@ -244,8 +254,11 @@ function M.take(o, folder, stand_in, places)
 			for _, name in ipairs(names) do if name == SESSION or name == NEWER_SESSION then all[#all + 1] = name end end
 			return put(all)
 		end
-		local function number_in(name) return tonumber(name:match("^written%.(%d+)$") or "") end
-		--: is_function(number_in, { String }, { Optional(Number) })
+		local function number_in(name)
+			--: is(name, String)
+			--: returns(Optional(Number))
+			return tonumber(name:match("^written%.(%d+)$") or "")
+		end
 		local led = {} --: is(led, List(joined_sessions.MovedFolder))
 		for _, name in ipairs(names) do
 			if not name:find("^drafts/") or not is_file_here(name) or not since.is_stand_in_changed(name) then continue end
@@ -264,6 +277,7 @@ function M.take(o, folder, stand_in, places)
 		-- By what is read at the start (pdog.journal's load): the other name is used once the first one can't be read.
 		local function side(of)
 			--: is(of, Function({ String }, { String }))
+			--: returns(joined_sessions.KeptSession, Boolean)
 			local first, second, texts = files.read_file(of(SESSION)), files.read_file(of(NEWER_SESSION)), {} --: is(texts, Map(Number, String))
 			local is_read = not first or json.read_any(first) ~= nil
 			local kept = files.read_file(of(KEPT))
@@ -276,7 +290,6 @@ function M.take(o, folder, stand_in, places)
 			local out = { open_text = session and joined_sessions.steps_at(session, led) or nil, kept_table = kept and joined_sessions.kept_at(kept, joined_sessions.led(led)) or nil, text_files = texts } --: is(out, joined_sessions.KeptSession)
 			return out, is_read
 		end
-		--: is_function(side, { Function({ String }, { String }) }, { joined_sessions.KeptSession, Boolean })
 		local first, is_read = side(there)
 		local second, is_read_here = side(here)
 		if not is_read_here then
@@ -338,6 +351,5 @@ function M.take(o, folder, stand_in, places)
 	taking.remove_stand_in(stand_in)
 	return tells
 end
---: is_function(M.take, { abilities.Computer, String, String, List(joined_sessions.MovedFolder) }, { Optional(List(String)), Optional(String) })
 
 return M

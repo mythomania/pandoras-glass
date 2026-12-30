@@ -29,19 +29,20 @@ local kind = board_carried.Board(carried.DATA)
 
 function M.write(board)
 	--: is(board, Board)
+	--: returns(String)
 	return kind.write(board, "")
 end
---: is_function(M.write, { Board }, { String })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Board))
 	local board = attempt(function() return kind.read(json.read(text)) end)
 	return board
 end
---: is_function(M.read, { String }, { Optional(Board) })
 
 function M.text_of(board)
 	--: is(board, Board)
+	--: returns(Optional(String))
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(board.items) do
 		local what, text = one.what, nil --: is(text, Optional(String))
@@ -50,16 +51,16 @@ function M.text_of(board)
 	end
 	return out[1] and table.concat(out, "\n") or nil
 end
---: is_function(M.text_of, { Board }, { Optional(String) })
 
 -- The item as this board can have it, or nil.
 local function suited(item, board, letters, has_colors)
 	--: is(item, Item); is(board, Board); is(letters, Number); is(has_colors, Boolean)
+	--: returns(Optional(Item))
 	local function can(name)
 		--: is(name, String)
+		--: returns(Boolean)
 		return boards.can_have(board, name)
 	end
-	--: is_function(can, { String }, { Boolean })
 	local what, look, own, place = item.what, item.look, item.belongs, item.place
 	local new = what --: is(new, boards.What)
 	if not can(what.is) or what.is == "unknown" then
@@ -84,10 +85,10 @@ local function suited(item, board, letters, has_colors)
 			dash = can("dash") and look.dash or nil, align = can("align") and look.align or nil, is_rounded = can("is_rounded") and look.is_rounded },
 		belongs = { groups = can("groups") and own.groups or groups, frame = can("frames") and own.frame or nil, link = can("links") and own.link or nil, is_locked = can("locked") and own.is_locked } }
 end
---: is_function(suited, { Item, Board, Number, Boolean }, { Optional(Item) })
 
 function M.fit(source, board, new_id, x, y, letters)
 	--: is(source, Board); is(board, Board); is(new_id, Function({}, { String })); is(x, Number); is(y, Number); is(letters, Number)
+	--: returns(List(Edit), List(String), Number)
 	local items, ids, none = {}, {}, {} --: is(items, List(Item)); is(ids, List(String)); is(none, List(Edit))
 	local has_colors = boards.can_have(source, "fill") == boards.can_have(board, "fill")
 	for _, one in ipairs(source.items) do
@@ -113,6 +114,5 @@ function M.fit(source, board, new_id, x, y, letters)
 	end
 	return edits, new, #source.items - #new
 end
---: is_function(M.fit, { Board, Board, Function({}, { String }), Number, Number, Number }, { List(Edit), List(String), Number })
 
 return M

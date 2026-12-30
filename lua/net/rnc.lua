@@ -18,6 +18,7 @@ local MOST_DEPTH = 24
 
 local function tokens_of(text)
 	--: is(text, String)
+	--: returns(List(Token))
 	local list, at = {}, 1
 	--: is(list, List(Token))
 	while at <= #text do
@@ -33,10 +34,10 @@ local function tokens_of(text)
 	end
 	return list
 end
---: is_function(tokens_of, { String }, { List(Token) })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(List(Start), List(String))
 	local tokens, at = tokens_of(text), 1
 	local problems, spaces, rules = {}, { xml = "http://www.w3.org/XML/1998/namespace" }, {}
 	--: is(problems, List(String)); is(spaces, Map(String, String)); is(rules, Map(String, Pattern))
@@ -65,6 +66,7 @@ function M.read(text)
 	end
 	local pattern
 	local function braces()
+		--: returns(Pattern)
 		if not take("{") then
 			problems[#problems + 1] = "a { is missing"
 			return { is = "empty", mark = "", text = "", nodes = {} }
@@ -73,8 +75,8 @@ function M.read(text)
 		if not take("}") then problems[#problems + 1] = "a } is missing" end
 		return own
 	end
-	--: is_function(braces, {}, { Pattern })
 	local function one()
+		--: returns(Pattern)
 		skip_notes()
 		local token = tokens[at]
 		at = at + 1
@@ -115,8 +117,8 @@ function M.read(text)
 		end
 		return { is = "ref", mark = "", text = word, nodes = {} }
 	end
-	--: is_function(one, {}, { Pattern })
 	local function often()
+		--: returns(Pattern)
 		local own = one()
 		for _, mark in ipairs({ "?", "*", "+" }) do if take(mark) then
 			local again = { is = "often", mark = mark, text = "", nodes = { own } }
@@ -125,8 +127,8 @@ function M.read(text)
 		end end
 		return own
 	end
-	--: is_function(often, {}, { Pattern })
 	function pattern()
+		--: returns(Pattern)
 		local first = often()
 		local nodes, mark = { first }, ""
 		--: is(nodes, List(Pattern))
@@ -139,7 +141,6 @@ function M.read(text)
 		if #nodes == 1 then return first end
 		return { is = "group", mark = mark, text = "", nodes = nodes }
 	end
-	--: is_function(pattern, {}, { Pattern })
 
 	while tokens[at] do
 		skip_notes()
@@ -164,12 +165,12 @@ function M.read(text)
 
 	local function split(name)
 		--: is(name, String)
+		--: returns(String, String)
 		local prefix, own = name:match("^([^:]*):(.*)$")
 		if not prefix or not own then return usual_space, name end
 		if not spaces[prefix] then problems[#problems + 1] = "no namespace " .. prefix end
 		return spaces[prefix] or "", own
 	end
-	--: is_function(split, { String }, { String, String })
 
 	-- What is either of two, as one: the same element or attribute, in two forms.
 	local joined
@@ -177,6 +178,7 @@ function M.read(text)
 		--: is(a, Type)
 		--: is(b, Type)
 		--: is(depth, Number)
+		--: returns(Type)
 		if depth > MOST_DEPTH then return a end
 		if a.is == "text" and b.is == "text" then
 			local ours, theirs = a.choices, b.choices
@@ -210,7 +212,6 @@ function M.read(text)
 		end
 		return { is = "record", fields = fields, others = one and one.others or other and other.others or nil }
 	end
-	--: is_function(joined, { Type, Type, Number }, { Type })
 
 	local type_of
 	local function look(node, found, is_required, is_many, depth)
@@ -219,9 +220,11 @@ function M.read(text)
 		--: is(is_required, Boolean)
 		--: is(is_many, Boolean)
 		--: is(depth, Number)
+		--: returns()
 		if depth > MOST_DEPTH then return end
 		local function add(field)
 			--: is(field, types.Field)
+			--: returns()
 			for i, before in ipairs(found.fields) do
 				if before.name == field.name then
 					local listed = types.as_list(before.type)
@@ -235,7 +238,6 @@ function M.read(text)
 			end
 			found.fields[#found.fields + 1] = field
 		end
-		--: is_function(add, { types.Field }, {})
 		local first = node.nodes[1]
 		if node.is == "group" then
 			if node.mark ~= "|" then
@@ -299,10 +301,10 @@ function M.read(text)
 			else found.texts[#found.texts + 1] = { is = "text", format = name == "dateTime" and "date-time" or name ~= "string" and name or nil } end
 		end
 	end
-	--: is_function(look, { Pattern, Found, Boolean, Boolean, Number }, {})
 	function type_of(node, depth)
 		--: is(node, Pattern)
 		--: is(depth, Number)
+		--: returns(Type)
 		local found = { fields = {}, texts = {}, is_open = false }
 		--: is(found, Found)
 		look(node, found, true, false, depth)
@@ -313,13 +315,13 @@ function M.read(text)
 		if text_ then found.fields[#found.fields + 1] = { name = "", type = one_, is_required = false, xml = { name = "", is_attribute = false, is_flat = false } } end
 		return { is = "record", fields = found.fields, others = found.is_open and types.anything("others can have more in it") or nil }
 	end
-	--: is_function(type_of, { Pattern, Number }, { Type })
 
 	local starts = {}
 	--: is(starts, List(Start))
 	local function start(node, depth)
 		--: is(node, Pattern)
 		--: is(depth, Number)
+		--: returns()
 		local first = node.nodes[1]
 		if node.is == "element" and first then
 			local space, name = split(node.text)
@@ -329,11 +331,9 @@ function M.read(text)
 			if rule then start(rule, depth + 1) end
 		else for _, each in ipairs(node.nodes) do start(each, depth + 1) end end
 	end
-	--: is_function(start, { Pattern, Number }, {})
 	local begin = rules.start
 	if begin then start(begin, 0) else problems[#problems + 1] = "no start" end
 	return starts, problems
 end
---: is_function(M.read, { String }, { List(Start), List(String) })
 
 return M

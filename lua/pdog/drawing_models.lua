@@ -34,20 +34,23 @@ local UNREAD = "Can't read this model."
 --:     most_bytes = Function({}, { Number }), page_limits = Function({}, { views.Limits }),
 --:     set_of = Function({ String }, { declared_settings.Model }), opens = Function({ declared_settings.Model }, { cameras.How }) }
 
-function M.kept() return { held = {}, is_watching = false } end
---: is_function(M.kept, {}, { All })
+function M.kept()
+	--: returns(All)
+	return { held = {}, is_watching = false }
+end
 
 -- A number as 32 bits, little-endian.
 local function u32(value)
 	--: is(value, Number)
+	--: returns(String)
 	local v = math.floor(value) % 2 ^ 32
 	return string.char(v % 256, math.floor(v / 256) % 256, math.floor(v / 65536) % 256, math.floor(v / 2 ^ 24))
 end
---: is_function(u32, { Number }, { String })
 
 -- A picture's colors multiplied with alpha, as the writers of files take them, in a memory of its own.
 local function multiplied(memory, image)
 	--: is(memory, memories.Memory); is(image, raster.Image)
+	--: returns(raster.Image)
 	local count = image.w * image.h
 	local out = memory.UInt32s(count)
 	local bytes = out:bytes()
@@ -60,30 +63,31 @@ local function multiplied(memory, image)
 	end
 	return { px = out, w = image.w, h = image.h }
 end
---: is_function(multiplied, { memories.Memory, raster.Image }, { raster.Image })
 
 local function lacks_of(all)
 	--: is(all, List(scenes.Lack))
+	--: returns(List(views.Lack))
 	local out = {} --: is(out, List(views.Lack))
 	for i, one in ipairs(all) do out[i] = { text = one.text, is_minor = one.is_minor } end
 	return out
 end
---: is_function(lacks_of, { List(scenes.Lack) }, { List(views.Lack) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(views.ModelViews)
 	local kept, tools = o.kept, o.tools
 	local sending = sent.new({ memory = o.memory, wake = tools.wake, now_ms = tools.now_ms, most_bytes = o.most_bytes })
 	local function drop(one)
 		--: is(one, Held)
+		--: returns()
 		for i = #kept.held, 1, -1 do if kept.held[i] == one then table.remove(kept.held, i) end end
 		local now, opened = one.sent, one.opened
 		one.sent, one.opened = nil, nil
 		if now then now.close() end
 		if opened then opened.close() end
 	end
-	--: is_function(drop, { Held }, {})
 	local function watch_held()
+		--: returns()
 		if kept.is_watching then return end
 		kept.is_watching = true
 		tools.wake(function()
@@ -95,10 +99,10 @@ function M.new(o)
 			if #kept.held > 0 then watch_held() end
 		end, tools.now_ms() + IDLE_MS / 5)
 	end
-	--: is_function(watch_held, {}, {})
 	-- What a file is sent from: read and checked once, and kept for a while, as a browser asks for it piece by piece.
 	local function hold(file, then_)
 		--: is(file, files.File); is(then_, Function({ Optional(Held), Optional(String) }, {}))
+		--: returns()
 		local path = o.path_of(file)
 		if not path then return tools.wake(function() then_(nil, "This model can't be read here.") end, 0) end
 		local key = ("%s %d %.17g"):format(path, file.size_bytes or -1, file.changed_at_unix_seconds or -1)
@@ -121,12 +125,12 @@ function M.new(o)
 		watch_held()
 		local function answer(why)
 			--: is(why, Optional(String))
+			--: returns()
 			local waits = one.waits
 			one.waits = {}
 			if why then drop(one) end
 			for _, wait in ipairs(waits) do wait(not why and one or nil, why) end
 		end
-		--: is_function(answer, { Optional(String) }, {})
 		o.opening.open(o.on_disk(path), o.is_alone, function(opened, why)
 			if not opened then return answer(why or "Can't read this model.") end
 			one.opened = opened
@@ -136,16 +140,16 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is_function(hold, { files.File, Function({ Optional(Held), Optional(String) }, {}) }, {})
 	local function run_of(view)
 		--: is(view, Optional(sent.Run))
+		--: returns(Optional(views.Run))
 		if not view then return nil end
 		local out = { at = view.at, stride = view.stride, kind = view.kind, parts = view.parts, is_normalized = view.is_normalized } --: is(out, views.Run)
 		return out
 	end
-	--: is_function(run_of, { Optional(sent.Run) }, { Optional(views.Run) })
 	local function described(one)
 		--: is(one, Held)
+		--: returns(Optional(views.Described))
 		local now, opened = one.sent, one.opened
 		if not now or not opened then return nil end
 		local from, parts, draws, all = now.description, {}, {}, {}
@@ -165,10 +169,10 @@ function M.new(o)
 		--: is(out, views.Described)
 		return out
 	end
-	--: is_function(described, { Held }, { Optional(views.Described) })
 	-- One of its pictures as a file, at most `size` wide and high, and how large it is in the model. "" if it can't be read.
 	local function write_texture(file, one, image, size, then_)
 		--: is(file, files.File); is(one, Held); is(image, Number); is(size, Number); is(then_, Function({ String, Number, Number }, {}))
+		--: returns()
 		local what = ("model texture %d %d"):format(image, size)
 		local known, measured = o.written.find(file, what), o.written.find(file, ("model texture %d size"):format(image))
 		local w, h = (measured or ""):match("^(%d+) (%d+)$")
@@ -186,14 +190,13 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is_function(write_texture, { files.File, Held, Number, Number, Function({ String, Number, Number }, {}) }, {})
 	local function names(one, image)
 		--: is(one, Held); is(image, Number)
+		--: returns(Boolean)
 		local now = one.sent
 		for _, named in ipairs(now and now.description.images or {}) do if named == image then return true end end
 		return false
 	end
-	--: is_function(names, { Held, Number }, { Boolean })
 
 	local own = { limits = function(told)
 		return results.later(tools, told, results.done(o.page_limits()))
@@ -219,6 +222,7 @@ function M.new(o)
 			head[1] = u32(#images)
 			local function next_one(at)
 				--: is(at, Number)
+				--: returns()
 				local image = images[at]
 				if not image then return told(results.done(table.concat(head) .. table.concat(bodies))) end
 				one.used_ms = tools.now_ms()
@@ -227,7 +231,6 @@ function M.new(o)
 					next_one(at + 1)
 				end)
 			end
-			--: is_function(next_one, { Number }, {})
 			next_one(1)
 		end)
 		return { stop = function() end }
@@ -255,6 +258,5 @@ function M.new(o)
 	end } --: is(own, views.ModelViews)
 	return own
 end
---: is_function(M.new, { Options }, { views.ModelViews })
 
 return M

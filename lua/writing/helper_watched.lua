@@ -48,15 +48,15 @@ end
 
 function kinds.NewText(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.NewText, NewText))
 	local function note(value)
 		--: is(value, helper.NewText)
+		--: returns(NewText)
 		local own = { name = value.name, content = watching.content(keeps(watcher, "NewText.content")).note(value.content) } --: is(own, NewText)
 		return own
 	end
-	--: is_function(note, { helper.NewText }, { NewText })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewText, { Watcher }, { watching.Kind(helper.NewText, NewText) })
 function texts.NewText(value)
 	--: is(value, NewText)
 	return watching.fields("NewText", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
@@ -64,15 +64,15 @@ end
 
 function kinds.TextChange(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.TextChange, TextChange))
 	local function note(value)
 		--: is(value, helper.TextChange)
+		--: returns(TextChange)
 		local own = { name = value.name, from_byte = value.from_byte, to_byte = value.to_byte, text = watching.content(keeps(watcher, "TextChange.text")).note(value.text) } --: is(own, TextChange)
 		return own
 	end
-	--: is_function(note, { helper.TextChange }, { TextChange })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.TextChange, { Watcher }, { watching.Kind(helper.TextChange, TextChange) })
 function texts.TextChange(value)
 	--: is(value, TextChange)
 	return watching.fields("TextChange", watching.field("name", watching.quoted(value.name)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("text", watching.content_text(value.text)))
@@ -80,15 +80,15 @@ end
 
 function kinds.TextEdit(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.TextEdit, TextEdit))
 	local function note(value)
 		--: is(value, helper.TextEdit)
+		--: returns(TextEdit)
 		local own = { from_byte = value.from_byte, to_byte = value.to_byte, text = watching.content(keeps(watcher, "TextEdit.text")).note(value.text) } --: is(own, TextEdit)
 		return own
 	end
-	--: is_function(note, { helper.TextEdit }, { TextEdit })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.TextEdit, { Watcher }, { watching.Kind(helper.TextEdit, TextEdit) })
 function texts.TextEdit(value)
 	--: is(value, TextEdit)
 	return watching.fields("TextEdit", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("text", watching.content_text(value.text)))
@@ -96,15 +96,15 @@ end
 
 function kinds.SeenPlace(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.SeenPlace, SeenPlace))
 	local function note(value)
 		--: is(value, helper.SeenPlace)
+		--: returns(SeenPlace)
 		local own = { line_number = value.line_number, line_text = watching.content(keeps(watcher, "SeenPlace.line_text")).note(value.line_text), name_text = watching.content(keeps(watcher, "SeenPlace.name_text")).note(value.name_text) } --: is(own, SeenPlace)
 		return own
 	end
-	--: is_function(note, { helper.SeenPlace }, { SeenPlace })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.SeenPlace, { Watcher }, { watching.Kind(helper.SeenPlace, SeenPlace) })
 function texts.SeenPlace(value)
 	--: is(value, SeenPlace)
 	return watching.fields("SeenPlace", watching.field("line_number", watching.number_text(value.line_number)) .. watching.field("line_text", watching.content_text(value.line_text)) .. watching.field("name_text", watching.content_text(value.name_text)))
@@ -112,15 +112,15 @@ end
 
 function kinds.TextPlace(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.TextPlace, TextPlace))
 	local function note(value)
 		--: is(value, helper.TextPlace)
+		--: returns(TextPlace)
 		local own = { name = value.name, from_byte = value.from_byte, to_byte = value.to_byte, seen_place = watching.optional(kinds.SeenPlace(watcher)).note(value.seen_place) } --: is(own, TextPlace)
 		return own
 	end
-	--: is_function(note, { helper.TextPlace }, { TextPlace })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.TextPlace, { Watcher }, { watching.Kind(helper.TextPlace, TextPlace) })
 function texts.TextPlace(value)
 	--: is(value, TextPlace)
 	return watching.fields("TextPlace", watching.field("name", watching.quoted(value.name)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("seen_place", watching.optional_text(texts.SeenPlace)(value.seen_place)))
@@ -128,24 +128,25 @@ end
 
 function kinds.Fix(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.Fix, Fix))
 	local function note(value)
 		--: is(value, helper.Fix)
+		--: returns(Fix)
 		local own = { title = watching.content(keeps(watcher, "Fix.title")).note(value.title), changes = watching.list(kinds.TextChange(watcher)).note(value.changes) } --: is(own, Fix)
 		return own
 	end
-	--: is_function(note, { helper.Fix }, { Fix })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Fix, { Watcher }, { watching.Kind(helper.Fix, Fix) })
 function texts.Fix(value)
 	--: is(value, Fix)
 	return watching.fields("Fix", watching.field("title", watching.content_text(value.title)) .. watching.field("changes", watching.list_text(texts.TextChange)(value.changes)))
 end
 
 function kinds.ProblemKind(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(helper.ProblemKind, helper.ProblemKind))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.ProblemKind, { Watcher }, { watching.Kind(helper.ProblemKind, helper.ProblemKind) })
 function texts.ProblemKind(value)
 	--: is(value, helper.ProblemKind)
 	return watching.quoted(value)
@@ -153,15 +154,15 @@ end
 
 function kinds.RelatedPlace(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.RelatedPlace, RelatedPlace))
 	local function note(value)
 		--: is(value, helper.RelatedPlace)
+		--: returns(RelatedPlace)
 		local own = { related_place = kinds.TextPlace(watcher).note(value.related_place), how_related = watching.content(keeps(watcher, "RelatedPlace.how_related")).note(value.how_related) } --: is(own, RelatedPlace)
 		return own
 	end
-	--: is_function(note, { helper.RelatedPlace }, { RelatedPlace })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.RelatedPlace, { Watcher }, { watching.Kind(helper.RelatedPlace, RelatedPlace) })
 function texts.RelatedPlace(value)
 	--: is(value, RelatedPlace)
 	return watching.fields("RelatedPlace", watching.field("related_place", texts.TextPlace(value.related_place)) .. watching.field("how_related", watching.content_text(value.how_related)))
@@ -169,20 +170,22 @@ end
 
 function kinds.Problem(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.Problem, Problem))
 	local function note(value)
 		--: is(value, helper.Problem)
+		--: returns(Problem)
 		local own = { from_byte = value.from_byte, to_byte = value.to_byte, kind = value.kind, message = watching.content(keeps(watcher, "Problem.message")).note(value.message), related_places = watching.optional(watching.list(kinds.RelatedPlace(watcher))).note(value.related_places), list_fixes = value.list_fixes } --: is(own, Problem)
 		if keeps(watcher, "Problem.message") and keeps(watcher, "RelatedPlace.how_related") and keeps(watcher, "SeenPlace.line_text") and keeps(watcher, "SeenPlace.name_text") then Problem_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { helper.Problem }, { Problem })
 	local function unwrap(value)
 		--: is(value, helper.Problem)
+		--: returns(helper.Problem)
 		return Problem_originals[value] or value
 	end
-	--: is_function(unwrap, { helper.Problem }, { helper.Problem })
 	local function wrap(value)
 		--: is(value, helper.Problem)
+		--: returns(helper.Problem)
 		local own_list_fixes = value.list_fixes
 		local kept = {} --: is(kept, List(helper.Problem))
 		local function on() return note(kept[1] or value) end
@@ -201,10 +204,8 @@ function kinds.Problem(watcher)
 		Problem_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { helper.Problem }, { helper.Problem })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Problem, { Watcher }, { watching.Kind(helper.Problem, Problem) })
 function texts.Problem(value)
 	--: is(value, Problem)
 	return watching.fields("Problem", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("kind", texts.ProblemKind(value.kind)) .. watching.field("message", watching.content_text(value.message)) .. watching.field("related_places", watching.optional_text(watching.list_text(texts.RelatedPlace))(value.related_places)))
@@ -218,15 +219,15 @@ end
 
 function kinds.Completion(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.Completion, Completion))
 	local function note(value)
 		--: is(value, helper.Completion)
+		--: returns(Completion)
 		local own = { label = watching.content(keeps(watcher, "Completion.label")).note(value.label), explanation = watching.optional(watching.content(keeps(watcher, "Completion.explanation"))).note(value.explanation), changes = watching.list(kinds.TextChange(watcher)).note(value.changes) } --: is(own, Completion)
 		return own
 	end
-	--: is_function(note, { helper.Completion }, { Completion })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Completion, { Watcher }, { watching.Kind(helper.Completion, Completion) })
 function texts.Completion(value)
 	--: is(value, Completion)
 	return watching.fields("Completion", watching.field("label", watching.content_text(value.label)) .. watching.field("explanation", watching.optional_text(watching.content_text)(value.explanation)) .. watching.field("changes", watching.list_text(texts.TextChange)(value.changes)))
@@ -234,15 +235,15 @@ end
 
 function kinds.Renaming(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.Renaming, Renaming))
 	local function note(value)
 		--: is(value, helper.Renaming)
+		--: returns(Renaming)
 		local own = { at_byte = value.at_byte, new_name = watching.content(keeps(watcher, "Renaming.new_name")).note(value.new_name) } --: is(own, Renaming)
 		return own
 	end
-	--: is_function(note, { helper.Renaming }, { Renaming })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Renaming, { Watcher }, { watching.Kind(helper.Renaming, Renaming) })
 function texts.Renaming(value)
 	--: is(value, Renaming)
 	return watching.fields("Renaming", watching.field("at_byte", watching.number_text(value.at_byte)) .. watching.field("new_name", watching.content_text(value.new_name)))
@@ -250,20 +251,22 @@ end
 
 function kinds.OpenText(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.OpenText, OpenText))
 	local function note(value)
 		--: is(value, helper.OpenText)
+		--: returns(OpenText)
 		local own = { name = value.name, content = watching.content(keeps(watcher, "OpenText.content")).note(value.content), list_problems = value.list_problems, change = value.change, edit = value.edit, close = value.close, complete = value.complete, find_definitions = value.find_definitions, find_uses = value.find_uses, explain = value.explain, rename = value.rename } --: is(own, OpenText)
 		if keeps(watcher, "OpenText.content") then OpenText_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { helper.OpenText }, { OpenText })
 	local function unwrap(value)
 		--: is(value, helper.OpenText)
+		--: returns(helper.OpenText)
 		return OpenText_originals[value] or value
 	end
-	--: is_function(unwrap, { helper.OpenText }, { helper.OpenText })
 	local function wrap(value)
 		--: is(value, helper.OpenText)
+		--: returns(helper.OpenText)
 		local own_list_problems = value.list_problems
 		local own_change = value.change
 		local own_edit = value.edit
@@ -340,10 +343,8 @@ function kinds.OpenText(watcher)
 		OpenText_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { helper.OpenText }, { helper.OpenText })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.OpenText, { Watcher }, { watching.Kind(helper.OpenText, OpenText) })
 function texts.OpenText(value)
 	--: is(value, OpenText)
 	return watching.fields("OpenText", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
@@ -357,13 +358,15 @@ end
 
 function kinds.Helper(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(helper.Helper, helper.Helper))
 	local function unwrap(value)
 		--: is(value, helper.Helper)
+		--: returns(helper.Helper)
 		return Helper_originals[value] or value
 	end
-	--: is_function(unwrap, { helper.Helper }, { helper.Helper })
 	local function wrap(value)
 		--: is(value, helper.Helper)
+		--: returns(helper.Helper)
 		local own_open = value.open
 		local own_close = value.close
 		local kept = {} --: is(kept, List(helper.Helper))
@@ -385,10 +388,8 @@ function kinds.Helper(watcher)
 		Helper_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { helper.Helper }, { helper.Helper })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Helper, { Watcher }, { watching.Kind(helper.Helper, helper.Helper) })
 function texts.Helper(_)
 	--: is(_, helper.Helper)
 	return "Helper"
@@ -403,35 +404,35 @@ end
 function M.Problem(value, watcher)
 	--: is(value, helper.Problem)
 	--: is(watcher, Watcher)
+	--: returns(helper.Problem)
 	return kinds.Problem(watcher).wrap(value)
 end
---: is_function(M.Problem, { helper.Problem, Watcher }, { helper.Problem })
 
 function M.OpenText(value, watcher)
 	--: is(value, helper.OpenText)
 	--: is(watcher, Watcher)
+	--: returns(helper.OpenText)
 	return kinds.OpenText(watcher).wrap(value)
 end
---: is_function(M.OpenText, { helper.OpenText, Watcher }, { helper.OpenText })
 
 function M.Helper(value, watcher)
 	--: is(value, helper.Helper)
 	--: is(watcher, Watcher)
+	--: returns(helper.Helper)
 	return kinds.Helper(watcher).wrap(value)
 end
---: is_function(M.Helper, { helper.Helper, Watcher }, { helper.Helper })
 
 function M.whole_Problem(value)
 	--: is(value, Problem)
+	--: returns(Optional(helper.Problem))
 	return Problem_whole[value]
 end
---: is_function(M.whole_Problem, { Problem }, { Optional(helper.Problem) })
 
 function M.whole_OpenText(value)
 	--: is(value, OpenText)
+	--: returns(Optional(helper.OpenText))
 	return OpenText_whole[value]
 end
---: is_function(M.whole_OpenText, { OpenText }, { Optional(helper.OpenText) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -469,6 +470,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "helper.Problem.list_fixes" then
 		return texts.Problem(call.on) .. ": list_fixes()" .. watching.result_text(watching.list_text(texts.Fix))(call.result)
 	elseif call.does == "helper.OpenText.list_problems" then
@@ -495,7 +497,6 @@ function M.to_text(call)
 		return texts.Helper(call.on) .. ": close()" .. watching.result_text(watching.nothing_text)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

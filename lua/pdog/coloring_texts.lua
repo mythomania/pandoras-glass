@@ -15,6 +15,7 @@ return function(colorer, outliner, tools)
 	local count = 0
 	local function read(by, what, told)
 		--: is(by, colorers.Colorer); is(what, text_colors.What); is(told, results.Told(text_colors.Colors))
+		--: returns(results.Running)
 		if count >= MOST then
 			local later = { is = "not now", why = "Too many files are being highlighted.", again_in_ms = AGAIN_MS } --: is(later, results.Result(text_colors.Colors))
 			return results.later(tools, told, later)
@@ -29,15 +30,17 @@ return function(colorer, outliner, tools)
 		local too_long
 		local function finish(result)
 			--: is(result, results.Result(text_colors.Colors))
+			--: returns()
 			if is_over then return end
 			is_over, count = true, count - 1
 			tools.wake(too_long, nil)
 			colored.close()
 			told(result)
 		end
-		--: is_function(finish, { results.Result(text_colors.Colors) }, {})
-		function too_long() finish(results.failed("Timed out.")) end
-		--: is_function(too_long, {}, {})
+		function too_long()
+			--: returns()
+			finish(results.failed("Timed out."))
+		end
 		tools.wake(too_long, tools.now_ms() + LONGEST_MS)
 		colored.ask(0, #what.text, function(marks, is_partial)
 			--: is(marks, List(colorers.Mark)); is(is_partial, Optional(Boolean))
@@ -59,7 +62,6 @@ return function(colorer, outliner, tools)
 		local running = { stop = function() finish({ is = "stopped" }) end } --: is(running, results.Running)
 		return running
 	end
-	--: is_function(read, { colorers.Colorer, text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
 	local own = { read = function(what, told) return read(colorer, what, told) end, outline = function(what, told) return read(outliner, what, told) end } --: is(own, text_colors.TextColors)
 	return own
 end

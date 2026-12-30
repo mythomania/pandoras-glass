@@ -53,47 +53,48 @@ local M = {}
 -- A command that always handles its input.
 function M.does(run)
 	--: is(run, Function({}, {}))
+	--: returns(Command)
 	return { run = function()
 		run()
 		return true
 	end }
 end
---: is_function(M.does, { Function({}, {}) }, { Command })
 
 function M.of_key(e)
 	--: is(e, controls.Key)
+	--: returns(Optional(String))
 	local key = e.key
 	if not key then return nil end
 	return (e.ctrl and "ctrl+" or "") .. (e.alt and "alt+" or "") .. (e.shift and "shift+" or "") .. (e.super and "super+" or "") .. key
 end
---: is_function(M.of_key, { controls.Key }, { Optional(String) })
 
 function M.of_press(p)
 	--: is(p, controls.Press)
+	--: returns(String)
 	return p.device .. ":" .. (p.ctrl and "ctrl+" or "") .. (p.shift and "shift+" or "") .. (p.count == 2 and "double" or "click")
 end
---: is_function(M.of_press, { controls.Press }, { String })
 
 function M.of_text(e)
 	--: is(e, controls.Key)
+	--: returns(Optional(String))
 	local text = e.text
 	if not text or text == "" or text == e.key or texts.first(text, 1) ~= text or text:find("^[%a%c ]$") then return nil end
 	return (e.ctrl and "ctrl+" or "") .. (e.alt and "alt+" or "") .. (e.super and "super+" or "") .. text
 end
---: is_function(M.of_text, { controls.Key }, { Optional(String) })
 
 -- In the name of a pointer input, these are what the pointer event says of itself.
 local WITH_POINTER = { ctrl = true, alt = true, shift = true, super = true } --: is(WITH_POINTER, Set(String))
 local HELD = { shift = true, ctrl = true, control = true, alt = true, altgraph = true, super = true, meta = true, os = true, capslock = true, caps_lock = true } --: is(HELD, Set(String))
 function M.is_modifier(e)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	local key = e.key
 	return not e.text and (not key or HELD[key] == true)
 end
---: is_function(M.is_modifier, { controls.Key }, { Boolean })
 
 function M.presses(e)
 	--: is(e, controls.Key)
+	--: returns(List(String))
 	local out, text = {}, e.text --: is(out, List(String))
 	local by_key, by_text = M.of_key(e), M.of_text(e)
 	if by_key then out[1] = by_key end
@@ -101,22 +102,22 @@ function M.presses(e)
 	if text and text:find("^[^%c ]") and not e.ctrl and not e.alt and not e.super then out[#out + 1] = "character" end
 	return out
 end
---: is_function(M.presses, { controls.Key }, { List(String) })
 
 local EDITS = { enter = true, backspace = true, delete = true, tab = true, left = true, right = true, up = true, down = true, home = true, ["end"] = true, pageup = true, pagedown = true, space = true } --: is(EDITS, Set(String))
 local function is_for_text(key)
 	--: is(key, String)
+	--: returns(Boolean, Boolean)
 	if key:find("ctrl+", 1, true) or key:find("alt+", 1, true) or key:find("super+", 1, true) then return false, false end
 	local last = key:match("^shift%+(.+)$") or key
 	local types = last == "space" or texts.first(last, 1) == last
 	return types, types or EDITS[last] == true
 end
---: is_function(is_for_text, { String }, { Boolean, Boolean })
 
 function M.bind(list, own, own_pointer)
 	--: is(list, List(Binding))
 	--: is(own, Map(String, List(String)))
 	--: is(own_pointer, Optional(Map(String, List(String))))
+	--: returns(Bound)
 	local by_press, by_id, in_text, held, with_key = {}, {}, {}, {}, {}
 	--: is(by_press, Map(String, List(Binding))); is(by_id, Map(String, String)); is(in_text, Map(String, Boolean)); is(held, Set(String)); is(with_key, Map(String, List(Keyed)))
 	for _, given in ipairs(list) do
@@ -150,14 +151,13 @@ function M.bind(list, own, own_pointer)
 	end
 		return { by_press = by_press, by_id = by_id, in_text = in_text, held = held, with_key = with_key }
 end
---: is_function(M.bind, { List(Binding), Map(String, List(String)), Optional(Map(String, List(String))) }, { Bound })
 
 function M.has(bound, id, scope, press)
 	--: is(bound, Bound); is(id, String); is(scope, String); is(press, String)
+	--: returns(Boolean)
 	for _, one in ipairs(bound.by_press[scope .. " " .. press] or {}) do if one.id == id then return true end end
 	return false
 end
---: is_function(M.has, { Bound, String, String, String }, { Boolean })
 
 function M.run(bound, commands, scope, press, is_in_text, event)
 	--: is(bound, Bound)
@@ -166,6 +166,7 @@ function M.run(bound, commands, scope, press, is_in_text, event)
 	--: is(press, String)
 	--: is(is_in_text, Boolean)
 	--: is(event, Event)
+	--: returns(Boolean)
 	event.press = press
 	local held_in, pressed = event.holding, event.key
 	-- The key of a pointer input: whoever has a use for it holds it, and the press waits.
@@ -214,19 +215,21 @@ function M.run(bound, commands, scope, press, is_in_text, event)
 	end
 	return false
 end
---: is_function(M.run, { Bound, Commands, String, String, Boolean, Event }, { Boolean })
 
-function M.holding() return { down = {}, late = {}, replayed = nil } end
---: is_function(M.holding, {}, { Holding })
+function M.holding()
+	--: returns(Holding)
+	return { down = {}, late = {}, replayed = nil }
+end
 
 function M.is_down(holding, key)
 	--: is(holding, Holding); is(key, String)
+	--: returns(Boolean)
 	return holding.down[key] ~= nil
 end
---: is_function(M.is_down, { Holding, String }, { Boolean })
 
 function M.release(holding, key)
 	--: is(holding, Holding); is(key, Optional(String))
+	--: returns()
 	local keys = {} --: is(keys, List(String))
 	if key then keys[1] = key else for one in pairs(holding.down) do keys[#keys + 1] = one end end
 	for _, one in ipairs(keys) do
@@ -241,7 +244,6 @@ function M.release(holding, key)
 		end
 	end
 end
---: is_function(M.release, { Holding, Optional(String) }, {})
 
 -- As labeled on keyboards. A key without a name here is shown in capitals, which is right for letters and F keys only.
 local NAMES = { ctrl = "Ctrl", alt = "Alt", shift = "Shift", super = "Super", escape = "Esc", enter = "Enter", delete = "Delete", space = "Space", menu = "Menu", up = "↑", down = "↓", left = "←", right = "→",
@@ -250,6 +252,7 @@ local NAMES = { ctrl = "Ctrl", alt = "Alt", shift = "Shift", super = "Super", es
 
 function M.name_of(key)
 	--: is(key, String)
+	--: returns(String)
 	local parts = {} --: is(parts, List(String))
 	-- The key itself can be +.
 	local before, last = key:match("^(.*%+)(.+)$")
@@ -258,18 +261,17 @@ function M.name_of(key)
 	parts[#parts + 1] = NAMES[last] or texts.capital(last)
 	return table.concat(parts, "+")
 end
---: is_function(M.name_of, { String }, { String })
 
 function M.shown(bound, id, is_in_text)
 	--: is(bound, Bound)
 	--: is(id, String)
 	--: is(is_in_text, Optional(Boolean))
+	--: returns(Optional(String))
 	local key = bound.by_id[id]
 	if not key then return nil end
 	-- What a text does with other keys, such as Ctrl+Z, is what the command does, too.
 	if is_in_text and not bound.in_text[id] and not key:match("ctrl%+") and not key:match("alt%+") and not key:match("super%+") then return nil end
 	return M.name_of(key)
 end
---: is_function(M.shown, { Bound, String, Optional(Boolean) }, { Optional(String) })
 
 return M

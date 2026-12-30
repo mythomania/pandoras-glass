@@ -81,8 +81,11 @@ M.reals = { "forth_a", "forth_b", "forth_c", "forth_d", "forth_e", "forth_f", "b
 -- The same as GLSL.
 function M.glsl()
 	local lines, kinds = {}, {}
-	local function number(name, value) return ("const uint %s = %du;"):format(name:upper(), value) end
-	--: is_function(number, { String, Number }, { String })
+	local function number(name, value)
+		--: is(name, String); is(value, Number)
+		--: returns(String)
+		return ("const uint %s = %du;"):format(name:upper(), value)
+	end
 	for index, name in ipairs(M.item) do lines[#lines + 1] = number("item_" .. name, index - 1) end
 	lines[#lines + 1] = number("item", M.ITEM)
 	for name, value in pairs(M.covers) do kinds[#kinds + 1] = number("cover_" .. name, value) end

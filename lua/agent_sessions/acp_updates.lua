@@ -45,39 +45,43 @@ local HOW = { pending = "running", in_progress = "running", completed = "done", 
 
 local function is_there(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Boolean)
 	return value ~= nil and not (type(value) == "table" and value.is == "null")
 end
---: is_function(is_there, { Optional(json.Json) }, { Boolean })
 
 function M.new(live, known, session_id, uses)
 	--: is(live, running.Live); is(known, known_ones.Known); is(session_id, String); is(uses, UpdateUses)
+	--: returns(AcpUpdates)
 	local writing, tools, refused, plan_id, plan_number, mode, said_last = nil, {}, {}, nil, nil, nil, nil
 	--: is(refused, Set(String))
 	--: is(writing, Optional(WrittenSoFar)); is(tools, Map(String, ToolSoFar)); is(plan_id, Optional(known_ones.Id)); is(plan_number, Optional(Number)); is(mode, Optional(String)); is(said_last, Optional(String))
 
 	local function id_of(message, what)
 		--: is(message, KeptMessage); is(what, String)
+		--: returns(known_ones.Id)
 		-- The first message that it began with, also once others are kept as one.
 		return { session = session_id, id = ("%s %d"):format(what, message.stands_from), at_unix_seconds = uses.is_said_now() and message.told_at_unix_seconds or nil }
 	end
-	--: is_function(id_of, { KeptMessage, String }, { known_ones.Id })
-	local function lose(message) uses.may_lose_update(message.message_number, #message.message_text) end
-	--: is_function(lose, { KeptMessage }, {})
+	local function lose(message)
+		--: is(message, KeptMessage)
+		--: returns()
+		uses.may_lose_update(message.message_number, #message.message_text)
+	end
 	local function stand_in(numbers, update)
 		--: is(numbers, List(Number)); is(update, Fields)
+		--: returns()
 		if #numbers < 2 then return end
 		uses.drop_updates(numbers, rpc_talking.note("session/update", { sessionId = session_id, update = { is = "object", fields = update } }))
 	end
-	--: is_function(stand_in, { List(Number), Fields }, {})
 
 	-- What was written since the last time, in one message. Each has messages of its own, so nothing is there twice if one of them can't be.
 	local function join_chunks(own)
 		--: is(own, WrittenSoFar)
+		--: returns()
 		local first = own.joined_count + 1
 		if own.is_all_text then stand_in(own.chunk_numbers, { sessionUpdate = own.chunk_kind, messageId = own.chunk_message_id, content = { is = "object", fields = { type = "text", text = table.concat(own.chunk_texts, "", first) } } }) end
 		own.joined_count, own.chunk_numbers, own.is_all_text = #own.chunk_texts, {}, true
 	end
-	--: is_function(join_chunks, { WrittenSoFar }, {})
 	local function finish_writing()
 		local own = writing
 		if not own then return end
@@ -94,6 +98,7 @@ function M.new(live, known, session_id, uses)
 
 	local function hear_chunk(kind, update, message)
 		--: is(kind, String); is(update, Fields); is(message, KeptMessage)
+		--: returns()
 		local content, message_id = fields_of(update.content) or NONE, text_of(update.messageId)
 		local own = writing
 		if own and (own.chunk_kind ~= kind or own.chunk_message_id ~= message_id or own.chunk_bytes > LONGEST) then
@@ -112,25 +117,25 @@ function M.new(live, known, session_id, uses)
 		if #own.chunk_numbers >= MOST_CHUNKS then join_chunks(own) end
 		if kind ~= "user_message_chunk" and text ~= "" then live.writing(kind == "agent_thought_chunk", text) end
 	end
-	--: is_function(hear_chunk, { String, Fields, KeptMessage }, {})
 
 	local function merged(before, update)
 		--: is(before, Fields); is(update, Fields)
+		--: returns(Fields)
 		local all = {} --: is(all, Fields)
 		for name, value in pairs(before) do all[name] = value end
 		-- What is null or left out stays as it was.
 		for name, value in pairs(update) do if is_there(value) then all[name] = value end end
 		return all
 	end
-	--: is_function(merged, { Fields, Fields }, { Fields })
 	local function entry_of(own)
 		--: is(own, ToolSoFar)
+		--: returns(sessions.Entry)
 		return known.action(own.tool_entry_id, acp_items.doing(own.tool_fields), own.tool_how, own.tool_how ~= "running" and acp_items.result(own.tool_fields) or nil)
 	end
-	--: is_function(entry_of, { ToolSoFar }, { sessions.Entry })
 
 	local function hear_tool(update, message)
 		--: is(update, Fields); is(message, KeptMessage)
+		--: returns()
 		local id = text_of(update.toolCallId) or ""
 		local before = tools[id]
 		local all, numbers = merged(before and before.tool_fields or NONE, update), {}
@@ -152,11 +157,11 @@ function M.new(live, known, session_id, uses)
 		tools[id] = own
 		if before then live.change(entry_of(own)) else live.add(entry_of(own)) end
 	end
-	--: is_function(hear_tool, { Fields, KeptMessage }, {})
 
 	-- Newer agents have it among the options of the session.
 	local function hear_mode(said, message)
 		--: is(said, Fields); is(message, KeptMessage)
+		--: returns()
 		local modes = fields_of(said.modes)
 		local now = text_of(said.currentModeId) or modes and text_of(modes.currentModeId) or nil
 		for _, one in ipairs(modes and items_of(modes.availableModes) or {}) do
@@ -171,10 +176,10 @@ function M.new(live, known, session_id, uses)
 		mode = now
 		live.add(known.notice(id_of(message, "mode"), "The agent works in its mode “" .. now .. "”, which decides what it asks for", false))
 	end
-	--: is_function(hear_mode, { Fields, KeptMessage }, {})
 
 	local function hear_update(update, message)
 		--: is(update, Fields); is(message, KeptMessage)
+		--: returns(Boolean)
 		local kind, number = text_of(update.sessionUpdate) or "", message.message_number
 		if QUIET[kind] then
 			uses.drop_updates({ number }, nil)
@@ -225,7 +230,6 @@ function M.new(live, known, session_id, uses)
 		lose(message)
 		return true
 	end
-	--: is_function(hear_update, { Fields, KeptMessage }, { Boolean })
 
 	return { hear_update = hear_update, finish_writing = finish_writing, hear_mode = hear_mode, person_says = function(text, message)
 		finish_writing()
@@ -244,6 +248,5 @@ function M.new(live, known, session_id, uses)
 		return own and merged(own.tool_fields, update) or update
 	end, was_refused = function(tool_id) refused[tool_id] = true end }
 end
---: is_function(M.new, { running.Live, known_ones.Known, String, UpdateUses }, { AcpUpdates })
 
 return M

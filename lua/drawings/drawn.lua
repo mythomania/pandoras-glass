@@ -20,12 +20,12 @@ local M = {}
 
 function M.pixels(memory, glyphs, items, area, by, style)
 	--: is(memory, memories.Memory); is(glyphs, Glyphs); is(items, List(boards.Item)); is(area, Area); is(by, Number); is(style, Function({ Number }, { layouts.Wanted }))
+	--: returns(memories.UInt32s)
 	local surface, list = raster.new(memory, area.w, area.h), display.new()
 	-- By a clock that stands still, nothing takes too long to be drawn.
 	on_boards.new(style, function() return 0 end).draw(list, drawings.board(items), area.x / by, area.y / by, by, { x = area.x / by, y = area.y / by, w = area.w / by, h = area.h / by }, { back = nil, colors = on_picture.COLORS, halo = nil, sources = on_picture.SOURCES })
 	list:replay(surface, 0, 0, 1, glyphs)
 	return surface.px
 end
---: is_function(M.pixels, { memories.Memory, Glyphs, List(boards.Item), Area, Number, Function({ Number }, { layouts.Wanted }) }, { memories.UInt32s })
 
 return M

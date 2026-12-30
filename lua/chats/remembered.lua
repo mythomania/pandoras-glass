@@ -52,6 +52,7 @@ return function(tools, chat, most)
 	local function list(from, told)
 		--: is(from, Number)
 		--: is(told, results.Told(results.Part(Message)))
+		--: returns(results.Running)
 		local items, at = {}, from
 		--: is(items, List(Message))
 		-- There are gaps where one was removed.
@@ -61,7 +62,6 @@ return function(tools, chat, most)
 		end
 		return results.later(tools, told, results.part(items, at >= first and function(more) return list(at, more) end or nil))
 	end
-	--: is_function(list, { Number, results.Told(results.Part(Message)) }, { results.Running })
 	local own = { can_have_lines = chat.can_have_lines, send_text = chat.send_text, send_file = chat.send_file, list_people = chat.list_people, follow_messages = chat.follow_messages,
 		list_messages = function(told) return list(last, told) end, find_one = function(key, told)
 			local at = by_key[key]

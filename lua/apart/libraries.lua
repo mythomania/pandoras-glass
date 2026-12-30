@@ -78,27 +78,27 @@ end
 
 local function texts(list)
 	--: is(list, List(String))
+	--: returns(Value)
 	local items = {}
 	--: is(items, List(Value))
 	for index, one in ipairs(list) do items[index] = one end
 	return { kind = "items", items = items }
 end
---: is_function(texts, { List(String) }, { Value })
 
 local function numbers(list)
 	--: is(list, List(Number))
+	--: returns(Value)
 	local items = {}
 	--: is(items, List(Value))
 	for index, one in ipairs(list) do items[index] = one end
 	return { kind = "items", items = items }
 end
---: is_function(numbers, { List(Number) }, { Value })
 
 local function fields(map)
 	--: is(map, Map(String, Value))
+	--: returns(Value)
 	return { kind = "fields", fields = map }
 end
---: is_function(fields, { Map(String, Value) }, { Value })
 
 -- What the kernel is told to refuse, in the numbers of this machine.
 local function limits(c, architecture, root, may, library)
@@ -184,6 +184,7 @@ end
 -- Notes each Thing that came, so that what nothing here has any more can be given up.
 local function note(self, value)
 	--: is(self, Library); is(value, Value)
+	--: returns()
 	if type(value) == "table" then
 		if value.kind == "thing" then
 			self.known[value] = value.id
@@ -197,7 +198,6 @@ local function note(self, value)
 		end
 	end
 end
---: is_function(note, { Library, Value }, {})
 
 local function sweep(self)
 	--: is(self, Library)
@@ -311,6 +311,7 @@ end
 
 local function is_known(self, value)
 	--: is(self, Library); is(value, Value)
+	--: returns(Boolean)
 	if type(value) == "table" then
 		if value.kind == "thing" then return self.known[value] ~= nil end
 		if value.kind == "items" then
@@ -327,7 +328,6 @@ local function is_known(self, value)
 	end
 	return true
 end
---: is_function(is_known, { Library, Value }, { Boolean })
 
 local function ask(self, word, name, list, done)
 	--: is(self, Library); is(word, String); is(name, String); is(list, List(Value)); is(done, Done)
@@ -359,19 +359,19 @@ end
 
 function Library:hearer(f)
 	--: is(f, Heard)
+	--: returns(values.Hearer)
 	self.last_hearer = self.last_hearer + 1
 	self.hearers[self.last_hearer] = f
 	return { kind = "hearer", id = self.last_hearer }
 end
---: is_function(Library.hearer, { Library, Heard }, { values.Hearer })
 
 function Library:later_hearer(f)
 	--: is(f, HeardLater)
+	--: returns(values.Hearer)
 	self.last_hearer = self.last_hearer + 1
 	self.later_hearers[self.last_hearer] = f
 	return { kind = "hearer", id = self.last_hearer }
 end
---: is_function(Library.later_hearer, { Library, HeardLater }, { values.Hearer })
 
 function Library:forget(hearer)
 	--: is(hearer, values.Hearer)
@@ -407,6 +407,7 @@ end
 
 function M.libraries(opts)
 	--: is(opts, Options)
+	--: returns(Function({ What }, { Optional(Library), Optional(String) }))
 	local files = linux_files(opts.c, opts.memory)
 	local find = loaders(files, opts.architecture)
 	local program = programs({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
@@ -424,6 +425,5 @@ function M.libraries(opts)
 		return self
 	end
 end
---: is_function(M.libraries, { Options }, { Function({ What }, { Optional(Library), Optional(String) }) })
 
 return M

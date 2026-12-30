@@ -20,19 +20,21 @@ local WIDE, HIGH = 560, 480
 
 function M.open(o, pending)
 	--: is(o, Options); is(pending, Optional(String))
+	--: returns(Optional(String))
 	local folders, kept, trouble, opened, is_over = o.folders, keeping.new(nil), nil, nil, false
 	--: is(trouble, Optional(String)); is(opened, Optional(ui_windows.Opened)); is(is_over, Boolean)
 	local noted = folders.changes
 	local function page()
+		--: returns(things.Page)
 		noted:read("folders")
 		local look = o.seen().sharing
 		local children = { { kind = "heading", key = "title", look = look.heading, text = "Indexed folders" },
 			{ kind = "text", key = "about", look = look.about, text = "An index makes searching a folder's text fast. It's a copy of the text that only you can read." } } --: is(children, List(things.Thing))
 		local function button(key, text, press)
 			--: is(key, String); is(text, String); is(press, Function({}, {}))
+			--: returns(things.Thing)
 			return { kind = "button", key = key, look = look.button, text = text, press = press }
 		end
-		--: is_function(button, { String, String, Function({}, {}) }, { things.Thing })
 		local asked = pending
 		local offer = asked and folders.offer(asked)
 		if asked and offer then
@@ -75,12 +77,11 @@ function M.open(o, pending)
 		children[#children + 1] = { kind = "group", key = "more", look = look.actions, children = { button("settings", "Settings file", o.open_settings) } }
 		return { title = "Indexed folders", look = look, top = {}, main = { kind = "group", key = "all", look = look.everything, children = children } }
 	end
-	--: is_function(page, {}, { things.Page })
 	local function finish()
+		--: returns()
 		if opened and not is_over then opened.close() end
 		is_over = true
 	end
-	--: is_function(finish, {}, {})
 	local window, why = o.windows:open({ title = "Indexed folders", person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 320, min_h = 240,
 		edge = edged(function()
 			local seen = o.seen()
@@ -97,6 +98,5 @@ function M.open(o, pending)
 	opened = window
 	return nil
 end
---: is_function(M.open, { Options, Optional(String) }, { Optional(String) })
 
 return M

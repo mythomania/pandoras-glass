@@ -21,12 +21,12 @@ return function(system, watch_process, keeps, place)
 	local connection, path = connections(c, system.memory, socket), place.private_directory .. "/socket"
 
 	local function connect()
+		--: returns(Optional(streams.Stream), Optional(String))
 		local other, why = socket.connect(path, false, true)
 		local fd = other and other.fd
 		if not fd then return nil, why end
 		return connection(fd)
 	end
-	--: is_function(connect, {}, { Optional(streams.Stream), Optional(String) })
 
 	-- heard(why): nil once it's there.
 	local function start(heard)
@@ -64,6 +64,7 @@ return function(system, watch_process, keeps, place)
 		end
 		function try(has_started)
 			--: is(has_started, Boolean)
+			--: returns()
 			if is_over then return end
 			local stream, why = connect()
 			if stream then return done(stream, nil) end
@@ -74,7 +75,6 @@ return function(system, watch_process, keeps, place)
 				if problem then done(nil, problem) else again(true) end
 			end)
 		end
-		--: is_function(try, { Boolean }, {})
 		again(false)
 		return function() is_over = true end
 	end }

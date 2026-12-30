@@ -23,28 +23,28 @@ M.DEEPEST = DEEPEST
 
 local function format_of(element, name, key)
 	--: is(element, Optional(tree.Element)); is(name, String); is(key, String)
+	--: returns(Format)
 	return { element = element, name = name, key = key }
 end
---: is_function(format_of, { Optional(tree.Element), String, String }, { Format })
 
 local function set(text)
 	--: is(text, String)
+	--: returns(Set(String))
 	local all = {}
 	--: is(all, Set(String))
 	for one in text:gmatch("%S+") do all[one] = true end
 	return all
 end
---: is_function(set, { String }, { Set(String) })
 
 -- From small letters to how it's written.
 local function spelled(text)
 	--: is(text, String)
+	--: returns(Map(String, String))
 	local all = {}
 	--: is(all, Map(String, String))
 	for one in text:gmatch("%S+") do all[one:lower()] = one end
 	return all
 end
---: is_function(spelled, { String }, { Map(String, String) })
 
 local SPECIAL = set("address applet area article aside base basefont bgsound blockquote body br button caption center col colgroup dd details dir div dl dt embed fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html iframe img input keygen li link listing main marquee menu meta nav noembed noframes noscript object ol p param plaintext pre script search section select source style summary table tbody td template textarea tfoot th thead title tr track ul wbr xmp")
 local SPECIAL_FOREIGN = { html = set(""), math = set("mi mo mn ms mtext annotation-xml"), svg = set("foreignObject desc title") }
@@ -89,15 +89,16 @@ local QUIRKY = { "+//silmaril//dtd html pro v0r11 19970101//", "-//as//dtd html 
 
 local function begins_with_any(text, all)
 	--: is(text, String); is(all, List(String))
+	--: returns(Boolean)
 	for _, beginning in ipairs(all) do
 		if text:sub(1, #beginning) == beginning then return true end
 	end
 	return false
 end
---: is_function(begins_with_any, { String, List(String) }, { Boolean })
 
 local function quirks_of(name, public, system, has_system, is_broken)
 	--: is(name, String); is(public, String); is(system, String); is(has_system, Boolean); is(is_broken, Boolean)
+	--: returns(OneOf("no", "limited", "quirks"))
 	public, system = public:lower(), system:lower()
 	if is_broken or name ~= "html" or public == "-//w3o//dtd w3 html strict 3.0//en//" or public == "-/w3c/dtd html 4.0 transitional/en" or public == "html"
 		or system == "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd" or begins_with_any(public, QUIRKY) then return "quirks" end
@@ -105,7 +106,6 @@ local function quirks_of(name, public, system, has_system, is_broken)
 	if begins_with_any(public, { "-//w3c//dtd xhtml 1.0 frameset//", "-//w3c//dtd xhtml 1.0 transitional//" }) then return "limited" end
 	return "no"
 end
---: is_function(quirks_of, { String, String, String, Boolean, Boolean }, { OneOf("no", "limited", "quirks") })
 
 local function nothing()
 	local none = {}
@@ -115,11 +115,11 @@ end
 
 local function copied(attributes)
 	--: is(attributes, Map(String, String))
+	--: returns(Map(String, String))
 	local all = nothing()
 	for name, value in pairs(attributes) do all[name] = value end
 	return all
 end
---: is_function(copied, { Map(String, String) }, { Map(String, String) })
 
 local Builder = {}
 Builder.__index = Builder
@@ -150,17 +150,17 @@ end
 -- The open elements.
 
 function Builder:current()
+	--: returns(tree.Element)
 	local last = self.stack[#self.stack]
 	return last or error("html: nothing is open")
 end
---: is_function(Builder.current, { Builder }, { tree.Element })
 
 function Builder:is_at(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	local current = self:current()
 	return current.kind == "html" and current.name == name
 end
---: is_function(Builder.is_at, { Builder, String }, { Boolean })
 
 function Builder:count(element, change)
 	--: is(element, tree.Element); is(change, Number)
@@ -184,20 +184,20 @@ end
 
 -- Whether what is read is in a template.
 function Builder:is_in_template()
+	--: returns(Boolean)
 	return self:is_there("template") or self.context ~= nil and self.context.kind == "html" and self.context.name == "template"
 end
---: is_function(Builder.is_in_template, { Builder }, { Boolean })
 
 -- Where it is among the open ones; 0 if it isn't.
 function Builder:position(element)
 	--: is(element, tree.Element)
+	--: returns(Number)
 	if not self.is_open[element] then return 0 end
 	for i = #self.stack, 1, -1 do
 		if self.stack[i] == element then return i end
 	end
 	return 0
 end
---: is_function(Builder.position, { Builder, tree.Element }, { Number })
 
 function Builder:drop(element)
 	--: is(element, tree.Element)
@@ -210,9 +210,9 @@ end
 
 function Builder:is_there(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return (self.open[name] or 0) > 0
 end
---: is_function(Builder.is_there, { Builder, String }, { Boolean })
 
 -- Up to an element with this name, or one of the headings for "h".
 function Builder:pop_to(name)
@@ -226,15 +226,16 @@ end
 
 local function is_special(element)
 	--: is(element, tree.Element)
+	--: returns(Boolean)
 	if element.kind == "html" then return SPECIAL[element.name] == true end
 	local foreign = SPECIAL_FOREIGN[element.kind]
 	return foreign ~= nil and foreign[element.name] == true
 end
---: is_function(is_special, { tree.Element }, { Boolean })
 
 -- Whether one is open with nothing around it that is in `bounds`. name: "h" for any heading. which: only this one.
 function Builder:has(name, bounds, which)
 	--: is(name, String); is(bounds, Set(String)); is(which, Optional(tree.Element))
+	--: returns(Boolean)
 	if name ~= "h" and not self:is_there(name) then return false end
 	for i = #self.stack, 1, -1 do
 		local one = self.stack[i]
@@ -246,7 +247,6 @@ function Builder:has(name, bounds, which)
 	end
 	return false
 end
---: is_function(Builder.has, { Builder, String, Set(String), Optional(tree.Element) }, { Boolean })
 
 function Builder:imply(all, but)
 	--: is(all, Set(String)); is(but, String)
@@ -278,6 +278,7 @@ end
 -- Where the next node goes: into which element, and before which of its nodes. `target`: into what, if not into the current one.
 function Builder:place(target)
 	--: is(target, Optional(tree.Element))
+	--: returns(tree.Element, Optional(tree.Element))
 	local parent = target or self:current()
 	if self.is_fostering and parent.kind == "html" and TABLE_PARTS[parent.name] then
 		for i = #self.stack, 1, -1 do
@@ -292,7 +293,6 @@ function Builder:place(target)
 	end
 	return self.contents[parent] or parent, nil
 end
---: is_function(Builder.place, { Builder, Optional(tree.Element) }, { tree.Element, Optional(tree.Element) })
 
 function Builder:write(text)
 	--: is(text, String)
@@ -307,6 +307,7 @@ end
 
 function Builder:insert(name, attributes, from_byte, kind)
 	--: is(name, String); is(attributes, Map(String, String)); is(from_byte, Number); is(kind, Language)
+	--: returns(tree.Element)
 	if #self.stack > FURTHEST then
 		local current = self:current()
 		if current.kind ~= "html" and not is_special(current) or current.kind == "html" and not KEPT[current.name] then self:pop() end
@@ -318,13 +319,12 @@ function Builder:insert(name, attributes, from_byte, kind)
 	self:push(element)
 	return element
 end
---: is_function(Builder.insert, { Builder, String, Map(String, String), Number, Language }, { tree.Element })
 
 -- What the token says.
 function Builder:insert_it()
+	--: returns(tree.Element)
 	return self:insert(self.tokens.name, self.tokens.attributes, self.tokens.from_byte, "html")
 end
---: is_function(Builder.insert_it, { Builder }, { tree.Element })
 
 function Builder:insert_empty()
 	self:insert_it()
@@ -333,9 +333,9 @@ end
 
 function Builder:insert_implied(name)
 	--: is(name, String)
+	--: returns(tree.Element)
 	return self:insert(name, nothing(), -1, "html")
 end
---: is_function(Builder.insert_implied, { Builder, String }, { tree.Element })
 
 function Builder:insert_text_only(within)
 	--: is(within, tokens.Within)
@@ -367,6 +367,7 @@ end
 
 function Builder:format_position(element)
 	--: is(element, tree.Element)
+	--: returns(Number)
 	if not self.is_format[element] then return 0 end
 	for i = #self.formats, 1, -1 do
 		local format = self.formats[i]
@@ -374,11 +375,11 @@ function Builder:format_position(element)
 	end
 	return 0
 end
---: is_function(Builder.format_position, { Builder, tree.Element }, { Number })
 
 -- The last one with this name after the last marker.
 function Builder:format_named(name)
 	--: is(name, String)
+	--: returns(Optional(tree.Element))
 	for i = #self.formats, 1, -1 do
 		local format = self.formats[i]
 		if not format or not format.element then return nil end
@@ -386,7 +387,6 @@ function Builder:format_named(name)
 	end
 	return nil
 end
---: is_function(Builder.format_named, { Builder, String }, { Optional(tree.Element) })
 
 function Builder:insert_format()
 	local element = self:insert_it()
@@ -556,9 +556,9 @@ end
 -- Tags, by the insertion mode. `self.tokens` has the one that is read.
 
 function Builder:is_input_hidden()
+	--: returns(Boolean)
 	return (self.tokens.attributes.type or ""):lower() == "hidden"
 end
---: is_function(Builder.is_input_hidden, { Builder }, { Boolean })
 
 function Builder:start_html()
 	local root = self.stack[1]
@@ -570,6 +570,7 @@ end
 
 -- Only what is in IN_HEAD, or "head" and "noscript" -> whether it was one of them.
 function Builder:start_in_head()
+	--: returns(Boolean)
 	local name = self.tokens.name
 	if name == "base" or name == "basefont" or name == "bgsound" or name == "link" or name == "meta" then self:insert_empty()
 	elseif name == "title" then self:insert_text_only("words")
@@ -584,7 +585,6 @@ function Builder:start_in_head()
 	else return false end
 	return true
 end
---: is_function(Builder.start_in_head, { Builder }, { Boolean })
 
 function Builder:end_template()
 	if not self:is_there("template") then return end
@@ -818,6 +818,7 @@ function Builder:end_in_body()
 end
 
 function Builder:close_caption()
+	--: returns(Boolean)
 	if not self:has("caption", IN_TABLE, nil) then return false end
 	self:imply(IMPLIED, "")
 	self:pop_to("caption")
@@ -825,7 +826,6 @@ function Builder:close_caption()
 	self.mode = "in table"
 	return true
 end
---: is_function(Builder.close_caption, { Builder }, { Boolean })
 
 function Builder:close_cell()
 	self:imply(IMPLIED, "")
@@ -901,22 +901,22 @@ local ROWS, ROW = set("tbody tfoot thead"), set("tr")
 
 -- What ends the rows that are open, if any are -> whether there were.
 function Builder:close_rows()
+	--: returns(Boolean)
 	if not self:has("tbody", IN_TABLE, nil) and not self:has("thead", IN_TABLE, nil) and not self:has("tfoot", IN_TABLE, nil) then return false end
 	self:clear_to(ROWS)
 	self:pop()
 	self.mode = "in table"
 	return true
 end
---: is_function(Builder.close_rows, { Builder }, { Boolean })
 
 function Builder:close_row()
+	--: returns(Boolean)
 	if not self:has("tr", IN_TABLE, nil) then return false end
 	self:clear_to(ROW)
 	self:pop()
 	self.mode = "in table body"
 	return true
 end
---: is_function(Builder.close_row, { Builder }, { Boolean })
 
 -- The end of what there is of a page before <body>, up to the mode in which the token has a meaning. nothing has to be open for "initial".
 function Builder:leave()
@@ -1192,6 +1192,7 @@ end
 -- Whether text in it is as in HTML.
 local function is_html_inside(element)
 	--: is(element, tree.Element)
+	--: returns(Boolean)
 	if element.kind == "svg" then return is_special(element) end
 	if element.kind == "math" and element.name == "annotation-xml" then
 		local encoding = (element.attributes.encoding or ""):lower()
@@ -1199,22 +1200,22 @@ local function is_html_inside(element)
 	end
 	return false
 end
---: is_function(is_html_inside, { tree.Element }, { Boolean })
 
 local function is_math_text(element)
 	--: is(element, tree.Element)
+	--: returns(Boolean)
 	return element.kind == "math" and element.name ~= "annotation-xml" and is_special(element)
 end
---: is_function(is_math_text, { tree.Element }, { Boolean })
 
 function Builder:adjusted()
+	--: returns(Optional(tree.Element))
 	if #self.stack == 1 and self.context then return self.context end
 	return self.stack[#self.stack]
 end
---: is_function(Builder.adjusted, { Builder }, { Optional(tree.Element) })
 
 function Builder:is_foreign(kind)
 	--: is(kind, OneOf("start", "end", "text"))
+	--: returns(Boolean)
 	local at = self:adjusted()
 	if not at or at.kind == "html" then return false end
 	if kind == "end" then return true end
@@ -1223,7 +1224,6 @@ function Builder:is_foreign(kind)
 	if is_math_text(at) then return kind == "start" and (name == "mglyph" or name == "malignmark") end
 	return not (kind == "start" and name == "svg" and at.kind == "math" and at.name == "annotation-xml")
 end
---: is_function(Builder.is_foreign, { Builder, OneOf("start", "end", "text") }, { Boolean })
 
 function Builder:insert_foreign(kind)
 	--: is(kind, Language)
@@ -1245,6 +1245,7 @@ function Builder:break_out()
 end
 
 function Builder:start()
+	--: returns()
 	if not self:is_foreign("start") then return self:start_by_mode() end
 	local all = self.tokens
 	if BREAKS_OUT[all.name] or all.name == "font" and (all.attributes.color or all.attributes.face or all.attributes.size) then
@@ -1254,10 +1255,10 @@ function Builder:start()
 	local at = self:adjusted()
 	self:insert_foreign(at and at.kind or "html")
 end
---: is_function(Builder.start, { Builder }, {})
 
 -- An end tag.
 function Builder:finish()
+	--: returns()
 	if not self:is_foreign("end") then return self:end_by_mode() end
 	local name = self.tokens.name
 	if name == "br" or name == "p" then
@@ -1275,7 +1276,6 @@ function Builder:finish()
 		end
 	end
 end
---: is_function(Builder.finish, { Builder }, {})
 
 function Builder:text(text)
 	--: is(text, String)
@@ -1319,6 +1319,7 @@ function Builder:tidy(root)
 		--: is(last, Optional(tree.Text)); is(parts, List(String))
 		local function add(node)
 			--: is(node, tree.Node)
+			--: returns()
 			if node.is == "text" then
 				if not last then
 					last, parts = node, {}
@@ -1334,7 +1335,6 @@ function Builder:tidy(root)
 				nodes[#nodes + 1] = node
 			end
 		end
-		--: is_function(add, { tree.Node }, {})
 		local waiting = {}
 		--: is(waiting, List(tree.Node))
 		for i = #element.nodes, 1, -1 do
@@ -1372,6 +1372,7 @@ end
 
 function M.page(source)
 	--: is(source, String)
+	--: returns(tree.Page, Map(tree.Element, tree.Element))
 	local self = builder(source)
 	self:run()
 	if self.mode == "text" then
@@ -1391,7 +1392,6 @@ function M.page(source)
 	for _, content in pairs(self.contents) do self:tidy(content) end
 	return { root = root, quirks = self.quirks }, self.contents
 end
---: is_function(M.page, { String }, { tree.Page, Map(tree.Element, tree.Element) })
 
 -- How the text of an element begins to be read; for "script" and "plain" these are all that is.
 local WITHIN = { title = "words", textarea = "words", style = "raw", xmp = "raw", iframe = "raw", noembed = "raw", noframes = "raw", script = "script", plaintext = "plain" }
@@ -1399,6 +1399,7 @@ local WITHIN = { title = "words", textarea = "words", style = "raw", xmp = "raw"
 
 function M.piece(source, context)
 	--: is(source, String); is(context, tree.Element)
+	--: returns(tree.Element, Map(tree.Element, tree.Element))
 	local self = builder(source)
 	self.context, self.quirks = context, "no"
 	local root = tree.element("html", nothing(), -1, "html")
@@ -1421,6 +1422,5 @@ function M.piece(source, context)
 	for _, content in pairs(self.contents) do self:tidy(content) end
 	return root, self.contents
 end
---: is_function(M.piece, { String, tree.Element }, { tree.Element, Map(tree.Element, tree.Element) })
 
 return M

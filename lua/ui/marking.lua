@@ -99,6 +99,7 @@ end } --: is(BESIDE, elements.Arrange)
 
 local function element(self)
 	--: is(self, Menu)
+	--: returns(elements.Element)
 	self.changes:read("")
 	local shown, colors, person = self.shown, self.o.colors(), self.o.person
 	if not shown then return { kind = "drawing", w = 1, h = 1, draw = dot, args = { colors.fill, colors.line } } end
@@ -123,6 +124,7 @@ local function element(self)
 	end
 	local function measured(items)
 		--: is(items, elements.Items)
+		--: returns(Number, Number, List(Box))
 		local half, high, sizes = FAR, FAR, {}
 		--: is(sizes, List(Box))
 		for i, slot in ipairs(numbers) do
@@ -138,7 +140,6 @@ local function element(self)
 		end
 		return half + 1, high + 1, sizes
 	end
-	--: is_function(measured, { elements.Items }, { Number, Number, List(Box) })
 	local around = { widths = function(items)
 		local half = measured(items)
 		return half * 2, half * 2
@@ -156,11 +157,11 @@ local function element(self)
 	end } --: is(around, elements.Arrange)
 	return { kind = "group", key = "menu", arrange = around, is = { role = "menu", name = "Actions" }, children = children }
 end
---: is_function(element, { Menu }, { elements.Element })
 
 local function activate(self, slot)
 	--: is(self, Menu)
 	--: is(slot, Optional(Number))
+	--: returns()
 	local shown = self.shown
 	if not shown then return end
 	if slot and not shown.slots[slot] then slot = nil end
@@ -168,7 +169,6 @@ local function activate(self, slot)
 	shown.active = slot
 	self.changes:wrote("")
 end
---: is_function(activate, { Menu, Optional(Number) }, {})
 
 local function show(self)
 	--: is(self, Menu)
@@ -205,6 +205,7 @@ local function under(self, x, y)
 	--: is(self, Menu)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Optional(Number))
 	local shown, near = self.shown, self.near
 	if not shown or not near then return nil end
 	local left, top = near.popup:position()
@@ -214,7 +215,6 @@ local function under(self, x, y)
 	end
 	return nil
 end
---: is_function(under, { Menu, Number, Number }, { Optional(Number) })
 
 -- What a held button chooses. Without a stroke, nothing: at the edge of a screen, an entry can be where the button was pressed.
 local function held(shown, slot, x, y)
@@ -222,11 +222,11 @@ local function held(shown, slot, x, y)
 	--: is(slot, Optional(Number))
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Optional(Number))
 	local dx, dy = x - shown.x, y - shown.y
 	if sqrt(dx * dx + dy * dy) < DEAD then return nil end
 	return slot or slot_toward(dx, dy)
 end
---: is_function(held, { Shown, Optional(Number), Number, Number }, { Optional(Number) })
 
 function Menu:move(x, y)
 	--: is(x, Number)
@@ -242,13 +242,13 @@ end
 local function run(self, slot)
 	--: is(self, Menu)
 	--: is(slot, Optional(Number))
+	--: returns()
 	local shown = self.shown
 	local item = shown and slot and shown.slots[slot]
 	-- Closes the menu before running the command, so that the command finds the previous state.
 	self:close()
 	if shown and item and slot then shown.chosen("run", item.id, slot) end
 end
---: is_function(run, { Menu, Optional(Number) }, {})
 
 function Menu:press(x, y)
 	--: is(x, Number)
@@ -325,6 +325,7 @@ local function go(self, by)
 end
 
 function Menu:commands()
+	--: returns(bindings.Commands)
 	local out = { ["menu next"] = bindings.does(function() go(self, 1) end), ["menu before"] = bindings.does(function() go(self, -1) end),
 		["menu run"] = bindings.does(function()
 			local shown = self.shown
@@ -334,7 +335,6 @@ function Menu:commands()
 	for slot = 1, SLOTS do out["menu " .. slot] = bindings.does(function() toward(self, slot) end) end
 	return out
 end
---: is_function(Menu.commands, { Menu }, { bindings.Commands })
 
 M.Menu = Menu
 

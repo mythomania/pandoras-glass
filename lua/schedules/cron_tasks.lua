@@ -38,13 +38,13 @@ local SHELLS = { sh = true, bash = true, dash = true, ash = true, ksh = true, mk
 -- How cronie writes a command into its log, byte by byte.
 local function logged(command)
 	--: is(command, String)
+	--: returns(String)
 	return (command:gsub("[%z\1-\31\127-\255]", function(one)
 		local code = one:byte() or 0
 		if code < 32 then return "^" .. string.char(code + 64) end
 		return code == 127 and "^?" or ("\\%03o"):format(code)
 	end))
 end
---: is_function(logged, { String }, { String })
 
 -- All of these with the newest first. commands: the same with REPORT and without, as it can have come or gone meanwhile
 local function history_of(said, starts, reported, user, commands_logged)
@@ -53,6 +53,7 @@ local function history_of(said, starts, reported, user, commands_logged)
 	--: is(reported, List(logs.Entry))
 	--: is(user, String)
 	--: is(commands_logged, List(String))
+	--: returns(tasks.History)
 	local all, ends, says_ends = {}, {}, false
 	--: is(all, List(tasks.Run)); is(ends, List(Number))
 	local began, ended, any_end = {}, {}, "(" .. user .. ") CMDEND ("
@@ -90,7 +91,6 @@ local function history_of(said, starts, reported, user, commands_logged)
 	end
 	return { runs = all, known_since_unix_seconds = oldest and oldest.at_unix_seconds }
 end
---: is_function(history_of, { List(logs.Entry), List(logs.Entry), List(logs.Entry), String, List(String) }, { tasks.History })
 
 return function(options)
 	--: is(options, Options)
@@ -100,6 +100,7 @@ return function(options)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ files.File, String }, {}))
+		--: returns()
 		steps.now(folders.find(options.folder, options.name, function(found)
 			if found.is ~= "done" then return fail(found) end
 			local placed = found.value
@@ -108,7 +109,6 @@ return function(options)
 			steps.now(file.read(function(content) if content.is == "done" then next_(file, content.value) else fail(content) end end))
 		end))
 	end
-	--: is_function(read, { results.Steps, Function({ results.Trouble }, {}), Function({ files.File, String }, {}) }, {})
 
 	-- command: with what comes after "%". environment: "NAME=value", what the crontab says before this line
 	local function task_of(line, about, times, times_text, user, command, environment, can_write)
@@ -120,6 +120,7 @@ return function(options)
 		--: is(command, String)
 		--: is(environment, Map(String, String))
 		--: is(can_write, Boolean)
+		--: returns(tasks.Task)
 		local is_held = line.text:sub(1, #HELD) == HELD
 		local plain = is_held and line.text:sub(#HELD + 1) or line.text
 		-- The first "%" that has no "\" before ends the command, and the others are ends of lines in what it reads.
@@ -134,6 +135,7 @@ return function(options)
 		local function changing(to, only_from)
 			--: is(to, String)
 			--: is(only_from, Optional(String))
+			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 			return function(told)
 				--: is(told, results.Told(results.Nothing))
 				local steps = results.steps()
@@ -161,7 +163,6 @@ return function(options)
 				return steps.running
 			end
 		end
-		--: is_function(changing, { String, Optional(String) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 		local wanted_shell = (environment.SHELL or "/bin/sh"):match("[^/]*$") or ""
 		local noting = can_write and log ~= nil and is_logged and (SHELLS[wanted_shell] or reports) and { is_noted = reports, plan_change = function(whether, told)
@@ -200,12 +201,12 @@ return function(options)
 			local function find(condition, next_)
 				--: is(condition, property.Condition)
 				--: is(next_, Function({ List(logs.Entry) }, {}))
+				--: returns()
 				steps.now(results.list_all(function(hear) return own_log.find({ condition }, hear) end, function(found)
 					--: is(found, results.Result(List(logs.Entry)))
 					if found.is == "done" then next_(found.value) else told(found) end
 				end))
 			end
-			--: is_function(find, { property.Condition, Function({ List(logs.Entry) }, {}) }, {})
 			find({ is = "text has", name = "text", text = "(" .. user .. ") CMD" }, function(said)
 				find({ is = "text has", name = "text", text = "(CRON) STARTUP" }, function(starts)
 					-- After the others, so that no report is missing of what they say has ended.
@@ -235,7 +236,6 @@ return function(options)
 		--: is(task, tasks.Task)
 		return task
 	end
-	--: is_function(task_of, { Line, Optional(String), cron_times.Times, String, String, String, Map(String, String), Boolean }, { tasks.Task })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(tasks.Task)))

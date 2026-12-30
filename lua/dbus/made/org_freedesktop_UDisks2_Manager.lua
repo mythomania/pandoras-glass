@@ -35,37 +35,37 @@ local writing = {}
 
 function reading.SbsE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_bs)
 	from:struct()
 	local struct = { item1 = from:b(), item2 = from:s() }
 	--: is(struct, Struct_bs)
 	return struct
 end
---: is_function(reading.SbsE, { wire.Reader }, { Struct_bs })
 
 function reading.SbtsE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_bts)
 	from:struct()
 	local struct = { item1 = from:b(), item2 = from:t(), item3 = from:s() }
 	--: is(struct, Struct_bts)
 	return struct
 end
---: is_function(reading.SbtsE, { wire.Reader }, { Struct_bts })
 
 function reading.ao(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.o)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.ao, { wire.Reader }, { List(String) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
@@ -326,6 +326,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -341,7 +342,6 @@ local function read_onto(old, from)
 		DefaultEncryptionType = calls.newer(all.DefaultEncryptionType, old.DefaultEncryptionType)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

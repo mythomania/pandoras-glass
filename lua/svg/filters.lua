@@ -25,14 +25,15 @@ local abs, exp, floor, max, min, pi, sqrt = math.abs, math.exp, math.floor, math
 
 local function pair(text, usual)
 	--: is(text, Optional(String)); is(usual, Number)
+	--: returns(Number, Number)
 	local n = paths.numbers(text or "")
 	local a = n[1] or usual
 	return a, n[2] or a
 end
---: is_function(pair, { Optional(String), Number }, { Number, Number })
 
 function M.reach(steps, sx, sy)
 	--: is(steps, List(Primitive)); is(sx, Number); is(sy, Number)
+	--: returns(Number)
 	local far, by = 0, max(sx, sy)
 	for _, step in ipairs(steps) do
 		local at = step.attributes
@@ -50,18 +51,17 @@ function M.reach(steps, sx, sy)
 	end
 	return far
 end
---: is_function(M.reach, { List(Primitive), Number, Number }, { Number })
 
 local function to_linear(v)
 	--: is(v, Number)
+	--: returns(Number)
 	return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
 end
---: is_function(to_linear, { Number }, { Number })
 local function to_srgb(v)
 	--: is(v, Number)
+	--: returns(Number)
 	return v <= 0.0031308 and v * 12.92 or 1.055 * v ^ (1 / 2.4) - 0.055
 end
---: is_function(to_srgb, { Number }, { Number })
 local STEPS = 4096
 local LINEAR, SRGB = {}, {} --: is(LINEAR, List(Number)); is(SRGB, List(Number))
 for i = 0, STEPS do LINEAR[i + 1], SRGB[i + 1] = to_linear(i / STEPS), to_srgb((i / STEPS) ^ 2) end
@@ -123,34 +123,36 @@ end
 
 function M.apply(layers, given, steps, o)
 	--: is(layers, Layers); is(given, Layer); is(steps, List(Primitive)); is(o, Options)
+	--: returns(Layer)
 	local w, h = given.w, given.h
 	local count = w * h
 	local size = count * 4
 	local all = {} --: is(all, List(Layer))
 	local function new()
+		--: returns(Layer)
 		local layer = layers:layer(given.x0, given.y0, given.x1, given.y1)
 		all[#all + 1] = layer
 		return layer
 	end
-	--: is_function(new, {}, { Layer })
 	local function copy_of(layer)
 		--: is(layer, Layer)
+		--: returns(Layer)
 		local out = new()
 		out.px:copy(0, layer.px, 0, size)
 		return out
 	end
-	--: is_function(copy_of, { Layer }, { Layer })
 	local function result(layer, is_linear)
 		--: is(layer, Layer); is(is_linear, Boolean)
+		--: returns(Result)
 		return { layer = layer, is_linear = is_linear, x0 = 0, y0 = 0, x1 = w, y1 = h }
 	end
-	--: is_function(result, { Layer, Boolean }, { Result })
 	local source = result(given, false)
 	local named, last = {}, source --: is(named, Map(String, Result))
 
 	-- In the space of colors of the step; what comes out isn't changed by anybody.
 	local function input(name, is_linear)
 		--: is(name, Optional(String)); is(is_linear, Boolean)
+		--: returns(Result)
 		local one = last
 		if name == "SourceGraphic" then one = source
 		elseif name == "SourceAlpha" then
@@ -172,7 +174,6 @@ function M.apply(layers, given, steps, o)
 		convert(layer.px, count, is_linear)
 		return { layer = layer, is_linear = is_linear, x0 = one.x0, y0 = one.y0, x1 = one.x1, y1 = one.y1 }
 	end
-	--: is_function(input, { Optional(String), Boolean }, { Result })
 
 	local function flood(layer, own, is_linear)
 		--: is(layer, Layer); is(own, style.Style); is(is_linear, Boolean)
@@ -185,6 +186,7 @@ function M.apply(layers, given, steps, o)
 	end
 	local function blur(from, x, y)
 		--: is(from, Layer); is(x, Number); is(y, Number)
+		--: returns(Layer)
 		local current = from
 		local function one(deviation, lines, length, along, across)
 			--: is(deviation, Number); is(lines, Number); is(length, Number); is(along, Number); is(across, Number)
@@ -215,16 +217,15 @@ function M.apply(layers, given, steps, o)
 		one(y, w, h, 4 * w, 4)
 		return current
 	end
-	--: is_function(blur, { Layer, Number, Number }, { Layer })
 	local function shifted(from, x, y)
 		--: is(from, Layer); is(x, Number); is(y, Number)
+		--: returns(Layer)
 		local out = new()
 		local dx, dy = floor(x + 0.5), floor(y + 0.5)
 		if abs(dx) >= w or abs(dy) >= h then return out end
 		for row = max(0, dy), min(h, h + dy) - 1 do out.px:copy((row * w + max(0, dx)) * 4, from.px, ((row - dy) * w + max(0, -dx)) * 4, (w - abs(dx)) * 4) end
 		return out
 	end
-	--: is_function(shifted, { Layer, Number, Number }, { Layer })
 	local function over(top, below)
 		--: is(top, memories.Floats); is(below, memories.Floats)
 		for i = 0, size - 1, 4 do
@@ -386,11 +387,11 @@ function M.apply(layers, given, steps, o)
 		if at.x or at.y or at.width or at.height then
 			local function place(text, base, whole, by, usual)
 				--: is(text, Optional(String)); is(base, Number); is(whole, Number); is(by, Number); is(usual, Number)
+				--: returns(Number)
 				local length = style.length(text, 1, 16)
 				if not length then return usual end
 				return base + (o.is_box and length * whole or length * by)
 			end
-			--: is_function(place, { Optional(String), Number, Number, Number, Number }, { Number })
 			local x0, y0 = place(at.x, o.base_x, o.base_w, o.sx, 0), place(at.y, o.base_y, o.base_h, o.sy, 0)
 			local x1, y1 = at.width and x0 + place(at.width, 0, o.base_w, o.sx, 0) or w, at.height and y0 + place(at.height, 0, o.base_h, o.sy, 0) or h
 			done.x0, done.y0, done.x1, done.y1 = x0, y0, x1, y1
@@ -414,11 +415,11 @@ function M.apply(layers, given, steps, o)
 	for _, one in ipairs(all) do if one ~= out then layers:free(one) end end
 	return out
 end
---: is_function(M.apply, { Layers, Layer, List(Primitive), Options }, { Layer })
 
 -- Puts `top` over `below`, both multiplied by their alpha, from pixel `from` on. mode: as in mix-blend-mode.
 function M.blend(top, below, from, count, mode)
 	--: is(top, memories.Floats); is(below, memories.Floats); is(from, Number); is(count, Number); is(mode, String)
+	--: returns()
 	local name = mode:gsub("-", "_")
 	local separable, whole = blending.separable[name], blending.whole[name]
 	for i = 4 * from, 4 * (from + count) - 4, 4 do
@@ -438,6 +439,5 @@ function M.blend(top, below, from, count, mode)
 		end
 	end
 end
---: is_function(M.blend, { memories.Floats, memories.Floats, Number, Number, String }, {})
 
 return M

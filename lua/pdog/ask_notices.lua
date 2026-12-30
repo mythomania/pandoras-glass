@@ -27,18 +27,20 @@ local AFTER_MS = 1000
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Notices)
 	-- shown: what is told now. is_known: what was told, or is going to be: each ask is told once.
 	local shown, is_known = {}, {} --: is(shown, Map(asking.Ask, results.Running)); is(is_known, Set(asking.Ask))
 	local notifier, is_asked = nil, false --: is(notifier, Optional(notifiers.Notifier))
 	local function waits(ask)
 		--: is(ask, asking.Ask)
+		--: returns(Boolean)
 		if ask.was_seen then return false end
 		for _, one in ipairs(o.list()) do if one == ask then return true end end
 		return false
 	end
-	--: is_function(waits, { asking.Ask }, { Boolean })
 	local function tell(ask)
 		--: is(ask, asking.Ask)
+		--: returns()
 		if not is_asked then notifier, is_asked = o.notifier(), true end
 		local to, question = notifier, ask.how.question
 		if not to or not waits(ask) then return end
@@ -51,7 +53,6 @@ function M.new(o)
 		end)
 		if not is_over then shown[ask] = running end
 	end
-	--: is_function(tell, { asking.Ask }, {})
 	local out = { follow = function()
 		for _, ask in ipairs(o.list()) do
 			-- Something that is only shown doesn't ring: a program may show many things.
@@ -77,6 +78,5 @@ function M.new(o)
 	end } --: is(out, Notices)
 	return out
 end
---: is_function(M.new, { Options }, { Notices })
 
 return M

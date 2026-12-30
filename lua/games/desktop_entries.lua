@@ -19,20 +19,22 @@ local read, words_of = entries.read, entries.words
 
 local function desktop_entries(options)
 	--: is(options, Options)
+	--: returns(games.Library)
 	local tools, runner = options.tools, options.runner
 	local function entry_of(name, text)
 		--: is(name, String)
 		--: is(text, String)
+		--: returns(Optional(games.Entry), Optional(String))
 		local own = read(text)
 		local function said(key)
 			--: is(key, String)
+			--: returns(Optional(String))
 			for _, language in ipairs(options.languages) do
 				local value = own[key .. "[" .. language .. "]"]
 				if value then return value end
 			end
 			return own[key]
 		end
-		--: is_function(said, { String }, { Optional(String) })
 		local categories = ";" .. (own.Categories or "") .. ";"
 		if not categories:find(";Game;", 1, true) or own.Type ~= "Application" or own.NoDisplay == "true" or own.Hidden == "true" or own.Terminal == "true" then return nil, nil end
 		local title, exec = said("Name"), own.Exec
@@ -56,12 +58,12 @@ local function desktop_entries(options)
 		return { key = name, about = about, game = { launch = function(told) return runner.launch(start, told) end, list_plays = function(told) return results.later(tools, told, results.done(runner.plays(name))) end },
 			install = nil, uninstall = nil, saves = nil, list_mods = nil, language = nil, ways = {} }, nil
 	end
-	--: is_function(entry_of, { String, String }, { Optional(games.Entry), Optional(String) })
 	return { name = "Programs", list_games = function(told)
 		--: is(told, results.Told(results.WithLosses(List(games.Entry))))
 		local steps, all, losses, known, at = results.steps(), {}, {}, {}, 0
 		--: is(all, List(games.Entry)); is(losses, List(results.Loss)); is(known, Set(String))
 		local function next_folder()
+			--: returns()
 			at = at + 1
 			local folder = options.folders[at]
 			if not folder then return told(results.with_losses(all, losses)) end
@@ -75,6 +77,7 @@ local function desktop_entries(options)
 				--: is(files, List(folders.PlacedFile))
 				for _, one in ipairs(listed.value) do if one.is == "file" then if one.name:find("%.desktop$") and not known[one.name] then files[#files + 1] = one end else continue end end
 				local function next_file()
+					--: returns()
 					local file = table.remove(files)
 					if not file then return next_folder() end
 					known[file.name] = true
@@ -86,16 +89,15 @@ local function desktop_entries(options)
 						next_file()
 					end))
 				end
-				--: is_function(next_file, {}, {})
 				next_file()
 			end))
 		end
-		--: is_function(next_folder, {}, {})
 		next_folder()
 		return steps.running
 	end, find_one = function(key, told)
 		local steps, at = results.steps(), 0
 		local function next_folder()
+			--: returns()
 			at = at + 1
 			local folder = options.folders[at]
 			if not folder then return told(results.done(nil)) end
@@ -109,12 +111,10 @@ local function desktop_entries(options)
 				end))
 			end))
 		end
-		--: is_function(next_folder, {}, {})
 		if #options.folders == 0 or not key:find("%.desktop$") then return results.later(tools, told, results.done(nil)) end
 		next_folder()
 		return steps.running
 	end }
 end
---: is_function(desktop_entries, { Options }, { games.Library })
 
 return desktop_entries

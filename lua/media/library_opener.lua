@@ -41,6 +41,7 @@ return function(options)
 	local function asked(told, ask)
 		--: is(told, results.Told(T))
 		--: is(ask, Function({ Function({ Optional(T), Optional(String) }, {}) }, { Function({}, {}) }))
+		--: returns(results.Running)
 		local is_over = false
 		local cancel = ask(function(value, why)
 			if is_over then return end
@@ -54,10 +55,10 @@ return function(options)
 			tools.wake(function() told({ is = "stopped" }) end, tools.now_ms())
 		end }
 	end
-	--: is_function(asked, { results.Told(T), Function({ Function({ Optional(T), Optional(String) }, {}) }, { Function({}, {}) }) }, { results.Running })
 
 	local function given_picture(own)
 		--: is(own, picture_library.Picture)
+		--: returns(pictures.Picture)
 		local seconds, starts, lengths = nil, { 0 }, own.lengths
 		--: is(seconds, Optional(Number))
 		--: is(starts, List(Number))
@@ -82,11 +83,11 @@ return function(options)
 			end)
 		end } }
 	end
-	--: is_function(given_picture, { picture_library.Picture }, { pictures.Picture })
 
 	local function open_picture(file, told)
 		--: is(file, files.File)
 		--: is(told, results.Told(results.WithLosses(opening.OpenedPicture)))
+		--: returns(results.Running)
 		local steps = results.steps()
 		steps.now(file.read(function(read)
 			if read.is ~= "done" then return told(read) end
@@ -111,16 +112,17 @@ return function(options)
 		end))
 		return steps.running
 	end
-	--: is_function(open_picture, { files.File, results.Told(results.WithLosses(opening.OpenedPicture)) }, { results.Running })
 
 	local function given_sound(own, number, sound)
 		--: is(own, film_library.Film)
 		--: is(number, Number)
 		--: is(sound, film_library.Sound)
+		--: returns(sounds.Sound)
 		return { is = "given", source = { channels = sound.channels, samples_per_second = sound.rate, seconds = sound.length, read = function(stretch, told)
 			local from, count = stretch.first, stretch.count
 			local out, steps, at = mixing.new(memory, sound.rate, sound.channels, count), results.steps(), 0
 			local function next_piece()
+				--: returns()
 				if at >= count then return told(results.done(out)) end
 				if steps.is_stopped() then return told({ is = "stopped" }) end
 				local many = min(count - at, math.floor(MOST_SAMPLES / sound.channels))
@@ -135,17 +137,16 @@ return function(options)
 					return function() request:cancel() end
 				end))
 			end
-			--: is_function(next_piece, {}, {})
 			if count == 0 then return results.later(tools, told, results.done(out)) end
 			next_piece()
 			return steps.running
 		end } }
 	end
-	--: is_function(given_sound, { film_library.Film, Number, film_library.Sound }, { sounds.Sound })
 
 	local function given_texts(own, number)
 		--: is(own, film_library.Film)
 		--: is(number, Number)
+		--: returns(films.Texts)
 		return { is = "given", read = function(between, told)
 			local from, to = between.from_seconds, between.to_seconds
 			return asked(function(result)
@@ -160,10 +161,12 @@ return function(options)
 			end)
 		end }
 	end
-	--: is_function(given_texts, { film_library.Film, Number }, { films.Texts })
 
-	local function named(text) return text ~= "" and text or nil end
-	--: is_function(named, { String }, { Optional(String) })
+	local function named(text)
+		--: is(text, String)
+		--: returns(Optional(String))
+		return text ~= "" and text or nil
+	end
 
 	-- seconds: how long it is, once that's known. cover: with its size
 	local function film_of(own, seconds, cover, losses)
@@ -171,6 +174,7 @@ return function(options)
 		--: is(seconds, Number)
 		--: is(cover, Optional(images.Image))
 		--: is(losses, List(results.Loss))
+		--: returns(films.Film)
 		local shown, picture, rate = own.pictures, nil, nil
 		--: is(picture, Optional(pictures.Picture))
 		--: is(rate, Optional(Number))
@@ -201,21 +205,21 @@ return function(options)
 		end
 		return { seconds = seconds, picture = picture, pictures_per_second = rate, sounds = tracks, subtitles = subtitles, chapters = chapters, about = own.about, cover = belonging }
 	end
-	--: is_function(film_of, { film_library.Film, Number, Optional(images.Image), List(results.Loss) }, { films.Film })
 
 	local function open_film(file, told)
 		--: is(file, files.File)
 		--: is(told, results.Told(results.WithLosses(opening.OpenedFilm)))
+		--: returns(results.Running)
 		local steps = results.steps()
 		steps.now(copies_of.copy(options.copies, file, function(copied)
 			if copied.is ~= "done" then return told(copied) end
 			local copy = copied.value
 			local function failed(trouble)
 				--: is(trouble, results.Trouble)
+				--: returns()
 				copy.remove()
 				told(trouble)
 			end
-			--: is_function(failed, { results.Trouble }, {})
 			steps.now(asked(function(result)
 				--: is(result, results.Result(film_library.Film))
 				if result.is ~= "done" then return failed(result) end
@@ -223,13 +227,14 @@ return function(options)
 				--: is(losses, List(results.Loss))
 				local function ended(trouble)
 					--: is(trouble, results.Trouble)
+					--: returns()
 					own:close()
 					failed(trouble)
 				end
-				--: is_function(ended, { results.Trouble }, {})
 				local function finish(seconds, cover)
 					--: is(seconds, Number)
 					--: is(cover, Optional(images.Image))
+					--: returns()
 					local is_closed = false
 					local film, play, start_player = film_of(own, seconds, cover, losses), options.play_film, nil
 					--: is(start_player, Optional(Function({}, { playing.Player })))
@@ -250,9 +255,9 @@ return function(options)
 					end } --: is(opened, opening.OpenedFilm)
 					told(results.with_losses(opened, losses))
 				end
-				--: is_function(finish, { Number, Optional(images.Image) }, {})
 				local function look_for_cover(seconds)
 					--: is(seconds, Number)
+					--: returns()
 					if not own.has_cover then return finish(seconds, nil) end
 					steps.now(asked(function(cover)
 						--: is(cover, results.Result(images.Image))
@@ -267,7 +272,6 @@ return function(options)
 						return function() request:cancel() end
 					end))
 				end
-				--: is_function(look_for_cover, { Number }, {})
 				local seconds, shown = own.length, own.pictures
 				for _, sound in ipairs(own.sounds) do if not own.length and sound.length then seconds = max(seconds or 0, sound.length) end end
 				if seconds then return look_for_cover(seconds) end
@@ -295,7 +299,6 @@ return function(options)
 		end))
 		return steps.running
 	end
-	--: is_function(open_film, { files.File, results.Told(results.WithLosses(opening.OpenedFilm)) }, { results.Running })
 
 	return { pictures = { open = open_picture }, films = { open = open_film } }
 end

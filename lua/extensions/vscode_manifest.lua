@@ -59,34 +59,35 @@ local NAMES = { "displayName", "label", "title", "languageName", "name", "id", "
 
 local function fields_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Map(String, Json))
 	if type(value) == "table" and value.is == "object" then return value.fields end
 	return {}
 end
---: is_function(fields_of, { Optional(Json) }, { Map(String, Json) })
 local function items_of(value)
 	--: is(value, Optional(Json))
+	--: returns(List(Json))
 	if type(value) == "table" and value.is == "list" then return value.items end
 	return {}
 end
---: is_function(items_of, { Optional(Json) }, { List(Json) })
 local function sorted_names(fields)
 	--: is(fields, Map(String, Json))
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for name in pairs(fields) do out[#out + 1] = name end
 	table.sort(out)
 	return out
 end
---: is_function(sorted_names, { Map(String, Json) }, { List(String) })
 
 function M.read(text, translations)
 	--: is(text, String); is(translations, Optional(String))
+	--: returns(Optional(ExtensionManifest), Optional(String))
 	local function parsed(written)
 		--: is(written, String)
+		--: returns(Optional(Json), Optional(String))
 		written = texts.after(written, "\239\187\191") or written
 		if not json.is_utf8(written) then return nil, "it isn't UTF-8" end
 		return json.read(written)
 	end
-	--: is_function(parsed, { String }, { Optional(Json), Optional(String) })
 	local whole, why = parsed(text)
 	if whole == nil then return nil, "its package.json can't be read: " .. (why or "it isn't JSON") end
 	local own, translated = fields_of(whole), fields_of((parsed(translations or "")))
@@ -94,6 +95,7 @@ function M.read(text, translations)
 	-- One line of a text for people, with what the translations have for it.
 	local function said(value)
 		--: is(value, Optional(Json))
+		--: returns(Optional(String))
 		if type(value) ~= "string" then return nil end
 		local key = value:match("^%%([^%%]+)%%$")
 		local found = key and translated[key]
@@ -104,9 +106,9 @@ function M.read(text, translations)
 		local short = texts.first(line, LONGEST)
 		return short == line and line or short .. "…"
 	end
-	--: is_function(said, { Optional(Json) }, { Optional(String) })
 	local function ids(value)
 		--: is(value, Optional(Json))
+		--: returns(List(String))
 		local out = {} --: is(out, List(String))
 		for _, one in ipairs(items_of(value)) do
 			local id = said(one)
@@ -114,7 +116,6 @@ function M.read(text, translations)
 		end
 		return out
 	end
-	--: is_function(ids, { Optional(Json) }, { List(String) })
 
 	local called, publisher, version = own.name, own.publisher, own.version
 	if type(called) ~= "string" or type(publisher) ~= "string" or type(version) ~= "string" then return nil, "its package.json has no name, publisher or version" end
@@ -129,6 +130,7 @@ function M.read(text, translations)
 
 	local function name_of(value)
 		--: is(value, Json)
+		--: returns(String)
 		local direct = said(value)
 		if direct then return direct end
 		local fields = fields_of(value)
@@ -138,14 +140,14 @@ function M.read(text, translations)
 		end
 		return "Unnamed"
 	end
-	--: is_function(name_of, { Json }, { String })
 	local function named_twice(name, id)
 		--: is(name, String); is(id, Optional(String))
+		--: returns(String)
 		return id and id ~= name and name .. " (" .. id .. ")" or name
 	end
-	--: is_function(named_twice, { String, Optional(String) }, { String })
 	local function listed(point)
 		--: is(point, String)
+		--: returns(List(String))
 		local value = contributes[point]
 		local out = {} --: is(out, List(String))
 		if value == nil then return out end
@@ -187,16 +189,15 @@ function M.read(text, translations)
 		else for _, one in ipairs(all) do out[#out + 1] = name_of(one) end end
 		return out
 	end
-	--: is_function(listed, { String }, { List(String) })
 	local adds, is_known = {}, {} --: is(adds, List(Contribution)); is(is_known, Set(String))
 	local function add(point, label)
 		--: is(point, String); is(label, String)
+		--: returns()
 		local all, shown = listed(point), {} --: is(shown, List(String))
 		if #all == 0 then return end
 		for i = 1, math.min(#all, M.MOST) do shown[i] = all[i] end
 		adds[#adds + 1] = { point_label = label, point_count = #all, point_items = shown }
 	end
-	--: is_function(add, { String, String }, {})
 	for _, one in ipairs(POINTS) do
 		local point, label = one[1] or "", one[2] or ""
 		is_known[point] = true
@@ -231,10 +232,10 @@ function M.read(text, translations)
 	local starts, is_told, is_contributed = {}, {}, {} --: is(starts, List(String)); is(is_told, Set(String)); is(is_contributed, Set(String))
 	local function start(text_)
 		--: is(text_, String)
+		--: returns()
 		if is_told[text_] then return end
 		starts[#starts + 1], is_told[text_] = text_, true
 	end
-	--: is_function(start, { String }, {})
 	if has_code then
 		for _, one in ipairs(items_of(contributes.commands)) do
 			local command = fields_of(one).command
@@ -277,6 +278,5 @@ function M.read(text, translations)
 		can_do = can, begins_when = starts, contributions = adds, needed_ids = needs, brought_ids = brings } --: is(manifest, ExtensionManifest)
 	return manifest, nil
 end
---: is_function(M.read, { String, Optional(String) }, { Optional(ExtensionManifest), Optional(String) })
 
 return M

@@ -29,9 +29,11 @@ local floor = math.floor
 
 function M.run(size, need, body, fail)
 	--: is(size, Number); is(need, tensors.Need); is(body, Function({ View }, {})); is(fail, Function({ String }, {}))
+	--: returns()
 	local blocks, fetched, is_over = {}, 0, false --: is(blocks, Map(Number, String))
 	local go_on = nil --: is(go_on, Optional(Function({}, { Boolean })))
 	local function step()
+		--: returns()
 		local own = go_on
 		if is_over or not own then return end
 		local _, why = attempt(function() return own() end)
@@ -40,10 +42,10 @@ function M.run(size, need, body, fail)
 			fail(why)
 		end
 	end
-	--: is_function(step, {}, {})
 	go_on = in_pieces(function(pause)
 		local function block(i)
 			--: is(i, Number)
+			--: returns(String)
 			local known = blocks[i]
 			if known then return known end
 			local wanted = math.min(BLOCK, size - i * BLOCK)
@@ -63,9 +65,9 @@ function M.run(size, need, body, fail)
 			blocks[i] = own
 			return own
 		end
-		--: is_function(block, { Number }, { String })
 		local function part(at, count)
 			--: is(at, Number); is(count, Number)
+			--: returns(String)
 			if at < 0 or count < 0 or at ~= floor(at) or count ~= floor(count) or at + count > size then error(M.CUT, 0) end
 			if count > MOST_PART then error(LARGE, 0) end
 			if count == 0 then return "" end
@@ -75,25 +77,23 @@ function M.run(size, need, body, fail)
 			for i = first, last do out[#out + 1] = block(i) end
 			return table.concat(out):sub(at - first * BLOCK + 1, at - first * BLOCK + count)
 		end
-		--: is_function(part, { Number, Number }, { String })
 		local function number(at, bytes, is_big)
 			--: is(at, Number); is(bytes, Number); is(is_big, Boolean)
+			--: returns(Number)
 			local s, n = part(at, bytes), 0
 			for i = 1, bytes do n = n * 256 + (s:byte(is_big and i or bytes + 1 - i) or 0) end
 			return n
 		end
-		--: is_function(number, { Number, Number, Boolean }, { Number })
 		local function text(at, most)
 			--: is(at, Number); is(most, Number)
+			--: returns(String)
 			local s = part(at, math.max(0, math.min(most, size - at)))
 			return s:match("^[^%z]*") or ""
 		end
-		--: is_function(text, { Number, Number }, { String })
 		local view = { size = size, part = part, number = number, text = text } --: is(view, View)
 		body(view)
 	end)
 	step()
 end
---: is_function(M.run, { Number, tensors.Need, Function({ View }, {}), Function({ String }, {}) }, {})
 
 return M

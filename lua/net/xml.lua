@@ -27,15 +27,16 @@ local ENTITIES = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'" }
 function M.element(name, space)
 	--: is(name, String)
 	--: is(space, String)
+	--: returns(Element)
 	return { name = name, space = space, attributes = {}, nodes = {} }
 end
---: is_function(M.element, { String, String }, { Element })
 
 local WINDOWS = { [0x80] = 0x20AC, [0x82] = 0x201A, [0x84] = 0x201E, [0x85] = 0x2026, [0x91] = 0x2018, [0x92] = 0x2019, [0x93] = 0x201C, [0x94] = 0x201D, [0x95] = 0x2022, [0x96] = 0x2013, [0x97] = 0x2014, [0x99] = 0x2122 }
 --: is(WINDOWS, Map(Number, Number))
 
 local function plain(text)
 	--: is(text, String)
+	--: returns(String)
 	if not text:find("&", 1, true) then return text end
 	return (text:gsub("&([^;]*);?", function(name)
 		--: is(name, String)
@@ -45,21 +46,21 @@ local function plain(text)
 		return ENTITIES[name] or error("an unknown entity: &" .. name:sub(1, 20) .. ";", 0)
 	end))
 end
---: is_function(plain, { String }, { String })
 
 local function space_of(spaces, name, is_element)
 	--: is(spaces, Spaces)
 	--: is(name, String)
 	--: is(is_element, Boolean)
+	--: returns(String, String)
 	local prefix, own = name:match("^([^:]+):([^:]+)$")
 	if not prefix or not own then return name, is_element and spaces[""] or "" end
 	if prefix == "xml" then return own, XML_SPACE end
 	return own, spaces[prefix] or error("an unknown prefix: " .. prefix, 0)
 end
---: is_function(space_of, { Spaces, String, Boolean }, { String, String })
 
 local function read(text)
 	--: is(text, String)
+	--: returns(Element)
 	text = text:gsub("^\239\187\191", ""):gsub("\r\n?", "\n")
 	if not json.is_utf8(text) then
 		if not text:sub(1, 200):lower():find("encoding=[\"']iso%-8859%-1") and not text:sub(1, 200):lower():find("encoding=[\"']windows%-1252") then error("not UTF-8", 0) end
@@ -151,23 +152,24 @@ local function read(text)
 	if not node or node.is ~= "element" then error("no element", 0) end
 	return node.element
 end
---: is_function(read, { String }, { Element })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Element), Optional(String))
 	return attempt(function() return read(text) end)
 end
---: is_function(M.read, { String }, { Optional(Element), Optional(String) })
 
 local ESCAPES = { ["<"] = "&lt;", [">"] = "&gt;", ["&"] = "&amp;", ['"'] = "&quot;", ["\r"] = "&#13;", ["\n"] = "&#10;", ["\t"] = "&#9;" }
 --: is(ESCAPES, Map(String, String))
 
 function M.write(element)
 	--: is(element, Element)
+	--: returns(String)
 	local prefixes, spaces = {}, {}
 	--: is(prefixes, Map(String, String)); is(spaces, List(String))
 	local function prefix(space)
 		--: is(space, String)
+		--: returns(String)
 		if space == "" then return "" end
 		if space == XML_SPACE then return "xml:" end
 		local known = prefixes[space]
@@ -178,7 +180,6 @@ function M.write(element)
 		end
 		return known
 	end
-	--: is_function(prefix, { String }, { String })
 	local parts = {}
 	--: is(parts, List(String))
 	-- Elements have no prefixes, but say where the namespace changes: some servers give back what was in an element without what was around it.
@@ -186,6 +187,7 @@ function M.write(element)
 	local function one(own, outer)
 		--: is(own, Element)
 		--: is(outer, Optional(String))
+		--: returns()
 		local is_top, name = outer == nil, own.name
 		parts[#parts + 1] = "<" .. name
 		if own.space ~= (outer or "") then parts[#parts + 1] = ' xmlns="' .. own.space:gsub('[<>&"\r\n\t]', ESCAPES) .. '"' end
@@ -215,16 +217,15 @@ function M.write(element)
 			parts[place] = table.concat(said)
 		end
 	end
-	--: is_function(one, { Element, Optional(String) }, {})
 	one(element, nil)
 	return '<?xml version="1.0" encoding="utf-8"?>' .. table.concat(parts)
 end
---: is_function(M.write, { Element }, { String })
 
 function M.children(element, name, space)
 	--: is(element, Element)
 	--: is(name, Optional(String))
 	--: is(space, Optional(String))
+	--: returns(List(Element))
 	local found = {}
 	--: is(found, List(Element))
 	for _, node in ipairs(element.nodes) do
@@ -238,19 +239,21 @@ function M.children(element, name, space)
 	end
 	return found
 end
---: is_function(M.children, { Element, Optional(String), Optional(String) }, { List(Element) })
 
-function M.child(element, name, space) return M.children(element, name, space)[1] end
---: is_function(M.child, { Element, String, Optional(String) }, { Optional(Element) })
+function M.child(element, name, space)
+	--: is(element, Element); is(name, String); is(space, Optional(String))
+	--: returns(Optional(Element))
+	return M.children(element, name, space)[1]
+end
 
 function M.text(element)
 	--: is(element, Element)
+	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
 	for _, node in ipairs(element.nodes) do parts[#parts + 1] = node.is == "text" and node.text or node.is == "element" and M.text(node.element) or "" end
 	return table.concat(parts)
 end
---: is_function(M.text, { Element }, { String })
 
 function M.add(element, inner)
 	--: is(element, Element)

@@ -22,10 +22,10 @@ local SOURCES = {
 -- Before version 2 of the portal, the value was wrapped in an additional variant.
 local function inside(value)
 	--: is(value, values.Value)
+	--: returns(values.Value)
 	if value.type == "variant" then return inside(value.value) end
 	return value
 end
---: is_function(inside, { values.Value }, { values.Value })
 
 return function(service, told)
 	--: is(service, services.Service)

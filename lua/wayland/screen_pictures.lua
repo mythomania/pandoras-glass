@@ -39,6 +39,7 @@ local FORMATS = { [0] = ARGB, [1] = ARGB, [0x34324241] = ABGR, [0x34324258] = AB
 -- Copies the compositor's pixels, upright. turn: wl_output's transform: how the content is turned on the screen's own pixels, counterclockwise in quarters; from 4 on it was mirrored before.
 local function upright(new, from, offer, channels, turn, is_upside_down)
 	--: is(new, memories.Memory); is(from, memories.UInt32s); is(offer, Offer); is(channels, Channels); is(turn, Number); is(is_upside_down, Boolean)
+	--: returns(raster.Image)
 	local w, h, row = offer.w, offer.h, offer.stride / 4
 	local quarters, is_mirrored = turn % 4, turn >= 4
 	local out_w, out_h = w, h
@@ -48,13 +49,13 @@ local function upright(new, from, offer, channels, turn, is_upside_down)
 	-- The place in the buffer of the first pixel, and the steps to the next one to the right and below.
 	local function place(x, y)
 		--: is(x, Number); is(y, Number)
+		--: returns(Number)
 		if is_mirrored then x = out_w - 1 - x end
 		local u, v = x, y
 		if quarters == 1 then u, v = y, h - 1 - x elseif quarters == 2 then u, v = w - 1 - x, h - 1 - y elseif quarters == 3 then u, v = w - 1 - y, x end
 		if is_upside_down then v = h - 1 - v end
 		return v * row + u
 	end
-	--: is_function(place, { Number, Number }, { Number })
 	local first, right, down = place(0, 0), place(1, 0) - place(0, 0), place(0, 1) - place(0, 0)
 	for y = 0, out_h - 1 do
 		local at, to = first + y * down, y * out_w
@@ -67,20 +68,20 @@ local function upright(new, from, offer, channels, turn, is_upside_down)
 	end
 	return { px = px, w = out_w, h = out_h }
 end
---: is_function(upright, { memories.Memory, memories.UInt32s, Offer, Channels, Number, Boolean }, { raster.Image })
 
 -- told(outputs), each with its picture; or nil and why. -> stop(): gives up, and told isn't called.
 local function take_all(o, with_pointer, told)
 	--: is(o, Options); is(with_pointer, Boolean); is(told, Function({ Optional(List(Output)), Optional(String) }, {}))
+	--: returns(Function({}, {}))
 	local conn, outputs, is_over = o.conn, {}, false --: is(outputs, List(Output))
 	local function finish(all, why)
 		--: is(all, Optional(List(Output))); is(why, Optional(String))
+		--: returns()
 		if is_over then return end
 		is_over = true
 		for _, one in ipairs(outputs) do if one.room then one.room:free() end end
 		told(all, why)
 	end
-	--: is_function(finish, { Optional(List(Output)), Optional(String) }, {})
 	local function look_if_done()
 		for _, one in ipairs(outputs) do if not one.picture then return end end
 		finish(outputs, nil)
@@ -88,6 +89,7 @@ local function take_all(o, with_pointer, told)
 
 	local function capture(output, manager, version, shm)
 		--: is(output, Output); is(manager, Number); is(version, Number); is(shm, Number)
+		--: returns()
 		local frame = conn:new_id()
 		local function copy()
 			local offer = output.offer
@@ -119,7 +121,6 @@ local function take_all(o, with_pointer, told)
 		end)
 		conn:send(manager, 0, u32(frame) .. u32(with_pointer and 1 or 0) .. u32(output.id)) -- capture_output; overlay_cursor
 	end
-	--: is_function(capture, { Output, Number, Number, Number }, {})
 
 	-- After the registry's first answer.
 	conn:after_all(function()
@@ -167,10 +168,10 @@ local function take_all(o, with_pointer, told)
 		for _, one in ipairs(outputs) do if one.room then one.room:free() end end
 	end
 end
---: is_function(take_all, { Options, Boolean, Function({ Optional(List(Output)), Optional(String) }, {}) }, { Function({}, {}) })
 
 function M.take(o, told)
 	--: is(o, Options); is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))
+	--: returns()
 	take_all(o, false, function(outputs, why)
 		if not outputs then return told(nil, why) end
 		local all = {} --: is(all, Map(String, raster.Image))
@@ -178,11 +179,11 @@ function M.take(o, told)
 		told(all, nil)
 	end)
 end
---: is_function(M.take, { Options, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}) }, {})
 
 function M.capturing(connect, shared_memory, memory)
 	--: is(connect, Function({}, { Optional(connection.Connection), Optional(String) }))
 	--: is(shared_memory, Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) })); is(memory, memories.Memory)
+	--: returns(capturing.Capturing)
 	local function describe(told)
 		--: is(told, Function({ capturing.Can }, {}))
 		local conn = connect()
@@ -203,6 +204,7 @@ function M.capturing(connect, shared_memory, memory)
 	end
 	local function take(wanted, told)
 		--: is(wanted, capturing.Wanted); is(told, Function({ Optional(capturing.Taken), Optional(String) }, {}))
+		--: returns(results.Running)
 		local nothing = { stop = function() end } --: is(nothing, results.Running)
 		if wanted.from ~= "screens" then
 			told(nil, "only all screens together can be captured here")
@@ -227,10 +229,8 @@ function M.capturing(connect, shared_memory, memory)
 		end)
 		return { stop = stop }
 	end
-	--: is_function(take, { capturing.Wanted, Function({ Optional(capturing.Taken), Optional(String) }, {}) }, { results.Running })
 	local out = { describe = describe, take = take } --: is(out, capturing.Capturing)
 	return out
 end
---: is_function(M.capturing, { Function({}, { Optional(connection.Connection), Optional(String) }), Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), memories.Memory }, { capturing.Capturing })
 
 return M

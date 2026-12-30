@@ -30,6 +30,7 @@ return function(opts)
 	local function start(path, heard)
 		--: is(path, String)
 		--: is(heard, Function({}, {}))
+		--: returns(Optional(things.Helper), Optional(String))
 		local stream, why = opts.start("things/helping_start.lua", { path })
 		if not stream then return nil, why end
 		local link, is_there = nil, true
@@ -102,7 +103,6 @@ return function(opts)
 		--: is(helper, things.Helper)
 		return helper
 	end
-	--: is_function(start, { String, Function({}, {}) }, { Optional(things.Helper), Optional(String) })
 
 	return function(path)
 		--: is(path, String)

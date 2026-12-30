@@ -80,26 +80,28 @@ local SAVED_WITHIN_MS, LOOK_MS = 10000, 50
 -- "git, in ~/notes," or "Another program".
 function M.who_text(ask, place_text)
 	--: is(ask, Ask); is(place_text, Function({ String }, { String }))
+	--: returns(String)
 	local who = ask.asker.who()
 	if not who then return "Another app" end
 	local directory = who.directory
 	return who.name .. (directory and ", in " .. place_text(directory) .. "," or "")
 end
---: is_function(M.who_text, { Ask, Function({ String }, { String }) }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Asks)
 	local by_path, order = {}, {} --: is(by_path, Map(String, Ask)); is(order, List(Ask))
 	local function drop(ask)
 		--: is(ask, Ask)
+		--: returns()
 		if by_path[ask.path] == ask then by_path[ask.path] = nil end
 		for i, one in ipairs(order) do if one == ask then table.remove(order, i) break end end
 		o.changed()
 	end
-	--: is_function(drop, { Ask }, {})
 	-- The thing as it is in its file now: its path, or all of it. Accepted, something for a path where nothing was is written there first; why, if that fails: then nothing is answered.
 	local function finish(ask, status)
 		--: is(ask, Ask); is(status, Number)
+		--: returns(Optional(String))
 		local to = ask.how.writes_to
 		local text = (to or ask.path) .. "\n"
 		if ask.how.returns == "content" then text = o.read_file(ask.path) or "" end
@@ -111,18 +113,18 @@ function M.new(o)
 		drop(ask)
 		return nil
 	end
-	--: is_function(finish, { Ask, Number }, { Optional(String) })
 	-- told(nil) once nothing of it is unsaved, or told(why it can't be saved).
 	local function settle(ask, own, told)
 		--: is(ask, Ask); is(own, Own); is(told, Function({ Optional(String) }, {}))
+		--: returns()
 		if not own.is_unsaved() then return told(nil) end
 		ask.is_settling = true
 		local function tell(why)
 			--: is(why, Optional(String))
+			--: returns()
 			ask.is_settling = false
 			told(why)
 		end
-		--: is_function(tell, { Optional(String) }, {})
 		own.write_out(function(why, is_there)
 			if why then return tell(why) end
 			if is_there then
@@ -138,14 +140,13 @@ function M.new(o)
 			look()
 		end)
 	end
-	--: is_function(settle, { Ask, Own, Function({ Optional(String) }, {}) }, {})
 	local function says(ask)
 		--: is(ask, Ask)
+		--: returns(String)
 		local who, has_who = M.who_text(ask, o.place_text), ask.asker.who() ~= nil
 		if ask.is_gone then return has_who and who .. " asked and has exited" or "The app that asked has exited" end
 		return who .. (ask.how.shows and " shows this" or " asks")
 	end
-	--: is_function(says, { Ask }, { String })
 	local out = { begin = function(path, name, how, asker)
 		--: is(path, String); is(name, String); is(how, How); is(asker, Asker)
 		local before = by_path[path]
@@ -218,6 +219,5 @@ function M.new(o)
 	end, says = says } --: is(out, Asks)
 	return out
 end
---: is_function(M.new, { Options }, { Asks })
 
 return M

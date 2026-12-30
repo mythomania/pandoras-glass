@@ -32,14 +32,21 @@ local DAMAGED = "the image is damaged"
 -- What is kept of a component: blocks from x, y on, as many as w by h. from: its first value.
 --: Plane = { x = Number, y = Number, w = Number, h = Number, from = Number }
 
-local function byte(s, at) return s:byte(at) or error(DAMAGED, 0) end
---: is_function(byte, { String, Number }, { Number })
-local function pair(s, at) return byte(s, at) * 256 + byte(s, at + 1) end
---: is_function(pair, { String, Number }, { Number })
+local function byte(s, at)
+	--: is(s, String); is(at, Number)
+	--: returns(Number)
+	return s:byte(at) or error(DAMAGED, 0)
+end
+local function pair(s, at)
+	--: is(s, String); is(at, Number)
+	--: returns(Number)
+	return byte(s, at) * 256 + byte(s, at + 1)
+end
 
 -- is_any: also one whose blocks can't be copied.
 local function read_frame(s, is_any)
 	--: is(s, String); is(is_any, Boolean)
+	--: returns(Optional(Jpeg))
 	local jpeg = attempt(function()
 		if s:sub(1, 2) ~= "\255\216" then return nil end
 		local all, frame, scans, tables = in_jpeg.segments(s), nil, 0, {}
@@ -83,7 +90,6 @@ local function read_frame(s, is_any)
 	end)
 	return jpeg
 end
---: is_function(read_frame, { String, Boolean }, { Optional(Jpeg) })
 
 return function(memory)
 	--: is(memory, memories.Memory)
@@ -92,6 +98,7 @@ return function(memory)
 	-- By the next 16 bits: the length of the code that they begin with times 256, and its symbol. 0: there is none.
 	local function lookup_of(s, at)
 		--: is(s, String); is(at, Number)
+		--: returns(memories.UInt16s, Number)
 		local out, code, symbol_at, total = memory.UInt16s(65536), 0, at + 16, 0
 		for length = 1, 16 do
 			local wide = 2 ^ (16 - length)
@@ -103,32 +110,38 @@ return function(memory)
 		end
 		return out, at + 16 + total
 	end
-	--: is_function(lookup_of, { String, Number }, { memories.UInt16s, Number })
 
 	-- How many samples of a component are seen, and blocks: A.1.1.
-	local function samples(size, factor, step) return ceil(size * factor * 8 / step) end
-	--: is_function(samples, { Number, Number, Number }, { Number })
-	local function blocks(size, factor, step) return ceil(samples(size, factor, step) / 8) end
-	--: is_function(blocks, { Number, Number, Number }, { Number })
+	local function samples(size, factor, step)
+		--: is(size, Number); is(factor, Number); is(step, Number)
+		--: returns(Number)
+		return ceil(size * factor * 8 / step)
+	end
+	local function blocks(size, factor, step)
+		--: is(size, Number); is(factor, Number); is(step, Number)
+		--: returns(Number)
+		return ceil(samples(size, factor, step) / 8)
+	end
 	local function hidden(jpeg, area)
 		--: is(jpeg, Jpeg); is(area, turned.Area)
+		--: returns(Number)
 		local most = 0
 		local function count(from, size, all, factor, step)
 			--: is(from, Number); is(size, Number); is(all, Number); is(factor, Number); is(step, Number)
+			--: returns()
 			local its = blocks(size, factor, step) * step / factor
 			most = max(most, min(floor(its), all - from) - size)
 		end
-		--: is_function(count, { Number, Number, Number, Number, Number }, {})
 		for _, one in ipairs(jpeg.components) do
 			count(area.x, area.width, jpeg.width, one.across, jpeg.step_x)
 			count(area.y, area.height, jpeg.height, one.down, jpeg.step_y)
 		end
 		return most
 	end
-	--: is_function(hidden, { Jpeg, turned.Area }, { Number })
 
 	local function crop(jpeg, area, head, pause, changed)
 		--: is(jpeg, Jpeg); is(area, turned.Area); is(head, String); is(pause, Function({}, {})); is(changed, Optional(Changed))
+		--: returns(String)
 		local s, components, step_x, step_y = jpeg.bytes, jpeg.components, jpeg.step_x, jpeg.step_y
 		local right, bottom = area.x + area.width, area.y + area.height
 		if area.x % step_x ~= 0 or area.y % step_y ~= 0 or area.x < 0 or area.y < 0 or right > jpeg.width or bottom > jpeg.height or area.width < 1 or area.height < 1 then
@@ -149,11 +162,11 @@ return function(memory)
 		local values, unused = memory.Int16s(room + 64), room
 		local function place(plane, x, y)
 			--: is(plane, Plane); is(x, Number); is(y, Number)
+			--: returns(Number)
 			x, y = x - plane.x, y - plane.y
 			if x < 0 or y < 0 or x >= plane.w or y >= plane.h then return unused end
 			return plane.from + (y * plane.w + x) * 64
 		end
-		--: is_function(place, { Plane, Number, Number }, { Number })
 
 		-- Bits ------------------------------------------------------------------
 		local view = memory.view(s)
@@ -171,29 +184,29 @@ return function(memory)
 		end
 		local function take(n)
 			--: is(n, Number)
+			--: returns(Number)
 			if n == 0 then return 0 end
 			if bits < n then fill() end
 			bits = bits - n
 			return band(rshift(held, bits), lshift(1, n) - 1)
 		end
-		--: is_function(take, { Number }, { Number })
 		local function symbol(lookup)
 			--: is(lookup, memories.UInt16s)
+			--: returns(Number)
 			if bits < 16 then fill() end
 			local found = lookup:get(band(rshift(held, bits - 16), 65535))
 			if found == 0 then error(DAMAGED, 0) end
 			bits = bits - rshift(found, 8)
 			return band(found, 255)
 		end
-		--: is_function(symbol, { memories.UInt16s }, { Number })
 		-- F.2.2.1
 		local function signed(size)
 			--: is(size, Number)
+			--: returns(Number)
 			if size > 15 then error(DAMAGED, 0) end
 			local v = take(size)
 			return size > 0 and v < lshift(1, size - 1) and v - lshift(1, size) + 1 or v
 		end
-		--: is_function(signed, { Number }, { Number })
 		local function check_end() if made_up > bits then error(DAMAGED, 0) end end
 		local function restart()
 			check_end()
@@ -209,6 +222,7 @@ return function(memory)
 		local last, run = memory.Int32s(4), 0
 		local function scan(one)
 			--: is(one, in_jpeg.Segment)
+			--: returns()
 			local count = byte(s, one.from)
 			local from = one.from + 1 + count * 2
 			local first, final, high, low = byte(s, from), byte(s, from + 1), floor(byte(s, from + 2) / 16), byte(s, from + 2) % 16
@@ -356,7 +370,6 @@ return function(memory)
 				pause()
 			end
 		end
-		--: is_function(scan, { in_jpeg.Segment }, {})
 		local quantizers = {} --: is(quantizers, List(String))
 		for _, one in ipairs(jpeg.segments) do
 			local from = one.from
@@ -411,7 +424,6 @@ return function(memory)
 			end
 		end, pause)
 	end
-	--: is_function(crop, { Jpeg, turned.Area, String, Function({}, {}), Optional(Changed) }, { String })
 
 	return { look = function(s) return read_frame(s, false) end, describe = function(s) return read_frame(s, true) end, hidden = hidden, crop = crop }
 end

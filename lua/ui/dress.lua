@@ -101,9 +101,9 @@ end
 function M.thin(value, part)
 	--: is(value, Number)
 	--: is(part, Number)
+	--: returns(Number)
 	return floor(255 * part + 0.5) * 2 ^ 24 + value % 2 ^ 24
 end
---: is_function(M.thin, { Number, Number }, { Number })
 
 -- Whether it is drawn as one picture.
 local function is_whole(w)
@@ -135,23 +135,24 @@ end
 local function in_pixels(cut, em)
 	--: is(cut, looks.Cut)
 	--: is(em, Number)
+	--: returns(looks.Cut)
 	if cut.kind == "round" then return { kind = "round", round = cut.round * em } else return cut end
 end
---: is_function(in_pixels, { looks.Cut, Number }, { looks.Cut })
 
 local function as_of(rule, em)
 	--: is(rule, looks.Rule)
 	--: is(em, Number)
+	--: returns(Optional(elements.As))
 	if not is_whole(looks.words(rule)) then return nil end
 	local turned = rule.turned
 	return { solid = rule.solid, turned = turned and rad(turned), scaled = rule.scaled, blend = rule.blend, cut = rule.cut and in_pixels(rule.cut, em) }
 end
---: is_function(as_of, { looks.Rule, Number }, { Optional(elements.As) })
 
 local function now_of(rules, mask, em)
 	--: is(rules, Rules)
 	--: is(mask, Number)
 	--: is(em, Number)
+	--: returns(Now)
 	local known = rules.nows[mask]
 	if known then return known end
 	local rule = looks.now(rules.rule, function(i) return bit(mask, i) end)
@@ -164,7 +165,6 @@ local function now_of(rules, mask, em)
 	rules.nows[mask] = now
 	return now
 end
---: is_function(now_of, { Rules, Number, Number }, { Now })
 
 local ALONE = { solid = 1 }
 --: is(ALONE, elements.As)
@@ -172,11 +172,11 @@ local function whole_of(now, alone, behind)
 	--: is(now, Now)
 	--: is(alone, Optional(Boolean))
 	--: is(behind, Optional(elements.Under))
+	--: returns(Optional(elements.As))
 	if now.as then return now.as end
 	if alone and behind and not now.rule.fill then return { solid = 1, under = behind } end
 	return alone and ALONE or nil
 end
---: is_function(whole_of, { Now, Optional(Boolean), Optional(elements.Under) }, { Optional(elements.As) })
 
 -- Sizes -------------------------------------------------------------------------------------------
 
@@ -186,13 +186,13 @@ local function sizes_of(rule, em, own)
 	--: is(rule, looks.Rule)
 	--: is(em, Number)
 	--: is(own, Optional(List(Number)))
+	--: returns(Sizes)
 	local border = rule.line and 1 or 0
 	return { border = border, before = (rule.before or rule.across or 0) * em + border, after = (rule.after or rule.across or 0) * em + border,
 		top = (rule.top or rule.down or 0) * em + border, bottom = (rule.bottom or rule.down or 0) * em + border,
 		least_w = rule.least_w and rule.least_w * em or own and own[1] or 0, most_w = rule.most_w and rule.most_w * em or huge,
 		least_h = (rule.least_h or 0) * em, most_h = rule.most_h and rule.most_h * em or huge }
 end
---: is_function(sizes_of, { looks.Rule, Number, Optional(List(Number)) }, { Sizes })
 
 -- plate: whether the first child is drawn behind the others. overs: how many of the last ones are drawn over them.
 --: Shape = { em = Number, rtl = Boolean, plate = Boolean, overs = Number, middle = Boolean, start = Optional(Boolean), own = Optional(List(Number)), mark = Optional(Number) }
@@ -220,6 +220,7 @@ local function box_of(rule, names, o)
 	--: is(rule, looks.Rule)
 	--: is(names, List(String))
 	--: is(o, Shape)
+	--: returns(elements.Arrange)
 	local em, rtl, first, own, others = o.em, o.rtl, o.plate and 1 or 0, o.own, (o.plate and 1 or 0) + o.overs
 	local s = sizes_of(rule, em, own)
 	local before, after, top, bottom, least_w, most_w, least_h, most_h = s.before, s.after, s.top, s.bottom, s.least_w, s.most_w, s.least_h, s.most_h
@@ -230,6 +231,7 @@ local function box_of(rule, names, o)
 	local function kids_of(children, w)
 		--: is(children, elements.Items)
 		--: is(w, Number)
+		--: returns(types.Kids)
 		local owns = {}
 		--: is(owns, List(Number))
 		local kids = { count = children.count - others, names = names,
@@ -254,7 +256,6 @@ local function box_of(rule, names, o)
 		--: is(kids, types.Kids)
 		return kids
 	end
-	--: is_function(kids_of, { elements.Items, Number }, { types.Kids })
 
 	local room = before + after
 	local limits = { least = rule.least_w and (least_w - room) / em, most = rule.most_w and (most_w - room) / em }
@@ -292,7 +293,6 @@ local function box_of(rule, names, o)
 	--: is(arrangement, elements.Arrange)
 	return arrangement
 end
---: is_function(box_of, { looks.Rule, List(String), Shape }, { elements.Arrange })
 
 -- A view as high as what is in it, up to a limit; beyond that with a scroll bar, which takes up room then, as in browsers on
 -- a desktop. children: the plate if there is one, the view, the bar, what is in front.
@@ -301,6 +301,7 @@ local function around_view(rule, bar, o, d)
 	--: is(bar, bars.Bar)
 	--: is(o, Shape)
 	--: is(d, Scrolled)
+	--: returns(elements.Arrange)
 	local first, own, sides, natural = o.plate and 1 or 0, o.own, d.sides, d.high
 	local s = sizes_of(rule, o.em, own)
 	local border, most_h = s.border, rule.most_h and s.most_h or d.most or huge
@@ -357,7 +358,6 @@ local function around_view(rule, bar, o, d)
 	--: is(arrangement, elements.Arrange)
 	return arrangement
 end
---: is_function(around_view, { looks.Rule, bars.Bar, Shape, Scrolled }, { elements.Arrange })
 
 -- The same around what is scrolled both ways: the plate if there is one, the view, both bars, what is in front.
 local function around_both(rule, o, d, size)
@@ -365,6 +365,7 @@ local function around_both(rule, o, d, size)
 	--: is(o, Shape)
 	--: is(d, Scrolled)
 	--: is(size, Function({ Number, Number }, { Number, Number }))
+	--: returns(elements.Arrange)
 	local first, own, natural, s = o.plate and 1 or 0, o.own, d.high, sizes_of(rule, o.em, o.own)
 	local border, lies_over = s.border, d.across ~= nil and d.across.lies_over == true
 	local arrangement = {
@@ -410,7 +411,6 @@ local function around_both(rule, o, d, size)
 	--: is(arrangement, elements.Arrange)
 	return arrangement
 end
---: is_function(around_both, { looks.Rule, Shape, Scrolled, Function({ Number, Number }, { Number, Number }) }, { elements.Arrange })
 
 -- What a picture is as large as when its width and height each have to be within limits: its shape is kept as long as they
 -- allow it (CSS 2.2, 10.4).
@@ -421,6 +421,7 @@ local function kept_shape(w, h, least_w, most_w, least_h, most_h)
 	--: is(most_w, Number)
 	--: is(least_h, Number)
 	--: is(most_h, Number)
+	--: returns(Number, Number)
 	most_w, most_h = max(least_w, most_w), max(least_h, most_h)
 	if w > most_w and h > most_h then
 		if most_w / w <= most_h / h then return most_w, max(least_h, most_w * h / w) end
@@ -434,7 +435,6 @@ local function kept_shape(w, h, least_w, most_w, least_h, most_h)
 	elseif h < least_h then return max(least_w, min(most_w, least_h * w / h)), least_h end
 	return w, h
 end
---: is_function(kept_shape, { Number, Number, Number, Number, Number, Number }, { Number, Number })
 
 -- A picture of w by h logical pixels, never wider than there is room.
 local function around_picture(rule, w, h, o)
@@ -442,13 +442,14 @@ local function around_picture(rule, w, h, o)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: is(o, Shape)
+	--: returns(elements.Arrange)
 	local s, first = sizes_of(rule, o.em, nil), o.plate and 1 or 0
 	local across, down = s.before + s.after, s.top + s.bottom
 	local function fit(room)
 		--: is(room, Number)
+		--: returns(Number, Number)
 		return kept_shape(w, h, max(0, s.least_w - across), max(0, min(s.most_w, room) - across), max(0, s.least_h - down), max(0, s.most_h - down))
 	end
-	--: is_function(fit, { Number }, { Number, Number })
 	local arrangement = {
 		widths = function()
 			local wide = fit(huge)
@@ -466,13 +467,13 @@ local function around_picture(rule, w, h, o)
 	--: is(arrangement, elements.Arrange)
 	return arrangement
 end
---: is_function(around_picture, { looks.Rule, Number, Number, Shape }, { elements.Arrange })
 
 -- A box that is as wide as it is high, whatever is in it, unless its rule says something else.
 local function around_square(rule, size, o)
 	--: is(rule, looks.Rule)
 	--: is(size, Number)
 	--: is(o, Shape)
+	--: returns(elements.Arrange)
 	local s, first = sizes_of(rule, o.em, nil), o.plate and 1 or 0
 	local w, h = max(s.least_w, min(s.most_w, size)), max(s.least_h, min(s.most_h, size))
 	local arrangement = {
@@ -488,13 +489,13 @@ local function around_square(rule, size, o)
 	--: is(arrangement, elements.Arrange)
 	return arrangement
 end
---: is_function(around_square, { looks.Rule, Number, Shape }, { elements.Arrange })
 
 -- What the page is about: a view that is as high as there is room, and its bar at the edge of the window, however wide the rule
 -- lets it be. Room above and below is in the view. What is drawn behind it and in front ends where its content does.
 local function around_whole(rule, o)
 	--: is(rule, looks.Rule)
 	--: is(o, Shape)
+	--: returns(elements.Arrange)
 	local s, first = sizes_of(rule, o.em, nil), o.plate and 1 or 0
 	local before, after = s.before, s.after
 	local arrangement = {
@@ -524,7 +525,6 @@ local function around_whole(rule, o)
 	--: is(arrangement, elements.Arrange)
 	return arrangement
 end
---: is_function(around_whole, { looks.Rule, Shape }, { elements.Arrange })
 
 -- Drawing ------------------------------------------------------------------------------------------
 
@@ -542,12 +542,12 @@ end
 local function stops_of(stops, ink)
 	--: is(stops, List(looks.Stop))
 	--: is(ink, Number)
+	--: returns(paints.Stops)
 	local out = {}
 	--: is(out, paints.Stops)
 	for i, one in ipairs(stops) do out[i] = { one.at, value_of(one.color, ink) } end
 	return out
 end
---: is_function(stops_of, { List(looks.Stop), Number }, { paints.Stops })
 
 -- base: what of the box is painted, w by h with its border.
 local function draw_layer(list, layer, base, w, h, em, ink, pictures)
@@ -596,10 +596,10 @@ end
 local function inside_of(shape, by)
 	--: is(shape, shapes.Solid)
 	--: is(by, Number)
+	--: returns(shapes.Shape)
 	local s = display.inset(shape, by)
 	return { x = s.x, y = s.y, w = s.w, h = s.h, corners = s.corners }
 end
---: is_function(inside_of, { shapes.Solid, Number }, { shapes.Shape })
 
 -- One shadow of a box with round corners. under: whether something solid lies over it, below whose edge it has to reach.
 local function draw_shadow(list, shadow, w, h, round, border, em, ink, under)
@@ -711,8 +711,10 @@ local function has(all, word)
 	return false
 end
 
-local function no_pictures() return nil end
---: is(no_pictures, Function({ String }, { Optional(paints.Image) }))
+local function no_pictures()
+	--: returns(Optional(paints.Image))
+	return nil
+end
 
 function M.new(o)
 	--: is(o, Options)
@@ -728,6 +730,7 @@ function M.new(o)
 	-- The same one for the same values, as others tell by that whether it is another.
 	local function halo_of(halo)
 		--: is(halo, looks.Halo)
+		--: returns(Optional(display.Halo))
 		if halo.wide <= 0 then return nil end
 		local name = halo.color.value .. " " .. halo.wide
 		local known = halos[name] or { color = halo.color.value, wide = halo.wide }
@@ -735,7 +738,6 @@ function M.new(o)
 		halos[name] = known
 		return known
 	end
-	--: is_function(halo_of, { looks.Halo }, { Optional(display.Halo) })
 
 	local function ink_of(size, color, weight, align, halo)
 		--: is(halo, Optional(display.Halo))
@@ -743,23 +745,23 @@ function M.new(o)
 		--: is(color, looks.Color)
 		--: is(weight, Number)
 		--: is(align, String)
+		--: returns(Ink)
 		local name = size .. " " .. color.value .. " " .. weight .. " " .. align .. (halo and " " .. halo.color .. " " .. halo.wide or "")
 		local ink = inks[name] or { size = size, color = color, weight = weight, align = align, halo = halo }
 		--: is(ink, Ink)
 		inks[name] = ink
 		return ink
 	end
-	--: is_function(ink_of, { Number, looks.Color, Number, String, Optional(display.Halo) }, { Ink })
 
 	local function ink_in(ink, rule)
 		--: is(ink, Ink)
 		--: is(rule, looks.Rule)
+		--: returns(Ink)
 		if not rule.size and not rule.color and not rule.align and not rule.weight and not rule.halo then return ink end
 		local color, halo = rule.color, ink.halo
 		if rule.halo then halo = halo_of(rule.halo) end
 		return ink_of(rule.size or ink.size, color and color ~= looks.INK and color or ink.color, rule.weight or ink.weight, rule.align or ink.align, halo)
 	end
-	--: is_function(ink_in, { Ink, looks.Rule }, { Ink })
 
 	-- At which edge lines begin is a matter of the page and not of the language that a text is in.
 	-- letters, tab, hangs: as a field has them (ui.things).
@@ -768,6 +770,7 @@ function M.new(o)
 		--: is(letters, Optional(String))
 		--: is(tab, Optional(Number))
 		--: is(hangs, Optional(Boolean))
+		--: returns(layouts.Wanted)
 		local align = ink.align == "center" and "center" or (ink.align == "end") == rtl and "left" or "right"
 		local name = ink.size .. " " .. ink.weight .. " " .. align .. " " .. (tab or "") .. " " .. (letters or "") .. (hangs and " hangs" or "")
 		local lettered = person.lettered
@@ -779,10 +782,10 @@ function M.new(o)
 		styles[name] = { base = base, style = style }
 		return style
 	end
-	--: is_function(style_of, { Ink, Optional(String), Optional(Number), Optional(Boolean) }, { layouts.Wanted })
 
 	local function dress_of(sheet)
 		--: is(sheet, looks.Sheet)
+		--: returns(Dress)
 		local known = dresses[sheet]
 		if known then return known end
 		local watched, worn = {}, {}
@@ -801,13 +804,13 @@ function M.new(o)
 		dresses[sheet] = dress
 		return dress
 	end
-	--: is_function(dress_of, { looks.Sheet }, { Dress })
 
 	-- look: the rule that lies over that of the kind.
 	local function wear(dress, kind, look)
 		--: is(dress, Dress)
 		--: is(kind, String)
 		--: is(look, Optional(looks.Rule))
+		--: returns(Worn)
 		local all_worn = dress.worn
 		if not all_worn[kind] then all_worn[kind] = {} end
 		local by = all_worn[kind]
@@ -887,7 +890,6 @@ function M.new(o)
 		by[look or NONE] = worn
 		return worn
 	end
-	--: is_function(wear, { Dress, String, Optional(looks.Rule) }, { Worn })
 
 	-- Whether what w asks about the thing itself or one around it is so. pointer: whether to ask for the pointer and the
 	-- focus, too.
@@ -922,6 +924,7 @@ function M.new(o)
 	local function met(worn, near)
 		--: is(worn, Worn)
 		--: is(near, Near)
+		--: returns(Number, Number)
 		local mask, may = 0, 0
 		for i, c in ipairs(worn.rules.conditions) do
 			if so(c.when, near, not c.fluid) then
@@ -930,14 +933,13 @@ function M.new(o)
 		end
 		return mask, may
 	end
-	--: is_function(met, { Worn, Near }, { Number, Number })
 
 	local function rule_of(worn, mask)
 		--: is(worn, Worn)
 		--: is(mask, Number)
+		--: returns(looks.Rule)
 		return now_of(worn.rules, mask, em).rule
 	end
-	--: is_function(rule_of, { Worn, Number }, { looks.Rule })
 
 	-- The arrangement of now for these names; make(): if there is none yet.
 	local function known(now, names, more, bar, make, size)
@@ -947,6 +949,7 @@ function M.new(o)
 		--: is(bar, Optional(bars.Bar))
 		--: is(make, Function({}, { elements.Arrange }))
 		--: is(size, Optional(Size))
+		--: returns(elements.Arrange)
 		for _, one in ipairs(now.boxes) do
 			if one.more == more and one.bar == bar and one.size == size and same_names(one.names, names) then return one.arrange end
 		end
@@ -954,7 +957,6 @@ function M.new(o)
 		now.boxes[#now.boxes + 1] = { names = names, more = more, bar = bar, size = size, arrange = made }
 		return made
 	end
-	--: is_function(known, { Now, List(String), String, Optional(bars.Bar), Function({}, { elements.Arrange }), Optional(Size) }, { elements.Arrange })
 
 	-- ring: whether it can have the focus itself. full: whether something in it would hide a ring.
 	local function overs(worn, ring, full)
@@ -992,6 +994,7 @@ function M.new(o)
 		--: is(may, Number)
 		--: is(ink, Ink)
 		--: is(d, Dressed)
+		--: returns(elements.Element)
 		local now, own, middle, ring, full = now_of(worn.rules, mask, em), d.own, d.middle == true, d.ring == true, d.full == true
 		local rule = now.rule
 		local above = overs(worn, ring, full)
@@ -1003,7 +1006,6 @@ function M.new(o)
 		return { kind = "group", key = d.key, is = d.is, arrange = arranged, children = d.children, one = d.one, felt = worn.felt, above = d.above,
 			least = now.least or d.least or own and max(own[1] or 0, now.bare), bare = now.bare, clip = rule.most_h and now.clip, as = whole_of(now, d.alone, d.behind), last = d.last }
 	end
-	--: is_function(box, { Worn, Number, Number, Ink, Dressed }, { elements.Element })
 
 	local function scrolls(worn, mask, may, ink, d)
 		--: is(worn, Worn)
@@ -1011,6 +1013,7 @@ function M.new(o)
 		--: is(may, Number)
 		--: is(ink, Ink)
 		--: is(d, Scrolled)
+		--: returns(elements.Element)
 		local now, own, ring = now_of(worn.rules, mask, em), d.own, d.ring == true
 		local rule, bar, both = now.rule, d.bar, d.across
 		-- The arrangement asks the bar and the size, so there is one for each.
@@ -1028,7 +1031,6 @@ function M.new(o)
 			-- What scrolls can be as narrow as there is room, as in a page.
 			least = now.least or max(own and own[1] or 0, now.bare), bare = now.bare, clip = now.clip, as = whole_of(now, d.alone, nil) }
 	end
-	--: is_function(scrolls, { Worn, Number, Number, Ink, Scrolled }, { elements.Element })
 
 	local SHARP = {}
 	--: is(SHARP, List(Number))
@@ -1041,6 +1043,7 @@ function M.new(o)
 		--: is(may, Number)
 		--: is(ink, Ink)
 		--: is(d, Pictured)
+		--: returns(elements.Element)
 		local now = now_of(worn.rules, mask, em)
 		local arranged = known(now, NO_NAMES, "picture " .. d.w .. " " .. d.h, nil, function()
 			return around_picture(now.rule, d.w, d.h, { em = em, rtl = rtl, plate = worn.plate, overs = overs(worn, false, false), middle = false, own = nil })
@@ -1057,7 +1060,6 @@ function M.new(o)
 		return { kind = "group", key = d.key, is = d.is, arrange = arranged, children = children, felt = worn.felt, clip = now.rule.most_h and now.clip, as = now.as,
 			least = now.least or now.bare, bare = now.bare }
 	end
-	--: is_function(pictured, { Worn, Number, Number, Ink, Pictured }, { elements.Element })
 
 	-- size: logical pixels; drawing: what is in it.
 	local function square(worn, mask, may, ink, size, drawing)
@@ -1067,6 +1069,7 @@ function M.new(o)
 		--: is(ink, Ink)
 		--: is(size, Number)
 		--: is(drawing, elements.Element)
+		--: returns(elements.Element)
 		local now = now_of(worn.rules, mask, em)
 		local arranged = known(now, NO_NAMES, "square " .. size, nil, function()
 			return around_square(now.rule, size, { em = em, rtl = rtl, plate = worn.plate, overs = overs(worn, false, false), middle = false, own = nil })
@@ -1079,18 +1082,17 @@ function M.new(o)
 			-- It never gets narrower, wherever it stands.
 			least = max(s.least_w, min(s.most_w, size)) }
 	end
-	--: is_function(square, { Worn, Number, Number, Ink, Number, elements.Element }, { elements.Element })
 
 	-- The arrangement of what the page is about: a plate if there is one, a view, its bar, and what is in front.
 	local function around_main(worn, mask)
 		--: is(worn, Worn)
 		--: is(mask, Number)
+		--: returns(elements.Arrange)
 		local now = now_of(worn.rules, mask, em)
 		return known(now, NO_NAMES, "main", nil, function()
 			return around_whole(now.rule, { em = em, rtl = rtl, plate = worn.plate, overs = overs(worn, false, false), middle = false, own = nil })
 		end)
 	end
-	--: is_function(around_main, { Worn, Number }, { elements.Arrange })
 
 	-- What the page is about, with a view and its bar as children.
 	local function main(worn, mask, may, ink, key, children, arranged)
@@ -1101,19 +1103,19 @@ function M.new(o)
 		--: is(key, String)
 		--: is(children, List(elements.Element))
 		--: is(arranged, elements.Arrange)
+		--: returns(elements.Element)
 		drawings(worn, mask, may, ink, false, children, false)
 		return { kind = "group", key = key, arrange = arranged, children = children, felt = worn.felt, as = now_of(worn.rules, mask, em).as }
 	end
-	--: is_function(main, { Worn, Number, Number, Ink, String, List(elements.Element), elements.Arrange }, { elements.Element })
 
 	local function text_in(words, ink, key, is, letters)
 		--: is(words, String)
 		--: is(ink, Ink)
 		--: is(key, Optional(String)); is(letters, Optional(String))
 		--: is(is, Optional(controls.Is))
+		--: returns(elements.Element)
 		return { kind = "text", key = key, is = is, text = words, style = style_of(ink, letters), color = ink.color.value, halo = ink.halo, wide = true }
 	end
-	--: is_function(text_in, { String, Ink, Optional(String), Optional(controls.Is), Optional(String) }, { elements.Element })
 
 	return { em = em, of = dress_of, wear = wear, met = met, rule = rule_of, box = box, scrolls = scrolls, ink = ink_of, inked = ink_in, style = style_of,
 		text = text_in, picture = pictures, pictured = pictured, square = square, around_main = around_main, main = main, drawings = drawings }

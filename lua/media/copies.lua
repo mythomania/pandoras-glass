@@ -20,18 +20,20 @@ local NAME, MOST_TRIES = "copy", 1000
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Copies)
 	return { tools = options.tools, place = options.place, folder = options.folder, count = 0 }
 end
---: is_function(M.new, { Options }, { Copies })
 
 function M.copy(copies, file, told)
 	--: is(copies, Copies)
 	--: is(file, files.File)
 	--: is(told, results.Told(Copy))
+	--: returns(results.Running)
 	local steps, tries, add_folder = results.steps_with_progress(), 0, copies.folder.add_folder
 	if not add_folder then return results.later(copies.tools, told, results.failed("nothing can be added there")) end
 	local add = add_folder
 	local function make()
+		--: returns()
 		copies.count, tries = copies.count + 1, tries + 1
 		local name = ("copy%d"):format(copies.count)
 		steps.now(add(name, function(added)
@@ -40,11 +42,11 @@ function M.copy(copies, file, told)
 			local own, place, is_removed = added.value, copies.place:only(name, "read"), false
 			local function remove(next_)
 				--: is(next_, Function({}, {}))
+				--: returns()
 				if is_removed then return end
 				is_removed = true
 				folders.remove_with_contents(own, function() next_() end)
 			end
-			--: is_function(remove, { Function({}, {}) }, {})
 			if not place then return remove(function() told(results.failed("this place can't be given to a program")) end) end
 			local copying = pieces.copy(file, pieces.in_folder({ folder = own, name = NAME }), function(result)
 				if result.is ~= "done" then return remove(function() told(result) end) end
@@ -56,10 +58,8 @@ function M.copy(copies, file, told)
 			steps.now(copying)
 		end))
 	end
-	--: is_function(make, {}, {})
 	make()
 	return steps.running
 end
---: is_function(M.copy, { Copies, files.File, results.Told(Copy) }, { results.Running })
 
 return M

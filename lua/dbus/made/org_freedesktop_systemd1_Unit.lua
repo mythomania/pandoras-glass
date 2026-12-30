@@ -135,71 +135,71 @@ local writing = {}
 
 function reading.SuososE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_uosos)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:o(), item3 = from:s(), item4 = from:o(), item5 = from:s() }
 	--: is(struct, Struct_uosos)
 	return struct
 end
---: is_function(reading.SuososE, { wire.Reader }, { Struct_uosos })
 
 function reading.aSuososE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_uosos))
 	local list = wire.items(from, 8, reading.SuososE)
 	--: is(list, List(Struct_uosos))
 	return list
 end
---: is_function(reading.aSuososE, { wire.Reader }, { List(Struct_uosos) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.SuoE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_uo)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:o() }
 	--: is(struct, Struct_uo)
 	return struct
 end
---: is_function(reading.SuoE, { wire.Reader }, { Struct_uo })
 
 function reading.SsbbsiE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_sbbsi)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:b(), item3 = from:b(), item4 = from:s(), item5 = from:i() }
 	--: is(struct, Struct_sbbsi)
 	return struct
 end
---: is_function(reading.SsbbsiE, { wire.Reader }, { Struct_sbbsi })
 
 function reading.aSsbbsiE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_sbbsi))
 	local list = wire.items(from, 8, reading.SsbbsiE)
 	--: is(list, List(Struct_sbbsi))
 	return list
 end
---: is_function(reading.aSsbbsiE, { wire.Reader }, { List(Struct_sbbsi) })
 
 function reading.SssE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ss)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:s() }
 	--: is(struct, Struct_ss)
 	return struct
 end
---: is_function(reading.SssE, { wire.Reader }, { Struct_ss })
 
 function reading.aSssE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ss))
 	local list = wire.items(from, 8, reading.SssE)
 	--: is(list, List(Struct_ss))
 	return list
 end
---: is_function(reading.aSssE, { wire.Reader }, { List(Struct_ss) })
 
 function writing.SsvE(to, value)
 	--: is(to, wire.Writer)
@@ -1700,6 +1700,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -1813,7 +1814,6 @@ local function read_onto(old, from)
 		DebugInvocation = calls.newer(all.DebugInvocation, old.DebugInvocation)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

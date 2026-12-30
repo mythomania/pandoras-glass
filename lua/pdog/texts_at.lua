@@ -35,49 +35,54 @@ local M = {}
 -- What pdog.ways.table shows as a table, unless its text was changed.
 local TABLES = { csv = true, tsv = true, tab = true } --: is(TABLES, Set(String))
 
-local function name_of(path) return path:match("[^/]*$") or path end
---: is_function(name_of, { String }, { String })
+local function name_of(path)
+	--: is(path, String)
+	--: returns(String)
+	return path:match("[^/]*$") or path
+end
 local function is_below(path, folder)
 	--: is(path, String); is(folder, String)
+	--: returns(Boolean)
 	local from = folder == "/" and "/" or folder .. "/"
 	return path == folder or path:sub(1, #from) == from
 end
---: is_function(is_below, { String, String }, { Boolean })
 local function object(given)
 	--: is(given, Map(String, Json))
+	--: returns(Json)
 	return { is = "object", fields = given }
 end
---: is_function(object, { Map(String, Json) }, { Json })
 local function fields_of(given)
 	--: is(given, Optional(Json))
+	--: returns(Map(String, Json))
 	local out = {} --: is(out, Map(String, Json))
 	if type(given) == "table" and given.is == "object" then
 		for key, one in pairs(given.fields) do out[key] = one end
 	else return out end
 	return out
 end
---: is_function(fields_of, { Optional(Json) }, { Map(String, Json) })
 
 local function is_text_of(content, text)
 	--: is(content, pieces.Pieces); is(text, String)
+	--: returns(Boolean)
 	return pieces.is_equal(content, pieces.of(text))
 end
---: is_function(is_text_of, { pieces.Pieces, String }, { Boolean })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Texts)
 	-- The view's state of a closed one whose changes are in a table and not in its text, which can't be changed here.
 	local function is_in_table(path)
 		--: is(path, String)
+		--: returns(Boolean)
 		local view = fields_of(fields_of(o.written.before(path)).view)
 		if not TABLES[(path:match("%.([^./]*)$") or ""):lower()] or view.as == "text" then return false end
 		if view.draft ~= nil then return true end
 		for _, one in pairs(fields_of(view.tables)) do if #values.items(fields_of(one).changes) > 0 then return true end end
 		return false
 	end
-	--: is_function(is_in_table, { String }, { Boolean })
 	local function changed(folder)
 		--: is(folder, String)
+		--: returns(Map(String, String), Set(String))
 		local out, others, open = {}, {}, o.windows() --: is(out, Map(String, String)); is(others, Set(String))
 		for path, one in pairs(open) do
 			if not is_below(path, folder) or not one.is_unsaved() then continue end
@@ -91,10 +96,10 @@ function M.new(o)
 		end
 		return out, others
 	end
-	--: is_function(changed, { String }, { Map(String, String), Set(String) })
 
 	local function read(path, told)
 		--: is(path, String); is(told, Function({ Optional(files.File), String, Optional(String) }, {}))
+		--: returns()
 		folders.find(o.folder(path:match("^(.*)/[^/]*$") ~= "" and path:match("^(.*)/[^/]*$") or "/"), name_of(path), function(found)
 			if found.is ~= "done" then return told(nil, "", results.why(found)) end
 			local entry = found.value
@@ -106,14 +111,15 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is_function(read, { String, Function({ Optional(files.File), String, Optional(String) }, {}) }, {})
 
 	-- Reads what isn't open, one after the other, and then calls told with what each has, all of it at once so that nothing can be opened meanwhile.
 	local function take(paths, told)
 		--: is(paths, List(String)); is(told, Function({ Optional(Map(String, One)), Optional(String) }, {}))
+		--: returns()
 		local contents = {} --: is(contents, Map(String, String))
 		local function next_(i)
 			--: is(i, Number)
+			--: returns()
 			local path = paths[i]
 			if path and o.windows()[path] then return next_(i + 1) end
 			if path then
@@ -145,14 +151,13 @@ function M.new(o)
 			if is_missing then return next_(1) end
 			told(out, nil)
 		end
-		--: is_function(next_, { Number }, {})
 		next_(1)
 	end
-	--: is_function(take, { List(String), Function({ Optional(Map(String, One)), Optional(String) }, {}) }, {})
 
 	-- The state of its view, with which it opens again. in_file: what its text was made from.
 	local function close(path, in_file, is_unsaved)
 		--: is(path, String); is(in_file, Optional(String)); is(is_unsaved, Boolean)
+		--: returns()
 		local how = fields_of(o.written.before(path))
 		local view = fields_of(how.view)
 		if in_file then view.given = text_files.digest(in_file) end
@@ -160,9 +165,9 @@ function M.new(o)
 		how.at, how.view = how.at or o.at_of(path), object(view)
 		o.written.closed(path, object(how), is_unsaved, true)
 	end
-	--: is_function(close, { String, Optional(String), Boolean }, {})
 	local function put_back(one)
 		--: is(one, One)
+		--: returns()
 		local field = one.field
 		if field then return field:touched() end
 		local saved = one.on:out()
@@ -174,10 +179,10 @@ function M.new(o)
 		if one.was_unsaved and view.given ~= nil then made_from = nil end
 		close(one.path, made_from, not is_text_of(saved.content, one.in_file))
 	end
-	--: is_function(put_back, { One }, {})
 
 	local function step(paths, texts, go, told)
 		--: is(paths, Map(Number, String)); is(texts, List(edits.Text)); is(go, edit_set.Step); is(told, Told)
+		--: returns()
 		local all = {} --: is(all, List(String))
 		for _, path in pairs(paths) do all[#all + 1] = path end
 		table.sort(all)
@@ -200,18 +205,18 @@ function M.new(o)
 			told(function(told_back) step(paths, texts, done.back, told_back) end, nil)
 		end)
 	end
-	--: is_function(step, { Map(Number, String), List(edits.Text), edit_set.Step, Told }, {})
 
 	local function unsaved(folder)
 		--: is(folder, String)
+		--: returns(Number)
 		local count, open = 0, o.windows()
 		for path, one in pairs(open) do if is_below(path, folder) and one.is_unsaved() then count = count + 1 end end
 		for _, path in ipairs(o.written.unsaved()) do if not open[path] and is_below(path, folder) then count = count + 1 end end
 		return count
 	end
-	--: is_function(unsaved, { String }, { Number })
 	local function save_closed(path, told)
 		--: is(path, String); is(told, Function({ Optional(String) }, {}))
+		--: returns()
 		local saved, view = o.written.texts(path).text, fields_of(fields_of(o.written.before(path)).view)
 		if not saved or is_in_table(path) then return told("It has to be opened to be saved.") end
 		read(path, function(file, bytes, why)
@@ -233,7 +238,6 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is_function(save_closed, { String, Function({ Optional(String) }, {}) }, {})
 
 	return { changed = changed, unsaved = unsaved, apply = function(set, chosen, told)
 		local paths, texts = {}, {} --: is(paths, Map(Number, String)); is(texts, List(edits.Text))
@@ -258,6 +262,7 @@ function M.new(o)
 		table.sort(all)
 		local function next_(i)
 			--: is(i, Number)
+			--: returns()
 			local path = all[i]
 			if not path then return told(count, wrong) end
 			save_closed(path, function(why)
@@ -265,10 +270,8 @@ function M.new(o)
 				next_(i + 1)
 			end)
 		end
-		--: is_function(next_, { Number }, {})
 		next_(1)
 	end }
 end
---: is_function(M.new, { Options }, { Texts })
 
 return M

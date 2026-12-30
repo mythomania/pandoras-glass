@@ -19,6 +19,7 @@ local WIDE, HIGH = 620, 440
 
 local function desktop_palette(tools)
 	--: is(tools, Options)
+	--: returns(Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }))
 	return function(o)
 		--: is(o, presentations.PaletteOptions)
 		local commands = o.commands
@@ -49,6 +50,5 @@ local function desktop_palette(tools)
 			end, closed = o.closed })
 	end
 end
---: is_function(desktop_palette, { Options }, { Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }) })
 
 return desktop_palette

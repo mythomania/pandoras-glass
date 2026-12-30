@@ -49,33 +49,34 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 
 local function fields_of(state)
 	--: is(state, Optional(Json))
+	--: returns(Map(String, Json))
 	if type(state) == "table" and state.is == "object" then return state.fields end
 	return {}
 end
---: is_function(fields_of, { Optional(Json) }, { Map(String, Json) })
 
 local function name_of(path)
 	--: is(path, String)
+	--: returns(String)
 	return path:match("([^/]+)/*$") or path
 end
---: is_function(name_of, { String }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(thing_window.Travel)
 	local function is_place(own)
 		--: is(own, Own)
+		--: returns(Boolean)
 		return own.is_place() and o.is_place(own.thing.at)
 	end
-	--: is_function(is_place, { Own }, { Boolean })
 
 	-- What was asked of a window whose next place isn't there yet, by the window's id: it's done there, one after the other.
 	local waiting = {} --: is(waiting, Map(Number, List(Function({ Own }, {}))))
 	local function in_turn(own, ask)
 		--: is(own, Own); is(ask, Function({ Own }, {}))
+		--: returns()
 		local queue = waiting[own.id]
 		if queue then queue[#queue + 1] = ask else ask(own) end
 	end
-	--: is_function(in_turn, { Own, Function({ Own }, {}) }, {})
 	local function arrived(from, now)
 		--: is(from, Own); is(now, Own)
 		local queue = waiting[from.id] or {}
@@ -87,6 +88,7 @@ function M.new(o)
 	-- apart: nil: whatever it is. "window", "tab": only if it's shown as a place; anything else opens as it does by itself, in a window of its own or as another tab, with `steps`.
 	local function go(own, at, name, entry, steps, keeps_size, done, view, apart)
 		--: is(own, Own); is(at, String); is(name, String); is(entry, Optional(visits.Entry)); is(steps, Optional(stepping.Stepping)); is(keeps_size, Boolean); is(done, Function({ Own, visits.Entry }, {})); is(view, Optional(String)); is(apart, Optional(String))
+		--: returns(Boolean)
 		local into = own.again_here()
 		if not into then return false end
 		local now, state = fields_of(own.out()), {} --: is(state, Map(String, Json))
@@ -129,12 +131,15 @@ function M.new(o)
 		end, own, wanted)
 		return true
 	end
-	--: is_function(go, { Own, String, String, Optional(visits.Entry), Optional(stepping.Stepping), Boolean, Function({ Own, visits.Entry }, {}), Optional(String), Optional(String) }, { Boolean })
-	local function left_by(new, left) if new.visits then new.visits.left(left) end end
-	--: is_function(left_by, { Own, visits.Entry }, {})
+	local function left_by(new, left)
+		--: is(new, Own); is(left, visits.Entry)
+		--: returns()
+		if new.visits then new.visits.left(left) end
+	end
 	-- A view is made for one address, and what it's given there (way.Around) holds it. So for another address there is another view, with the state of this one.
 	local function again(own)
 		--: is(own, Own)
+		--: returns()
 		local into = own.again_here()
 		if not into then return end
 		local state = {} --: is(state, Map(String, Json))
@@ -158,12 +163,12 @@ function M.new(o)
 			arrived(own, new)
 		end, own, nil)
 	end
-	--: is_function(again, { Own }, {})
 
 	local parent_of = o.parent_of
 
 	local function revisit(own, is_forth)
 		--: is(own, Own); is(is_forth, Boolean)
+		--: returns(Optional(Function({}, {})))
 		local been = own.visits
 		local entry = been and been.next(is_forth)
 		if not been or not entry then return nil end
@@ -175,18 +180,18 @@ function M.new(o)
 			end)
 		end
 	end
-	--: is_function(revisit, { Own, Boolean }, { Optional(Function({}, {})) })
 
 	-- What a window's stepping knows the shown thing as: by the name that it was opened under, if that was a link.
 	local function known_of(own)
 		--: is(own, Own)
+		--: returns(stepping.Known)
 		local through = own.through
 		return { at = own.thing.at, name = through and name_of(through) or own.thing.name }
 	end
-	--: is_function(known_of, { Own }, { stepping.Known })
 	-- find(steps, from, told): asks the place for what is to be shown instead. none: said if there is nothing.
 	local function step(own, none, find)
 		--: is(own, Own); is(none, String); is(find, Function({ stepping.Stepping, stepping.Known, Function({ Optional(stepping.Known) }, {}) }, {}))
+		--: returns()
 		in_turn(own, function(now)
 			local steps = now.steps
 			if not steps then return end
@@ -199,7 +204,6 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is_function(step, { Own, String, Function({ stepping.Stepping, stepping.Known, Function({ Optional(stepping.Known) }, {}) }, {}) }, {})
 
 	return { known = known_of, again = function(own) in_turn(own, again) end, beside = function(own, by)
 		if not own.steps or not own.again_here() then return nil end
@@ -231,6 +235,5 @@ function M.new(o)
 		end
 	end }
 end
---: is_function(M.new, { Options }, { thing_window.Travel })
 
 return M

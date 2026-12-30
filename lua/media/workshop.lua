@@ -38,16 +38,16 @@ M.MOST_MEMORY_BYTES, M.MOST_SECONDS = 4 * 2 ^ 30, 600
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Workshop)
 	return { tools = options.tools, program = options.program, place = options.place, folder = options.folder, environment = options.environment, most_seconds = M.MOST_SECONDS, count = 0 }
 end
---: is_function(M.new, { Options }, { Workshop })
 
 function M.for_longer(workshop, seconds)
 	--: is(workshop, Workshop)
 	--: is(seconds, Number)
+	--: returns(Workshop)
 	return { tools = workshop.tools, program = workshop.program, place = workshop.place, folder = workshop.folder, environment = workshop.environment, most_seconds = math.max(M.MOST_SECONDS, seconds), count = 0 }
 end
---: is_function(M.for_longer, { Workshop, Number }, { Workshop })
 
 -- Starts it, and tells how it ended. seconds: nil: whoever feeds it looks after that
 local function start_program(workshop, place, call, has_input, seconds, told)
@@ -57,15 +57,16 @@ local function start_program(workshop, place, call, has_input, seconds, told)
 	--: is(has_input, Boolean)
 	--: is(seconds, Optional(Number))
 	--: is(told, results.Told(Output))
+	--: returns(Optional(commands.Run))
 	local program, output, said = workshop.program, {}, {}
 	--: is(output, List(String))
 	--: is(said, List(String))
 	local function later(trouble)
 		--: is(trouble, results.Trouble)
+		--: returns(Optional(commands.Run))
 		workshop.tools.wake(function() told(trouble) end, workshop.tools.now_ms())
 		return nil
 	end
-	--: is_function(later, { results.Trouble }, { Optional(commands.Run) })
 	if not program.is_shut_in then return later(results.failed(program.name .. " isn't shut in, and it's given what may come from strangers")) end
 	local run, why, refusal = program:run(call, { directory = place, environment = workshop.environment, input = has_input, network = false, notes_files = nil, limits = { memory_bytes = M.MOST_MEMORY_BYTES, seconds = seconds } }, {
 		output = function(bytes) output[#output + 1] = bytes end, said = function(bytes) said[#said + 1] = bytes end, ended = function(ending)
@@ -81,22 +82,22 @@ local function start_program(workshop, place, call, has_input, seconds, told)
 	local reason = why or "it can't be started"
 	return later(refusal == "not_now" and { is = "not now", why = reason, again_in_ms = nil } or results.failed(reason))
 end
---: is_function(start_program, { Workshop, places.Place, words.Call, Boolean, Optional(Number), results.Told(Output) }, { Optional(commands.Run) })
 
 -- Some programs end by themselves when they are told to, with a number of their own, such as FFmpeg with 255. Nothing here lasts, so nothing is unclear then.
 local function as_stopped(steps, result)
 	--: is(steps, results.Steps)
 	--: is(result, results.Result(T))
+	--: returns(results.Result(T))
 	if result.is ~= "done" and steps.is_stopped() then return { is = "stopped" } end
 	return result
 end
---: is_function(as_stopped, { results.Steps, results.Result(T) }, { results.Result(T) })
 
 function M.ask(workshop, place, call, told)
 	--: is(workshop, Workshop)
 	--: is(place, places.Place)
 	--: is(call, words.Call)
 	--: is(told, results.Told(Output))
+	--: returns(results.Running)
 	local steps = results.steps()
 	local run = start_program(workshop, place, call, false, workshop.most_seconds, function(result) told(as_stopped(steps, result)) end)
 	if run then
@@ -105,24 +106,25 @@ function M.ask(workshop, place, call, told)
 	end
 	return steps.running
 end
---: is_function(M.ask, { Workshop, places.Place, words.Call, results.Told(Output) }, { results.Running })
 
 function M.work(workshop, inputs, start, told)
 	--: is(workshop, Workshop)
 	--: is(inputs, List(Input))
 	--: is(start, Function({ Bench(T) }, {}))
 	--: is(told, results.Told(T))
+	--: returns(results.Running)
 	local steps, names, count, tries, is_told = results.steps(), {}, 0, 0, false
 	--: is(names, List(String))
 	local function begin(own, place)
 		--: is(own, folders.Subfolder)
 		--: is(place, places.Place)
+		--: returns()
 		local function name(ending)
 			--: is(ending, String)
+			--: returns(String)
 			count = count + 1
 			return ("%d.%s"):format(count, ending)
 		end
-		--: is_function(name, { String }, { String })
 		-- Nothing of this can be stopped, as then something would be left there.
 		local function tell(result)
 			--: is(result, results.Result(T))
@@ -136,6 +138,7 @@ function M.work(workshop, inputs, start, told)
 			--: is(seconds, Optional(Number))
 			--: is(has_input, Boolean)
 			--: is(next_, Function({ String, String }, {}))
+			--: returns(Optional(commands.Run))
 			local run = start_program(workshop, place, call, has_input, seconds, function(result)
 				if result.is ~= "done" then return tell(result) end
 				next_(result.value.output, result.value.said)
@@ -146,11 +149,11 @@ function M.work(workshop, inputs, start, told)
 			end
 			return run
 		end
-		--: is_function(run_it, { words.Call, Optional(Number), Boolean, Function({ String, String }, {}) }, { Optional(commands.Run) })
 		local function add(wanted, content, next_)
 			--: is(wanted, String)
 			--: is(content, String)
 			--: is(next_, Function({}, {}))
+			--: returns()
 			local add_file = own.add_file
 			if not add_file then return tell(results.failed("nothing can be added there")) end
 			steps.now(add_file({ name = wanted, content = content }, function(added)
@@ -158,7 +161,6 @@ function M.work(workshop, inputs, start, told)
 				next_()
 			end))
 		end
-		--: is_function(add, { String, String, Function({}, {}) }, {})
 		local bench = { folder = own, place = place, steps = steps, names = names, name = name, add = add, tell = tell, run = function(call, input, next_)
 			local run = run_it(call, workshop.most_seconds, input ~= nil, next_)
 			if not run or not input then return end
@@ -173,6 +175,7 @@ function M.work(workshop, inputs, start, told)
 			if not started then return end
 			local run, waited, since = started, 0, tools.now_ms()
 			local function is_stuck()
+				--: returns(Boolean)
 				local waiting = run:waiting()
 				if waiting ~= waited then waited, since = waiting, tools.now_ms() end
 				if tools.now_ms() - since < workshop.most_seconds * 1000 then return false end
@@ -181,13 +184,13 @@ function M.work(workshop, inputs, start, told)
 				tell(results.failed(("%s stood still for %.0f s"):format(workshop.program.name, workshop.most_seconds)))
 				return true
 			end
-			--: is_function(is_stuck, {}, { Boolean })
 			local function wait_for_end()
+				--: returns()
 				if is_over or is_told or steps.is_stopped() or is_stuck() then return end
 				tools.wake(wait_for_end, tools.now_ms() + 1000)
 			end
-			--: is_function(wait_for_end, {}, {})
 			local function go_on()
+				--: returns()
 				if is_over or is_told or steps.is_stopped() then return end
 				if run:waiting() > MOST_WAITING then
 					if is_stuck() then return end
@@ -205,7 +208,6 @@ function M.work(workshop, inputs, start, told)
 					tools.wake(go_on, tools.now_ms())
 				end)
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end, find = function(wanted, next_)
 			steps.now(folders.find(own, wanted, function(found)
@@ -216,6 +218,7 @@ function M.work(workshop, inputs, start, told)
 			end))
 		end } --: is(bench, Bench(T))
 		local function write()
+			--: returns()
 			if steps.is_stopped() then return tell({ is = "stopped" }) end
 			local input = inputs[#names + 1]
 			if not input then return start(bench) end
@@ -225,14 +228,13 @@ function M.work(workshop, inputs, start, told)
 				write()
 			end)
 		end
-		--: is_function(write, {}, {})
 		write()
 	end
-	--: is_function(begin, { folders.Subfolder, places.Place }, {})
 	local add_folder = workshop.folder.add_folder
 	if not add_folder then return results.later(workshop.tools, told, results.failed("nothing can be added there")) end
 	local add = add_folder
 	local function make()
+		--: returns()
 		workshop.count, tries = workshop.count + 1, tries + 1
 		local name = ("%d"):format(workshop.count)
 		steps.now(add(name, function(added)
@@ -243,10 +245,8 @@ function M.work(workshop, inputs, start, told)
 			folders.remove_with_contents(own, function() told(results.failed("this place can't be given to a program that writes")) end)
 		end))
 	end
-	--: is_function(make, {}, {})
 	make()
 	return steps.running
 end
---: is_function(M.work, { Workshop, List(Input), Function({ Bench(T) }, {}), results.Told(T) }, { results.Running })
 
 return M

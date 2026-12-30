@@ -38,6 +38,7 @@ end
 -- The second child, with room around it, on the first; as wide as it would like to be, within these bounds.
 local function around(across, down, least, most)
 	--: is(across, Number); is(down, Number); is(least, Number); is(most, Number)
+	--: returns(elements.Arrange)
 	return { widths = function(children)
 		local _, wide = children.at(2):widths()
 		wide = max(least, min(most, wide)) + 2 * across
@@ -51,7 +52,6 @@ local function around(across, down, least, most)
 		return room.w, h + 2 * down
 	end }
 end
---: is_function(around, { Number, Number, Number, Number }, { elements.Arrange })
 local LIST, TEXT, ROW = around(AROUND, AROUND, WIDE, WIDE), around(AROUND, AROUND, 0, MOST_WIDE), around(8, 4, 0, math.huge)
 local PARTS, LINES = arranges.column(6), arranges.column(1)
 -- As high as the items, up to MOST_HIGH.
@@ -75,15 +75,16 @@ end
 --: Read = { ink = Number, texts = Map(String, List(elements.Element)) }
 local function described(o, help, popup, read)
 	--: is(o, Options); is(help, field_help.Help); is(popup, field_help.Popup); is(read, Read)
+	--: returns(elements.Element)
 	local colors, person, items = o.colors(), o.person, popup.items
 	local function explained(text, size, ink)
 		--: is(text, String); is(size, Number); is(ink, Number)
+		--: returns(List(elements.Element))
 		if read.ink ~= colors.ink then read.ink, read.texts = colors.ink, {} end
 		local new = read.texts[text] or marked_up.elements(text, { person = person, size = size, ink = ink, line = colors.line, halo = colors.halo, wide = true, most_bytes = field_help.MOST })
 		read.texts[text] = new
 		return new
 	end
-	--: is_function(explained, { String, Number, Number }, { List(elements.Element) })
 	local children, explaining, by_kind = {}, {}, code_colors.problems(colors.ink) --: is(children, List(elements.Element)); is(explaining, List(elements.Element))
 	for i, one in ipairs(popup.texts) do
 		local kind = one.kind
@@ -104,6 +105,7 @@ local function described(o, help, popup, read)
 		end } --: is(source, controls.Source)
 		local function item(key)
 			--: is(key, String)
+			--: returns(elements.Element)
 			local i = tonumber(key) or 0
 			local one, is_active = items[i], i == popup.active
 			if not one then return { kind = "drawing", w = 0, h = 0, draw = sheet, args = {} } end
@@ -113,7 +115,6 @@ local function described(o, help, popup, read)
 				{ kind = "drawing", w = 0, h = 0, draw = row_back, args = { colors.round, colors.active, is_active and 1 or 0, colors.active_line or colors.ink } },
 				{ kind = "group", arrange = LINES, children = lines } } }
 		end
-		--: is_function(item, { String }, { elements.Element })
 		children[#children + 1] = { kind = "group", arrange = LIMITED, children = { { kind = "view", key = "items", source = source, item = item, fill = arranges.lines, grows = true,
 			is = { role = "listbox", name = popup.kind == "completion" and "Suggestions" or "Fixes", active = popup.active > 0 and tostring(popup.active) or nil, asked = popup.active } } } }
 	end
@@ -121,7 +122,6 @@ local function described(o, help, popup, read)
 	for _, one in ipairs(explaining) do children[#children + 1] = one end
 	return { kind = "group", arrange = #items > 0 and LIST or TEXT, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = PARTS, children = children } } }
 end
---: is_function(described, { Options, field_help.Help, field_help.Popup, Read }, { elements.Element })
 
 function Popup:close()
 	local near = self.near
@@ -159,12 +159,12 @@ function Popup:show(field, x, y, w, h)
 	if not near then
 		local read = { ink = 0, texts = {} } --: is(read, Read)
 		local function root()
+			--: returns(elements.Element)
 			help.changes:read("")
 			local popup = help.popup
 			if not popup then return { kind = "drawing", w = 1, h = 1, draw = function() end, args = {} } end
 			return described(self.o, help, popup, read)
 		end
-		--: is_function(root, { String }, { elements.Element })
 		near = self.o.open(root, place, function(what)
 			if what == "enter" then help:hold(true) elseif what == "leave" then help:hold(false) end
 			return false
@@ -179,10 +179,10 @@ end
 
 function Popup:event(e)
 	--: is(e, windows.Event)
+	--: returns(Boolean)
 	local near = self.near
 	return near ~= nil and near:event(e)
 end
---: is_function(Popup.event, { Popup, windows.Event }, { Boolean })
 
 function Popup:backs(out)
 	--: is(out, List(behinds.Back))
@@ -196,10 +196,10 @@ function Popup:is_drawn()
 end
 
 function Popup:next_ms()
+	--: returns(Optional(Number))
 	local near = self.near
 	return near and near:next_ms()
 end
---: is_function(Popup.next_ms, { Popup }, { Optional(Number) })
 
 M.Popup = Popup
 

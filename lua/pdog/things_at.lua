@@ -41,22 +41,23 @@ local MOST_GONE = 2000
 
 function M.link(at, name)
 	--: is(at, String); is(name, String)
+	--: returns(Thing)
 	local own = { at = at, seen = at, type = thing.LINK, name = name, value = { is = "link", told_by = "", name = name, leads_to = at }, can = {} } --: is(own, Thing)
 	return own
 end
---: is_function(M.link, { String, String }, { Thing })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(ThingsAt)
 	local gone, count = {}, 0 --: is(gone, Set(String)); is(count, Number)
 	local function note(at, is_gone)
 		--: is(at, String); is(is_gone, Boolean)
+		--: returns()
 		if is_gone and not gone[at] then
 			if count >= MOST_GONE then gone, count = {}, 0 end
 			gone[at], count = true, count + 1
 		elseif not is_gone and gone[at] then gone[at], count = nil, count - 1 end
 	end
-	--: is_function(note, { String, Boolean }, {})
 	local own = { find = function(at, told)
 		if links.is_web(at) then
 			local title = o.title
@@ -77,6 +78,5 @@ function M.new(o)
 	end, is_gone = function(at) return gone[thing.place(at)] == true end } --: is(own, ThingsAt)
 	return own
 end
---: is_function(M.new, { Options }, { ThingsAt })
 
 return M

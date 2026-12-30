@@ -15,9 +15,11 @@ local AHEAD, BYTES, SMALL = 64, 2 ^ 20, 2 ^ 17
 
 function M.of(list)
 	--: is(list, List(files.File))
+	--: returns(Function({ Number, Told }, { results.Running }))
 	local reading, last = {}, 0 --: is(reading, Map(Number, Reading))
 	local function begin(i, file)
 		--: is(i, Number); is(file, files.File)
+		--: returns()
 		local own = { told = nil, got = nil } --: is(own, Reading)
 		reading[i], last = own, math.max(last, i)
 		file.read(function(result)
@@ -26,9 +28,9 @@ function M.of(list)
 			if told then told(result) else own.got = result end
 		end)
 	end
-	--: is_function(begin, { Number, files.File }, {})
 	local function ahead(from)
 		--: is(from, Number)
+		--: returns()
 		-- Only once half of them are used up, so that many are asked for together.
 		if last - from > AHEAD / 2 then return end
 		local bytes = 0
@@ -42,7 +44,6 @@ function M.of(list)
 			end
 		end
 	end
-	--: is_function(ahead, { Number }, {})
 	return function(i, told)
 		--: is(i, Number); is(told, Told)
 		local file = list[i] or error("no file " .. i)
@@ -63,6 +64,5 @@ function M.of(list)
 		end }
 	end
 end
---: is_function(M.of, { List(files.File) }, { Function({ Number, Told }, { results.Running }) })
 
 return M

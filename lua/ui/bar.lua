@@ -51,12 +51,12 @@ function M.thumb(from, to, length, least)
 	--: is(to, Number)
 	--: is(length, Number)
 	--: is(least, Number)
+	--: returns(Number, Number)
 	local seen = to - from
 	if seen >= 1 then return 0, length end
 	local size = min(length, max(least, seen * length))
 	return from / (1 - seen) * (length - size), size
 end
---: is_function(M.thumb, { Number, Number, Number, Number }, { Number, Number })
 
 M.Bar = Bar
 

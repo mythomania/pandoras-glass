@@ -14,6 +14,7 @@ function M.read(name, text, include)
 	--: is(name, String)
 	--: is(text, String)
 	--: is(include, Function({ String }, { Optional(String) }))
+	--: returns(List(description.Command))
 	name = name:match("[^/]*$") or name
 	local called = name:match("^(.*)%.help$")
 	if called then
@@ -24,6 +25,5 @@ function M.read(name, text, include)
 	if name:find("%.fish$") then return fish(text, name) end
 	return reading(roff(text, include), {}, name)
 end
---: is_function(M.read, { String, String, Function({ String }, { Optional(String) }) }, { List(description.Command) })
 
 return M

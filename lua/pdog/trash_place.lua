@@ -54,23 +54,25 @@ M.PLACE, M.TITLE = "trash", "Trash"
 
 local function split(path)
 	--: is(path, String)
+	--: returns(Optional(String), Optional(String))
 	local place, name = path:match("^(.*)/([^/]+)/*$")
 	return place == "" and "/" or place, name
 end
---: is_function(split, { String }, { Optional(String), Optional(String) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(TrashPlace)
 	local trash = o.trash
 	-- By its path alone, as it's asked for every menu: an item is directly in the "files" of a trash.
 	local function is_item(path)
 		--: is(path, Optional(String))
+		--: returns(Boolean)
 		return path ~= nil and trash.noted ~= nil and trash.is_in(path) and path:match("/files/[^/]+$") ~= nil
 	end
-	--: is_function(is_item, { Optional(String) }, { Boolean })
 
 	local function put_back(things, from)
 		--: is(things, List(Thing)); is(from, From)
+		--: returns()
 		local noted_of = trash.noted
 		local places, taken = {}, {} --: is(places, List({ thing = Thing, folder = String, name = String })); is(taken, List(String))
 		for i, one in ipairs(things) do
@@ -101,6 +103,7 @@ function M.new(o)
 				local there = {} --: is(there, List(Thing))
 				local function find(i)
 					--: is(i, Number)
+					--: returns()
 					local path = taken[i]
 					if not path then
 						return o.remove(there, function(change, why)
@@ -114,11 +117,9 @@ function M.new(o)
 						find(i + 1)
 					end)
 				end
-				--: is_function(find, { Number }, {})
 				find(1)
 			end } })
 	end
-	--: is_function(put_back, { List(Thing), From }, {})
 
 	return { at = M.PLACE, is_in = function(one)
 		local path = disk.path_of(one.at)
@@ -144,6 +145,5 @@ function M.new(o)
 		return nil, ""
 	end }
 end
---: is_function(M.new, { Options }, { TrashPlace })
 
 return M

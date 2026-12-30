@@ -60,27 +60,28 @@ local M = {}
 function M.operation(service, name)
 	--: is(service, Service)
 	--: is(name, String)
+	--: returns(Optional(Operation))
 	for _, each in ipairs(service.operations) do
 		if each.name == name then return each end
 	end
 	return nil
 end
---: is_function(M.operation, { Service, String }, { Optional(Operation) })
 
 function M.checked(service, name, arguments)
 	--: is(service, Service)
 	--: is(name, String)
 	--: is(arguments, Arguments)
+	--: returns(Optional(List(String)))
 	local operation = M.operation(service, name)
 	if not operation then return { "there is no " .. name } end
 	local problems = types.check({ is = "object", fields = arguments }, operation.takes, service.names)
 	return #problems > 0 and problems or nil
 end
---: is_function(M.checked, { Service, String, Arguments }, { Optional(List(String)) })
 
 function M.only(connection, names)
 	--: is(connection, Connection)
 	--: is(names, List(String))
+	--: returns(Connection)
 	local whole = connection.about
 	local allowed, operations = {}, {}
 	--: is(allowed, Set(String))
@@ -99,6 +100,5 @@ function M.only(connection, names)
 		end,
 	}
 end
---: is_function(M.only, { Connection, List(String) }, { Connection })
 
 return M

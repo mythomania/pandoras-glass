@@ -23,24 +23,25 @@ local M = {}
 
 function M.is_note(kind, path)
 	--: is(kind, Kind); is(path, String)
+	--: returns(Boolean)
 	local lower = path:lower()
 	if kind == "org" then return lower:find("%.org$") ~= nil end
 	-- Logseq keeps earlier versions of pages in "logseq/bak".
 	if kind == "logseq" and lower:sub(1, 7) == "logseq/" then return false end
 	return lower:find("%.md$") ~= nil
 end
---: is_function(M.is_note, { Kind, String }, { Boolean })
 
 function M.reads_title(kind)
 	--: is(kind, Kind)
+	--: returns(Boolean)
 	return kind == "org"
 end
---: is_function(M.reads_title, { Kind }, { Boolean })
 
 -- By format. false: it can't be read.
 local names_of = {} --: is(names_of, Map(String, day_names.Names))
 local function names(format)
 	--: is(format, String)
+	--: returns(Optional(day_names.Names))
 	local known = names_of[format]
 	if not known then
 		known = day_names.java(format)
@@ -48,10 +49,10 @@ local function names(format)
 	end
 	return known
 end
---: is_function(names, { String }, { Optional(day_names.Names) })
 
 function M.title(folder, path, content)
 	--: is(folder, Folder); is(path, String); is(content, Optional(String))
+	--: returns(String)
 	local kind, name, days = folder.kind, path:match("[^/]*$") or path, folder.days
 	if kind == "logseq" then
 		if days and (days.folder == "" and not path:find("/", 1, true) or path:sub(1, #days.folder + 1) == days.folder .. "/") then
@@ -65,11 +66,11 @@ function M.title(folder, path, content)
 	if said and said ~= "" then return said end
 	return (name:gsub("%.[^.]*$", ""))
 end
---: is_function(M.title, { Folder, String, Optional(String) }, { String })
 
 -- pdog.known_names' Titled for the notes of a folder, or nil where every note is called as its file: paths are from the folder.
 function M.titled(folder)
 	--: is(folder, Folder)
+	--: returns(Optional(known_names.Titled))
 	local kind = folder.kind
 	if kind == "logseq" then
 		return { of = function(path) return M.is_note(kind, path) and M.title(folder, path, nil) or nil end, reads = function(_) return false end, read = function(_, _) return nil end }
@@ -80,10 +81,10 @@ function M.titled(folder)
 		end }
 	else return nil end
 end
---: is_function(M.titled, { Folder }, { Optional(known_names.Titled) })
 
 function M.tasks(tools, clock, boards)
 	--: is(tools, results.Tools); is(clock, day_names.Clock); is(boards, readers.Reader)
+	--: returns(TasksOf)
 	local notations = {} --: is(notations, Map(String, keepings.Notation))
 	local function tasks_of(kind, path, content)
 		--: is(kind, Kind); is(path, String); is(content, String)
@@ -101,6 +102,5 @@ function M.tasks(tools, clock, boards)
 	--: is(tasks_of, TasksOf)
 	return tasks_of
 end
---: is_function(M.tasks, { results.Tools, day_names.Clock, readers.Reader }, { TasksOf })
 
 return M

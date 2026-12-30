@@ -56,17 +56,22 @@ M.TITLE = "Extensions"
 local HANDED = { "HOME", "PATH", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TMPDIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR", "VSCODE_EXTENSIONS", "VSCODE_PORTABLE", "VSCODE_APPDATA",
 	"VSCODE_AGENT_FOLDER", "CODE_SERVER_CONFIG", "http_proxy", "https_proxy", "no_proxy", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS", "NIX_SSL_CERT_FILE" }
 
-local function folder_and_name(path) return path:match("^(.*)/([^/]+)/*$") end
---: is_function(folder_and_name, { String }, { Optional(String), Optional(String) })
+local function folder_and_name(path)
+	--: is(path, String)
+	--: returns(Optional(String), Optional(String))
+	return path:match("^(.*)/([^/]+)/*$")
+end
 
 function M.start(o)
 	--: is(o, StartingExtensions)
+	--: returns(StartedExtensions)
 	local sys = o.on_computer
 	local tools = { now_ms = sys.now_ms, wake = sys.wake } --: is(tools, results.Tools)
 
 	-- A new file at this path with what fill(writing.write, told) writes. Nothing is there unless all of it is.
 	local function write_new(path, fill, told)
 		--: is(path, String); is(fill, Function({ Function({ String, results.Told(results.Nothing) }, { results.Running }), results.Told(results.Nothing) }, { results.Running })); is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		local steps = results.steps()
 		local parent, name = folder_and_name(path)
 		local add = parent and o.folder_on_disk(parent).add_file_in_pieces
@@ -84,11 +89,11 @@ function M.start(o)
 		end))
 		return steps.running
 	end
-	--: is_function(write_new, { String, Function({ Function({ String, results.Told(results.Nothing) }, { results.Running }), results.Told(results.Nothing) }, { results.Running }), results.Told(results.Nothing) }, { results.Running })
 
 	-- An installed extension as the .vsix file that it could have come from: only its folder "extension" is ever installed.
 	local function pack_folder(folder, path, told)
 		--: is(folder, String); is(path, String); is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		local real = sys.files.realpath(folder) or folder
 		local parent, name = folder_and_name(real)
 		local writer = o.new_archives.writer("zip")
@@ -111,9 +116,9 @@ function M.start(o)
 		end))
 		return steps.running
 	end
-	--: is_function(pack_folder, { String, String, results.Told(results.Nothing) }, { results.Running })
 
 	local function found()
+		--: returns(List(extensible.ExtensibleProgram))
 		local all, taken = {}, {} --: is(all, List(extensible.ExtensibleProgram)); is(taken, Set(String))
 		local installed, commands_in = sys.installed, sys.commands
 		if not installed or not commands_in then return all end
@@ -134,7 +139,6 @@ function M.start(o)
 		end
 		return all
 	end
-	--: is_function(found, {}, { List(extensible.ExtensibleProgram) })
 	local programs = found()
 	local known = listed(tools, programs)
 	local changes = changing.new({ listed_extensions = known, extensible_programs = programs, packages_folder = (sys.own_path("state") or o.person_home) .. "/extension_packages", package_files = sys.files,
@@ -149,8 +153,10 @@ function M.start(o)
 
 	local function find_file(steps, folder, names, told)
 		--: is(steps, results.Steps); is(folder, folders.Folder); is(names, List(String)); is(told, results.Told(files.File))
+		--: returns()
 		local function go_on(from, i)
 			--: is(from, folders.Folder); is(i, Number)
+			--: returns()
 			steps.now(folders.find(from, names[i] or "", function(met)
 				if met.is ~= "done" then return told(met) end
 				local entry = met.value
@@ -159,10 +165,8 @@ function M.start(o)
 				told(results.done(entry.file))
 			end))
 		end
-		--: is_function(go_on, { folders.Folder, Number }, {})
 		go_on(folder, 1)
 	end
-	--: is_function(find_file, { results.Steps, folders.Folder, List(String), results.Told(files.File) }, {})
 
 	local here = { found_programs = programs, known_extensions = known, changes_extensions = changes, open_package = function(at, told)
 		local steps = results.steps()
@@ -196,8 +200,10 @@ function M.start(o)
 	-- One after the other, so that each is a step of its own that can be undone.
 	local function in_turn(rows, act, done)
 		--: is(rows, List(listed.ExtensionThere)); is(act, Function({ listed.ExtensionThere, doing.Done }, {})); is(done, doing.Done)
+		--: returns()
 		local function go_on(i)
 			--: is(i, Number)
+			--: returns()
 			local one = rows[i]
 			if not one then return end
 			act(one, function(change, why)
@@ -205,10 +211,8 @@ function M.start(o)
 				go_on(i + 1)
 			end)
 		end
-		--: is_function(go_on, { Number }, {})
 		go_on(1)
 	end
-	--: is_function(in_turn, { List(listed.ExtensionThere), Function({ listed.ExtensionThere, doing.Done }, {}), doing.Done }, {})
 
 	local own = { extensions_here = here, change_kept = changes.change_again, extension_actions = function(all, done)
 		local out, rows = {}, {} --: is(out, List(invoking.Action)); is(rows, List(listed.ExtensionThere))
@@ -249,6 +253,5 @@ function M.start(o)
 	end } --: is(own, StartedExtensions)
 	return own
 end
---: is_function(M.start, { StartingExtensions }, { StartedExtensions })
 
 return M

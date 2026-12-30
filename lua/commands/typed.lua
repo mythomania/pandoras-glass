@@ -91,23 +91,28 @@ return function(program, commands, from)
 		add("\tlocal function made(list, places)")
 		add("\t\t--: is(list, List(String))")
 		add("\t\t--: is(places, List(Place))")
+		add("\t\t--: returns(", kind, ")")
 		add("\t\treturn { is = ", ("%q"):format(table.concat(command.words, " ")), ", words = list, places = places }")
 		add("\tend")
-		add("\t--: is_function(made, { List(String), List(Place) }, { ", kind, " })")
 		local function put(own, parameters, types, results, body)
 			--: is(own, String)
-			--: is(parameters, String)
-			--: is(types, String)
+			--: is(parameters, List(String))
+			--: is(types, List(String))
 			--: is(results, String)
 			--: is(body, String)
-			add("\tfunction command.", own, "(", parameters, ") ", body, " end")
-			add("\t--: is_function(command.", own, ", { ", types, " }, { ", results, " })")
+			local said = {} --: is(said, List(String))
+			for index, parameter in ipairs(parameters) do said[index] = "is(" .. parameter .. ", " .. assert(types[index]) .. ")" end
+			add("\tfunction command.", own, "(", table.concat(parameters, ", "), ")")
+			if #said > 0 then add("\t\t--: ", table.concat(said, "; ")) end
+			add("\t\t--: returns(", results, ")")
+			add("\t\t", body)
+			add("\tend")
 		end
-		put("call", "arguments", "List(" .. kind .. ")", "Call", "\n\t\tlocal list = {} --: is(list, List(words.Argument))\n\t\tfor index, argument in ipairs(arguments) do list[index] = argument end\n\t\treturn words.call(" .. ("%q"):format(program)
-			.. ", { " .. table.concat(quoted, ", ") .. " }, list)\n\t")
-		put("text", "value", "String", kind, "return made({ words.operand_text(value) }, {})")
-		put("path", "place", "Place", kind, "return made({ place.path }, { place })")
-		put("raw", "value", "String", kind, "return made({ words.text(value) }, {})")
+		put("call", { "arguments" }, { "List(" .. kind .. ")" }, "Call", "local list = {} --: is(list, List(words.Argument))\n\t\tfor index, argument in ipairs(arguments) do list[index] = argument end\n\t\treturn words.call(" .. ("%q"):format(program)
+			.. ", { " .. table.concat(quoted, ", ") .. " }, list)")
+		put("text", { "value" }, { "String" }, kind, "return made({ words.operand_text(value) }, {})")
+		put("path", { "place" }, { "Place" }, kind, "return made({ place.path }, { place })")
+		put("raw", { "value" }, { "String" }, kind, "return made({ words.text(value) }, {})")
 		local taken = {} --: is(taken, Set(String))
 		for _, own in ipairs(OWN) do taken[own] = true end
 		for _, option in ipairs(command.options) do
@@ -151,7 +156,7 @@ return function(program, commands, from)
 							whole = "local list = { " .. quoted_name .. " } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})"
 						end
 					end
-					put(own, table.concat(parameters, ", "), table.concat(types, ", "), kind, whole)
+					put(own, parameters, types, kind, whole)
 				end
 			end
 		end

@@ -32,6 +32,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 	--: is(tools, results.Tools); is(unix_time, Function({}, { Number })); is(commands, running.Commands); is(most, Number)
 	--: is(new, kept_programs.NewProgram)
 	--: is(removed, Function({}, {}))
+	--: returns(Optional(KeptProgram), Optional(String), Optional(Function({}, {})))
 	local log = logs.new()
 	local run, ended, is_full, was_asked, said, unread, trouble, last_number = nil, nil, false, false, "", 0, nil, 0
 	--: is(run, Optional(running.Run)); is(ended, Optional(kept_programs.ProgramEnded)); is(trouble, Optional(String))
@@ -194,19 +195,20 @@ local function begin(tools, unix_time, commands, most, new, removed)
 		if to then to:stop() end
 	end
 end
---: is_function(begin, { results.Tools, Function({}, { Number }), running.Commands, Number, kept_programs.NewProgram, Function({}, {}) }, { Optional(KeptProgram), Optional(String), Optional(Function({}, {})) })
 
 function M.new(tools, unix_time, commands, most, changed)
 	--: is(tools, results.Tools); is(unix_time, Function({}, { Number })); is(commands, running.Commands); is(most, Number)
+	--: is(changed, Function({ Number }, {}))
+	--: returns(HeldPrograms)
 	local all, ends, following = {}, {}, {}
 	--: is(all, List(KeptProgram)); is(ends, Map(String, Function({}, {}))); is(following, Set(results.Follower(List(KeptProgram))))
 	local function listed()
+		--: returns(List(KeptProgram))
 		local list = {}
 		--: is(list, List(KeptProgram))
 		for i, one in ipairs(all) do list[i] = one end
 		return list
 	end
-	--: is_function(listed, {}, { List(KeptProgram) })
 	local function tell_changed()
 		changed(#all)
 		local now = {}
@@ -240,6 +242,5 @@ function M.new(tools, unix_time, commands, most, changed)
 		return results.later(tools, told, results.done(program))
 	end }, end_all_held = function() for _, stop in pairs(ends) do stop() end end }
 end
---: is_function(M.new, { results.Tools, Function({}, { Number }), running.Commands, Number, Function({ Number }, {}) }, { HeldPrograms })
 
 return M

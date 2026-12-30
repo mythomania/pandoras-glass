@@ -71,12 +71,13 @@ local WRONG = "its reader answered wrongly"
 
 local function hex(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
 end
---: is_function(hex, { String }, { String })
 
 local function new_font(o, process, file, count)
 	--: is(o, Options); is(process, processes.Process); is(file, files.File); is(count, Number)
+	--: returns(Font)
 	local memory = o.memory
 	local is_closed = false
 	local glyphs, kept, asked_axes, asked_features = {}, 0, {}, {} --: is(glyphs, Map(Number, Glyph)); is(asked_axes, Map(String, Number)); is(asked_features, Map(String, Number))
@@ -85,6 +86,7 @@ local function new_font(o, process, file, count)
 	-- take gets the numbers of the answer, and raises an error if they can't be right.
 	local function ask(numbers, text, most_ms, take, lost)
 		--: is(numbers, List(Number)); is(text, String); is(most_ms, Number); is(take, Function({ List(Number) }, {})); is(lost, Function({ String }, {}))
+		--: returns()
 		process:ask(numbers, text, most_ms, function(answer, why)
 			--: is(answer, Optional(message.Message)); is(why, Optional(String))
 			if is_closed then return end
@@ -96,27 +98,30 @@ local function new_font(o, process, file, count)
 			if not ok then lost(trouble or WRONG) end
 		end)
 	end
-	--: is_function(ask, { List(Number), String, Number, Function({ List(Number) }, {}), Function({ String }, {}) }, {})
-	local function tell_only(numbers, text) process:ask(numbers, text, TEXT_MS, function() end) end
-	--: is_function(tell_only, { List(Number), String }, {})
+	local function tell_only(numbers, text)
+		--: is(numbers, List(Number)); is(text, String)
+		--: returns()
+		process:ask(numbers, text, TEXT_MS, function() end)
+	end
 
 	local function doubles(size)
 		--: is(size, Number)
+		--: returns(memories.Doubles)
 		if not (size >= 0 and size <= MOST_DOUBLES) then error(WRONG, 0) end
 		local out = memory.Doubles(math.max(1, size))
 		if size > 0 and not process:read(0, out:part(0, size):bytes()) then error(WRONG, 0) end
 		return out
 	end
-	--: is_function(doubles, { Number }, { memories.Doubles })
 
 	local function take_outlines(all, at, size)
 		--: is(all, memories.Doubles); is(at, Number); is(size, Number)
+		--: returns()
 		local function number()
+			--: returns(Number)
 			if at >= size then error(WRONG, 0) end
 			at = at + 1
 			return faces.finite(all:get(at - 1), FARTHEST)
 		end
-		--: is_function(number, {}, { Number })
 		for _ = 1, number() do
 			local id, how_many = number(), number()
 			if how_many == COLORED then
@@ -152,14 +157,13 @@ local function new_font(o, process, file, count)
 			kept = kept + 1
 		end
 	end
-	--: is_function(take_outlines, { memories.Doubles, Number, Number }, {})
 	-- Between two questions, as the process only writes what it hasn't written.
 	local function forget()
+		--: returns()
 		if kept < MOST_KEPT then return end
 		glyphs, kept = {}, 0
 		tell_only({}, "forget")
 	end
-	--: is_function(forget, {}, {})
 
 	local own = { faces = count, names = function(told)
 		ask({}, "names", OPEN_MS, function(numbers)
@@ -245,10 +249,10 @@ local function new_font(o, process, file, count)
 	--: is(own, Font)
 	return own
 end
---: is_function(new_font, { Options, processes.Process, files.File, Number }, { Font })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Reader)
 	local reader = { open = function(path, told)
 		local file, why = o.files.open(path)
 		if not file then return told(nil, why or "it can't be read") end
@@ -277,6 +281,5 @@ function M.new(o)
 	--: is(reader, Reader)
 	return reader
 end
---: is_function(M.new, { Options }, { Reader })
 
 return M

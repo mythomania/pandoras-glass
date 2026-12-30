@@ -47,49 +47,50 @@ local NODES, LINKS, PORTS, VALUES, GROUPS = 5000, 20000, 500, 500, 1000
 
 local function is_finite(n)
 	--: is(n, Optional(Number))
+	--: returns(Boolean)
 	return n ~= nil and n == n and abs(n) < huge
 end
---: is_function(is_finite, { Optional(Number) }, { Boolean })
 
 -- On one line.
 local function plain(name)
 	--: is(name, String)
+	--: returns(String)
 	return (name:sub(1, MOST_NAME):gsub("[%z\1-\32\127]+", " "):gsub("[\192-\255][\128-\191]*$", function(last) return #name > MOST_NAME and "…" or last end))
 end
---: is_function(plain, { String }, { String })
 
 local function cut(list, most)
 	--: is(list, List(Port)); is(most, Number)
+	--: returns(List(Port))
 	if #list <= most then return list end
 	local out = {} --: is(out, List(Port))
 	for i = 1, most do out[i] = list[i] end
 	return out
 end
---: is_function(cut, { List(Port), Number }, { List(Port) })
 
 local function own_rows(ports)
 	--: is(ports, List(Port))
+	--: returns(Number)
 	local count = 0
 	for _, port in ipairs(ports) do if not port.value then count = count + 1 end end
 	return count
 end
---: is_function(own_rows, { List(Port) }, { Number })
 
 local function ports_h(node)
 	--: is(node, Ported)
+	--: returns(Number)
 	return max(own_rows(node.inputs), own_rows(node.outputs)) * PORT + 4
 end
---: is_function(ports_h, { Ported }, { Number })
 
 function M.long(value)
 	--: is(value, Value)
+	--: returns(Boolean)
 	return #value.text > 60 or value.text:find("\n", 1, true) ~= nil
 end
 local is_long = M.long
---: is_function(M.long, { Value }, { Boolean })
 
 function M.rows(node)
 	--: is(node, Node)
+	--: returns(List(Row))
 	local out = {} --: is(out, List(Row))
 	if node.is_collapsed then return out end
 	local y, longs = TITLE + ports_h(node), 0
@@ -106,10 +107,10 @@ function M.rows(node)
 	end
 	return out
 end
---: is_function(M.rows, { Node }, { List(Row) })
 
 function M.heights(node, ports)
 	--: is(node, Node); is(ports, List(Port))
+	--: returns(List(Number))
 	local out, rows, own = {}, M.rows(node), 0 --: is(out, List(Number))
 	for i, port in ipairs(ports) do
 		local row = port.value and rows[port.value]
@@ -122,17 +123,17 @@ function M.heights(node, ports)
 	end
 	return out
 end
---: is_function(M.heights, { Node, List(Port) }, { List(Number) })
 
 local function middle_of(all)
 	--: is(all, List(Number))
+	--: returns(Number)
 	table.sort(all)
 	return all[floor(#all / 2) + 1] or 0
 end
---: is_function(middle_of, { List(Number) }, { Number })
 
 function M.new(found)
 	--: is(found, Found)
+	--: returns(Graph)
 	local nodes, links, groups, by_id, left_out = {}, {}, {}, {}, {}
 	--: is(nodes, List(Node)); is(links, List(Link)); is(groups, List(Group)); is(by_id, Map(String, Node)); is(left_out, List(String))
 	local all_x, all_y = {}, {} --: is(all_x, List(Number)); is(all_y, List(Number))
@@ -141,13 +142,19 @@ function M.new(found)
 		if x and y and is_finite(x) and is_finite(y) then all_x[#all_x + 1], all_y[#all_y + 1] = x, y end
 	end
 	local middle_x, middle_y = middle_of(all_x), middle_of(all_y)
-	local function is_near(x, y) return is_finite(x) and is_finite(y) and abs(x - middle_x) <= FAR and abs(y - middle_y) <= FAR end
-	--: is_function(is_near, { Number, Number }, { Boolean })
+	local function is_near(x, y)
+		--: is(x, Number); is(y, Number)
+		--: returns(Boolean)
+		return is_finite(x) and is_finite(y) and abs(x - middle_x) <= FAR and abs(y - middle_y) <= FAR
+	end
 	if #found.nodes > NODES then left_out[#left_out + 1] = ("%d nodes"):format(#found.nodes - NODES) end
 	local loose, has_cut = {}, false --: is(loose, List(Node))
 	local x0, y0, x1, y1 = huge, huge, -huge, -huge
-	local function take(x, y, w, h) x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x + w), max(y1, y + h) end
-	--: is_function(take, { Number, Number, Number, Number }, {})
+	local function take(x, y, w, h)
+		--: is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+		--: returns()
+		x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x + w), max(y1, y + h)
+	end
 	for index = 1, min(#found.nodes, NODES) do
 		local one = found.nodes[index]
 		if not one then break end
@@ -218,6 +225,5 @@ function M.new(found)
 	for _, group in ipairs(groups) do group.x, group.y = group.x - x0 + MARGIN, group.y - y0 + MARGIN end
 	return { nodes = nodes, links = links, groups = groups, w = x1 - x0 + 2 * MARGIN, h = y1 - y0 + 2 * MARGIN, left_out = #left_out > 0 and table.concat(left_out, ", ") or nil }
 end
---: is_function(M.new, { Found }, { Graph })
 
 return M

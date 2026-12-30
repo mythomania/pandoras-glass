@@ -11,6 +11,7 @@ local styles = require("formatting.style")
 local M = {}
 
 function M.listed()
+	--: returns(Map(String, String))
 	local out = {} --: is(out, Map(String, String))
 	for _, one in ipairs(list.places) do
 		local allowed, name = one:match("^(%l+)\t(.*)$")
@@ -18,10 +19,10 @@ function M.listed()
 	end
 	return out
 end
---: is_function(M.listed, {}, { Map(String, String) })
 
 function M.questions(grammar, choices)
 	--: is(grammar, programs.Grammar); is(choices, Map(String, List(String)))
+	--: returns(styles.Questions)
 	local names, is_token = {}, {} --: is(names, Set(String)); is(is_token, Set(String))
 	for _, each in ipairs({ grammar.tokens, grammar.node_kinds, grammar.fields }) do
 		for _, name in ipairs(each) do names[name] = true end
@@ -77,10 +78,10 @@ function M.questions(grammar, choices)
 	end
 	return { places = known, joins = joins, names = names, spellings = choices, blocks = { body = true, orelse = true, statements = true }, is_token = is_token }
 end
---: is_function(M.questions, { programs.Grammar, Map(String, List(String)) }, { styles.Questions })
 
 function M.each(program, grammar, on_gap)
 	--: is(program, programs.Program); is(grammar, programs.Grammar); is(on_gap, Function({ String, String, String, Number }, {}))
+	--: returns()
 	local open, element = {}, {} --: is(open, List(Number)); is(element, List(String))
 	local depth, next_node = 0, 1
 	local function pop() depth = depth - 1 end
@@ -109,6 +110,5 @@ function M.each(program, grammar, on_gap)
 		end
 	end
 end
---: is_function(M.each, { programs.Program, programs.Grammar, Function({ String, String, String, Number }, {}) }, {})
 
 return M

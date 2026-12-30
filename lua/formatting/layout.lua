@@ -42,9 +42,10 @@ for value = 0, 255 do
 end
 
 local function columns_of(text, tab_width)
+	--: is(text, String); is(tab_width, Number)
+	--: returns(Number)
 	return #text:gsub("\t", (" "):rep(tab_width)):gsub("[\128-\191]", "")
 end
---: is_function(columns_of, { String, Number }, { Number })
 
 -- Whether a condition holds at a gap. is_flat: in pass 2, which asks what would be if everything fitted
 --: Test = Function({ Number, Boolean }, { Boolean })
@@ -52,11 +53,15 @@ end
 
 function M.compile(style, grammar, listed, looks)
 	--: is(style, styles.Style); is(grammar, programs.Grammar); is(listed, Map(String, String)); is(looks, Looks)
+	--: returns(Function({ programs.Program }, { List(edits.Edit), List(String) }))
 	local tokens, kinds_of_nodes, fields = grammar.tokens, grammar.node_kinds, grammar.fields
 	local ELEMENTS = #tokens + #fields + 1
 	local token_of = programs.numbers(grammar)
-	local function number_of(name) return token_of[name] or 0 end
-	--: is_function(number_of, { String }, { Number })
+	local function number_of(name)
+		--: is(name, String)
+		--: returns(Number)
+		return token_of[name] or 0
+	end
 	local WHITESPACE, MARKER, ANNOTATION, CLOSED = number_of("whitespace"), number_of("annotation_line"), number_of("annotation"), number_of("annotation_end")
 	local COMMENT, LONG_COMMENT, END = number_of("comment"), number_of("long_comment"), number_of("end_of_source")
 	local DIRECTIVE, FIRST_LINE, BYTE_ORDER_MARK = number_of("line_directive"), number_of("first_line"), number_of("byte_order_mark")
@@ -73,9 +78,9 @@ function M.compile(style, grammar, listed, looks)
 	end
 	local function element(number)
 		--: is(number, Number)
+		--: returns(String)
 		return tokens[number] or fields[number - #tokens] or ""
 	end
-	--: is_function(element, { Number }, { String })
 	local unit_width, note_width = columns_of(looks.unit, looks.tab_width), columns_of(looks.annotation_unit, looks.tab_width)
 	local ties = styles.new_ties()
 
@@ -122,6 +127,7 @@ function M.compile(style, grammar, listed, looks)
 	-- Whether what follows the token `from` on its line fits, too, after `column` columns: up to the first gap that is a line, or can be. A comment or an annotation behind may be as long as it likes.
 	local function rest_fits(from, column, most)
 		--: is(from, Number); is(column, Number); is(most, Number)
+		--: returns(Boolean)
 		for i = from + 1, count do
 			local kind = kinds[token[i] or 0]
 			if kind == COMMENT or kind == LONG_COMMENT or kind == ANNOTATION or kind == CLOSED or kind == END then return true end
@@ -139,20 +145,24 @@ function M.compile(style, grammar, listed, looks)
 		end
 		return true
 	end
-	--: is_function(rest_fits, { Number, Number, Number }, { Boolean })
 	-- How wide the tokens from..to are on one line.
-	local function wide(from, to) return (sum[to] or 0) - (sum[from] or 0) + (width[from] or 0) end
-	--: is_function(wide, { Number, Number }, { Number })
+	local function wide(from, to)
+		--: is(from, Number); is(to, Number)
+		--: returns(Number)
+		return (sum[to] or 0) - (sum[from] or 0) + (width[from] or 0)
+	end
 	-- Whether from..to has no line end in any case.
 	local function is_one_line(from, to)
+		--: is(from, Number); is(to, Number)
+		--: returns(Boolean)
 		local own = line_last[from] or 0
 		return own > to or own == to and (tail_width[to] or -1) < 0
 	end
-	--: is_function(is_one_line, { Number, Number }, { Boolean })
 
 	-- For a node that starts at at_token.
 	local function tell_width(condition, node)
 		--: is(condition, styles.Condition); is(node, Number)
+		--: returns(Boolean)
 		local most, from, to = condition.number, first[node] or 0, last[node] or 0
 		if condition.is == "fits" then
 			local column = at_column + wide(from, to)
@@ -174,10 +184,10 @@ function M.compile(style, grammar, listed, looks)
 		-- A text of several lines.
 		return stop >= start and stop <= to and (tail_width[stop] or -1) >= 0 and at_column + wide(from, stop) <= most
 	end
-	--: is_function(tell_width, { styles.Condition, Number }, { Boolean })
 
 	local function next_fits(i, most)
 		--: is(i, Number); is(most, Number)
+		--: returns(Boolean)
 		local column, stop = at_column + 1, next_same[i] or 0
 		while stop > 0 and (code[stop] or 0) >= 0 and (code[stop] or 0) < LINE do stop = next_same[stop] or 0 end
 		local to = stop > 0 and stop - 1 or last[root[owner[i] or 0] or 0] or 0
@@ -186,23 +196,23 @@ function M.compile(style, grammar, listed, looks)
 		column = column + wide(i, to)
 		return column <= most and (stop > 0 or rest_fits(to, column, most))
 	end
-	--: is_function(next_fits, { Number, Number }, { Boolean })
 	local step_width = 0
 	local function spans(node, most)
 		--: is(node, Number); is(most, Number)
+		--: returns(Boolean)
 		if node == 0 then return false end
 		local from, to = first[node] or 0, last[node] or 0
 		return not is_one_line(from, to) or step_width + wide(from, to) > most
 	end
-	--: is_function(spans, { Number, Number }, { Boolean })
 	local function kind_in(names, node)
 		--: is(names, styles.Names); is(node, Number)
+		--: returns(Boolean)
 		return names.set[kinds_of_nodes[node_kind[node] or 0] or ""] == true
 	end
-	--: is_function(kind_in, { styles.Names, Number }, { Boolean })
 
 	local function test_of(condition)
 		--: is(condition, styles.Condition)
+		--: returns(Test)
 		local is = condition.is
 		if is == "no" or is == "all" or is == "any" then
 			local inner = {} --: is(inner, List(Test))
@@ -256,24 +266,27 @@ function M.compile(style, grammar, listed, looks)
 		end
 		return function(i) return own_facts[root[owner[i] or 0] or 0] or false end
 	end
-	--: is_function(test_of, { styles.Condition }, { Test })
 
 	local ANSWERED = { none = NONE, space = SPACE, line = LINE, keep = KEEP, ["line or blank"] = KEPT_LINE, aligned = ALIGNED } --: is(ANSWERED, Map(String, Number))
 	local STANDS = { same = 0, column = COLUMN } --: is(STANDS, Map(String, Number))
 
 	local function place_of(number)
 		--: is(number, Number)
+		--: returns(styles.Place)
 		local right = number % ELEMENTS
 		local left = (number - right) / ELEMENTS % ELEMENTS
 		return { inside = kinds_of_nodes[((number - right) / ELEMENTS - left) / ELEMENTS] or "", after = element(left), before = element(right) }
 	end
-	--: is_function(place_of, { Number }, { styles.Place })
-	local function named(at) return "in " .. at.inside .. " between " .. at.after .. " and " .. at.before end
-	--: is_function(named, { styles.Place }, { String })
+	local function named(at)
+		--: is(at, styles.Place)
+		--: returns(String)
+		return "in " .. at.inside .. " between " .. at.after .. " and " .. at.before
+	end
 
 	-- The cases of a place, up to the first that always applies.
 	local function compiled(choice, at, code_of)
 		--: is(choice, String); is(at, styles.Place); is(code_of, Function({ styles.Case }, { Number }))
+		--: returns(List(Compiled))
 		local out = {} --: is(out, List(Compiled))
 		for _, case in ipairs(styles.cases(styles.said(style, choice, at, ties))) do
 			local tests = {} --: is(tests, List(Test))
@@ -283,10 +296,10 @@ function M.compile(style, grammar, listed, looks)
 		end
 		return out
 	end
-	--: is_function(compiled, { String, styles.Place, Function({ styles.Case }, { Number }) }, { List(Compiled) })
 	-- The code of the first case that holds, or nil.
 	local function chosen(cases, i, is_flat)
 		--: is(cases, List(Compiled)); is(i, Number); is(is_flat, Boolean)
+		--: returns(Optional(Number))
 		for _, case in ipairs(cases) do
 			local is_so = true
 			for _, test in ipairs(case.tests) do
@@ -299,12 +312,12 @@ function M.compile(style, grammar, listed, looks)
 		end
 		return nil
 	end
-	--: is_function(chosen, { List(Compiled), Number, Boolean }, { Optional(Number) })
 
 	-- Where the language allows nothing between the two, as in `+=`, whose parts are tokens of their own.
 	local is_tight = {} --: is(is_tight, Set(Number))
 	local function gap_code(number)
 		--: is(number, Number)
+		--: returns(Number)
 		local at = place_of(number)
 		local allowed = listed[at.inside .. "\t" .. at.after .. "\t" .. at.before]
 		if allowed == "none" or at.before == "annotation_end" then
@@ -335,11 +348,11 @@ function M.compile(style, grammar, listed, looks)
 		codes[number] = own
 		return own
 	end
-	--: is_function(gap_code, { Number }, { Number })
 
 	local depths, depth_cases = {}, {} --: is(depths, Map(Number, Number)); is(depth_cases, Map(Number, List(Compiled)))
 	local function depth_code(number)
 		--: is(number, Number)
+		--: returns(Number)
 		local at = place_of(number)
 		local cases = compiled("depth", at, function(case) return STANDS[case.answer] or case.number end)
 		local only, own = cases[1], DEPENDS
@@ -353,12 +366,12 @@ function M.compile(style, grammar, listed, looks)
 		depths[number] = own
 		return own
 	end
-	--: is_function(depth_code, { Number }, { Number })
 
 	-- By parent, field and child: 0 apart, 1 joined, 2 only with the same operator.
 	local joins = {} --: is(joins, Map(Number, Number))
 	local function join_code(number, parent, field, child)
 		--: is(number, Number); is(parent, Number); is(field, Number); is(child, Number)
+		--: returns(Number)
 		local at = { inside = kinds_of_nodes[parent] or "", after = element(field), before = kinds_of_nodes[child] or "" } --: is(at, styles.Place)
 		local own = nil --: is(own, Optional(Number))
 		for _, case in ipairs(styles.cases(styles.said(style, "run", at, ties))) do
@@ -377,13 +390,16 @@ function M.compile(style, grammar, listed, looks)
 		joins[number] = own or 0
 		return own or 0
 	end
-	--: is_function(join_code, { Number, Number, Number, Number }, { Number })
 
-	local function slice(i) return (ends[token[i - 1] or 0] or 0) + 1, ends[(token[i] or 0) - 1] or 0 end
-	--: is_function(slice, { Number }, { Number, Number })
+	local function slice(i)
+		--: is(i, Number)
+		--: returns(Number, Number)
+		return (ends[token[i - 1] or 0] or 0) + 1, ends[(token[i] or 0) - 1] or 0
+	end
 	-- How many line ends the author has before a token.
 	local function lines_before(i)
 		--: is(i, Number)
+		--: returns(Number)
 		local from, to = slice(i)
 		local found, lines = source:find("\n", from, true), 0
 		while found and found <= to do
@@ -392,11 +408,11 @@ function M.compile(style, grammar, listed, looks)
 		end
 		return lines
 	end
-	--: is_function(lines_before, { Number }, { Number })
 
 	-- What the tokens around a gap leave of its answer.
 	local function settle(i, own)
 		--: is(i, Number); is(own, Number)
+		--: returns(Number)
 		if own == KEEP then
 			local lines = lines_before(i)
 			local from, to = slice(i)
@@ -424,10 +440,10 @@ function M.compile(style, grammar, listed, looks)
 		end
 		return own
 	end
-	--: is_function(settle, { Number, Number }, { Number })
 
 	function evaluate(i, is_flat)
 		--: is(i, Number); is(is_flat, Boolean)
+		--: returns(Number)
 		local own = chosen(gap_cases[place[i] or 0] or {}, i, is_flat)
 		if not own then
 			problem("nothing says what stands " .. named(place_of(place[i] or 0)) .. " under some conditions")
@@ -435,7 +451,6 @@ function M.compile(style, grammar, listed, looks)
 		end
 		return settle(i, own)
 	end
-	--: is_function(evaluate, { Number, Boolean }, { Number })
 
 	-- Pass 1. The nodes come before those in them, so the open ones are a stack.
 	local open, seen_element, seen_child, run_field, run_count = {}, {}, {}, {}, {}
@@ -571,11 +586,11 @@ function M.compile(style, grammar, listed, looks)
 	-- Whether the gap is between two statements of an annotation.
 	local function parts_note(i)
 		--: is(i, Number)
+		--: returns(Boolean)
 		if not looks.parts_notes or (level[i] or 0) == 0 or node_kind[owner[i] or 0] ~= ANNOTATION_NODE then return false end
 		local kind = kinds[token[i] or 0]
 		return (after_node[i] or 0) > 0 and (before_node[i] or 0) > 0 and kind ~= COMMENT and kind ~= LONG_COMMENT
 	end
-	--: is_function(parts_note, { Number }, { Boolean })
 
 	-- Pass 2.
 	local latest = {} --: is(latest, List(Number))
@@ -749,13 +764,13 @@ function M.compile(style, grammar, listed, looks)
 			-- How far those on the left have moved the row's gap with this index.
 			local function shift(at)
 				--: is(at, Number)
+				--: returns(Number)
 				local moved, index = 0, at - 1
 				while index >= 1 and line[rows[index] or 0] == line[rows[at] or 0] do
 					moved, index = moved + (padding[rows[index] or 0] or 0), index - 1
 				end
 				return moved
 			end
-			--: is_function(shift, { Number }, { Number })
 			for at, i in ipairs(rows) do
 				if rank[i] == round then
 					local node = owner[i] or 0
@@ -778,9 +793,13 @@ function M.compile(style, grammar, listed, looks)
 	-- Pass 4.
 	local indentations = {} --: is(indentations, Map(Number, String))
 	local markers = "--:"
-	local function spaces(number) return (" "):rep(number) end
-	--: is_function(spaces, { Number }, { String })
+	local function spaces(number)
+		--: is(number, Number)
+		--: returns(String)
+		return (" "):rep(number)
+	end
 	local function write()
+		--: returns(List(edits.Edit))
 		local out = {} --: is(out, List(edits.Edit))
 		-- What a line that begins with the token would have before it, for tokens that others stand below.
 		local stands_at = {} --: is(stands_at, Map(Number, String))
@@ -793,6 +812,7 @@ function M.compile(style, grammar, listed, looks)
 		local indentation, now = "", 0
 		local function indented(number, from)
 			--: is(number, Number); is(from, Number)
+			--: returns(String)
 			if from > 0 then return (stands_at[from] or "") .. looks.unit:rep(number) end
 			local known = indentations[number]
 			if not known then
@@ -801,7 +821,6 @@ function M.compile(style, grammar, listed, looks)
 			end
 			return known
 		end
-		--: is_function(indented, { Number, Number }, { String })
 		local marker_gap = ""
 		for i = 1, count do
 			local t = token[i] or 0
@@ -839,7 +858,6 @@ function M.compile(style, grammar, listed, looks)
 		end
 		return out
 	end
-	--: is_function(write, {}, { List(edits.Edit) })
 
 	return function(program)
 		--: is(program, programs.Program)
@@ -861,6 +879,5 @@ function M.compile(style, grammar, listed, looks)
 		return write(), problems
 	end
 end
---: is_function(M.compile, { styles.Style, programs.Grammar, Map(String, String), Looks }, { Function({ programs.Program }, { List(edits.Edit), List(String) }) })
 
 return M

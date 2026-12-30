@@ -6,6 +6,7 @@ local results = require("results")
 
 local function single(folder, name)
 	--: is(folder, folders.Folder); is(name, String)
+	--: returns(folders.Folder)
 	return { list = function(told)
 		return folder.find_one(name, function(result)
 			if result.is ~= "done" then return told(result) end
@@ -18,6 +19,5 @@ local function single(folder, name)
 		return folder.find_one(name, told)
 	end, follow_changes = folder.follow_changes }
 end
---: is_function(single, { folders.Folder, String }, { folders.Folder })
 
 return single

@@ -34,9 +34,9 @@ end
 
 local function images_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(images_watched.Watcher)
 	return { keeps_content = watcher.keeps_content }
 end
---: is_function(images_watcher, { Watcher }, { images_watched.Watcher })
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
 	return images_watched.kinds.Image(images_watcher(watcher))
@@ -44,47 +44,50 @@ end
 
 local function values_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(values_watched.Watcher)
 	return {  }
 end
---: is_function(values_watcher, { Watcher }, { values_watched.Watcher })
 
 local function sounds_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(sounds_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(sounds_watcher, { Watcher }, { sounds_watched.Watcher })
 local function sounds_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(sounds_watched.Visitor)
 	return { SoundSource = visitor.SoundSource }
 end
---: is_function(sounds_visitor, { Visitor }, { sounds_watched.Visitor })
 local function kind_sounds_Samples(watcher)
 	--: is(watcher, Watcher)
 	return sounds_watched.kinds.Samples(sounds_watcher(watcher))
 end
 
 function kinds.LivePictures(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(live.LivePictures, live.LivePictures))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.LivePictures, { Watcher }, { watching.Kind(live.LivePictures, live.LivePictures) })
 function texts.LivePictures(value)
 	--: is(value, live.LivePictures)
 	return watching.fields("LivePictures", watching.field("width_px", watching.number_text(value.width_px)) .. watching.field("height_px", watching.number_text(value.height_px)) .. watching.field("pictures_per_second", watching.optional_text(watching.number_text)(value.pictures_per_second)))
 end
 
 function kinds.LiveSound(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(live.LiveSound, live.LiveSound))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.LiveSound, { Watcher }, { watching.Kind(live.LiveSound, live.LiveSound) })
 function texts.LiveSound(value)
 	--: is(value, live.LiveSound)
 	return watching.fields("LiveSound", watching.field("channels", watching.number_text(value.channels)) .. watching.field("samples_per_second", watching.number_text(value.samples_per_second)))
 end
 
 function kinds.Kind(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(live.Kind, live.Kind))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Kind, { Watcher }, { watching.Kind(live.Kind, live.Kind) })
 function texts.Kind(value)
 	--: is(value, live.Kind)
 	return watching.quoted(value)
@@ -92,15 +95,15 @@ end
 
 function kinds.PictureNow(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(live.PictureNow, PictureNow))
 	local function note(value)
 		--: is(value, live.PictureNow)
+		--: returns(PictureNow)
 		local own = { image = kind_images_Image(watcher).note(value.image), at_seconds = value.at_seconds } --: is(own, PictureNow)
 		return own
 	end
-	--: is_function(note, { live.PictureNow }, { PictureNow })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.PictureNow, { Watcher }, { watching.Kind(live.PictureNow, PictureNow) })
 function texts.PictureNow(value)
 	--: is(value, PictureNow)
 	return watching.fields("PictureNow", watching.field("image", images_watched.texts.Image(value.image)) .. watching.field("at_seconds", watching.number_text(value.at_seconds)))
@@ -108,24 +111,25 @@ end
 
 function kinds.SoundNow(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(live.SoundNow, SoundNow))
 	local function note(value)
 		--: is(value, live.SoundNow)
+		--: returns(SoundNow)
 		local own = { samples = kind_sounds_Samples(watcher).note(value.samples), at_seconds = value.at_seconds } --: is(own, SoundNow)
 		return own
 	end
-	--: is_function(note, { live.SoundNow }, { SoundNow })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.SoundNow, { Watcher }, { watching.Kind(live.SoundNow, SoundNow) })
 function texts.SoundNow(value)
 	--: is(value, SoundNow)
 	return watching.fields("SoundNow", watching.field("samples", sounds_watched.texts.Samples(value.samples)) .. watching.field("at_seconds", watching.number_text(value.at_seconds)))
 end
 
 function kinds.Missed(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(live.Missed, live.Missed))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Missed, { Watcher }, { watching.Kind(live.Missed, live.Missed) })
 function texts.Missed(value)
 	--: is(value, live.Missed)
 	return watching.fields("Missed", watching.field("what", texts.Kind(value.what)) .. watching.field("seconds", watching.number_text(value.seconds)))
@@ -133,8 +137,10 @@ end
 
 function kinds.On(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(live.On, live.On))
 	local function wrap(value)
 		--: is(value, live.On)
+		--: returns(live.On)
 		local own_picture = value.picture
 		local own_sound = value.sound
 		local own_missed = value.missed
@@ -164,10 +170,8 @@ function kinds.On(watcher)
 		On_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { live.On }, { live.On })
 	return { wrap = wrap, unwrap = wrap, note = function(value) return value end }
 end
---: is_function(kinds.On, { Watcher }, { watching.Kind(live.On, live.On) })
 function texts.On(_)
 	--: is(_, live.On)
 	return "On"
@@ -181,13 +185,15 @@ end
 
 function kinds.Live(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(live.Live, live.Live))
 	local function unwrap(value)
 		--: is(value, live.Live)
+		--: returns(live.Live)
 		return Live_originals[value] or value
 	end
-	--: is_function(unwrap, { live.Live }, { live.Live })
 	local function wrap(value)
 		--: is(value, live.Live)
+		--: returns(live.Live)
 		local own_follow = value.follow
 		local kept = {} --: is(kept, List(live.Live))
 		local function on() return kept[1] or value end
@@ -206,10 +212,8 @@ function kinds.Live(watcher)
 		Live_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { live.Live }, { live.Live })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Live, { Watcher }, { watching.Kind(live.Live, live.Live) })
 function texts.Live(value)
 	--: is(value, live.Live)
 	return watching.fields("Live", watching.field("pictures", watching.optional_text(texts.LivePictures)(value.pictures)) .. watching.field("sound", watching.optional_text(texts.LiveSound)(value.sound)))
@@ -224,16 +228,16 @@ end
 function M.On(value, watcher)
 	--: is(value, live.On)
 	--: is(watcher, Watcher)
+	--: returns(live.On)
 	return kinds.On(watcher).wrap(value)
 end
---: is_function(M.On, { live.On, Watcher }, { live.On })
 
 function M.Live(value, watcher)
 	--: is(value, live.Live)
 	--: is(watcher, Watcher)
+	--: returns(live.Live)
 	return kinds.Live(watcher).wrap(value)
 end
---: is_function(M.Live, { live.Live, Watcher }, { live.Live })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -254,6 +258,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "sounds.SoundSource.read" then
 		return sounds_watched.to_text(call)
 	elseif call.does == "live.On.picture" then
@@ -266,7 +271,6 @@ function M.to_text(call)
 		return texts.Live(call.on) .. ": follow(" .. texts.On(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

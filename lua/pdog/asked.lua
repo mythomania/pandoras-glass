@@ -36,12 +36,13 @@ M.TAKES_INPUT = { ask = true, show = true } --: is(M.TAKES_INPUT, Set(String))
 
 function M.input_path(directory, ticket)
 	--: is(directory, String); is(ticket, String)
+	--: returns(String)
 	return directory .. "/" .. ticket .. ".input"
 end
---: is_function(M.input_path, { String, String }, { String })
 
 function M.files_in(args, tools)
 	--: is(args, List(String)); is(tools, Tools)
+	--: returns(List(String), List(String))
 	local paths, problems = {}, {}
 	--: is(paths, List(String)); is(problems, List(String))
 	for _, one in ipairs(args) do
@@ -53,11 +54,11 @@ function M.files_in(args, tools)
 	end
 	return paths, problems
 end
---: is_function(M.files_in, { List(String), Tools }, { List(String), List(String) })
 
 -- `do ID [ARGUMENTS]` among command line arguments, where a path could begin: the id, the arguments ("" if none) and the other arguments; without it nil, "" and all of them.
 function M.action_in(args)
 	--: is(args, List(String))
+	--: returns(Optional(String), String, List(String))
 	local rest = {} --: is(rest, List(String))
 	for i, one in ipairs(args) do
 		if one == "do" then
@@ -70,13 +71,14 @@ function M.action_in(args)
 	end
 	return nil, "", args
 end
---: is_function(M.action_in, { List(String) }, { Optional(String), String, List(String) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Asking)
 	local files, directory, count = o.files, o.directory, 0
 	local function write(text, ending)
 		--: is(text, String); is(ending, String)
+		--: returns(Optional(Boolean), Optional(String), Optional(String))
 		local ok, why = files.make_private(directory)
 		if not ok then return nil, why end
 		count = count + 1
@@ -86,7 +88,6 @@ function M.new(o)
 		if ok then ok, why = files.rename(name .. UNFINISHED, name .. ending) end
 		return ok, why, ok and name .. ending or nil
 	end
-	--: is_function(write, { String, String }, { Optional(Boolean), Optional(String), Optional(String) })
 	return { put = function(paths, token)
 		local ok, why = write((token or "") .. "\0" .. table.concat(paths, "\0"), ENDING)
 		return ok, why
@@ -116,6 +117,5 @@ function M.new(o)
 		return out
 	end }
 end
---: is_function(M.new, { Options }, { Asking })
 
 return M

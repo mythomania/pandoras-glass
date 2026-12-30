@@ -15,6 +15,7 @@ local BYTES, MESSAGES, LONGEST = 256 * 1024, 100, 4 * 2 ^ 20
 
 function M.read(file, from, told)
 	--: is(file, files.File); is(from, Optional(String)); is(told, results.Told(Piece))
+	--: returns(results.Running)
 	local steps = results.steps()
 	local start = from and tonumber(from) or nil
 	if from and not start then
@@ -24,6 +25,7 @@ function M.read(file, from, told)
 	-- hear(line, the byte after it), with the line without its end.
 	local function first_line(count, hear)
 		--: is(count, Number); is(hear, Function({ String, Number }, {}))
+		--: returns()
 		steps.now(file.read_part({ from_byte = 0, count_bytes = count }, function(got)
 			if got.is ~= "done" then return told(got) end
 			local stop = got.value:find("\n", 1, true)
@@ -33,10 +35,10 @@ function M.read(file, from, told)
 			first_line(count * 4, hear)
 		end))
 	end
-	--: is_function(first_line, { Number, Function({ String, Number }, {}) }, {})
 	-- Goes on after a message that is too long to be shown.
 	local function skip(front, at)
 		--: is(front, String); is(at, Number)
+		--: returns()
 		steps.now(file.read_part({ from_byte = at, count_bytes = LONGEST }, function(got)
 			if got.is ~= "done" then return told(got) end
 			local stop = got.value:find("\n", 1, true)
@@ -46,9 +48,9 @@ function M.read(file, from, told)
 			told(results.done(piece))
 		end))
 	end
-	--: is_function(skip, { String, Number }, {})
 	local function piece(front, at, count)
 		--: is(front, String); is(at, Number); is(count, Number)
+		--: returns()
 		steps.now(file.read_part({ from_byte = at, count_bytes = count }, function(got)
 			if got.is ~= "done" then return told(got) end
 			local part, all, done, is_end = got.value, {}, 0, #got.value < count --: is(all, List(chats.Message))
@@ -71,7 +73,6 @@ function M.read(file, from, told)
 			told(results.done(made))
 		end))
 	end
-	--: is_function(piece, { String, Number, Number }, {})
 	first_line(64 * 1024, function(line, after)
 		local unknown = { user = "You", character = "", created = nil } --: is(unknown, chats.Header)
 		local header = chats.header(line) or unknown
@@ -79,6 +80,5 @@ function M.read(file, from, told)
 	end)
 	return steps.running
 end
---: is_function(M.read, { files.File, Optional(String), results.Told(Piece) }, { results.Running })
 
 return M

@@ -12,6 +12,7 @@ local REST = 3
 
 function M.new(o, work)
 	--: is(o, Tools); is(work, Function({ Function({}, {}) }, {}))
+	--: returns(Paced)
 	local is_running, is_wanted, is_waiting, is_over, rests_until = false, false, false, false, 0 --: is(rests_until, Number)
 	local go
 	local function ask()
@@ -27,6 +28,7 @@ function M.new(o, work)
 		end)
 	end
 	function go()
+		--: returns()
 		if is_over or is_running or not is_wanted then return end
 		is_running, is_wanted = true, false
 		local began = o.now_ms()
@@ -37,9 +39,7 @@ function M.new(o, work)
 			if is_wanted then ask() end
 		end)
 	end
-	--: is_function(go, {}, {})
 	return { ask = ask, stop = function() is_over = true end }
 end
---: is_function(M.new, { Tools, Function({ Function({}, {}) }, {}) }, { Paced })
 
 return M

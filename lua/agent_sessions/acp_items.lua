@@ -26,12 +26,13 @@ local HARMLESS = { command = true, cwd = true, workdir = true, description = tru
 
 function M.is_text(content)
 	--: is(content, Fields)
+	--: returns(Boolean)
 	return content.type == "text" and type(content.text) == "string"
 end
---: is_function(M.is_text, { Fields }, { Boolean })
 
 function M.text_of(content)
 	--: is(content, Fields)
+	--: returns(String)
 	local kind = text_of(content.type) or "something"
 	if kind == "text" then return text_of(content.text) or "" end
 	if kind == "resource_link" then return "[" .. (text_of(content.uri) or text_of(content.name) or kind) .. "]" end
@@ -39,10 +40,10 @@ function M.text_of(content)
 	if resource then return text_of(resource.text) or "[" .. (text_of(resource.uri) or kind) .. "]" end
 	return "[" .. kind .. "]"
 end
---: is_function(M.text_of, { Fields }, { String })
 
 function M.edited(before, after)
 	--: is(before, String); is(after, String)
+	--: returns(List(sessions.Part))
 	local work = difference.new(pieces.of(before), pieces.of(after), { ignores_space = false })
 	while not work:step(4096) do end
 	local parts = {}
@@ -50,10 +51,10 @@ function M.edited(before, after)
 	for i, one in ipairs(work.regions) do parts[i] = { old_text = before:sub(one.from_before + 1, one.to_before), new_text = after:sub(one.from_after + 1, one.to_after) } end
 	return parts
 end
---: is_function(M.edited, { String, String }, { List(sessions.Part) })
 
 local function texts_in(tool)
 	--: is(tool, Fields)
+	--: returns(String)
 	local all = {}
 	--: is(all, List(String))
 	for _, one in ipairs(items_of(tool.content) or {}) do
@@ -63,10 +64,10 @@ local function texts_in(tool)
 	end
 	return table.concat(all, "\n")
 end
---: is_function(texts_in, { Fields }, { String })
 
 local function files_in(tool)
 	--: is(tool, Fields)
+	--: returns(List(sessions.FileChange))
 	local files = {}
 	--: is(files, List(sessions.FileChange))
 	for _, one in ipairs(items_of(tool.content) or {}) do
@@ -78,21 +79,21 @@ local function files_in(tool)
 	end
 	return files
 end
---: is_function(files_in, { Fields }, { List(sessions.FileChange) })
 
 -- The command, and where it runs, if that's all that the agent says it gave to the tool.
 local function command_in(tool)
 	--: is(tool, Fields)
+	--: returns(Optional(String), Optional(String))
 	local input = fields_of(tool.rawInput)
 	local command = input and text_of(input.command)
 	if tool.kind ~= "execute" or not input or not command then return nil, nil end
 	for name in pairs(input) do if not HARMLESS[name] then return nil, nil end end
 	return command, text_of(input.cwd) or text_of(input.workdir)
 end
---: is_function(command_in, { Fields }, { Optional(String), Optional(String) })
 
 function M.doing(tool)
 	--: is(tool, Fields)
+	--: returns(sessions.Doing)
 	local command, directory = command_in(tool)
 	if command then return { is = "runs", command = command, directory = directory } end
 	if tool.kind ~= "execute" then
@@ -103,10 +104,10 @@ function M.doing(tool)
 	for _, name in ipairs({ "title", "rawInput", "locations", "content" }) do given[name] = tool[name] end
 	return { is = "other", name = text_of(tool.name) or text_of(tool.kind) or "something that the agent doesn't name", given = json.write({ is = "object", fields = given }) }
 end
---: is_function(M.doing, { Fields }, { sessions.Doing })
 
 function M.explained(tool)
 	--: is(tool, Fields)
+	--: returns(Optional(String))
 	local command = command_in(tool)
 	local all, input = {}, fields_of(tool.rawInput) or NONE
 	--: is(all, List(String))
@@ -114,16 +115,15 @@ function M.explained(tool)
 	for _, one in ipairs({ text_of(tool.title) or "", described or "", texts_in(tool) }) do if one ~= "" and one ~= command then all[#all + 1] = one end end
 	return #all > 0 and table.concat(all, "\n") or nil
 end
---: is_function(M.explained, { Fields }, { Optional(String) })
 
 function M.result(tool)
 	--: is(tool, Fields)
+	--: returns(Optional(String))
 	local text = texts_in(tool)
 	if text ~= "" then return text end
 	local raw = tool.rawOutput
 	if raw == nil or type(raw) == "table" and raw.is == "null" then return nil end
 	return text_of(raw) or json.write(raw)
 end
---: is_function(M.result, { Fields }, { Optional(String) })
 
 return M

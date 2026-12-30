@@ -19,12 +19,13 @@ local NONE = { left = 5, right = 5, is_stretchy = false, is_symmetric = false, i
 --: Category = { form = String, properties = Properties, ranges = String, words = String }
 local function category(form, left, right, more, ranges, words)
 	--: is(form, String); is(left, Number); is(right, Number); is(more, String)
+	--: is(ranges, String); is(words, String)
+	--: returns(Category)
 	local properties = { left = left, right = right, is_stretchy = more:find("stretchy", 1, true) ~= nil, is_symmetric = more:find("symmetric", 1, true) ~= nil,
 		is_large = more:find("large", 1, true) ~= nil, has_movable_limits = more:find("movable", 1, true) ~= nil }
 	--: is(properties, Properties)
 	return { form = form, properties = properties, ranges = ranges, words = words }
 end
---: is_function(category, { String, Number, Number, String, String, String }, { Category })
 
 local CATEGORIES = {
 	category("postfix", 0, 0, "", "0021-0022 0025-0027 0060 00A8 00B0 00B2-00B4 00B8-00B9 02CA-02CB 02D8-02DA 02DD 0311 2019-201B 201D-201F 2032-2037 2057 20DB-20DC 23CD", "!! ++ -- ||"),
@@ -77,22 +78,22 @@ each(ACROSS, function(cp) across[cp] = true end)
 
 function M.properties(text, form, is_said)
 	--: is(text, String); is(form, String); is(is_said, Boolean)
+	--: returns(Properties)
 	local one = found[form .. " " .. text]
 	if not one and not is_said then one = found["infix " .. text] or found["postfix " .. text] or found["prefix " .. text] end
 	return one or NONE
 end
---: is_function(M.properties, { String, String, Boolean }, { Properties })
 
 function M.known(text, form)
 	--: is(text, String); is(form, String)
+	--: returns(Optional(Properties))
 	return found[form .. " " .. text]
 end
---: is_function(M.known, { String, String }, { Optional(Properties) })
 
 function M.is_across(cp)
 	--: is(cp, Number)
+	--: returns(Boolean)
 	return across[cp] or false
 end
---: is_function(M.is_across, { Number }, { Boolean })
 
 return M

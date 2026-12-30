@@ -45,6 +45,7 @@ return function(o)
 	local deflate, crc32 = deflates(tools.memory), inflates(tools.memory).crc32
 
 	local function tar()
+		--: returns(Raw)
 		local size = 0
 		local out = { add = function(head)
 			local seconds = math.floor(head.seconds or tools.unix_time())
@@ -61,19 +62,19 @@ return function(o)
 			finish = function() return ("\0"):rep(2 * heads.BLOCK) end } --: is(out, Raw)
 		return out
 	end
-	--: is_function(tar, {}, { Raw })
 
 	local function zip()
+		--: returns(Raw)
 		-- at: how many bytes of the archive there are; all of them come from here.
 		local at, count, listed = 0, 0, {} --: is(listed, List(String))
 		local entry, from, is_long = nil, 0, false --: is(entry, Optional(parts.Entry))
 		local two, four, eight = parts.two, parts.four, parts.eight
 		local function put(text)
 			--: is(text, String)
+			--: returns(String)
 			at = at + #text
 			return text
 		end
-		--: is_function(put, { String }, { String })
 		local out = { add = function(head)
 			local is_folder = head.is == "folder"
 			local path = is_folder and head.path .. "/" or head.path
@@ -115,17 +116,17 @@ return function(o)
 		end, finish = function() return parts.ending(count, table.concat(listed), at, two(0)) end } --: is(out, Raw)
 		return out
 	end
-	--: is_function(zip, {}, { Raw })
 
 	-- is_slow: what the format does with content takes long enough that other tasks run in between. packer: what all of it goes through, or nil.
 	local function writer_of(raw, is_slow, packer)
 		--: is(raw, Raw); is(is_slow, Boolean); is(packer, Optional(one_content.Packer))
+		--: returns(Writer)
 		local function through(text, told)
 			--: is(text, Optional(String)); is(told, results.Told(String))
+			--: returns(Running)
 			if not text or not packer or text == "" then return results.later(tools, told, results.done(text or "")) end
 			return packer.piece(text, told)
 		end
-		--: is_function(through, { Optional(String), results.Told(String) }, { Running })
 		local out = { add = function(head, told)
 			local text, why = raw.add(head)
 			if not text then return results.later(tools, told, results.failed(why or "")) end
@@ -157,12 +158,12 @@ return function(o)
 		end, close = function() if packer then packer.close() end end } --: is(out, Writer)
 		return out
 	end
-	--: is_function(writer_of, { Raw, Boolean, Optional(one_content.Packer) }, { Writer })
 
 	local own_formats = { { id = "zip", ending = ".zip", label = "ZIP" }, { id = "tar.gz", ending = ".tar.gz", label = "tar.gz" } } --: is(own_formats, List(Format))
 	-- Whether libarchive was asked, and whether it packed: the system can have the library's name without anything that loads.
 	local is_asked, is_loaded = false, false
 	local function formats()
+		--: returns(List(Format))
 		if libarchive and not is_asked then
 			is_asked = true
 			local trial = libarchive.packer("zstd")
@@ -175,16 +176,15 @@ return function(o)
 		end
 		return own_formats
 	end
-	--: is_function(formats, {}, { List(Format) })
 
 	local function writer(id)
 		--: is(id, String)
+		--: returns(Optional(Writer))
 		if id == "zip" then return writer_of(zip(), true, nil) end
 		if id == "tar.gz" then return writer_of(tar(), false, gzip_packer(tools, deflate.pack, crc32, nil, nil)) end
 		if id == "tar.zst" and libarchive and is_loaded then return writer_of(tar(), false, libarchive.packer("zstd")) end
 		return nil
 	end
-	--: is_function(writer, { String }, { Optional(Writer) })
 
 	local function write(to, items, total, take, told)
 		--: is(to, Writer); is(items, List(Item)); is(total, Optional(Number))
@@ -195,12 +195,13 @@ return function(o)
 		for i = #items, 1, -1 do waiting[#waiting + 1] = items[i] end
 		local function fail(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			to.close()
 			told(trouble)
 		end
-		--: is_function(fail, { results.Trouble }, {})
 		local function put(get, next_)
 			--: is(get, Function({ results.Told(String) }, { Running })); is(next_, Function({}, {}))
+			--: returns()
 			steps.now(get(function(got)
 				if got.is ~= "done" then return fail(got) end
 				if got.value == "" then return next_() end
@@ -210,8 +211,8 @@ return function(o)
 				end))
 			end))
 		end
-		--: is_function(put, { Function({ results.Told(String) }, { Running }), Function({}, {}) }, {})
 		local function go_on()
+			--: returns()
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
 			local item = table.remove(waiting)
 			if not item then return put(to.finish, function() told(results.done(losses)) end) end
@@ -255,7 +256,6 @@ return function(o)
 				steps.now(reading)
 			end)
 		end
-		--: is_function(go_on, {}, {})
 		tools.wake(go_on, tools.now_ms())
 		return steps.running
 	end

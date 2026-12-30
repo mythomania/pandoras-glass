@@ -109,27 +109,32 @@ local floor, max, min = math.floor, math.max, math.min
 
 local function clock(seconds)
 	--: is(seconds, Number)
+	--: returns(String)
 	local whole = floor(max(0, seconds))
 	local minutes = floor(whole / 60) % 60
 	if whole >= 3600 then return ("%d:%02d:%02d"):format(floor(whole / 3600), minutes, whole % 60) end
 	return ("%d:%02d"):format(minutes, whole % 60)
 end
---: is_function(clock, { Number }, { String })
-local function percent(part) return floor(part * 100 + 0.5) .. " %" end
---: is_function(percent, { Number }, { String })
+local function percent(part)
+	--: is(part, Number)
+	--: returns(String)
+	return floor(part * 100 + 0.5) .. " %"
+end
 
 function M.is_sound(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return kinds.of(name) == "audio"
 end
---: is_function(M.is_sound, { String }, { Boolean })
 
 function M.new(around, voices, host, stage)
 	--: is(around, way.Around); is(voices, Voices); is(host, Host); is(stage, one_playing.Stage)
+	--: returns(Playing)
 	local noted, current, is_closed = changes.new(), nil, false --: is(current, Optional(Current)); is(is_closed, Boolean)
 
 	local function keep(now)
 		--: is(now, Current)
+		--: returns()
 		local write, voice = around.keep_view, now.voice
 		if voice then now.position = voice.is_over() and 0 or voice.position() end
 		if not write then return end
@@ -141,14 +146,13 @@ function M.new(around, voices, host, stage)
 		now.fields = fields
 		write(now.at, { is = "object", fields = fields })
 	end
-	--: is_function(keep, { Current }, {})
 	-- Tells the controls outside the app's windows (the stage's Remote) that something about the file is different.
 	local function tell(now, is_seek)
 		--: is(now, Current); is(is_seek, Boolean)
+		--: returns()
 		local told = now.told
 		if told then told.changed(is_seek) end
 	end
-	--: is_function(tell, { Current, Boolean }, {})
 	local remote_of = nil --: is(remote_of, Optional(Function({ Current, one_playing.Holder }, { one_playing.Remote })))
 	local function stop()
 		local now = current
@@ -196,6 +200,7 @@ function M.new(around, voices, host, stage)
 	end
 	local function start(key)
 		--: is(key, String)
+		--: returns()
 		local one = host.thing(key)
 		if not one or is_closed then return end
 		stop()
@@ -204,10 +209,10 @@ function M.new(around, voices, host, stage)
 		local fields = type(before) == "table" and before.is == "object" and before.fields or {} --: is(fields, Map(String, Json))
 		local function number(name, least, most, usual)
 			--: is(name, String); is(least, Number); is(most, Number); is(usual, Number)
+			--: returns(Number)
 			local n = fields[name]
 			return type(n) == "number" and n >= least and n <= most and n or usual
 		end
-		--: is_function(number, { String, Number, Number, Number }, { Number })
 		local now = { key = key, at = one.at, name = one.name, fields = fields, position = number("at", 0, math.huge, 0), volume = number("volume", 0, 1, voices.first_volume()), is_muted = fields.is_muted == true,
 			speed = number("speed", 0.25, 4, 1), voice = nil, dragged = nil, is_wanted = true, is_ended = false, said = "", kept_ms = around.now_ms(), holder = nil, told = nil } --: is(now, Current)
 		local holder = { at = one.at, state = function()
@@ -244,9 +249,9 @@ function M.new(around, voices, host, stage)
 			hear()
 		end)
 	end
-	--: is_function(start, { String }, {})
 	local function toggle(key)
 		--: is(key, String)
+		--: returns()
 		local now = current
 		if not now or now.key ~= key then return start(key) end
 		local voice = now.voice
@@ -263,7 +268,6 @@ function M.new(around, voices, host, stage)
 		host.redraw(key)
 		tell(now, false)
 	end
-	--: is_function(toggle, { String }, {})
 	-- The next audio file in the shown order, or the one before: by rows, so as far as other files are between them.
 	step = function(by)
 		local now, order = current, host.order()
@@ -282,19 +286,20 @@ function M.new(around, voices, host, stage)
 	end
 	-- What Space is about: the audio file that is chosen, or else the one that plays.
 	local function target()
+		--: returns(Optional(String))
 		for _, key in ipairs(host.chosen()) do if M.is_sound(key) then return key end end
 		return current and current.key
 	end
-	--: is_function(target, {}, { Optional(String) })
 	local function is_playing(now)
 		--: is(now, Current)
+		--: returns(Boolean)
 		local voice = now.voice
 		if voice then return voice.is_playing() end
 		return now.is_wanted
 	end
-	--: is_function(is_playing, { Current }, { Boolean })
 	local function set_volume(now, to, is_final)
 		--: is(now, Current); is(to, Number); is(is_final, Boolean)
+		--: returns()
 		now.volume, now.is_muted = max(0, min(1, to)), false
 		local voice = now.voice
 		if voice then voice.set_volume(now.volume) end
@@ -302,7 +307,6 @@ function M.new(around, voices, host, stage)
 		tell(now, false)
 		if is_final then keep(now) end
 	end
-	--: is_function(set_volume, { Current, Number, Boolean }, {})
 	local function mute()
 		local now = current
 		if not now then return end
@@ -331,6 +335,7 @@ function M.new(around, voices, host, stage)
 
 	local function label(id)
 		--: is(id, String)
+		--: returns(Optional(String))
 		noted:read("now")
 		local now = current
 		if id == "play_pause" then
@@ -340,28 +345,28 @@ function M.new(around, voices, host, stage)
 		if id == "mute" and now and now.is_muted then return "Unmute" end
 		return nil
 	end
-	--: is_function(label, { String }, { Optional(String) })
 	local function button(id, sign, text, least)
 		--: is(id, String); is(sign, String); is(text, String); is(least, Optional(Number))
+		--: returns(toolbars.Button)
 		local key = around.key(id)
 		local new = { is = "button", id = id, sign = sign, label = key and text .. " (" .. key .. ")" or text, least = least } --: is(new, toolbars.Button)
 		return new
 	end
-	--: is_function(button, { String, String, String, Optional(Number) }, { toolbars.Button })
 	local function position(now)
 		--: is(now, Current)
+		--: returns(Number)
 		local voice = now.voice
 		return now.dragged or now.is_ended and 0 or voice and voice.position() or now.position
 	end
-	--: is_function(position, { Current }, { Number })
 	local function length(now)
 		--: is(now, Current)
+		--: returns(Number)
 		local voice = now.voice
 		return voice and voice.length() or 0
 	end
-	--: is_function(length, { Current }, { Number })
 	local function seek(now, share, is_dragged)
 		--: is(now, Current); is(share, Number); is(is_dragged, Boolean)
+		--: returns()
 		local voice, whole = now.voice, length(now)
 		if not voice or whole <= 0 then return end
 		local at = max(0, min(1, share)) * whole
@@ -377,13 +382,12 @@ function M.new(around, voices, host, stage)
 			tell(now, true)
 		end
 	end
-	--: is_function(seek, { Current, Number, Boolean }, {})
 	remote_of = function(now, holder)
 		local function set_playing(is_on)
 			--: is(is_on, Boolean)
+			--: returns()
 			if current == now and is_playing(now) ~= is_on then toggle(now.key) end
 		end
-		--: is_function(set_playing, { Boolean }, {})
 		local new = { at = now.at, name = now.name, state = holder.state, length = function() return length(now) end, about = function()
 			local voice = now.voice
 			local about = voice and voice.about
@@ -402,6 +406,7 @@ function M.new(around, voices, host, stage)
 	-- as it takes to move by a FINEST of the whole.
 	local next_frame = each_frame.new(around.timers, function() noted:wrote("position") end)
 	local function share_now()
+		--: returns(Number)
 		noted:read("now")
 		noted:read("position")
 		local now = current
@@ -410,7 +415,6 @@ function M.new(around, voices, host, stage)
 		if is_playing(now) and not now.dragged then next_frame(whole * 1000 / FINEST) end
 		return min(1, position(now) / whole)
 	end
-	--: is_function(share_now, {}, { Number })
 	local timeline = { is = "slider", id = "timeline", label = "Position", live = share_now, value = function()
 		local now = current
 		return now and length(now) > 0 and min(1, position(now) / length(now)) or 0
@@ -463,16 +467,17 @@ function M.new(around, voices, host, stage)
 		return out
 	end } --: is(bar, toolbars.Toolbar)
 	local function actions()
+		--: returns(List(invoking.Action))
 		noted:read("now")
 		local out = {} --: is(out, List(invoking.Action))
 		local function add(id, run)
 			--: is(id, String); is(run, Function({}, {}))
+			--: returns()
 			out[#out + 1] = { id = id, needs = {}, run = function(_, context)
 				run()
 				context.finish()
 			end }
 		end
-		--: is_function(add, { String, Function({}, {}) }, {})
 		local key = target()
 		if key then add("play_pause", function() toggle(key) end) end
 		if not current then return out end
@@ -483,7 +488,6 @@ function M.new(around, voices, host, stage)
 		add("next_audio", function() if step and not step(1) then around.say("No next audio file") end end)
 		return out
 	end
-	--: is_function(actions, {}, { List(invoking.Action) })
 
 	local own = { control = function(key)
 		if not M.is_sound(key) then return nil end
@@ -507,6 +511,5 @@ function M.new(around, voices, host, stage)
 	end } --: is(own, Playing)
 	return own
 end
---: is_function(M.new, { way.Around, Voices, Host, one_playing.Stage }, { Playing })
 
 return M

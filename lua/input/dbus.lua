@@ -65,6 +65,8 @@ end
 -- position after it.
 local function single(sig, i)
 	--: is(sig, String)
+	--: is(i, Number)
+	--: returns(String, Number)
 	local c = sig:sub(i, i)
 	if c == "a" then
 		local _, j = single(sig, i + 1)
@@ -81,7 +83,6 @@ local function single(sig, i)
 	end
 	return c, i + 1
 end
---: is_function(single, { String, Number }, { String, Number })
 
 local function types(sig)
 	--: is(sig, String)
@@ -235,6 +236,7 @@ end
 
 function Reader:value(t)
 	--: is(t, String)
+	--: returns(value.Value)
 	local c = t:sub(1, 1)
 	self:align(alignment(t))
 	local size = SIZE[c]
@@ -274,7 +276,6 @@ function Reader:value(t)
 	end
 	error("cannot unmarshal D-Bus type " .. t)
 end
---: is_function(Reader.value, { Reader, String }, { value.Value })
 
 function Reader:values(sig)
 	local out = {}
@@ -288,6 +289,8 @@ end
 --: Message = { kind = Number, body = List(value.Value), path = Optional(String), interface = Optional(String), member = Optional(String), error = Optional(String), id = Number, silent = Boolean, serial = Optional(Number), sender = Optional(String) }
 
 local function read_message(memory, message)
+	--: is(memory, memories.Memory); is(message, String)
+	--: returns(Message)
 	local r = reader(memory, message, 1)
 	local kind = r:integer(1)
 	local silent = r:integer(1) % 2 == NO_REPLY_EXPECTED
@@ -308,7 +311,6 @@ local function read_message(memory, message)
 		error = value.as_text(fields[ERROR_NAME]), serial = value.as_number(fields[REPLY_SERIAL]),
 		sender = value.as_text(fields[SENDER]) }
 end
---: is_function(read_message, { memories.Memory, String }, { Message })
 
 -- Connection ----------------------------------------------------------------
 

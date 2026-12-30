@@ -18,6 +18,7 @@ local M = {}
 
 function M.find(o)
 	--: is(o, Options)
+	--: returns(Function({}, { Optional(String), Optional(String) }))
 	return function()
 		local build, folder = BUILDS[o.architecture], o.folder
 		if not build or not folder then return nil, "Writing WebP, AVIF and GIF isn't supported on this platform." end
@@ -29,6 +30,5 @@ function M.find(o)
 		return nil, "WebP, AVIF and GIF need a library that isn't installed. To build it, run " .. o.files.shown(root .. "/bin/luajit") .. " " .. o.files.shown(root .. "/lua/built_from_source/pictures.lua") .. "."
 	end
 end
---: is_function(M.find, { Options }, { Function({}, { Optional(String), Optional(String) }) })
 
 return M

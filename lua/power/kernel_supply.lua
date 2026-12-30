@@ -15,6 +15,7 @@ local HOUR = 3600
 
 local function battery_of(supply)
 	--: is(supply, Supply)
+	--: returns(supplies.Battery)
 	local numbers, texts = supply.numbers, supply.texts
 	-- A battery is measured in energy or in charge, by what its chip knows; for shares and times it makes no difference.
 	local now = numbers.energy_now or numbers.charge_now
@@ -26,7 +27,6 @@ local function battery_of(supply)
 	return { name = texts.model_name and texts.model_name ~= "" and texts.model_name or supply.name, charge = charge or 0, now = state, health = full and designed and designed > 0 and full / designed or nil,
 		seconds_left = left and left > 0 and left or nil }
 end
---: is_function(battery_of, { Supply }, { supplies.Battery })
 
 local function tell(is_plugged_in, batteries, told)
 	--: is(is_plugged_in, Optional(Boolean))
@@ -44,6 +44,7 @@ function M.supply(tools, look, listen)
 	--: is(listen, Function({ Function({}, {}) }, { Function({}, {}) }))
 	local function find_state(told)
 		--: is(told, results.Told(supplies.PowerState))
+		--: returns(results.Running)
 		return look(function(found)
 			--: is(found, results.Result(List(Supply)))
 			if found.is ~= "done" then return told(found) end
@@ -61,7 +62,6 @@ function M.supply(tools, look, listen)
 			tell(is_plugged_in, batteries, told)
 		end)
 	end
-	--: is_function(find_state, { results.Told(supplies.PowerState) }, { results.Running })
 	local own = { find_state = find_state, follow = function(follower) return looked_again.follow(tools, find_state, listen, supplies.written, follower) end } --: is(own, supplies.PowerSupply)
 	return own
 end

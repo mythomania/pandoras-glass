@@ -17,30 +17,34 @@ local BLOCK, LARGEST = M.BLOCK, M.LARGEST
 
 local function set(header, from, field)
 	--: is(header, String); is(from, Number); is(field, String)
+	--: returns(String)
 	return header:sub(1, from) .. field .. header:sub(from + #field + 1)
 end
---: is_function(set, { String, Number, String }, { String })
 M.set = set
 local function sum_of(header)
 	--: is(header, String)
+	--: returns(Number)
 	local sum = 8 * 32
 	for i = 1, BLOCK do if i <= 148 or i > 156 then sum = sum + (header:byte(i) or 0) end end
 	return sum
 end
---: is_function(sum_of, { String }, { Number })
 M.sum_of = sum_of
-local function summed(header) return set(header, 148, ("%06o\0 "):format(sum_of(header))) end
---: is_function(summed, { String }, { String })
+local function summed(header)
+	--: is(header, String)
+	--: returns(String)
+	return set(header, 148, ("%06o\0 "):format(sum_of(header)))
+end
 M.summed = summed
 local function padding(count)
 	--: is(count, Number)
+	--: returns(String)
 	return ("\0"):rep(-count % BLOCK)
 end
---: is_function(padding, { Number }, { String })
 M.padding = padding
 
 local function write_records(records)
 	--: is(records, Map(String, String))
+	--: returns(String)
 	local names, all = {}, {}
 	--: is(names, List(String)); is(all, List(String))
 	for name in pairs(records) do names[#names + 1] = name end
@@ -54,20 +58,20 @@ local function write_records(records)
 	end
 	return table.concat(all)
 end
---: is_function(write_records, { Map(String, String) }, { String })
 M.write_records = write_records
 
 local function new_header(kind, mode, size, seconds)
 	--: is(kind, String); is(mode, Number); is(size, Number); is(seconds, Number)
+	--: returns(String)
 	return ("\0"):rep(100) .. ("%07o\0"):format(mode) .. ("0000000\0"):rep(2) .. ("%011o\0"):format(size > LARGEST and 0 or size) .. ("%011o\0"):format(seconds) .. (" "):rep(8) .. kind .. ("\0"):rep(100) .. "ustar\0" .. "00" .. ("\0"):rep(247)
 end
---: is_function(new_header, { String, Number, Number, Number }, { String })
 M.new_header = new_header
 -- The header with these names, after a pax header with what doesn't fit into it.
 local function write_head(header, own, path, leads_to)
 	--: is(header, String)
 	--: is(own, Map(String, String))
 	--: is(path, String); is(leads_to, Optional(String))
+	--: returns(String)
 	local records = {}
 	--: is(records, Map(String, String))
 	for name, value in pairs(own) do if name ~= "path" and name ~= "linkpath" then records[name] = value end end
@@ -91,7 +95,6 @@ local function write_head(header, own, path, leads_to)
 	end
 	return before .. summed(header)
 end
---: is_function(write_head, { String, Map(String, String), String, Optional(String) }, { String })
 M.write_head = write_head
 
 return M

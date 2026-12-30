@@ -14,6 +14,7 @@ local M = {}
 
 function M.new(side, types)
 	--: is(side, carried.Side); is(types, described.Types)
+	--: returns(reaching.Reach)
 	-- The names of the functions that only read, wherever they are, and of the others.
 	local reads, changes = {}, {} --: is(reads, Set(String)); is(changes, Set(String))
 	for _, type_ in pairs(types) do
@@ -52,6 +53,5 @@ function M.new(side, types)
 		end)
 	end, way_of = addresses.way_of, way_beside = addresses.beside }
 end
---: is_function(M.new, { carried.Side, described.Types }, { reaching.Reach })
 
 return M

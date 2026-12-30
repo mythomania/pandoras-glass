@@ -37,16 +37,18 @@ end
 -- next_(entry): nil if there is nothing.
 local function entry_in(steps, folder, name, fail, next_)
 	--: is(steps, results.Steps); is(folder, folders.Folder); is(name, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(folders.Entry) }, {}))
+	--: returns()
 	steps.now(folder.find_one(name, function(found) if found.is == "done" then next_(found.value) else fail(found) end end))
 end
---: is_function(entry_in, { results.Steps, folders.Folder, String, Function({ results.Trouble }, {}), Function({ Optional(folders.Entry) }, {}) }, {})
 
 -- The folder with this path. next_(nil): there is none, and it wasn't to be made.
 local function folder_at(steps, outer, path, is_made, fail, next_)
 	--: is(steps, results.Steps); is(outer, folders.Folder); is(path, String); is(is_made, Boolean); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(folders.Folder) }, {}))
+	--: returns()
 	local names = names_in(path)
 	local function go(at, i)
 		--: is(at, folders.Folder); is(i, Number)
+		--: returns()
 		local name = names[i]
 		if not name then return next_(at) end
 		entry_in(steps, at, name, fail, function(entry)
@@ -60,26 +62,26 @@ local function folder_at(steps, outer, path, is_made, fail, next_)
 			steps.now(add(name, function(added) if added.is == "done" then go(added.value, i + 1) else fail(added) end end))
 		end)
 	end
-	--: is_function(go, { folders.Folder, Number }, {})
 	go(outer, 1)
 end
---: is_function(folder_at, { results.Steps, folders.Folder, String, Boolean, Function({ results.Trouble }, {}), Function({ Optional(folders.Folder) }, {}) }, {})
 
 local function file_at(steps, outer, path, fail, next_)
 	--: is(steps, results.Steps); is(outer, folders.Folder); is(path, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(folders.PlacedFile) }, {}))
+	--: returns()
 	folder_at(steps, outer, paths.folder(path), false, fail, function(folder)
 		if not folder then return next_(nil) end
 		entry_in(steps, folder, paths.name(path), fail, function(entry) if entry and entry.is == "file" then next_(entry) else next_(nil) end end)
 	end)
 end
---: is_function(file_at, { results.Steps, folders.Folder, String, Function({ results.Trouble }, {}), Function({ Optional(folders.PlacedFile) }, {}) }, {})
 
 function M.read(tools, folder, wanted, told)
 	--: is(tools, results.Tools); is(folder, folders.Folder); is(wanted, List(String)); is(told, results.Told(Map(String, String)))
+	--: returns(Running)
 	local steps, all, at = results.steps(), {}, 0
 	--: is(all, Map(String, String))
 	if #wanted == 0 then return results.later(tools, told, results.done(all)) end
 	local function go_on()
+		--: returns()
 		at = at + 1
 		local path = wanted[at]
 		if not path then return told(results.done(all)) end
@@ -92,14 +94,13 @@ function M.read(tools, folder, wanted, told)
 			end))
 		end)
 	end
-	--: is_function(go_on, {}, {})
 	go_on()
 	return steps.running
 end
---: is_function(M.read, { results.Tools, folders.Folder, List(String), results.Told(Map(String, String)) }, { Running })
 
 function M.unfinished(tools, folder, name)
 	--: is(tools, results.Tools); is(folder, folders.Folder); is(name, String)
+	--: returns(kepts.Unfinished)
 	return { read = function(told)
 		return M.read(tools, folder, { name }, function(result) if result.is == "done" then told(results.done(result.value[name] or "")) else told(result) end end)
 	end, write = function(text, told)
@@ -117,18 +118,20 @@ function M.unfinished(tools, folder, name)
 		return steps.running
 	end }
 end
---: is_function(M.unfinished, { results.Tools, folders.Folder, String }, { kepts.Unfinished })
 
 function M.keeping(options)
 	--: is(options, Options)
+	--: returns(keepings.Keeping)
 	local outer = options.folder
 
 	-- All folders in it, and all files.
 	local function look(steps, fail, next_)
 		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Map(String, folders.Subfolder), Map(String, folders.PlacedFile) }, {}))
+		--: returns()
 		local all, files, left = {}, {}, { "" }
 		--: is(all, Map(String, folders.Subfolder)); is(files, Map(String, folders.PlacedFile)); is(left, List(String))
 		local function go_on()
+			--: returns()
 			local path = table.remove(left)
 			if not path then return next_(all, files) end
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
@@ -152,14 +155,13 @@ function M.keeping(options)
 				go_on()
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end
-	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ Map(String, folders.Subfolder), Map(String, folders.PlacedFile) }, {}) }, {})
 
 	-- Where nothing is yet. next_(folder, name)
 	local function free_place(steps, path, fail, next_)
 		--: is(steps, results.Steps); is(path, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ folders.Folder, String }, {}))
+		--: returns()
 		folder_at(steps, outer, paths.folder(path), true, fail, function(folder)
 			if not folder then return fail(results.failed("there is no such folder")) end
 			steps.now(results.list_all(folder.list, function(listed)
@@ -175,26 +177,26 @@ function M.keeping(options)
 			end))
 		end)
 	end
-	--: is_function(free_place, { results.Steps, String, Function({ results.Trouble }, {}), Function({ folders.Folder, String }, {}) }, {})
 
 	local function add(steps, folder, name, content, fail, next_)
 		--: is(steps, results.Steps); is(folder, folders.Folder); is(name, String); is(content, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
+		--: returns()
 		local add_file, new = folder.add_file, { name = name, content = content } --: is(new, folders.NewFile)
 		if not add_file then return fail(results.failed("files can't be added there")) end
 		steps.now(add_file(new, function(added) if added.is == "done" then next_() else fail(added) end end))
 	end
-	--: is_function(add, { results.Steps, folders.Folder, String, String, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	local function move(steps, placed, folder, name, fail, next_)
 		--: is(steps, results.Steps); is(placed, folders.PlacedFile); is(folder, folders.Folder); is(name, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ folders.PlacedFile }, {}))
+		--: returns()
 		local move_to = placed.move_to
 		if not move_to then return fail(results.failed("files can't be moved there")) end
 		steps.now(move_to({ folder = folder, name = name }, function(moved) if moved.is == "done" then next_(moved.value) else fail(moved) end end))
 	end
-	--: is_function(move, { results.Steps, folders.PlacedFile, folders.Folder, String, Function({ results.Trouble }, {}), Function({ folders.PlacedFile }, {}) }, {})
 
 	local function write(change, told)
 		--: is(change, keepings.Write); is(told, results.Told(keepings.Wrote))
+		--: returns(Running)
 		local steps, key, before, after, new_key = results.steps(), change.key, change.before, change.after, change.new_key
 		if not key then return results.later(options.tools, told, results.failed("a file needs a name")) end
 		if not before then
@@ -219,12 +221,12 @@ function M.keeping(options)
 				end
 				local function replace(at, path, fail)
 					--: is(at, folders.PlacedFile); is(path, String); is(fail, Function({ results.Trouble }, {}))
+					--: returns()
 					if after == before then return told(results.done(keepings.wrote(path))) end
 					local own = at.file.replace
 					if not own then return fail(results.failed((at.count_places or 1) > 1 and "this file has several hard links, and only this one would be changed" or "this file can't be changed")) end
 					steps.now(own(after, function(done) if done.is == "done" then told(results.done(keepings.wrote(path))) else fail(done) end end))
 				end
-				--: is_function(replace, { folders.PlacedFile, String, Function({ results.Trouble }, {}) }, {})
 				if not new_key or new_key == key then return replace(placed, key, told) end
 				folder_at(steps, outer, paths.folder(new_key), true, told, function(folder)
 					if not folder then return told(results.failed("there is no such folder")) end
@@ -241,15 +243,14 @@ function M.keeping(options)
 		end)
 		return steps.running
 	end
-	--: is_function(write, { keepings.Write, results.Told(keepings.Wrote) }, { Running })
 
 	local function listed_as(path, placed, now)
 		--: is(path, String); is(placed, folders.PlacedFile); is(now, Number)
+		--: returns(keepings.Listed)
 		local at, size, version = placed.file.changed_at_unix_seconds, placed.file.size_bytes, ""
 		if at and size and now - at > TOO_NEW_SECONDS then version = ("%.9f %.0f"):format(at, size) end
 		return { key = path, is_note = options.is_note(path), version = version, read = placed.file.read }
 	end
-	--: is_function(listed_as, { String, folders.PlacedFile, Number }, { keepings.Listed })
 
 	local can_follow = outer.follow_changes ~= nil
 	return { find_one = function(path, told)
@@ -281,6 +282,7 @@ function M.keeping(options)
 		local followed, is_over, is_looking, is_again, steps = {}, false, false, false, results.steps()
 		--: is(followed, Map(String, Followed))
 		local function follow_all()
+			--: returns()
 			if is_over then return end
 			if is_looking then
 				is_again = true
@@ -288,10 +290,10 @@ function M.keeping(options)
 			end
 			is_looking, is_again = true, false
 			local function over()
+				--: returns()
 				is_looking = false
 				if is_again then follow_all() end
 			end
-			--: is_function(over, {}, {})
 			-- What fails is a folder that went while it was looked at; what is heard next says so.
 			look(steps, function(trouble)
 				if is_over then return end
@@ -307,6 +309,7 @@ function M.keeping(options)
 				end
 				local function begin(path, folder, follow)
 					--: is(path, String); is(folder, Optional(folders.Subfolder)); is(follow, Optional(Function({ results.Follower(String) }, { Running })))
+					--: returns()
 					if follow and not followed[path] then
 						local is_first = true
 						local follower = { started = function()
@@ -317,13 +320,13 @@ function M.keeping(options)
 							if options.is_hidden(own) then return end
 							local function hear(entry, is_known)
 								--: is(entry, Optional(folders.Entry)); is(is_known, Boolean)
+								--: returns()
 								if is_over then return end
 								if is_known and not followed[own] and not (entry and entry.is == "folder") then return tell(own) end
 								-- With a folder, all that is in it comes or goes.
 								tell(nil)
 								follow_all()
 							end
-							--: is_function(hear, { Optional(folders.Entry), Boolean }, {})
 							if not inner or followed[own] then return hear(nil, false) end
 							steps.now(inner.find_one(name, function(found) if found.is == "done" then hear(found.value, true) else hear(nil, false) end end))
 						end, interrupted = function(why)
@@ -335,13 +338,11 @@ function M.keeping(options)
 						followed[path] = own
 					end
 				end
-				--: is_function(begin, { String, Optional(folders.Subfolder), Optional(Function({ results.Follower(String) }, { Running })) }, {})
 				begin("", nil, outer.follow_changes)
 				for path, folder in pairs(all) do begin(path, folder, folder.follow_changes) end
 				over()
 			end)
 		end
-		--: is_function(follow_all, {}, {})
 		follow_all()
 		return { stop = function()
 			is_over = true
@@ -351,6 +352,5 @@ function M.keeping(options)
 		end }
 	end or nil }
 end
---: is_function(M.keeping, { Options }, { keepings.Keeping })
 
 return M

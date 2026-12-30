@@ -27,42 +27,43 @@ M.FAILED = "This change isn't possible in the tree. Edit the file as text."
 
 function M.lines_between(text, from, to)
 	--: is(text, String); is(from, Number); is(to, Number)
+	--: returns(Number)
 	local _, count = sub(text, from, to):gsub("\n", "")
 	return count
 end
---: is_function(M.lines_between, { String, Number, Number }, { Number })
 
 -- In the double quotes that JSON, YAML and TOML have alike.
 local ESCAPES = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\t"] = "\\t", ["\r"] = "\\r", ["\b"] = "\\b", ["\f"] = "\\f" } --: is(ESCAPES, Map(String, String))
 function M.quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return '"' .. text:gsub('["\\%z\1-\31]', function(c)
 		--: is(c, String)
 		return ESCAPES[c] or ("\\u%04x"):format(byte(c) or 0)
 	end) .. '"'
 end
---: is_function(M.quoted, { String }, { String })
 
 -- The space at the beginning of the line that a place is in, and whether nothing but space is before it there.
 function M.margin(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(String, Boolean, Number)
 	local from = at
 	while from > 0 and byte(text, from) ~= NEWLINE do from = from - 1 end
 	local space = text:match("^[ \t]*", from + 1) or ""
 	return space, from + #space >= at, from
 end
---: is_function(M.margin, { String, Number }, { String, Boolean, Number })
 
 -- How much further in each level is.
 function M.step_in(text)
 	--: is(text, String)
+	--: returns(String)
 	return text:match("[{%[][ \t]*\r?\n([ \t]+)") or STEP
 end
---: is_function(M.step_in, { String }, { String })
 
 -- A source with several lines as it's written where a line begins with `space`: its last line, which closes it, begins there, too.
 function M.put_at(source, space, step)
 	--: is(source, String); is(space, String); is(step, String)
+	--: returns(String)
 	if not source:find("\n", 1, true) then return source end
 	source = source:gsub("\r\n", "\n")
 	local base = source:match("\n([ \t]*)[^\n]*$") or ""
@@ -82,11 +83,11 @@ function M.put_at(source, space, step)
 		return "\n" .. space .. step:rep(levels) .. own
 	end))
 end
---: is_function(M.put_at, { String, String, String }, { String })
 
 -- In the order of the text; those that touch become one, and what changes nothing goes.
 function M.in_order(parts)
 	--: is(parts, List(Part))
+	--: returns(List(Part))
 	local all, out = {}, {}
 	--: is(all, List({ i = Number, part = Part })); is(out, List(Part))
 	for i, one in ipairs(parts) do if one.removed ~= one.inserted then all[#all + 1] = { i = i, part = one } end end
@@ -101,10 +102,10 @@ function M.in_order(parts)
 	end
 	return out
 end
---: is_function(M.in_order, { List(Part) }, { List(Part) })
 
 function M.with(text, parts)
 	--: is(text, String); is(parts, List(Part))
+	--: returns(Optional(String))
 	local pieces, at = {}, 0
 	--: is(pieces, List(String))
 	for _, one in ipairs(parts) do
@@ -115,10 +116,10 @@ function M.with(text, parts)
 	pieces[#pieces + 1] = sub(text, at + 1)
 	return table.concat(pieces)
 end
---: is_function(M.with, { String, List(Part) }, { Optional(String) })
 
 function M.with_line_ends(content, made, after)
 	--: is(content, pieces.Pieces); is(made, List(Part)); is(after, Number)
+	--: returns(List(Part), Number)
 	local first = pieces.search(content, "\n", 0)
 	if not first or first == 0 or pieces.between(content, first - 1, first) ~= "\r" then return made, after end
 	local out, by, longer = {}, 0, 0 --: is(out, List(Part))
@@ -135,56 +136,56 @@ function M.with_line_ends(content, made, after)
 	end
 	return out, after + longer
 end
---: is_function(M.with_line_ends, { pieces.Pieces, List(Part), Number }, { List(Part), Number })
 
 function M.part(text, from, to, inserted)
 	--: is(text, String); is(from, Number); is(to, Number); is(inserted, String)
+	--: returns(Part)
 	return { pos = from, removed = sub(text, from + 1, to), inserted = inserted }
 end
---: is_function(M.part, { String, Number, Number, String }, { Part })
 local part, margin, lines_between = M.part, M.margin, M.lines_between
 
 function M.comments_in(inside)
 	--: is(inside, Listed)
+	--: returns(Number)
 	local count = #inside.items - #inside.entries
 	for _, one in ipairs(inside.entries) do if one.behind then count = count + 1 end end
 	return count
 end
---: is_function(M.comments_in, { Listed }, { Number })
 
 function M.move(text, a, b)
 	--: is(text, String); is(a, Entry); is(b, Entry)
+	--: returns(List(Part))
 	local function own(one)
 		--: is(one, Entry)
 		return sub(text, one.first + 1, one.to)
 	end
 	local function behind(one)
 		--: is(one, Entry)
+		--: returns(Number, Number, String)
 		local from = one.comma and one.comma + 1 or one.to
 		return from, one.last, sub(text, from + 1, one.last)
 	end
-	--: is_function(behind, { Entry }, { Number, Number, String })
 	local a_from, a_to, a_behind = behind(a)
 	local b_from, b_to, b_behind = behind(b)
 	return { part(text, a.first, a.to, own(b)), part(text, a_from, a_to, b_behind), part(text, b.first, b.to, own(a)), part(text, b_from, b_to, a_behind) }
 end
---: is_function(M.move, { String, Entry, Entry }, { List(Part) })
 
 -- The part that takes these bytes away, with their lines if nothing else is in these.
 local function gone_from(text, from, to)
 	--: is(text, String); is(from, Number); is(to, Number)
+	--: returns(Part)
 	local _, is_first, line_from = margin(text, from)
 	local rest = text:match("^[ \t]*\r?\n()", to + 1)
 	if is_first and rest then return part(text, line_from, rest - 1, "") end
 	if is_first and not text:find("[^ \t]", to + 1) then return part(text, max(0, line_from - 1), #text, "") end
 	return part(text, from, to, "")
 end
---: is_function(gone_from, { String, Number, Number }, { Part })
 M.gone_from = gone_from
 
 -- The comments that go by themselves, and not with an entry that goes as well.
 function M.comments_gone(text, inside, gone)
 	--: is(text, String); is(inside, Listed); is(gone, Set(String))
+	--: returns(List(Part))
 	local out = {} --: is(out, List(Part))
 	for _, item in ipairs(inside.items) do
 		if item.kind ~= "comment" or not gone[item.key] then continue end
@@ -194,10 +195,10 @@ function M.comments_gone(text, inside, gone)
 	end
 	return out
 end
---: is_function(M.comments_gone, { String, Listed, Set(String) }, { List(Part) })
 
 function M.remove(text, now, gone)
 	--: is(text, String); is(now, Listed); is(gone, Set(String))
+	--: returns(List(Part), Number)
 	local out, count, lost = M.comments_gone(text, now, gone), #now.entries, 0
 	lost = #out
 	-- The last one that stays: with none after it, it has no comma after it either, unless the last one had one.
@@ -221,11 +222,11 @@ function M.remove(text, now, gone)
 	if stays and stays.comma and last_stays < count and last_one and not last_one.comma then out[#out + 1] = part(text, stays.comma, stays.comma + 1, "") end
 	return out, lost
 end
---: is_function(M.remove, { String, Listed, Set(String) }, { List(Part), Number })
 
 -- Whether each entry has a line of its own; without any, as others in this text do.
 function M.are_in_lines(text, now)
 	--: is(text, String); is(now, Listed)
+	--: returns(Boolean)
 	local first = now.entries[1]
 	if not first then return text:find("[{%[,][ \t]*\r?\n") ~= nil or not text:find("%S", now.ends + 2) end
 	local _, begins = margin(text, first.first)
@@ -239,10 +240,10 @@ function M.are_in_lines(text, now)
 	end
 	return false
 end
---: is_function(M.are_in_lines, { String, Listed }, { Boolean })
 
 function M.add(text, now, after, sources, space, in_lines)
 	--: is(text, String); is(now, Listed); is(after, Number); is(sources, List(String)); is(space, String); is(in_lines, Boolean)
+	--: returns(List(Part))
 	local before, next_, out = now.entries[after], now.entries[after + 1], {}
 	--: is(out, List(Part))
 	local all = table.concat(sources, "," .. (in_lines and "\n" .. space or " "))
@@ -259,6 +260,5 @@ function M.add(text, now, after, sources, space, in_lines)
 	else out[1] = part(text, now.at + 1, now.ends, in_lines and "\n" .. space .. all .. "\n" .. margin(text, now.at) or all) end
 	return out
 end
---: is_function(M.add, { String, Listed, Number, List(String), String, Boolean }, { List(Part) })
 
 return M

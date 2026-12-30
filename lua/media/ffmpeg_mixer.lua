@@ -19,12 +19,16 @@ local command = ffmpeg.itself
 local MOST_POINTS = 90
 local MOST_CHANNELS = 64
 
-local function number(value) return value < 0 and ("(%.17g)"):format(value) or ("%.17g"):format(value) end
---: is_function(number, { Number }, { String })
+local function number(value)
+	--: is(value, Number)
+	--: returns(String)
+	return value < 0 and ("(%.17g)"):format(value) or ("%.17g"):format(value)
+end
 
 -- A value at the time that is in variable 0, as an expression.
 local function written(value)
 	--: is(value, values.Value)
+	--: returns(String)
 	if type(value) == "number" then return number(value) end
 	local points, last = value.points, value.points[#value.points]
 	local text = number(last and last.value or 0)
@@ -39,23 +43,26 @@ local function written(value)
 	local first = points[1]
 	return first and ("if(lt(ld(0),%s),%s,%s)"):format(number(first.at_seconds), number(first.value), text) or text
 end
---: is_function(written, { values.Value }, { String })
 
 return function(workshop, memory)
 	--: is(workshop, workshops.Workshop)
 	--: is(memory, memories.Memory)
 	local none = {} --: is(none, List(Samples))
-	local function whole(rate) return rate % 1 == 0 end
-	--: is_function(whole, { Number }, { Boolean })
+	local function whole(rate)
+		--: is(rate, Number)
+		--: returns(Boolean)
+		return rate % 1 == 0
+	end
 	-- How many new samples there are before the first that is wanted, as it begins with the first old one.
 	local function skipped(step)
 		--: is(step, mixing.ResampledStep)
+		--: returns(Number)
 		return step.from * step.samples_per_second / step.samples.samples_per_second
 	end
-	--: is_function(skipped, { mixing.ResampledStep }, { Number })
 
 	local function why_not(step)
 		--: is(step, mixing.Step)
+		--: returns(Optional(String))
 		if step.is == "resampled" then
 			if not (whole(step.samples.samples_per_second) and whole(step.samples_per_second) and whole(skipped(step))) then return "FFmpeg can only resample between whole rates, and from a sample on" end
 			if step.samples.channels > MOST_CHANNELS then return "FFmpeg can't have so many channels" end
@@ -68,20 +75,23 @@ return function(workshop, memory)
 		end
 		return nil
 	end
-	--: is_function(why_not, { mixing.Step }, { Optional(String) })
 
 	-- FFmpeg only wants whole rates. For what doesn't resample, any one will do.
-	local function rate_of(rate) return math.max(8000, math.floor(rate + 0.5)) end
-	--: is_function(rate_of, { Number }, { Number })
+	local function rate_of(rate)
+		--: is(rate, Number)
+		--: returns(Number)
+		return math.max(8000, math.floor(rate + 0.5))
+	end
 	local function through(samples, filters)
 		--: is(samples, Samples)
 		--: is(filters, String)
+		--: returns(Work)
 		return { inputs = { samples }, filters = "[0:a]" .. filters, samples_per_second = samples.samples_per_second, channels = samples.channels, count = samples.count }
 	end
-	--: is_function(through, { Samples, String }, { Work })
 
 	local function work_of(step)
 		--: is(step, mixing.Step)
+		--: returns(Work)
 		if step.is == "tone" then
 			return { inputs = none, filters = ("aevalsrc=exprs='sin(2*PI*mod((n+%s)*%s,1))':s=48000:n=1024,atrim=end_sample=%d"):format(number(step.first), number(step.hz / step.samples_per_second), step.count), samples_per_second = step.samples_per_second, channels = 1, count = step.count }
 		elseif step.is == "noise" then
@@ -125,7 +135,6 @@ return function(workshop, memory)
 			return work
 		end
 	end
-	--: is_function(work_of, { mixing.Step }, { Work })
 
 	return { name = "FFmpeg", most_off = 2e-6, why_not = why_not, mix = function(step, told)
 		local refused = why_not(step)

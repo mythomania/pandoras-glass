@@ -44,122 +44,215 @@ M.ANSWERS = ANSWERS
 
 local function names_of(text)
 	--: is(text, String)
+	--: returns(Names)
 	local list, set = {}, {} --: is(list, List(String)); is(set, Set(String))
 	for word in text:gmatch("%S+") do
 		list[#list + 1], set[word] = word, true
 	end
 	return { list = list, set = set }
 end
---: is_function(names_of, { String }, { Names })
 
 -- at("Table", "{ ,", "items"): "_" stands for any
 function M.at(inside, after, before)
+	--: is(inside, String); is(after, String); is(before, String)
+	--: returns(Where)
 	local where = { inside = nil, after = nil, before = nil } --: is(where, Where)
 	if inside ~= "_" then where.inside = names_of(inside) end
 	if after ~= "_" then where.after = names_of(after) end
 	if before ~= "_" then where.before = names_of(before) end
 	return where
 end
---: is_function(M.at, { String, String, String }, { Where })
 
 local function answer(choice, where, text, number)
+	--: is(choice, String); is(where, Optional(Where)); is(text, String); is(number, Number)
+	--: returns(Style)
 	return { is = "answer", choice = choice, where = where, answer = text, number = number, condition = nil, of = {} }
 end
---: is_function(answer, { String, Optional(Where), String, Number }, { Style })
 local function several(is, of)
+	--: is(is, String); is(of, List(Style))
+	--: returns(Style)
 	return { is = is, choice = "", where = nil, answer = "", number = 0, condition = nil, of = of }
 end
---: is_function(several, { String, List(Style) }, { Style })
 
-function M.gap(where, text) return answer("gap", where, text, 1) end
---: is_function(M.gap, { Where, String }, { Style })
-function M.blank(where, lines) return answer("gap", where, "blank", lines) end
---: is_function(M.blank, { Where, Number }, { Style })
-function M.depth(where, text) return answer("depth", where, text, 1) end
---: is_function(M.depth, { Where, String }, { Style })
-function M.deeper(where, steps) return answer("depth", where, "deeper", steps) end
---: is_function(M.deeper, { Where, Number }, { Style })
-function M.run(where, text) return answer("run", where, text, 0) end
---: is_function(M.run, { Where, String }, { Style })
-function M.spelling(choice, text) return answer(choice, nil, text, 0) end
---: is_function(M.spelling, { String, String }, { Style })
+function M.gap(where, text)
+	--: is(where, Where); is(text, String)
+	--: returns(Style)
+	return answer("gap", where, text, 1)
+end
+function M.blank(where, lines)
+	--: is(where, Where); is(lines, Number)
+	--: returns(Style)
+	return answer("gap", where, "blank", lines)
+end
+function M.depth(where, text)
+	--: is(where, Where); is(text, String)
+	--: returns(Style)
+	return answer("depth", where, text, 1)
+end
+function M.deeper(where, steps)
+	--: is(where, Where); is(steps, Number)
+	--: returns(Style)
+	return answer("depth", where, "deeper", steps)
+end
+function M.run(where, text)
+	--: is(where, Where); is(text, String)
+	--: returns(Style)
+	return answer("run", where, text, 0)
+end
+function M.spelling(choice, text)
+	--: is(choice, String); is(text, String)
+	--: returns(Style)
+	return answer(choice, nil, text, 0)
+end
 -- The answer of the first one that has any.
-function M.first(of) return several("first", of) end
---: is_function(M.first, { List(Style) }, { Style })
+function M.first(of)
+	--: is(of, List(Style))
+	--: returns(Style)
+	return several("first", of)
+end
 -- The answer of whichever has one. Two that differ are an error of the style.
-function M.together(of) return several("together", of) end
---: is_function(M.together, { List(Style) }, { Style })
+function M.together(of)
+	--: is(of, List(Style))
+	--: returns(Style)
+	return several("together", of)
+end
 -- As first, and says that these belong together: only within one tie may there be a line both before and after what separates two children.
-function M.tie(of) return several("tie", of) end
---: is_function(M.tie, { List(Style) }, { Style })
+function M.tie(of)
+	--: is(of, List(Style))
+	--: returns(Style)
+	return several("tie", of)
+end
 function M.when(condition, style)
+	--: is(condition, Condition); is(style, Style)
+	--: returns(Style)
 	return { is = "when", choice = "", where = nil, answer = "", number = 0, condition = condition, of = { style } }
 end
---: is_function(M.when, { Condition, Style }, { Style })
 
 local function condition(is, number, names, of)
+	--: is(is, String); is(number, Number); is(names, String); is(of, List(Condition))
+	--: returns(Condition)
 	return { is = is, number = number, names = names_of(names), where = nil, of = of }
 end
---: is_function(condition, { String, Number, String, List(Condition) }, { Condition })
-function M.fits(width) return condition("fits", width, "", {}) end
---: is_function(M.fits, { Number }, { Condition })
-function M.first_line_fits(width) return condition("first line fits", width, "", {}) end
---: is_function(M.first_line_fits, { Number }, { Condition })
-function M.last_opens(width) return condition("last opens", width, "", {}) end
---: is_function(M.last_opens, { Number }, { Condition })
-function M.ends_with(kinds) return condition("ends with", 0, kinds, {}) end
---: is_function(M.ends_with, { String }, { Condition })
-function M.next_fits(width) return condition("next fits", width, "", {}) end
---: is_function(M.next_fits, { Number }, { Condition })
-function M.next_spans(width) return condition("next spans", width, "", {}) end
---: is_function(M.next_spans, { Number }, { Condition })
-function M.last_spans(width) return condition("last spans", width, "", {}) end
---: is_function(M.last_spans, { Number }, { Condition })
-function M.next_is(kinds) return condition("next is", 0, kinds, {}) end
---: is_function(M.next_is, { String }, { Condition })
-function M.last_is(kinds) return condition("last is", 0, kinds, {}) end
---: is_function(M.last_is, { String }, { Condition })
-function M.more_than(number, fields) return condition("more than", number, fields, {}) end
---: is_function(M.more_than, { Number, String }, { Condition })
-function M.has_block() return condition("has block", 0, "", {}) end
---: is_function(M.has_block, {}, { Condition })
-function M.only(kinds) return condition("only", 0, kinds, {}) end
---: is_function(M.only, { String }, { Condition })
-function M.inside(kinds) return condition("inside", 0, kinds, {}) end
---: is_function(M.inside, { String }, { Condition })
-function M.in_annotation() return condition("in annotation", 0, "", {}) end
---: is_function(M.in_annotation, {}, { Condition })
-function M.same_operator() return condition("same operator", 0, "", {}) end
---: is_function(M.same_operator, {}, { Condition })
-function M.broken_at(where) return { is = "broken at", number = 0, names = names_of(""), where = where, of = {} } end
---: is_function(M.broken_at, { Where }, { Condition })
-function M.no(of) return condition("no", 0, "", { of }) end
---: is_function(M.no, { Condition }, { Condition })
-function M.all(of) return condition("all", 0, "", of) end
---: is_function(M.all, { List(Condition) }, { Condition })
-function M.any(of) return condition("any", 0, "", of) end
---: is_function(M.any, { List(Condition) }, { Condition })
+function M.fits(width)
+	--: is(width, Number)
+	--: returns(Condition)
+	return condition("fits", width, "", {})
+end
+function M.first_line_fits(width)
+	--: is(width, Number)
+	--: returns(Condition)
+	return condition("first line fits", width, "", {})
+end
+function M.last_opens(width)
+	--: is(width, Number)
+	--: returns(Condition)
+	return condition("last opens", width, "", {})
+end
+function M.ends_with(kinds)
+	--: is(kinds, String)
+	--: returns(Condition)
+	return condition("ends with", 0, kinds, {})
+end
+function M.next_fits(width)
+	--: is(width, Number)
+	--: returns(Condition)
+	return condition("next fits", width, "", {})
+end
+function M.next_spans(width)
+	--: is(width, Number)
+	--: returns(Condition)
+	return condition("next spans", width, "", {})
+end
+function M.last_spans(width)
+	--: is(width, Number)
+	--: returns(Condition)
+	return condition("last spans", width, "", {})
+end
+function M.next_is(kinds)
+	--: is(kinds, String)
+	--: returns(Condition)
+	return condition("next is", 0, kinds, {})
+end
+function M.last_is(kinds)
+	--: is(kinds, String)
+	--: returns(Condition)
+	return condition("last is", 0, kinds, {})
+end
+function M.more_than(number, fields)
+	--: is(number, Number); is(fields, String)
+	--: returns(Condition)
+	return condition("more than", number, fields, {})
+end
+function M.has_block()
+	--: returns(Condition)
+	return condition("has block", 0, "", {})
+end
+function M.only(kinds)
+	--: is(kinds, String)
+	--: returns(Condition)
+	return condition("only", 0, kinds, {})
+end
+function M.inside(kinds)
+	--: is(kinds, String)
+	--: returns(Condition)
+	return condition("inside", 0, kinds, {})
+end
+function M.in_annotation()
+	--: returns(Condition)
+	return condition("in annotation", 0, "", {})
+end
+function M.same_operator()
+	--: returns(Condition)
+	return condition("same operator", 0, "", {})
+end
+function M.broken_at(where)
+	--: is(where, Where)
+	--: returns(Condition)
+	return { is = "broken at", number = 0, names = names_of(""), where = where, of = {} }
+end
+function M.no(of)
+	--: is(of, Condition)
+	--: returns(Condition)
+	return condition("no", 0, "", { of })
+end
+function M.all(of)
+	--: is(of, List(Condition))
+	--: returns(Condition)
+	return condition("all", 0, "", of)
+end
+function M.any(of)
+	--: is(of, List(Condition))
+	--: returns(Condition)
+	return condition("any", 0, "", of)
+end
 
 local function has(names, name)
+	--: is(names, Optional(Names)); is(name, String)
+	--: returns(Boolean)
 	return names == nil or names.set[name] == true
 end
---: is_function(has, { Optional(Names), String }, { Boolean })
 local function covers(where, place)
+	--: is(where, Optional(Where)); is(place, Place)
+	--: returns(Boolean)
 	return where == nil or has(where.inside, place.inside) and has(where.after, place.after) and has(where.before, place.before)
 end
---: is_function(covers, { Optional(Where), Place }, { Boolean })
 M.covers = covers
 
-local function shown_names(names) return names and table.concat(names.list, " ") or "_" end
---: is_function(shown_names, { Optional(Names) }, { String })
+local function shown_names(names)
+	--: is(names, Optional(Names))
+	--: returns(String)
+	return names and table.concat(names.list, " ") or "_"
+end
 local function shown_where(where)
+	--: is(where, Where)
+	--: returns(String)
 	return shown_names(where.inside) .. ": " .. shown_names(where.after) .. " | " .. shown_names(where.before)
 end
---: is_function(shown_where, { Where }, { String })
 
 -- A condition as text, the same for equal ones.
 local function shown(one)
 	--: is(one, Condition)
+	--: returns(String)
 	local parts = { one.is } --: is(parts, List(String))
 	if one.number ~= 0 then parts[#parts + 1] = tostring(one.number) end
 	if #one.names.list > 0 then parts[#parts + 1] = shown_names(one.names) end
@@ -167,7 +260,6 @@ local function shown(one)
 	for _, inner in ipairs(one.of) do parts[#parts + 1] = "(" .. shown(inner) .. ")" end
 	return table.concat(parts, " ")
 end
---: is_function(shown, { Condition }, { String })
 M.shown = shown
 
 -- What a style says at one place: only the answers for it, and none that can't be reached. nil if there is none.
@@ -177,6 +269,7 @@ M.shown = shown
 
 local function said(style, choice, place, tie, ties)
 	--: is(style, Style); is(choice, String); is(place, Place); is(tie, Number); is(ties, Ties)
+	--: returns(Optional(Said))
 	if style.is == "answer" then
 		local where = style.where
 		if style.choice ~= choice or not covers(where, place) then return nil end
@@ -209,19 +302,25 @@ local function said(style, choice, place, tie, ties)
 	end
 	return { is = style.is == "together" and "together" or "first", answer = "", number = 0, tie = own, is_general = false, condition = nil, of = of, is_certain = is_certain }
 end
---: is_function(said, { Style, String, Place, Number, Ties }, { Optional(Said) })
-function M.new_ties() return { numbers = {}, count = 0 } end
---: is_function(M.new_ties, {}, { Ties })
-function M.said(style, choice, place, ties) return said(style, choice, place, 0, ties) end
---: is_function(M.said, { Style, String, Place, Ties }, { Optional(Said) })
+function M.new_ties()
+	--: returns(Ties)
+	return { numbers = {}, count = 0 }
+end
+function M.said(style, choice, place, ties)
+	--: is(style, Style); is(choice, String); is(place, Place); is(ties, Ties)
+	--: returns(Optional(Said))
+	return said(style, choice, place, 0, ties)
+end
 
 -- The answers in the order in which they are tried, each with all that must hold for it.
 --: Case = { answer = String, number = Number, tie = Number, is_general = Boolean, conditions = List(Condition) }
 function M.cases(one)
 	--: is(one, Optional(Said))
+	--: returns(List(Case))
 	local out = {} --: is(out, List(Case))
 	local function add(inner, conditions)
 		--: is(inner, Said); is(conditions, List(Condition))
+		--: returns()
 		if inner.is == "answer" then
 			out[#out + 1] = { answer = inner.answer, number = inner.number, tie = inner.tie, is_general = inner.is_general, conditions = conditions }
 			return
@@ -234,11 +333,9 @@ function M.cases(one)
 		end
 		for _, each in ipairs(inner.of) do add(each, own) end
 	end
-	--: is_function(add, { Said, List(Condition) }, {})
 	if one then add(one, {}) end
 	return out
 end
---: is_function(M.cases, { Optional(Said) }, { List(Case) })
 
 -- What is asked of a style, by its parts ------------------------------------------------------
 
@@ -247,6 +344,7 @@ end
 
 local function holds(one, truth)
 	--: is(one, Condition); is(truth, Truth)
+	--: returns(Boolean)
 	if one.is == "no" then
 		local inner = one.of[1]
 		return inner ~= nil and not holds(inner, truth)
@@ -263,11 +361,11 @@ local function holds(one, truth)
 	end
 	return truth[shown(one)] or false
 end
---: is_function(holds, { Condition, Truth }, { Boolean })
 
 -- The answer under these conditions, or nil; and if two of a `together` differ, the other one.
 local function decide(one, truth)
 	--: is(one, Said); is(truth, Truth)
+	--: returns(Optional(Said), Optional(Said))
 	if one.is == "answer" then return one, nil end
 	if one.condition and not holds(one.condition, truth) then return nil, nil end
 	local found = nil --: is(found, Optional(Said))
@@ -282,25 +380,26 @@ local function decide(one, truth)
 	end
 	return found, nil
 end
---: is_function(decide, { Said, Truth }, { Optional(Said), Optional(Said) })
 
 -- What the kinds of a child can be, by the number of its field: from the grammar.
 --: Neighbors = { next = Optional(Set(String)), last = Optional(Set(String)) }
 
 local function is_part(names, of)
+	--: is(names, Names); is(of, Names)
+	--: returns(Boolean)
 	for _, name in ipairs(names.list) do
 		if not of.set[name] then return false end
 	end
 	return true
 end
---: is_function(is_part, { Names, Names }, { Boolean })
 local function is_apart(names, of)
+	--: is(names, Names); is(of, Names)
+	--: returns(Boolean)
 	for _, name in ipairs(names.list) do
 		if of.set[name] then return false end
 	end
 	return true
 end
---: is_function(is_apart, { Names, Names }, { Boolean })
 
 -- The first of these is true wherever a later one is.
 local WIDER = { ["first line fits"] = 1, fits = 2 } --: is(WIDER, Map(String, Number))
@@ -308,6 +407,7 @@ local WIDER = { ["first line fits"] = 1, fits = 2 } --: is(WIDER, Map(String, Nu
 -- Whether b holds wherever a does
 local function implies(a, b)
 	--: is(a, Condition); is(b, Condition)
+	--: returns(Boolean)
 	local x, y = WIDER[a.is], WIDER[b.is]
 	if x and y then return y <= x and b.number >= a.number end
 	if a.is ~= b.is then return false end
@@ -317,11 +417,11 @@ local function implies(a, b)
 	if a.is == "more than" then return b.number <= a.number and is_part(a.names, b.names) end
 	return false
 end
---: is_function(implies, { Condition, Condition }, { Boolean })
 local function excludes(a, b)
+	--: is(a, Condition); is(b, Condition)
+	--: returns(Boolean)
 	return a.is == b.is and (a.is == "next is" or a.is == "last is" or a.is == "inside" or a.is == "ends with") and is_apart(a.names, b.names)
 end
---: is_function(excludes, { Condition, Condition }, { Boolean })
 
 -- More conditions than this at one place aren't gone through.
 local MOST = 14
@@ -329,9 +429,11 @@ local MOST = 14
 -- Every way in which the conditions of some answers can hold and not hold. each(truth) -> whether to stop. Returns false if there are too many.
 local function every_truth(some, neighbors, each)
 	--: is(some, List(Said)); is(neighbors, Neighbors); is(each, Function({ Truth }, { Boolean }))
+	--: returns(Boolean)
 	local atoms, known = {}, {} --: is(atoms, List(Condition)); is(known, Set(String))
 	local function collect(one)
 		--: is(one, Condition)
+		--: returns()
 		if one.is == "no" or one.is == "all" or one.is == "any" then
 			for _, inner in ipairs(one.of) do collect(inner) end
 		elseif not known[shown(one)] then
@@ -339,13 +441,12 @@ local function every_truth(some, neighbors, each)
 			atoms[#atoms + 1] = one
 		end
 	end
-	--: is_function(collect, { Condition }, {})
 	local function through(one)
 		--: is(one, Said)
+		--: returns()
 		if one.condition then collect(one.condition) end
 		for _, inner in ipairs(one.of) do through(inner) end
 	end
-	--: is_function(through, { Said }, {})
 	for _, one in ipairs(some) do through(one) end
 	if #atoms > MOST then return false end
 	local truth = {} --: is(truth, Truth)
@@ -373,6 +474,7 @@ local function every_truth(some, neighbors, each)
 	end
 	local function go(index)
 		--: is(index, Number)
+		--: returns(Boolean)
 		local own = atoms[index]
 		if not own then return each(truth) end
 		for _, value in ipairs({ true, false }) do
@@ -383,28 +485,29 @@ local function every_truth(some, neighbors, each)
 		end
 		return false
 	end
-	--: is_function(go, { Number }, { Boolean })
 	go(1)
 	return true
 end
---: is_function(every_truth, { List(Said), Neighbors, Function({ Truth }, { Boolean }) }, { Boolean })
 
 local function told(truth)
 	--: is(truth, Truth)
+	--: returns(String)
 	local parts = {} --: is(parts, List(String))
 	for text in pairs(truth) do parts[#parts + 1] = text end
 	table.sort(parts)
 	for index, text in ipairs(parts) do parts[index] = (truth[text] and "" or "not ") .. text end
 	return table.concat(parts, ", ")
 end
---: is_function(told, { Truth }, { String })
 
 -- What is wrong with a style. about: "unanswered", "conflict", "sides" (a line on both sides of what separates two children, from two pieces), "not allowed" (the language doesn't), "unstable" (what the author has decides,
 -- and formatting would change that), "unknown" (a name, a choice or an answer that doesn't exist), "too many" (conditions at one place)
 --: Fault = { about = String, message = String }
 
-local function is_line(one) return one ~= nil and (one.answer == "line" or one.answer == "blank" or one.answer == "line or blank") end
---: is_function(is_line, { Optional(Said) }, { Boolean })
+local function is_line(one)
+	--: is(one, Optional(Said))
+	--: returns(Boolean)
+	return one ~= nil and (one.answer == "line" or one.answer == "blank" or one.answer == "line or blank")
+end
 
 -- The grammar's side: what formatting.places keeps. can_space, can_line: whether the language allows that there. next, last: the kinds that the children there can be
 --: Known = { place = Place, can_space = Boolean, can_line = Boolean, next = Optional(Set(String)), last = Optional(Set(String)) }
@@ -412,11 +515,15 @@ local function is_line(one) return one ~= nil and (one.answer == "line" or one.a
 -- names: of kinds, tokens and fields. spellings: the choices with their answers
 --: Questions = { places = List(Known), joins = List(Join), names = Set(String), spellings = Map(String, List(String)), blocks = Set(String), is_token = Set(String) }
 
-local function in_place(place) return "in " .. place.inside .. " between " .. place.after .. " and " .. place.before end
---: is_function(in_place, { Place }, { String })
+local function in_place(place)
+	--: is(place, Place)
+	--: returns(String)
+	return "in " .. place.inside .. " between " .. place.after .. " and " .. place.before
+end
 
 function M.faults(style, questions)
 	--: is(style, Style); is(questions, Questions)
+	--: returns(List(Fault))
 	local faults = {} --: is(faults, List(Fault))
 	local function fault(about, message)
 		--: is(about, String); is(message, String)
@@ -443,13 +550,14 @@ function M.faults(style, questions)
 	end
 	local function check_condition(one)
 		--: is(one, Condition)
+		--: returns()
 		check_names(one.names)
 		if one.where then check_where(one.where) end
 		for _, inner in ipairs(one.of) do check_condition(inner) end
 	end
-	--: is_function(check_condition, { Condition }, {})
 	local function check(one)
 		--: is(one, Style)
+		--: returns()
 		if one.where then check_where(one.where) end
 		if one.condition then check_condition(one.condition) end
 		if one.is == "answer" then
@@ -463,12 +571,12 @@ function M.faults(style, questions)
 		end
 		for _, inner in ipairs(one.of) do check(inner) end
 	end
-	--: is_function(check, { Style }, {})
 	check(style)
 	if #faults > 0 then return faults end
 
 	local function ask(choice, place, name, neighbors, look)
 		--: is(choice, String); is(place, Place); is(name, String); is(neighbors, Neighbors); is(look, Optional(Function({ Said }, { Optional(String) })))
+		--: returns(Optional(Said))
 		local one = M.said(style, choice, place, ties)
 		if not one then
 			fault("unanswered", choice .. " " .. name)
@@ -497,7 +605,6 @@ function M.faults(style, questions)
 		if not went then fault("too many", choice .. " " .. name .. " depends on more than " .. MOST .. " conditions") end
 		return one
 	end
-	--: is_function(ask, { String, Place, String, Neighbors, Optional(Function({ Said }, { Optional(String) })) }, { Optional(Said) })
 
 	local gaps = {} --: is(gaps, Map(String, Said))
 	for _, known in ipairs(questions.places) do
@@ -534,12 +641,12 @@ function M.faults(style, questions)
 	local WIDTHS = { "fits ", "first line fits ", "last opens ", "next fits ", "next spans ", "last spans " } --: is(WIDTHS, List(String))
 	local function measures(text)
 		--: is(text, String)
+		--: returns(Boolean)
 		for _, start in ipairs(WIDTHS) do
 			if text:sub(1, #start) == start then return true end
 		end
 		return false
 	end
-	--: is_function(measures, { String }, { Boolean })
 	for _, known in ipairs(questions.places) do
 		local place = known.place
 		local gap = gaps[place.inside .. "\t" .. place.after .. "\t" .. place.before]
@@ -591,6 +698,7 @@ function M.faults(style, questions)
 	local asked = {} --: is(asked, Set(String))
 	local function check_broken(one)
 		--: is(one, Condition)
+		--: returns()
 		local where = one.where
 		if one.is == "broken at" and where and not asked[shown(one)] then
 			asked[shown(one)] = true
@@ -611,21 +719,20 @@ function M.faults(style, questions)
 		end
 		for _, inner in ipairs(one.of) do check_broken(inner) end
 	end
-	--: is_function(check_broken, { Condition }, {})
 	local function through(one)
 		--: is(one, Style)
+		--: returns()
 		if one.condition then check_broken(one.condition) end
 		for _, inner in ipairs(one.of) do through(inner) end
 	end
-	--: is_function(through, { Style }, {})
 	through(style)
 	return faults
 end
---: is_function(M.faults, { Style, Questions }, { List(Fault) })
 
 -- Of places that the grammar has only now: what answers there, and whether that is only a rule that names no place in full. As text, one for each.
 function M.met_only_generally(style, places)
 	--: is(style, Style); is(places, List(Place))
+	--: returns(List(String))
 	local out, ties = {}, M.new_ties() --: is(out, List(String))
 	for _, place in ipairs(places) do
 		for _, choice in ipairs({ "gap", "depth" }) do
@@ -640,6 +747,5 @@ function M.met_only_generally(style, places)
 	end
 	return out
 end
---: is_function(M.met_only_generally, { Style, List(Place) }, { List(String) })
 
 return M

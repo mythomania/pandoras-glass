@@ -38,9 +38,9 @@ end
 
 local function variant_of(value)
 	--: is(value, values.Value)
+	--: returns(Optional(values.Variant))
 	if value.type == "variant" then return value else return nil end
 end
---: is_function(variant_of, { values.Value }, { Optional(values.Variant) })
 
 return function(tools, service, app_id)
 	--: is(tools, results.Tools)
@@ -57,6 +57,7 @@ return function(tools, service, app_id)
 	local function answered(path, done)
 		--: is(path, String)
 		--: is(done, Function({ Optional(Variants), String }, {}))
+		--: returns(Function({}, {}))
 		local stop = nil --: is(stop, Optional(Function({}, {})))
 		stop = request_made.hear.Response(object.at(path), function(got)
 			if stop then stop() end
@@ -66,11 +67,11 @@ return function(tools, service, app_id)
 		end)
 		return stop
 	end
-	--: is_function(answered, { String, Function({ Optional(Variants), String }, {}) }, { Function({}, {}) })
 
 	local function follow(wishes, follower)
 		--: is(wishes, List(Wish))
 		--: is(follower, results.Follower(Heard))
+		--: returns(results.Running)
 		local steady = results.steady(follower)
 		local is_over, was_there, session = false, false, nil
 		--: is(session, Optional(String))
@@ -84,10 +85,10 @@ return function(tools, service, app_id)
 		end
 		local function by_name(name)
 			--: is(name, String)
+			--: returns(Optional(Wish))
 			for _, wish in ipairs(wishes) do if wish.name == name then return wish end end
 			return nil
 		end
-		--: is_function(by_name, { String }, { Optional(Wish) })
 		local function assigned(list)
 			--: is(list, List(shortcuts_made.Struct_saDsvE))
 			for _, wish in ipairs(wishes) do
@@ -99,10 +100,10 @@ return function(tools, service, app_id)
 		end
 		local function why(problem)
 			--: is(problem, Optional(problems.Problem))
+			--: returns(String)
 			local trouble = bus_outcomes.trouble(problem, false)
 			return results.why(trouble)
 		end
-		--: is_function(why, { Optional(problems.Problem) }, { String })
 		local function bind(path)
 			--: is(path, String)
 			local wanted = {} --: is(wanted, List(shortcuts_made.Struct_saDsvE))
@@ -188,7 +189,6 @@ return function(tools, service, app_id)
 			end_round()
 		end }
 	end
-	--: is_function(follow, { List(Wish), results.Follower(Heard) }, { results.Running })
 
 	local own = { follow = follow } --: is(own, keys.Keys)
 	return own

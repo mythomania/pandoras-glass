@@ -78,6 +78,7 @@ local function follow(object, ask, listen, tell)
 	--: is(ask, Function({ connections.Done }, { Function({}, {}) }))
 	--: is(listen, Function({ connections.Done }, { List(Function({}, {})) }))
 	--: is(tell, Told)
+	--: returns(Live)
 	local is_stopped, is_asking, is_there, wants_more = false, false, false, false
 	local stop_asking = function() end
 	local stops = {}
@@ -113,7 +114,6 @@ local function follow(object, ask, listen, tell)
 		for _, stop in ipairs(stops) do stop() end
 	end }
 end
---: is_function(follow, { Object, Function({ connections.Done }, { Function({}, {}) }), Function({ connections.Done }, { List(Function({}, {})) }), Told }, { Live })
 
 -- As M.properties, but of any table: none: that without any. read(old, reader) -> a new one with the a{sv} that comes next.
 function M.kept(object, interface, options, none, read_more, tell)
@@ -149,16 +149,17 @@ function M.properties(object, interface, options, tell)
 	--: is(interface, String)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(Problem) }, {}))
+	--: returns(Live)
 	local none = {}
 	--: is(none, Properties)
 	return M.kept(object, interface, options, none, read_onto, tell)
 end
---: is_function(M.properties, { Object, String, services.Options, Function({ Optional(Properties), Optional(Problem) }, {}) }, { Live })
 
 function M.objects(object, options, tell)
 	--: is(object, Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Objects), Optional(Problem) }, {}))
+	--: returns(Live)
 	local now = {}
 	--: is(now, Objects)
 	local function with(path, own)
@@ -227,6 +228,5 @@ function M.objects(object, options, tell)
 		with(place, next(own) and own or nil)
 	end)
 end
---: is_function(M.objects, { Object, services.Options, Function({ Optional(Objects), Optional(Problem) }, {}) }, { Live })
 
 return M

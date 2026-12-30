@@ -65,6 +65,7 @@ local function unmasked(self, from, length)
 end
 
 function Reader:next()
+	--: returns(Optional(Got))
 	while true do
 		if not has(self, 2) then return nil end
 		local first, second = byte(self.text, self.at) or 0, byte(self.text, self.at + 1) or 0
@@ -104,7 +105,6 @@ function Reader:next()
 		end
 	end
 end
---: is_function(Reader.next, { Reader }, { Optional(Got) })
 
 local function frame(kind, data)
 	--: is(kind, Number)
@@ -119,10 +119,16 @@ local function frame(kind, data)
 	return char(128 + kind) .. length .. data
 end
 
-function M.text(s) return frame(TEXT, s) end
---: is_function(M.text, { String }, { String })
-function M.pong(data) return frame(PONG, data) end
---: is_function(M.pong, { String }, { String })
+function M.text(s)
+	--: is(s, String)
+	--: returns(String)
+	return frame(TEXT, s)
+end
+function M.pong(data)
+	--: is(data, String)
+	--: returns(String)
+	return frame(PONG, data)
+end
 function M.close(code)
 	--: is(code, Number)
 	return frame(CLOSE, char(floor(code / 256), code % 256))

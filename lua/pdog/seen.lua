@@ -63,24 +63,27 @@ local NAME = 11
 
 local function parts(value)
 	--: is(value, Number)
+	--: returns(Number, Number, Number)
 	return floor(value / 2 ^ 16) % 256, floor(value / 2 ^ 8) % 256, value % 256
 end
---: is_function(parts, { Number }, { Number, Number, Number })
 -- That part of one, and the rest of the other.
 local function mixed(one, other, part)
 	--: is(one, Number); is(other, Number); is(part, Number)
+	--: returns(Number)
 	local r, g, b = parts(one)
 	local x, y, z = parts(other)
-	local function mix(p, q) return floor(p * part + q * (1 - part) + 0.5) end
-	--: is_function(mix, { Number, Number }, { Number })
+	local function mix(p, q)
+		--: is(p, Number); is(q, Number)
+		--: returns(Number)
+		return floor(p * part + q * (1 - part) + 0.5)
+	end
 	return 0xff000000 + mix(r, x) * 2 ^ 16 + mix(g, y) * 2 ^ 8 + mix(b, z)
 end
---: is_function(mixed, { Number, Number, Number }, { Number })
 local function thin(value, part)
 	--: is(value, Number); is(part, Number)
+	--: returns(Number)
 	return floor(255 * part + 0.5) * 2 ^ 24 + value % 2 ^ 24
 end
---: is_function(thin, { Number, Number }, { Number })
 
 local contrast = highlights.contrast
 
@@ -92,6 +95,7 @@ local OVER, SOFT = 0.07, 0.24
 -- The least contrast of ink with paper of that opacity, also where it's marked.
 local function worst(ink, paper, opacity, mark)
 	--: is(ink, Number); is(paper, Number); is(opacity, Number); is(mark, Number)
+	--: returns(Number)
 	local least = 21
 	for _, behind in ipairs(BEHIND) do
 		local ground = mixed(paper, behind, opacity)
@@ -99,7 +103,6 @@ local function worst(ink, paper, opacity, mark)
 	end
 	return least
 end
---: is_function(worst, { Number, Number, Number, Number }, { Number })
 
 
 -- Sheets -------------------------------------------------------------------------------------------------------
@@ -107,6 +110,7 @@ end
 -- Whether the settings hide what stands beside a window with this id (pdog.shipped's `beside`, and the choosers and toolbars of ways).
 local function hidden_by(controls)
 	--: is(controls, declared_settings.WindowControls)
+	--: returns(Function({ String }, { Boolean }))
 	local shows = {
 		name = controls.title.value, handle = controls.move_handle.value, copy_path = controls.copy_path_button.value, info = controls.metadata_button.value, actions = controls.action_buttons.value, more = controls.menu_button.value,
 		tools = controls.editing_tools.value, changes = controls.unsaved_changes_buttons.value, player = controls.playback_controls.value, speed = controls.playback_speed.value, sound_track = controls.audio_track.value,
@@ -114,11 +118,11 @@ local function hidden_by(controls)
 	} --: is(shows, Map(String, Boolean))
 	return function(id) return shows[id] == false end
 end
---: is_function(hidden_by, { declared_settings.WindowControls }, { Function({ String }, { Boolean }) })
 
 -- The settings of each kind of list as pdog.arranging has them, by the kind's id.
 local function arranged(look)
 	--: is(look, declared_settings.Layer)
+	--: returns(Map(String, ListLook))
 	local out = {} --: is(out, Map(String, ListLook))
 	for id, list in pairs(look.lists) do
 		local filter, text, position = {}, list.filter_words.value, list.folder_position --: is(filter, Map(String, String))
@@ -132,10 +136,10 @@ local function arranged(look)
 	end
 	return out
 end
---: is_function(arranged, { declared_settings.Layer }, { Map(String, ListLook) })
 
 function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_readable)
 	--: is(look, declared_settings.Layer); is(is_blurred, Boolean); is(least, Optional(Number)); is(font, choices.Choice); is(code_font, choices.Choice); is(is_opacity_set, Boolean); is(is_readable, Boolean)
+	--: returns(Seen)
 	local colors, scale = look.colors, look.background_picture.scale.value
 	local path = look.background_picture.path.value
 	local background = path and path ~= "" and { file = path, mode = look.background_picture.scaling_mode.value, scale = scale, insets = look.background_picture.nine_patch_edges_pixels.value } or nil --: is(background, Optional(Background))
@@ -148,31 +152,31 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 	local under = look.backdrop_effects
 	local function under_window(done, opacity)
 		--: is(done, Optional(List(kinds.Effect))); is(opacity, Number)
+		--: returns(List(kinds.Effect))
 		return opacity >= 1 and {} or done or opacity > 0 and effects.usual() or {}
 	end
-	--: is_function(under_window, { Optional(List(kinds.Effect)), Number }, { List(kinds.Effect) })
 	local backdrop = { window = under_window(under.window.value, window), finder = under_window(under.search_window.value, finder), menu = menu < 1 and under.menu.value or {}, marking = marking < 1 and under.marking_menu.value or {},
 		panel = panel < 1 and under.panel.value or {} } --: is(backdrop, Backdrop)
 	-- Whether so little paper is behind the letters that what is behind a window decides how they are seen.
 	local function is_clear(opacity, done)
 		--: is(opacity, Number); is(done, List(kinds.Effect))
+		--: returns(Boolean)
 		local contrasts = look.minimum_text_contrast
 		local wanted = is_blurred and effects.is_blurred(done) and contrasts.blurred_backdrop.value or contrasts.unblurred_backdrop.value
 		return min(worst(ink, paper, opacity, accent), worst(pale, paper, opacity, accent)) < wanted
 	end
-	--: is_function(is_clear, { Number, List(kinds.Effect) }, { Boolean })
 	local function halo_at(opacity, done)
 		--: is(opacity, Number); is(done, List(kinds.Effect))
+		--: returns(Number)
 		return outlined or is_clear(opacity, done) and 1 or 0
 	end
-	--: is_function(halo_at, { Number, List(kinds.Effect) }, { Number })
 	-- What marks something: under the pointer, and chosen. Without a paper it has to be seen over anything.
 	local function marks_at(halo)
 		--: is(halo, Number)
+		--: returns(looks.Color, looks.Color, Optional(List(looks.Shadow)))
 		if halo == 0 then return color("soft", thin(accent, SOFT)), color("over", thin(ink, OVER)), nil end
 		return color("soft", thin(accent, 0.45)), color("over", thin(accent, 0.2)), { { x = 0, y = 0, blur = 0, spread = 0.0625, color = color("around", paper) } }
 	end
-	--: is_function(marks_at, { Number }, { looks.Color, looks.Color, Optional(List(looks.Shadow)) })
 	local window_halo, finder_halo = halo_at(min(window, small), backdrop.window), halo_at(finder, backdrop.finder)
 	-- What is selected has to be recognized over anything there, and by more than an edge of the paper's color, which can be behind it just as well.
 	local window_clear, finder_clear = is_clear(min(window, small), backdrop.window), is_clear(finder, backdrop.finder)
@@ -180,18 +184,21 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 	local selected_line = color("selected-line", selected.edge)
 	local function chosen_at(clear, soft)
 		--: is(clear, Boolean); is(soft, looks.Color)
+		--: returns(looks.Color, Optional(List(looks.Shadow)))
 		if not clear then return soft, nil end
 		return color("chosen", selected.fill), { { x = 0, y = 0, blur = 0, spread = 0.0625, color = selected_line } }
 	end
-	--: is_function(chosen_at, { Boolean, looks.Color }, { looks.Color, Optional(List(looks.Shadow)) })
 	-- Behind selected text.
 	local function selected_at(clear)
 		--: is(clear, Boolean)
+		--: returns(looks.Color)
 		return color("selected", clear and selected.fill or thin(accent, 0.35))
 	end
-	--: is_function(selected_at, { Boolean }, { looks.Color })
-	local function halo_of(wide) return { color = color("halo", paper), wide = HALO * wide } end
-	--: is_function(halo_of, { Number }, { looks.Halo })
+	local function halo_of(wide)
+		--: is(wide, Number)
+		--: returns(looks.Halo)
+		return { color = color("halo", paper), wide = HALO * wide }
+	end
 	local window_edge, finder_edge = halo_of(window_halo), halo_of(finder_halo)
 
 	local inked, lined, accented = color("ink", ink), color("line", thin(line, 0.8 * edge)), color("accent", accent)
@@ -199,20 +206,20 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 	local danger = colors.danger.value
 	local function danger_halo(opacity, done, halo)
 		--: is(opacity, Number); is(done, List(kinds.Effect)); is(halo, Number)
+		--: returns(Number)
 		local contrasts = look.minimum_text_contrast
 		local wanted = is_blurred and effects.is_blurred(done) and contrasts.blurred_backdrop.value or contrasts.unblurred_backdrop.value
 		return halo > 0 and halo or worst(danger, paper, opacity, accent) < wanted and 1 or 0
 	end
-	--: is_function(danger_halo, { Number, List(kinds.Effect), Number }, { Number })
 	local function colors_at(opacity)
 		--: is(opacity, Number)
+		--: returns(markings.Colors)
 		local for_danger = danger_halo(opacity, {}, halo_at(opacity, {}))
 		local clear, halo = is_clear(opacity, {}), halo_at(opacity, {})
 		return { fill = thin(paper, opacity), line = thin(mixed(line, ink, 0.75), edge), ink = ink, pale = pale, danger = danger, danger_halo = for_danger > 0 and { color = paper, wide = HALO * for_danger } or nil,
 			active = clear and selected.fill or thin(mixed(accent, paper, SOFT), opacity), active_line = clear and selected.edge or nil, marked = clear and selected.fill or thin(ink, 0.25), marked_line = clear and selected.edge or nil, round = CONTROL * round,
 			halo = halo > 0 and { color = paper, wide = HALO * halo } or nil }
 	end
-	--: is_function(colors_at, { Number }, { markings.Colors })
 	local soft, over, around = marks_at(window_halo)
 	local chosen, chosen_around = chosen_at(window_clear, soft)
 	local ground, palest = color("ground", thin(paper, window)), color("pale", pale)
@@ -225,6 +232,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 	-- What the search bar is made of (ui.search), in a sheet of its own for each place as a rule belongs to one.
 	local function with_search(rules)
 		--: is(rules, looks.Sheet)
+		--: returns(looks.Sheet)
 		rules.search_field = { of = "field", fill = color("field", thin(paper, 0.5)), line = lined, across = 0.375, down = 0.125, round = 0.375 * round, selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil }
 		rules.search_button = { of = "button", fill = pressed.fill, line = pressed.line, across = 0.5, down = 0.125, round = 0.375 * round, when = { { hovered = true, fill = soft }, { off = true, color = palest } } }
 		rules.search_check = { of = "check", size = 0.875, down = 0.125 }
@@ -233,21 +241,21 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		rules.box = rules.box or { line = lined, round = 0.1875 * round }
 		return rules
 	end
-	--: is_function(with_search, { looks.Sheet }, { looks.Sheet })
 	-- Sheets are kept, as a rule that is another table is another rule.
 	local texts, datas, folders, pictures, grids = {}, {}, {}, {}, {} --: is(grids, Map(Number, looks.Sheet))
 	--: is(datas, Map(Number, looks.Sheet)); is(texts, Map(Number, looks.Sheet)); is(folders, Map(String, looks.Sheet)); is(pictures, Map(String, looks.Sheet))
 	local function text(size)
 		--: is(size, Number)
+		--: returns(looks.Sheet)
 		local known = texts[size] or looks.sheet(with_search({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1.25 * space, down = space }, top = { bottom = 0.375 }, trouble = { size = 0.875 },
 			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } }, field = { selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil, size = letters * size, when = { { active = true, ring = looks.NONE } } } }))
 		texts[size] = known
 		return known
 	end
-	--: is_function(text, { Number }, { looks.Sheet })
 	-- What is in a file with data: a line for each entry, whose name is further in for each level.
 	local function data(size)
 		--: is(size, Number)
+		--: returns(looks.Sheet)
 		local known = datas[size] or looks.sheet(with_search({
 			page = { fill = ground, color = inked, halo = window_edge, size = letters * size, across = 0.5 * space, down = 0.5 * space },
 			top = { across = 0.5, bottom = 0.375 },
@@ -272,10 +280,10 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		datas[size] = known
 		return known
 	end
-	--: is_function(data, { Number }, { looks.Sheet })
 	local smalls = {} --: is(smalls, Map(Number, looks.Rule))
 	local function seen_in(size)
 		--: is(size, Number)
+		--: returns(looks.Rule)
 		local side = M.SIDE * size
 		local known = smalls[size]
 		if known then return known end
@@ -283,7 +291,6 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		smalls[size] = new
 		return new
 	end
-	--: is_function(seen_in, { Number }, { looks.Rule })
 	-- What opens over something else is solid.
 	local over_all = { fill = color("solid", paper), line = lined, round = INNER * round, down = 0.25, shadows = around } --: is(over_all, looks.Rule)
 	local item = { across = 0.625, down = 0.25, when = { { active = true, fill = soft } } } --: is(item, looks.Rule)
@@ -291,6 +298,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 	local destructive = { state = "destructive", color = color("danger", danger), halo = halo_of(danger_halo(min(window, small), backdrop.window, window_halo)) } --: is(destructive, looks.When)
 	local function table_(size)
 		--: is(size, Number)
+		--: returns(looks.Sheet)
 		local button = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft }, destructive, { active = true, ring = accented } } } --: is(button, looks.Rule)
 		local known = grids[size] or looks.sheet(with_search({
 			page = { fill = ground, color = inked, halo = window_edge, size = letters * size, across = 0.375 * space, down = 0.375 * space },
@@ -301,18 +309,20 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		grids[size] = known
 		return known
 	end
-	--: is_function(table_, { Number }, { looks.Sheet })
 	-- Finding and replacing in files: what is typed and chosen above, the matches in a list, and the text of the one that is selected.
 	local searches = {} --: is(searches, Map(Number, looks.Sheet))
 	local function search(size)
 		--: is(size, Number)
+		--: returns(looks.Sheet)
 		-- A rule for each place, as something is laid by the name of its rule.
-		local function label() return { size = 0.875, down = 0.1875 } end
-		--: is_function(label, {}, { looks.Rule })
+		local function label()
+			--: returns(looks.Rule)
+			return { size = 0.875, down = 0.1875 }
+		end
 		local function input()
+			--: returns(looks.Rule)
 			return { fill = color("field", thin(paper, 0.5)), line = lined, across = 0.375, down = 0.125, round = 0.375 * round, selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil }
 		end
-		--: is_function(input, {}, { looks.Rule })
 		local known = searches[size] or looks.sheet({
 			find_label = label(), replace_label = label(), include_label = label(), exclude_label = label(), find = input(), replace = input(), include = input(), exclude = input(),
 			page = { fill = ground, color = inked, halo = window_edge, size = letters * size, across = 0.625 * space, down = 0.625 * space },
@@ -328,12 +338,12 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		searches[size] = known
 		return known
 	end
-	--: is_function(search, { Number }, { looks.Sheet })
 	local cells = { chosen = window_clear and selected or nil, ink = ink, ground = 0, solid = paper, accent = accent, halo = window_halo > 0 and { color = paper, wide = HALO * window_halo } or nil } --: is(cells, grid_shown.Colors)
 	-- wides: of the list's columns after the name, in heights of the text; nil: as tiles.
 	-- is_beside: for what is said of several chosen things beside the list, with tiles of this size.
 	local function folder(size, wides, is_beside)
 		--: is(size, Number); is(wides, Optional(List(Number))); is(is_beside, Optional(Boolean))
+		--: returns(looks.Sheet)
 		local side, key = M.SIDE * size, tostring(size) .. (wides and " " .. table.concat(wides, " ") or "") .. (is_beside and " beside" or "")
 		local known = folders[key]
 		if known then return known end
@@ -446,12 +456,12 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		folders[key] = known
 		return known
 	end
-	--: is_function(folder, { Number, Optional(List(Number)), Optional(Boolean) }, { looks.Sheet })
 	-- “mark”: what goes when it's cropped. “draft”: what stays.
 	-- trying: a color instead of the one that is set.
 	local own_behind = colors.picture_background.value
 	local function picture(behind, trying)
 		--: is(behind, String); is(trying, Optional(Number))
+		--: returns(looks.Sheet)
 		local filled = trying or own_behind or paper
 		-- What is written on it is in the usual color, which may be hard to read on another ground.
 		local is_hard = behind == "color" and contrast(ink, mixed(filled, paper, floor(filled / 2 ^ 24) % 256 / 255)) < 4.5
@@ -466,7 +476,6 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		if not trying then pictures[behind] = known end
 		return known
 	end
-	--: is_function(picture, { String, Optional(Number) }, { looks.Sheet })
 	local own_button = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft }, { active = true, ring = accented } } } --: is(own_button, looks.Rule)
 	local document = { ink = ink, pale = pale, line = thin(line, max(0.5, 0.8 * edge)), accent = accent, raised = thin(ink, 0.08), letters = letters, own_paper = is_opacity_set and window or 1, halo = window_halo > 0 and { color = paper, wide = HALO * window_halo } or nil,
 		sheet = looks.sheet(with_search({ page = { fill = ground, color = inked, halo = window_edge, size = letters }, top = { across = 1.25 * space }, trouble = { size = 0.875, down = 0.375 }, search_bar = { lay = { kind = "across", gap = 0.5 }, down = 0.5 },
@@ -504,6 +513,5 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		line = thin(mixed(line, ink, 0.75), edge), round = { window = WINDOW * round, control = CONTROL * round }, window = window, checkers = { one = mixed(paper, ink, 0.92), other = mixed(paper, ink, 0.75) },
 	}
 end
---: is_function(M.new, { declared_settings.Layer, Boolean, Optional(Number), choices.Choice, choices.Choice, Boolean, Boolean }, { Seen })
 
 return M

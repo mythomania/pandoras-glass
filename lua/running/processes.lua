@@ -32,11 +32,11 @@ return function(options)
 	-- One that is dead but not yet asked about by who started it doesn't run any more.
 	local function look(known)
 		--: is(known, Known)
+		--: returns(Optional(machines.Process))
 		local own = machine.process(known.pid)
 		if not own or own.fields.starttime ~= known.began or own.state == "Z" or own.state == "X" then return nil end
 		return own
 	end
-	--: is_function(look, { Known }, { Optional(machines.Process) })
 	local function is_stopped(own)
 		--: is(own, machines.Process)
 		return own.state == "T" or own.state == "t"
@@ -45,6 +45,7 @@ return function(options)
 	-- What this one has started, and those what they have, not itself.
 	local function all_below(known)
 		--: is(known, Known)
+		--: returns(List(Known))
 		local children, all = {}, {}
 		--: is(children, Map(Number, List(Known))); is(all, List(Known))
 		for _, pid in ipairs(machine.processes()) do
@@ -58,33 +59,33 @@ return function(options)
 		end
 		local function add(pid)
 			--: is(pid, Number)
+			--: returns()
 			for _, one in ipairs(children[pid] or {}) do
 				all[#all + 1] = one
 				add(one.pid)
 			end
 		end
-		--: is_function(add, { Number }, {})
 		add(known.pid)
 		return all
 	end
-	--: is_function(all_below, { Known }, { List(Known) })
 
 	-- nil, or why not. One that is gone is fine: nothing is left to do with it.
 	local function send(known, which)
 		--: is(known, Known)
 		--: is(which, Signal)
+		--: returns(Optional(String))
 		if not look(known) then return nil end
 		local was_sent, why = options.signal(known.pid, which)
 		if was_sent or not look(known) then return nil end
 		return why or "the kernel refuses it"
 	end
-	--: is_function(send, { Known, Signal }, { Optional(String) })
 
 	-- done(why): once all of it stands still, or nil as why. A signal arrives a little after it was sent.
 	local function stop_all(known, steps, done)
 		--: is(known, Known)
 		--: is(steps, results.Steps)
 		--: is(done, Function({ Optional(String) }, {}))
+		--: returns()
 		local is_over = false
 		local again = function() end
 		again = function()
@@ -115,29 +116,29 @@ return function(options)
 		end })
 		tools.wake(again, tools.now_ms())
 	end
-	--: is_function(stop_all, { Known, results.Steps, Function({ Optional(String) }, {}) }, {})
 	local function go_on_all(known)
 		--: is(known, Known)
+		--: returns(Optional(String))
 		local trouble = nil --: is(trouble, Optional(String))
 		-- Itself last: until then it can't see that some of what it started go on and some don't.
 		for _, one in ipairs(all_below(known)) do trouble = send(one, "continue") or trouble end
 		return send(known, "continue") or trouble
 	end
-	--: is_function(go_on_all, { Known }, { Optional(String) })
 
 	local function wait_for_end(known, begin, told)
 		--: is(known, Known)
 		--: is(begin, Function({}, { Optional(String) }))
 		--: is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		local is_over, stop_watching = false, function() end
 		local function tell(result)
 			--: is(result, results.Result(results.Nothing))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			stop_watching()
 			told(result)
 		end
-		--: is_function(tell, { results.Result(results.Nothing) }, {})
 		tools.wake(function()
 			if is_over then return end
 			-- First, so that its end can't be missed; and if the number belongs to another one by now, look says so.
@@ -153,7 +154,6 @@ return function(options)
 		end, tools.now_ms())
 		return { stop = function() tell({ is = "unclear", why = "it was asked to end, and may still do so" }) end }
 	end
-	--: is_function(wait_for_end, { Known, Function({}, { Optional(String) }), results.Told(results.Nothing) }, { results.Running })
 
 	local function kilobytes(text, key)
 		--: is(text, String)
@@ -165,6 +165,7 @@ return function(options)
 	local function program_of(known, own)
 		--: is(known, Known)
 		--: is(own, machines.Process)
+		--: returns(running.RunningProgram)
 		local name = own.command
 		-- The kernel keeps 15 bytes of it.
 		local whole = (own.arguments[1] or ""):match("[^/]*$") or ""
@@ -172,6 +173,7 @@ return function(options)
 
 		local function measure(told)
 			--: is(told, results.Told(running.Use))
+			--: returns(results.Running)
 			if not look(known) then return results.later(tools, told, results.failed("it has ended")) end
 			local seconds = 0
 			local use = { processor_seconds = nil, memory_bytes = 0, read_bytes = nil, written_bytes = nil }
@@ -194,7 +196,6 @@ return function(options)
 			use.processor_seconds, use.read_bytes, use.written_bytes = seconds, read, written
 			return results.later(tools, told, results.done(use))
 		end
-		--: is_function(measure, { results.Told(running.Use) }, { results.Running })
 
 		local program = { name = name, command = #own.arguments > 0 and table.concat(own.arguments, " ") or nil, started_at_unix_seconds = began_at and began_at + known.began / TICKS or nil,
 			find_state = function(told)
@@ -242,7 +243,6 @@ return function(options)
 		knowns[program] = known
 		return program
 	end
-	--: is_function(program_of, { Known, machines.Process }, { running.RunningProgram })
 
 	return { one = function(pid, began)
 		--: is(pid, Number); is(began, Number)
@@ -261,12 +261,12 @@ return function(options)
 			if below then
 				local function add(pid)
 					--: is(pid, Number)
+					--: returns()
 					for _, one in ipairs(children[pid] or {}) do
 						chosen[#chosen + 1] = one
 						add(one)
 					end
 				end
-				--: is_function(add, { Number }, {})
 				add(below)
 			else chosen = numbers end
 			for _, pid in ipairs(chosen) do

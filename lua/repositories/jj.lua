@@ -35,15 +35,16 @@ local EARLIER_CURRENT = "everything.branch"
 
 local function split(text)
 	--: is(text, String)
+	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
 	for one in text:gmatch("([^%z]*)%z") do all[#all + 1] = one end
 	return all
 end
---: is_function(split, { String }, { List(String) })
 -- Each line as JSON's fields; nil if one isn't.
 local function read_lines(output)
 	--: is(output, String)
+	--: returns(Optional(List(schema.Fields)))
 	local all = {}
 	--: is(all, List(schema.Fields))
 	for line in output:gmatch("[^\n]+") do
@@ -54,13 +55,12 @@ local function read_lines(output)
 	end
 	return all
 end
---: is_function(read_lines, { String }, { Optional(List(schema.Fields)) })
 -- In the language that jj has for sets of files, and in its settings.
 local function quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return '"' .. text:gsub('[\\"]', "\\%0") .. '"'
 end
---: is_function(quoted, { String }, { String })
 local function file(path)
 	--: is(path, String)
 	return "root-file:" .. quoted(path)
@@ -80,6 +80,7 @@ return function(options)
 	-- With the words that all commands of jj have in common.
 	local function common(call)
 		--: is(call, words.Call)
+		--: returns(words.Call)
 		local all = { words.raw("--no-pager"), words.raw("--color=never") }
 		--: is(all, List(words.Argument))
 		local git_path = options.git_path
@@ -88,7 +89,6 @@ return function(options)
 		for _, place in ipairs(call.places) do with.places[#with.places + 1] = place end
 		return with
 	end
-	--: is_function(common, { words.Call }, { words.Call })
 	local function look(steps, call, fail, next_)
 		--: is(steps, Steps)
 		--: is(call, words.Call)
@@ -180,12 +180,12 @@ return function(options)
 		--: is(next_, Function({ Optional(String) }, {}))
 		local function read(name, told)
 			--: is(name, String); is(told, Function({ Optional(String) }, {}))
+			--: returns()
 			look(steps, jj.config_list.call({ jj.config_list.repo(), jj.config_list.template("value"), jj.config_list.text(name) }), fail, function(output)
 				local value = json.read(output)
 				told(type(value) == "string" and value or nil)
 			end)
 		end
-		--: is_function(read, { String, Function({ Optional(String) }, {}) }, {})
 		read(CURRENT, function(value) if value then next_(value) else read(EARLIER_CURRENT, next_) end end)
 
 	end
@@ -230,6 +230,7 @@ return function(options)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		--: is(do_it, Function({ Function({ results.Trouble }, {}), Function({}, {}), String }, {}))
+		--: returns()
 		where(steps, fail, function(_, branch) operation(steps, fail, function(before)
 			do_it(function(trouble)
 				if trouble.is == "unclear" then return fail(trouble) end
@@ -244,7 +245,6 @@ return function(options)
 			end, branch)
 		end) end)
 	end
-	--: is_function(as_one, { Steps, Function({ results.Trouble }, {}), Function({}, {}), Function({ Function({ results.Trouble }, {}), Function({}, {}), String }, {}) }, {})
 	-- Lets the current branch go along with what was saved.
 	local function go_along(steps, branch, fail, next_)
 		--: is(steps, Steps)
@@ -285,6 +285,7 @@ return function(options)
 						if #paths == 0 then return next_({ conflicts = {}, can_give_up = true }) end
 						local function look_at(i)
 							--: is(i, Number)
+							--: returns()
 							local id = sides[i]
 							if not id then return next_({ conflicts = conflicts, can_give_up = true }) end
 							files(steps, id, fail, function(there)
@@ -301,7 +302,6 @@ return function(options)
 								look_at(i + 1)
 							end)
 						end
-						--: is_function(look_at, { Number }, {})
 						look_at(1)
 					end)
 				end)
@@ -377,12 +377,12 @@ return function(options)
 				if not one.source and one.id and (not now or now.id ~= one.id) then left[#left + 1] = one end
 			end
 			local function go_on()
+				--: returns()
 				local one = table.remove(left)
 				local id = one and one.id
 				if not one or not id then return next_() end
 				run(steps, jj.bookmark_set.call({ jj.bookmark_set.allow_backwards(), jj.bookmark_set.revision(id), jj.bookmark_set.text(quoted(one.name)) }), fail, go_on)
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end)
 	end

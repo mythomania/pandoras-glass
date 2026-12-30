@@ -22,15 +22,16 @@ local abs, max, min = math.abs, math.max, math.min
 
 function M.new(browser, root, signal)
 	--: is(browser, browsers.Window); is(root, browsers.Element); is(signal, browsers.AbortSignal)
+	--: returns(Port)
 	local document = browser.document
 	-- The room before and after the main part (CSS pixels).
 	local over, under, width, rests = 0, 0, root.clientWidth, nil --: is(rests, Optional(browsers.Timer))
 
 	-- Whether that is the root is up to the style sheet, which can say otherwise later.
 	local function node()
+		--: returns(browsers.Element)
 		return root ~= document.body and browser.getComputedStyle(root).overflowY ~= "visible" and root or document.documentElement
 	end
-	--: is_function(node, {}, { browsers.Element })
 	local function top()
 		local one = node()
 		return one == root and one.getBoundingClientRect().top + one.clientTop or 0
@@ -63,6 +64,7 @@ function M.new(browser, root, signal)
 	-- Has main begin so far below its place under the top; less than 0: that much of it is scrolled away. most: how much room there may be after it.
 	local function put(offset, most)
 		--: is(offset, Number); is(most, Number)
+		--: returns()
 		local main = main_part()
 		if not main then return end
 		local at, ends = max(0, -offset), height_of(main)
@@ -73,7 +75,6 @@ function M.new(browser, root, signal)
 		if under == 0 then root.style.display = "" elseif browser.getComputedStyle(root).display == "block" then root.style.display = "flow-root" end
 		if abs(at - y()) >= 0.5 then to(at) end
 	end
-	--: is_function(put, { Number, Number }, {})
 
 	local watcher = browser.ResizeObserver.new(function()
 		local now = root.clientWidth
@@ -111,6 +112,5 @@ function M.new(browser, root, signal)
 		end
 	end }
 end
---: is_function(M.new, { browsers.Window, browsers.Element, browsers.AbortSignal }, { Port })
 
 return M

@@ -72,6 +72,7 @@ end
 -- when it isn't well-formed.
 function M.parse_xml(text)
 	--: is(text, String)
+	--: returns(Optional(Element), Optional(String))
 	text = text:gsub("\r\n?", "\n")
 	if text:sub(1, 3) == "\239\187\191" then text = text:sub(4) end
 	local root = nil
@@ -174,7 +175,6 @@ function M.parse_xml(text)
 	if not root then return fail("no root element") end
 	return root
 end
---: is_function(M.parse_xml, { String }, { Optional(Element), Optional(String) })
 
 -- Values ---------------------------------------------------------------
 
@@ -193,15 +193,25 @@ local function lower(s)
 	return (s:gsub("%u", string.lower))
 end
 
-local function text_value(s) return { type = "string", text = s } end
---: is_function(text_value, { String }, { Text })
-local function number_value(n) return { type = "number", number = n } end
---: is_function(number_value, { Number }, { Num })
-local function truth_value(b) return { type = "boolean", truth = b } end
---: is_function(truth_value, { Boolean }, { Truth })
+local function text_value(s)
+	--: is(s, String)
+	--: returns(Text)
+	return { type = "string", text = s }
+end
+local function number_value(n)
+	--: is(n, Number)
+	--: returns(Num)
+	return { type = "number", number = n }
+end
+local function truth_value(b)
+	--: is(b, Boolean)
+	--: returns(Truth)
+	return { type = "boolean", truth = b }
+end
 
 local function langset(names)
 	--: is(names, List(String))
+	--: returns(Langset)
 	local tags, seen = {}, {}
 	for _, name in ipairs(names) do
 		local tag = lower(name)
@@ -212,7 +222,6 @@ local function langset(names)
 	end
 	return { type = "langset", tags = tags }
 end
---: is_function(langset, { List(String) }, { Langset })
 
 local NO_LANGUAGES = langset({})
 local IDENTITY = { type = "matrix", xx = 1, xy = 0, yx = 0, yy = 1 }
@@ -229,11 +238,12 @@ end
 -- FcLangContains: the same language, and the same territory or one of
 -- them has none.
 local function lang_contains(super, sub)
+	--: is(super, String); is(sub, String)
+	--: returns(Boolean)
 	if super == sub then return true end
 	if #super > #sub then return super:sub(1, #sub) == sub and super:sub(#sub + 1, #sub + 1) == "-" end
 	return sub:sub(1, #super) == super and sub:sub(#super + 1, #super + 1) == "-"
 end
---: is_function(lang_contains, { String, String }, { Boolean })
 
 -- Tags are lists of them.
 local function tags_contain(tags, tag)
@@ -277,11 +287,11 @@ end
 local function promote(v, other)
 	--: is(v, Optional(Value))
 	--: is(other, Optional(Value))
+	--: returns(Optional(Value))
 	local wanted = other and other.type
 	if not v then return wanted == "matrix" and IDENTITY or wanted == "langset" and NO_LANGUAGES or nil end
 	return wanted == "langset" and v.type == "string" and langset({ v.text }) or v
 end
---: is_function(promote, { Optional(Value), Optional(Value) }, { Optional(Value) })
 
 -- Case-insensitive comparison folds ASCII only; fontconfig also folds the
 -- rest of Unicode by its case table.
@@ -298,6 +308,8 @@ end
 local function compare(l, op, r, blanks)
 	--: is(l, Optional(Value))
 	--: is(r, Optional(Value))
+	--: is(op, String); is(blanks, Boolean)
+	--: returns(Boolean)
 	if op == "not_eq" then return not compare(l, "eq", r, blanks) end
 	if op == "not_contains" then return not compare(l, "contains", r, blanks) end
 	l = promote(l, r)
@@ -324,7 +336,6 @@ local function compare(l, op, r, blanks)
 	end
 	return false
 end
---: is_function(compare, { Optional(Value), String, Optional(Value), Boolean }, { Boolean })
 
 -- Objects and constants ------------------------------------------------
 
@@ -415,15 +426,17 @@ local COMPARES = {
 local function multiply(a, b)
 	--: is(a, Matrix)
 	--: is(b, Matrix)
+	--: returns(Matrix)
 	return { type = "matrix", xx = a.xx * b.xx + a.xy * b.yx, xy = a.xx * b.xy + a.xy * b.yy,
 		yx = a.yx * b.xx + a.yy * b.yx, yy = a.yx * b.xy + a.yy * b.yy }
 end
---: is_function(multiply, { Matrix, Matrix }, { Matrix })
 
 -- What <plus> and its like make of two values.
 local function combine(l, op, r)
 	--: is(l, Optional(Value))
 	--: is(r, Optional(Value))
+	--: is(op, String)
+	--: returns(Optional(Value))
 	l = promote(l, r)
 	r = promote(r, l)
 	if not l or not r then return nil end
@@ -447,12 +460,13 @@ local function combine(l, op, r)
 	end
 	return nil
 end
---: is_function(combine, { Optional(Value), String, Optional(Value) }, { Optional(Value) })
 
 -- The value of e for a property of p, object, or nil.
 local function eval(p, object, e)
 	--: is(p, Pattern)
 	--: is(e, Expr)
+	--: is(object, String)
+	--: returns(Optional(Value))
 	local property, matrix, choice, binary, unary = e.property, e.matrix, e.choice, e.binary, e.unary
 	if e.value then return e.value end
 	if property then
@@ -495,10 +509,10 @@ local function eval(p, object, e)
 	end
 	return nil
 end
---: is_function(eval, { Pattern, String, Expr }, { Optional(Value) })
 
 local function unsupported(e)
 	--: is(e, Expr)
+	--: returns(Boolean)
 	if e.unsupported then return true end
 	local matrix, choice, binary, unary = e.matrix, e.choice, e.binary, e.unary
 	if matrix then
@@ -512,7 +526,6 @@ local function unsupported(e)
 	end
 	return false
 end
---: is_function(unsupported, { Expr }, { Boolean })
 
 -- Configuration elements -------------------------------------------------
 -- Each element is handled after its children, from the items they pushed
@@ -571,6 +584,7 @@ local function is_nil(node) return attr_bool(node, "xsi:nil") end
 -- any, in the order of the items.
 local function expressions(items)
 	--: is(items, List(Item))
+	--: returns(List(Expr))
 	local list = {}
 	--: is(list, List(Expr))
 	for _, it in ipairs(items) do
@@ -578,7 +592,6 @@ local function expressions(items)
 	end
 	return list
 end
---: is_function(expressions, { List(Item) }, { List(Expr) })
 
 -- What an element with several values holds. Those of a last <prefer> or its
 -- like count one by one.
@@ -597,6 +610,7 @@ end
 local function folded(exprs, join)
 	--: is(exprs, List(Expr))
 	--: is(join, Function({ Expr, Expr }, { Expr }))
+	--: returns(Optional(Expr))
 	local e = nil
 	for i = #exprs, 1, -1 do
 		local left = exprs[i]
@@ -604,7 +618,6 @@ local function folded(exprs, join)
 	end
 	return e
 end
---: is_function(folded, { List(Expr), Function({ Expr, Expr }, { Expr }) }, { Optional(Expr) })
 
 local QUALS = { any = true, all = true, first = true, not_first = true }
 local MODES = {
@@ -660,10 +673,16 @@ local VOID = { expr = {} }
 local UNKNOWN = { unknown = true, expr = { unsupported = true } }
 --: is(UNKNOWN, Item)
 
-local function value_item(v) return { value = v, expr = { value = v } } end
---: is_function(value_item, { Value }, { Item })
-local function expr_item(e) return { expr = e } end
---: is_function(expr_item, { Expr }, { Item })
+local function value_item(v)
+	--: is(v, Value)
+	--: returns(Item)
+	return { value = v, expr = { value = v } }
+end
+local function expr_item(e)
+	--: is(e, Expr)
+	--: returns(Item)
+	return { expr = e }
+end
 
 H.string = function(_, node) return is_nil(node) and VOID or value_item(text_value(node.text)) end
 H.const = function(_, node)
@@ -928,13 +947,13 @@ end
 
 function Reading:run(node)
 	--: is(node, Element)
+	--: returns(Optional(Item))
 	local items = {}
 	--: is(items, List(Item))
 	for _, kid in ipairs(node.kids) do items[#items + 1] = self:run(kid) end
 	local handler = H[node.name]
 	return handler and handler(self, node, items)
 end
---: is_function(Reading.run, { Reading, Element }, { Optional(Item) })
 
 -- Loading --------------------------------------------------------------
 
@@ -967,6 +986,8 @@ end
 -- relative.
 function Loader:filename(p, keep_relative)
 	--: is(p, String)
+	--: is(keep_relative, Optional(Boolean))
+	--: returns(Optional(String))
 	if p:sub(1, 1) == "~" then
 		local home = self:home()
 		if not home then return nil end
@@ -977,7 +998,6 @@ function Loader:filename(p, keep_relative)
 	if keep_relative or not self.cwd then return p end
 	return path.normalize(self.cwd .. "/" .. p)
 end
---: is_function(Loader.filename, { Loader, String, Optional(Boolean) }, { Optional(String) })
 
 -- A directory named again moves to the end, as FcStrSetAddFilenamePairWithSalt does.
 function Loader:add_dir(name, as)
@@ -998,6 +1018,7 @@ end
 -- returns the paths tried in vain.
 function Loader:find(name)
 	--: is(name, String)
+	--: returns(Optional(String), List(String))
 	if name == "" then name = self.getenv("FONTCONFIG_FILE") or "fonts.conf" end
 	local function at(dir, file)
 		if dir == "" or (dir:sub(-1) ~= "/" and file:sub(1, 1) ~= "/") then return dir .. "/" .. file end
@@ -1023,20 +1044,22 @@ function Loader:find(name)
 	end
 	return nil, missing
 end
---: is_function(Loader.find, { Loader, String }, { Optional(String), List(String) })
 
 -- Takes note of a failure. Returns whether it can be ignored.
 function Loader:fail(msg, complain)
 	--: is(msg, String)
+	--: is(complain, Boolean)
+	--: returns(Boolean)
 	local errors = self.config.errors
 	if complain then errors[#errors + 1] = msg end
 	return not complain
 end
---: is_function(Loader.fail, { Loader, String, Boolean }, { Boolean })
 
 -- _FcConfigParse: loads a file or a directory of [0-9]*.conf files, each
 -- at most once. Returns false on a failure when complain is set.
 function Loader:parse(name, complain)
+	--: is(name, String); is(complain, Boolean)
+	--: returns(Boolean)
 	local config, files = self.config, self.files
 	local filename, missing = self:find(name)
 	for _, c in ipairs(missing) do config.missing[#config.missing + 1] = c end
@@ -1059,10 +1082,11 @@ function Loader:parse(name, complain)
 	reading:run(root)
 	return not (reading.failed and complain)
 end
---: is_function(Loader.parse, { Loader, String, Boolean }, { Boolean })
 
 function Loader:parse_dir(dir, complain)
 	--: is(dir, String)
+	--: is(complain, Boolean)
+	--: returns(Boolean)
 	local entries, err = self.files.list(dir)
 	if not entries then return self:fail(tostring(err), complain) end
 	local names = {}
@@ -1075,7 +1099,6 @@ function Loader:parse_dir(dir, complain)
 	end
 	return true
 end
---: is_function(Loader.parse_dir, { Loader, String, Boolean }, { Boolean })
 
 -- Patterns -------------------------------------------------------------
 
@@ -1086,11 +1109,12 @@ end
 
 local function import_value(object, v)
 	--: is(v, Plain)
+	--: is(object, String)
+	--: returns(Value)
 	if type(v) == "string" then return object == "lang" and langset_of(v) or text_value(v) end
 	if type(v) == "number" then return number_value(v) end
 	return truth_value(v)
 end
---: is_function(import_value, { String, Plain }, { Value })
 
 local function import(given)
 	--: is(given, Given)
@@ -1112,13 +1136,13 @@ end
 --: Exported = OneOf(String, Number, Boolean, Matrix)
 local function export_value(v)
 	--: is(v, Value)
+	--: returns(Exported)
 	if v.type == "string" then return v.text end
 	if v.type == "number" then return v.number end
 	if v.type == "boolean" then return v.truth end
 	if v.type == "langset" then return table.concat(v.tags, "|") end
 	return v
 end
---: is_function(export_value, { Value }, { Exported })
 
 local function index_of(list, one)
 	--: is(list, List(Bound))
@@ -1175,6 +1199,7 @@ local function match_value(t, values, wanted, found)
 	--: is(values, List(Bound))
 	--: is(wanted, Optional(Value))
 	--: is(found, Optional(Bound))
+	--: returns(Optional(Bound))
 	-- fontconfig consults its family table first, which decides these.
 	if t.object == "family" then
 		if t.op == "eq" and not family_has(values, wanted, t.blanks) then return nil end
@@ -1192,7 +1217,6 @@ local function match_value(t, values, wanted, found)
 	end
 	return found
 end
---: is_function(match_value, { Test, List(Bound), Optional(Value), Optional(Bound) }, { Optional(Bound) })
 
 -- FcConfigMatchValueList: the value of the list the test matches, or nil.
 local function match_values(p, t, values)
@@ -1292,6 +1316,8 @@ end
 local function glob_match(glob, s, gi, si)
 	--: is(glob, String)
 	--: is(s, String)
+	--: is(gi, Number); is(si, Number)
+	--: returns(Boolean)
 	while gi <= #glob do
 		local c = glob:sub(gi, gi)
 		if c == "*" then
@@ -1308,7 +1334,6 @@ local function glob_match(glob, s, gi, si)
 	end
 	return si > #s
 end
---: is_function(glob_match, { String, String, Number, Number }, { Boolean })
 
 local function any_glob(globs, s)
 	--: is(globs, List(String))

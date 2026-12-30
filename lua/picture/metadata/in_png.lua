@@ -25,6 +25,7 @@ local NAMES = { tIME = "Modification time", caBX = "Content Credentials (C2PA)",
 
 function M.chunks(s, at, failed)
 	--: is(s, String); is(at, Number); is(failed, Optional(Function({ String }, {})))
+	--: returns(List(Placed), Number)
 	local out = {} --: is(out, List(Placed))
 	while at <= #s do
 		local size = at + 11 <= #s and number(s, at, 4, false) or 0
@@ -41,13 +42,14 @@ function M.chunks(s, at, failed)
 	end
 	return out, at
 end
---: is_function(M.chunks, { String, Number, Optional(Function({ String }, {})) }, { List(Placed), Number })
 
 function M.png(inflate)
 	--: is(inflate, bytes.Inflate)
+	--: returns({ read_chunks = Function({ founds.Found, String, List(Placed) }, {}), read = Function({ String, founds.Found }, {}), without = Function({ String, Number, Function({ String, String }, { String }) }, { String }) })
 	-- The keyword and the text of a chunk (11.3.3).
 	local function text_of(kind, data)
 		--: is(kind, String); is(data, String)
+		--: returns(String, String)
 		local keyword, rest = data:match("^(%Z*)%z(.*)$")
 		if not keyword or not rest then error("it has no keyword", 0) end
 		local name = bytes.text(keyword)
@@ -57,9 +59,9 @@ function M.png(inflate)
 		if not text then error("it ends too early", 0) end
 		return name, bytes.text(rest:byte(1) == 1 and inflate(text, founds.MOST_TEXT) or text)
 	end
-	--: is_function(text_of, { String, String }, { String, String })
 	local function read_chunks(found, s, all)
 		--: is(found, founds.Found); is(s, String); is(all, List(Placed))
+		--: returns()
 		local left = founds.MOST_TEXT
 		for _, one in ipairs(all) do
 			local kind = one.kind
@@ -84,7 +86,6 @@ function M.png(inflate)
 			end)
 		end
 	end
-	--: is_function(read_chunks, { founds.Found, String, List(Placed) }, {})
 	return { read_chunks = read_chunks, read = function(s, found)
 		--: is(s, String); is(found, founds.Found)
 		found.width, found.height, found.bits, found.is_lossless = number(s, 17, 4, false), number(s, 21, 4, false), number(s, 25, 1, false), true
@@ -103,16 +104,15 @@ function M.png(inflate)
 		return table.concat(out)
 	end }
 end
---: is_function(M.png, { bytes.Inflate }, { { read_chunks = Function({ founds.Found, String, List(Placed) }, {}), read = Function({ String, founds.Found }, {}), without = Function({ String, Number, Function({ String, String }, { String }) }, { String }) } })
 
 function M.kept(s)
 	--: is(s, String)
+	--: returns(List(Chunk))
 	local out = {} --: is(out, List(Chunk))
 	for _, one in ipairs((M.chunks(s, 9, function() end))) do
 		if COLORS[one.kind] or one.kind == "pHYs" then out[#out + 1] = { kind = one.kind, data = part(s, one.at + 8, one.size) } end
 	end
 	return out
 end
---: is_function(M.kept, { String }, { List(Chunk) })
 
 return M

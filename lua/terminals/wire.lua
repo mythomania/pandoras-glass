@@ -21,11 +21,11 @@ local Out = {}
 Out.__index = Out
 
 function M.out()
+	--: returns(Out)
 	local self = setmetatable({ parts = {} }, Out)
 	--: is(self.parts, List(String))
 	return self
 end
---: is_function(M.out, {}, { Out })
 
 function Out:text(text)
 	--: is(text, String)
@@ -41,8 +41,10 @@ function Out:flag(is_so)
 	--: is(is_so, Boolean)
 	self:text(is_so and "1" or "0")
 end
-function Out:bytes() return concat(self.parts) end
---: is_function(Out.bytes, { Out }, { String })
+function Out:bytes()
+	--: returns(String)
+	return concat(self.parts)
+end
 
 -- "" for nil, as no number is that.
 function Out:maybe(number)
@@ -55,36 +57,39 @@ From.__index = From
 
 function M.from(bytes)
 	--: is(bytes, String)
+	--: returns(From)
 	return setmetatable({ all = bytes, at = 1 }, From)
 end
---: is_function(M.from, { String }, { From })
 
 function From:text()
+	--: returns(String)
 	local count, after = self.all:match("^(%d+):()", self.at)
 	local size, from = tonumber(count), tonumber(after)
 	if not size or not from or from + size - 1 > #self.all then error("this isn't what was expected", 0) end
 	self.at = from + size
 	return self.all:sub(from, from + size - 1)
 end
---: is_function(From.text, { From }, { String })
-function From:number() return tonumber(self:text()) or error("this isn't a number", 0) end
---: is_function(From.number, { From }, { Number })
+function From:number()
+	--: returns(Number)
+	return tonumber(self:text()) or error("this isn't a number", 0)
+end
 function From:maybe()
+	--: returns(Optional(Number))
 	local text = self:text()
 	if text == "" then return nil end
 	return tonumber(text) or error("this isn't a number", 0)
 end
---: is_function(From.maybe, { From }, { Optional(Number) })
-function From:flag() return self:text() == "1" end
---: is_function(From.flag, { From }, { Boolean })
+function From:flag()
+	--: returns(Boolean)
+	return self:text() == "1"
+end
 function From:one_of(all)
 	--: is(all, Map(String, T))
+	--: returns(T)
 	return all[self:text()] or error("this isn't one of those there are", 0)
 end
---: is_function(From.one_of, { From, Map(String, T) }, { T })
 function From:is_at_end() return self.at > #self.all end
 
---: is(M.out, Function({}, { Out })); is(M.from, Function({ String }, { From }))
 
 local UNDERLINES = { none = "none", single = "single", double = "double", curly = "curly", dotted = "dotted", dashed = "dashed" }
 --: is(UNDERLINES, Map(String, terminal.Underline))
@@ -111,20 +116,20 @@ function M.put_list(out, list, put)
 	--: is(out, Out)
 	--: is(list, List(T))
 	--: is(put, Function({ Out, T }, {}))
+	--: returns()
 	out:number(#list)
 	for _, one in ipairs(list) do put(out, one) end
 end
---: is_function(M.put_list, { Out, List(T), Function({ Out, T }, {}) }, {})
 local put_list = M.put_list
 function M.take_list(from, take)
 	--: is(from, From)
 	--: is(take, Function({ From }, { T }))
+	--: returns(List(T))
 	local list = {}
 	--: is(list, List(T))
 	for i = 1, from:number() do list[i] = take(from) end
 	return list
 end
---: is_function(M.take_list, { From, Function({ From }, { T }) }, { List(T) })
 local take_list = M.take_list
 
 local function put_color(out, color)
@@ -136,13 +141,13 @@ local function put_color(out, color)
 end
 local function take_color(from)
 	--: is(from, From)
+	--: returns(Optional(terminal.Color))
 	local text = from:text()
 	if text == "" then return nil end
 	local red, green, blue = text:match("^#(%x%x)(%x%x)(%x%x)$")
 	if red then return { is = "exact", red = tonumber(red, 16) or 0, green = tonumber(green or "", 16) or 0, blue = tonumber(blue or "", 16) or 0 } end
 	return { is = "numbered", number = tonumber(text) or 0 }
 end
---: is_function(take_color, { From }, { Optional(terminal.Color) })
 
 local function put_look(out, look)
 	--: is(out, Out)
@@ -162,6 +167,7 @@ local function put_look(out, look)
 end
 local function take_look(from)
 	--: is(from, From)
+	--: returns(terminal.Look)
 	local signs = from:text()
 	local function has(letter)
 		--: is(letter, String)
@@ -171,7 +177,6 @@ local function take_look(from)
 	return { is_bold = has("b"), is_faint = has("f"), is_italic = has("i"), is_blinking = has("k"), is_inverse = has("v"), is_hidden = has("h"), is_struck = has("s"), is_overlined = has("o"),
 		underline = underline, text_color = text_color, back_color = back_color, underline_color = underline_color, link = link ~= "" and link or nil }
 end
---: is_function(take_look, { From }, { terminal.Look })
 
 local function put_stretch(out, one)
 	--: is(out, Out)
@@ -184,10 +189,10 @@ local function put_stretch(out, one)
 end
 local function take_stretch(from)
 	--: is(from, From)
+	--: returns(terminal.Stretch)
 	local text, column, cells, is_one, look = from:text(), from:number(), from:number(), from:flag(), take_look(from)
 	return { text = text, column = column, cells_per_character = cells, is_one_character = is_one, look = look }
 end
---: is_function(take_stretch, { From }, { terminal.Stretch })
 
 local function put_mark(out, mark)
 	--: is(out, Out)
@@ -198,10 +203,10 @@ local function put_mark(out, mark)
 end
 local function take_mark(from)
 	--: is(from, From)
+	--: returns(terminal.Mark)
 	local is, column, code = from:one_of(MARKS), from:number(), from:maybe()
 	return { is = is, column = column, exit_code = code }
 end
---: is_function(take_mark, { From }, { terminal.Mark })
 
 function M.put_line(out, line)
 	--: is(out, Out)
@@ -212,17 +217,19 @@ function M.put_line(out, line)
 end
 function M.take_line(from)
 	--: is(from, From)
+	--: returns(terminal.Line)
 	local stretches, columns, marks = take_list(from, take_stretch), from:number(), take_list(from, take_mark)
 	return { stretches = stretches, columns = columns, marks = marks }
 end
---: is_function(M.take_line, { From }, { terminal.Line })
 
 function M.sent()
+	--: returns(Sent)
 	return { rows = {}, pictures = {}, last = 0 }
 end
---: is_function(M.sent, {}, { Sent })
-function M.got() return { rows = {}, pictures = {} } end
---: is_function(M.got, {}, { Got })
+function M.got()
+	--: returns(Got)
+	return { rows = {}, pictures = {} }
+end
 
 local function put_ending(out, ending)
 	--: is(out, Out)
@@ -233,13 +240,13 @@ local function put_ending(out, ending)
 end
 local function take_ending(from)
 	--: is(from, From)
+	--: returns(Optional(terminal.Ending))
 	local is = from:text()
 	if is == "" then return nil end
 	if is == "returned" then return { is = "returned", exit_code = from:number() } end
 	if is == "was ended" then return { is = "was ended", signal = from:number() } end
 	return { is = "unclear", why = from:text() }
 end
---: is_function(take_ending, { From }, { Optional(terminal.Ending) })
 
 function M.put_screen(out, screen, sent)
 	--: is(out, Out)
@@ -303,6 +310,7 @@ end
 function M.take_screen(from, got)
 	--: is(from, From)
 	--: is(got, Got)
+	--: returns(terminal.Screen)
 	local list, rows, pictures = {}, {}, {}
 	--: is(list, List(terminal.Row)); is(rows, Map(Number, terminal.Row)); is(pictures, Map(Number, terminal.PictureData))
 	-- What a row that stays has in it stays, too.
@@ -310,6 +318,7 @@ function M.take_screen(from, got)
 	--: is(numbers, Map(terminal.PictureData, Number))
 	for number, data in pairs(got.pictures) do numbers[data] = number end
 	local function take_picture()
+		--: returns(terminal.Picture)
 		local column, columns, count = from:number(), from:number(), from:number()
 		local x, y, width, height = from:number(), from:number(), from:number(), from:number()
 		local shift_x, shift_y, is_below, number = from:number(), from:number(), from:flag(), from:number()
@@ -323,7 +332,6 @@ function M.take_screen(from, got)
 		pictures[number] = data
 		return { column = column, columns = columns, rows = count, part = { x = x, y = y, width = width, height = height }, shift_x_pixels = shift_x, shift_y_pixels = shift_y, is_below_text = is_below, data = data }
 	end
-	--: is_function(take_picture, {}, { terminal.Picture })
 	local columns = from:number()
 	for y = 1, from:number() do
 		local number = from:number()
@@ -363,7 +371,6 @@ function M.take_screen(from, got)
 	return { columns = columns, rows = list, cursor = cursor, title = title, directory = directory, is_whole_page = is_whole_page, takes_pointer = takes_pointer, takes_wheel = takes_wheel,
 		knows_pasting = knows_pasting, colors = { text = text, back = back, cursor = of_cursor, palette = palette }, waits_for = waits_for, progress = progress, ending = take_ending(from) }
 end
---: is_function(M.take_screen, { From, Got }, { terminal.Screen })
 
 function M.put_happening(out, one, sent)
 	--: is(out, Out)
@@ -381,6 +388,7 @@ end
 function M.take_happening(from, got)
 	--: is(from, From)
 	--: is(got, Got)
+	--: returns(terminal.Happening)
 	local is = from:text()
 	if is == "seen" then return { is = "seen", screen = M.take_screen(from, got) } end
 	if is == "notified" then
@@ -391,7 +399,6 @@ function M.take_happening(from, got)
 	if is == "wants to copy" then return { is = "wants to copy", text = from:text() } end
 	return { is = "rang" }
 end
---: is_function(M.take_happening, { From, Got }, { terminal.Happening })
 
 function M.put_press(out, press)
 	--: is(out, Out)
@@ -403,12 +410,12 @@ function M.put_press(out, press)
 end
 function M.take_press(from)
 	--: is(from, From)
+	--: returns(terminal.Press)
 	local key = nil --: is(key, Optional(terminal.Key))
 	if from:text() == "named" then key = { is = "named", name = from:one_of(NAMES) } else key = { is = "character", text = from:text() } end
 	local has_shift, has_ctrl, has_alt, has_super = from:flag(), from:flag(), from:flag(), from:flag()
 	return { key = key, has_shift = has_shift, has_ctrl = has_ctrl, has_alt = has_alt, has_super = has_super }
 end
---: is_function(M.take_press, { From }, { terminal.Press })
 
 function M.put_point(out, point)
 	--: is(out, Out)
@@ -420,11 +427,11 @@ function M.put_point(out, point)
 end
 function M.take_point(from)
 	--: is(from, From)
+	--: returns(terminal.Point)
 	local is, button, column, row, x, y = from:one_of(POINTS), BUTTONS[from:text()], from:number(), from:number(), from:number(), from:number()
 	local has_shift, has_ctrl, has_alt = from:flag(), from:flag(), from:flag()
 	return { is = is, button = button, column = column, row = row, x = x, y = y, has_shift = has_shift, has_ctrl = has_ctrl, has_alt = has_alt }
 end
---: is_function(M.take_point, { From }, { terminal.Point })
 
 function M.put_size(out, size)
 	--: is(out, Out)
@@ -433,10 +440,10 @@ function M.put_size(out, size)
 end
 function M.take_size(from)
 	--: is(from, From)
+	--: returns(terminal.Size)
 	local columns, rows, width, height = from:number(), from:number(), from:maybe(), from:maybe()
 	return { columns = columns, rows = rows, cell_width_pixels = width, cell_height_pixels = height }
 end
---: is_function(M.take_size, { From }, { terminal.Size })
 
 function M.put_new(out, new)
 	--: is(out, Out)
@@ -450,6 +457,7 @@ function M.put_new(out, new)
 end
 function M.take_new(from)
 	--: is(from, From)
+	--: returns(terminal.NewTerminal)
 	local name, words, directory = from:text(), take_list(from, function() return from:text() end), from:text()
 	local environment = take_list(from, function()
 		local own, value = from:text(), from:text()
@@ -464,7 +472,6 @@ function M.take_new(from)
 	end)
 	return { name = name, words = words, directory = directory, environment = environment, size = size, unclear_codes = codes }
 end
---: is_function(M.take_new, { From }, { terminal.NewTerminal })
 
 -- What became of something, except for the value, which comes after it if it is "done".
 function M.put_trouble(out, trouble)
@@ -480,6 +487,7 @@ end
 -- nil: it's done.
 function M.take_trouble(from)
 	--: is(from, From)
+	--: returns(Optional(results.Trouble))
 	local is = from:text()
 	if is == "done" then return nil end
 	if is == "failed" then return { is = "failed", why = from:text() } end
@@ -488,6 +496,5 @@ function M.take_trouble(from)
 	local why, again = from:text(), from:maybe()
 	return { is = "not now", why = why, again_in_ms = again }
 end
---: is_function(M.take_trouble, { From }, { Optional(results.Trouble) })
 
 return M

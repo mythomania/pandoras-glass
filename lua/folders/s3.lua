@@ -47,14 +47,15 @@ return function(options)
 	function M.placed(key, found)
 		--: is(key, String)
 		--: is(found, Found)
+		--: returns(folders.PlacedFile)
 		local latest = { found = found } --: is(latest, s3_objects.Latest)
 		return places.placed(key, { is = "file", told_by = found.tag, name = found.name, file = objects.file(key, found, latest), is_same_place = places_of.never, count_places = 1, remove = function(told) return objects.delete(key, latest.found, told) end })
 	end
-	--: is_function(M.placed, { String, Found }, { folders.PlacedFile })
 
 	function M.subfolder(path, name)
 		--: is(path, String)
 		--: is(name, String)
+		--: returns(folders.Subfolder)
 		return places.subfolder(path:sub(1, -2), folders.subfolder(name, M.folder(path), { told_by = path, is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
 			local steps = results.steps()
 			is_any_below(steps, path, path, told, function(is_any)
@@ -67,13 +68,14 @@ return function(options)
 			return steps.running
 		end }))
 	end
-	--: is_function(M.subfolder, { String, String }, { folders.Subfolder })
 
 	function M.folder(path)
 		--: is(path, String)
+		--: returns(folders.Folder)
 		local function list(token, told)
 			--: is(token, Optional(String))
 			--: is(told, results.Told(results.Part(folders.Entry)))
+			--: returns(Running)
 			return s3.ListObjectsV2(connection, { Bucket = bucket, Prefix = path, Delimiter = "/", ContinuationToken = token }, outcomes.expect(false, told, function(answer)
 				--: is(answer, s3.ListObjectsV2_gives)
 				local items, next_token = {}, answer.NextContinuationToken
@@ -91,12 +93,11 @@ return function(options)
 				told(results.part(items, next_token and function(more) return list(next_token, more) end))
 			end))
 		end
-		--: is_function(list, { Optional(String), results.Told(results.Part(folders.Entry)) }, { Running })
 		local function placing(name)
 			--: is(name, String)
+			--: returns(Function({ Found }, { folders.PlacedFile }))
 			return function(found) return M.placed(path .. name, found) end
 		end
-		--: is_function(placing, { String }, { Function({ Found }, { folders.PlacedFile }) })
 		return {
 			-- Lists names with this prefix, shortest first. "NAME-other" can come between NAME and "NAME/".
 			find_one = function(name, told)
@@ -154,7 +155,6 @@ return function(options)
 			end,
 		}
 	end
-	--: is_function(M.folder, { String }, { folders.Folder })
 
 	return M.folder(options.path)
 end

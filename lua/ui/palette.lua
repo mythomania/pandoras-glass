@@ -41,20 +41,21 @@ local NONE = {} --: is(NONE, looks.Rule)
 
 local function rank_of(item)
 	--: is(item, Item)
+	--: returns(Number)
 	return item.is_first and 0 or item.rank or math.huge
 end
---: is_function(rank_of, { Item }, { Number })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Palette)
 	local kept, noted, order, by_key, running, token, has_moved = o.kept, changes.new(), {}, {}, nil, 0, false
 	--: is(order, List(Item)); is(by_key, Map(String, Number)); is(running, Optional(results.Running)); is(token, Number)
 	local function item_of(key)
 		--: is(key, Optional(String))
+		--: returns(Optional(Item))
 		local at = by_key[key or ""]
 		return at and order[at] or nil
 	end
-	--: is_function(item_of, { Optional(String) }, { Optional(Item) })
 	local source = { count = function()
 		noted:read("all")
 		return #order
@@ -69,25 +70,27 @@ function M.new(o)
 		return item and item.label or key
 	end } --: is(source, controls.Source)
 	local choice = kept:choice("all")
-	local function active() return item_of(choice.active) or order[1] end
-	--: is_function(active, {}, { Optional(Item) })
+	local function active()
+		--: returns(Optional(Item))
+		return item_of(choice.active) or order[1]
+	end
 	local function pick(item)
 		--: is(item, Optional(Item))
+		--: returns()
 		if not item then return end
 		if not item.stays then o.close() end
 		item.run()
 	end
-	--: is_function(pick, { Optional(Item) }, {})
 	-- Whether the item took it: one that opens in one place only isn't run.
 	local function pick_in(item, where)
 		--: is(item, Optional(Item)); is(where, String)
+		--: returns(Boolean)
 		local run = item and item.run_in
 		if not item or not run then return false end
 		if not item.stays then o.close() end
 		run(where)
 		return true
 	end
-	--: is_function(pick_in, { Optional(Item), String }, { Boolean })
 	local list = lists.new({ name = o.label, source = source, asked = kept:asking():of(source), choice = choice, opens_at_once = true, open = function(keys) pick(item_of(keys[1])) end })
 	local function stop()
 		token = token + 1
@@ -170,13 +173,14 @@ function M.new(o)
 	end
 	local function small_of(key)
 		--: is(key, String)
+		--: returns(Optional(Small))
 		local item = item_of(key)
 		local ask_small = item and item.small
 		return ask_small and ask_small() or nil
 	end
-	--: is_function(small_of, { String }, { Optional(Small) })
 	local function row(key)
 		--: is(key, String)
+		--: returns(List(things.Cell))
 		noted:read("all")
 		local item, small = item_of(key), small_of(key)
 		local look = o.look()
@@ -196,7 +200,6 @@ function M.new(o)
 		end } } end
 		return { seen, { look = look.label or NONE, states = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, beside, hint }
 	end
-	--: is_function(row, { String }, { List(things.Cell) })
 	return { active = active, items = function() return order end, stop = stop, text = function() return field:text() end, set_text = function(text)
 		field.on:set_text(text)
 		field:touched()
@@ -222,6 +225,5 @@ function M.new(o)
 			["palette close"] = bindings.does(o.close), ["palette run in tab"] = { run = function() return is_current and pick_in(active(), "new_tab") end }, ["palette run in window"] = { run = function() return is_current and pick_in(active(), "new_window") end } }
 	end }
 end
---: is_function(M.new, { Options }, { Palette })
 
 return M

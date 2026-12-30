@@ -45,15 +45,16 @@ end
 
 local function decoded(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("%%(%x%x)", function(digits)
 		--: is(digits, String)
 		return string.char(tonumber(digits, 16) or 0)
 	end))
 end
---: is_function(decoded, { String }, { String })
 
 function M.written(address)
 	--: is(address, String)
+	--: returns(String)
 	if address:sub(1, #M.ORIGIN + 1) ~= M.ORIGIN .. "/" then return address end
 	local path = address:sub(#M.ORIGIN + 1)
 	if path:sub(1, #WRITTEN) == WRITTEN then return decoded(path:sub(#WRITTEN + 1)) end
@@ -65,7 +66,6 @@ function M.written(address)
 	if depth < DEEP / 2 then return path end
 	return ("../"):rep(DEEP - depth) .. path:sub(at)
 end
---: is_function(M.written, { String }, { String })
 
 -- Runs in the page, but in a world of its own: scripts of the page see nothing of it. `what` and `value` are put before it.
 -- Attributes of the page can hide what `document` has (<img name=body>), so that is taken from where it's defined.
@@ -177,6 +177,7 @@ local KEYS = { up = { "ArrowUp", 38 }, down = { "ArrowDown", 40 }, left = { "Arr
 
 function M.key(pressed)
 	--: is(pressed, engine.Pressed)
+	--: returns(Key)
 	local known, name = KEYS[pressed.key], pressed.key
 	local text = not pressed.ctrl and not pressed.alt and pressed.text or nil
 	if known then
@@ -185,21 +186,22 @@ function M.key(pressed)
 	local letter = name:match("^%a$")
 	return { key = pressed.text or name, code = letter and "Key" .. letter:upper() or name:match("^%d$") and "Digit" .. name or "", number = (letter or name:match("^%d$")) and name:upper():byte() or 0, text = text }
 end
---: is_function(M.key, { engine.Pressed }, { Key })
 
 function M.script(what, value)
 	--: is(what, String)
 	--: is(value, json.Json)
+	--: returns(String)
 	return "(() => {\nconst ORIGIN = " .. json.text(M.ORIGIN) .. ", what = " .. json.text(what) .. ", value = " .. json.write(value) .. "\n" .. SCRIPT .. "})()"
 end
---: is_function(M.script, { String, json.Json }, { String })
 
 -- Engines take what the pointer and the keys do on another way than what is asked of the page, so one can overtake the other. So whatever isn't the pointer or a
 -- key waits for all before it, and these wait for it, but not for each other. start(done): done has to be called once it's over.
 --: Waiting = { is_input = Boolean, start = Function({ Done }, {}) }
 function M.in_order()
+	--: returns(Function({ Boolean, Function({ Done }, {}) }, {}))
 	local queue, inputs, others = {}, 0, 0 --: is(queue, List(Waiting))
 	local function go_on()
+		--: returns()
 		while true do
 			local first = queue[1]
 			if not first or others > 0 or not first.is_input and inputs > 0 then return end
@@ -214,7 +216,6 @@ function M.in_order()
 			end)
 		end
 	end
-	--: is_function(go_on, {}, {})
 	return function(is_input, start)
 		--: is(is_input, Boolean)
 		--: is(start, Function({ Done }, {}))
@@ -222,11 +223,11 @@ function M.in_order()
 		go_on()
 	end
 end
---: is_function(M.in_order, {}, { Function({ Boolean, Function({ Done }, {}) }, {}) })
 
 function M.view(options, told)
 	--: is(options, Options)
 	--: is(told, results.Told(engine.View))
+	--: returns(Steered)
 	local tools, source, hearing, hands = options.tools, options.source, options.hearing, options.hands
 	local is_over, is_ready = false, false
 	local place, acted_ms, view = 0, -math.huge, nil --: is(view, Optional(engine.View))
@@ -260,10 +261,10 @@ function M.view(options, told)
 		--: is(what, String)
 		--: is(value, json.Json)
 		--: is(hear, Function({ Optional(String) }, {}))
+		--: returns()
 		if is_over then return end
 		evaluate(M.script(what, value), function(text) if not is_over then hear(text) end end)
 	end
-	--: is_function(ask, { String, json.Json, Function({ Optional(String) }, {}) }, {})
 	local function did() acted_ms = tools.now_ms() end
 	local function nothing() end
 
@@ -273,33 +274,34 @@ function M.view(options, told)
 		--: is(value, json.Json)
 		--: is(hear, results.Told(T))
 		--: is(read, Function({ String }, { Optional(T) }))
+		--: returns(results.Running)
 		if is_over then return results.later(tools, hear, results.failed("the page is no longer open")) end
 		local is_told = false
 		local function tell(result)
 			--: is(result, results.Result(T))
+			--: returns()
 			if is_told then return end
 			is_told = true
 			hear(result)
 		end
-		--: is_function(tell, { results.Result(T) }, {})
 		evaluate(M.script(what, value), function(text)
 			local found = text and read(text)
 			if found ~= nil then tell({ is = "done", value = found }) else tell(results.failed("the page didn't answer")) end
 		end)
 		return { stop = function() tools.wake(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
 	end
-	--: is_function(telling, { String, json.Json, results.Told(T), Function({ String }, { Optional(T) }) }, { results.Running })
 
 	local function found_in(text)
 		--: is(text, String)
+		--: returns(Optional(engine.Found))
 		local count, at, said = text:match("^(%d+) (%d+) (.*)$")
 		local many, which = tonumber(count or ""), tonumber(at or "")
 		if not many or not which then return nil end
 		return { count = many, at = which, said = said or "" }
 	end
-	--: is_function(found_in, { String }, { Optional(engine.Found) })
 
 	local function build()
+		--: returns(engine.View)
 		return { resize = function(size) if not is_over then hands.resize(size) end end,
 			point = function(pointed)
 				if is_over then return end
@@ -346,7 +348,6 @@ function M.view(options, told)
 				hands.stop()
 			end }
 	end
-	--: is_function(build, {}, { engine.View })
 
 	local function draw(picture)
 		--: is(picture, raster.Image)
@@ -410,6 +411,5 @@ function M.view(options, told)
 			tools.wake(function() told({ is = "stopped" }) end, tools.now_ms())
 		end }
 end
---: is_function(M.view, { Options, results.Told(engine.View) }, { Steered })
 
 return M

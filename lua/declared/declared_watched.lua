@@ -17,14 +17,14 @@ local Declared_originals = weak_map() --: is(Declared_originals, Map(declared.De
 
 local function plan_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(plan_watched.Watcher)
 	return { began = watcher.began }
 end
---: is_function(plan_watcher, { Watcher }, { plan_watched.Watcher })
 local function plan_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(plan_watched.Visitor)
 	return { Plan = visitor.Plan, Earlier = visitor.Earlier }
 end
---: is_function(plan_visitor, { Visitor }, { plan_watched.Visitor })
 local function walk_plan_Plan(value, visitor)
 	--: is(value, plan.Plan)
 	--: is(visitor, Visitor)
@@ -46,13 +46,15 @@ end
 
 function kinds.Declared(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(declared.Declared, declared.Declared))
 	local function unwrap(value)
 		--: is(value, declared.Declared)
+		--: returns(declared.Declared)
 		return Declared_originals[value] or value
 	end
-	--: is_function(unwrap, { declared.Declared }, { declared.Declared })
 	local function wrap(value)
 		--: is(value, declared.Declared)
+		--: returns(declared.Declared)
 		local own_plan = value.plan
 		local own_list_earlier = value.list_earlier
 		local kept = {} --: is(kept, List(declared.Declared))
@@ -71,10 +73,8 @@ function kinds.Declared(watcher)
 		Declared_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { declared.Declared }, { declared.Declared })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Declared, { Watcher }, { watching.Kind(declared.Declared, declared.Declared) })
 function texts.Declared(_)
 	--: is(_, declared.Declared)
 	return "Declared"
@@ -89,9 +89,9 @@ end
 function M.Declared(value, watcher)
 	--: is(value, declared.Declared)
 	--: is(watcher, Watcher)
+	--: returns(declared.Declared)
 	return kinds.Declared(watcher).wrap(value)
 end
---: is_function(M.Declared, { declared.Declared, Watcher }, { declared.Declared })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -113,6 +113,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "plan.Plan.carry_out" then
 		return plan_watched.to_text(call)
 	elseif call.does == "plan.Plan.give_up" then
@@ -125,7 +126,6 @@ function M.to_text(call)
 		return texts.Declared(call.on) .. ": list_earlier()" .. watching.result_text(watching.list_text(plan_watched.texts.Earlier))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

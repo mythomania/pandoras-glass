@@ -48,12 +48,13 @@ M.quoted = quoted
 
 local function unquoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("\\(%d%d%d)", function(digits) return string.char((tonumber(digits, 8) or 0) % 256) end))
 end
---: is_function(unquoted, { String }, { String })
 
 local function lines_of(link)
 	--: is(link, Function({ String }, {}))
+	--: returns(Function({ String }, {}))
 	local rest = ""
 	return function(bytes)
 		--: is(bytes, String)
@@ -68,11 +69,11 @@ local function lines_of(link)
 		rest = rest:sub(at)
 	end
 end
---: is_function(lines_of, { Function({ String }, {}) }, { Function({ String }, {}) })
 
 function M.list_sessions(options, told)
 	--: is(options, Listing)
 	--: is(told, results.Told(List(String)))
+	--: returns(Running)
 	local names, is_over, link = {}, false, nil
 	--: is(names, List(String)); is(link, Optional(streams.Link))
 	local function tell(result)
@@ -94,7 +95,6 @@ function M.list_sessions(options, told)
 		options.tools.wake(function() tell({ is = "stopped" }) end, options.tools.now_ms())
 	end }
 end
---: is_function(M.list_sessions, { Listing, results.Told(List(String)) }, { Running })
 
 -- What tmux says if there is no such session, or no session at all.
 function M.is_nobody_there(why)
@@ -115,17 +115,18 @@ function M.new(options)
 	local function ask(commands, answered)
 		--: is(commands, List(String))
 		--: is(answered, Answered)
+		--: returns()
 		local way = link
 		if not way then return tools.wake(function() answered(nil, "there is no way to tmux right now") end, tools.now_ms()) end
 		local new_one = { count = #commands, blocks = {}, answered = answered } --: is(new_one, Asked)
 		asked[#asked + 1] = new_one
 		way:send(table.concat(commands, " ; ") .. "\n")
 	end
-	--: is_function(ask, { List(String), Answered }, {})
 	local function none() end
 	--: is(none, Answered)
 
 	local function listed()
+		--: returns(List(Terminal))
 		local ids, out = {}, {}
 		--: is(ids, List(Number)); is(out, List(Terminal))
 		for id in pairs(panes) do ids[#ids + 1] = tonumber(id:sub(2)) or 0 end
@@ -136,7 +137,6 @@ function M.new(options)
 		end
 		return out
 	end
-	--: is_function(listed, {}, { List(Terminal) })
 
 	-- What a pane shows and what has scrolled away, as if it were written again. All of it is asked in one line, so that nothing is written in between.
 	local function load(pane, then_do)
@@ -190,6 +190,7 @@ function M.new(options)
 
 	local function make(id, window, columns, rows, process, name)
 		--: is(id, String); is(window, String); is(columns, Number); is(rows, Number); is(process, Number); is(name, String)
+		--: returns(Pane)
 		local target, pane = " -t " .. id, nil
 		--: is(pane, Optional(Pane))
 		local own = held.new({ tools = tools, name = name, size = { columns = columns, rows = rows }, history_bytes = options.history_bytes, decompress = nil, can_resize = true, has_pointer = true,
@@ -224,7 +225,6 @@ function M.new(options)
 		})
 		return made
 	end
-	--: is_function(make, { String, String, Number, Number, Number, String }, { Pane })
 
 	local function tell_list()
 		local now, before = listed(), list
@@ -237,6 +237,7 @@ function M.new(options)
 	-- Asks what there is, and tells what is different.
 	function relist(then_do)
 		--: is(then_do, Optional(Function({}, {})))
+		--: returns()
 		ask({ "list-panes -s -t " .. quoted("=" .. session .. ":") .. ' -F "' .. FIELDS .. '"' }, function(blocks)
 			local lines = blocks and blocks[1]
 			if not lines then return end
@@ -285,7 +286,6 @@ function M.new(options)
 			if then_do then then_do() end
 		end)
 	end
-	--: is_function(relist, { Optional(Function({}, {})) }, {})
 
 	-- why: nil if the session isn't there any more, or never was.
 	local function broke(why)
@@ -372,6 +372,7 @@ function M.new(options)
 	local function connect(arguments, then_do)
 		--: is(arguments, List(String))
 		--: is(then_do, Optional(Function({}, {})))
+		--: returns()
 		if link or is_opening or is_closed then return end
 		is_opening, last_error = true, nil
 		options.program(arguments).open(function(stream, why)
@@ -399,9 +400,10 @@ function M.new(options)
 			if then_do then then_do() end
 		end)
 	end
-	--: is_function(connect, { List(String), Optional(Function({}, {})) }, {})
-	function open() connect({ "-C", "attach-session", "-f", "ignore-size", "-t", "=" .. session }) end
-	--: is_function(open, {}, {})
+	function open()
+		--: returns()
+		connect({ "-C", "attach-session", "-f", "ignore-size", "-t", "=" .. session })
+	end
 
 	-- Once it's known what there is: act(nil), or act(why).
 	local function when_ready(act)

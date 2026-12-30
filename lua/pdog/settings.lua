@@ -45,13 +45,14 @@ local spoken = assert(languages.of(M.NAME)).language
 
 local function object(fields)
 	--: is(fields, Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Fields }, { Json })
 
 -- As data.setting takes it. What isn't a record comes first, so that TOML can have the others as tables below it.
 local function in_a_line(value)
 	--: is(value, Json)
+	--: returns(String)
 	if type(value) ~= "table" then return json.write(value) end
 	if value.is == "list" then
 		local out = {} --: is(out, List(String))
@@ -61,10 +62,10 @@ local function in_a_line(value)
 	local names, out = {}, {} --: is(names, List(String)); is(out, List(String))
 	local function is_table(name)
 		--: is(name, String)
+		--: returns(Boolean)
 		local one = value.fields[name]
 		return type(one) == "table" and one.is == "object" and next(one.fields) ~= nil
 	end
-	--: is_function(is_table, { String }, { Boolean })
 	for name in pairs(value.fields) do names[#names + 1] = name end
 	table.sort(names, function(a, b)
 		local x, y = is_table(a), is_table(b)
@@ -77,11 +78,11 @@ local function in_a_line(value)
 	end
 	return #out == 0 and "{}" or "{ " .. table.concat(out, ", ") .. " }"
 end
---: is_function(in_a_line, { Json }, { String })
 
 -- What `after` has more at its end, if it's otherwise the same list; or nil.
 local function added(before, after)
 	--: is(before, Optional(Json)); is(after, Optional(Json))
+	--: returns(Optional(List(Json)))
 	if type(before) ~= "table" or before.is ~= "list" or type(after) ~= "table" or after.is ~= "list" then return nil end
 	local from, to, out = before.items, after.items, {} --: is(out, List(Json))
 	if #from == 0 or #to <= #from then return nil end
@@ -91,10 +92,10 @@ local function added(before, after)
 	end
 	return out
 end
---: is_function(added, { Optional(Json), Optional(Json) }, { Optional(List(Json)) })
 
 local function changed_text(text, all)
 	--: is(text, String); is(all, List(Change))
+	--: returns(Optional(String), Optional(String))
 	for _, one in ipairs(all) do
 		local value, more = one.value, one.added
 		local now, no
@@ -118,17 +119,19 @@ local function changed_text(text, all)
 	end
 	return text, nil
 end
---: is_function(changed_text, { String, List(Change) }, { Optional(String), Optional(String) })
 
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Settings)
 	-- given: the file's content, "" if there is none. held: the newer content that isn't written yet. shown: the window that shows the file, whose text applies while it's open.
 	local given, held, shown, changed = nil, nil, nil, nil
 	--: is(given, Optional(String)); is(held, Optional(String)); is(shown, Optional(way.Shown)); is(changed, Optional(Function({}, {})))
 	local takers, fields, now = {}, {}, declared_settings.NONE --: is(takers, List(Take)); is(fields, Fields)
-	local function text_now() return shown and shown.text() or held or given or "" end
-	--: is_function(text_now, {}, { String })
+	local function text_now()
+		--: returns(String)
+		return shown and shown.text() or held or given or ""
+	end
 	local function tell_ignored(faults)
 		--: is(faults, List(String))
 		if #faults > 0 then o.told("Error in " .. M.NAME .. ": " .. table.concat(faults, "; ") .. ".") end
@@ -136,6 +139,7 @@ function M.new(o)
 	-- is_told: whether to tell the user about problems.
 	local function apply(is_told)
 		--: is(is_told, Boolean)
+		--: returns()
 		local new, why = data_value.read(spoken, text_now())
 		if not new then
 			if is_told then o.told("Can't read " .. M.NAME .. " (settings unchanged): " .. tostring(why)) end
@@ -147,7 +151,6 @@ function M.new(o)
 		for _, take in ipairs({ unpack(takers) }) do for _, one in ipairs(take(now)) do faults[#faults + 1] = one end end
 		if is_told then tell_ignored(faults) end
 	end
-	--: is_function(apply, { Boolean }, {})
 	local function is_readable(text)
 		--: is(text, String)
 		return data_value.read(spoken, text) ~= nil
@@ -183,6 +186,7 @@ function M.new(o)
 	end
 	local flush
 	function flush()
+		--: returns()
 		if not held or shown or is_writing then return end
 		again()
 		local text = held
@@ -202,9 +206,9 @@ function M.new(o)
 		end)
 		tell()
 	end
-	--: is_function(flush, {}, {})
 	local function hold(text)
 		--: is(text, String)
+		--: returns()
 		local window = shown
 		if window then return window.set(text) end
 		held, is_restored = text ~= given and text or nil, false
@@ -212,9 +216,9 @@ function M.new(o)
 		tell()
 		o.wake(flush, o.now_ms() + SAVE_MS)
 	end
-	--: is_function(hold, { String }, {})
 	local function write(all)
 		--: is(all, List(Change))
+		--: returns(Optional(String))
 		local text = text_now()
 		local _, no = data_value.read(spoken, text)
 		if no then return "Can't read " .. M.NAME .. ": " .. no end
@@ -223,7 +227,6 @@ function M.new(o)
 		if new ~= text then hold(new) end
 		return nil
 	end
-	--: is_function(write, { List(Change) }, { Optional(String) })
 	local applied = { description = o.description, problem = o.problem, open = function(window)
 		--: is(window, way.Shown)
 		local before = held
@@ -287,6 +290,5 @@ function M.new(o)
 			if held then o.wake(flush, o.now_ms() + SAVE_MS) end
 		end }
 end
---: is_function(M.new, { Options }, { Settings })
 
 return M

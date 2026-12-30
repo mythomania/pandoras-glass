@@ -43,15 +43,15 @@ local SKIPPED = { { "hidden", "hidden" }, { "ignored", "ignored by Git" }, { "ex
 
 local function short(text)
 	--: is(text, String)
+	--: returns(String)
 	if #text <= SAID then return text end
 	return text:sub(1, SAID):gsub("[\192-\255][\128-\191]*$", "") .. "…"
 end
---: is_function(short, { String }, { String })
 local function counted(count, one, many)
 	--: is(count, Number); is(one, String); is(many, String)
+	--: returns(String)
 	return count == 1 and "1 " .. one or count .. " " .. many
 end
---: is_function(counted, { Number, String, String }, { String })
 
 return function(o)
 	--: is(o, Options)
@@ -76,12 +76,14 @@ return function(o)
 
 		local function typed_in(id)
 			--: is(id, String)
+			--: returns(String)
 			local field = typed[id]
 			return field and field:text() or ""
 		end
-		--: is_function(typed_in, { String }, { String })
-		local function replaces() return deletes or typed_in("replace") ~= "" end
-		--: is_function(replaces, {}, { Boolean })
+		local function replaces()
+			--: returns(Boolean)
+			return deletes or typed_in("replace") ~= ""
+		end
 		local function end_review()
 			local now = review
 			review, names, matched, spoken, in_list = nil, {}, {}, {}, {}
@@ -99,6 +101,7 @@ return function(o)
 
 		local function language_of(index)
 			--: is(index, Number)
+			--: returns(Optional(Language))
 			local known, text = spoken[index], in_list[index]
 			if known or not text then return known end
 			local language, outer = languages.of(o.coloring.languages, text.address:match("[^/]*$") or "", text.content)
@@ -107,16 +110,15 @@ return function(o)
 			spoken[index] = new
 			return new
 		end
-		--: is_function(language_of, { Number }, { Optional(Language) })
 		-- What the entry becomes. Without a replacement the list shows the line as it is, as somebody may only be searching.
 		local function put_replacement(entry, own, with, by)
 			--: is(entry, edit_set.EditEntry); is(own, Matched); is(with, matching.Matching); is(by, String)
+			--: returns()
 			local part = entry.parts[1]
 			if not part then return end
 			part.replacement = with.replaced(own.content, own.match, by)
 			entry.label = by == "" and edit_reviews.line(own.content, own.match.from, own.match.to, own.content:sub(own.match.from + 1, own.match.to)) or nil
 		end
-		--: is_function(put_replacement, { edit_set.EditEntry, Matched, matching.Matching, String }, {})
 		local function open_match(index)
 			--: is(index, Number)
 			local own, one = review, matched[index]
@@ -128,6 +130,7 @@ return function(o)
 		end
 		local function show(found, with)
 			--: is(found, List(file_search.Found)); is(with, matching.Matching)
+			--: returns()
 			local new_texts, entries, new_matched, by = {}, {}, {}, typed_in("replace")
 			--: is(new_texts, List(edit_set.EditedText)); is(entries, List(edit_set.EditEntry)); is(new_matched, List(Matched))
 			if searched ~= with then
@@ -161,7 +164,6 @@ return function(o)
 			end
 			noted:wrote("page")
 		end
-		--: is_function(show, { List(file_search.Found), matching.Matching }, {})
 
 		-- is_again: after the index has looked for changes, which needs no other look
 		local function search(is_again)
@@ -272,12 +274,12 @@ return function(o)
 				local step = back --: is(step, texts_at.Back)
 				local function go(told)
 					--: is(told, Function({ Optional(String) }, {}))
+					--: returns()
 					step(function(other, wrong_now)
 						if other then step = other end
 						told(not other and (wrong_now or "The text has changed since the search.") or nil)
 					end)
 				end
-				--: is_function(go, { Function({ Optional(String) }, {}) }, {})
 				local change = { text = "replace “" .. find .. "” with “" .. by .. "”", brought = nil, kept = nil, back = go, forth = go } --: is(change, way.Change)
 				if by == "" then change.text = "delete “" .. find .. "”" end
 				around.did(change)
@@ -290,6 +292,7 @@ return function(o)
 		-- What is seen ------------------------------------------------------------------------------------------------
 
 		local function status()
+			--: returns(String)
 			if wrong then return wrong end
 			local own, out = review, {} --: is(out, List(String))
 			if typed_in("find") == "" then return "" end
@@ -308,13 +311,17 @@ return function(o)
 			if checking then out[#out + 1] = "checking for newer changes…" end
 			return table.concat(out, " · ")
 		end
-		--: is_function(status, {}, { String })
-		local function is_ready() return review ~= nil and not is_searching and not is_applying end
-		--: is_function(is_ready, {}, { Boolean })
-		local function can_apply() return replaces() and is_ready() end
-		--: is_function(can_apply, {}, { Boolean })
+		local function is_ready()
+			--: returns(Boolean)
+			return review ~= nil and not is_searching and not is_applying
+		end
+		local function can_apply()
+			--: returns(Boolean)
+			return replaces() and is_ready()
+		end
 		local function page(sheet)
 			--: is(sheet, looks.Sheet)
+			--: returns(things.Page)
 			noted:read("page")
 			local lines, options = {}, {} --: is(lines, List(things.Thing)); is(options, List(things.Thing))
 			for _, id in ipairs(TYPED) do
@@ -364,7 +371,6 @@ return function(o)
 			if not own then return { title = around.thing.name, look = sheet, top = top, main = { kind = "text", key = "nothing", text = "" } } end
 			return { title = around.thing.name, look = sheet, top = top, main = own:main(), side = own:side(sheet.row) }
 		end
-		--: is_function(page, { looks.Sheet }, { things.Page })
 
 		local first = typed.find
 		if first then

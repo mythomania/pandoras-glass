@@ -17,6 +17,7 @@ local MOST_ELEMENTS, DEEPEST, MOST_ENTITIES_BYTES = 300000, 250, 2 ^ 20
 -- The entities that the document type declares, by their names.
 local function entities_of(declared)
 	--: is(declared, String)
+	--: returns(Map(String, String))
 	local entities, bytes = {}, 0 --: is(entities, Map(String, String))
 	for name, quote, rest in declared:gmatch("<!ENTITY%s+([%w_:.-]+)%s+([\"'])()") do
 		local from = tonumber(rest) or 1
@@ -31,11 +32,11 @@ local function entities_of(declared)
 	end
 	return entities
 end
---: is_function(entities_of, { String }, { Map(String, String) })
 
 -- Everything but UTF-8 says what it is at its beginning.
 local function in_utf8(text)
 	--: is(text, String)
+	--: returns(String)
 	if text:sub(1, 3) == "\239\187\191" then return text:sub(4) end
 	if text:sub(1, 2) == "\255\254" then return (encodings.decoded(text:sub(3), "utf-16le")) end
 	if text:sub(1, 2) == "\254\255" then return (encodings.decoded(text:sub(3), "utf-16be")) end
@@ -44,14 +45,15 @@ local function in_utf8(text)
 	if small == "iso-8859-1" or small == "windows-1252" then return (encodings.decoded(text, "windows-1252")) end
 	return text
 end
---: is_function(in_utf8, { String }, { String })
 
 function M.read(given)
 	--: is(given, String)
+	--: returns(Optional(Element), Optional(String), Boolean)
 	local text = in_utf8(given)
 	local entities, used = {}, 0 --: is(entities, Map(String, String))
 	local function said(value)
 		--: is(value, String)
+		--: returns(String)
 		if not value:find("&", 1, true) then return value end
 		if next(entities) then
 			value = value:gsub("&([%a_:][%w_:.-]*);", function(name)
@@ -63,7 +65,6 @@ function M.read(given)
 		end
 		return tags.said(value, false)
 	end
-	--: is_function(said, { String }, { String })
 	local top = tree.element("", {}, 0, "svg")
 	local open, at, count = { top }, 1, 0 --: is(open, List(Element))
 	local function say(value)
@@ -145,6 +146,5 @@ function M.read(given)
 	for _, node in ipairs(top.nodes) do if node.is == "element" and node.name == "svg" then return node, nil, is_incomplete end end
 	return nil, "there is no <svg> in it", is_incomplete
 end
---: is_function(M.read, { String }, { Optional(Element), Optional(String), Boolean })
 
 return M

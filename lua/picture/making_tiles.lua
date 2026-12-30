@@ -29,6 +29,7 @@ local STAYS_MS, MOST_OPEN = 10000, 2
 
 function M.new(o)
 	--: is(o, Tools)
+	--: returns(tiles.Tiles)
 	local written, wake, all = o.written, o.tools.wake, {}
 	--: is(all, List(Open))
 
@@ -103,6 +104,7 @@ function M.new(o)
 		--: is(file, files.File)
 		--: is(told, results.Told(T))
 		--: is(run, Function({ picture.Picture, String, results.Steps, results.Told(T) }, {}))
+		--: returns(results.Running)
 		local own, is_over = results.steps(), false
 		local function tell(result)
 			--: is(result, results.Result(T))
@@ -123,17 +125,16 @@ function M.new(o)
 		end)
 		return own.running
 	end
-	--: is_function(with, { files.File, results.Told(T), Function({ picture.Picture, String, results.Steps, results.Told(T) }, {}) }, { results.Running })
 
 	local function is_shown(opened, size)
 		--: is(opened, picture.Picture)
 		--: is(size, Number)
+		--: returns(Boolean)
 		-- Of an image inside another file, a browser would get that file.
 		if not SHOWN[opened.format] or opened.is_packed then return false end
 		-- A browser plays what moves, and a tile of each of its pictures would be far more.
 		return opened.count > 1 or size <= steps.SMALL and (opened.finest < 0 or opened.width * opened.height <= SMALL_PIXELS)
 	end
-	--: is_function(is_shown, { picture.Picture, Number }, { Boolean })
 
 	local function look(file, told)
 		--: is(file, files.File)
@@ -152,6 +153,7 @@ function M.new(o)
 		--: is(tile, Optional(tiles.Tile))
 		--: is(keeps, String)
 		--: is(told, results.Told(results.Content(String)))
+		--: returns(results.Running)
 		local there = written.find(file, keeps)
 		if there then return results.later(o.tools, told, results.done(there)) end
 		return with(file, told, function(opened, content, own, tell)
@@ -189,12 +191,10 @@ function M.new(o)
 			end })
 		end)
 	end
-	--: is_function(read, { files.File, Optional(tiles.Tile), String, results.Told(results.Content(String)) }, { results.Running })
 
 	return { look = look, read_small = function(file, told) return read(file, nil, "small", told) end, read_tile = function(wanted, told)
 		return read(wanted.file, wanted.tile, steps.name(wanted.tile), told)
 	end }
 end
---: is_function(M.new, { Tools }, { tiles.Tiles })
 
 return M

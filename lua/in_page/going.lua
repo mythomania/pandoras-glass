@@ -72,12 +72,14 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Going)
 	local history, document = o.browser.history, o.browser.document
 
 	-- The page's address after a window went from the thing at `was` to the one at `now`.
 	-- A window that became active meanwhile has said its address itself, in the place of the one before (in_page.program's activated).
 	local function note_step(was, now, is_revisit)
 		--: is(was, String); is(now, String); is(is_revisit, Boolean)
+		--: returns()
 		if is_revisit then
 			if now ~= o.wanted() then history.replaceState(nil, "", o.link_to(now)) end
 			return
@@ -86,18 +88,17 @@ function M.new(o)
 		if now == o.wanted() then history.replaceState(nil, "", o.link_to(was)) end
 		history.pushState(nil, "", o.link_to(now))
 	end
-	--: is_function(note_step, { String, String, Boolean }, {})
 	-- Whether the window's Back or Forward asked for what is opened next.
 	local revisits = false
 	local function revisiting(run)
 		--: is(run, Optional(Function({}, {})))
+		--: returns(Optional(Function({}, {})))
 		return run and function()
 			revisits = true
 			run()
 			revisits = false
 		end
 	end
-	--: is_function(revisiting, { Optional(Function({}, {})) }, { Optional(Function({}, {})) })
 
 	local groups = nil --: is(groups, Optional(tabs.Tabs))
 	-- put_out does nothing: in a page a drag that ends outside every window is never reported as let go on the desktop (presentation.lua ends its drags with ended(false, false)).
@@ -175,6 +176,5 @@ function M.new(o)
 		if been ~= nil then own.visits = visits.new(been) end
 	end }
 end
---: is_function(M.new, { Options }, { Going })
 
 return M

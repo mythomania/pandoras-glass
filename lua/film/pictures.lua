@@ -167,6 +167,7 @@ end
 local function planes_of(f, frame)
 	--: is(f, ffmpeg.Library)
 	--: is(frame, ffmpeg.AVFrame)
+	--: returns(Optional(planes.Format))
 	local about = f.av_pix_fmt_desc_get(f.AVFrame_format(frame))
 	local w, h = f.AVFrame_width(frame), f.AVFrame_height(frame)
 	if not about or f.AVPixFmtDescriptor_nb_components(about) ~= 3 or w > planes.MOST_SIDE or h > planes.MOST_SIDE then return nil end
@@ -203,11 +204,11 @@ local function planes_of(f, frame)
 	return { w = w, h = h, depth = depth, shift = shift, step = step, shift_x = shift_x, shift_y = shift_y, siting_x = is_center and 1 or 0, siting_y = is_top and 0 or 1, matrix = matrix,
 		is_full = is_full }
 end
---: is_function(planes_of, { ffmpeg.Library, ffmpeg.AVFrame }, { Optional(planes.Format) })
 
 local function room(self, size)
 	--: is(self, Pictures)
 	--: is(size, Number)
+	--: returns(memories.Bytes)
 	local bytes = self.bytes
 	if bytes:size() ~= size then
 		bytes = self.memory.Bytes(size)
@@ -215,13 +216,13 @@ local function room(self, size)
 	end
 	return bytes
 end
---: is_function(room, { Pictures, Number }, { memories.Bytes })
 
 -- Writes the picture: its planes, or as blue, green, red and alpha.
 local function show(self, frame, goal)
 	--: is(self, Pictures)
 	--: is(frame, ffmpeg.AVFrame)
 	--: is(goal, Goal)
+	--: returns(OneOf("opaque", "alpha", "planes"), Number, Number)
 	local f = self.f
 	-- What the file doesn't say, by size, as others do (mpv, video/csputils.c, mp_csp_guess_colorspace): without it,
 	-- FFmpeg takes the colors of small films for all.
@@ -267,7 +268,6 @@ local function show(self, frame, goal)
 	local flags = about and f.AVPixFmtDescriptor_flags(about) or 0
 	return flags % (2 * f.AV_PIX_FMT_FLAG_ALPHA) >= f.AV_PIX_FMT_FLAG_ALPHA and f.AVFrame_alpha_mode(frame) ~= f.AVALPHA_MODE_PREMULTIPLIED and "alpha" or "opaque", 0, 0
 end
---: is_function(show, { Pictures, ffmpeg.AVFrame, Goal }, { OneOf("opaque", "alpha", "planes"), Number, Number })
 
 function Pictures:want(mode, tick, width, height, takes_planes)
 	--: is(takes_planes, Boolean)
@@ -276,6 +276,7 @@ end
 
 function Pictures:go_on(is_late)
 	--: is(is_late, Function({}, { Boolean }))
+	--: returns(Optional(Found))
 	local goal, kept = self.goal, self.kept
 	if not goal then error("nothing is looked for", 0) end
 	while not step(self, goal) do
@@ -290,7 +291,6 @@ function Pictures:go_on(is_late)
 	local after, duration = kept[found + 1], self.track:length_of(one.frame)
 	return { tick = one.at, length = after and after.at - one.at or duration > 0 and duration or -1, is = is, format = format, size = size }
 end
---: is_function(Pictures.go_on, { Pictures, Function({}, { Boolean }) }, { Optional(Found) })
 
 local function pictures(sys, track, write, words)
 	--: is(sys, tracks.System)

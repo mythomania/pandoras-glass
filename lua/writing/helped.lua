@@ -59,6 +59,7 @@ end
 -- Adds an edit to those that a Helper doesn't know yet. a, b: in the text as it was before it.
 local function add_region(regions, a, b, size)
 	--: is(regions, List(Region)); is(a, Number); is(b, Number); is(size, Number)
+	--: returns(List(Region))
 	local by, before, out = size - (b - a), 0, {} --: is(out, List(Region))
 	local i = 1
 	local one = regions[i]
@@ -87,7 +88,6 @@ local function add_region(regions, a, b, size)
 	if #out > MOST_REGIONS and first and last then return { { from = first.from, to = last.to, new_from = first.new_from, new_to = last.new_to } } end
 	return out
 end
---: is_function(add_region, { List(Region), Number, Number, Number }, { List(Region) })
 
 local go
 
@@ -102,6 +102,7 @@ end
 
 local function take_problems(self, line, found)
 	--: is(self, Helped); is(line, Line); is(found, List(helpers.Problem))
+	--: returns()
 	local content, all, known = self.o.content(), {}, {} --: is(all, List(Found)); is(known, Set(String))
 	for _, one in ipairs(self.problems) do if one.line ~= line then all[#all + 1] = one end end
 	for _, one in ipairs(found) do
@@ -135,20 +136,20 @@ local function take_problems(self, line, found)
 	self.problems, self.longest = out, longest
 	if is_other then self.o.told() end
 end
---: is_function(take_problems, { Helped, Line, List(helpers.Problem) }, {})
 
 -- Whatever told_value is gone.
 local function open_again(self, line, text)
 	--: is(self, Helped); is(line, Line); is(text, helpers.OpenText)
+	--: returns()
 	-- An edit on its way fails, too, and then it's opened again.
 	if line.text ~= text or line.is_busy then return end
 	line.text, line.regions, line.is_listed = nil, {}, false
 	go(self, line)
 end
---: is_function(open_again, { Helped, Line, helpers.OpenText }, {})
 
 local function list_problems(self, line, text)
 	--: is(self, Helped); is(line, Line); is(text, helpers.OpenText)
+	--: returns()
 	local stamp = self.stamp
 	line.asked = line.asked + 1
 	local asked = line.asked
@@ -166,11 +167,11 @@ local function list_problems(self, line, text)
 		tell_waiting(self)
 	end)
 end
---: is_function(list_problems, { Helped, Line, helpers.OpenText }, {})
 
 -- Hands on the next thing that this Helper has to know, one after the other.
 function go(self, line)
 	--: is(self, Helped); is(line, Line)
+	--: returns()
 	if line.is_busy or line.is_closed or line.is_unneeded then return end
 	local content, text = self.o.content(), line.text
 	local function opened(result)
@@ -221,11 +222,11 @@ function go(self, line)
 	for _, hear in ipairs(all) do hear() end
 	if not line.is_listed and not line.listing then list_problems(self, line, text) end
 end
---: is_function(go, { Helped, Line }, {})
 
 -- What it's reading isn't needed any more, and would keep the text.
 local function close_line(line)
 	--: is(line, Line)
+	--: returns()
 	line.is_closed = true
 	local text, reading, listing = line.text, line.reading, line.listing
 	if listing then listing.stop() end
@@ -233,10 +234,10 @@ local function close_line(line)
 		if text then text.close(closed) end
 	elseif reading then reading.stop() end
 end
---: is_function(close_line, { Line }, {})
 
 function Helped:add(helper, name, folder, waits)
 	--: is(helper, helpers.Helper); is(name, String); is(folder, Optional(String)); is(waits, Optional(Boolean))
+	--: returns(Function({}, {}))
 	local can_wait = waits == true
 	local line = { helper = helper, name = name, helper_folder = folder, text = nil, is_busy = false, reading = nil, is_closed = false, tries = 0, regions = {}, waiting = {}, listing = nil, is_listed = can_wait, asked = 0, is_unneeded = can_wait, can_wait = can_wait, cannot_look = nil } --: is(line, Line)
 	self.lines[#self.lines + 1] = line
@@ -251,15 +252,14 @@ function Helped:add(helper, name, folder, waits)
 		tell_waiting(self)
 	end
 end
---: is_function(Helped.add, { Helped, helpers.Helper, String, Optional(String), Optional(Boolean) }, { Function({}, {}) })
 
 -- is_again: also one that was given up.
 local function need(line, is_again)
 	--: is(line, Line); is(is_again, Boolean)
+	--: returns()
 	if line.is_unneeded then line.is_unneeded, line.is_listed = false, false end
 	if is_again and line.tries >= MOST_TRIES then line.tries, line.is_listed = MOST_TRIES - 1, false end
 end
---: is_function(need, { Line, Boolean }, {})
 
 function Helped:need()
 	for _, line in ipairs(self.lines) do
@@ -285,12 +285,12 @@ function Helped:replaced(from, to, text)
 	local grows, out = text ~= "" and not text:find("^[%s%p]"), {} --: is(out, List(Found))
 	local function moved(at, is_end)
 		--: is(at, Number); is(is_end, Boolean)
+		--: returns(Number)
 		if at < from then return at end
 		if is_end and at == from then return (from < to or not grows) and at or at + size end
 		if at >= to then return at + by end
 		return is_end and from or from + size
 	end
-	--: is_function(moved, { Number, Boolean }, { Number })
 	for _, one in ipairs(self.problems) do
 		local new_from, new_to, mark_to = moved(one.from_byte, false), moved(one.to_byte, true), moved(one.mark_to, true)
 		if new_from < new_to or one.from_byte == one.to_byte then
@@ -319,6 +319,7 @@ end
 
 function Helped:problems_between(from, to)
 	--: is(from, Number); is(to, Number)
+	--: returns(List(Found))
 	local all, out, low, high = self.problems, {}, 1, #self.problems + 1 --: is(out, List(Found))
 	local least = from - self.longest
 	while low < high do
@@ -334,16 +335,16 @@ function Helped:problems_between(from, to)
 	end
 	return out
 end
---: is_function(Helped.problems_between, { Helped, Number, Number }, { List(Found) })
 
 function Helped:problems_at(at)
 	--: is(at, Number)
+	--: returns(List(Found))
 	return self:problems_between(at, at)
 end
---: is_function(Helped.problems_at, { Helped, Number }, { List(Found) })
 
 function Helped:ask(call, told, is_passing)
 	--: is(call, Function({ helpers.OpenText, results.Told(T) }, { Optional(results.Running) })); is(told, Function({ List(HelperAnswer(T)), List(String) }, {})); is(is_passing, Optional(Boolean))
+	--: returns(Function({}, {}))
 	local stamp, is_over, left, running = self.stamp, false, #self.lines, {} --: is(running, List(results.Running))
 	local answers, failed = {}, {} --: is(answers, Map(Number, HelperAnswer(T))); is(failed, Map(Number, String))
 	local count = left
@@ -388,10 +389,10 @@ function Helped:ask(call, told, is_passing)
 		for _, one in ipairs(running) do one.stop() end
 	end
 end
---: is_function(Helped.ask, { Helped, Function({ helpers.OpenText, results.Told(T) }, { Optional(results.Running) }), Function({ List(HelperAnswer(T)), List(String) }, {}), Optional(Boolean) }, { Function({}, {}) })
 
 function Helped:ask_problems(told)
 	--: is(told, Function({ Boolean }, {}))
+	--: returns(Function({}, {}))
 	local is_over, stamp = false, self.stamp
 	local function tell(is_whole)
 		--: is(is_whole, Boolean)
@@ -409,26 +410,25 @@ function Helped:ask_problems(told)
 	tell_waiting(self)
 	return function() is_over = true end
 end
---: is_function(Helped.ask_problems, { Helped, Function({ Boolean }, {}) }, { Function({}, {}) })
 
 function Helped:has_any() return #self.lines > 0 end
 
 function Helped:can(can_it)
 	--: is(can_it, Function({ helpers.OpenText }, { Boolean }))
+	--: returns(Boolean)
 	for _, line in ipairs(self.lines) do
 		local text = line.text
 		if text and can_it(text) or not text and line.can_wait then return true end
 	end
 	return false
 end
---: is_function(Helped.can, { Helped, Function({ helpers.OpenText }, { Boolean }) }, { Boolean })
 
 function Helped:troubles()
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for _, line in ipairs(self.lines) do out[#out + 1] = line.cannot_look end
 	return out
 end
---: is_function(Helped.troubles, { Helped }, { List(String) })
 
 function Helped:close()
 	self.is_closed, self.stamp, self.waiting = true, self.stamp + 1, {}

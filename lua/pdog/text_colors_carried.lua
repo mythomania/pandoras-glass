@@ -13,49 +13,56 @@ local TextColors_of = weak.create() --: is(TextColors_of, weak.Weak(carried.Entr
 local TextColors_at = weak.create() --: is(TextColors_at, weak.Weak(text_colors.TextColors, String))
 
 function M.What(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(text_colors.What))
 	local function write(value, way)
 		--: is(value, text_colors.What)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("language", carried.text.write(value.language, way .. "/language")), carried.field("around", carried.optional(carried.text).write(value.around, way .. "/around")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
 	end
-	--: is_function(write, { text_colors.What, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(text_colors.What)
 		local f = values.fields(value)
 		return { language = carried.text.read(f.language), around = carried.optional(carried.text).read(f.around), text = carried.content.read(f.text) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { text_colors.What })
-	local function key() return nil end
-	--: is_function(key, { text_colors.What }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.What, { carried.Side }, { carried.Carried(text_colors.What) })
 
 function M.Colors(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(text_colors.Colors))
 	local function write(value, way)
 		--: is(value, text_colors.Colors)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("names", carried.list(carried.text, side).write(value.names, way .. "/names")), carried.field("places", carried.list(carried.number, side).write(value.places, way .. "/places")) }) .. "}"
 	end
-	--: is_function(write, { text_colors.Colors, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(text_colors.Colors)
 		local f = values.fields(value)
 		return { names = carried.list(carried.text, side).read(f.names), places = carried.list(carried.number, side).read(f.places) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { text_colors.Colors })
-	local function key() return nil end
-	--: is_function(key, { text_colors.Colors }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Colors, { carried.Side }, { carried.Carried(text_colors.Colors) })
 
 function M.TextColors(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(text_colors.TextColors))
 	local function write(value, way)
 		--: is(value, text_colors.TextColors)
 		--: is(way, String)
+		--: returns(String)
 		local at = TextColors_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -73,9 +80,9 @@ function M.TextColors(side)
 		TextColors_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { text_colors.TextColors, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(text_colors.TextColors)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -89,11 +96,11 @@ function M.TextColors(side)
 		TextColors_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { text_colors.TextColors })
-	local function key() return nil end
-	--: is_function(key, { text_colors.TextColors }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.TextColors, { carried.Side }, { carried.Carried(text_colors.TextColors) })
 
 return M

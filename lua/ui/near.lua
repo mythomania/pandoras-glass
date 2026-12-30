@@ -55,6 +55,7 @@ Near.__index = Near
 -- What the place allows, and sliding: without it, a popup with no room on either side of its anchor would reach off the screen.
 local function sliding(adjust)
 	--: is(adjust, Optional(List(String)))
+	--: returns(List(String))
 	local out, has_x, has_y = {}, false, false --: is(out, List(String))
 	for i, name in ipairs(adjust or {}) do
 		out[i], has_x, has_y = name, has_x or name == "slide_x", has_y or name == "slide_y"
@@ -63,16 +64,16 @@ local function sliding(adjust)
 	if not has_y then out[#out + 1] = "slide_y" end
 	return out
 end
---: is_function(sliding, { Optional(List(String)) }, { List(String) })
 
 local function whole_place(place, w, h, after)
 	--: is(place, Place); is(w, Number); is(h, Number); is(after, Number)
+	--: returns(popups.Place)
 	return { room_after = ceil(after), rect = place.rect, w = max(1, ceil(w)) + ceil(after), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.dx, dy = place.dy, adjust = sliding(place.adjust), passes = place.passes, grab = false, translucent = true }
 end
---: is_function(whole_place, { Place, Number, Number, Number }, { popups.Place })
 
 function M.open(o)
 	--: is(o, Options)
+	--: returns(Optional(Near), Optional(String))
 	local win = o.win
 	local wants = { w = 1, h = 1 }
 	-- w: the width it's held at (logical pixels).
@@ -114,13 +115,12 @@ function M.open(o)
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
 	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, after = 0, put_ms = o.now_ms(), gone = false, is_inside = false, held = held }, Near)
 end
---: is_function(M.open, { Options }, { Optional(Near), Optional(String) })
 
 local function show_cursor(self)
 	--: is(self, Near)
+	--: returns()
 	self.o.cursor(self.input:cursor())
 end
---: is_function(show_cursor, { Near }, {})
 
 function Near:event(e)
 	--: is(e, windows.Event)
@@ -132,9 +132,9 @@ function Near:event(e)
 	local left, top = popup:position()
 	local function told(what, x, y)
 		--: is(what, String); is(x, Number); is(y, Number)
+		--: returns(Boolean)
 		return tell ~= nil and tell(what, (left + x) / self.win.scale, (top + y) / self.win.scale, e)
 	end
-	--: is_function(told, { String, Number, Number }, { Boolean })
 	if e.type == "popup_done" then self.gone = true
 	elseif e.type == "resize" then self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
 	elseif e.type == "pointer_move" then
@@ -165,22 +165,24 @@ function Near:key(e)
 	return self.input:key(e)
 end
 
-function Near:give_up() return self.input:give_up() end
---: is_function(Near.give_up, { Near }, { Boolean })
+function Near:give_up()
+	--: returns(Boolean)
+	return self.input:give_up()
+end
 
 function Near:field()
+	--: returns(Optional(fields.Field), Number, Number)
 	local field, x, y = self.input:field()
 	return field, x, y
 end
---: is_function(Near.field, { Near }, { Optional(fields.Field), Number, Number })
 
 function Near:box()
+	--: returns(Optional(popups.Rect))
 	local popup = self.popup
 	if self.gone or not popup:ready() then return nil end
 	local x, y = popup:position()
 	return { x = x, y = y, w = ceil(self.w * self.win.scale), h = popup.h }
 end
---: is_function(Near.box, { Near }, { Optional(popups.Rect) })
 
 function Near:backs(out)
 	--: is(out, List(behinds.Back))
@@ -202,10 +204,10 @@ function Near:put(place)
 end
 
 function Near:is_placed()
+	--: returns(Boolean)
 	if self.gone or not self.popup:ready() then return false end
 	return self.popup:is_placed() or self.o.now_ms() - self.put_ms >= UNANSWERED_MS
 end
---: is_function(Near.is_placed, { Near }, { Boolean })
 
 function Near:hold(is_held)
 	--: is(is_held, Boolean)

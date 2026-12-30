@@ -11,9 +11,9 @@ local services = require("net.service")
 
 local function position_of(pair)
 	--: is(pair, List(Number))
+	--: returns(places.Position)
 	return { latitude = pair[2] or 0, longitude = pair[1] or 0 }
 end
---: is_function(position_of, { List(Number) }, { places.Position })
 
 return function(options)
 	--: is(options, Options)

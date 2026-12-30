@@ -54,6 +54,7 @@ local M = {}
 function M.losses_of(how, kept)
 	--: is(how, PictureToSave)
 	--: is(kept, Set(String))
+	--: returns(List(results.Loss))
 	local image = how.image
 	local losses, count, values = {}, image.frame.width_px * image.frame.height_px, image.values
 	--: is(losses, List(results.Loss))
@@ -69,15 +70,18 @@ function M.losses_of(how, kept)
 	for name in pairs(how.about) do if not kept[name] then losses[#losses + 1] = { what = name, why = "it can't be written into " .. how.format.name } end end
 	return losses
 end
---: is_function(M.losses_of, { PictureToSave, Set(String) }, { List(results.Loss) })
 
 -- For impls: what the format can't keep of a film. Whether something could be seen through its pictures is only known once they're painted.
 function M.losses_of_film(how)
 	--: is(how, FilmToSave)
+	--: returns(List(results.Loss))
 	local losses, format, film = {}, how.format, how.film
 	--: is(losses, List(results.Loss))
-	local function lose(what, why) losses[#losses + 1] = { what = what, why = why or format.name .. " can't have that" } end
-	--: is_function(lose, { String, Optional(String) }, {})
+	local function lose(what, why)
+		--: is(what, String); is(why, Optional(String))
+		--: returns()
+		losses[#losses + 1] = { what = what, why = why or format.name .. " can't have that" }
+	end
 	if film.picture and not format.has_picture then lose("the pictures") end
 	if #film.sounds > format.most_sounds then lose(format.most_sounds == 0 and "the sound" or "all sounds but the first", format.most_sounds == 1 and format.name .. " has only one" or nil) end
 	if #film.subtitles > 0 and not format.has_subtitles then lose("the subtitles") end
@@ -85,12 +89,12 @@ function M.losses_of_film(how)
 	if film.cover and not format.has_cover then lose("the cover") end
 	return losses
 end
---: is_function(M.losses_of_film, { FilmToSave }, { List(results.Loss) })
 
 -- For impls: why this can't be saved so, or nil.
 function M.problem_of_film(how, formats)
 	--: is(how, FilmToSave)
 	--: is(formats, List(FilmFormat))
+	--: returns(Optional(String))
 	local film = how.film
 	local problem, is_known, format, quality = films.problem_of(film), false, how.format, how.quality
 	if problem then return problem end
@@ -103,7 +107,6 @@ function M.problem_of_film(how, formats)
 	if not (film.picture and format.has_picture) and #film.sounds == 0 then return "there's nothing to save" end
 	return nil
 end
---: is_function(M.problem_of_film, { FilmToSave, List(FilmFormat) }, { Optional(String) })
 
 -- For impls: of what encode(percent) makes, for whole percents from 1 to 100, the one with the largest percent that has at most so many bytes, or with the smallest that is alike enough, by
 -- halving. judge(content): how alike it is.
@@ -112,9 +115,11 @@ function M.search(quality, encode, judge, told)
 	--: is(encode, Function({ Number, results.Told(String) }, { results.Running }))
 	--: is(judge, Function({ String, results.Told(Number) }, { results.Running }))
 	--: is(told, results.Told(String))
+	--: returns(results.Running)
 	local steps, low, high, best = results.steps(), 1, 100, nil
 	--: is(best, Optional(String))
 	local function go_on()
+		--: returns()
 		if steps.is_stopped() then return told({ is = "stopped" }) end
 		if low > high then
 			return told(best and results.done(best) or results.failed(quality.is == "at most" and "it can't be made as small as this" or "this format can't be as alike as this"))
@@ -136,10 +141,8 @@ function M.search(quality, encode, judge, told)
 			end))
 		end))
 	end
-	--: is_function(go_on, {}, {})
 	go_on()
 	return steps.running
 end
---: is_function(M.search, { OneOf(AtMost, Alike), Function({ Number, results.Told(String) }, { results.Running }), Function({ String, results.Told(Number) }, { results.Running }), results.Told(String) }, { results.Running })
 
 return M

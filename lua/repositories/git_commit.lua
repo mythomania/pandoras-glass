@@ -34,11 +34,11 @@ local LIMITS = { memory = 768 * 2 ^ 20, file = MOST + 65536 } --: is(LIMITS, pro
 
 local function is_allowed(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	if name == "HEAD" or name == "packed-refs" then return true end
 	if name:find("^objects/%x%x/%x+$") or name:find("^objects/pack/pack%-%x+%.idx$") or name:find("^objects/pack/pack%-%x+%.pack$") then return true end
 	return name:find("^refs/[^%z]+$") ~= nil and not ("/" .. name .. "/"):find("/%.*/") and #name <= 1024
 end
---: is_function(is_allowed, { String }, { Boolean })
 
 return function(o)
 	--: is(o, Options)
@@ -52,6 +52,7 @@ return function(o)
 		said[why] = true
 	end
 	local function finish()
+		--: returns()
 		local own = run
 		run = nil
 		if own then
@@ -59,11 +60,11 @@ return function(o)
 			own.film:close()
 		end
 	end
-	--: is_function(finish, {}, {})
 
 	-- What is done with one file is over.
 	local function done(own, id, bytes)
 		--: is(own, Job); is(id, Optional(String)); is(bytes, Optional(String))
+		--: returns()
 		if job ~= own then return end
 		job = nil
 		local listener = own.listener
@@ -73,11 +74,11 @@ return function(o)
 		end
 		go_on()
 	end
-	--: is_function(done, { Job, Optional(String), Optional(String) }, {})
 
 	-- The file or folder with this name, step by step, or nil. told_last(folder, name, rest): the last folder on the way, and what was looked for there.
 	local function walk(folder, name, told, told_last)
 		--: is(folder, folders.Folder); is(name, String); is(told, Function({ Optional(folders.Entry), Optional(String) }, {})); is(told_last, Optional(Function({ folders.Folder, String, String }, {})))
+		--: returns()
 		local first, rest = name:match("^([^/]+)/(.+)$")
 		folder.find_one(first or name, function(found)
 			if found.is ~= "done" then return told(nil, results.why(found)) end
@@ -87,11 +88,11 @@ return function(o)
 			told(not rest and one or nil, nil)
 		end)
 	end
-	--: is_function(walk, { folders.Folder, String, Function({ Optional(folders.Entry), Optional(String) }, {}), Optional(Function({ folders.Folder, String, String }, {})) }, {})
 
 	-- key: which of the followed places it is; another folder or name replaces it.
 	local function watch(repository, key, folder, name)
 		--: is(repository, Repository); is(key, String); is(folder, folders.Folder); is(name, String)
+		--: returns()
 		local before = repository.watches[key]
 		if before and before.name == name then return end
 		if before then before.stop() end
@@ -104,7 +105,6 @@ return function(o)
 		end, heard = function(one) if one == name then repository.look() end end, interrupted = function() end })
 		repository.watches[key] = { name = name, stop = running.stop }
 	end
-	--: is_function(watch, { Repository, String, folders.Folder, String }, {})
 	local function unwatch(repository)
 		--: is(repository, Repository)
 		for _, one in pairs(repository.watches) do one.stop() end
@@ -114,6 +114,7 @@ return function(o)
 	local answered
 	local function give(own, bytes)
 		--: is(own, Job); is(bytes, Optional(String))
+		--: returns()
 		local now = run
 		if job ~= own then return end
 		if not now then return done(own, nil, nil) end
@@ -124,30 +125,30 @@ return function(o)
 		end
 		now.process:ask({ bytes and #bytes or -1 }, "here", STEP_MS, function(answer, why) answered(own, answer, why) end)
 	end
-	--: is_function(give, { Job, Optional(String) }, {})
 	local function fail(own, why)
 		--: is(own, Job); is(why, String)
+		--: returns()
 		complain(why)
 		-- What the process said can't be relied on, or it still waits for something.
 		finish()
 		done(own, nil, nil)
 	end
-	--: is_function(fail, { Job, String }, {})
 
 	local function read(own, name, from, count)
 		--: is(own, Job); is(name, String); is(from, Number); is(count, Number)
+		--: returns()
 		local repository = own.repository
 		local folder = name == "HEAD" and repository.own or repository.common
 		if not folder then return give(own, nil) end
 		local function part(file)
 			--: is(file, file_of.File)
+			--: returns()
 			file.read_part({ from_byte = from, count_bytes = count }, function(result)
 				if job ~= own then return end
 				if result.is ~= "done" then return fail(own, results.why(result)) end
 				give(own, result.value)
 			end)
 		end
-		--: is_function(part, { file_of.File }, {})
 		local known = own.found[name]
 		if known then return part(known) end
 		local is_branch = name:sub(1, 5) == "refs/"
@@ -163,10 +164,10 @@ return function(o)
 			watch(repository, "branch", last, wanted)
 		end or nil)
 	end
-	--: is_function(read, { Job, String, Number, Number }, {})
 
 	function answered(own, answer, why)
 		--: is(own, Job); is(answer, Optional(message.Message)); is(why, Optional(String))
+		--: returns()
 		local now = run
 		if job ~= own or not now then return end
 		if not answer then return fail(own, why or "") end
@@ -211,10 +212,10 @@ return function(o)
 		elseif what == 5 then return done(own, "", nil) end
 		fail(own, "its reader answered wrongly")
 	end
-	--: is_function(answered, { Job, Optional(message.Message), Optional(String) }, {})
 
 	local function begin(own)
 		--: is(own, Job)
+		--: returns()
 		local now = run
 		if now and now.process:problem() then
 			finish()
@@ -235,9 +236,9 @@ return function(o)
 		if not (now.film:seek(0) and now.film:write(o.memory.view(asked))) then return fail(own, "no room for what is read") end
 		now.process:ask({ #asked, MOST }, "find", STEP_MS, function(answer, why) answered(own, answer, why) end)
 	end
-	--: is_function(begin, { Job }, {})
 
 	function go_on()
+		--: returns()
 		if job then return end
 		local own = table.remove(waiting, 1)
 		if not own then return o.wake(finish, o.now_ms() + IDLE_MS) end
@@ -245,7 +246,6 @@ return function(o)
 		job, own.listener.is_asked = own, false
 		begin(own)
 	end
-	--: is_function(go_on, {}, {})
 	local function ask(repository, listener)
 		--: is(repository, Repository); is(listener, Listener)
 		if listener.is_asked then return end
@@ -256,8 +256,10 @@ return function(o)
 	-- The folders of a repository, and then what its files had.
 	local function open(repository, above)
 		--: is(repository, Repository); is(above, String)
+		--: returns()
 		local function ready(own, common)
 			--: is(own, folders.Folder); is(common, folders.Folder)
+			--: returns()
 			if #repository.listeners == 0 then return end
 			repository.own, repository.common = own, common
 			watch(repository, "HEAD", own, "HEAD")
@@ -265,25 +267,27 @@ return function(o)
 			for _, one in ipairs(repository.listeners) do ask(repository, one) end
 			go_on()
 		end
-		--: is_function(ready, { folders.Folder, folders.Folder }, {})
 		-- A text of one line, which leads to a folder.
 		local function led(folder, name, told)
 			--: is(folder, folders.Folder); is(name, String); is(told, Function({ Optional(String) }, {}))
+			--: returns()
 			folder.find_one(name, function(found)
 				local one = found.is == "done" and found.value or nil
 				if not one or one.is ~= "file" then return told(nil) end
 				one.file.read_part({ from_byte = 0, count_bytes = SMALL }, function(result) told(result.is == "done" and result.value:match("^[^\r\n%z]+") or nil) end)
 			end)
 		end
-		--: is_function(led, { folders.Folder, String, Function({ Optional(String) }, {}) }, {})
-		local function based(base, to) return path_of.is_abs(to) and to or path_of.normalize(path_of.join(base, to)) end
-		--: is_function(based, { String, String }, { String })
+		local function based(base, to)
+			--: is(base, String); is(to, String)
+			--: returns(String)
+			return path_of.is_abs(to) and to or path_of.normalize(path_of.join(base, to))
+		end
 		local function with(place)
 			--: is(place, String)
+			--: returns()
 			local own = o.at(place)
 			led(own, "commondir", function(common) ready(own, common and o.at(based(place, common)) or own) end)
 		end
-		--: is_function(with, { String }, {})
 		local place = path_of.join(above, ".git")
 		if o.files.kind(place) == "dir" then return with(place) end
 		-- Of a submodule, or of another working tree.
@@ -292,10 +296,10 @@ return function(o)
 			if to then with(based(above, to)) end
 		end)
 	end
-	--: is_function(open, { Repository, String }, {})
 
 	local function repository_at(above)
 		--: is(above, String)
+		--: returns(Repository, Boolean)
 		local known = repositories[above]
 		if known then return known, false end
 		local own = { own = nil, common = nil, listeners = {}, watches = {}, is_changed = false, look = function() end } --: is(own, Repository)
@@ -312,7 +316,6 @@ return function(o)
 		repositories[above] = own
 		return own, true
 	end
-	--: is_function(repository_at, { String }, { Repository, Boolean })
 
 	local last_commit = { label = "last commit", follow = function(path, told)
 		local whole = o.files.realpath(path) or path

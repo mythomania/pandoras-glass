@@ -17,6 +17,7 @@ local PATIENCE_MS = 2000
 
 local function kwin_desktop(o)
 	--: is(o, Options)
+	--: returns(scripted.Ask)
 	local service = o.bus.service("org.kde.KWin")
 	local scripting = service.object("/Scripting")
 	local own_name = "pdog.Placing.p" .. o.pid
@@ -25,6 +26,7 @@ local function kwin_desktop(o)
 
 	local function finish(id, answer, why)
 		--: is(id, String); is(answer, Optional(String)); is(why, Optional(String))
+		--: returns()
 		local one = waiting[id]
 		if not one then return end
 		waiting[id] = nil
@@ -33,7 +35,6 @@ local function kwin_desktop(o)
 		scripting.call({ interface = "org.kde.kwin.Scripting", member = "unloadScript", signature = "s", write = function(to) to:s(own_name .. "." .. id) end, silent = true }, function() end)
 		one.told(answer, why)
 	end
-	--: is_function(finish, { String, Optional(String), Optional(String) }, {})
 
 	o.bus.offer(own_name, function(call)
 		if call.message.member ~= "Answer" then return call.refuse("org.freedesktop.DBus.Error.UnknownMethod", "there is only Answer") end
@@ -80,6 +81,5 @@ local function kwin_desktop(o)
 	--: is(ask, scripted.Ask)
 	return ask
 end
---: is_function(kwin_desktop, { Options }, { scripted.Ask })
 
 return kwin_desktop

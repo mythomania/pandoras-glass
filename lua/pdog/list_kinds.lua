@@ -8,10 +8,10 @@ local M = {}
 
 local function choice(id, label, from, to)
 	--: is(id, String); is(label, String); is(from, Optional(Number)); is(to, Optional(Number))
+	--: returns(arranging.Choice)
 	local own = { id = id, label = label, days = nil, to_days = nil, from = from, to = to } --: is(own, arranging.Choice)
 	return own
 end
---: is_function(choice, { String, String, Optional(Number), Optional(Number) }, { arranging.Choice })
 
 M.programs = { id = "programs", label = "Running programs", has_folders = false, words_in = nil,
 	parts = {

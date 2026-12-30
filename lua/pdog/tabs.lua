@@ -84,15 +84,16 @@ local NUMBERED = 9
 local DIGITS = { ["0"] = 0, ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = 5, ["6"] = 6, ["7"] = 7, ["8"] = 8, ["9"] = 9 } --: is(DIGITS, Map(String, Number))
 local function id_in(text)
 	--: is(text, String)
+	--: returns(Number)
 	if not text:find("^%d+$") then return -1 end
 	local id = 0
 	for digit in text:gmatch("%d") do id = id * 10 + (DIGITS[digit] or 0) end
 	return id
 end
---: is_function(id_in, { String }, { Number })
 
 local function kept_of(state)
 	--: is(state, Optional(Json))
+	--: returns(Optional(String), Number, Boolean)
 	if type(state) ~= "table" or state.is ~= "object" then return nil, 0, false end
 	local kept = state.fields.tabs
 	if type(kept) ~= "table" or kept.is ~= "object" then return nil, 0, false end
@@ -100,10 +101,10 @@ local function kept_of(state)
 	if type(group) ~= "string" then return nil, 0, false end
 	return group, type(index) == "number" and index or 0, kept.fields.is_shown == true
 end
---: is_function(kept_of, { Optional(Json) }, { Optional(String), Number, Boolean })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Tabs)
 	-- by_own: by the id of a tab's window. by_id: by what is kept as `group`.
 	local by_own, by_id, count = {}, {}, 0 --: is(by_own, Map(Number, Group)); is(by_id, Map(String, Group))
 	local opening = {} --: is(opening, Map(String, Opening))
@@ -114,14 +115,15 @@ function M.new(o)
 	end
 	local function place_of(own)
 		--: is(own, Own)
+		--: returns(Optional(Group), Number)
 		local group = by_own[own.id]
 		if not group then return nil, 0 end
 		for i, one in ipairs(group.list) do if one == own then return group, i end end
 		return nil, 0
 	end
-	--: is_function(place_of, { Own }, { Optional(Group), Number })
 	local function group_of(own, id)
 		--: is(own, Own); is(id, Optional(String))
+		--: returns(Group)
 		local group = by_own[own.id]
 		if group then return group end
 		count = count + 1
@@ -129,23 +131,23 @@ function M.new(o)
 		by_own[own.id], by_id[new.id] = new, new
 		return new
 	end
-	--: is_function(group_of, { Own, Optional(String) }, { Group })
 	local function all_of(own)
 		--: is(own, Own)
+		--: returns(List(Own))
 		local group = by_own[own.id]
 		return group and group.list or { own }
 	end
-	--: is_function(all_of, { Own }, { List(Own) })
 	local function show(own)
 		--: is(own, Own)
+		--: returns()
 		local group = by_own[own.id]
 		if group then group.front = nil end
 		own.show_tab()
 		wrote()
 	end
-	--: is_function(show, { Own }, {})
 	local function join(new, with, index)
 		--: is(new, Own); is(with, Own); is(index, Optional(Number))
+		--: returns()
 		local group = group_of(with, nil)
 		local _, at = place_of(with)
 		local to = math.max(1, math.min(#group.list + 1, index or at + 1))
@@ -153,9 +155,9 @@ function M.new(o)
 		by_own[new.id] = group
 		wrote()
 	end
-	--: is_function(join, { Own, Own, Optional(Number) }, {})
 	local function left(own)
 		--: is(own, Own)
+		--: returns()
 		local group, at = place_of(own)
 		by_own[own.id] = nil
 		if not group then return end
@@ -165,29 +167,29 @@ function M.new(o)
 		if #group.list == 0 then by_id[group.id] = nil end
 		wrote()
 	end
-	--: is_function(left, { Own }, {})
 	-- The tab that the window shows once this one is closed: the next one, as browsers have it, or the one before the last.
 	-- What state() adds for each tab, by the id of its window, from when the program began to end.
 	local ended = nil --: is(ended, Optional(Map(Number, Map(String, Json))))
 	local function closes(own)
 		--: is(own, Own)
+		--: returns()
 		local group, at = place_of(own)
 		if ended or not group or #group.list < 2 or not own.is_shown_tab() then return end
 		local next = group.list[at + 1] or group.list[at - 1]
 		if next then show(next) end
 	end
-	--: is_function(closes, { Own }, {})
 	local function step(own, by)
 		--: is(own, Own); is(by, Number)
+		--: returns()
 		local group, at = place_of(own)
 		if not group then return end
 		local to = group.list[(at - 1 + by) % #group.list + 1]
 		if to and to ~= own then show(to) end
 	end
-	--: is_function(step, { Own, Number }, {})
 	-- In a window of its own from now on, as it is. spot: where; nil: where new windows go.
 	local function move_out(own, spot)
 		--: is(own, Own); is(spot, Optional(presentations.Spot))
+		--: returns()
 		local out = {} --: is(out, Map(String, Json))
 		for name, one in pairs(values.fields(own.out())) do out[name] = one end
 		for _, name in ipairs(OF_WINDOW) do out[name] = nil end
@@ -198,10 +200,10 @@ function M.new(o)
 		own.close()
 		o.open(at, name, { is = "object", fields = out }, nil, function(_, why) if why ~= "" then o.changed() end end, nil, spot)
 	end
-	--: is_function(move_out, { Own, Optional(presentations.Spot) }, {})
 	-- Where the pointer is, on desktops that tell (Hyprland): Wayland doesn't say where a drag ended that nothing took.
 	local function find_pointer(told)
 		--: is(told, Function({ Optional(presentations.Spot) }, {}))
+		--: returns()
 		local desktop = o.stands()
 		local point = desktop and desktop.pointer
 		if not desktop or not point then return told(nil) end
@@ -215,10 +217,10 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is_function(find_pointer, { Function({ Optional(presentations.Spot) }, {}) }, {})
 	-- A tab goes to the window of `onto`, at that place there; nil: after `onto`. Within its window it only changes its place.
 	local function move_to(own, onto, index)
 		--: is(own, Own); is(onto, Own); is(index, Optional(Number))
+		--: returns()
 		if own == onto and not index then return end
 		local group, at = place_of(own)
 		if group and group == group_of(onto, nil) then
@@ -243,9 +245,9 @@ function M.new(o)
 			if new then join(new, onto, index) elseif why ~= "" then onto.say(why) end
 		end)
 	end
-	--: is_function(move_to, { Own, Own, Optional(Number) }, {})
 	local function drag(own)
 		--: is(own, Own)
+		--: returns()
 		local shown = own
 		for _, one in ipairs(all_of(own)) do if one.is_shown_tab() then shown = one end end
 		shown.drag_tab({ types = { TAB }, write = function(_, give) give(tostring(own.id)) end, ended = function(is_taken)
@@ -253,20 +255,20 @@ function M.new(o)
 			if not is_taken and #all_of(own) > 1 then find_pointer(function(spot) if place_of(own) and #all_of(own) > 1 then move_out(own, spot) end end) end
 		end, can_move = nil --[=[ it's no file ]=], keeps = nil --[=[ never on the clipboard ]=] })
 	end
-	--: is_function(drag, { Own }, {})
 	-- steps: of the place that it's opened from (pdog.stepping). view: as thing_window's Wanted has it.
 	local function open_in(at, name, own, steps, view)
 		--: is(at, String); is(name, String); is(own, Own); is(steps, Optional(stepping.Stepping)); is(view, Optional(String))
+		--: returns()
 		local into = own.tab_here()
 		o.open(at, name, nil, into, function(new, why)
 			if new and steps then new.hand(steps) end
 			if new and into then join(new, own, nil) elseif not new and why ~= "" then own.say(why) end
 		end, view and { view = view } or nil)
 	end
-	--: is_function(open_in, { String, String, Own, Optional(stepping.Stepping), Optional(String) }, {})
 	-- What a tab's state has besides its own: its place among the tabs, and the window's place.
 	local function added_for(own)
 		--: is(own, Own)
+		--: returns(Optional(Map(String, Json)))
 		local group, at = place_of(own)
 		if not group then return nil end
 		local fields, is_shown = {}, own.is_shown_tab() --: is(fields, Map(String, Json))
@@ -279,7 +281,6 @@ function M.new(o)
 		fields.tabs = { is = "object", fields = { group = group.id, index = at, is_shown = is_shown } }
 		return fields
 	end
-	--: is_function(added_for, { Own }, { Optional(Map(String, Json)) })
 	local tabbing = { list = function(own)
 		noted:read("tabs")
 		local all = all_of(own)
@@ -308,9 +309,9 @@ function M.new(o)
 		local out, all = {}, all_of(own) --: is(out, List(thing_window.TabAction))
 		local function add(id, run)
 			--: is(id, String); is(run, Function({}, {}))
+			--: returns()
 			out[#out + 1] = { id = id, run = run }
 		end
-		--: is_function(add, { String, Function({}, {}) }, {})
 		if own.tab_here() then add("new_tab", function() o.find(own) end) end
 		if #all < 2 then return out end
 		add("next_tab", function() step(own, 1) end)
@@ -403,6 +404,5 @@ function M.new(o)
 		end
 	end }
 end
---: is_function(M.new, { Options }, { Tabs })
 
 return M

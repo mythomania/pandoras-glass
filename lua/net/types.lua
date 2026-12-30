@@ -42,49 +42,52 @@ local MOST_PROBLEMS = 20
 -- From here on, neighboring whole numbers are the same Number.
 local EXACT = 2 ^ 53
 
-function M.text() return { is = "text" } end
---: is_function(M.text, {}, { Type })
+function M.text()
+	--: returns(Type)
+	return { is = "text" }
+end
 function M.number(is_whole)
 	--: is(is_whole, Boolean)
+	--: returns(Type)
 	return { is = "number", is_whole = is_whole }
 end
---: is_function(M.number, { Boolean }, { Type })
 function M.anything(why)
 	--: is(why, String)
+	--: returns(Type)
 	return { is = "anything", why = why }
 end
---: is_function(M.anything, { String }, { Type })
 
 -- The type itself if it is of that kind, or nil.
 function M.as_record(type_)
 	--: is(type_, Type)
+	--: returns(Optional(Record))
 	if type_.is == "record" then return type_ else return nil end
 end
---: is_function(M.as_record, { Type }, { Optional(Record) })
 function M.as_list(type_)
 	--: is(type_, Type)
+	--: returns(Optional(Items))
 	if type_.is == "list" then return type_ else return nil end
 end
---: is_function(M.as_list, { Type }, { Optional(Items) })
 function M.as_either(type_)
 	--: is(type_, Type)
+	--: returns(Optional(Either))
 	if type_.is == "either" then return type_ else return nil end
 end
---: is_function(M.as_either, { Type }, { Optional(Either) })
 
 function M.field(record, name)
 	--: is(record, Record)
 	--: is(name, String)
+	--: returns(Optional(Field))
 	for _, field in ipairs(record.fields) do
 		if field.name == name then return field end
 	end
 	return nil
 end
---: is_function(M.field, { Record, String }, { Optional(Field) })
 
 local function follow(type_, names)
 	--: is(type_, Type)
 	--: is(names, Names)
+	--: returns(Type)
 	for _ = 1, MOST_NAMES do
 		if type_.is ~= "named" then return type_ end
 		local next_type = names[type_.name]
@@ -93,7 +96,6 @@ local function follow(type_, names)
 	end
 	return M.anything("names that only stand for each other")
 end
---: is_function(follow, { Type, Names }, { Type })
 M.follow = follow
 
 -- depth: how many "all" it's within, as one can contain itself.
@@ -101,6 +103,7 @@ local function flat(type_, names, depth)
 	--: is(type_, Type)
 	--: is(names, Names)
 	--: is(depth, Number)
+	--: returns(Type)
 	type_ = follow(type_, names)
 	if type_.is ~= "all" then return type_ end
 	if depth > MOST_NAMES then return M.anything("a type that contains itself") end
@@ -146,15 +149,18 @@ local function flat(type_, names, depth)
 	table.insert(rest, 1, record)
 	return { is = "all", types = rest }
 end
---: is_function(flat, { Type, Names, Number }, { Type })
 
-function M.flat(type_, names) return flat(type_, names, 0) end
---: is_function(M.flat, { Type, Names }, { Type })
+function M.flat(type_, names)
+	--: is(type_, Type); is(names, Names)
+	--: returns(Type)
+	return flat(type_, names, 0)
+end
 
 -- The type with change(each) in the place of each type in it, from the inside out. Names aren't followed.
 function M.map(type_, change)
 	--: is(type_, Type)
 	--: is(change, Function({ Type }, { Type }))
+	--: returns(Type)
 	if type_.is == "list" then return change({ is = "list", of = M.map(type_.of, change), least = type_.least, most = type_.most }) end
 	if type_.is == "either" or type_.is == "all" then
 		local list = {}
@@ -175,17 +181,19 @@ function M.map(type_, change)
 	end
 	return change(type_)
 end
---: is_function(M.map, { Type, Function({ Type }, { Type }) }, { Type })
 
-function M.is_vague(type_, names) return M.flat(type_, names).is == "anything" end
---: is_function(M.is_vague, { Type, Names }, { Boolean })
+function M.is_vague(type_, names)
+	--: is(type_, Type); is(names, Names)
+	--: returns(Boolean)
+	return M.flat(type_, names).is == "anything"
+end
 
 local function kind_of(value)
 	--: is(value, Json)
+	--: returns(String)
 	if type(value) == "table" then return value.is == "null" and "nothing" or value.is == "list" and "a list" or "a record" end
 	return type(value) == "string" and "a text" or type(value) == "number" and "a number" or "true or false"
 end
---: is_function(kind_of, { Json }, { String })
 
 local function characters(text)
 	--: is(text, String)
@@ -211,6 +219,7 @@ function check(value, type_, names, place, found)
 	--: is(names, Names)
 	--: is(place, String)
 	--: is(found, List(String))
+	--: returns()
 	if #found >= MOST_PROBLEMS then return end
 	type_ = follow(type_, names)
 	local function wrong(wanted) found[#found + 1] = (place == "" and "" or place .. ": ") .. wanted .. " was expected, not " .. kind_of(value) end
@@ -287,15 +296,18 @@ function check(value, type_, names, place, found)
 		return
 	end
 end
---: is_function(check, { Json, Type, Names, String, List(String) }, {})
 
-function M.check(value, type_, names) return problems_of(value, type_, names, "") end
---: is_function(M.check, { Json, Type, Names }, { List(String) })
+function M.check(value, type_, names)
+	--: is(value, Json); is(type_, Type); is(names, Names)
+	--: returns(List(String))
+	return problems_of(value, type_, names, "")
+end
 
 function M.show(type_, names, depth)
 	--: is(type_, Type)
 	--: is(names, Names)
 	--: is(depth, Number)
+	--: returns(String)
 	if type_.is == "named" then return type_.name end
 	if type_.is == "text" or type_.is == "number" then
 		if type_.is == "text" and type_.choices then return '"' .. table.concat(type_.choices, '" or "') .. '"' end
@@ -319,6 +331,5 @@ function M.show(type_, names, depth)
 	end
 	return type_.is
 end
---: is_function(M.show, { Type, Names, Number }, { String })
 
 return M

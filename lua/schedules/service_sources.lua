@@ -42,22 +42,25 @@ local AT_ONCE = 8
 
 function M.of_services(services)
 	--: is(services, schedules.Services)
+	--: returns(Source)
 	local known = {} --: is(known, Map(String, Known))
 	local followers = {} --: is(followers, List(results.Follower(Seens)))
 
 	local function tell(seen)
 		--: is(seen, Seen)
+		--: returns()
 		for _, follower in ipairs({ unpack(followers) }) do follower.heard({ seen = { seen }, gone = {} }) end
 	end
-	--: is_function(tell, { Seen }, {})
 
 	local again = function(_) end --: is(again, Function({ String }, {}))
 	-- The service, with whose changes this asks again how it is.
 	local function wrap(service)
 		--: is(service, schedules.Service)
+		--: returns(schedules.Service)
 		local name = service.name
 		local function after(act)
 			--: is(act, Function({ results.Told(results.Nothing) }, { Running }))
+			--: returns(Function({ results.Told(results.Nothing) }, { Running }))
 			return function(told)
 				--: is(told, results.Told(results.Nothing))
 				return act(function(result)
@@ -66,7 +69,6 @@ function M.of_services(services)
 				end)
 			end
 		end
-		--: is_function(after, { Function({ results.Told(results.Nothing) }, { Running }) }, { Function({ results.Told(results.Nothing) }, { Running }) })
 		local at_start = service.at_start
 		local own = { name = name, about = service.about, find_state = service.find_state, start = after(service.start), stop = after(service.stop), restart = after(service.restart),
 			at_start = at_start and { find_whether = at_start.find_whether, change = function(whether, told)
@@ -79,11 +81,11 @@ function M.of_services(services)
 		--: is(own, schedules.Service)
 		return own
 	end
-	--: is_function(wrap, { schedules.Service }, { schedules.Service })
 
 	-- How a service is now. One that can't be asked is there all the same, with nothing known of it.
 	local function look(service, done)
 		--: is(service, schedules.Service); is(done, Function({ Seen }, {}))
+		--: returns()
 		service.find_state(function(found)
 			local state = found.is == "done" and found.value or nil
 			local seen = { service = service, phase = state and state.is_now or nil, since_unix_seconds = state and state.since_unix_seconds or nil, starts = nil } --: is(seen, Seen)
@@ -95,13 +97,12 @@ function M.of_services(services)
 			end)
 		end)
 	end
-	--: is_function(look, { schedules.Service, Function({ Seen }, {}) }, {})
 
 	local function is_same(one, other)
 		--: is(one, Seen); is(other, Seen)
+		--: returns(Boolean)
 		return one.phase == other.phase and one.starts == other.starts
 	end
-	--: is_function(is_same, { Seen, Seen }, { Boolean })
 
 	again = function(name)
 		local own = known[name]
@@ -116,6 +117,7 @@ function M.of_services(services)
 
 	local function hear(own)
 		--: is(own, Known)
+		--: returns()
 		local follow = own.seen.service.follow
 		if own.stop or not follow then return end
 		local running = follow({ started = function() end, interrupted = function() end, heard = function(state)
@@ -126,14 +128,13 @@ function M.of_services(services)
 		end })
 		own.stop = running.stop
 	end
-	--: is_function(hear, { Known }, {})
 	local function leave(own)
 		--: is(own, Known)
+		--: returns()
 		local stop = own.stop
 		own.stop = nil
 		if stop then stop() end
 	end
-	--: is_function(leave, { Known }, {})
 
 	local own = { list = function(told)
 		--: is(told, results.Told(List(Seen)))
@@ -147,6 +148,7 @@ function M.of_services(services)
 			local all, at, left = listed.value, 1, #listed.value
 			local seens = {} --: is(seens, List(Seen))
 			local function finish()
+				--: returns()
 				is_over = true
 				local there = {} --: is(there, Set(String))
 				for _, seen in ipairs(seens) do
@@ -163,7 +165,6 @@ function M.of_services(services)
 				end
 				told(results.done(seens))
 			end
-			--: is_function(finish, {}, {})
 			local go_on = function() end
 			go_on = function()
 				local i, service = at, all[at]
@@ -202,6 +203,5 @@ function M.of_services(services)
 	--: is(own, Source)
 	return own
 end
---: is_function(M.of_services, { schedules.Services }, { Source })
 
 return M

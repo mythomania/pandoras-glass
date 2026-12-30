@@ -20,46 +20,46 @@ local MOST_VALUES, MOST_TEXT = 32, 2 ^ 20
 
 local function round(value, digits)
 	--: is(value, Number); is(digits, Number)
+	--: returns(String)
 	local text = ("%.6f"):format(math.floor(value * 10 ^ digits + 0.5) / 10 ^ digits)
 	return (text:gsub("0+$", ""):gsub("%.$", ""))
 end
---: is_function(round, { Number, Number }, { String })
 
 local function choice(names)
 	--: is(names, Map(Number, String))
+	--: returns(Format)
 	return function(v)
 		--: is(v, List(Number))
 		local first = v[1] or -1
 		return names[first] or "Unknown (" .. first .. ")"
 	end
 end
---: is_function(choice, { Map(Number, String) }, { Format })
 
 local function with(unit, digits)
 	--: is(unit, String); is(digits, Number)
+	--: returns(Format)
 	return function(v)
 		--: is(v, List(Number))
 		return round(v[1] or 0, digits) .. unit
 	end
 end
---: is_function(with, { String, Number }, { Format })
 
 local function seconds(value)
 	--: is(value, Number)
+	--: returns(String)
 	if value > 0 and value < 0.3 then return "1/" .. round(1 / value, 0) .. " s" end
 	return round(value, 1) .. " s"
 end
---: is_function(seconds, { Number }, { String })
 
 local function signed(unit)
 	--: is(unit, String)
+	--: returns(Format)
 	return function(v)
 		--: is(v, List(Number))
 		local value = v[1] or 0
 		return (value > 0 and "+" or value < 0 and "−" or "") .. round(math.abs(value), 2) .. unit
 	end
 end
---: is_function(signed, { String }, { Format })
 
 local function degrees(v)
 	--: is(v, List(Number))
@@ -131,49 +131,50 @@ local INTEROPERABILITY = { [1] = { label = "Interoperability index" }, [2] = { l
 
 local function about(list, number)
 	--: is(list, String); is(number, Number)
+	--: returns(Optional(About))
 	if list == "GPS" then return GPS[number] end
 	if list == "Interoperability" then return INTEROPERABILITY[number] end
 	-- Some programs write tags into the wrong list.
 	if list == "Exif" then return EXIF[number] or IMAGE[number] end
 	return IMAGE[number] or EXIF[number]
 end
---: is_function(about, { String, Number }, { Optional(About) })
 
 function M.label(list, number)
 	--: is(list, String); is(number, Number)
+	--: returns(String)
 	local own = about(list, number)
 	return own and own.label or "Tag " .. number
 end
---: is_function(M.label, { String, Number }, { String })
 
 function M.is_text(list, tag)
 	--: is(list, String); is(tag, tiffs.Tag)
+	--: returns(Boolean)
 	local own = about(list, tag.number)
 	return tag.kind == 2 or own ~= nil and (own.is == "comment" or own.is == "utf16")
 end
---: is_function(M.is_text, { String, tiffs.Tag }, { Boolean })
 
 function M.clock(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	local year, month, date = text:match("^(%d%d%d%d)[:%-](%d%d)[:%-](%d%d)")
 	local day = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(date or "") or 0 } --: is(day, days.Day)
 	if not days.is_real(day) or day.year == 0 then return nil end
 	local hour, minute, second = text:match("^.%d%d%d.%d%d.%d%d[ T](%d%d):(%d%d):?(%d?%d?)")
 	return days.clock(day, tonumber(hour or "") or 0, tonumber(minute or "") or 0, tonumber(second or "") or 0)
 end
---: is_function(M.clock, { String }, { Optional(Number) })
 
 function M.date(text)
 	--: is(text, String)
+	--: returns(String)
 	local year, month, day, rest = text:match("^(%d%d%d%d)[:%-](%d%d)[:%-](%d%d)[ T]?(.*)$")
 	local name = MONTHS[tonumber(month or "") or 0]
 	if not name or not year or not day or not rest then return text end
 	return name .. " " .. (tonumber(day) or 0) .. ", " .. year .. (rest ~= "" and " " .. rest or "")
 end
---: is_function(M.date, { String }, { String })
 
 local function comment(tiff, s)
 	--: is(tiff, tiffs.Tiff); is(s, String)
+	--: returns(Optional(String))
 	local charset, rest = s:sub(1, 8), s:sub(9)
 	if charset == "UNICODE\0" then
 		-- The order should be that of the TIFF, but many programs write another one. In Latin text, the high bytes are zero.
@@ -189,10 +190,10 @@ local function comment(tiff, s)
 	if charset == "ASCII\0\0\0" or charset == ("\0"):rep(8) then s = rest elseif charset == "JIS\0\0\0\0\0" then return nil end
 	return (bytes.text((s:gsub("[%z ]+$", ""))))
 end
---: is_function(comment, { tiffs.Tiff, String }, { Optional(String) })
 
 function M.value(tiff, list, tag)
 	--: is(tiff, tiffs.Tiff); is(list, String); is(tag, tiffs.Tag)
+	--: returns(Optional(String))
 	local own = about(list, tag.number)
 	local is, format = own and own.is, own and own.format
 	if tag.size > MOST_TEXT then return nil end
@@ -222,6 +223,5 @@ function M.value(tiff, list, tag)
 	for i = 1, math.min(#all, MOST_VALUES) do out[i] = round(all[i] or 0, 6) end
 	return table.concat(out, is == "bytes" and "." or ", ") .. (#all > MOST_VALUES and ", … (" .. #all .. " values)" or "")
 end
---: is_function(M.value, { tiffs.Tiff, String, tiffs.Tag }, { Optional(String) })
 
 return M

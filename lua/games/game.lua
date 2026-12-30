@@ -44,12 +44,13 @@ local M = {}
 -- What only has a title.
 function M.about(title)
 	--: is(title, String)
+	--: returns(About)
 	return { title = title, description = "", tags = {}, played_seconds = nil, last_played_unix_seconds = nil, size_bytes = nil, read_cover = nil }
 end
---: is_function(M.about, { String }, { About })
 
 function M.properties_of(about)
 	--: is(about, About)
+	--: returns(List(property.Property))
 	local all, played, last = { property.title(about.title) }, about.played_seconds, about.last_played_unix_seconds
 	--: is(all, List(property.Property))
 	for _, one in ipairs(about.tags) do all[#all + 1] = property.tag(one) end
@@ -58,32 +59,31 @@ function M.properties_of(about)
 	if last then all[#all + 1] = { is = "time", name = "last_played_at", unix_seconds = last } end
 	return all
 end
---: is_function(M.properties_of, { About }, { List(property.Property) })
 
 local function listing(library)
 	--: is(library, Library)
+	--: returns(Function({ results.Told(results.Part(Entry)) }, { results.Running }))
 	return function(told)
 		--: is(told, results.Told(results.Part(Entry)))
 		return library.list_games(function(listed) if listed.is == "done" then told(results.part(listed.value.value, nil, listed.value.losses)) else told(listed) end end)
 	end
 end
---: is_function(listing, { Library }, { Function({ results.Told(results.Part(Entry)) }, { results.Running }) })
 local function known_of(entry)
 	--: is(entry, Entry)
+	--: returns(List(property.Property))
 	return M.properties_of(entry.about)
 end
---: is_function(known_of, { Entry }, { List(property.Property) })
 
 function M.findable(library)
 	--: is(library, Library)
+	--: returns(finding.Findable(Entry))
 	return finding.by_looking(listing(library), known_of)
 end
---: is_function(M.findable, { Library }, { finding.Findable(Entry) })
 
 function M.source(tools, library)
 	--: is(tools, results.Tools); is(library, Library)
+	--: returns(sources.Source(Entry))
 	return sources.listed({ tools = tools, list = listing(library), key_of = function(entry) return entry.key end, find_one = library.find_one, properties_of = known_of, follow = nil, again_ms = sources.AGAIN_MS })
 end
---: is_function(M.source, { results.Tools, Library }, { sources.Source(Entry) })
 
 return M

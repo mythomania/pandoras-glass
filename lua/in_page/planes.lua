@@ -52,10 +52,10 @@ end
 -- Where a pointer is in what is seen of the plane.
 local function inside(node, x, y)
 	--: is(node, Element); is(x, Number); is(y, Number)
+	--: returns(Number, Number)
 	local box = node.getBoundingClientRect()
 	return x - box.left - node.clientLeft, y - box.top - node.clientTop
 end
---: is_function(inside, { Element, Number, Number }, { Number, Number })
 
 -- Tells it where it is, as the browser may have scrolled it.
 local function stand(at)
@@ -67,11 +67,13 @@ end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Planes)
 	local browser, root, signal, settle = o.browser, o.root, o.signal, o.settle
 	local document, all = browser.document, {} --: is(all, List(One))
 
 	local function plane_at(target)
 		--: is(target, Optional(browsers.EventTarget))
+		--: returns(Optional(At))
 		local one = browser.Element.of(target)
 		local node = one and one.closest("figure")
 		local origin = node and o.matcher.origin(node)
@@ -81,33 +83,32 @@ function M.new(o)
 		if thing.kind == "plane" then return { node = node, el = thing } end
 		return nil
 	end
-	--: is_function(plane_at, { Optional(browsers.EventTarget) }, { Optional(At) })
 	local function name_of(node)
 		--: is(node, Element)
 		return texts.after(node.id, o.prefix) or node.id
 	end
 	local function known_of(node)
 		--: is(node, Element)
+		--: returns(Optional(One))
 		for _, one in ipairs(all) do if one.node == node then return one end end
 		return nil
 	end
-	--: is_function(known_of, { Element }, { Optional(One) })
 	local function add(node)
 		--: is(node, Element)
+		--: returns(One)
 		local one = { node = node, reader = changes.reader(o.soon), style = "", at = nil, wide = 0, tiles = nil, drawn = "", seen = nil } --: is(one, One)
 		all[#all + 1] = one
 		return one
 	end
-	--: is_function(add, { Element }, { One })
 	-- As in a window: where it begins from the top, and from the side where the person begins to read.
 	local function place_of(node, on)
 		--: is(node, Element); is(on, Element)
+		--: returns(spots.At)
 		local box, around = on.getBoundingClientRect(), node.getBoundingClientRect()
 		local left = around.left + node.clientLeft
 		local x = document.dir == "rtl" and left + node.clientWidth - box.right or box.left - left
 		return { key = nil, index = 1, offset = box.top - around.top - node.clientTop, x = x }
 	end
-	--: is_function(place_of, { Element, Element }, { spots.At })
 
 	-- What lies over the picture, and the pointer of the tool in use, which a finger would scroll away from, as from an area that is being drawn.
 	local function draw(one, el)
@@ -140,6 +141,7 @@ function M.new(o)
 	-- is_resized: the browser has scrolled it already, if there is less of it now.
 	local function put(node, is_resized)
 		--: is(node, Element); is(is_resized, Boolean)
+		--: returns()
 		local at, on, one = plane_at(node), node.firstElementChild, known_of(node)
 		if not at or not on then return end
 		local el = at.el
@@ -187,7 +189,6 @@ function M.new(o)
 			node.focus({ preventScroll = true })
 		end
 	end
-	--: is_function(put, { Element, Boolean }, {})
 
 	local sizes = browser.ResizeObserver.new(function(entries)
 		for _, entry in ipairs(entries) do if entry.target.isConnected then put(entry.target, true) end end
@@ -210,6 +211,7 @@ function M.new(o)
 	-- Tells the tool in use what the pointer does. Whether it took it.
 	local function hand_on(at, is, e)
 		--: is(at, At); is(is, controls.PointingKind); is(e, PointerEvent)
+		--: returns(Boolean)
 		local node = at.node
 		local x, y = inside(node, e.clientX, e.clientY)
 		stand(at)
@@ -217,7 +219,6 @@ function M.new(o)
 		if is == "press" then button = "left" end
 		return point ~= nil and point({ is = is, button = button, x = x, y = y, w = node.clientWidth, h = node.clientHeight, dx = 0, dy = 0, count = last.count, shift = e.shiftKey, ctrl = e.ctrlKey or e.metaKey, device = e.pointerType })
 	end
-	--: is_function(hand_on, { At, controls.PointingKind, PointerEvent }, { Boolean })
 	local function drag(node, e, starts, ends)
 		--: is(node, Element); is(e, PointerEvent); is(starts, Boolean); is(ends, Boolean)
 		local at = plane_at(node)
@@ -311,13 +312,13 @@ function M.new(o)
 	local pinch = nil --: is(pinch, Optional(Pinch))
 	local function between(node, touches)
 		--: is(node, Element); is(touches, browsers.TouchList)
+		--: returns(Optional(Pinch))
 		local a, b = touches.item(0), touches.item(1)
 		if touches.length ~= 2 or not a or not b then return nil end
 		local x, y = inside(node, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2)
 		local across, along = a.clientX - b.clientX, a.clientY - b.clientY
 		return { apart = max(1, math.sqrt(across * across + along * along)), x = x, y = y }
 	end
-	--: is_function(between, { Element, browsers.TouchList }, { Optional(Pinch) })
 	local function begin(e)
 		--: is(e, browsers.TouchEvent)
 		local at = plane_at(e.target)
@@ -392,6 +393,5 @@ function M.new(o)
 		end
 	end }
 end
---: is_function(M.new, { Options }, { Planes })
 
 return M

@@ -291,6 +291,7 @@ M.FOLDER = { id = "folder", label = "Folders", parts = M.parts, sort = M.SORT, l
 
 local function natural(text)
 	--: is(text, String)
+	--: returns(String)
 	-- The count of digits before them makes longer numbers larger. The zero keeps them where digits are among other characters.
 	text = texts.fold(text)
 	if not text:find("%d") then return text end
@@ -302,15 +303,14 @@ local function natural(text)
 	out[#out + 1] = text:match("%d(%D+)$") or ""
 	return table.concat(out)
 end
---: is_function(natural, { String }, { String })
 
 local function by_name(name, is_plain)
 	--: is(name, String); is(is_plain, Boolean)
+	--: returns(String)
 	if is_plain then return name end
 	local stem, ending = name:match("^(.+)(%.[^.]*)$")
 	return natural(stem or name) .. "\0" .. natural(ending or "") .. "\0" .. name
 end
---: is_function(by_name, { String, Boolean }, { String })
 M.by_name = by_name
 
 local places = {} --: is(places, Map(String, Number))
@@ -319,21 +319,22 @@ for i, one in ipairs(kinds.all) do places[one.id] = i end
 -- Whether a word is one of those in a text of words with spaces between.
 local function is_among(word, words)
 	--: is(word, String); is(words, String)
+	--: returns(Boolean)
 	return (" " .. words .. " "):find(" " .. word .. " ", 1, true) ~= nil
 end
---: is_function(is_among, { String, String }, { Boolean })
 -- Whether a thing is one of those that a part's or a group's `of` says: by its kind, or by the ending of its name.
 local function is_of(kind, name, of)
 	--: is(kind, String); is(name, String); is(of, String)
+	--: returns(Boolean)
 	return is_among(kind, of) or kind ~= "folder" and of:find(".", 1, true) ~= nil and is_among("." .. kinds.ending(name), of)
 end
---: is_function(is_of, { String, String, String }, { Boolean })
 
 local read_parts = {} --: is(read_parts, Map(String, Part))
 for _, one in ipairs(M.parts) do if one.of then read_parts[one.id] = one end end
 
 local function read_value(known, name)
 	--: is(known, List(property.Property)); is(name, String)
+	--: returns(Optional(Value))
 	for _, one in ipairs(known) do
 		if one.name == name then
 			if one.is == "number" then return one.number elseif one.is == "text" then return one.text elseif one.is == "time" then return one.unix_seconds end
@@ -341,28 +342,28 @@ local function read_value(known, name)
 	end
 	return nil
 end
---: is_function(read_value, { List(property.Property), String }, { Optional(Value) })
 
 function M.supply(all, read)
 	--: is(all, Listed); is(read, Optional(Read))
+	--: returns(Supply)
 	local function kind_of(key)
 		--: is(key, String)
+		--: returns(String)
 		return all.is_folder(all.index[key] or 0) and "folder" or kinds.of(key)
 	end
-	--: is_function(kind_of, { String }, { String })
 	local function value(key, part)
 		--: is(key, String); is(part, String)
+		--: returns(Optional(Value))
 		local i = all.index[key] or 0
 		if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_text(key) end
 		local one, known = read_parts[part], read and read.known(key)
 		return one and known and read_value(known, one.name) or nil
 	end
-	--: is_function(value, { String, String }, { Optional(Value) })
 	local function has(key, part)
 		--: is(key, String); is(part, Part)
+		--: returns(Boolean)
 		return is_of(kind_of(key), key, part.of or "")
 	end
-	--: is_function(has, { String, Part }, { Boolean })
 	local kinds_there = nil --: is(kinds_there, Optional(Set(String)))
 	local reading = read and { left = function(wanted)
 		local n = 0
@@ -427,16 +428,16 @@ function M.supply(all, read)
 	end, reading = reading, is_read = read and function(key) return read ~= nil and read.known(key) ~= nil end or nil } --: is(own, Supply)
 	return own
 end
---: is_function(M.supply, { Listed, Optional(Read) }, { Supply })
 
 function M.read_names(kind)
 	--: is(kind, Kind)
+	--: returns(List(String))
 	local out, taken = {}, {} --: is(out, List(String)); is(taken, Set(String))
 	local function add(name)
 		--: is(name, Optional(String))
+		--: returns()
 		if name and not taken[name] then out[#out + 1], taken[name] = name, true end
 	end
-	--: is_function(add, { Optional(String) }, {})
 	for _, part in ipairs(kind.parts) do
 		if part.of then
 			add(part.name)
@@ -446,28 +447,28 @@ function M.read_names(kind)
 	for _, group in ipairs(kind.groups) do if group.of then add(group.name) end end
 	return out
 end
---: is_function(M.read_names, { Kind }, { List(String) })
 
 function M.read_kinds(kind, sort, filter)
 	--: is(kind, Kind); is(sort, Map(String, String)); is(filter, Map(String, String))
+	--: returns(String)
 	local out, by = {}, sort.by or kind.sort.by --: is(out, List(String))
 	for _, part in ipairs(kind.parts) do if part.id == by then out[#out + 1] = part.of end end
 	for _, group in ipairs(kind.groups) do if (filter[group.id] or "") ~= "" then out[#out + 1] = group.of end end
 	return table.concat(out, " ")
 end
---: is_function(M.read_kinds, { Kind, Map(String, String), Map(String, String) }, { String })
 
 -- Whether a number is what a choice of a "number" group says.
 local function is_within(one, number)
 	--: is(one, Choice); is(number, Optional(Number))
+	--: returns(Boolean)
 	if one.has == false then return number == nil end
 	local from, to = one.from, one.to
 	return number ~= nil and (not from or number >= from) and (not to or number <= to)
 end
---: is_function(is_within, { Choice, Optional(Number) }, { Boolean })
 
 function M.counts(group, supply)
 	--: is(group, Group); is(supply, Supply)
+	--: returns(Map(String, Number))
 	local counts, wanted, is_read = {}, group.of, supply.is_read --: is(counts, Map(String, Number))
 	if not wanted or not is_read then return counts end
 	for _, key in ipairs(supply.keys()) do
@@ -478,10 +479,10 @@ function M.counts(group, supply)
 	end
 	return counts
 end
---: is_function(M.counts, { Group, Supply }, { Map(String, Number) })
 
 function M.offered(kind, supply)
 	--: is(kind, Kind); is(supply, Supply)
+	--: returns(List(Part))
 	local out, there, offers = {}, supply.there, supply.offers --: is(out, List(Part))
 	for _, part in ipairs(kind.parts) do
 		if part.offered then
@@ -490,31 +491,31 @@ function M.offered(kind, supply)
 	end
 	return out
 end
---: is_function(M.offered, { Kind, Supply }, { List(Part) })
 
 function M.orders(kind, supply)
 	--: is(kind, Kind); is(supply, Optional(Supply))
+	--: returns(List(String))
 	local out = { "name" } --: is(out, List(String))
 	for _, part in ipairs(supply and M.offered(kind, supply) or kind.parts) do out[#out + 1] = part.id end
 	return out
 end
---: is_function(M.orders, { Kind, Optional(Supply) }, { List(String) })
 
 function M.shown(kind, layout)
 	--: is(kind, Kind); is(layout, Map(String, String))
+	--: returns(List(Part))
 	local as = layout.as or kind.layout.as or ""
 	local wanted, out = {}, {} --: is(wanted, Set(String)); is(out, List(Part))
 	for id in (layout[as] or kind.layout[as] or ""):gmatch("%S+") do wanted[id] = true end
 	for _, one in ipairs(kind.parts) do if wanted[one.id] then out[#out + 1] = one end end
 	return out
 end
---: is_function(M.shown, { Kind, Map(String, String) }, { List(Part) })
 
 -- As weights.tensor writes counts, without zeros at the end: thousands (k), millions (M), billions (B), trillions (T).
 local SHORT = { { from = 1e12, letter = "T" }, { from = 1e9, letter = "B" }, { from = 1e6, letter = "M" }, { from = 1e3, letter = "k" } }
 -- A value of a part, for people.
 local function said(part, value, written)
 	--: is(part, Part); is(value, Value); is(written, Optional(Written))
+	--: returns(String)
 	if part.is_count and type(value) == "number" then
 		for _, one in ipairs(SHORT) do
 			local n = value / one.from
@@ -523,19 +524,19 @@ local function said(part, value, written)
 	end
 	return written and written(part.name, value) or tostring(value)
 end
---: is_function(said, { Part, Value, Optional(Written) }, { String })
 function M.text(part, supply, key, written, count)
 	--: is(part, Part); is(supply, Supply); is(key, String); is(written, Optional(Written)); is(count, Optional(Number))
+	--: returns(String)
 	local own = supply.text(key, part.id, count)
 	if own then return own end
 	local value = supply.value(key, part.id)
 	if value == nil then return "" end
 	return said(part, value, written)
 end
---: is_function(M.text, { Part, Supply, String, Optional(Written), Optional(Number) }, { String })
 
 function M.summed(kind, supply, keys, written)
 	--: is(kind, Kind); is(supply, Supply); is(keys, List(String)); is(written, Optional(Written))
+	--: returns(Summed)
 	local counted = {} --: is(counted, List(String))
 	for _, group in ipairs(kind.groups) do
 		if group.is ~= "text" then continue end
@@ -593,11 +594,11 @@ function M.summed(kind, supply, keys, written)
 	end
 	return { kinds = table.concat(counted, ", "), lines = lines, unread = unread }
 end
---: is_function(M.summed, { Kind, Supply, List(String), Optional(Written) }, { Summed })
 
 local DAY = 86400
 function M.conditions(kind, filter, clock, pieces)
 	--: is(kind, Kind); is(filter, Map(String, String)); is(clock, Clock); is(pieces, Optional(Function({ String }, { List(TypedPiece) })))
+	--: returns(List(property.Condition))
 	local out = {} --: is(out, List(property.Condition))
 	if pieces then
 		for _, piece in ipairs(pieces(filter.text or "")) do
@@ -627,11 +628,11 @@ function M.conditions(kind, filter, clock, pieces)
 	end
 	return property.folded_conditions(out)
 end
---: is_function(M.conditions, { Kind, Map(String, String), Clock, Optional(Function({ String }, { List(TypedPiece) })) }, { List(property.Condition) })
 
 -- Whether a condition compares the property of this name.
 local function is_about(condition, name)
 	--: is(condition, property.Condition); is(name, String)
+	--: returns(Boolean)
 	if condition.is == "not" then return is_about(condition.condition, name) end
 	if condition.is == "any of" then
 		for _, one in ipairs(condition.conditions) do if is_about(one, name) then return true end end
@@ -639,10 +640,10 @@ local function is_about(condition, name)
 	end
 	return condition.name == name
 end
---: is_function(is_about, { property.Condition, String }, { Boolean })
 
 function M.filing(kind, supply, sort, filter, clock)
 	--: is(kind, Kind); is(supply, Function({}, { Supply })); is(sort, Map(String, String)); is(filter, Map(String, String)); is(clock, Clock)
+	--: returns(arranged.Filing)
 	local by, is_plain, is_first = sort.by or kind.sort.by or "name", sort.names == "plain", kind.has_folders and sort.folders == "first"
 	local is_part = false
 	for _, part in ipairs(kind.parts) do is_part = is_part or part.id == by end
@@ -653,6 +654,7 @@ function M.filing(kind, supply, sort, filter, clock)
 	-- What the supply makes of the filter's words is known once it's there, and is another with another supply.
 	local function conditions_of(now)
 		--: is(now, Supply)
+		--: returns(List(property.Condition))
 		local typed = now.pieces
 		if typed == typed_by then return conditions end
 		typed_by, conditions, set_in = typed, M.conditions(kind, filter, clock, typed), {}
@@ -667,15 +669,14 @@ function M.filing(kind, supply, sort, filter, clock)
 		end
 		return conditions
 	end
-	--: is_function(conditions_of, { Supply }, { List(property.Condition) })
 	-- The kinds of files whose insides the filter is about: one that wasn't read yet doesn't fit, whatever is chosen.
 	local read_kinds = M.read_kinds(kind, { by = "name" }, filter)
 	local function is_known(now, key)
 		--: is(now, Supply); is(key, String)
+		--: returns(Boolean)
 		local is_read = now.is_read
 		return read_kinds == "" or not is_read or not is_of(now.said(key, "kind") or "", now.name(key), read_kinds) or is_read(key)
 	end
-	--: is_function(is_known, { Supply, String }, { Boolean })
 	local own = { is_down = sort.direction == "descending", filed_of = function(key)
 		local now = supply()
 		local name = by_name(now.name(key), is_plain)
@@ -693,10 +694,10 @@ function M.filing(kind, supply, sort, filter, clock)
 	end } --: is(own, arranged.Filing)
 	return own
 end
---: is_function(M.filing, { Kind, Function({}, { Supply }), Map(String, String), Map(String, String), Clock }, { arranged.Filing })
 
 function M.says(kind, filter)
 	--: is(kind, Kind); is(filter, Map(String, String))
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for _, group in ipairs(kind.groups) do
 		local chosen = {} --: is(chosen, Set(String))
@@ -707,6 +708,5 @@ function M.says(kind, filter)
 	if words ~= "" then out[#out + 1] = "“" .. words .. "”" end
 	return table.concat(out, ", ")
 end
---: is_function(M.says, { Kind, Map(String, String) }, { String })
 
 return M

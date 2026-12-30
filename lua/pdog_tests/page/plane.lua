@@ -31,13 +31,14 @@ M.MARKS = { { key = "a", x = 100, y = 150, w = 200, h = 300 }, { key = "b", x = 
 function M.areas(plane, noted)
 	--: is(plane, planes.Plane)
 	--: is(noted, changes.Changes)
+	--: returns(Function({}, { String }), Function({ Boolean }, {}))
 	local last = nil
 	--: is(last, Optional(planes.Area))
 	local function words(area)
 		--: is(area, Optional(planes.Area))
+		--: returns(String)
 		return area and ("%d %d %d %d"):format(area.x, area.y, area.w, area.h) or "none"
 	end
-	--: is_function(words, { Optional(planes.Area) }, { String })
 	return function()
 		noted:read("area")
 		return (plane:gives() and "gives " or "has ") .. words(plane:gives() and plane:area() or last)
@@ -48,10 +49,10 @@ function M.areas(plane, noted)
 		end, not is_new and last or nil)
 	end
 end
---: is_function(M.areas, { planes.Plane, changes.Changes }, { Function({}, { String }), Function({ Boolean }, {}) })
 
 function M.list(kept)
 	--: is(kept, keeping.Kept)
+	--: returns(lists.ListBox)
 	local source = { count = function() return #M.MARKS end, key_at = function(i)
 		local mark = M.MARKS[i]
 		return mark and mark.key
@@ -64,15 +65,14 @@ function M.list(kept)
 	--: is(source, controls.Source)
 	return lists.new({ name = "Marks", source = source, asked = kept:asking():of(source), choice = kept:choice("marks"), open = function() end })
 end
---: is_function(M.list, { keeping.Kept }, { lists.ListBox })
 
 local NAME = {}
 --: is(NAME, looks.Rule)
 local function row(key)
 	--: is(key, String)
+	--: returns(List(things.Cell))
 	return { { look = NAME, text = key } }
 end
---: is_function(row, { String }, { List(things.Cell) })
 
 -- turned: how often somebody went on to the next one. w, h: of the plane.
 -- areas: what was given last, or what is drawn; give(is_new): asks for one.
@@ -80,15 +80,16 @@ end
 
 function M.page(model)
 	--: is(model, Model)
+	--: returns(things.Page)
 	local plane, look = model.plane, M.look
 	local function button(key, text, press, keys)
 		--: is(key, String)
 		--: is(text, String)
 		--: is(press, Function({}, {}))
 		--: is(keys, Optional(List(String)))
+		--: returns(things.Thing)
 		return { kind = "button", key = key, text = text, press = press, keys = keys }
 	end
-	--: is_function(button, { String, String, Function({}, {}), Optional(List(String)) }, { things.Thing })
 	return { title = "A plane", look = look, top = {
 		{ kind = "text", key = "last", text = ("%d%%, turned %d"):format(math.floor(plane:shows() * 100 + 0.5), model.turned()) },
 		{ kind = "group", key = "actions", look = look.actions, children = {
@@ -106,6 +107,5 @@ function M.page(model)
 		{ kind = "table", key = "marks", look = look.marks, name = "Marks", columns = { { name = "Name" } }, source = model.list.o.source, row = row, list = model.list },
 	}, main = { kind = "plane", key = "map", label = "Map", w = model.w, h = model.h, picture = "map", plane = plane, marks = M.MARKS, list = model.list } }
 end
---: is_function(M.page, { Model }, { things.Page })
 
 return M

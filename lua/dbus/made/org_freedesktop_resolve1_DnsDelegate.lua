@@ -23,37 +23,37 @@ local reading = {}
 
 function reading.SiiayqsE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iiayqs)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:i(), item3 = from:ay(), item4 = from:q(), item5 = from:s() }
 	--: is(struct, Struct_iiayqs)
 	return struct
 end
---: is_function(reading.SiiayqsE, { wire.Reader }, { Struct_iiayqs })
 
 function reading.aSiiayqsE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_iiayqs))
 	local list = wire.items(from, 8, reading.SiiayqsE)
 	--: is(list, List(Struct_iiayqs))
 	return list
 end
---: is_function(reading.aSiiayqsE, { wire.Reader }, { List(Struct_iiayqs) })
 
 function reading.SsbE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_sb)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:b() }
 	--: is(struct, Struct_sb)
 	return struct
 end
---: is_function(reading.SsbE, { wire.Reader }, { Struct_sb })
 
 function reading.aSsbE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_sb))
 	local list = wire.items(from, 8, reading.SsbE)
 	--: is(list, List(Struct_sb))
 	return list
 end
---: is_function(reading.aSsbE, { wire.Reader }, { List(Struct_sb) })
 
 function read.DNS(object, options, done)
 	--: is(object, services.Object)
@@ -110,6 +110,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -125,7 +126,6 @@ local function read_onto(old, from)
 		DefaultRoute = calls.newer(all.DefaultRoute, old.DefaultRoute)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

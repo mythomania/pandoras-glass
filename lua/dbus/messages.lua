@@ -53,6 +53,7 @@ end
 local function size(memory, data)
 	--: is(memory, memories.Memory)
 	--: is(data, String)
+	--: returns(Optional(Number))
 	if #data < 16 then return nil end
 	local from = start(memory, data)
 	from.at = 4
@@ -63,7 +64,6 @@ local function size(memory, data)
 	if all > wire.LONGEST then error("a message is longer than 128 MiB", 0) end
 	return all
 end
---: is_function(size, { memories.Memory, String }, { Optional(Number) })
 
 local function read_fields(memory, data)
 	--: is(memory, memories.Memory)

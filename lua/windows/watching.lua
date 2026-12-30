@@ -18,6 +18,7 @@ return function(opts)
 	local why = texts(c, opts.memory).why
 	local function file(path, heard)
 		--: is(path, String); is(heard, on_disk.Heard)
+		--: returns(Optional(Function({}, {})), Optional(String))
 		if path:find("\0", 1, true) then return nil, "no file has a zero in its name" end
 		local own, code = c.win_watch_folder(path, 0)
 		if not own then return nil, path .. ": " .. why(code) end
@@ -44,6 +45,5 @@ return function(opts)
 			c.win_watch_close(own)
 		end, nil
 	end
-	--: is_function(file, { String, on_disk.Heard }, { Optional(Function({}, {})), Optional(String) })
 	return file
 end

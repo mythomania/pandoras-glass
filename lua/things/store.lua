@@ -158,14 +158,15 @@ local AGAIN_MS = 20
 -- 0 for a person; nil for a program that never said anything.
 local function source_of(scope)
 	--: is(scope, Scope)
+	--: returns(Optional(Number))
 	if scope.author.program == "" then return 0 end
 	return scope.kept:name(scope.author.program)
 end
---: is_function(source_of, { Scope }, { Optional(Number) })
 
 local function inside(scope, id)
 	--: is(scope, Scope)
 	--: is(id, String)
+	--: returns(Boolean)
 	local root = scope.root
 	if not root or id == root then return true end
 	local kept = scope.kept
@@ -177,12 +178,12 @@ local function inside(scope, id)
 	end
 	return false
 end
---: is_function(inside, { Scope, String }, { Boolean })
 
 -- What is heard in a field, packed.
 local function read(scope, id, field)
 	--: is(scope, Scope)
 	--: is(id, String); is(field, String)
+	--: returns(Optional(String))
 	local kept = scope.kept
 	-- Whoever changes much reads much first.
 	kept:pause()
@@ -192,54 +193,54 @@ local function read(scope, id, field)
 	if not thing or not name then return nil end
 	return (kept:heard(thing, name, 0, scope.at))
 end
---: is_function(read, { Scope, String, String }, { Optional(String) })
 
 local function plain(scope, id, field)
 	--: is(scope, Scope)
 	--: is(id, String); is(field, String)
+	--: returns(Optional(Plain))
 	local value = read(scope, id, field)
 	return value and packed.plain(value)
 end
---: is_function(plain, { Scope, String, String }, { Optional(Plain) })
 
 local function text(scope, id, field)
 	--: is(scope, Scope)
 	--: is(id, String); is(field, String)
+	--: returns(Optional(String))
 	local value = plain(scope, id, field)
 	if type(value) == "string" then return value end
 	return nil
 end
---: is_function(text, { Scope, String, String }, { Optional(String) })
 
 local function number(scope, id, field)
 	--: is(scope, Scope)
 	--: is(id, String); is(field, String)
+	--: returns(Optional(Number))
 	local value = plain(scope, id, field)
 	if type(value) == "number" then return value end
 	return nil
 end
---: is_function(number, { Scope, String, String }, { Optional(Number) })
 
 local function flag(scope, id, field)
 	--: is(scope, Scope)
 	--: is(id, String); is(field, String)
+	--: returns(Optional(Boolean))
 	local value = plain(scope, id, field)
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(flag, { Scope, String, String }, { Optional(Boolean) })
 
 local function linked_id(scope, value)
 	--: is(scope, Scope)
 	--: is(value, Optional(String))
+	--: returns(Optional(String))
 	local thing = value and packed.linked(value)
 	return thing and scope.kept:id(thing)
 end
---: is_function(linked_id, { Scope, Optional(String) }, { Optional(String) })
 
 local function content_of(scope, value)
 	--: is(scope, Scope)
 	--: is(value, Optional(String))
+	--: returns(Optional(Content))
 	if not value then return nil end
 	local hashed, size = packed.contained(value)
 	local contents = scope.shared.contents
@@ -253,12 +254,12 @@ local function content_of(scope, value)
 	scope.issued.contents[content] = { hash = hashed, size = size }
 	return content
 end
---: is_function(content_of, { Scope, Optional(String) }, { Optional(Content) })
 
 -- The ids of a set, in their order.
 local function links(scope, id, field)
 	--: is(scope, Scope)
 	--: is(id, String); is(field, String)
+	--: returns(List(String))
 	read(scope, id, field)
 	local kept, ids, places = scope.kept, {}, {}
 	--: is(ids, List(String))
@@ -277,13 +278,13 @@ local function links(scope, id, field)
 	end)
 	return ids
 end
---: is_function(links, { Scope, String, String }, { List(String) })
 
 -- What is on it, by their ids.
 local function parts(scope, id, with_deleted)
 	--: is(scope, Scope)
 	--: is(id, String)
 	--: is(with_deleted, Optional(Boolean))
+	--: returns(List(String))
 	read(scope, id, "of")
 	local kept, at, ids, known = scope.kept, scope.at, {}, {}
 	--: is(ids, List(String))
@@ -304,7 +305,6 @@ local function parts(scope, id, with_deleted)
 	table.sort(ids)
 	return ids
 end
---: is_function(parts, { Scope, String, Optional(Boolean) }, { List(String) })
 
 -- Words -------------------------------------------------------------------------------------------------------------------
 
@@ -344,6 +344,7 @@ end
 local function words_of(scope, n)
 	--: is(scope, Scope)
 	--: is(n, Number)
+	--: returns(Optional(String))
 	local kept, said = scope.kept, {}
 	--: is(said, List(String))
 	local change = kept:changed(n)
@@ -372,13 +373,13 @@ local function words_of(scope, n)
 	end
 	return table.concat(said)
 end
---: is_function(words_of, { Scope, Number }, { Optional(String) })
 
 -- History -----------------------------------------------------------------------------------------------------------------
 
 local function entry_of(scope, n)
 	--: is(scope, Scope)
 	--: is(n, Number)
+	--: returns(Optional(Entry))
 	local change = scope.kept:changed(n)
 	if not change then return nil end
 	local wrote = change.wrote
@@ -397,7 +398,6 @@ local function entry_of(scope, n)
 			return ids
 		end }
 end
---: is_function(entry_of, { Scope, Number }, { Optional(Entry) })
 
 -- The last changes to some things, from their own past, so that a long history of others costs nothing.
 local function log_of(scope, ids, before, most)
@@ -470,6 +470,7 @@ local function was(scope, id, field, before, most)
 	--: is(scope, Scope)
 	--: is(id, String); is(field, String)
 	--: is(before, Number); is(most, Number)
+	--: returns(List(Was))
 	read(scope, id, field)
 	local kept, all, list = scope.kept, {}, {}
 	--: is(all, List(Was))
@@ -501,7 +502,6 @@ local function was(scope, id, field, before, most)
 	for i = 1, math.min(#all, most) do list[i] = all[i] end
 	return list
 end
---: is_function(was, { Scope, String, String, Number, Number }, { List(Was) })
 
 -- Writing -----------------------------------------------------------------------------------------------------------------
 
@@ -614,6 +614,7 @@ local function perform(scope, doing, says, f, ended)
 	--: is(says, Function({}, { String }))
 	--: is(f, Function({}, {}))
 	--: is(ended, Optional(Ended))
+	--: returns(Boolean)
 	local kept, shared = scope.kept, scope.shared
 	if writing[kept] then error("a change inside of a change", 0) end
 	local making = { says = "", program = scope.author.program, version = scope.author.version, doing = doing }
@@ -623,6 +624,7 @@ local function perform(scope, doing, says, f, ended)
 	local function try(is_again, ms)
 		--: is(is_again, Boolean)
 		--: is(ms, Number)
+		--: returns(Optional(String), Optional(String))
 		local result, why = attempt(function()
 			local is_done
 			if is_begun then
@@ -641,7 +643,6 @@ local function perform(scope, doing, says, f, ended)
 		shared.lists:leave()
 		return result, why
 	end
-	--: is_function(try, { Boolean, Number }, { Optional(String), Optional(String) })
 	-- What is under way already is for `work`.
 	if not kept.going and do_waiting(shared, true, AMOUNTS.change_ms) then
 		local result, why = try(false, AMOUNTS.change_ms)
@@ -668,7 +669,6 @@ local function perform(scope, doing, says, f, ended)
 	shared.later()
 	return false
 end
---: is_function(perform, { Scope, String, Function({}, { String }), Function({}, {}), Optional(Ended) }, { Boolean })
 
 -- What undo finds at an address
 --: There = { value = Optional(String), when = Optional(Number), is_as_left = Boolean, wanted = Optional(String), wanted_when = Optional(Number) }
@@ -682,12 +682,14 @@ local function fates_of(scope, made, is_ours)
 	--: is(scope, Scope)
 	--: is(made, Map(Number, Boolean))
 	--: is(is_ours, Function({ packed.Address, String, Number }, { Boolean }))
+	--: returns(Fates)
 	local kept, source, fates = scope.kept, source_of(scope), {}
 	--: is(fates, Fates)
 	local of = kept:name("of")
 	-- What others said about this one thing.
 	local function said_of(thing)
 		--: is(thing, Number)
+		--: returns(Optional(String))
 		local found_fate = nil
 		--: is(found_fate, Optional(String))
 		for _, address in ipairs(kept:addresses(thing, nil)) do
@@ -699,7 +701,6 @@ local function fates_of(scope, made, is_ours)
 		end
 		return found_fate
 	end
-	--: is_function(said_of, { Number }, { Optional(String) })
 	-- The outermost of the things around it that were made as well.
 	local function top_of(from)
 		--: is(from, Number)
@@ -732,7 +733,6 @@ local function fates_of(scope, made, is_ours)
 	end
 	return all
 end
---: is_function(fates_of, { Scope, Map(Number, Boolean), Function({ packed.Address, String, Number }, { Boolean }) }, { Fates })
 
 -- Takes back what the change n wrote, inside of another change. What was written there since stays, as does what is deleted now.
 local function take_back(scope, n, wrote, back)
@@ -764,18 +764,18 @@ local function take_back(scope, n, wrote, back)
 	local function is_ours(address, value, made)
 		--: is(address, packed.Address)
 		--: is(value, String); is(made, Number)
+		--: returns(Boolean)
 		if made == n then return true end
 		local then_, when = kept:valid(address.thing, address.field, address.source, address.item, n)
 		return then_ ~= nil and then_ == value and when ~= nil and kept:whose(address, value, made) == kept:whose(address, then_, when)
 	end
-	--: is_function(is_ours, { packed.Address, String, Number }, { Boolean })
 	local function is_as_left(address)
 		--: is(address, packed.Address)
+		--: returns(Boolean)
 		local value, made = kept:valid(address.thing, address.field, address.source, address.item, nil)
 		if value and made then return is_ours(address, value, made) end
 		return kept:valid(address.thing, address.field, address.source, address.item, n) == nil
 	end
-	--: is_function(is_as_left, { packed.Address }, { Boolean })
 	-- What is said there now, whether that's as this change left it, and what was said before it: a value and when it was written.
 	local function look(address)
 		--: is(address, packed.Address)
@@ -841,6 +841,7 @@ local function take_back(scope, n, wrote, back)
 	-- Whether a thing will be there and not deleted. depth: things can be on each other in a circle
 	local function will_be(thing, depth)
 		--: is(thing, Number); is(depth, Number)
+		--: returns(Boolean)
 		local is_here = here[thing]
 		if is_here == nil then is_here = not is_lost(kept, thing) end
 		if goes[thing] or fixed[thing] == "deleted" or not (is_here or returns[thing]) then return false end
@@ -848,7 +849,6 @@ local function take_back(scope, n, wrote, back)
 		local on = moves[thing] or kept:on(thing, nil) or 0
 		return on == 0 or will_be(on, depth + 1)
 	end
-	--: is_function(will_be, { Number, Number }, { Boolean })
 	for thing in pairs(seen) do
 		kept:pause()
 		local on = moves[thing] or 0
@@ -919,6 +919,7 @@ local function step(scope, doing, forth, ended)
 	--: is(doing, String)
 	--: is(forth, Boolean)
 	--: is(ended, Optional(Function({ Optional(String), Optional(Back) }, {})))
+	--: returns(Optional(Back))
 	local kept, changed, left = scope.kept, {}, {}
 	--: is(changed, List(String))
 	--: is(left, List(Left))
@@ -949,7 +950,6 @@ local function step(scope, doing, forth, ended)
 	kept.changes:wrote("doing/any")
 	return is_done and back or nil
 end
---: is_function(step, { Scope, String, Boolean, Optional(Function({ Optional(String), Optional(Back) }, {})) }, { Optional(Back) })
 
 -- Writes what the author of this scope said then. A person also says what was heard then from others, if they say something else now:
 -- so it looks as it did, and no program's words are changed.
@@ -996,6 +996,7 @@ local look_at, thing_of, store_of
 function look_at(scope, id)
 	--: is(scope, Scope)
 	--: is(id, String)
+	--: returns(Look)
 	local function looks(ids)
 		--: is(ids, List(String))
 		local list = {}
@@ -1018,19 +1019,19 @@ function look_at(scope, id)
 		is_gone = function() return flag(scope, id, "gone") == true end,
 	}
 end
---: is_function(look_at, { Scope, String }, { Look })
 
 local function scope_at(scope, change)
 	--: is(scope, Scope)
 	--: is(change, Number)
+	--: returns(Scope)
 	return { kept = scope.kept, shared = scope.shared, issued = scope.issued, author = scope.author, root = scope.root, at = change }
 end
---: is_function(scope_at, { Scope, Number }, { Scope })
 
 -- Undo reaches only what was done through this record, so its name counts only within what the record is for.
 local function doing_of(scope, about, name)
 	--: is(scope, Scope)
 	--: is(about, String); is(name, String)
+	--: returns(Doing)
 	if not packed.is_text(name) then error("not a name: it isn't UTF-8", 0) end
 	local doing = table.concat({ scope.author.program, about, name }, "\0")
 	local kept = scope.kept
@@ -1045,21 +1046,22 @@ local function doing_of(scope, about, name)
 		step = function(forth, ended) return step(scope, doing, forth, ended) end,
 	}
 end
---: is_function(doing_of, { Scope, String, String }, { Doing })
 
 -- All undos of one name that this author has, on whatever things: the last change of all of them is the next to be taken back.
 local function doings_of(scope, name)
 	--: is(scope, Scope)
 	--: is(name, String)
+	--: returns(Doings)
 	local kept, start, finish = scope.kept, scope.author.program .. "\0", "\0" .. name
 	local function fits(doing)
 		--: is(doing, String)
+		--: returns(Boolean)
 		local about = doing:sub(1, #start) == start and doing:sub(-#finish) == finish and doing:sub(#start + 1, -#finish - 1)
 		return about and (about == "" or inside(scope, about)) or false
 	end
-	--: is_function(fits, { String }, { Boolean })
 	local function last(forth)
 		--: is(forth, Boolean)
+		--: returns(Optional(String))
 		kept.changes:read("doing/any")
 		local doing, change = kept:last_doing(fits, forth)
 		local _, newest = kept:last_doing(fits, false)
@@ -1067,7 +1069,6 @@ local function doings_of(scope, name)
 		if forth and change and newest and newest > change then return nil end
 		return doing
 	end
-	--: is_function(last, { Boolean }, { Optional(String) })
 	return {
 		says = function()
 			local back, forth = last(false), last(true)
@@ -1081,11 +1082,11 @@ local function doings_of(scope, name)
 		end,
 	}
 end
---: is_function(doings_of, { Scope, String }, { Doings })
 
 function thing_of(scope, id)
 	--: is(scope, Scope)
 	--: is(id, String)
+	--: returns(Thing)
 	local function things(ids)
 		--: is(ids, List(String))
 		local list = {}
@@ -1178,24 +1179,24 @@ function thing_of(scope, id)
 	scope.issued.things[thing] = { scope = scope, id = id }
 	return thing
 end
---: is_function(thing_of, { Scope, String }, { Thing })
 
 -- Finding -----------------------------------------------------------------------------------------------------------------
 
 -- Whether something on another part can make it wrong, so all of them have to be known.
 local function is_about_all(condition)
 	--: is(condition, property.Condition)
+	--: returns(Boolean)
 	if condition.is == "not" then return true end
 	if condition.is ~= "any of" then return false end
 	for _, one in ipairs(condition.conditions) do if is_about_all(one) then return true end end
 	return false
 end
---: is_function(is_about_all, { property.Condition }, { Boolean })
 
 -- What a query asks for.
 local function asked(scope, query)
 	--: is(scope, Scope)
 	--: is(query, Query)
+	--: returns(found.Wanted)
 	local kept, root, kind, with_parts, links = scope.kept, scope.root, query.kind, query.with_parts == true, {}
 	--: is(links, List(found.Link))
 	-- Copies, as whoever asked can change theirs later.
@@ -1218,6 +1219,7 @@ local function asked(scope, query)
 	local function meets(thing, i, at)
 		--: is(thing, Number); is(i, Number)
 		--: is(at, Optional(Number))
+		--: returns(Boolean)
 		local link = links[i]
 		if not link then
 			return property.fits_folded(kept:says(thing, at), { conditions[i - #links] }) == true
@@ -1229,7 +1231,6 @@ local function asked(scope, query)
 		local item = kept:heard(thing, name, to, at)
 		return item ~= nil and item ~= packed.NOTHING
 	end
-	--: is_function(meets, { Number, Number, Optional(Number) }, { Boolean })
 	local count = #links + #conditions
 	local function never() return false end
 	--: is(never, found.Try)
@@ -1239,6 +1240,7 @@ local function asked(scope, query)
 		--: is(thing, Number); is(met, Optional(Number))
 		--: is(at, Optional(Number))
 		--: is(parts_then, Optional(Map(Number, List(Number))))
+		--: returns(found.Try)
 		if kept:is_gone(thing, at) or root and not inside(scope, kept:id(thing)) then return never end
 		if kind then
 			local own = kept:kind(thing, at)
@@ -1280,21 +1282,20 @@ local function asked(scope, query)
 			return nil
 		end
 	end
-	--: is_function(trying, { Number, Optional(Number), Optional(Map(Number, List(Number))), Optional(Number) }, { found.Try })
 	return { kind = kind, order = query.order, links = links, with_parts = with_parts, leading = leading, has_more = has_more, root = root, trying = trying, meets = meets,
 		can_reach = function(thing) return inside(scope, kept:id(thing)) end }
 end
---: is_function(asked, { Scope, Query }, { found.Wanted })
 
 function store_of(scope)
 	--: is(scope, Scope)
+	--: returns(Store)
 	local kept, root = scope.kept, scope.root
 	local function is_here(id)
 		--: is(id, String)
+		--: returns(Boolean)
 		local thing = kept:find(id)
 		return thing ~= nil and kept:is_known(thing) and inside(scope, id)
 	end
-	--: is_function(is_here, { String }, { Boolean })
 	return {
 		thing = function(id) return is_here(id) and thing_of(scope, id) or nil end,
 		receive = function()
@@ -1367,10 +1368,10 @@ function store_of(scope)
 		end,
 	}
 end
---: is_function(store_of, { Scope }, { Store })
 
 function M.open(options)
 	--: is(options, Options)
+	--: returns(Optional(Keeper), Optional(String))
 	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random = options.random, clock = options.clock,
 		now_ms = options.now_ms, is_helped = options.helper ~= nil })
 	if not opened then return nil, why end
@@ -1386,8 +1387,10 @@ function M.open(options)
 	-- What has to be on the disk, for want of a helper.
 	local settling = {}
 	--: is(settling, List(Function({}, {})))
-	local function is_helped() return helper ~= nil and helper.is_there() end
-	--: is_function(is_helped, {}, { Boolean })
+	local function is_helped()
+		--: returns(Boolean)
+		return helper ~= nil and helper.is_there()
+	end
 	local function tidy() if helper and helper.is_there() then helper.tidy() else later() end end
 	local anywhere = nil
 	--: is(anywhere, Optional(Scope))
@@ -1401,6 +1404,7 @@ function M.open(options)
 		--: is(path, Optional(String))
 		--: is(done, Function({ Optional(Content), Optional(String) }, {}))
 		--: is(refused, Optional(String))
+		--: returns()
 		local why_not = refused or not contents and "this store was opened without its contents" or nil
 		if not contents or why_not then
 			jobs[#jobs + 1] = { step = function() return true, nil, nil, why_not end, done = function(_, _, why) done(nil, why) end }
@@ -1421,7 +1425,6 @@ function M.open(options)
 		if not helper or not helper.is_there() then return here() end
 		helper.take(name, path, function(is_done, hashed, size, why) if is_done then finish(hashed, size, why) else here() end end)
 	end
-	--: is_function(take, { String, Optional(String), Function({ Optional(Content), Optional(String) }, {}), Optional(String) }, {})
 	local shared = { kept = kept, now_ms = options.now_ms, lists = found.new(kept, options.memory, options.now_ms, later, tidy), queue = queue, later = later, tidy = tidy, log = options.log,
 		contents = contents, take = take }
 	--: is(shared, Shared)
@@ -1537,6 +1540,5 @@ function M.open(options)
 		end,
 	}
 end
---: is_function(M.open, { Options }, { Optional(Keeper), Optional(String) })
 
 return M

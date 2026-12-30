@@ -18,6 +18,7 @@ local MOST_DASHES = 100000
 
 local function dashed(lines, o)
 	--: is(lines, List(Line)); is(o, Options)
+	--: returns(List(Line))
 	local period = 0
 	for _, one in ipairs(o.dashes) do period = period + one end
 	if #o.dashes == 0 or not (period > 0) then return lines end
@@ -40,11 +41,11 @@ local function dashed(lines, o)
 		local first, one = nil, nil --: is(first, Optional(Line)); is(one, Optional(Line))
 		local x, y = points[1] or 0, points[2] or 0
 		local function begin()
+			--: returns(Line)
 			local new = { points = { x, y }, is_corner = { true }, is_closed = false } --: is(new, Line)
 			one, out[#out + 1] = new, new
 			return new
 		end
-		--: is_function(begin, {}, { Line })
 		if at % 2 == 1 then first = begin() end
 		for i = 2, line.is_closed and count + 1 or count do
 			local k = (i - 1) % count
@@ -74,10 +75,10 @@ local function dashed(lines, o)
 	end
 	return out
 end
---: is_function(dashed, { List(Line), Options }, { List(Line) })
 
 function M.polygons(given, o)
 	--: is(given, List(Line)); is(o, Options)
+	--: returns(List(Polygon))
 	local out, half = {}, o.width / 2 --: is(out, List(Polygon))
 	if not (half > 0) then return out end
 	-- The angle between the points of a round part.
@@ -165,6 +166,5 @@ function M.polygons(given, o)
 	end
 	return out
 end
---: is_function(M.polygons, { List(Line), Options }, { List(Polygon) })
 
 return M

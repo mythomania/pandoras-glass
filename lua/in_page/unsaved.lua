@@ -15,6 +15,7 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Unsaved)
 	local storage = o.storage
 	local function key(at)
 		--: is(at, String)
@@ -44,6 +45,5 @@ function M.new(o)
 		return { out = out, texts = texts }
 	end }
 end
---: is_function(M.new, { Options }, { Unsaved })
 
 return M

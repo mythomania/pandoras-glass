@@ -51,13 +51,14 @@ Reached.__index = Reached
 
 local function kept_for(self, way)
 	--: is(self, Reached); is(way, String)
+	--: returns(Kept)
 	return (way:sub(1, 6) == "calls/" or way:find("/~", 1, true)) and self.of_calls or self.of_lists
 end
---: is_function(kept_for, { Reached, String }, { Kept })
 
 local function look(self, way)
 	--: is(self, Reached)
 	--: is(way, String)
+	--: returns(Optional(Given))
 	local own = kept_for(self, way)
 	local given = own.now[way]
 	if given then return given end
@@ -65,26 +66,25 @@ local function look(self, way)
 	if given then own.now[way] = given end
 	return given
 end
---: is_function(look, { Reached, String }, { Optional(Given) })
 
 -- So that the next one who goes there asks for it anew. Returns whether that can lead to it again: not to a result that is only kept here, nor to what is being written.
 local function forget(self, way)
 	--: is(self, Reached)
 	--: is(way, String)
+	--: returns(Boolean)
 	if way:find("/~", 1, true) or self.begins[way] or self.writing[way] then return false end
 	local own = kept_for(self, way)
 	own.now[way], own.before[way] = nil, nil
 	return true
 end
---: is_function(forget, { Reached, String }, { Boolean })
 
 function M.new(o)
 	--: is(o, Options)
 	local function kept(most)
 		--: is(most, Number)
+		--: returns(Kept)
 		return { now = {}, before = {}, kept = 0, most = most }
 	end
-	--: is_function(kept, { Number }, { Kept })
 	local self = setmetatable({ begins = o.begins, log = o.log, of_lists = kept(MOST), of_calls = kept(MOST_OF_CALLS), count = 0, side = nil, writing = {}, change_key = o.change_key }, Reached)
 	--: is(self.side, Optional(carried.Side))
 	self.writing = {}
@@ -219,6 +219,7 @@ local STATUS = { failed = 422, ["not now"] = 503, unclear = 502, stopped = 409 }
 local function answer(told, lasts)
 	--: is(told, carried.Told)
 	--: is(lasts, Boolean)
+	--: returns(Answer)
 	if told.is == "bytes" then return { status = 200, type = "application/octet-stream", body = told.bytes, holds = told.holds, lasts = lasts } end
 	if told.is == "done" then return { status = 200, type = "application/json", body = '{"is":"done","value":' .. told.value .. "}", holds = told.holds, lasts = lasts } end
 	local why, again = "", ""
@@ -234,7 +235,6 @@ local function answer(told, lasts)
 	end
 	return { status = STATUS[told.is] or 500, type = "application/json", body = '{"is":' .. json.text(told.is) .. why .. again .. "}", holds = "content", lasts = false, again_in_seconds = seconds }
 end
---: is_function(answer, { carried.Told, Boolean }, { Answer })
 
 -- Goes to an address and to those of all things in what is given there, and then: act(entry, is_dated). is_dated: each of them has a hash that says which one it is. What a
 -- device begins at has none, as it's no other one later.
@@ -270,14 +270,19 @@ local function ask(self, at, name, given, change_way, hear)
 	--: is(given, Optional(Json))
 	--: is(change_way, Optional(String))
 	--: is(hear, Function({ carried.Told, Boolean }, {}))
+	--: returns(results.Running)
 	local steps = results.steps_with_progress()
-	local function fail(trouble) hear(trouble, false) end
-	--: is_function(fail, { results.Trouble }, {})
+	local function fail(trouble)
+		--: is(trouble, results.Trouble)
+		--: returns()
+		hear(trouble, false)
+	end
 	local is_again = false
 	local go_there = function() end --: is(go_there, Function({}, {}))
 	local function act(entry, is_dated)
 		--: is(entry, carried.Entry)
 		--: is(is_dated, Boolean)
+		--: returns()
 		if name == "" then return hear({ is = "done", value = entry.text, holds = entry.holds }, false) end
 		local call = entry.calls[name]
 		if not call then
@@ -308,18 +313,17 @@ local function ask(self, at, name, given, change_way, hear)
 			fail(results.failed("Invalid request."))
 		end
 	end
-	--: is_function(act, { carried.Entry, Boolean }, {})
 	go_there = function() go_to_all(self, at, given, steps, fail, act) end
 	go_there()
 	return steps.running
 end
---: is_function(ask, { Reached, String, String, Optional(Json), Optional(String), Function({ carried.Told, Boolean }, {}) }, { results.Running })
 
 function Reached:get(at, name, query, hear)
 	--: is(at, String)
 	--: is(name, String)
 	--: is(query, String)
 	--: is(hear, Function({ Answer }, {}))
+	--: returns(results.Running)
 	local function tell(told, lasts)
 		--: is(told, carried.Told)
 		--: is(lasts, Boolean)
@@ -343,10 +347,10 @@ function Reached:get(at, name, query, hear)
 	end
 	return ask(self, at, name, with, nil, tell)
 end
---: is_function(Reached.get, { Reached, String, String, String, Function({ Answer }, {}) }, { results.Running })
 
 function Reached:content(at, told)
 	--: is(self, Reached); is(at, String); is(told, results.Told(Stream))
+	--: returns(results.Running)
 	local steps = results.steps()
 	go(self, at, steps, function(found)
 		if found.is ~= "done" then return told(found) end
@@ -367,22 +371,22 @@ function Reached:content(at, told)
 	end)
 	return steps.running
 end
---: is_function(Reached.content, { Reached, String, results.Told(Stream) }, { results.Running })
 
 -- What is at an address is given out without being asked for there, and its JSON returned: as if the list that it's in had been read. write: of the kind's Carried.
 function Reached:put(way, write)
 	--: is(self, Reached); is(way, String); is(write, Function({ carried.Side, String }, { String }))
+	--: returns(Optional(String))
 	local side = self.side
 	if not side then return nil end
 	carried.begin()
 	return write(side, way)
 end
---: is_function(Reached.put, { Reached, String, Function({ carried.Side, String }, { String }) }, { Optional(String) })
 
 -- Forgets a thing and what it's a part of, up to what a function gave, so that this function is called again.
 local function forget(self, way)
 	--: is(self, Reached)
 	--: is(way, String)
+	--: returns()
 	-- What came of a change can't be had again, nor what nothing tells from others beside it.
 	if way:sub(1, 6) == "calls/" or way:find("/~", 1, true) then return end
 	while true do
@@ -395,30 +399,31 @@ local function forget(self, way)
 		way = around
 	end
 end
---: is_function(forget, { Reached, String }, {})
 
 function Reached:find(at, told)
 	--: is(at, String)
 	--: is(told, results.Told(carried.Entry))
+	--: returns(results.Running)
 	local steps = results.steps()
 	forget(self, at:match("^[^#]*") or "")
 	go(self, at, steps, told)
 	return steps.running
 end
---: is_function(Reached.find, { Reached, String, results.Told(carried.Entry) }, { results.Running })
 
 function Reached:call(at, name, given, hear)
+	--: is(at, String); is(name, String); is(given, Optional(Json)); is(hear, Function({ carried.Told }, {}))
+	--: returns(results.Running)
 	local change_key = self.change_key
 	return ask(self, at, name, given, change_key and "calls/" .. change_key(), hear)
 end
---: is_function(Reached.call, { Reached, String, String, Optional(Json), Function({ carried.Told }, {}) }, { results.Running })
 
 function Reached:change(key, at, name, given, hear)
 	--: is(key, String)
 	--: is(hear, Function({ Answer }, {}))
+	--: is(at, String); is(name, String); is(given, Optional(Json))
+	--: returns(results.Running)
 	return ask(self, at, name, given, self.change_key and "calls/" .. key or nil, function(told) hear(answer(told, false)) end)
 end
---: is_function(Reached.change, { Reached, String, String, String, Optional(Json), Function({ Answer }, {}) }, { results.Running })
 
 function Reached:close()
 	local all = self.writing
@@ -433,6 +438,7 @@ function Reached:follow(at, name, hear)
 	--: is(at, String)
 	--: is(name, String)
 	--: is(hear, Function({ carried.Followed }, {}))
+	--: returns(results.Running)
 	local steps = results.steps()
 	go(self, at, steps, function(found)
 		if found.is == "stopped" then return end
@@ -444,17 +450,19 @@ function Reached:follow(at, name, hear)
 	end)
 	return steps.running
 end
---: is_function(Reached.follow, { Reached, String, String, Function({ carried.Followed }, {}) }, { results.Running })
 
-function Reached:way_of(at, name, given) return ways.way_of(at, name, given) end
---: is_function(Reached.way_of, { Reached, String, String, Optional(Json) }, { String })
+function Reached:way_of(at, name, given)
+	--: is(at, String); is(name, String); is(given, Optional(Json))
+	--: returns(String)
+	return ways.way_of(at, name, given)
+end
 
 function Reached:way_beside(at, key)
 	--: is(at, String)
 	--: is(key, String)
+	--: returns(String)
 	return ways.beside(at, key)
 end
---: is_function(Reached.way_beside, { Reached, String, String }, { String })
 
 M.Reached = Reached
 

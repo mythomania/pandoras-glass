@@ -72,6 +72,7 @@ end
 -- The line without so many columns of its indentation.
 local function without(line, columns)
 	--: is(line, Line); is(columns, Number)
+	--: returns(Line)
 	local text, from, pad, taken = line.text, line.from, line.pad, 0
 	while taken < columns do
 		local first = text:sub(1, 1)
@@ -85,24 +86,24 @@ local function without(line, columns)
 	end
 	return { text = text, from = from, pad = pad, to = line.to }
 end
---: is_function(without, { Line, Number }, { Line })
 -- The line from this byte of its text on (1 is the first).
 local function after(line, at)
 	--: is(line, Line); is(at, Number)
+	--: returns(Line)
 	return { text = line.text:sub(at), from = line.from + math.max(0, at - 1 - line.pad), pad = math.max(0, line.pad - at + 1), to = line.to }
 end
---: is_function(after, { Line, Number }, { Line })
 local function trimmed(line)
 	--: is(line, Line)
+	--: returns(Line)
 	local start = line.text:find("[^ \t]") or #line.text + 1
 	local own = after(line, start)
 	own.text = own.text:match("^(.-)[ \t]*$") or ""
 	return own
 end
---: is_function(trimmed, { Line }, { Line })
 -- What is left of a line without the signs of all that it's in.
 local function innermost(line)
 	--: is(line, Line)
+	--: returns(Line)
 	local text, before = line.text, nil
 	--: is(before, Optional(String))
 	while text ~= before do
@@ -112,16 +113,17 @@ local function innermost(line)
 	end
 	return { text = text, from = line.from, pad = 0, to = line.to }
 end
---: is_function(innermost, { Line }, { Line })
 local function lazy(line)
 	--: is(line, Line)
+	--: returns(Line)
 	local own = trimmed(line)
 	own.is_lazy = true
 	return own
 end
---: is_function(lazy, { Line }, { Line })
-local function never() return false end
---: is_function(never, { Line }, { Boolean })
+local function never()
+	--: returns(Boolean)
+	return false
+end
 
 local function label_of(text)
 	--: is(text, String)
@@ -151,6 +153,7 @@ end
 -- Where the bracket that begins at `at` ends, past code and escaped ones.
 local function closing(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Optional(Number))
 	local depth, place = 0, at
 	while true do
 		local found = text:find("[%[%]\\`<]", place)
@@ -177,7 +180,6 @@ local function closing(text, at)
 		end
 	end
 end
---: is_function(closing, { String, Number }, { Optional(Number) })
 
 -- Blocks
 
@@ -235,6 +237,7 @@ end
 -- A block of code whose text are these lines; each keeps its line break.
 local function code_of(lines, first, last, language, inside, columns)
 	--: is(lines, List(Line)); is(first, Number); is(last, Number); is(language, Optional(String)); is(inside, Inside); is(columns, Number)
+	--: returns(TextBlock)
 	local own = source.texts(1, inside.reading.marks)
 	local start = lines[first - 1]
 	local empty_at = start and start.to or 0
@@ -256,7 +259,6 @@ local function code_of(lines, first, last, language, inside, columns)
 	inside.reading.texts[block] = own.place("fenced", first > last and empty_at or nil, inside.before)
 	return block
 end
---: is_function(code_of, { List(Line), Number, Number, Optional(String), Inside, Number }, { TextBlock })
 function M.fenced_code(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
 	local line = lines[number]
@@ -337,6 +339,7 @@ RULES.quote = { read = M.quote, ends_paragraph = function(line) return line.text
 --: Marker = { sign = String, number = Optional(Number), width = Number, is_empty = Boolean }
 local function marker_of(text)
 	--: is(text, String)
+	--: returns(Optional(Marker))
 	local spaces, digits, sign, at = text:match("^( ? ? ?)(%d*)([%-+*.)])()")
 	if not spaces or not digits or not sign or not at then return nil end
 	if (digits == "") == (sign == "." or sign == ")") or #digits > 9 then return nil end
@@ -347,7 +350,6 @@ local function marker_of(text)
 	if is_empty or gap > 4 then gap = 1 end
 	return { sign = sign, number = tonumber(digits), width = #spaces + #digits + 1 + gap, is_empty = is_empty }
 end
---: is_function(marker_of, { String }, { Optional(Marker) })
 function M.list(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
 	local first = lines[number]
@@ -436,6 +438,7 @@ for one in ("address article aside base basefont blockquote body caption center 
 -- What ends it: a pattern, or "" for an empty line. CommonMark, 4.6
 local function html_end(text)
 	--: is(text, String)
+	--: returns(Optional(String), Boolean)
 	local own = text:match("^ ? ? ?(<.*)$")
 	if not own then return nil, false end
 	local low = own:lower()
@@ -452,7 +455,6 @@ local function html_end(text)
 	end
 	return nil, false
 end
---: is_function(html_end, { String }, { Optional(String), Boolean })
 function M.html(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
 	local line = lines[number]
@@ -561,6 +563,7 @@ RULES.note_text = { read = M.note_text, ends_paragraph = function(line) return l
 -- The cells of a line of a table.
 local function cells_of(line)
 	--: is(line, Line)
+	--: returns(List(Line))
 	local own, cells = trimmed(line), {}
 	--: is(cells, List(Line))
 	if own.text:sub(1, 1) == "|" then own = after(own, 2) end
@@ -579,7 +582,6 @@ local function cells_of(line)
 	if from <= #own.text then cells[#cells + 1] = trimmed(after(own, from)) end
 	return cells
 end
---: is_function(cells_of, { Line }, { List(Line) })
 function M.table(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
 	local head, under = lines[number], lines[number + 1]
@@ -806,6 +808,7 @@ end
 -- What follows the bracket that ends at `at`: where it leads, and where that ends.
 local function target(text, at, to, inside)
 	--: is(text, String); is(at, Number); is(to, Number); is(inside, Inside)
+	--: returns(Optional(LinkTo), Number)
 	if text:sub(to + 1, to + 1) == "(" then
 		local place = text:match("^[ \n\t]*()", to + 2) or to + 2
 		local address, next_at = nil, nil
@@ -871,10 +874,10 @@ local function target(text, at, to, inside)
 	if not known then return nil, to end
 	return known, stop
 end
---: is_function(target, { String, Number, Number, Inside }, { Optional(LinkTo), Number })
 
 local function cited_in(inner)
 	--: is(inner, String)
+	--: returns(Optional(List(documents.Cited)))
 	local cited = {}
 	--: is(cited, List(documents.Cited))
 	for part in (inner .. ";"):gmatch("([^;]*);") do
@@ -885,7 +888,6 @@ local function cited_in(inner)
 	end
 	return cited
 end
---: is_function(cited_in, { String }, { Optional(List(documents.Cited)) })
 function M.citation(text, at, run)
 	--: is(text, String); is(run, Run)
 	local to = closing(text, at)
@@ -917,6 +919,7 @@ end
 -- Whether there is a link between these brackets: then they are none themselves.
 local function holds_link(text, from, to, inside)
 	--: is(text, String); is(from, Number); is(to, Number); is(inside, Inside)
+	--: returns(Boolean)
 	local at = from
 	while true do
 		local found = text:find("[%[\\`<]", at)
@@ -937,7 +940,6 @@ local function holds_link(text, from, to, inside)
 		end
 	end
 end
---: is_function(holds_link, { String, Number, Number, Inside }, { Boolean })
 
 function M.link(text, at, run)
 	--: is(text, String); is(run, Run)
@@ -1043,6 +1045,7 @@ end
 
 local function read_text(block, lines, kind, inside, parts)
 	--: is(block, TextBlock); is(lines, List(Line)); is(kind, String); is(inside, Inside); is(parts, Parts)
+	--: returns()
 	local joined, starts, length = {}, {}, 0
 	--: is(joined, List(String)); is(starts, List(Number))
 	for i, line in ipairs(lines) do
@@ -1071,11 +1074,13 @@ local function read_text(block, lines, kind, inside, parts)
 	end end
 	local function say(said, from, to, is_exact, its_kind)
 		--: is(said, String); is(from, Number); is(to, Number); is(is_exact, Boolean)
+		--: is(its_kind, Optional(String))
+		--: returns()
 		bits[#bits + 1] = { text = said, kind = its_kind or "text", from = at_source(from), to = at_source(to), is_exact = is_exact, sign = "", size = 0, can_open = false, can_close = false }
 	end
-	--: is_function(say, { String, Number, Number, Boolean, Optional(String) }, {})
 	local function read(from, to, can_link)
 		--: is(from, Number); is(to, Number); is(can_link, Boolean)
+		--: returns()
 		local first, at, plain = #bits + 1, from, from
 		-- The parts of a mark that are said by the rule itself, right after it: until then, it isn't over.
 		local open = nil
@@ -1147,7 +1152,6 @@ local function read_text(block, lines, kind, inside, parts)
 		flush(to)
 		M.pair(bits, first, #bits, marked)
 	end
-	--: is_function(read, { Number, Number, Boolean }, {})
 	read(1, #text + 1, true)
 
 	local own = source.texts(1, inside.reading.marks)
@@ -1177,7 +1181,6 @@ local function read_text(block, lines, kind, inside, parts)
 	local first = lines[1]
 	inside.reading.texts[block] = own.place(kind, first and first.from or nil, inside.before)
 end
---: is_function(read_text, { TextBlock, List(Line), String, Inside, Parts }, {})
 
 local function lines_of(text)
 	--: is(text, String)
@@ -1229,6 +1232,7 @@ end
 
 local function read_with(parts)
 	--: is(parts, Parts)
+	--: returns(Function({ List(String) }, { Optional(Reading), Optional(String) }))
 	return function(texts)
 		--: is(texts, List(String))
 		local text, reading = texts[1] or "", source.reading()
@@ -1248,6 +1252,7 @@ local function read_with(parts)
 		end
 		local function blocks_of(own, before)
 			--: is(own, List(Line)); is(before, String)
+			--: returns(List(Block))
 			local out = {}
 			--: is(out, List(Block))
 			depth = depth + 1
@@ -1281,7 +1286,6 @@ local function read_with(parts)
 			depth = depth - 1
 			return out
 		end
-		--: is_function(blocks_of, { List(Line), String }, { List(Block) })
 		reading.blocks = blocks_of(top, "")
 		local done = 0
 		-- Notes add to it on the way.
@@ -1296,19 +1300,18 @@ local function read_with(parts)
 		return reading, nil
 	end
 end
---: is_function(read_with, { Parts }, { Function({ List(String) }, { Optional(Reading), Optional(String) }) })
 
 -- Writing
 
 local function escaped(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("[\\`*%[%]<$~|]", "\\%0"):gsub("&(#?%w+;)", "\\&%1"):gsub("()(_+)()", function(from, signs, to)
 		--: is(from, Number); is(to, Number); is(signs, String)
 		if is_letter(text:sub(from - 1, from - 1)) and is_letter(text:sub(to, to)) then return signs end
 		return (signs:gsub("_", "\\_"))
 	end))
 end
---: is_function(escaped, { String }, { String })
 -- What would begin something else at the beginning of a line.
 local function guarded(line)
 	--: is(line, String)
@@ -1317,6 +1320,7 @@ local function guarded(line)
 end
 local function text_written(text, before, more)
 	--: is(text, String); is(before, String); is(more, Optional(Own))
+	--: returns(String)
 	local said = escaped(text)
 	if more then said = more.guard(said) end
 	return (said:gsub("\n([^\n]*)", function(line)
@@ -1324,7 +1328,6 @@ local function text_written(text, before, more)
 		return "\\\n" .. before .. guarded(line)
 	end))
 end
---: is_function(text_written, { String, String, Optional(Own) }, { String })
 
 local function address_written(address)
 	--: is(address, String)
@@ -1349,6 +1352,7 @@ end
 -- What stands around a text for a mark. text: all of it, as what is next to it counts. nil: Markdown has nothing for that.
 local function simply(mark, under, lose)
 	--: is(mark, Mark); is(under, String); is(lose, html.Lose)
+	--: returns(Optional(nesting.Written))
 	if mark.is == "look" then
 		local sign, tag = LOOKS[mark.look], TAGS[mark.look] or "u"
 		return { opening = sign or "<" .. tag .. ">", closing = sign or "</" .. tag .. ">", instead = nil }
@@ -1383,9 +1387,9 @@ local function simply(mark, under, lose)
 	else return nil end
 	return nil
 end
---: is_function(simply, { Mark, String, html.Lose }, { Optional(nesting.Written) })
 function M.around(mark, under, text, lose)
 	--: is(mark, Mark); is(under, String); is(text, String); is(lose, html.Lose)
+	--: returns(Optional(nesting.Written))
 	local written = simply(mark, under, lose)
 	-- "**" next to a letter or a space means nothing where a mark begins or ends in a word, and then only HTML does.
 	if written and written.opening:find("^[*~]") then
@@ -1395,13 +1399,14 @@ function M.around(mark, under, text, lose)
 	end
 	return written
 end
---: is_function(M.around, { Mark, String, String, html.Lose }, { Optional(nesting.Written) })
 
 function M.written(blocks, lose, first_note, more)
 	--: is(blocks, List(Block)); is(lose, html.Lose); is(first_note, Number); is(more, Optional(Own))
+	--: returns(String)
 	local count = first_note - 1
 	local function lines_with(text, first, others)
 		--: is(text, String); is(first, String); is(others, String)
+		--: returns(String)
 		local lines, is_first = {}, true
 		--: is(lines, List(String))
 		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
@@ -1410,9 +1415,9 @@ function M.written(blocks, lose, first_note, more)
 		end
 		return table.concat(lines, "\n")
 	end
-	--: is_function(lines_with, { String, String, String }, { String })
 	local function inline(own, notes, is_cell)
 		--: is(own, TextBlock); is(notes, List(String)); is(is_cell, Boolean)
+		--: returns(String)
 		return nesting.nested(own.text, own.marks, function(text)
 			local said = text_written(text, "", more)
 			return is_cell and said:gsub("\\\n", "<br>") or said
@@ -1426,9 +1431,9 @@ function M.written(blocks, lose, first_note, more)
 			else return more and more.around(mark, under, own.text, lose) or M.around(mark, under, own.text, lose) end
 		end)
 	end
-	--: is_function(inline, { TextBlock, List(String), Boolean }, { String })
 	local function one(block)
 		--: is(block, Block)
+		--: returns(Optional(String))
 		local notes, text = {}, nil
 		--: is(notes, List(String)); is(text, Optional(String))
 		local own = documents.text_block(block)
@@ -1501,13 +1506,12 @@ function M.written(blocks, lose, first_note, more)
 		for _, note in ipairs(notes) do text = text .. "\n\n" .. note end
 		return text
 	end
-	--: is_function(one, { Block }, { Optional(String) })
 	return M.joined(blocks, one, true)
 end
---: is_function(M.written, { List(Block), html.Lose, Number, Optional(Own) }, { String })
 
 function M.joined(blocks, one, is_loose)
 	--: is(blocks, List(Block)); is(one, Function({ Block }, { Optional(String) })); is(is_loose, Boolean)
+	--: returns(String)
 	local parts, previous = {}, nil
 	--: is(parts, List(String)); is(previous, Optional(Block))
 	for _, block in ipairs(blocks) do
@@ -1520,20 +1524,20 @@ function M.joined(blocks, one, is_loose)
 	end
 	return table.concat(parts, is_loose and "\n\n" or "\n")
 end
---: is_function(M.joined, { List(Block), Function({ Block }, { Optional(String) }), Boolean }, { String })
 
 -- Each line of these with what is around it.
 local function moved_in(text, before)
 	--: is(text, String); is(before, String)
+	--: returns(String)
 	return (text:gsub("\n([^\n]*)", function(line)
 		--: is(line, String)
 		return "\n" .. (line == "" and before:gsub("%s+$", "") or before .. line)
 	end))
 end
---: is_function(moved_in, { String, String }, { String })
 
 function M.language(parts)
 	--: is(parts, Parts)
+	--: returns(source.Language)
 	local in_html = html.language(function() return nil, nil end)
 	local function is_html(place)
 		--: is(place, source.TextPlace)
@@ -1541,16 +1545,17 @@ function M.language(parts)
 	end
 	local function strict(blocks, first)
 		--: is(blocks, List(Block)); is(first, Number)
+		--: returns(Optional(String), Optional(String))
 		local lost = nil
 		--: is(lost, Optional(String))
 		local text = M.written(blocks, function(what, why) lost = lost or what .. ": " .. why end, first, parts.own)
 		if lost then return nil, lost end
 		return text, nil
 	end
-	--: is_function(strict, { List(Block), Number }, { Optional(String), Optional(String) })
 	local next_note = 1
 	local function write(text, place, kind)
 		--: is(text, String); is(place, source.TextPlace); is(kind, String)
+		--: returns(Optional(String), Optional(String))
 		if place.kind == "fenced" then return text:gsub("\n", "\n" .. place.before), nil end
 		if kind == "code" then
 			if text:find("[`\n]") then return nil, "this can't be in code in a line of text" end
@@ -1563,7 +1568,6 @@ function M.language(parts)
 		end
 		return text_written(text, place.before, parts.own), nil
 	end
-	--: is_function(write, { String, source.TextPlace, String }, { Optional(String), Optional(String) })
 	local read = read_with(parts)
 	return {
 		read = function(texts)
@@ -1656,11 +1660,11 @@ function M.language(parts)
 		end,
 	}
 end
---: is_function(M.language, { Parts }, { source.Language })
 
 function M.reader(tools, parts)
 	--: is(tools, results.Tools)
 	--: is(parts, Optional(Parts))
+	--: returns(documents.Reader)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original)
 		--: is(told, results.Told(results.WithLosses(documents.Document)))
@@ -1671,10 +1675,10 @@ function M.reader(tools, parts)
 		return results.later(tools, told, results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, parts = { original.content }, reading = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), none))
 	end }
 end
---: is_function(M.reader, { results.Tools, Optional(Parts) }, { documents.Reader })
 
 function M.writer(tools)
 	--: is(tools, results.Tools)
+	--: returns(documents.Writer)
 	return { formats = { M.FORMAT }, write = function(new, told)
 		--: is(new, documents.New)
 		--: is(told, results.Told(results.WithLosses(String)))
@@ -1685,6 +1689,5 @@ function M.writer(tools)
 		return results.later(tools, told, results.with_losses(text .. "\n", losses))
 	end }
 end
---: is_function(M.writer, { results.Tools }, { documents.Writer })
 
 return M

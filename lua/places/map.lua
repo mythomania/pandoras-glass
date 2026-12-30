@@ -36,6 +36,7 @@ local KINDS = { "amenity", "shop", "tourism", "leisure", "historic", "place", "r
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Map_), Optional(String))
 	local root, why = xml.read(text)
 	if not root then return nil, why end
 	if root.name ~= "osm" then return nil, "it isn't a map of OpenStreetMap" end
@@ -44,6 +45,7 @@ function M.read(text)
 		--: is(element, xml.Element)
 		--: is(tags, Map(String, String))
 		--: is(position, Position)
+		--: returns()
 		local street, number, town = tags["addr:street"], tags["addr:housenumber"], tags["addr:city"]
 		if not tags.name and not number then return end
 		local kinds, lines = {}, {}
@@ -53,7 +55,6 @@ function M.read(text)
 		if town then lines[#lines + 1] = (tags["addr:postcode"] and tags["addr:postcode"] .. " " or "") .. town end
 		own.named[#own.named + 1] = { name = tags.name or "", address = table.concat(lines, ", "), position = position, tags = kinds }
 	end
-	--: is_function(add_place, { xml.Element, Map(String, String), Position }, {})
 	for _, one in ipairs(xml.children(root, nil, nil)) do
 		local tags, id = {}, one.attributes.id or ""
 		--: is(tags, Map(String, String))
@@ -78,11 +79,11 @@ function M.read(text)
 	end
 	return own, nil
 end
---: is_function(M.read, { String }, { Optional(Map_), Optional(String) })
 
 --: PlacesOptions = { tools = results.Tools, map = Map_ }
 function M.places(options)
 	--: is(options, PlacesOptions)
+	--: returns(places.Places)
 	local tools, map, positions = options.tools, options.map, {}
 	--: is(positions, List(Position))
 	local pieces = by_pieces.new() --: is(pieces, by_pieces.Pieces(Number))
@@ -117,12 +118,12 @@ function M.places(options)
 		return results.later(tools, told, results.done(best))
 	end }
 end
---: is_function(M.places, { PlacesOptions }, { places.Places })
 
 --: WaysOptions = { tools = results.Tools, map = Map_, by = OneOf("foot", "bicycle", "car") }
 local function speed_of(tags, by)
 	--: is(tags, Map(String, String))
 	--: is(by, OneOf("foot", "bicycle", "car"))
+	--: returns(Optional(Number))
 	local kind = tags.highway or ""
 	local access = tags[by == "car" and "motor_vehicle" or by] or tags.access or ""
 	if FORBIDDEN[access] then return nil end
@@ -137,10 +138,10 @@ local function speed_of(tags, by)
 	if by == "foot" then return (is_open or FOR_WALKING[kind]) and (kind == "steps" and 2 or 5) or nil end
 	return (is_open or FOR_CYCLING[kind]) and 15 or nil
 end
---: is_function(speed_of, { Map(String, String), OneOf("foot", "bicycle", "car") }, { Optional(Number) })
 
 function M.ways(options)
 	--: is(options, WaysOptions)
+	--: returns(places.Ways)
 	local map, by, edges = options.map, options.by, {}
 	--: is(edges, Map(String, List(Edge)))
 	for _, road in ipairs(map.roads) do
@@ -166,24 +167,29 @@ function M.ways(options)
 	table.sort(ids)
 	for i, id in ipairs(ids) do positions[i] = map.nodes[id] end
 	local number_nearest = nearest_of(positions)
-	local function nearest(position) return ids[number_nearest(position) or 0] end
-	--: is_function(nearest, { Position }, { Optional(String) })
+	local function nearest(position)
+		--: is(position, Position)
+		--: returns(Optional(String))
+		return ids[number_nearest(position) or 0]
+	end
 	-- Dijkstra, with a heap of { seconds, id }.
 	local function find(from, to)
 		--: is(from, String)
 		--: is(to, String)
+		--: returns(Optional(Map(String, Reached)))
 		local reached, heap = { [from] = { seconds = 0, from = nil, edge = nil, is_done = false } }, { { seconds = 0, id = from } }
 		--: is(reached, Map(String, Reached)); is(heap, List({ seconds = Number, id = String }))
 		local function less(i, k)
 			--: is(i, Number)
 			--: is(k, Number)
+			--: returns(Boolean)
 			local a, b = heap[i], heap[k]
 			return a ~= nil and b ~= nil and a.seconds < b.seconds
 		end
-		--: is_function(less, { Number, Number }, { Boolean })
 		local function push(seconds, id)
 			--: is(seconds, Number)
 			--: is(id, String)
+			--: returns()
 			heap[#heap + 1] = { seconds = seconds, id = id }
 			local i = #heap
 			while i > 1 and less(i, math.floor(i / 2)) do
@@ -191,7 +197,6 @@ function M.ways(options)
 				heap[i], heap[up], i = heap[up], heap[i], up
 			end
 		end
-		--: is_function(push, { Number, String }, {})
 		while #heap > 0 do
 			local first = heap[1]
 			local last = table.remove(heap)
@@ -220,7 +225,6 @@ function M.ways(options)
 		end
 		return nil
 	end
-	--: is_function(find, { String, String }, { Optional(Map(String, Reached)) })
 	return { by = by, find_ways = function(trip, told)
 		local from, to = nearest(trip.from), nearest(trip.to)
 		local reached = from and to and find(from, to)
@@ -245,6 +249,5 @@ function M.ways(options)
 		return results.later(options.tools, told, results.done({ way }))
 	end }
 end
---: is_function(M.ways, { WaysOptions }, { places.Ways })
 
 return M

@@ -29,6 +29,7 @@ return function(c, memory, turns, log)
 	local numbers, room = memory.Doubles(c.WIN_EVENT), memory.Bytes(4096)
 
 	local function next_event()
+		--: returns(Optional(Event), Number)
 		local length = c.win_next_event(numbers, room) - 1
 		if length > room:size() then
 			room = memory.Bytes(length)
@@ -42,7 +43,6 @@ return function(c, memory, turns, log)
 		--: is(event, Event)
 		return event, numbers:get(1)
 	end
-	--: is_function(next_event, {}, { Optional(Event), Number })
 
 	local function serve()
 		while true do
@@ -61,6 +61,7 @@ return function(c, memory, turns, log)
 	end
 
 	local function screens()
+		--: returns(List(Screen))
 		local list, about, index = {}, memory.Doubles(c.WIN_SCREEN), 0
 		--: is(list, List(Screen))
 		while true do
@@ -70,15 +71,17 @@ return function(c, memory, turns, log)
 			end)
 			if not called then return list end
 			local name, about_it = called:match("^([^\n]*)\n?(.*)$")
-			local function rect(at) return { x = about:get(at), y = about:get(at + 1), w = about:get(at + 2), h = about:get(at + 3) } end
-			--: is_function(rect, { Number }, { Rect })
+			local function rect(at)
+				--: is(at, Number)
+				--: returns(Rect)
+				return { x = about:get(at), y = about:get(at + 1), w = about:get(at + 2), h = about:get(at + 3) }
+			end
 			local one = { name = name or called, about = about_it or "", all = rect(0), free = rect(4), scale = about:get(8) }
 			--: is(one, Screen)
 			table.insert(list, about:get(9) == 1 and 1 or #list + 1, one)
 			index = index + 1
 		end
 	end
-	--: is_function(screens, {}, { List(Screen) })
 
 	local desk = { own = function(number, one)
 		--: is(number, Number); is(one, Optional(Heard))

@@ -79,23 +79,24 @@ local M = {}
 function M.new(title, when)
 	--: is(title, String)
 	--: is(when, When)
+	--: returns(NewEvent)
 	return { title = title, when = when, place = "", notes = "", link = "", labels = {}, is_busy = true, guests = {}, reminders = {}, repeats = nil }
 end
---: is_function(M.new, { String, When }, { NewEvent })
 
 -- From when on and until when it is, for somebody whose clocks are ahead of UTC as offset_at says.
 function M.times_of(when, unix_of)
 	--: is(when, When)
 	--: is(unix_of, Function({ Number }, { Number }))
+	--: returns(Number, Number)
 	if when.is == "times" then return when.from_unix_seconds, when.to_unix_seconds end
 	if when.is == "wall clock" then return unix_of(when.from_clock), unix_of(when.to_clock) end
 	return unix_of(days.number(when.first_day) * 86400), unix_of((days.number(when.last_day) + 1) * 86400)
 end
---: is_function(M.times_of, { When, Function({ Number }, { Number }) }, { Number, Number })
 
 function M.properties_of(event, unix_of)
 	--: is(event, Event)
 	--: is(unix_of, Function({ Number }, { Number }))
+	--: returns(List(property.Property))
 	local from, to = M.times_of(event.when, unix_of)
 	local all = { property.title(event.title), { is = "time", name = "starts_at", unix_seconds = from }, { is = "time", name = "ends_at", unix_seconds = to }, { is = "yes or no", name = "is_busy", is_so = event.is_busy },
 		{ is = "yes or no", name = "is_canceled", is_so = event.is_canceled } }
@@ -118,12 +119,12 @@ function M.properties_of(event, unix_of)
 	end
 	return all
 end
---: is_function(M.properties_of, { Event, Function({ Number }, { Number }) }, { List(property.Property) })
 
 function M.findable(calendar, period, unix_of)
 	--: is(calendar, Calendar)
 	--: is(period, Period)
 	--: is(unix_of, Function({ Number }, { Number }))
+	--: returns(finding.Findable(Event))
 	return finding.by_looking(function(told)
 		--: is(told, results.Told(results.Part(Event)))
 		return calendar.list_events(period, function(listed) if listed.is == "done" then told(results.part(listed.value.value, nil, listed.value.losses)) else told(listed) end end)
@@ -132,16 +133,15 @@ function M.findable(calendar, period, unix_of)
 		return M.properties_of(event, unix_of)
 	end)
 end
---: is_function(M.findable, { Calendar, Period, Function({ Number }, { Number }) }, { finding.Findable(Event) })
 
 -- For impls: a Source of all events, whenever they are. What repeats is there once, as its first time. A calendar without one can only be asked for a period.
 M.sources = weak_map() --: is(M.sources, Map(Calendar, sources.Source(Event)))
 
 function M.source(calendar)
 	--: is(calendar, Calendar)
+	--: returns(Optional(sources.Source(Event)))
 	return M.sources[calendar]
 end
---: is_function(M.source, { Calendar }, { Optional(sources.Source(Event)) })
 
 -- unix_of: for whole days, and for what is by the clock on the wall.
 function M.free_times(calendars, period, at_least_seconds, unix_of, told)
@@ -150,6 +150,7 @@ function M.free_times(calendars, period, at_least_seconds, unix_of, told)
 	--: is(at_least_seconds, Number)
 	--: is(unix_of, Function({ Number }, { Number }))
 	--: is(told, results.Told(List(Free)))
+	--: returns(Running)
 	local steps, busy, i = results.steps(), {}, 0
 	--: is(busy, List(Free))
 	local function finish()
@@ -168,6 +169,7 @@ function M.free_times(calendars, period, at_least_seconds, unix_of, told)
 		told(results.done(free))
 	end
 	local function go_on()
+		--: returns()
 		i = i + 1
 		local calendar = calendars[i]
 		if not calendar then return finish() end
@@ -182,11 +184,9 @@ function M.free_times(calendars, period, at_least_seconds, unix_of, told)
 			go_on()
 		end))
 	end
-	--: is_function(go_on, {}, {})
 	if #calendars == 0 then error("no calendars", 0) end
 	go_on()
 	return steps.running
 end
---: is_function(M.free_times, { List(Calendar), Period, Number, Function({ Number }, { Number }), results.Told(List(Free)) }, { Running })
 
 return M

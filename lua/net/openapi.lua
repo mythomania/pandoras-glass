@@ -44,6 +44,7 @@ local PLACES = { path = "path", query = "query", header = "header", cookie = "co
 local PREFERRED = { "^application/json", "[+/]json", "^application/x%-www%-form%-urlencoded", "^multipart/form%-data", "[+/]xml", "" }
 local function best_media(content)
 	--: is(content, Fields)
+	--: returns(Optional(String))
 	for _, pattern in ipairs(PREFERRED) do
 		for _, media in ipairs(sorted(content)) do
 			if media:find(pattern) then return media end
@@ -51,10 +52,10 @@ local function best_media(content)
 	end
 	return nil
 end
---: is_function(best_media, { Fields }, { Optional(String) })
 
 function M.read(document)
 	--: is(document, Json)
+	--: returns(Optional(Read), Optional(String))
 	local top = fields_of(document)
 	if not top then return nil, "not a record" end
 	local is_old = text_of(top.swagger) ~= nil or type(top.swagger) == "number"
@@ -72,40 +73,41 @@ function M.read(document)
 	local function follow(value, place)
 		--: is(value, Optional(Json))
 		--: is(place, String)
+		--: returns(Optional(Fields))
 		if value == nil then return nil end
 		local own = fields_of(reader.follow(value))
 		if not own then gap(place, "a reference that leads nowhere") end
 		return own
 	end
-	--: is_function(follow, { Optional(Json), String }, { Optional(Fields) })
 
 	-- Which of the document's keys a "security" wants: any one of these lists, all of its names.
 	local function keys_of(value)
 		--: is(value, Optional(Json))
+		--: returns(List(List(String)))
 		local result = {}
 		--: is(result, List(List(String)))
 		for _, one in ipairs(items_of(value) or {}) do result[#result + 1] = sorted(fields_of(one) or NONE) end
 		return result
 	end
-	--: is_function(keys_of, { Optional(Json) }, { List(List(String)) })
 
 	-- What is sent as this media type.
 	local function type_as(media, wanted, place)
 		--: is(media, String)
 		--: is(wanted, Optional(Json))
 		--: is(place, String)
+		--: returns(types.Type)
 		local own = fields_of(wanted)
 		-- OpenAPI 3.1, "Considerations for File Uploads" and "Media Type Object": any bytes are described by no schema or an empty one.
 		if media == "application/octet-stream" and (wanted == nil or own and next(own) == nil) then return { is = "bytes" } end
 		if wanted == nil then return types.anything("no schema") end
 		return reader.type(wanted, place)
 	end
-	--: is_function(type_as, { String, Optional(Json), String }, { types.Type })
 
 	-- The type of what has a "content", a "schema" or, in 2.0, is a schema itself, and the media type if that says how it's written.
 	local function type_of(value, place)
 		--: is(value, Fields)
 		--: is(place, String)
+		--: returns(types.Type, Optional(String))
 		local content = fields_of(value.content)
 		if content then
 			local media = best_media(content)
@@ -124,7 +126,6 @@ function M.read(document)
 		gap(place, "a parameter without a type")
 		return types.anything("no type is given"), nil
 	end
-	--: is_function(type_of, { Fields, String }, { types.Type, Optional(String) })
 
 	local paths = fields_of(top.paths) or NONE
 	for _, path in ipairs(sorted(paths)) do
@@ -327,11 +328,11 @@ function M.read(document)
 	return { about = { name = text_of(info.title) or "", about = text_of(info.description) or "", operations = operations, names = reader.names, gaps = gaps },
 		routes = list, bases = bases, keys = keys }
 end
---: is_function(M.read, { Json }, { Optional(Read), Optional(String) })
 
 function M.sign(keys, secrets)
 	--: is(keys, Map(String, Key))
 	--: is(secrets, Map(String, String))
+	--: returns(routes.Sign)
 	return function(request, wanted)
 		--: is(request, http.Request)
 		--: is(wanted, List(List(String)))
@@ -363,6 +364,5 @@ function M.sign(keys, secrets)
 		return nil, "the key " .. missing .. " is missing"
 	end
 end
---: is_function(M.sign, { Map(String, Key), Map(String, String) }, { routes.Sign })
 
 return M

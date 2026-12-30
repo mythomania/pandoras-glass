@@ -40,13 +40,17 @@ local LINES_AT_ONCE, MOST_EVENTS = 500, 64
 local STATES = { going = "going", unknown = "going", failed = "failed", paused = "paused" }
 --: is(STATES, Map(String, terminal.WayState))
 
-local function has_focus_in(focus) return focus.is_in_front end
---: is_function(has_focus_in, { terminal.Focus }, { Boolean })
+local function has_focus_in(focus)
+	--: is(focus, terminal.Focus)
+	--: returns(Boolean)
+	return focus.is_in_front
+end
 
 -- What the keys of a text send, or why there are none for it.
 local function typed(text, input)
 	--: is(text, String)
 	--: is(input, screens.Input)
+	--: returns(Optional(String), Optional(String))
 	if not json.is_utf8(text) then return nil, "this isn't a text" end
 	local out = {}
 	--: is(out, List(String))
@@ -59,10 +63,10 @@ local function typed(text, input)
 	end
 	return table.concat(out)
 end
---: is_function(typed, { String, screens.Input }, { Optional(String), Optional(String) })
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Held)
 	local tools = options.tools
 	local size, name = options.size, options.name
 	local cell_width, cell_height = size.cell_width_pixels or 0, size.cell_height_pixels or 0
@@ -113,6 +117,7 @@ function M.new(options)
 
 	local function data_of(picture)
 		--: is(picture, pictures.Picture)
+		--: returns(terminal.PictureData)
 		local before = seen_pictures[picture]
 		if before then return before end
 		local data = { kind = picture.kind, width = picture.width, height = picture.height, bytes = picture.bytes }
@@ -120,10 +125,10 @@ function M.new(options)
 		seen_pictures[picture] = data
 		return data
 	end
-	--: is_function(data_of, { pictures.Picture }, { terminal.PictureData })
 
 	-- What is seen, of the same tables as before where nothing is different.
 	local function look()
+		--: returns(Screen)
 		local list, by_number, input = {}, {}, screen:input()
 		--: is(list, List(terminal.Row)); is(by_number, Map(Number, terminal.Row))
 		for y, row in ipairs(screen:rows()) do
@@ -157,7 +162,6 @@ function M.new(options)
 			takes_pointer = input.pointer ~= "none", takes_wheel = input.pointer ~= "none" or input.wheel_is_arrows, knows_pasting = input.marks_pasted,
 			colors = { text = changed[256], back = changed[257], cursor = changed[258], palette = palette }, waits_for = ending == nil and waits_for or nil, progress = ending == nil and progress or nil, ending = ending }
 	end
-	--: is_function(look, {}, { Screen })
 
 	local function look_for_password()
 		if not program or ending then return end
@@ -190,11 +194,11 @@ function M.new(options)
 		if waits_for == "a password" then tools.wake(look_for_password, now + LOOK_AGAIN_MS) end
 	end
 	function soon()
+		--: returns()
 		if is_due then return end
 		is_due = true
 		tools.wake(frame, math.max(tools.now_ms(), last_frame + FRAME_MS))
 	end
-	--: is_function(soon, {}, {})
 
 	local own, forget = nil, options.forget --: is(own, Optional(Terminal))
 	-- Once what was there before is here, or it's clear that it doesn't come.
@@ -217,6 +221,7 @@ function M.new(options)
 	local function soon_after(told, act)
 		--: is(told, results.Told(T))
 		--: is(act, Function({ results.Told(T) }, { results.Running }))
+		--: returns(results.Running)
 		if is_loaded or why_not then return act(told) end
 		local steps = results.steps()
 		when_loaded(function()
@@ -224,11 +229,11 @@ function M.new(options)
 		end)
 		return steps.running
 	end
-	--: is_function(soon_after, { results.Told(T), Function({ results.Told(T) }, { results.Running }) }, { results.Running })
 	-- What is told once bytes are on their way.
 	local function send(bytes, told)
 		--: is(bytes, String)
 		--: is(told, results.Told(Nothing))
+		--: returns(results.Running)
 		if ending then return results.later(tools, told, results.failed("the program has ended")) end
 		if is_gone or not program then return results.later(tools, told, results.failed("the terminal was taken away from the program")) end
 		if why_not then return results.later(tools, told, { is = "not now", why = why_not, again_in_ms = nil }) end
@@ -236,11 +241,11 @@ function M.new(options)
 		if waits_for == "a command" and bytes:find("[\r\n]") then waits_for = nil end
 		return results.later(tools, told, results.nothing)
 	end
-	--: is_function(send, { String, results.Told(Nothing) }, { results.Running })
 
 	local function list_from(last, told)
 		--: is(last, Number)
 		--: is(told, results.Told(results.Part(terminal.Line)))
+		--: returns(results.Running)
 		local history, lines, number = screen.history, {}, last
 		--: is(lines, List(terminal.Line))
 		while number >= history.first and #lines < LINES_AT_ONCE do
@@ -252,7 +257,6 @@ function M.new(options)
 		if number >= history.first then more = function(own_told) return list_from(number, own_told) end end
 		return results.later(tools, told, results.part(lines, more))
 	end
-	--: is_function(list_from, { Number, results.Told(results.Part(terminal.Line)) }, { results.Running })
 
 	local made = {
 		name = name,
@@ -398,6 +402,5 @@ function M.new(options)
 	--: is(held, Held)
 	return held
 end
---: is_function(M.new, { Options }, { Held })
 
 return M

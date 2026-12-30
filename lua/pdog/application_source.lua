@@ -19,6 +19,7 @@ return function(o)
 	local all, index, read_at, reading, waiting, trouble = nil, nil, 0, false, {}, nil --: is(trouble, Optional(String))
 	--: is(all, Optional(applications.Applications)); is(index, Optional(by_pieces.Pieces(applications.Application))); is(waiting, List(Function({}, {})))
 	local function read_again()
+		--: returns()
 		local own = all
 		if reading or not own then return end
 		reading = true
@@ -41,7 +42,6 @@ return function(o)
 			for _, go_on in ipairs(some) do go_on() end
 		end)
 	end
-	--: is_function(read_again, {}, {})
 	local made = { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
 		all = all or o.load()
 		return { ask = function(words, add, ended)

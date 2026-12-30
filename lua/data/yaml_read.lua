@@ -49,6 +49,7 @@ local OLD_WORDS = { yes = "true", on = "true", no = "false", off = "false" } --:
 -- https://yaml.org/type/ has the types of 1.1. It also has y and n, which PyYAML and others leave as texts.
 function M.doubt(source)
 	--: is(source, String)
+	--: returns(Optional(String))
 	local first = byte(source)
 	if not first then return nil end
 	local word = #source <= 3 and OLD_WORDS[source:lower()]
@@ -59,7 +60,6 @@ function M.doubt(source)
 	if find(source, "^[-+]?0b[01_]+$") or kind_of(source) == "text" and find(source, "^[-+]?[%d.][%d_.]*$") and find(source, "_", 1, true) then return "a number" end
 	return nil
 end
---: is_function(M.doubt, { String }, { Optional(String) })
 -- Not marked where it is, as nearly everything reads it so and means it; but a new text gets quotes.
 function M.is_date(source)
 	--: is(source, String)
@@ -69,12 +69,16 @@ end
 -- Places ----------------------------------------------------------------------------------------
 -- In here, places are those of Lua: from 1, and the last byte is one of it.
 
-local function is_space(c) return c == nil or c == SPACE or c == NEWLINE or c == TAB or c == RETURN end
---: is_function(is_space, { Optional(Number) }, { Boolean })
+local function is_space(c)
+	--: is(c, Optional(Number))
+	--: returns(Boolean)
+	return c == nil or c == SPACE or c == NEWLINE or c == TAB or c == RETURN
+end
 
 -- From behind something to the next that says something: where that is, how far in its line begins, or nil if it's still the same line; found: the comments on the way.
 local function gap(r, p, found)
 	--: is(r, Reading); is(p, Number); is(found, List(Span))
+	--: returns(Number, Optional(Number))
 	local text, stop, line = r.text, r.stop, nil
 	--: is(line, Optional(Number))
 	while true do
@@ -92,27 +96,27 @@ local function gap(r, p, found)
 		else return q, line and q - line - 1 or nil end
 	end
 end
---: is_function(gap, { Reading, Number, List(Span) }, { Number, Optional(Number) })
 
 local function column(text, p)
 	--: is(text, String); is(p, Number)
+	--: returns(Number)
 	local at = p - 1
 	while at > 0 and byte(text, at) ~= NEWLINE do at = at - 1 end
 	return p - at - 1
 end
---: is_function(column, { String, Number }, { Number })
 
 local function line_end(r, p)
 	--: is(r, Reading); is(p, Number)
+	--: returns(Number)
 	local last = (find(r.text, "\n", p, true) or #r.text + 1) - 1
 	if byte(r.text, last) == RETURN and last >= p then last = last - 1 end
 	return last < r.stop and last or r.stop
 end
---: is_function(line_end, { Reading, Number }, { Number })
 
 -- The end of the last line that says something and begins further in than `col`, from the line of p on, that one always.
 local function region_end(r, p, col)
 	--: is(r, Reading); is(p, Number); is(col, Number)
+	--: returns(Number)
 	local text, last, at = r.text, line_end(r, p), p
 	while true do
 		local nl = find(text, "\n", at, true)
@@ -128,7 +132,6 @@ local function region_end(r, p, col)
 	while last > p and is_space(byte(text, last)) do last = last - 1 end
 	return max(last, p - 1)
 end
---: is_function(region_end, { Reading, Number, Number }, { Number })
 
 local function is_dash(text, p)
 	--: is(text, String); is(p, Number)
@@ -155,6 +158,7 @@ end
 -- What is between two double quotes; nil if something behind a \ isn't known.
 local function unescaped(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	if not find(text, "\\", 1, true) then return folded(text) end
 	local out, from = {}, 1
 	--: is(out, List(String))
@@ -183,11 +187,11 @@ local function unescaped(text)
 		else return nil end
 	end
 end
---: is_function(unescaped, { String }, { Optional(String) })
 
 -- The quote that closes the one at p, or nil if none does before a line that isn't further in than `col`.
 local function quote_end(r, p, col)
 	--: is(r, Reading); is(p, Number); is(col, Number)
+	--: returns(Optional(Number))
 	local text, at = r.text, p + 1
 	local what = byte(text, p) == QUOTE and '["\\\n]' or "['\n]"
 	while true do
@@ -204,18 +208,18 @@ local function quote_end(r, p, col)
 		else at = q + 2 end
 	end
 end
---: is_function(quote_end, { Reading, Number, Number }, { Optional(Number) })
 
 local function broken(from, to, text, why)
 	--: is(from, Number); is(to, Number); is(text, String); is(why, String)
+	--: returns(Node)
 	local node = tree.new("mistake", from - 1, to)
 	node.value, node.entry.why = sub(text, from, to), why
 	return node
 end
---: is_function(broken, { Number, Number, String, String }, { Node })
 
 local function quoted(r, p, col)
 	--: is(r, Reading); is(p, Number); is(col, Number)
+	--: returns(Node, Number)
 	local text, closed = r.text, quote_end(r, p, col)
 	if not closed then
 		local last = line_end(r, p)
@@ -229,11 +233,11 @@ local function quoted(r, p, col)
 	node.value, node.style = value, style
 	return node, closed + 1
 end
---: is_function(quoted, { Reading, Number, Number }, { Node, Number })
 
 -- Where a plain text ends in its line: before ": ", " #", or in brackets before these.
 local function plain_end(r, p, in_brackets)
 	--: is(r, Reading); is(p, Number); is(in_brackets, Boolean)
+	--: returns(Number)
 	local text, at = r.text, p
 	while true do
 		local q = find(text, in_brackets and "[:#\n,%[%]{}]" or "[:#\n]", at) or #text + 1
@@ -256,11 +260,11 @@ local function plain_end(r, p, in_brackets)
 	while at >= p and is_space(byte(text, at)) do at = at - 1 end
 	return at
 end
---: is_function(plain_end, { Reading, Number, Boolean }, { Number })
 
 -- With the lines that go on with it.
 local function plain(r, p, col, in_brackets)
 	--: is(r, Reading); is(p, Number); is(col, Number); is(in_brackets, Boolean)
+	--: returns(Node, Number)
 	local text, last = r.text, plain_end(r, p, in_brackets)
 	if last < p then last = p end
 	local is_long = false
@@ -285,11 +289,11 @@ local function plain(r, p, col, in_brackets)
 	node.value, node.style = source, "plain"
 	return node, last + 1
 end
---: is_function(plain, { Reading, Number, Number, Boolean }, { Node, Number })
 
 -- A text after | or > (section 8.1).
 local function lines_text(r, p, col)
 	--: is(r, Reading); is(p, Number); is(col, Number)
+	--: returns(Node, Number)
 	local text = r.text
 	local first_last = line_end(r, p)
 	local head = sub(text, p, first_last)
@@ -344,13 +348,13 @@ local function lines_text(r, p, col)
 	node.value, node.style = value, style
 	return node, last + 1
 end
---: is_function(lines_text, { Reading, Number, Number }, { Node, Number })
 
 -- Values -------------------------------------------------------------------------------------------
 
 -- What stands before a value: `&name` and `!tag`. Where that ends, and the place behind the space after it.
 local function marks_at(r, p)
 	--: is(r, Reading); is(p, Number)
+	--: returns(String, String, Number)
 	local text, anchor, tag, at = r.text, "", "", p
 	while true do
 		local mark, word, after = text:match("^([&!])([^ \t\r\n,%[%]{}]*)()", at)
@@ -361,11 +365,11 @@ local function marks_at(r, p)
 		if after == at then return anchor, tag, at end
 	end
 end
---: is_function(marks_at, { Reading, Number }, { String, String, Number })
 
 local PLAIN_TAGS = { ["!!int"] = true, ["!!float"] = true, ["!!bool"] = true, ["!!null"] = true } --: is(PLAIN_TAGS, Set(String))
 local function mark(r, node, anchor, tag, from)
 	--: is(r, Reading); is(node, Node); is(anchor, String); is(tag, String); is(from, Number)
+	--: returns()
 	if tag ~= "" then
 		node.tag = tag
 		if not tree.is_holder(node) and node.kind ~= "mistake" and not PLAIN_TAGS[tag] then node.kind = "text" end
@@ -373,12 +377,12 @@ local function mark(r, node, anchor, tag, from)
 	end
 	if anchor ~= "" then node.anchor, r.named[anchor] = anchor, node end
 end
---: is_function(mark, { Reading, Node, String, String, Number }, {})
 
 local flow
 -- What is written in one place, for a value that isn't lists or records in lines.
 local function value(r, p, col, in_brackets)
 	--: is(r, Reading); is(p, Number); is(col, Number); is(in_brackets, Boolean)
+	--: returns(Node, Number)
 	local text = r.text
 	local c = byte(text, p) or 0
 	if c == QUOTE or c == SINGLE then return quoted(r, p, col) end
@@ -399,7 +403,6 @@ local function value(r, p, col, in_brackets)
 	end
 	return plain(r, p, col, in_brackets)
 end
---: is_function(value, { Reading, Number, Number, Boolean }, { Node, Number })
 
 -- `[a, b]` or `{a: b}`.
 flow = function(r, p, col)
@@ -412,12 +415,12 @@ flow = function(r, p, col)
 	local at = p + 1
 	local function ended(last, why)
 		--: is(last, Number); is(why, Optional(String))
+		--: returns(Node, Number)
 		r.depth = r.depth - 1
 		node.entry.value_to, node.entry.to, node.entry.last, node.entry.why = last, last, last, why
 		for _, one in ipairs(node.comments) do r.comments[#r.comments + 1] = one end
 		return node, last + 1
 	end
-	--: is_function(ended, { Number, Optional(String) }, { Node, Number })
 	local missing = "Missing closing " .. (is_list and "]" or "}") .. "."
 	if r.depth > MOST_DEPTH then return ended(region_end(r, p, col), "Nested too deep.") end
 	local last = p
@@ -498,6 +501,7 @@ end
 -- The name that a line begins with at p, and the place behind its colon; nil if it has none.
 local function key_at(r, p)
 	--: is(r, Reading); is(p, Number)
+	--: returns(Optional(Key))
 	local text = r.text
 	local _, _, from = marks_at(r, p)
 	local c = byte(text, from) or 0
@@ -518,13 +522,13 @@ local function key_at(r, p)
 	if last < from then return { from = from, to = from - 1, name = "", after = colon + 1, why = nil } end
 	return { from = from, to = last, name = sub(text, from, last), after = colon + 1, why = nil }
 end
---: is_function(key_at, { Reading, Number }, { Optional(Key) })
 
 local block
 
 -- What comes behind "name:" or "-", whose line begins at col. entry is that of what it returns, and begins at from.
 local function after_mark(r, p, col, is_named, from)
 	--: is(r, Reading); is(p, Number); is(col, Number); is(is_named, Boolean); is(from, Number)
+	--: returns(Node, Number)
 	local text = r.text
 	local s = find(text, "[^ \t]", p) or #text + 1
 	if s > r.stop then s = r.stop + 1 end
@@ -578,7 +582,6 @@ local function after_mark(r, p, col, is_named, from)
 	entry.last = entry.to
 	return node, after
 end
---: is_function(after_mark, { Reading, Number, Number, Boolean, Number }, { Node, Number })
 
 -- What begins at p, which is `col` bytes into its line. Lines that aren't further in than `parent` don't belong to it.
 block = function(r, p, col, parent)
@@ -652,6 +655,7 @@ end
 
 local function doubts_in(node, uses)
 	--: is(node, Node); is(uses, Map(String, Number))
+	--: returns()
 	local entry = node.entry
 	if node.kind == "text" and node.style == "plain" and node.tag == "" or node.kind == "number" then
 		local other = M.doubt(node.value)
@@ -661,16 +665,16 @@ local function doubts_in(node, uses)
 	if many > 0 then entry.uses, entry.note = many, "Also used in " .. many .. (many == 1 and " other place." or " other places.") end
 	for _, one in ipairs(node.items) do doubts_in(one, uses) end
 end
---: is_function(doubts_in, { Node, Map(String, Number) }, {})
 local function uses_in(node, uses)
 	--: is(node, Node); is(uses, Map(String, Number))
+	--: returns()
 	if node.kind == "same" then uses[node.value] = (uses[node.value] or 0) + 1 end
 	for _, one in ipairs(node.items) do uses_in(one, uses) end
 end
---: is_function(uses_in, { Node, Map(String, Number) }, {})
 
 function M.read(text, pause)
 	--: is(text, String); is(pause, Optional(Function({}, {})))
+	--: returns(tree.Read)
 	local root, comments = tree.new("file", 0, #text), {}
 	--: is(comments, List(Span))
 	-- Where documents begin and end, by lines.
@@ -678,6 +682,7 @@ function M.read(text, pause)
 	if sub(text, 1, 3) == "\239\187\191" then from, at = 4, 4 end
 	local function document(first, stop, is_said)
 		--: is(first, Number); is(stop, Number); is(is_said, Boolean)
+		--: returns()
 		local r = { text = text, stop = stop, comments = {}, named = {}, depth = 0, pause = pause } --: is(r, Reading)
 		local found = {} --: is(found, List(Span))
 		local q, far = gap(r, first, found)
@@ -709,7 +714,6 @@ function M.read(text, pause)
 		uses_in(node, uses)
 		doubts_in(node, uses)
 	end
-	--: is_function(document, { Number, Number, Boolean }, {})
 	while at <= #text do
 		local nl = find(text, "\n", at, true)
 		local next_ = nl and nl + 1 or #text + 1
@@ -738,16 +742,15 @@ function M.read(text, pause)
 	table.sort(comments, function(a, b) return a.from < b.from end)
 	return tree.finish(text, root, comments, M.TWICE, pause)
 end
---: is_function(M.read, { String, Optional(Function({}, {})) }, { tree.Read })
 
 function M.alone(source)
 	--: is(source, String)
+	--: returns(Optional(Node), Optional(String))
 	local read = M.read(source, nil)
 	local one, first = read.root.items[1], read.mistakes[1]
 	if first then return nil, first.why end
 	if not one or #read.root.items ~= 1 then return nil, "Only one value is allowed here." end
 	return one, nil
 end
---: is_function(M.alone, { String }, { Optional(Node), Optional(String) })
 
 return M

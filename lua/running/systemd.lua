@@ -26,17 +26,18 @@ return function(tools, service)
 		--: is(memory, Optional(wire.Whole))
 		--: is(read, Optional(wire.Whole))
 		--: is(written, Optional(wire.Whole))
+		--: returns(results.Result(running.Use))
 		local nanoseconds, bytes = systemd_units.number(processor), systemd_units.number(memory)
 		if not bytes then return results.failed("systemd doesn't measure this one") end
 		local use = { processor_seconds = nanoseconds and nanoseconds / 1e9, memory_bytes = bytes, read_bytes = systemd_units.number(read), written_bytes = systemd_units.number(written) } --: is(use, running.Use)
 		return results.done(use)
 	end
-	--: is_function(use_of, { Optional(wire.Whole), Optional(wire.Whole), Optional(wire.Whole), Optional(wire.Whole) }, { results.Result(running.Use) })
 
 	local function program_of(unit, name, invocation)
 		--: is(unit, unit_made.Properties)
 		--: is(name, String)
 		--: is(invocation, String)
+		--: returns(running.RunningProgram)
 		-- next(nil) if it isn't there any more
 		local function look(steps, fail, next_)
 			--: is(steps, results.Steps)
@@ -50,6 +51,7 @@ return function(tools, service)
 		local function ending(told, begun)
 			--: is(told, results.Told(results.Nothing))
 			--: is(begun, Optional(Function({ results.Steps }, {})))
+			--: returns(results.Running)
 			local steps = results.steps()
 			look(steps, told, function(now)
 				if not now then return told(results.nothing) end
@@ -59,11 +61,11 @@ return function(tools, service)
 			end)
 			return steps.running
 		end
-		--: is_function(ending, { results.Told(results.Nothing), Optional(Function({ results.Steps }, {})) }, { results.Running })
 		-- Freezing what is frozen is an error to systemd.
 		local function changing(from, change)
 			--: is(from, String)
 			--: is(change, Function({ results.Steps, results.Told(results.Nothing) }, {}))
+			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 			return function(told)
 				--: is(told, results.Told(results.Nothing))
 				local steps = results.steps()
@@ -75,7 +77,6 @@ return function(tools, service)
 				return steps.running
 			end
 		end
-		--: is_function(changing, { String, Function({ results.Steps, results.Told(results.Nothing) }, {}) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 		local program = { name = name:gsub("%.service$", ""):gsub("%.scope$", ""), command = nil, started_at_unix_seconds = systemd_units.seconds(unit.InactiveExitTimestamp), find_state = function(told)
 			local steps = results.steps()
@@ -115,13 +116,13 @@ return function(tools, service)
 		knowns[program] = { name = name, invocation = invocation }
 		return program
 	end
-	--: is_function(program_of, { unit_made.Properties, String, String }, { running.RunningProgram })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(running.RunningProgram)))
 		local steps, names, all = results.steps(), {}, {}
 		--: is(names, List(String)); is(all, List(running.RunningProgram))
 		local function next_one()
+			--: returns()
 			local name = table.remove(names, 1)
 			if not name then return told(results.done(all)) end
 			units.look(steps, name, told, function(unit)
@@ -131,7 +132,6 @@ return function(tools, service)
 				next_one()
 			end)
 		end
-		--: is_function(next_one, {}, {})
 		units.list_loaded(steps, { "*.service", "*.scope" }, told, function(found)
 			for _, one in ipairs(found) do if one.item4 ~= "inactive" and one.item4 ~= "failed" and one.item5 ~= "exited" then names[#names + 1] = one.item1 end end
 			next_one()

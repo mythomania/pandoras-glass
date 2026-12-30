@@ -46,6 +46,7 @@ return function(options)
 	local function keep(address, header)
 		--: is(address, Address)
 		--: is(header, String)
+		--: returns()
 		for one in (header .. ","):gsub(",(%s*[^%s=;,]+=)", "\n%1"):gmatch("([^\n]+)") do
 			local name, value, rest = one:gsub(",$", ""):match("^%s*([^=;]+)=([^;]*)(.*)$")
 			if name and value and rest then
@@ -74,9 +75,9 @@ return function(options)
 			end
 		end
 	end
-	--: is_function(keep, { Address, String }, {})
 	local function cookies_for(address)
 		--: is(address, Address)
+		--: returns(List(String))
 		local all, now = {}, tools.unix_time()
 		--: is(all, List(String))
 		for _, one in ipairs(cookies) do
@@ -86,20 +87,20 @@ return function(options)
 		end
 		return all
 	end
-	--: is_function(cookies_for, { Address }, { List(String) })
 
 	local function ask(request, hearing)
 		--: is(request, Request)
 		--: is(hearing, Hearing)
+		--: returns(results.Running)
 		local stop, is_over, first = nil, false, request.address
 		--: is(stop, Optional(Function({}, { Boolean })))
 		local function finish(trouble)
 			--: is(trouble, Optional(results.Trouble))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			hearing.ended(trouble)
 		end
-		--: is_function(finish, { Optional(results.Trouble) }, {})
 		local function later(why)
 			--: is(why, String)
 			tools.wake(function() finish(results.failed(why)) end, tools.now_ms())
@@ -109,6 +110,7 @@ return function(options)
 			--: is(address, Address)
 			--: is(body, String)
 			--: is(step, Number)
+			--: returns()
 			local port = address.port
 			if address.scheme ~= "http" and address.scheme ~= "https" or not port then return later(address.scheme .. ": URLs aren't supported") end
 			local reach = options.reach_of(address.scheme, address.host, port)
@@ -157,7 +159,6 @@ return function(options)
 				finish({ is = "not now", why = ending.why })
 			end })
 		end
-		--: is_function(go, { String, Address, String, Number }, {})
 		go(request.method, request.address, request.body, 1)
 		return { stop = function()
 			local own = stop
@@ -165,18 +166,17 @@ return function(options)
 			tools.wake(function() finish({ is = "stopped" }) end, tools.now_ms())
 		end }
 	end
-	--: is_function(ask, { Request, Hearing }, { results.Running })
 	local visitor = { ask = ask, fetch = function(address, most_bytes, told)
 		local pieces, count, from, kind, problem, running = {}, 0, address, "", nil, nil
 		--: is(pieces, List(String)); is(problem, Optional(results.Trouble)); is(running, Optional(results.Running))
 		local heard_ms, is_over = tools.now_ms(), false
 		local function watch()
+			--: returns()
 			if is_over then return end
 			if tools.now_ms() - heard_ms < SILENT_MS then return tools.wake(watch, heard_ms + SILENT_MS) end
 			problem = problem or results.failed("the server doesn't respond")
 			if running then running.stop() end
 		end
-		--: is_function(watch, {}, {})
 		local own = ask({ method = "GET", address = address, headers = {}, body = "" }, { head = function(at, head)
 			heard_ms = tools.now_ms()
 			from, kind = at, head.headers["content-type"] or ""

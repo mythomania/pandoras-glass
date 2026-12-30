@@ -40,25 +40,29 @@ local WRONG = "its reader answered wrongly"
 
 function M.finite(value, most)
 	--: is(value, Number); is(most, Number)
+	--: returns(Number)
 	-- NaN isn't as large as itself.
 	if value ~= value or value > most or value < -most then error(WRONG, 0) end
 	return value
 end
---: is_function(M.finite, { Number, Number }, { Number })
 
 -- What a face says of itself, from the JSON object that font.work has written.
 function M.read(text)
 	--: is(text, String)
+	--: returns(Face)
 	local f = values.fields((contents.read(text)))
-	local function word(value) return value ~= nil and values.text(value) or "" end
-	--: is_function(word, { Optional(contents.Json) }, { String })
+	local function word(value)
+		--: is(value, Optional(contents.Json))
+		--: returns(String)
+		return value ~= nil and values.text(value) or ""
+	end
 	local function map(value)
 		--: is(value, Optional(contents.Json))
+		--: returns(Map(String, Number))
 		local out = {} --: is(out, Map(String, Number))
 		for key, one in pairs(values.fields(value)) do out[key] = values.number(one) end
 		return out
 	end
-	--: is_function(map, { Optional(contents.Json) }, { Map(String, Number) })
 	local ranges, axes, styles, features = {}, {}, {}, {} --: is(ranges, List(Number)); is(axes, List(Axis)); is(styles, List(Style)); is(features, List(Feature))
 	local last = -1
 	for i, one in ipairs(values.items(f.ranges)) do
@@ -91,6 +95,5 @@ function M.read(text)
 	--: is(out, Face)
 	return out
 end
---: is_function(M.read, { String }, { Face })
 
 return M

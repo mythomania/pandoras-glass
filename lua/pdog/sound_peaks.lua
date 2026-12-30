@@ -73,38 +73,39 @@ local A_DAY = 86400
 -- What ui.toolbar's Slider draws of them, in a file of `length` seconds.
 function M.wave(peaks, length)
 	--: is(peaks, films.Peaks); is(length, Number)
+	--: returns(toolbars.Wave)
 	local wave = { pairs = peaks.pairs, count = peaks.count, share = length > 0 and peaks.count * peaks.per / peaks.rate / length or 1 } --: is(wave, toolbars.Wave)
 	return wave
 end
---: is_function(M.wave, { films.Peaks, Number }, { toolbars.Wave })
 
 function M.is_clipped(peaks, i)
 	--: is(peaks, films.Peaks); is(i, Number)
+	--: returns(Boolean)
 	local byte = peaks.clipped:byte(floor(i / 8) + 1) or 0
 	return floor(byte / 2 ^ (i % 8)) % 2 == 1
 end
---: is_function(M.is_clipped, { films.Peaks, Number }, { Boolean })
 
 -- Their picture, `w` times `h` pixels, in that color (0xAARRGGBB, not multiplied by its alpha) on nothing, for a tile. The levels aren't the true ones, as a
 -- timeline's are: they are enlarged by one factor for the whole file, so that the shape fills the height (SHARE_ABOVE, CUT_FROM, MOST_GAIN).
 function M.picture(memory, peaks, w, h, color)
 	--: is(memory, memories.Memory); is(peaks, films.Peaks); is(w, Number); is(h, Number); is(color, Number)
+	--: returns(raster.Image)
 	local px, fine, count = memory.UInt32s(w * h), peaks.fine, peaks.count
 	-- A raster.Image has its pixels multiplied by their alpha.
 	local alpha = floor(color / 0x1000000) % 256
 	local function part(shift)
 		--: is(shift, Number)
+		--: returns(Number)
 		return floor(floor(color / shift) % 256 * alpha / 255 + 0.5) * shift
 	end
-	--: is_function(part, { Number }, { Number })
 	color = alpha * 0x1000000 + part(0x10000) + part(0x100) + part(1)
 	-- The least and the largest sample of the stretch `at` (0 is the first), from -32767 to 32767.
 	local function pair(at)
 		--: is(at, Number)
+		--: returns(Number, Number)
 		local low, high = (fine:byte(4 * at + 1) or 0) + 256 * (fine:byte(4 * at + 2) or 0), (fine:byte(4 * at + 3) or 0) + 256 * (fine:byte(4 * at + 4) or 0)
 		return low >= 32768 and low - 65536 or low, high >= 32768 and high - 65536 or high
 	end
-	--: is_function(pair, { Number }, { Number, Number })
 	local loudness = {} --: is(loudness, List(Number))
 	for at = 0, count - 1 do
 		local low, high = pair(at)
@@ -127,10 +128,10 @@ function M.picture(memory, peaks, w, h, color)
 	local image = { px = px, w = w, h = h } --: is(image, raster.Image)
 	return image
 end
---: is_function(M.picture, { memories.Memory, films.Peaks, Number, Number, Number }, { raster.Image })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Service)
 	local files, folder = o.files, o.cache and o.cache .. "/peaks" or nil
 	local entries, count, uses = {}, 0, 0 --: is(entries, Map(String, Entry)); is(count, Number); is(uses, Number)
 	-- Paths that wait, the last one first: that is what the person looks at now.
@@ -152,6 +153,7 @@ function M.new(o)
 		return ("%s %d %d\n"):format(name, bytes, floor(seen_at))
 	end
 	local function all()
+		--: returns(Map(String, Kept))
 		local there = known
 		if there then return there end
 		local out = {} --: is(out, Map(String, Kept))
@@ -172,9 +174,9 @@ function M.new(o)
 		known = out
 		return out
 	end
-	--: is_function(all, {}, { Map(String, Kept) })
 	-- The list, open at its end, once per run: written anew without the lines that later ones replaced.
 	local function open_list()
+		--: returns(Optional(on_disk.File))
 		if is_tried or not folder then return list end
 		is_tried = true
 		local lines = {} --: is(lines, List(String))
@@ -194,7 +196,6 @@ function M.new(o)
 		if not list then o.log("can't save the list of waveforms: " .. tostring(why)) end
 		return list
 	end
-	--: is_function(open_list, {}, { Optional(on_disk.File) })
 	local function note(name, one)
 		--: is(name, String); is(one, Optional(Kept))
 		-- Opened before the change, as opening writes what is known.
@@ -225,6 +226,7 @@ function M.new(o)
 
 	local function kept(path, stamp)
 		--: is(path, String); is(stamp, String)
+		--: returns(Optional(films.Peaks))
 		local name = name_of(path)
 		local bytes = folder and files.read_file(folder .. "/" .. name)
 		if not bytes then return nil end
@@ -238,7 +240,6 @@ function M.new(o)
 		if not before or now - before.seen_at >= A_DAY then note(name, { bytes = #bytes, seen_at = now }) end
 		return found
 	end
-	--: is_function(kept, { String, String }, { Optional(films.Peaks) })
 	local function keep(path, stamp, peaks)
 		--: is(path, String); is(stamp, String); is(peaks, films.Peaks)
 		local cache = o.cache
@@ -338,6 +339,7 @@ function M.new(o)
 
 	local function of(path, hear)
 		--: is(path, String); is(hear, Optional(Function({}, {})))
+		--: returns(Optional(films.Peaks), Boolean)
 		local entry = entries[path]
 		uses = uses + 1
 		if not entry then
@@ -369,7 +371,6 @@ function M.new(o)
 		end
 		return entry.peaks, entry.is_settled
 	end
-	--: is_function(of, { String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean })
 	local own = { of = of, wave = function(path, length, hear)
 		local peaks, entry = of(path, hear), entries[path]
 		if not peaks or not entry then return nil end
@@ -378,6 +379,5 @@ function M.new(o)
 	end } --: is(own, Service)
 	return own
 end
---: is_function(M.new, { Options }, { Service })
 
 return M

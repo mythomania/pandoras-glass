@@ -18,6 +18,7 @@ local M = {}
 
 function M.marked(offered, mark)
 	--: is(offered, selections.Offered); is(mark, String)
+	--: returns(selections.Offered)
 	local types = { unpack(offered.types) } --: is(types, List(String))
 	types[#types + 1] = mark
 	return { types = types, keeps = offered.keeps, ended = offered.ended, write = function(type_, give)
@@ -25,6 +26,5 @@ function M.marked(offered, mark)
 		offered.write(type_, give)
 	end }
 end
---: is_function(M.marked, { selections.Offered, String }, { selections.Offered })
 
 return M

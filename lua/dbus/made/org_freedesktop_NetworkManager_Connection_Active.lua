@@ -35,11 +35,11 @@ local reading = {}
 
 function reading.ao(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.o)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.ao, { wire.Reader }, { List(String) })
 
 function hear.StateChanged(object, heard)
 	--: is(object, services.Object)
@@ -263,6 +263,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -291,7 +292,6 @@ local function read_onto(old, from)
 		Master = calls.newer(all.Master, old.Master)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

@@ -23,6 +23,7 @@ M.FORMAT = { name = "canvas", file_extension = "canvas" } --: is(M.FORMAT, docum
 -- For each byte of the text that a string of JSON has, where it is in that; and past the last one.
 local function sources(written)
 	--: is(written, String)
+	--: returns(List(Number))
 	local all, at = {}, 2
 	--: is(all, List(Number))
 	while at < #written do
@@ -39,10 +40,10 @@ local function sources(written)
 	all[#all + 1] = at - 1
 	return all
 end
---: is_function(sources, { String }, { List(Number) })
 
 function M.read(tools, reader, content, parts)
 	--: is(tools, results.Tools); is(reader, readers.Reader); is(content, String); is(parts, markdown.Parts)
+	--: returns(Optional(boards.File), Optional(documents.Document), Optional(source.Reading), Optional(List(keepings.RawLink)), Optional(String))
 	local board, why = reader.read(content)
 	local root = json_places.read(content)
 	if not board or not root then return nil, nil, nil, nil, why end
@@ -79,13 +80,16 @@ function M.read(tools, reader, content, parts)
 	reading.blocks = blocks
 	return board, document, reading, links, nil
 end
---: is_function(M.read, { results.Tools, readers.Reader, String, markdown.Parts }, { Optional(boards.File), Optional(documents.Document), Optional(source.Reading), Optional(List(keepings.RawLink)), Optional(String) })
 
-function M.is_card(written) return written:sub(1, 1) == "{" end
---: is_function(M.is_card, { String }, { Boolean })
+function M.is_card(written)
+	--: is(written, String)
+	--: returns(Boolean)
+	return written:sub(1, 1) == "{"
+end
 
 function M.card(written, path, part)
 	--: is(written, String); is(path, String); is(part, Optional(String))
+	--: returns(Optional(String), Optional(String))
 	local place, why = json_places.read(written)
 	if not place then return nil, why end
 	local changes, there = json_places.changes(written), place.fields.subpath
@@ -93,16 +97,15 @@ function M.card(written, path, part)
 	if part then changes.set(place, "subpath", "#" .. part) elseif there then changes.set(place, "subpath", nil) end
 	return changes.text(), nil
 end
---: is_function(M.card, { String, String, Optional(String) }, { Optional(String), Optional(String) })
 
 function M.in_text(written, relink)
 	--: is(written, String); is(relink, Function({ String }, { Optional(String), Optional(String) }))
+	--: returns(Optional(String), Optional(String))
 	local text = json.read('"' .. written .. '"')
 	if type(text) ~= "string" then return nil, "this isn't a text" end
 	local new, why = relink(text)
 	if not new then return nil, why end
 	return json.write(new):sub(2, -2), nil
 end
---: is_function(M.in_text, { String, Function({ String }, { Optional(String), Optional(String) }) }, { Optional(String), Optional(String) })
 
 return M

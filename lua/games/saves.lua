@@ -20,6 +20,7 @@ local function check(tools, steps, entry, fail, next_)
 	--: is(entry, games.Entry)
 	--: is(fail, Fail)
 	--: is(next_, Function({ folders.Folder }, {}))
+	--: returns()
 	local saves, game = entry.saves, entry.game
 	local list_plays = game and game.list_plays
 	local function go_on()
@@ -33,7 +34,6 @@ local function check(tools, steps, entry, fail, next_)
 		go_on()
 	end))
 end
---: is_function(check, { results.Tools, results.Steps, games.Entry, Fail, Function({ folders.Folder }, {}) }, {})
 
 -- Copies each of what is in one into the other.
 local function copy_all(steps, from, to, fail, next_)
@@ -42,11 +42,13 @@ local function copy_all(steps, from, to, fail, next_)
 	--: is(to, folders.Folder)
 	--: is(fail, Fail)
 	--: is(next_, Function({}, {}))
+	--: returns()
 	steps.now(results.list_all(from.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
 		if listed.is ~= "done" then return fail(listed) end
 		local at = 0
 		local function next_one()
+			--: returns()
 			at = at + 1
 			local one = listed.value[at]
 			if not one then return next_() end
@@ -59,11 +61,9 @@ local function copy_all(steps, from, to, fail, next_)
 				end))
 			else fail(results.failed(one.name .. " is neither a file nor a folder")) end
 		end
-		--: is_function(next_one, {}, {})
 		next_one()
 	end))
 end
---: is_function(copy_all, { results.Steps, folders.Folder, folders.Folder, Fail, Function({}, {}) }, {})
 
 local function back_up(tools, steps, entry, backups, name, fail, next_)
 	--: is(tools, results.Tools)
@@ -73,6 +73,7 @@ local function back_up(tools, steps, entry, backups, name, fail, next_)
 	--: is(name, String)
 	--: is(fail, Fail)
 	--: is(next_, Function({ folders.Folder, folders.Subfolder }, {}))
+	--: returns()
 	check(tools, steps, entry, fail, function(saves)
 		local add_folder = backups.add_folder
 		if not add_folder then return fail(results.failed("nothing can be added to the backups")) end
@@ -82,7 +83,6 @@ local function back_up(tools, steps, entry, backups, name, fail, next_)
 		end))
 	end)
 end
---: is_function(back_up, { results.Tools, results.Steps, games.Entry, folders.Folder, String, Fail, Function({ folders.Folder, folders.Subfolder }, {}) }, {})
 
 function M.back_up(tools, entry, backups, name, told)
 	--: is(tools, results.Tools)
@@ -90,11 +90,11 @@ function M.back_up(tools, entry, backups, name, told)
 	--: is(backups, folders.Folder)
 	--: is(name, String)
 	--: is(told, results.Told(folders.Subfolder))
+	--: returns(Running)
 	local steps = results.steps()
 	back_up(tools, steps, entry, backups, name, told, function(_, copy) told(results.done(copy)) end)
 	return steps.running
 end
---: is_function(M.back_up, { results.Tools, games.Entry, folders.Folder, String, results.Told(folders.Subfolder) }, { Running })
 
 function M.restore(tools, entry, backup, backups, name, told)
 	--: is(tools, results.Tools)
@@ -103,6 +103,7 @@ function M.restore(tools, entry, backup, backups, name, told)
 	--: is(backups, folders.Folder)
 	--: is(name, String)
 	--: is(told, results.Told(folders.Subfolder))
+	--: returns(Running)
 	local steps = results.steps()
 	back_up(tools, steps, entry, backups, name, told, function(saves, copy)
 		local function broke_off(trouble)
@@ -130,6 +131,5 @@ function M.restore(tools, entry, backup, backups, name, told)
 	end)
 	return steps.running
 end
---: is_function(M.restore, { results.Tools, games.Entry, folders.Folder, folders.Folder, String, results.Told(folders.Subfolder) }, { Running })
 
 return M

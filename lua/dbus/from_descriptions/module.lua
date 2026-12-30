@@ -99,7 +99,7 @@ local function module(interface, from)
 		local name = word(one.text)
 		if not readers[name] then
 			readers[name] = true
-			local lines = { "function reading." .. name .. "(from)", "\t--: is(from, wire.Reader)" }
+			local lines = { "function reading." .. name .. "(from)", "\t--: is(from, wire.Reader)", "\t--: returns(" .. (one.code == "{" and declare(one) or lua_type(one)) .. ")" }
 			if one.code == "a" and one.of[1].code == "{" and has_simple_keys(one) then
 				lines[#lines + 1] = "\tlocal map = wire.map(from, " .. read_function(one.of[1].of[1]) .. ", " .. read_function(one.of[1].of[2]) .. ")"
 				lines[#lines + 1] = "\t--: is(map, " .. lua_type(one) .. ")"
@@ -120,7 +120,6 @@ local function module(interface, from)
 				lines[#lines + 1] = "\treturn struct"
 			end
 			lines[#lines + 1] = "end"
-			lines[#lines + 1] = "--: is_function(reading." .. name .. ", { wire.Reader }, { " .. (one.code == "{" and declare(one) or lua_type(one)) .. " })"
 			reading[#reading + 1] = table.concat(lines, "\n")
 		end
 		return "reading." .. name
@@ -269,6 +268,7 @@ local function module(interface, from)
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -287,7 +287,6 @@ local function read_onto(old, from)
 		end)(), ",\n\t\t") .. "\n\t}" .. [[
 
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

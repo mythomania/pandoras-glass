@@ -68,6 +68,7 @@ return function(o)
 			all[address] = new
 			local function put(image)
 				--: is(image, Optional(paints.Image))
+				--: returns()
 				if is_closed then
 					if image then o.let_go(image) end
 					return
@@ -75,7 +76,6 @@ return function(o)
 				new.image, new.why = image, image and "" or "This image can't be read."
 				told()
 			end
-			--: is_function(put, { Optional(paints.Image) }, {})
 			o.image_of(address, put)
 			return nil, ""
 		end, close = function()
@@ -91,22 +91,23 @@ return function(o)
 		local all, out, why = transfer.files_of(given), {}, nil --: is(out, List(clipboards.Came)); is(why, Optional(String))
 		local function add(name, text, picture, wide, high)
 			--: is(name, String); is(text, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
+			--: returns()
 			out[#out + 1] = { text = text, link = nil, picture = picture, wide = wide, high = high, path = nil, name = name }
 		end
-		--: is_function(add, { String, Optional(String), Optional(String), Number, Number }, {})
 		local function go(i)
 			--: is(i, Number)
+			--: returns()
 			local one = all[i]
 			if not one then return told(out, why) end
 			local file, name = one.file, one.name
 			local kind = file and texts.starts(file.type, "image/") and file.type or clipboards.is_picture(name)
 			local function skip(trouble)
 				--: is(trouble, Optional(String))
+				--: returns()
 				why = why or trouble
 				add(name, nil, nil, 0, 0)
 				go(i + 1)
 			end
-			--: is_function(skip, { Optional(String) }, {})
 			if not file or not kind then return skip(nil) end
 			if file.size > MOST_EMBEDDED then return skip(("Can't paste “%s”: larger than %d MB."):format(name, MOST_EMBEDDED / 1000000)) end
 			local reader = o.browser.FileReader.new()
@@ -123,7 +124,6 @@ return function(o)
 			end)
 			reader.readAsDataURL(file)
 		end
-		--: is_function(go, { Number }, {})
 		if all[1] or not selections.text_type(given.types) then return go(1) end
 		selections.read_text(given, function(text)
 			if text then add("", text, nil, 0, 0) end

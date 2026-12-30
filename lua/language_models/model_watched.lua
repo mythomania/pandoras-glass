@@ -30,15 +30,15 @@ end
 
 function kinds.Text(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(model.Text, Text))
 	local function note(value)
 		--: is(value, model.Text)
+		--: returns(Text)
 		local own = { is = "text", text = watching.content(keeps(watcher, "Text.text")).note(value.text) } --: is(own, Text)
 		return own
 	end
-	--: is_function(note, { model.Text }, { Text })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Text, { Watcher }, { watching.Kind(model.Text, Text) })
 function texts.Text(value)
 	--: is(value, Text)
 	return watching.fields("Text", watching.field("text", watching.content_text(value.text)))
@@ -46,24 +46,25 @@ end
 
 function kinds.Picture(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(model.Picture, Picture))
 	local function note(value)
 		--: is(value, model.Picture)
+		--: returns(Picture)
 		local own = { is = "picture", content_type = value.content_type, content = watching.content(keeps(watcher, "Picture.content")).note(value.content) } --: is(own, Picture)
 		return own
 	end
-	--: is_function(note, { model.Picture }, { Picture })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Picture, { Watcher }, { watching.Kind(model.Picture, Picture) })
 function texts.Picture(value)
 	--: is(value, Picture)
 	return watching.fields("Picture", watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("content", watching.content_text(value.content)))
 end
 
 function kinds.Speaker(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(model.Speaker, model.Speaker))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Speaker, { Watcher }, { watching.Kind(model.Speaker, model.Speaker) })
 function texts.Speaker(value)
 	--: is(value, model.Speaker)
 	return watching.quoted(value)
@@ -71,6 +72,7 @@ end
 
 function kinds.MessagePart(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(model.MessagePart, MessagePart))
 	local function note(value)
 		--: is(value, model.MessagePart)
 		if value.is == "text" then return kinds.Text(watcher).note(value)
@@ -78,7 +80,6 @@ function kinds.MessagePart(watcher)
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.MessagePart, { Watcher }, { watching.Kind(model.MessagePart, MessagePart) })
 function texts.MessagePart(value)
 	--: is(value, MessagePart)
 		if value.is == "text" then return texts.Text(value)
@@ -87,15 +88,15 @@ end
 
 function kinds.Message(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(model.Message, Message))
 	local function note(value)
 		--: is(value, model.Message)
+		--: returns(Message)
 		local own = { by = value.by, parts = watching.list(kinds.MessagePart(watcher)).note(value.parts) } --: is(own, Message)
 		return own
 	end
-	--: is_function(note, { model.Message }, { Message })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Message, { Watcher }, { watching.Kind(model.Message, Message) })
 function texts.Message(value)
 	--: is(value, Message)
 	return watching.fields("Message", watching.field("by", texts.Speaker(value.by)) .. watching.field("parts", watching.list_text(texts.MessagePart)(value.parts)))
@@ -103,33 +104,35 @@ end
 
 function kinds.Question(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(model.Question, Question))
 	local function note(value)
 		--: is(value, model.Question)
+		--: returns(Question)
 		local own = { instructions = watching.content(keeps(watcher, "Question.instructions")).note(value.instructions), messages = watching.list(kinds.Message(watcher)).note(value.messages), most_tokens = value.most_tokens } --: is(own, Question)
 		return own
 	end
-	--: is_function(note, { model.Question }, { Question })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Question, { Watcher }, { watching.Kind(model.Question, Question) })
 function texts.Question(value)
 	--: is(value, Question)
 	return watching.fields("Question", watching.field("instructions", watching.content_text(value.instructions)) .. watching.field("messages", watching.list_text(texts.Message)(value.messages)) .. watching.field("most_tokens", watching.optional_text(watching.number_text)(value.most_tokens)))
 end
 
 function kinds.Why(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(model.Why, model.Why))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Why, { Watcher }, { watching.Kind(model.Why, model.Why) })
 function texts.Why(value)
 	--: is(value, model.Why)
 	return watching.quoted(value)
 end
 
 function kinds.End(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(model.End, model.End))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.End, { Watcher }, { watching.Kind(model.End, model.End) })
 function texts.End(value)
 	--: is(value, model.End)
 	return watching.fields("End", watching.field("why", texts.Why(value.why)))
@@ -137,6 +140,7 @@ end
 
 function kinds.Piece(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(model.Piece, Piece))
 	local function note(value)
 		--: is(value, model.Piece)
 		if value.is == "text" then return kinds.Text(watcher).note(value)
@@ -144,7 +148,6 @@ function kinds.Piece(watcher)
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Piece, { Watcher }, { watching.Kind(model.Piece, Piece) })
 function texts.Piece(value)
 	--: is(value, Piece)
 		if value.is == "text" then return texts.Text(value)
@@ -153,13 +156,15 @@ end
 
 function kinds.Model(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(model.Model, model.Model))
 	local function unwrap(value)
 		--: is(value, model.Model)
+		--: returns(model.Model)
 		return Model_originals[value] or value
 	end
-	--: is_function(unwrap, { model.Model }, { model.Model })
 	local function wrap(value)
 		--: is(value, model.Model)
+		--: returns(model.Model)
 		local own_ask = value.ask
 		local kept = {} --: is(kept, List(model.Model))
 		local function on() return kept[1] or value end
@@ -177,10 +182,8 @@ function kinds.Model(watcher)
 		Model_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { model.Model }, { model.Model })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Model, { Watcher }, { watching.Kind(model.Model, model.Model) })
 function texts.Model(value)
 	--: is(value, model.Model)
 	return watching.fields("Model", watching.field("name", watching.quoted(value.name)))
@@ -194,13 +197,15 @@ end
 
 function kinds.Models(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(model.Models, model.Models))
 	local function unwrap(value)
 		--: is(value, model.Models)
+		--: returns(model.Models)
 		return Models_originals[value] or value
 	end
-	--: is_function(unwrap, { model.Models }, { model.Models })
 	local function wrap(value)
 		--: is(value, model.Models)
+		--: returns(model.Models)
 		local own_list_models = value.list_models
 		local kept = {} --: is(kept, List(model.Models))
 		local function on() return kept[1] or value end
@@ -214,10 +219,8 @@ function kinds.Models(watcher)
 		Models_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { model.Models }, { model.Models })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Models, { Watcher }, { watching.Kind(model.Models, model.Models) })
 function texts.Models(_)
 	--: is(_, model.Models)
 	return "Models"
@@ -230,9 +233,10 @@ function walks.Models(value, visitor)
 end
 
 function kinds.Answer(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(model.Answer, model.Answer))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Answer, { Watcher }, { watching.Kind(model.Answer, model.Answer) })
 function texts.Answer(value)
 	--: is(value, model.Answer)
 	return watching.fields("Answer", watching.field("text", watching.quoted(value.text)) .. watching.field("why", texts.Why(value.why)))
@@ -241,16 +245,16 @@ end
 function M.Model(value, watcher)
 	--: is(value, model.Model)
 	--: is(watcher, Watcher)
+	--: returns(model.Model)
 	return kinds.Model(watcher).wrap(value)
 end
---: is_function(M.Model, { model.Model, Watcher }, { model.Model })
 
 function M.Models(value, watcher)
 	--: is(value, model.Models)
 	--: is(watcher, Watcher)
+	--: returns(model.Models)
 	return kinds.Models(watcher).wrap(value)
 end
---: is_function(M.Models, { model.Models, Watcher }, { model.Models })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -265,13 +269,13 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "model.Model.ask" then
 		return texts.Model(call.on) .. ": ask(" .. texts.Question(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Piece))(call.result)
 	else
 		return texts.Models(call.on) .. ": list_models()" .. watching.result_text(watching.list_text(texts.Model))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

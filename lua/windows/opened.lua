@@ -15,8 +15,8 @@ end
 -- nil if it wasn't opened here
 function M.lend_of(file)
 	--: is(file, on_disk.File)
+	--: returns(Optional(Lend))
 	return lends[file]
 end
---: is_function(M.lend_of, { on_disk.File }, { Optional(Lend) })
 
 return M

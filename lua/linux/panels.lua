@@ -29,6 +29,7 @@ function M.lights(tools, machine, files, events)
 	--: is(machine, Machine)
 	--: is(files, Files)
 	--: is(events, Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) }))
+	--: returns({ look = Function({ results.Told(List(panel_lights.Panel)) }, { results.Running }), listen = Function({ Function({}, {}) }, { Function({}, {}) }) })
 	return { look = function(told)
 		--: is(told, results.Told(List(panel_lights.Panel)))
 		local all = {} --: is(all, List(panel_lights.Panel))
@@ -46,23 +47,23 @@ function M.lights(tools, machine, files, events)
 		return events(function(action, _, facts) if action == "lost" or facts.SUBSYSTEM == "backlight" then changed() end end) or function() end
 	end }
 end
---: is_function(M.lights, { results.Tools, Machine, Files, Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) }) }, { { look = Function({ results.Told(List(panel_lights.Panel)) }, { results.Running }), listen = Function({ Function({}, {}) }, { Function({}, {}) }) } })
 
 -- The name in a screen's own description (EDID 1.4, 3.10.3.4), nil if it has none.
 local function name_in(edid)
 	--: is(edid, String)
+	--: returns(Optional(String))
 	for at = 55, 109, 18 do
 		local name = edid:sub(at, at + 17):match("^%z%z%z\252%z([^\n]*)")
 		if name then return (name:gsub("%s+$", "")) end
 	end
 	return nil
 end
---: is_function(name_in, { String }, { Optional(String) })
 
 function M.cables(tools, machine, files)
 	--: is(tools, results.Tools)
 	--: is(machine, Machine)
 	--: is(files, Files)
+	--: returns(Function({ results.Told(List(cable_lights.Cable)) }, { results.Running }))
 	return function(told)
 		--: is(told, results.Told(List(cable_lights.Cable)))
 		local all = {} --: is(all, List(cable_lights.Cable))
@@ -82,6 +83,5 @@ function M.cables(tools, machine, files)
 		return results.later(tools, told, results.done(all))
 	end
 end
---: is_function(M.cables, { results.Tools, Machine, Files }, { Function({ results.Told(List(cable_lights.Cable)) }, { results.Running }) })
 
 return M

@@ -37,18 +37,19 @@ local M = {}
 
 local function read(layers, names, said)
 	--: is(layers, List(Fields)); is(names, List(String)); is(said, Optional(Map(String, String)))
+	--: returns(Layer)
 	return declared.read(declared_settings.read_layer, layers, names, nil, said)
 end
---: is_function(read, { List(Fields), List(String), Optional(Map(String, String)) }, { Layer })
 
 function M.choice_of(font)
 	--: is(font, declared_settings.Font)
+	--: returns(choices.Choice)
 	return { family = font.family.own, fallback = font.fallback_families.own, size = font.size_scale.own, weight = font.weight.own, features = font.opentype_features.value, axes = font.variation_axes.value }
 end
---: is_function(M.choice_of, { declared_settings.Font }, { choices.Choice })
 
 function M.new(first)
 	--: is(first, Fields)
+	--: returns(Look)
 	local noted, own, known, held, is_blurred, wants_dark = changes.new(), {}, {}, {}, false, false
 	--: is(own, List(Fields)); is(known, Map(String, seens.Seen)); is(held, Map(String, Map(String, String)))
 	-- By what counts of what was asked: a state whose tables say nothing gives the same Seen as without it, so that nothing is drawn again when a window gets into it.
@@ -58,6 +59,7 @@ function M.new(first)
 		noted:wrote("")
 	end
 	local function scheme()
+		--: returns(String)
 		noted:read("")
 		for i = #own, 1, -1 do
 			local one = own[i] or {} --: is(one, Fields)
@@ -66,16 +68,16 @@ function M.new(first)
 		end
 		return "system"
 	end
-	--: is_function(scheme, {}, { String })
 	local function is_dark()
+		--: returns(Boolean)
 		local said = scheme()
 		if said == "system" then return wants_dark end
 		return said == "dark"
 	end
-	--: is_function(is_dark, {}, { Boolean })
 	-- The layers of these tables that apply to a thing, the last one counting most. state: only what they say for windows in that state. out: they're added to these.
 	local function stack(tables, shade, type_name, key, state, out)
 		--: is(tables, List(Fields)); is(shade, Optional(String)); is(type_name, Optional(String)); is(key, Optional(String)); is(state, Optional(String)); is(out, List(Fields))
+		--: returns(List(Fields))
 		local function add(table_, names)
 			--: is(table_, Fields); is(names, List(String))
 			if state then names[#names + 1] = state end
@@ -90,10 +92,10 @@ function M.new(first)
 		end
 		return out
 	end
-	--: is_function(stack, { List(Fields), Optional(String), Optional(String), Optional(String), Optional(String), List(Fields) }, { List(Fields) })
 	-- Only things with their own settings get their own look.
 	local function seen(type_name, key, least, states, is_paper)
 		--: is(type_name, Optional(String)); is(key, Optional(String)); is(least, Optional(Number)); is(states, List(String)); is(is_paper, Boolean)
+		--: returns(seens.Seen)
 		noted:read("")
 		local own_key = nil --: is(own_key, Optional(String))
 		for _, one in ipairs(own) do if key and next(declared.fields_at(one, { "by_path", key })) ~= nil then own_key = key end end
@@ -126,7 +128,6 @@ function M.new(first)
 		known[at] = new
 		return new
 	end
-	--: is_function(seen, { Optional(String), Optional(String), Optional(Number), List(String), Boolean }, { seens.Seen })
 	local NO_STATES = {} --: is(NO_STATES, List(String))
 	return { seen_in = seen, set = function(tables)
 		own = tables
@@ -169,6 +170,5 @@ function M.new(first)
 		other()
 	end }
 end
---: is_function(M.new, { Fields }, { Look })
 
 return M

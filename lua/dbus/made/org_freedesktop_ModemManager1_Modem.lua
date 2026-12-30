@@ -64,94 +64,94 @@ local writing = {}
 
 function reading.ao(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.o)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.ao, { wire.Reader }, { List(String) })
 
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, values.Variant))
 	local map = wire.map(from, calls.reading.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
---: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
 
 function reading.aaDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Map(String, values.Variant)))
 	local list = wire.items(from, 4, reading.aDsvE)
 	--: is(list, List(Map(String, values.Variant)))
 	return list
 end
---: is_function(reading.aaDsvE, { wire.Reader }, { List(Map(String, values.Variant)) })
 
 function reading.au(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Number))
 	local list = wire.items(from, 4, calls.reading.u)
 	--: is(list, List(Number))
 	return list
 end
---: is_function(reading.au, { wire.Reader }, { List(Number) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.SsuE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_su)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:u() }
 	--: is(struct, Struct_su)
 	return struct
 end
---: is_function(reading.SsuE, { wire.Reader }, { Struct_su })
 
 function reading.aSsuE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_su))
 	local list = wire.items(from, 8, reading.SsuE)
 	--: is(list, List(Struct_su))
 	return list
 end
---: is_function(reading.aSsuE, { wire.Reader }, { List(Struct_su) })
 
 function reading.aDuuE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(Number, Number))
 	local map = wire.map(from, calls.reading.u, calls.reading.u)
 	--: is(map, Map(Number, Number))
 	return map
 end
---: is_function(reading.aDuuE, { wire.Reader }, { Map(Number, Number) })
 
 function reading.SubE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ub)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:b() }
 	--: is(struct, Struct_ub)
 	return struct
 end
---: is_function(reading.SubE, { wire.Reader }, { Struct_ub })
 
 function reading.SuuE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_uu)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:u() }
 	--: is(struct, Struct_uu)
 	return struct
 end
---: is_function(reading.SuuE, { wire.Reader }, { Struct_uu })
 
 function reading.aSuuE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_uu))
 	local list = wire.items(from, 8, reading.SuuE)
 	--: is(list, List(Struct_uu))
 	return list
 end
---: is_function(reading.aSuuE, { wire.Reader }, { List(Struct_uu) })
 
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
@@ -789,6 +789,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -836,7 +837,6 @@ local function read_onto(old, from)
 		SupportedIpFamilies = calls.newer(all.SupportedIpFamilies, old.SupportedIpFamilies)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

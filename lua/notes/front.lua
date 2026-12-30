@@ -22,15 +22,16 @@ local M = {}
 
 local function is_sound(node)
 	--: is(node, tree.Node)
+	--: returns(Boolean)
 	if node.entry.why and node.entry.why ~= reader.TWICE then return false end
 	for _, one in ipairs(node.items) do if not is_sound(one) then return false end end
 	return true
 end
---: is_function(is_sound, { tree.Node }, { Boolean })
 
 -- nil: there is none.
 local function find(content)
 	--: is(content, String)
+	--: returns(Optional(Front))
 	local start, ends = content:match("^%-%-%-[ \t]*()(\r?\n)")
 	if not start or not ends then return nil end
 	local inner_from = start + #ends
@@ -61,31 +62,30 @@ local function find(content)
 		at = next_at
 	end
 end
---: is_function(find, { String }, { Optional(Front) })
 
 function M.property(name, value)
 	--: is(name, String); is(value, json.Json)
+	--: returns(List(property.Property))
 	local all = {}
 	--: is(all, List(property.Property))
 	local function add(one)
 		--: is(one, json.Json)
+		--: returns()
 		if type(one) == "string" then all[#all + 1] = { is = "text", name = name, text = one }
 		elseif type(one) == "number" then all[#all + 1] = { is = "number", name = name, number = one }
 		elseif type(one) == "boolean" then all[#all + 1] = { is = "yes or no", name = name, is_so = one } end
 	end
-	--: is_function(add, { json.Json }, {})
 	local items = schema.items(value)
 	if items then for _, one in ipairs(items) do add(one) end else add(value) end
 	return all
 end
---: is_function(M.property, { String, json.Json }, { List(property.Property) })
 
 local function is_understood(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Boolean)
 	for _, one in ipairs(value ~= nil and schema.items(value) or {}) do if type(one) == "table" and one.is ~= "null" then return false end end
 	return value ~= nil and schema.fields(value) == nil
 end
---: is_function(is_understood, { Optional(json.Json) }, { Boolean })
 
 -- Those for whom others have another name.
 local TOLD = { tags = property.names.tag, aliases = "alias" }
@@ -93,36 +93,37 @@ local TOLD = { tags = property.names.tag, aliases = "alias" }
 -- Obsidian also takes several in one text.
 local function several(name, value)
 	--: is(name, String); is(value, json.Json)
+	--: returns(json.Json)
 	if (name ~= "tags" and name ~= "tag") or type(value) ~= "string" then return value end
 	local items = {}
 	--: is(items, List(json.Json))
 	for one in value:gmatch("[^%s,]+") do items[#items + 1] = one end
 	return { is = "list", items = items }
 end
---: is_function(several, { String, json.Json }, { json.Json })
 local function properties_of(entry)
 	--: is(entry, Entry)
+	--: returns(List(property.Property))
 	local value = entry.value
 	if value == nil then return {} end
 	local all = M.property(TOLD[entry.name] or entry.name, several(entry.name, value))
 	if all[1] and all[1].name == property.names.tag then for _, one in ipairs(all) do if one.is == "text" then one.text = one.text:gsub("^#", "") else continue end end end
 	return all
 end
---: is_function(properties_of, { Entry }, { List(property.Property) })
 
 function M.read(content)
 	--: is(content, String)
+	--: returns(List(property.Property), Number)
 	local front, all = find(content), {}
 	--: is(all, List(property.Property))
 	if not front then return all, 0 end
 	for _, entry in ipairs(front.entries) do for _, one in ipairs(properties_of(entry)) do all[#all + 1] = one end end
 	return all, front.body_from
 end
---: is_function(M.read, { String }, { List(property.Property), Number })
 
 --: LinkThere = { name = String, address = String, from_source = Number, to_source = Number }
 function M.links(content)
 	--: is(content, String)
+	--: returns(List(LinkThere))
 	local front, all = find(content), {}
 	--: is(all, List(LinkThere))
 	for _, entry in ipairs(front and front.entries or {}) do
@@ -132,29 +133,29 @@ function M.links(content)
 	end
 	return all
 end
---: is_function(M.links, { String }, { List(LinkThere) })
 
 local function same(a, b)
 	--: is(a, property.Property); is(b, property.Property)
+	--: returns(Boolean)
 	if a.is == "text" and b.is == "text" then return a.text == b.text elseif a.is == "number" and b.is == "number" then return a.number == b.number
 	elseif a.is == "time" and b.is == "time" then return a.unix_seconds == b.unix_seconds elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_so == b.is_so else return false end
 end
---: is_function(same, { property.Property, property.Property }, { Boolean })
 M.same = same
 
 -- As short as it can be and still be read as the same.
 local function scalar(one, is_in_brackets)
 	--: is(one, property.Property); is(is_in_brackets, Boolean)
+	--: returns(Optional(String), Optional(String))
 	if one.is == "number" then return json.number(one.number), nil elseif one.is == "yes or no" then return one.is_so and "true" or "false", nil
 	elseif one.is == "time" then return nil, "dates and times there are texts without a time zone" end
 	-- Obsidian takes it for a day only without quotes.
 	if reader.is_date(one.text) then return one.text, nil end
 	return yaml.text_source(one.text, "plain", is_in_brackets)
 end
---: is_function(scalar, { property.Property, Boolean }, { Optional(String), Optional(String) })
 
 function M.change(content, taken, put, rules)
 	--: is(content, String); is(taken, List(property.Property)); is(put, List(property.Property)); is(rules, Rules)
+	--: returns(Optional(String), Optional(String))
 	local front, order, wanted = find(content), {}, {}
 	--: is(order, List(String)); is(wanted, Map(String, List(property.Property)))
 	local entry_of = {}
@@ -165,6 +166,7 @@ function M.change(content, taken, put, rules)
 	end end
 	local function now(name)
 		--: is(name, String)
+		--: returns(List(property.Property))
 		local known = wanted[name]
 		if known then return known end
 		local entry, all = entry_of[name], {}
@@ -173,7 +175,6 @@ function M.change(content, taken, put, rules)
 		order[#order + 1], wanted[name] = name, all
 		return all
 	end
-	--: is_function(now, { String }, { List(property.Property) })
 	for _, one in ipairs(taken) do
 		local all, found = now(one.name), nil
 		--: is(found, Optional(Number))
@@ -236,6 +237,5 @@ function M.change(content, taken, put, rules)
 	elseif new ~= "" then content = "---" .. ends .. new .. "---" .. ends .. content end
 	return content, nil
 end
---: is_function(M.change, { String, List(property.Property), List(property.Property), Rules }, { Optional(String), Optional(String) })
 
 return M

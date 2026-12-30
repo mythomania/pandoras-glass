@@ -16,16 +16,16 @@ local SKIES = { { "thunder", "thunder" }, { "snow", "snow" }, { "sleet", "snow" 
 --: is(SKIES, List({ String, OneOf("clear", "cloudy", "fog", "rain", "snow", "thunder", "unknown") }))
 local function sky_of(symbol)
 	--: is(symbol, Optional(String))
+	--: returns(OneOf("clear", "cloudy", "fog", "rain", "snow", "thunder", "unknown"))
 	for _, one in ipairs(SKIES) do if symbol and symbol:find(one[1], 1, true) then return one[2] end end
 	return "unknown"
 end
---: is_function(sky_of, { Optional(String) }, { OneOf("clear", "cloudy", "fog", "rain", "snow", "thunder", "unknown") })
 
 local function rough(degrees)
 	--: is(degrees, Number)
+	--: returns(Number)
 	return math.floor(degrees * 100 + 0.5) / 100
 end
---: is_function(rough, { Number }, { Number })
 
 return function(options)
 	--: is(options, Options)

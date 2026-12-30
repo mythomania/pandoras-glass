@@ -18,17 +18,18 @@ local made = {}
 
 local function make(lay)
 	--: is(lay, Lay)
+	--: returns(types.Arrangement)
 	if lay.kind == "down" then return down(lay)
 	elseif lay.kind == "across" then return across(lay)
 	elseif lay.kind == "places" then return places(lay)
 	else return tiles(lay) end
 end
---: is_function(make, { Lay }, { types.Arrangement })
 
 M.NONE = down({ kind = "down" })
 
 function M.of(lay)
 	--: is(lay, Lay)
+	--: returns(types.Arrangement)
 	local known = made[lay]
 	if not known then
 		known = make(lay)
@@ -36,6 +37,5 @@ function M.of(lay)
 	end
 	return known
 end
---: is_function(M.of, { Lay }, { types.Arrangement })
 
 return M

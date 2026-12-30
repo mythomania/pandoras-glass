@@ -12,6 +12,7 @@ local M = {}
 function M.written(formula, language)
 	--: is(formula, Formula)
 	--: is(language, Language)
+	--: returns(String)
 	if type(formula) == "number" then return language.number(formula) end
 	local parts = {} --: is(parts, List(String))
 	for i, one in ipairs(formulas.parts_of(formula)) do parts[i] = M.written(one, language) end
@@ -39,6 +40,5 @@ function M.written(formula, language)
 	elseif formula.is == "sine" then return language.sine(a)
 	else return language.if_less(a, b, parts[3] or "", parts[4] or "") end
 end
---: is_function(M.written, { Formula, Language }, { String })
 
 return M

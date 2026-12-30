@@ -18,18 +18,20 @@ local Port_originals = weak_map() --: is(Port_originals, Map(connections.Port, c
 local Connections_originals = weak_map() --: is(Connections_originals, Map(connections.Connections, connections.Connections))
 
 function kinds.Kind(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(connections.Kind, connections.Kind))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Kind, { Watcher }, { watching.Kind(connections.Kind, connections.Kind) })
 function texts.Kind(value)
 	--: is(value, connections.Kind)
 	return watching.quoted(value)
 end
 
 function kinds.Direction(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(connections.Direction, connections.Direction))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Direction, { Watcher }, { watching.Kind(connections.Direction, connections.Direction) })
 function texts.Direction(value)
 	--: is(value, connections.Direction)
 	return watching.quoted(value)
@@ -37,13 +39,15 @@ end
 
 function kinds.Port(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(connections.Port, connections.Port))
 	local function unwrap(value)
 		--: is(value, connections.Port)
+		--: returns(connections.Port)
 		return Port_originals[value] or value
 	end
-	--: is_function(unwrap, { connections.Port }, { connections.Port })
 	local function wrap(value)
 		--: is(value, connections.Port)
+		--: returns(connections.Port)
 		local own_list_connected = value.list_connected
 		local own_connect = value.connect
 		local own_disconnect = value.disconnect
@@ -77,10 +81,8 @@ function kinds.Port(watcher)
 		Port_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { connections.Port }, { connections.Port })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Port, { Watcher }, { watching.Kind(connections.Port, connections.Port) })
 function texts.Port(value)
 	--: is(value, connections.Port)
 	return watching.fields("Port", watching.field("owner_name", watching.quoted(value.owner_name)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("kind", texts.Kind(value.kind)) .. watching.field("direction", texts.Direction(value.direction)))
@@ -93,9 +95,10 @@ function walks.Port(value, visitor)
 end
 
 function kinds.SomethingChanged(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(connections.SomethingChanged, connections.SomethingChanged))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.SomethingChanged, { Watcher }, { watching.Kind(connections.SomethingChanged, connections.SomethingChanged) })
 function texts.SomethingChanged(_)
 	--: is(_, connections.SomethingChanged)
 	return "SomethingChanged"
@@ -103,13 +106,15 @@ end
 
 function kinds.Connections(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(connections.Connections, connections.Connections))
 	local function unwrap(value)
 		--: is(value, connections.Connections)
+		--: returns(connections.Connections)
 		return Connections_originals[value] or value
 	end
-	--: is_function(unwrap, { connections.Connections }, { connections.Connections })
 	local function wrap(value)
 		--: is(value, connections.Connections)
+		--: returns(connections.Connections)
 		local own_list_ports = value.list_ports
 		local own_follow = value.follow
 		local kept = {} --: is(kept, List(connections.Connections))
@@ -128,10 +133,8 @@ function kinds.Connections(watcher)
 		Connections_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { connections.Connections }, { connections.Connections })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Connections, { Watcher }, { watching.Kind(connections.Connections, connections.Connections) })
 function texts.Connections(_)
 	--: is(_, connections.Connections)
 	return "Connections"
@@ -146,16 +149,16 @@ end
 function M.Port(value, watcher)
 	--: is(value, connections.Port)
 	--: is(watcher, Watcher)
+	--: returns(connections.Port)
 	return kinds.Port(watcher).wrap(value)
 end
---: is_function(M.Port, { connections.Port, Watcher }, { connections.Port })
 
 function M.Connections(value, watcher)
 	--: is(value, connections.Connections)
 	--: is(watcher, Watcher)
+	--: returns(connections.Connections)
 	return kinds.Connections(watcher).wrap(value)
 end
---: is_function(M.Connections, { connections.Connections, Watcher }, { connections.Connections })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -179,6 +182,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "connections.Port.list_connected" then
 		return texts.Port(call.on) .. ": list_connected()" .. watching.result_text(watching.list_text(texts.Port))(call.result)
 	elseif call.does == "connections.Port.connect" then
@@ -191,7 +195,6 @@ function M.to_text(call)
 		return texts.Connections(call.on) .. ": follow()" .. watching.heard_text(texts.SomethingChanged)(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

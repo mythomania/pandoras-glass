@@ -136,11 +136,12 @@ local ALPHAS = { opaque = 0, mask = 1, blend = 2 }
 -- to_screen for WebGL's clip space (y up, depth from -1 at `near` to 1 at `far`), from one for the card (model.camera).
 local function for_gl(to_screen, eye, least, most)
 	--: is(to_screen, List(Number)); is(eye, List(Number)); is(least, List(Number)); is(most, List(Number))
+	--: returns(List(Number))
 	local function at(i)
 		--: is(i, Number)
+		--: returns(Number)
 		return to_screen[i] or 0
 	end
-	--: is_function(at, { Number }, { Number })
 	local a, b, c, d = at(4), at(8), at(12), at(16)
 	if a == 0 and b == 0 and c == 0 then
 		-- Without perspective the card's depth is a line from 1 to 0.
@@ -158,25 +159,25 @@ local function for_gl(to_screen, eye, least, most)
 	local by, plus = (far + near) / (far - near), -2 * far * near / (far - near)
 	return { at(1), -at(2), by * a, a, at(5), -at(6), by * b, b, at(9), -at(10), by * c, c, at(13), -at(14), by * d + plus, d }
 end
---: is_function(for_gl, { List(Number), List(Number), List(Number), List(Number) }, { List(Number) })
 
 -- to_screen for WebGL's clip space with the depth as the card has it, which EXT_clip_control makes possible: only y is the other way up.
 local function for_reversed(to_screen)
 	--: is(to_screen, List(Number))
+	--: returns(List(Number))
 	local function at(i)
 		--: is(i, Number)
+		--: returns(Number)
 		return to_screen[i] or 0
 	end
-	--: is_function(at, { Number }, { Number })
 	return { at(1), -at(2), at(3), at(4), at(5), -at(6), at(7), at(8), at(9), -at(10), at(11), at(12), at(13), -at(14), at(15), at(16) }
 end
---: is_function(for_reversed, { List(Number) }, { List(Number) })
 
 return function(o)
 	--: is(o, Options)
 	local browser = o.browser
 	local function drop_frame(now)
 		--: is(now, Card)
+		--: returns()
 		local frame = now.frame
 		now.frame = nil
 		if not frame then return end
@@ -184,10 +185,10 @@ return function(o)
 		now.gl.deleteRenderbuffer(frame.color)
 		now.gl.deleteRenderbuffer(frame.depth)
 	end
-	--: is_function(drop_frame, { Card }, {})
 	-- The frame of this size that is drawn into, bound; nil if the browser makes none.
 	local function frame_of(now, w, h, smooth)
 		--: is(now, Card); is(w, Number); is(h, Number); is(smooth, Number)
+		--: returns(Optional(Frame))
 		local gl, frame = now.gl, now.frame
 		local samples = smooth > 1 and min(4, gl.getParameter(gl.MAX_SAMPLES)) or 0
 		if frame and frame.w == w and frame.h == h and frame.samples == samples then
@@ -212,25 +213,25 @@ return function(o)
 		end
 		return made
 	end
-	--: is_function(frame_of, { Card, Number, Number, Number }, { Optional(Frame) })
 	-- What was drawn into the frame, onto the canvas.
 	local function present(now, frame)
 		--: is(now, Card); is(frame, Frame)
+		--: returns()
 		local gl = now.gl
 		gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frame.buffer)
 		gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, nil)
 		gl.blitFramebuffer(0, 0, frame.w, frame.h, 0, 0, frame.w, frame.h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
 	end
-	--: is_function(present, { Card, Frame }, {})
 	local function type_of(gl, kind)
 		--: is(gl, browsers.WebGL2RenderingContext); is(kind, String)
+		--: returns(Number)
 		if kind == "int8" then return gl.BYTE elseif kind == "uint8" then return gl.UNSIGNED_BYTE elseif kind == "int16" then return gl.SHORT
 		elseif kind == "uint16" then return gl.UNSIGNED_SHORT elseif kind == "uint32" then return gl.UNSIGNED_INT end
 		return gl.FLOAT
 	end
-	--: is_function(type_of, { browsers.WebGL2RenderingContext, String }, { Number })
 	local function program_of(gl, vertex_text, fragment_text)
 		--: is(gl, browsers.WebGL2RenderingContext); is(vertex_text, String); is(fragment_text, String)
+		--: returns(Optional(browsers.WebGLProgram), String)
 		local program, vertex, fragment = gl.createProgram(), gl.createShader(gl.VERTEX_SHADER), gl.createShader(gl.FRAGMENT_SHADER)
 		if not program or not vertex or not fragment then return nil, "WebGL couldn't create the shader program" end
 		gl.shaderSource(vertex, vertex_text)
@@ -245,10 +246,10 @@ return function(o)
 		end
 		return program, ""
 	end
-	--: is_function(program_of, { browsers.WebGL2RenderingContext, String, String }, { Optional(browsers.WebGLProgram), String })
 	-- The program and the two buffers, or nil and why not.
 	local function begin(gl, vertex_bytes, index_bytes)
 		--: is(gl, browsers.WebGL2RenderingContext); is(vertex_bytes, Number); is(index_bytes, Number)
+		--: returns(Optional(Card), String)
 		local program, why = program_of(gl, VERTEX, FRAGMENT)
 		local vertices, indices = gl.createBuffer(), gl.createBuffer()
 		if not program then return nil, why end
@@ -265,10 +266,10 @@ return function(o)
 		local card = { gl = gl, program = program, uniforms = uniforms, vertices = vertices, indices = indices, textures = {}, clip = gl.getExtension("EXT_clip_control"), frame = nil } --: is(card, Card)
 		return card, ""
 	end
-	--: is_function(begin, { browsers.WebGL2RenderingContext, Number, Number }, { Optional(Card), String })
 
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(model_way.Opened), Optional(String) }, {}))
+		--: returns()
 		local file = o.file_of(around.part)
 		o.models(function(own)
 			own.limits(function(limited)
@@ -293,12 +294,13 @@ return function(o)
 					local sizes = { d.vertex_bytes, d.index_bytes } --: is(sizes, List(Number))
 					local hears = {} --: is(hears, List(Function({}, {})))
 					local function tell()
+						--: returns()
 						for _, hear in ipairs(hears) do hear() end
 					end
-					--: is_function(tell, {}, {})
 	
 					local function put_picture(now, image, bitmap)
 						--: is(now, Card); is(image, Number); is(bitmap, browsers.ImageBitmap)
+						--: returns()
 						local gl = now.gl
 						local texture = now.textures[image] or gl.createTexture()
 						if not texture then return end
@@ -309,10 +311,10 @@ return function(o)
 						gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap)
 						gl.generateMipmap(gl.TEXTURE_2D)
 					end
-					--: is_function(put_picture, { Card, Number, browsers.ImageBitmap }, {})
 					-- The bytes of a picture file onto the card. then_(whether it's there).
 					local function decode(mine, image, bytes, then_)
 						--: is(mine, Number); is(image, Number); is(bytes, browsers.TypedArray); is(then_, Function({ Boolean }, {}))
+						--: returns()
 						local kind = bytes.at(0) == 0x89 and "image/png" or "image/jpeg"
 						browser.createImageBitmap(browser.Blob.new({ bytes }, { type = kind }), { premultiplyAlpha = "none", colorSpaceConversion = "none" })["then"](function(bitmap)
 							local now = card
@@ -321,18 +323,18 @@ return function(o)
 							then_(true)
 						end, function() then_(false) end)
 					end
-					--: is_function(decode, { Number, Number, browsers.TypedArray, Function({ Boolean }, {}) }, {})
 					local function sharpen(mine, all)
 						--: is(mine, Number); is(all, List(Pictured))
+						--: returns()
 						local now, shows = card, canvas
 						if not now or not shows then return end
 						local most = min(now.gl.getParameter(now.gl.MAX_TEXTURE_SIZE), max(256, 2 * max(shows.width, shows.height)))
 						local function bytes_of(one)
 							--: is(one, Pictured)
+							--: returns(Number)
 							local by = min(1, one.sharp / max(1, one.w, one.h))
 							return one.w * by * one.h * by * 4 * 4 / 3
 						end
-						--: is_function(bytes_of, { Pictured }, { Number })
 						for _, one in ipairs(all) do one.sharp = min(most, max(one.w, one.h)) end
 						while true do
 							local total, largest = 0, nil --: is(largest, Optional(Pictured))
@@ -345,6 +347,7 @@ return function(o)
 						end
 						local function next_one(from)
 							--: is(from, Number)
+							--: returns()
 							local found = from
 							while (all[found] and all[found].sharp or model_views.SMALL + 1) <= model_views.SMALL do found = found + 1 end
 							local at, one = found, all[found]
@@ -358,12 +361,11 @@ return function(o)
 								end)
 							end)
 						end
-						--: is_function(next_one, { Number }, {})
 						next_one(1)
 					end
-					--: is_function(sharpen, { Number, List(Pictured) }, {})
 					local function ask_pictures(mine)
 						--: is(mine, Number)
+						--: returns()
 						if #d.images == 0 then return end
 						own.small_textures(file, function(there)
 							local buffer = there.is == "done" and o.buffers.take(there.value) or nil
@@ -373,6 +375,7 @@ return function(o)
 							local head, at, all, missing, waits = browser.Uint32Array.new(buffer.slice(4, 4 + 16 * count)), 4 + 16 * count, {}, 0, 0
 							--: is(all, List(Pictured))
 							local function finish()
+								--: returns()
 								if waits > 0 then return end
 								if missing > 0 then
 									lacks[#lacks + 1] = { text = missing == 1 and "1 texture can't be loaded." or missing .. " textures can't be loaded.", is_minor = false }
@@ -380,7 +383,6 @@ return function(o)
 								tell()
 								sharpen(mine, all)
 							end
-							--: is_function(finish, {}, {})
 							waits = 1
 							for i = 0, count - 1 do
 								local image, w, h, size = head.at(4 * i) or 0, head.at(4 * i + 1) or 0, head.at(4 * i + 2) or 0, head.at(4 * i + 3) or 0
@@ -401,11 +403,11 @@ return function(o)
 							finish()
 						end)
 					end
-					--: is_function(ask_pictures, { Number }, {})
 	
 					-- Asks for the next piece of the run that is less far, until both are there.
 					local function ask_more(mine)
 						--: is(mine, Number)
+						--: returns()
 						if mine ~= round or is_closed then return end
 						local run = 0
 						for which = 1, 2 do
@@ -439,9 +441,9 @@ return function(o)
 							ask_more(mine)
 						end)
 					end
-					--: is_function(ask_more, { Number }, {})
 					local function ask_still(mine)
 						--: is(mine, Number)
+						--: returns()
 						own.small({ file = file, side = STILL }, function(there)
 							local buffer = there.is == "done" and o.buffers.take(there.value) or nil
 							if not buffer or mine ~= round or is_closed then return end
@@ -469,10 +471,10 @@ return function(o)
 							end, function() end)
 						end)
 					end
-					--: is_function(ask_still, { Number }, {})
 					-- A new context has nothing: all is asked for again, and the browser has kept the answers.
 					local function load(gl)
 						--: is(gl, browsers.WebGL2RenderingContext)
+						--: returns()
 						round = round + 1
 						have, asked, came = { [1] = 0, [2] = 0 }, { [1] = 0, [2] = 0 }, { [1] = {}, [2] = {} }
 						local now, why = begin(gl, d.vertex_bytes, d.index_bytes)
@@ -485,8 +487,8 @@ return function(o)
 						if is_heavy then return ask_still(round) end
 						for _ = 1, AT_ONCE do ask_more(round) end
 					end
-					--: is_function(load, { browsers.WebGL2RenderingContext }, {})
 					local function start()
+						--: returns()
 						local on = canvas
 						if not on or is_started or trouble then return end
 						is_started = true
@@ -536,10 +538,10 @@ return function(o)
 						end)
 						load(gl)
 					end
-					--: is_function(start, {}, {})
 	
 					local function attribute(gl, at, run, parts)
 						--: is(gl, browsers.WebGL2RenderingContext); is(at, Number); is(run, Optional(model_views.Run)); is(parts, Number)
+						--: returns()
 						if not run then
 							gl.disableVertexAttribArray(at)
 							-- Without a color every corner is white, and without a normal the face is lit flat.
@@ -549,14 +551,14 @@ return function(o)
 						gl.enableVertexAttribArray(at)
 						gl.vertexAttribPointer(at, min(parts, run.parts), type_of(gl, run.kind), run.is_normalized, run.stride, run.at)
 					end
-					--: is_function(attribute, { browsers.WebGL2RenderingContext, Number, Optional(model_views.Run), Number }, {})
 					local function wrap_of(gl, how)
 						--: is(gl, browsers.WebGL2RenderingContext); is(how, String)
+						--: returns(Number)
 						return how == "clamp" and gl.CLAMP_TO_EDGE or how == "mirror" and gl.MIRRORED_REPEAT or gl.REPEAT
 					end
-					--: is_function(wrap_of, { browsers.WebGL2RenderingContext, String }, { Number })
 					local function set_part(now, part)
 						--: is(now, Card); is(part, model_views.Part)
+						--: returns()
 						local gl, uniforms = now.gl, now.uniforms
 						attribute(gl, 0, part.position, 3)
 						attribute(gl, 1, part.normal, 3)
@@ -585,10 +587,10 @@ return function(o)
 							gl.uniform3f(uniforms.uv_down, uv[2] or 0, uv[4] or 1, uv[6] or 0)
 						end
 					end
-					--: is_function(set_part, { Card, model_views.Part }, {})
 	
 					local function draw(projection, w, h, done)
 						--: is(projection, cameras.Projection); is(w, Number); is(h, Number); is(done, Function({ Boolean, Optional(String) }, {}))
+						--: returns()
 						start()
 						local now, on = card, canvas
 						if trouble then return done(false, trouble) end
@@ -662,7 +664,6 @@ return function(o)
 						present(now, frame)
 						done(true, nil)
 					end
-					--: is_function(draw, { cameras.Projection, Number, Number, Function({ Boolean, Optional(String) }, {}) }, {})
 	
 					local all = {} --: is(all, List(cameras.Standing))
 					for i, camera in ipairs(d.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose, half = camera.half } end
@@ -704,10 +705,10 @@ return function(o)
 			end)
 		end)
 	end
-	--: is_function(open, { way.Around, Function({ Optional(model_way.Opened), Optional(String) }, {}) }, {})
 
 	local function small(side, told, of)
 		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: returns()
 		o.models(function(own)
 			own.small({ file = o.file_of(of.part), side = max(1, floor(side)) }, function(there)
 				local buffer = there.is == "done" and o.buffers.take(there.value) or nil
@@ -721,7 +722,6 @@ return function(o)
 			end)
 		end)
 	end
-	--: is_function(small, { Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})
 	local opener = { open = open, small = small } --: is(opener, model_way.Opener)
 	return opener
 end

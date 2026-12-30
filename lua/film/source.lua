@@ -8,6 +8,7 @@ local files = require("files.on_disk")
 local function source(its_files, from)
 	--: is(its_files, files.Files)
 	--: is(from, From)
+	--: returns(Optional(files.File), Optional(String))
 	local path, bytes = from.path, from.bytes
 	if not path then
 		if not bytes or bytes == "" then return nil, "it's empty" end
@@ -21,6 +22,5 @@ local function source(its_files, from)
 	file:close()
 	return nil, why or path .. " is empty"
 end
---: is_function(source, { files.Files, From }, { Optional(files.File), Optional(String) })
 
 return source

@@ -228,11 +228,11 @@ end
 
 function M.name(tag)
 	--: is(tag, String)
+	--: returns(Optional(String))
 	local c, known = canonical(tag), names()
 	if not c or c.language == "und" then return nil end
 	return c.region and known[c.language .. "-" .. c.region] or c.script and known[c.language .. "-" .. c.script] or known[c.language]
 end
---: is_function(M.name, { String }, { Optional(String) })
 
 function M.script(tag)
 	local m = M.maximize(tag)

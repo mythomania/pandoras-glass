@@ -54,34 +54,40 @@ main.lua:3:22: error: parameter 'song' needs a type
 --: extends(Single, Song)
 
 local function play(song, volume)
-	--: is(song, Song)
+	--: is(song, Song); is(volume, Number)
+	--: returns(Number)
 	return song.seconds * volume
 end
 
 local function find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
 	for _, song in ipairs(songs) do
 		if song.name == name then
-			return song
+			return song, nil
 		end
 	end
-	return nil
+	return nil, "there is no " .. name
 end
---: is_function(find, { List(Song), String }, { Optional(Song) })
 
 local single = { name = "One", seconds = 180, year = 1999 } --: is(single, Single)
-play(single, 0.5)
-return find({ single }, "One")
+local song, why = find({ single }, "One")
+return song and play(song, 0.5) or why
 ```
 
 - `Name = ...` declares a type for the whole file. It can be recursive.
 - `extends(A, B)` makes `A` a subtype of `B`, and is an error if `A` lacks something `B` has. It applies in its own file and in files that require it.
-- `is(x, T)` and `is_function(f, parameters, results)` are checked, not trusted. For a function, write them directly below its `end` or at the start of its body.
+- `is(x, T)` and `returns(R)` are checked, not trusted. The signature of a function stands at the top of its body, above all code: "Functions and results" below.
+- `is_function(f, { A, B }, { R })` says the same of something that has no body here, such as a field, a C function or a local that gets several functions. For a function with a body it's an error, as is
+  `is(f, Function(...))`. The error shows the lines to write; the editor offers to write them, and `bin/pdog start=annotated_lua.run move_signatures.lua <file>...` does it for whole files.
 - `is_whole(x, T)` is `is(x, T)` for a local with a table literal that has to name every field of `T`, also the optional ones: `year = nil` says that it's left out on purpose. When `T` gets a new
   optional field, the literal is an error until somebody has decided. `lua/in_page/program.lua` uses it for what a page doesn't have.
 
 | Type | Meaning |
 |---|---|
 | `Number`, `String`, `Boolean`, `"left"` | as in Lua; a string literal is a type with one value |
+| `Nil` | only `nil`, as a result that isn't there |
 | `Optional(T)` | `T` or `nil` |
 | `List(T)`, `Map(K, V)` | a table with keys 1, 2, 3 ..., or with any keys of type `K` |
 | `Set(K)` | a table whose values are all `true`; remove an item with `set[key] = nil` |
@@ -123,6 +129,18 @@ signature. To accept any callback, use `Function({}, {})`.
 
 ### Functions and results
 
+A signature is written before the code, so that it's decided before the code:
+
+- `is(songs, List(Song))` for each parameter, and `is(..., Number)` for each further value of `...`. `self` needs none: it is what the method is defined on. Where parameters share a name, as with
+  `_`, each `is(_, T)` is of the next one.
+- `returns(Song, Nil)` for what it returns. `returns()`: nothing that a caller can use; the body may still return something, as `return stop()` can. Without `returns`, the results are inferred.
+- A function that returns in several ways has a `returns` line for each. All have as many types, and any two have a place where no value fits both, such as `Song` and `Nil`. After
+  `local song, why = find(songs, name)`, a test of `song` then tells what `why` is, until one of them gets another value, which any loop around that does from its start. The same goes for `return find(songs, name)`
+  and `return song, why` in a function with the same lines. Only a call of the function itself gives that, and not one through a field with a `Function(...)` type, which can't say several lines.
+- A function that is handed over directly, as in `on_click(function(event) ... end)`, gets its type from there and needs no signature. One that has a named type gets it by `--: is(f, Blur)` below its `end`.
+
+What follows goes for all functions:
+
 - A function returns exactly as many values as its type says, so write `return nil` or `return x, nil` explicitly. Trailing `nil`s after the first
   result can be omitted if another `return` lists all values, as in `return x` next to `return nil, "why"`.
 - `Function({}, {})` accepts a function with any results, but they can't be used.
@@ -137,10 +155,11 @@ signature. To accept any callback, use `Function({}, {})`.
 --: end
 
 local function follow(signal, listener)
+	--: is(signal, Signal(T)); is(listener, Listener(T))
+	--: returns()
 	listener(signal.get())
 	signal.changed(listener)
 end
---: is_function(follow, { Signal(T), Listener(T) }, {})
 
 local volume = {
 	get = function() return 0.5 end,
@@ -150,7 +169,7 @@ local volume = {
 follow(volume, function(value) return value * 100 end)
 ```
 
-- In a function's annotation, an undeclared single capital letter, optionally with a digit (`T`, `T2`), is a type variable. It's also in scope in the function's body.
+- In a function's signature, an undeclared single capital letter, optionally with a digit (`T`, `T2`), is a type variable. It's also in scope in the function's body.
 - A value of type `T` can be `nil`, and testing `type(value)` doesn't narrow it. `T` can't be a case of `OneOf`, only `Optional(T)`.
 - Variance is inferred. `T` is covariant in results, contravariant in parameters, and invariant in fields, `List`, `Map` and `Set`, because those can be assigned.
 - `extends(Setting(T), Signal(T))` holds for every `T`.
@@ -194,8 +213,8 @@ main.lua:11:10: error: 'player.song' is possibly nil again after 'stop(player)'
 
 Results are correlated only in a `for`, which ends when the first one is `nil`: there the others are what they are beside a first one that isn't. That
 holds for `pairs`, `ipairs`, `next`, `gmatch` with a known pattern, and any function of yours that returns `nil` first on some paths, unless its results are
-annotated. Elsewhere they aren't: after `local value, why = open(name)`, testing `value` says nothing about `why`, and after `local a, b = text:match("(a)(b)")`,
-testing `a` says nothing about `b`.
+annotated. Elsewhere they are where the function has a `returns` line for each way ("Functions and results"). Otherwise, after `local value, why = open(name)`, testing `value` says nothing
+about `why`, and after `local a, b = text:match("(a)(b)")`, testing `a` says nothing about `b`.
 
 ### Unions
 
@@ -336,6 +355,39 @@ way to make an exception. It isn't about:
 - **A part with a name of its own.** After `local first = lines[1]`, `first.text = "a"` is a change of what is in `lines`, which isn't noticed even if `lines` was put somewhere.
 
 It judges by names, not by what a condition says. So a way that can't be taken counts as well: after `if is_new then all[1] = one end`, `if not is_new then one.count = 1 end` is refused.
+
+## Readonly
+
+Not switched on yet (`mode` in `lua/annotated_lua/readonly.lua` is nil), as our code doesn't pass with it. Until then `Mutable(T)` is allowed in annotations and means `T`.
+
+With it, what an annotation names can't be changed through that place, however deep, unless it says `Mutable(...)`:
+
+```lua
+--: Line = { text = String, at = Number }
+--: Song = { name = String, lines = Mutable(List(Mutable(Line))), first = Line }
+
+local function rename(song, name)
+	--: is(song, Mutable(Song)); is(name, String)
+	--: returns()
+	song.name = name
+end
+```
+
+- Whoever has a `Song` can change nothing in it. Whoever has a `Mutable(Song)` can set its fields and change `lines`, but not what is in `first`.
+- What a function in a table gives or changes when it's called is up to its own signature.
+- A `List(Dog)` can be used as a `List(Animal)` where it's readonly, as nobody can put another animal into it there.
+- Some places need no word, as the checker works out whether they are changed, and holds whoever they come from to it:
+  - `self` in a function without a `returns`; with one, not mentioning `self` says that the method doesn't change it, and `is(self, Mutable(Song))` that it does
+  - what `is` says of a local
+  - what `is` says of a parameter whose function has its type from elsewhere, such as `is(f, Blur)` or where it's handed over, which says it already
+- A local that gets another value starts again: what was in it before has no say in whether the new one can be changed.
+- What a function without a signature gives out of its file can be changed there if nothing in its own file speaks against it. What is in such a list or map can't, without a word.
+
+`bin/pdog start=annotated_lua.run find_mutable.lua` finds all places where `Mutable` is missing, in one pass and without changing anything; with `--check` it prints the errors as if readonly were on.
+Both read the list of files from the standard input, as `check.lua` does: `git ls-files -z '*.lua' | bin/pdog start=annotated_lua.run find_mutable.lua`
+
+How it works: each place has a label, and "if all of these can be changed, that one has to be" is kept as a clause between labels (`readonly.lua`). What a changeable table needs in addition, that its items are of
+exactly one type, is compared under the condition that it gets changeable.
 
 ## Unsupported Lua
 
@@ -538,8 +590,6 @@ that is only ever called, and from what it returns.
 It only names types that the file or one that it requires declares, and never adds a `OneOf`. Where several fit or none does, it writes nothing and says why. A type that one declared type extends,
 or a few fixed texts, are left to a person too, as either could be meant. What it wrote is checked, and taken out again if that finds an error, and a file is only written if the checker then accepts all of it.
 
-`is_function(f, { Number }, {})` keeps others from using a result of `f`, but `f` itself can still return one.
-
 ## Formatting
 
     bin/pdog start=annotated_lua.run format.lua lua/text/editor.lua           # writes these files
@@ -589,13 +639,18 @@ Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the s
 `bin/pdog start=annotated_lua.run tests/all.lua` runs all tests, on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git`, which it finds on `PATH`; the shell of `flake.nix` (`nix develop`, or `.envrc` with nix-direnv) has it. Many of the tests generate random programs, run the accepted ones and fail if a value has the wrong type.
 `bin/pdog start=annotated_lua.run tests/plant.lua` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
 
-`lua/annotated_lua/tests/attacks.lua` is the guard against the checker becoming unsound again: 2,101 programs written to get something unsound past it, each with the
+`lua/annotated_lua/tests/attacks.lua` is the guard against the checker becoming unsound again: 2,131 programs written to get something unsound past it, each with the
 outcome it must have, and `attacks.txt` with the errors of the refused ones. `bin/pdog start=annotated_lua.run tests/attack_test.lua` runs them all in about 3 seconds.
+`lua/annotated_lua/tests/lines_test.lua` generates functions with several `returns` lines and code that tests what they give. It lists every combination of values that can be there, and what never fails for any of
+these has to be accepted, and nothing else, where no local gets another value; what is accepted elsewhere may not fail when it runs.
 `lua/annotated_lua/tests/filled_random_test.lua` does the same for "Filled first": it runs random programs that put and change tables, and none that is accepted may change one too late.
 These tests call the checker directly: they don't cover what `kept.lua` and `cache.lua` keep between runs, or `check.lua`'s workers.
 
+Readonly is tested while it's off for everything else: `readonly_test.lua` has written programs. `readonly_random_test.lua` generates some, and runs those that are accepted with every stated place watched; nobody
+may change something through a place that doesn't say `Mutable`. `readonly_growth_test.lua` and `readonly_kept_test.lua` run the measurements and the steps of the tests of those names with it.
+
 `lua/annotated_lua/tests/kept_test.lua` guards those. A result that is out of date shows as a wrong "0 errors", which no other test sees. It edits a made-up
-repository step by step (`kept_steps.lua`: 71 written steps, one for each thing a file can take of another; then random edits) and after each step runs
+repository step by step (`kept_steps.lua`: 74 written steps, one for each thing a file can take of another; then random edits) and after each step runs
 `check.lua` itself six ways, which all have to print the same: without a cache, with an empty one, with that of all steps before, with other processes
 from an empty cache and over a kept one, and with a cache that loses entries while it runs. The cache is a table in memory with the interface of
 `cache.lua`, and a process is `check.lua --worker` as a coroutine that stands still at any use of the cache, in an order that the seed decides. It also

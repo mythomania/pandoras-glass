@@ -25,21 +25,22 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(stepping.Stepping)
 	local order = o.order
 	local function known_at(index)
 		--: is(index, Number)
+		--: returns(Optional(stepping.Known))
 		local key = not o.is_closed() and order.key_at(index) or nil
 		return key and { at = o.at_of(key), name = o.name_of(key) } or nil
 	end
-	--: is_function(known_at, { Number }, { Optional(stepping.Known) })
 	-- Where the row is, or would be if the filter didn't hide it or it weren't gone; and whether it's there.
 	local function index_of(from)
 		--: is(from, stepping.Known)
+		--: returns(Optional(Number), Boolean)
 		local key = not o.is_closed() and o.key_of(from.at) or nil
 		local index = key and order.index_of(key) or nil
 		return index, index ~= nil and order.key_at(index) == key
 	end
-	--: is_function(index_of, { stepping.Known }, { Optional(Number), Boolean })
 	local own = { step = function(from, by, told)
 		local index, is_there = index_of(from)
 		-- Of one that is gone, the index is that of the one after it.
@@ -56,6 +57,5 @@ function M.new(o)
 	end } --: is(own, stepping.Stepping)
 	return own
 end
---: is_function(M.new, { Options }, { stepping.Stepping })
 
 return M

@@ -15,88 +15,99 @@ local RemoteFiles_at = weak.create() --: is(RemoteFiles_at, weak.Weak(remote_fil
 
 function M.What(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(remote_files.What))
 	local function write(value, way)
 		--: is(value, remote_files.What)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("folder", folder_carried.Folder(side).write(value.folder, way .. "/folder")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")) }) .. "}"
 	end
-	--: is_function(write, { remote_files.What, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(remote_files.What)
 		local f = values.fields(value)
 		return { folder = folder_carried.Folder(side).read(f.folder), name = carried.text.read(f.name), told_by = carried.text.read(f.told_by) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { remote_files.What })
-	local function key() return nil end
-	--: is_function(key, { remote_files.What }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.What, { carried.Side }, { carried.Carried(remote_files.What) })
 
 function M.Put(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(remote_files.Put))
 	local function write(value, way)
 		--: is(value, remote_files.Put)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
 	end
-	--: is_function(write, { remote_files.Put, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(remote_files.Put)
 		local f = values.fields(value)
 		return { name = carried.text.read(f.name) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { remote_files.Put })
-	local function key() return nil end
-	--: is_function(key, { remote_files.Put }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Put, { carried.Side }, { carried.Carried(remote_files.Put) })
 
 function M.ToCopy(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(remote_files.ToCopy))
 	local function write(value, way)
 		--: is(value, remote_files.ToCopy)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("folder", folder_carried.Folder(side).write(value.folder, way .. "/folder")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("to", folder_carried.Folder(side).write(value.to, way .. "/to")), carried.field("to_name", carried.text.write(value.to_name, way .. "/to_name")) }) .. "}"
 	end
-	--: is_function(write, { remote_files.ToCopy, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(remote_files.ToCopy)
 		local f = values.fields(value)
 		return { folder = folder_carried.Folder(side).read(f.folder), name = carried.text.read(f.name), told_by = carried.text.read(f.told_by), to = folder_carried.Folder(side).read(f.to), to_name = carried.text.read(f.to_name) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { remote_files.ToCopy })
-	local function key() return nil end
-	--: is_function(key, { remote_files.ToCopy }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.ToCopy, { carried.Side }, { carried.Carried(remote_files.ToCopy) })
 
 function M.Copied(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(remote_files.Copied))
 	local function write(value, way)
 		--: is(value, remote_files.Copied)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("losses", carried.list(carried.loss, side).write(value.losses, way .. "/losses")) }) .. "}"
 	end
-	--: is_function(write, { remote_files.Copied, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(remote_files.Copied)
 		local f = values.fields(value)
 		return { losses = carried.list(carried.loss, side).read(f.losses) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { remote_files.Copied })
-	local function key() return nil end
-	--: is_function(key, { remote_files.Copied }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Copied, { carried.Side }, { carried.Carried(remote_files.Copied) })
 
 function M.RemoteFiles(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(remote_files.RemoteFiles))
 	local function write(value, way)
 		--: is(value, remote_files.RemoteFiles)
 		--: is(way, String)
+		--: returns(String)
 		local at = RemoteFiles_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -114,9 +125,9 @@ function M.RemoteFiles(side)
 		RemoteFiles_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { remote_files.RemoteFiles, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(remote_files.RemoteFiles)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -130,11 +141,11 @@ function M.RemoteFiles(side)
 		RemoteFiles_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { remote_files.RemoteFiles })
-	local function key() return nil end
-	--: is_function(key, { remote_files.RemoteFiles }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.RemoteFiles, { carried.Side }, { carried.Carried(remote_files.RemoteFiles) })
 
 return M

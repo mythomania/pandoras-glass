@@ -59,6 +59,7 @@ local SLICE_MS = 4
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(KnownNames)
 	local tools, roots, too_large, clock, looking = o.tools, {}, {}, 0, 0
 	--: is(roots, Map(String, Root)); is(too_large, Set(String))
 
@@ -86,6 +87,7 @@ function M.new(o)
 			-- A folder can have any number of names, and nothing else runs in the meantime: SLICE_MS at a time.
 			local function fold(from)
 				--: is(from, Number)
+				--: returns()
 				local until_ms = tools.now_ms() + SLICE_MS
 				for i = from, #entries do
 					local entry = entries[i]
@@ -109,10 +111,10 @@ function M.new(o)
 				end
 				if read_next then read_next(1) end
 			end
-			--: is_function(fold, { Number }, {})
 			local finish
 			read_next = function(k)
 				--: is(k, Number)
+				--: returns()
 				local one = to_read[k]
 				if not one or not titled then return finish() end
 				steps.now(one.file.read(function(read)
@@ -121,7 +123,6 @@ function M.new(o)
 					read_next(k + 1)
 				end))
 			end
-			--: is_function(read_next, { Number }, {})
 			finish = function()
 				local said = rules and rules(before) or nil
 				local is_other = is_forced or was ~= nil and was.rules ~= said
@@ -139,6 +140,7 @@ function M.new(o)
 				local n = 0
 				local function go_on(ok)
 					--: is(ok, Boolean)
+					--: returns()
 					if not ok then return next_(false) end
 					n = n + 1
 					local one = inner[n]
@@ -148,7 +150,6 @@ function M.new(o)
 					below[#below + 1] = one.name
 					look(root, (path == "" and "" or path .. "/") .. one.name, below, one.list, one.changed_at_unix_seconds, new, steps, counted, rules, is_other, titled, go_on)
 				end
-				--: is_function(go_on, { Boolean }, {})
 				go_on(true)
 			end
 			fold(1)
@@ -157,6 +158,7 @@ function M.new(o)
 
 	local function look_again(path, root, folder, rules)
 		--: is(path, String); is(root, Root); is(folder, folders.Folder); is(rules, Optional(Rules))
+		--: returns()
 		if root.is_looking then return end
 		local new, steps, counted = {}, results.steps(), { count = 0 } --: is(new, Map(String, Listed)); is(counted, Counted)
 		-- A later look lists little, and comes with every search.
@@ -178,10 +180,10 @@ function M.new(o)
 			end
 		end)
 	end
-	--: is_function(look_again, { String, Root, folders.Folder, Optional(Rules) }, {})
 
 	local function find(root, words, with_titles)
 		--: is(root, Root); is(words, List(String)); is(with_titles, Optional(Boolean))
+		--: returns(List(Hit))
 		local hits = {} --: is(hits, List(Hit))
 		for _, listed in pairs(root.by_path) do
 			local taken = nil --: is(taken, Optional(Set(Number)))
@@ -210,7 +212,6 @@ function M.new(o)
 		end
 		return hits
 	end
-	--: is_function(find, { Root, List(String), Optional(Boolean) }, { List(Hit) })
 
 	return { is_titled = function(path)
 		local titled = o.titled
@@ -248,6 +249,5 @@ function M.new(o)
 		end, is_whole = function() return own.is_whole end, find = function(words, with_titles) return find(own, words, with_titles) end }
 	end }
 end
---: is_function(M.new, { Options }, { KnownNames })
 
 return M

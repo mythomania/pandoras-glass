@@ -16,15 +16,16 @@ local READS, CHANGES = { a = true, c = true, v = true, x = true }, { a = true, c
 
 function M.of(e)
 	--: is(e, browsers.KeyboardEvent)
+	--: returns(controls.Key)
 	-- AltGr is told as Ctrl and Alt together, but only types.
 	local types, text = e.getModifierState("AltGraph"), nil --: is(text, Optional(String))
 	if texts.size(e.key) == 1 then text = e.key end
 	return { by = nil, by_then = nil, key = NAMES[e.key] or texts.fold(e.key), text = text, shift = e.shiftKey, ctrl = e.ctrlKey and not types, alt = e.altKey and not types, super = e.metaKey, again = e["repeat"], time = e.timeStamp }
 end
---: is_function(M.of, { browsers.KeyboardEvent }, { controls.Key })
 
 function M.is_typing(key, has_lines, can_change)
 	--: is(key, controls.Key); is(has_lines, Boolean); is(can_change, Boolean)
+	--: returns(Boolean)
 	local name, is_other = key.key or "", key.alt or key.super
 	if ALONG[name] then return true end
 	if ACROSS[name] then return has_lines and not key.ctrl end
@@ -34,6 +35,5 @@ function M.is_typing(key, has_lines, can_change)
 	if key.ctrl then return not is_other and CHANGES[name] == true end
 	return key.text ~= nil and not is_other
 end
---: is_function(M.is_typing, { controls.Key, Boolean, Boolean }, { Boolean })
 
 return M

@@ -16,166 +16,188 @@ local PictureEdits_of = weak.create() --: is(PictureEdits_of, weak.Weak(carried.
 local PictureEdits_at = weak.create() --: is(PictureEdits_at, weak.Weak(picture_edits.PictureEdits, String))
 
 function M.Area(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(picture_edits.Area))
 	local function write(value, way)
 		--: is(value, picture_edits.Area)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("x", carried.number.write(value.x, way .. "/x")), carried.field("y", carried.number.write(value.y, way .. "/y")), carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")) }) .. "}"
 	end
-	--: is_function(write, { picture_edits.Area, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(picture_edits.Area)
 		local f = values.fields(value)
 		return { x = carried.number.read(f.x), y = carried.number.read(f.y), width = carried.number.read(f.width), height = carried.number.read(f.height) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { picture_edits.Area })
-	local function key() return nil end
-	--: is_function(key, { picture_edits.Area }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Area, { carried.Side }, { carried.Carried(picture_edits.Area) })
 
 function M.Jpeg(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(picture_edits.Jpeg))
 	local function write(value, way)
 		--: is(value, picture_edits.Jpeg)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("way", carried.number.write(value.way, way .. "/way")), carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")), carried.field("step_x", carried.number.write(value.step_x, way .. "/step_x")), carried.field("step_y", carried.number.write(value.step_y, way .. "/step_y")) }) .. "}"
 	end
-	--: is_function(write, { picture_edits.Jpeg, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(picture_edits.Jpeg)
 		local f = values.fields(value)
 		return { way = carried.number.read(f.way), width = carried.number.read(f.width), height = carried.number.read(f.height), step_x = carried.number.read(f.step_x), step_y = carried.number.read(f.step_y) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { picture_edits.Jpeg })
-	local function key() return nil end
-	--: is_function(key, { picture_edits.Jpeg }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Jpeg, { carried.Side }, { carried.Carried(picture_edits.Jpeg) })
 
 function M.Look(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(picture_edits.Look))
 	local function write(value, way)
 		--: is(value, picture_edits.Look)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("is_jpeg", carried.boolean.write(value.is_jpeg, way .. "/is_jpeg")), carried.field("formats", carried.optional(carried.list(carried.text, side)).write(value.formats, way .. "/formats")), carried.field("jpeg", carried.optional(M.Jpeg(side)).write(value.jpeg, way .. "/jpeg")) }) .. "}"
 	end
-	--: is_function(write, { picture_edits.Look, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(picture_edits.Look)
 		local f = values.fields(value)
 		return { is_png = carried.boolean.read(f.is_png), is_jpeg = carried.boolean.read(f.is_jpeg), formats = carried.optional(carried.list(carried.text, side)).read(f.formats), jpeg = carried.optional(M.Jpeg(side)).read(f.jpeg) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { picture_edits.Look })
-	local function key() return nil end
-	--: is_function(key, { picture_edits.Look }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Look, { carried.Side }, { carried.Carried(picture_edits.Look) })
 
 function M.Wanted(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(picture_edits.Wanted))
 	local function write(value, way)
 		--: is(value, picture_edits.Wanted)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("part", carried.optional(M.Area(side)).write(value.part, way .. "/part")), carried.field("is_bare", carried.boolean.write(value.is_bare, way .. "/is_bare")), carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("is_jpeg", carried.optional(carried.boolean).write(value.is_jpeg, way .. "/is_jpeg")), carried.field("format", carried.optional(carried.text).write(value.format, way .. "/format")), carried.field("step", carried.optional(carried.text).write(value.step, way .. "/step")), carried.field("most_bytes", carried.optional(carried.number).write(value.most_bytes, way .. "/most_bytes")), carried.field("number", carried.optional(carried.number).write(value.number, way .. "/number")), carried.field("enlarged_by", carried.optional(carried.number).write(value.enlarged_by, way .. "/enlarged_by")), carried.field("shapes", carried.optional(carried.list(board_carried.Item(side), side)).write(value.shapes, way .. "/shapes")) }) .. "}"
 	end
-	--: is_function(write, { picture_edits.Wanted, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(picture_edits.Wanted)
 		local f = values.fields(value)
 		return { file = file_carried.File(side).read(f.file), part = carried.optional(M.Area(side)).read(f.part), is_bare = carried.boolean.read(f.is_bare), is_png = carried.boolean.read(f.is_png), is_jpeg = carried.optional(carried.boolean).read(f.is_jpeg), format = carried.optional(carried.text).read(f.format), step = carried.optional(carried.text).read(f.step), most_bytes = carried.optional(carried.number).read(f.most_bytes), number = carried.optional(carried.number).read(f.number), enlarged_by = carried.optional(carried.number).read(f.enlarged_by), shapes = carried.optional(carried.list(board_carried.Item(side), side)).read(f.shapes) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { picture_edits.Wanted })
-	local function key() return nil end
-	--: is_function(key, { picture_edits.Wanted }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Wanted, { carried.Side }, { carried.Carried(picture_edits.Wanted) })
 
 function M.Made(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(picture_edits.Made))
 	local function write(value, way)
 		--: is(value, picture_edits.Made)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("format", carried.optional(carried.text).write(value.format, way .. "/format")), carried.field("said", carried.optional(carried.text).write(value.said, way .. "/said")) }) .. "}"
 	end
-	--: is_function(write, { picture_edits.Made, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(picture_edits.Made)
 		local f = values.fields(value)
 		return { id = carried.text.read(f.id), is_png = carried.boolean.read(f.is_png), format = carried.optional(carried.text).read(f.format), said = carried.optional(carried.text).read(f.said) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { picture_edits.Made })
-	local function key() return nil end
-	--: is_function(key, { picture_edits.Made }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Made, { carried.Side }, { carried.Carried(picture_edits.Made) })
 
 function M.ToAdd(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(picture_edits.ToAdd))
 	local function write(value, way)
 		--: is(value, picture_edits.ToAdd)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("folder", folder_carried.Folder(side).write(value.folder, way .. "/folder")), carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
 	end
-	--: is_function(write, { picture_edits.ToAdd, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(picture_edits.ToAdd)
 		local f = values.fields(value)
 		return { id = carried.text.read(f.id), folder = folder_carried.Folder(side).read(f.folder), name = carried.text.read(f.name) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { picture_edits.ToAdd })
-	local function key() return nil end
-	--: is_function(key, { picture_edits.ToAdd }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.ToAdd, { carried.Side }, { carried.Carried(picture_edits.ToAdd) })
 
 function M.ToReplace(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(picture_edits.ToReplace))
 	local function write(value, way)
 		--: is(value, picture_edits.ToReplace)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("file", file_carried.File(side).write(value.file, way .. "/file")) }) .. "}"
 	end
-	--: is_function(write, { picture_edits.ToReplace, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(picture_edits.ToReplace)
 		local f = values.fields(value)
 		return { id = carried.text.read(f.id), file = file_carried.File(side).read(f.file) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { picture_edits.ToReplace })
-	local function key() return nil end
-	--: is_function(key, { picture_edits.ToReplace }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.ToReplace, { carried.Side }, { carried.Carried(picture_edits.ToReplace) })
 
 function M.Before(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(picture_edits.Before))
 	local function write(value, way)
 		--: is(value, picture_edits.Before)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("is_in_trash", carried.boolean.write(value.is_in_trash, way .. "/is_in_trash")) }) .. "}"
 	end
-	--: is_function(write, { picture_edits.Before, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(picture_edits.Before)
 		local f = values.fields(value)
 		return { id = carried.text.read(f.id), is_in_trash = carried.boolean.read(f.is_in_trash) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { picture_edits.Before })
-	local function key() return nil end
-	--: is_function(key, { picture_edits.Before }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Before, { carried.Side }, { carried.Carried(picture_edits.Before) })
 
 function M.PictureEdits(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(picture_edits.PictureEdits))
 	local function write(value, way)
 		--: is(value, picture_edits.PictureEdits)
 		--: is(way, String)
+		--: returns(String)
 		local at = PictureEdits_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -208,9 +230,9 @@ function M.PictureEdits(side)
 		PictureEdits_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { picture_edits.PictureEdits, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(picture_edits.PictureEdits)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -227,11 +249,11 @@ function M.PictureEdits(side)
 		PictureEdits_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { picture_edits.PictureEdits })
-	local function key() return nil end
-	--: is_function(key, { picture_edits.PictureEdits }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.PictureEdits, { carried.Side }, { carried.Carried(picture_edits.PictureEdits) })
 
 return M

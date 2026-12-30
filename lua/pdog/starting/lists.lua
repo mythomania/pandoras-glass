@@ -85,6 +85,7 @@ local RUNIT_FOLDERS = { "/var/service", "/run/runit/service", "/etc/service" }
 -- The init systems of this computer, as the sources of schedules.listed_services.
 local function service_sources(o)
 	--: is(o, Options)
+	--: returns(List(listed_services.Scoped))
 	local sys = o.sys
 	local tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time } --: is(tools, runit_services.Tools)
 	local sources = {} --: is(sources, List(listed_services.Scoped))
@@ -118,7 +119,6 @@ local function service_sources(o)
 	end
 	return sources
 end
---: is_function(service_sources, { Options }, { List(listed_services.Scoped) })
 
 return function(o)
 	--: is(o, Options)
@@ -132,13 +132,16 @@ return function(o)
 	end
 	-- list(told): the listing's. said: what one row is. shows: the parts that tell rows with the same name apart. row_of(row): the same row, as one of any list
 	local function add_source(at, kind, said, shows, list, row_of)
+		--: is(at, String); is(kind, arranging.Kind); is(said, String); is(shows, List(String))
+		--: is(list, Function({ results.Told(results.Part(T)) }, { results.Running }))
+		--: is(row_of, Function({ T }, { listing.Row }))
+		--: returns()
 		local named = shipped.sources[at]
 		if not named then return end
 		local rows_at = o.reach.way_of(at, "list", nil) .. "/"
 		sources[#sources + 1] = listing_source.new({ id = at, label = named.label, scope = named.scope, said = said, kind = kind, shows = shows, written = o.written, list = list,
 			row_of = row_of, at_of = function(key) return rows_at .. key end, open = o.open })
 	end
-	--: is_function(add_source, { String, arranging.Kind, String, List(String), Function({ results.Told(results.Part(T)) }, { results.Running }), Function({ T }, { listing.Row }) }, {})
 	local rows = o.sys.process_rows
 	if rows then
 		-- Made when it's first asked for, as it opens files of its own.

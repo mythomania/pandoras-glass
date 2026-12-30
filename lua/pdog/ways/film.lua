@@ -99,28 +99,35 @@ local floor, max, min = math.floor, math.max, math.min
 
 local function clock(seconds)
 	--: is(seconds, Number)
+	--: returns(String)
 	local whole = floor(max(0, seconds))
 	local minutes = floor(whole / 60) % 60
 	if whole >= 3600 then return ("%d:%02d:%02d"):format(floor(whole / 3600), minutes, whole % 60) end
 	return ("%d:%02d"):format(minutes, whole % 60)
 end
---: is_function(clock, { Number }, { String })
-local function speed_text(speed) return ("%g×"):format(speed) end
---: is_function(speed_text, { Number }, { String })
-local function percent(part) return floor(part * 100 + 0.5) .. " %" end
---: is_function(percent, { Number }, { String })
+local function speed_text(speed)
+	--: is(speed, Number)
+	--: returns(String)
+	return ("%g×"):format(speed)
+end
+local function percent(part)
+	--: is(part, Number)
+	--: returns(String)
+	return floor(part * 100 + 0.5) .. " %"
+end
 
 -- Of a track with sound or subtitles; nil: the file doesn't say.
 local function name_of(one)
 	--: is(one, Named)
+	--: returns(Optional(String))
 	local language, title = languages.name(one.language), one.title
 	if not language or title:lower():find(language:lower(), 1, true) then return title ~= "" and title or language end
 	return title ~= "" and language .. " – " .. title or language
 end
---: is_function(name_of, { Named }, { Optional(String) })
 
 local function kept_of(saved)
 	--: is(saved, Optional(Json))
+	--: returns(Optional(Kept))
 	local kept = attempt(function()
 		local f = values.fields(saved)
 		local text = f.text
@@ -130,7 +137,6 @@ local function kept_of(saved)
 	end)
 	return kept
 end
---: is_function(kept_of, { Optional(Json) }, { Optional(Kept) })
 
 -- The film in its window. paint: draws it
 local Large = {}
@@ -168,12 +174,13 @@ return function(o)
 			local placed = on_plane.new(around, "film", nil)
 
 			local function from()
-				--: is_function(from, {}, { films.From })
+				--: returns(films.From)
 				return { path = o.path_of(around.at()), bytes = nil }
 			end
 			-- A file that isn't on the disk is read as a whole.
 			local function open_film(done)
 				--: is(done, films.Opened)
+				--: returns()
 				local given = from() --: is(given, films.From)
 				if given.path then return o.open(given, done) end
 				around.read(function(content)
@@ -181,7 +188,6 @@ return function(o)
 					o.open({ path = nil, bytes = content.value }, done)
 				end)
 			end
-			--: is_function(open_film, { films.Opened }, {})
 
 			-- What is seen --------------------------------------------------------------------------------------
 
@@ -198,12 +204,12 @@ return function(o)
 			-- The same file may play elsewhere, as in the folder beside its side preview: then what moves here is of that sound. There it has another address.
 			local function is_this(at)
 				--: is(at, String)
+				--: returns(Boolean)
 				local here = around.at()
 				if at == here then return true end
 				local path = o.path_of(at)
 				return path ~= nil and path == o.path_of(here)
 			end
-			--: is_function(is_this, { String }, { Boolean })
 			local moving = display and moving_levels.new({ timers = all, now_ms = now_ms, display = display, look = function()
 				local own = look
 				return own and own() or stage and stage.look(is_this) or nil
@@ -229,25 +235,27 @@ return function(o)
 				seen_changes:wrote("")
 			end
 			local function position()
+				--: returns(Number)
 				local now = player
 				if not now then return state.at end
 				local _, at = now:now(SEEN)
 				return at
 			end
-			--: is_function(position, {}, { Number })
 			-- What the container says: the length where the library knows none, as of a WebM that was recorded, and what is said about the film.
 			local facts = nil --: is(facts, Optional(film_facts.Facts))
 			-- What the controls outside the app's windows are told (the stage's Remote), once it can play.
 			local remote_told = nil --: is(remote_told, Optional(one_playing.Told))
 			local function tell_remote(is_seek)
 				--: is(is_seek, Boolean)
+				--: returns()
 				local told = remote_told
 				if told then told.changed(is_seek) end
 			end
-			--: is_function(tell_remote, { Boolean }, {})
 			local announce_remote = nil --: is(announce_remote, Optional(Function({}, {})))
-			local function length() return film and (film.length or facts and facts.length_seconds) or 0 end
-			--: is_function(length, {}, { Number })
+			local function length()
+				--: returns(Number)
+				return film and (film.length or facts and facts.length_seconds) or 0
+			end
 			-- Something may be different: what is seen, or what the controls say.
 			local function hear()
 				local now, own = player, film
@@ -300,13 +308,13 @@ return function(o)
 			end } --: is(holder, one_playing.Holder)
 			local function play(now)
 				--: is(now, players.Player)
+				--: returns()
 				if stage and film and not film.pictures then
 					holder.at = around.at()
 					stage.begin(holder)
 				end
 				now:play()
 			end
-			--: is_function(play, { players.Player }, {})
 
 			local size, size_timer = nil, nil --: is(size, Optional(films.Size)); is(size_timer, Optional(timers.Timer))
 			local function read_text(id)
@@ -458,12 +466,12 @@ return function(o)
 				if remote_told or not stage then return end
 				local function set_playing(is_on)
 					--: is(is_on, Boolean)
+					--: returns()
 					local now = player
 					if not now or now.is_playing == is_on then return end
 					if is_on then play(now) else now:pause() end
 					changed()
 				end
-				--: is_function(set_playing, { Boolean }, {})
 				local remote = { at = around.at(), name = around.thing.name, state = function()
 					local now = player
 					return { position = position(), volume = state.volume, is_muted = state.is_muted, speed = state.speed, is_playing = now ~= nil and now.is_playing }
@@ -507,16 +515,16 @@ return function(o)
 			end
 			local function sound_label(n)
 				--: is(n, Number)
+				--: returns(String)
 				local one = film and film.sounds[n + 1]
 				return one and name_of(one) or "Track " .. n + 1
 			end
-			--: is_function(sound_label, { Number }, { String })
 			local function text_label(id)
 				--: is(id, String)
+				--: returns(String)
 				for _, one in ipairs(texts) do if one.id == id then return one.label end end
 				return "Off"
 			end
-			--: is_function(text_label, { String }, { String })
 
 			-- The picture at the pointer on the timeline --------------------------------------------------------------
 
@@ -551,6 +559,7 @@ return function(o)
 			end
 			local function tip(value)
 				--: is(value, Number)
+				--: returns(toolbars.Tip)
 				noted:read("tip")
 				local at = value * length()
 				if is_dragging or not film or not film.pictures then return { text = clock(at), picture = nil } end
@@ -563,7 +572,6 @@ return function(o)
 				end
 				return { text = clock(at), picture = tip_image }
 			end
-			--: is_function(tip, { Number }, { toolbars.Tip })
 			local function leave_tip()
 				tip_at, tip_image = nil, nil
 				local waiting = tip_timer
@@ -578,26 +586,27 @@ return function(o)
 
 			local function sign_label(id, label)
 				--: is(id, String); is(label, String)
+				--: returns(String)
 				local key = around.key(id)
 				return key and label .. " (" .. key .. ")" or label
 			end
-			--: is_function(sign_label, { String, String }, { String })
 			local function label(id)
 				--: is(id, String)
+				--: returns(Optional(String))
 				if id == "play_pause" and player then return player.is_playing and "Pause" or player.is_over and "Play again" or "Play" end
 				if id == "mute" and state.is_muted then return "Unmute" end
 				return nil
 			end
-			--: is_function(label, { String }, { Optional(String) })
 			local function button(id, sign, least)
 				--: is(id, String); is(sign, String); is(least, Optional(Number))
+				--: returns(toolbars.Button)
 				local new = { is = "button", id = id, sign = sign, label = sign_label(id, label(id) or around.label(id)), least = least } --: is(new, toolbars.Button)
 				return new
 			end
-			--: is_function(button, { String, String, Optional(Number) }, { toolbars.Button })
 			-- As pdog.playing_here's share_now.
 			local next_frame = each_frame.new(all, function() noted:wrote("position") end)
 			local function share_now()
+				--: returns(Number)
 				noted:read("now")
 				noted:read("position")
 				local whole, now = length(), player
@@ -605,7 +614,6 @@ return function(o)
 				if now and now.is_playing and not is_dragging then next_frame(whole * 1000 / FINEST) end
 				return min(1, position() / whole)
 			end
-			--: is_function(share_now, {}, { Number })
 			local timeline = { is = "slider", id = "timeline", label = "Position", live = share_now, value = function() return length() > 0 and min(1, position() / length()) or 0 end, text = function() return clock(position()) end,
 				set = function(value, is_dragged)
 					local now = player
@@ -640,11 +648,12 @@ return function(o)
 			end } --: is(bar, toolbars.Toolbar)
 			local function chooser(id, says, choices, pick)
 				--: is(id, String); is(says, Optional(String)); is(choices, List(choosers.Choice)); is(pick, Function({ String }, {}))
+				--: returns(choosers.Chooser)
 				local new = { id = id, label = around.label(id), says = function() return says end, is_kept = function() return false end, clear = nil, field = nil, groups = function() return { { label = "", is = "one", choices = choices } } end, pick = pick } --: is(new, choosers.Chooser)
 				return new
 			end
-			--: is_function(chooser, { String, Optional(String), List(choosers.Choice), Function({ String }, {}) }, { choosers.Chooser })
 			local function settings()
+				--: returns(List(choosers.Chooser))
 				noted:read("settings")
 				noted:read("now")
 				local own, out = film, {} --: is(out, List(choosers.Chooser))
@@ -665,27 +674,30 @@ return function(o)
 				end
 				return out
 			end
-			--: is_function(settings, {}, { List(choosers.Chooser) })
 			local function actions()
+				--: returns(List(invoking.Action))
 				noted:read("now")
 				local now, own, out = player, film, {} --: is(out, List(invoking.Action))
 				if not now or not own then return out end
 				-- says: what is told, as with a key or the menu nothing else shows it.
 				local function add(id, run, says)
 					--: is(id, String); is(run, Function({}, {})); is(says, Optional(Function({}, { String })))
+					--: returns()
 					out[#out + 1] = { id = id, needs = {}, run = function(_, context)
 						run()
 						if says and context.trigger.via ~= "control" then around.say(says()) end
 						context.finish()
 					end }
 				end
-				--: is_function(add, { String, Function({}, {}), Optional(Function({}, { String })) }, {})
 				add("play_pause", function()
 					if now.is_playing then now:pause() else play(now) end
 					changed()
 				end)
-				local function seek(id, by) add(id, function() go_to(position() + by) end) end
-				--: is_function(seek, { String, Number }, {})
+				local function seek(id, by)
+					--: is(id, String); is(by, Number)
+					--: returns()
+					add(id, function() go_to(position() + by) end)
+				end
 				seek("back", -USUAL)
 				seek("forward", USUAL)
 				seek("back_short", -SHORT)
@@ -704,8 +716,10 @@ return function(o)
 					step("previous_picture", -1)
 					step("next_picture", 1)
 				end
-				local function volume_says() return state.is_muted and "Muted" or "Volume: " .. percent(state.volume) end
-				--: is_function(volume_says, {}, { String })
+				local function volume_says()
+					--: returns(String)
+					return state.is_muted and "Muted" or "Volume: " .. percent(state.volume)
+				end
 				if own.sounds[1] then
 					add("mute", function()
 						state.is_muted = not state.is_muted
@@ -716,15 +730,19 @@ return function(o)
 					add("quieter", function() set_volume(state.volume - LOUDER, true) end, volume_says)
 					local all = volumes
 					if all then
-						local function master_says() return "Master volume: " .. percent(all.master()) end
-						--: is_function(master_says, {}, { String })
+						local function master_says()
+							--: returns(String)
+							return "Master volume: " .. percent(all.master())
+						end
 						add("master_louder", function() all.set_master(min(1, all.master() + LOUDER)) end, master_says)
 						add("master_quieter", function() all.set_master(max(0, all.master() - LOUDER)) end, master_says)
 						add("use_as_default_volume", function() all.set_first(state.volume) end, function() return "Default volume: " .. percent(state.volume) end)
 					end
 				end
-				local function speed_says() return "Speed: " .. speed_text(state.speed) end
-				--: is_function(speed_says, {}, { String })
+				local function speed_says()
+					--: returns(String)
+					return "Speed: " .. speed_text(state.speed)
+				end
 				add("faster", function() next_speed(true) end, speed_says)
 				local show = o.show
 				if display and show and not own.pictures then add("next_visualization", function()
@@ -742,7 +760,6 @@ return function(o)
 				end, function() return "Subtitles: " .. text_label(state.text or "") end) end
 				return out
 			end
-			--: is_function(actions, {}, { List(invoking.Action) })
 
 			-- Opening ---------------------------------------------------------------------------------------------------
 
@@ -792,10 +809,14 @@ return function(o)
 					done(trouble)
 				end)
 			end
-			local function has_picture() return film ~= nil and (film.pictures ~= nil or image ~= nil or shows_levels) end
-			--: is_function(has_picture, {}, { Boolean })
-			local function has_alpha() return picture ~= nil and picture.has_alpha end
-			--: is_function(has_alpha, {}, { Boolean })
+			local function has_picture()
+				--: returns(Boolean)
+				return film ~= nil and (film.pictures ~= nil or image ~= nil or shows_levels)
+			end
+			local function has_alpha()
+				--: returns(Boolean)
+				return picture ~= nil and picture.has_alpha
+			end
 			-- After it was opened again, it can have pictures that it didn't have before.
 			local offered = nil --: is(offered, Optional(way.View))
 			load(function()
@@ -892,8 +913,11 @@ return function(o)
 	local function small(begins, read, side, told, of)
 		--: is(begins, String); is(read, Function({ results.Told(String) }, {})); is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
 		if not recognized.is(begins, "film") then return told(nil) end
-		local function got(image) told(image and { picture = image } or nil) end
-		--: is_function(got, { Optional(raster.Image) }, {})
+		local function got(image)
+			--: is(image, Optional(raster.Image))
+			--: returns()
+			told(image and { picture = image } or nil)
+		end
 		local path = o.path_of(of.at)
 		-- An audio file without a cover is seen as its waveform, once it covers the whole file: of a long file coarsely at first, and then again each time more of it is known.
 		local function wave()

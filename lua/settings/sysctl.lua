@@ -30,15 +30,15 @@ local RESTART = "after the next start of the computer"
 -- "net.ipv4.ip_forward" and "net/ipv4/ip_forward" are the same: whichever of "." and "/" comes first separates, and the other one is part of a name (sysctl.d(5)).
 local function path_of(name)
 	--: is(name, String)
+	--: returns(String)
 	if name:match("[./]") ~= "." then return name end
 	return (name:gsub("[./]", { ["."] = "/", ["/"] = "." }))
 end
---: is_function(path_of, { String }, { String })
 local function name_of(path)
 	--: is(path, String)
+	--: returns(String)
 	return (path:gsub("[./]", { ["."] = "/", ["/"] = "." }))
 end
---: is_function(name_of, { String }, { String })
 
 local function pattern_of(glob)
 	--: is(glob, String)
@@ -47,6 +47,7 @@ end
 
 local function lines_of(text)
 	--: is(text, String)
+	--: returns(List(Line))
 	local all = {} --: is(all, List(Line))
 	for line in text:gmatch("[^\n]+") do
 		local name, content = line:match("^%s*([^=#;%s][^=]-)%s*=%s*(.-)%s*$")
@@ -59,25 +60,24 @@ local function lines_of(text)
 	end
 	return all
 end
---: is_function(lines_of, { String }, { List(Line) })
 
 local function value_of(text)
 	--: is(text, String)
+	--: returns(settings.Value)
 	local number = text:find("^%-?%d+$") and tonumber(text)
 	-- Beyond that a Number isn't exact.
 	if number and number > -2 ^ 53 and number < 2 ^ 53 then return { is = "number", number = number } end
 	return { is = "text", text = text }
 end
---: is_function(value_of, { String }, { settings.Value })
 local function written(value)
 	--: is(value, settings.Value)
+	--: returns(String)
 	if value.is == "number" then return ("%.17g"):format(value.number)
 	elseif value.is == "yes or no" then return value.yes and "1" or "0"
 	elseif value.is == "text" then return value.text
 	elseif value.is == "texts" then return table.concat(value.texts, " ")
 	else return value.written end
 end
---: is_function(written, { settings.Value }, { String })
 -- Several numbers are separated by a tab when they are read, and by anything when they are written.
 local function plain(text)
 	--: is(text, String)
@@ -95,18 +95,20 @@ return function(options)
 		--: is(text, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String, String }, {}))
+		--: returns()
 		running.ask(runner, steps, tee.call({ tee.raw("./" .. below) }), { is_change = true, input = text .. "\n" }, fail, next_)
 	end
-	--: is_function(tell_kernel, { results.Steps, String, String, Function({ results.Trouble }, {}), Function({ String, String }, {}) }, {})
 
 	-- All files that count, the one that counts most first.
 	local function read(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Read) }, {}))
+		--: returns()
 		local found, by_name, at = {}, {}, 0
 		--: is(found, List(Read)); is(by_name, Set(String))
 		local function next_directory()
+			--: returns()
 			at = at + 1
 			local directory = options.places[at]
 			if not directory then
@@ -118,6 +120,7 @@ return function(options)
 				if listed.is ~= "done" then return fail(listed) end
 				local left = listed.value
 				local function next_file()
+					--: returns()
 					local entry = table.remove(left)
 					if not entry then return next_directory() end
 					if by_name[entry.name] or not entry.name:find("%.conf$") then return next_file() end
@@ -136,20 +139,18 @@ return function(options)
 						next_file()
 					end))
 				end
-				--: is_function(next_file, {}, {})
 				next_file()
 			end))
 		end
-		--: is_function(next_directory, {}, {})
 		next_directory()
 	end
-	--: is_function(read, { results.Steps, Function({ results.Trouble }, {}), Function({ List(Read) }, {}) }, {})
 
 	-- What a file says about it; the last line counts.
 	local function said_in(own, path, is_exact)
 		--: is(own, Read)
 		--: is(path, String)
 		--: is(is_exact, Boolean)
+		--: returns(Optional(String))
 		local content = nil
 		--: is(content, Optional(String))
 		for _, line in ipairs(own.lines) do
@@ -157,7 +158,6 @@ return function(options)
 		end
 		return content
 	end
-	--: is_function(said_in, { Read, String, Boolean }, { Optional(String) })
 
 	-- Our own file, with this line instead of the one before, or without any.
 	local function write(steps, files, name, path, content, fail, next_)
@@ -168,6 +168,7 @@ return function(options)
 		--: is(content, Optional(String))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local directory, own = options.places[1], nil
 		--: is(own, Optional(Read))
 		if not directory or not directory.can_change then return fail(results.failed("this can't be kept for the next start")) end
@@ -186,10 +187,10 @@ return function(options)
 		elseif not file and add_file then steps.now(add_file({ name = options.own_file, content = text }, function(result) if result.is == "done" then next_() else fail(result) end end))
 		else fail(results.failed(options.own_file .. " can't be written here")) end
 	end
-	--: is_function(write, { results.Steps, List(Read), String, String, Optional(String), Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	local function setting_of(below)
 		--: is(below, String)
+		--: returns(settings.Setting)
 		local path = options.prefix .. below
 		local name = name_of(path)
 		-- Whether another file has something that counts more than what is in ours.
@@ -205,15 +206,16 @@ return function(options)
 		local function change_file(value, told)
 			--: is(value, settings.Value)
 			--: is(told, results.Told(settings.Changed))
+			--: returns(results.Running)
 			local steps = results.steps()
 			read(steps, told, function(files)
 				write(steps, files, name, path, written(value), told, function() told(settings.changed(RESTART, is_overruled(files, true))) end)
 			end)
 			return steps.running
 		end
-		--: is_function(change_file, { settings.Value, results.Told(settings.Changed) }, { results.Running })
 		local function forget(told)
 			--: is(told, results.Told(settings.Changed))
+			--: returns(results.Running)
 			local steps = results.steps()
 			read(steps, told, function(files)
 				local is_there = false
@@ -223,7 +225,6 @@ return function(options)
 			end)
 			return steps.running
 		end
-		--: is_function(forget, { results.Told(settings.Changed) }, { results.Running })
 		return { name = name, about = nil, allowed = { is = "anything" }, follow = nil, reset = forget, find_state = function(told)
 			--: is(told, results.Told(settings.State))
 			local steps = results.steps()
@@ -269,7 +270,6 @@ return function(options)
 			return steps.running
 		end }
 	end
-	--: is_function(setting_of, { String }, { settings.Setting })
 
 	return { list = function(told)
 		--: is(told, results.Told(results.Part(settings.Setting)))

@@ -31,9 +31,9 @@ local OPEN_MS = 5000
 
 local function number_of(value)
 	--: is(value, Optional(values.Value))
+	--: returns(Number)
 	return type(value) == "number" and value or 0
 end
---: is_function(number_of, { Optional(values.Value) }, { Number })
 
 -- What a line is that was opened: `about` is what apart/alsa.lua's "open" gives.
 local function line_of(options, state, hearer, about, channels, forget, end_it)
@@ -44,16 +44,17 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 	--: is(channels, Number)
 	--: is(forget, Function({}, {}))
 	--: is(end_it, Function({}, {}))
+	--: returns(sound_lines.Line)
 	local alsa, tools = options.alsa, options.tools
 	local number, rate = number_in(about, "number"), number_in(about, "rate")
 	local function nobody_asks() end --: is(nobody_asks, results.Told(List(values.Value)))
 
 	local function find_delay()
+		--: returns(Number)
 		local since = (tools.now_ms() - state.at_ms) * rate / 1000
 		if options.is_recording then return state.is_recording_now and state.delay + max(since, 0) or 0 end
 		return max(state.delay - max(since, 0), 0)
 	end
-	--: is_function(find_delay, {}, { Number })
 
 	local write = nil --: is(write, Optional(Function({ Floats, Number }, { Number })))
 	if not options.is_recording then
@@ -80,6 +81,7 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 	end
 	local function follow(follower)
 		--: is(follower, results.Follower(sound_lines.Happening))
+		--: returns(results.Running)
 		local own = { follower = follower, is_begun = false } --: is(own, Hearing)
 		local is_stopped = false
 		local function begin()
@@ -120,7 +122,6 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 		else tools.wake(begin, tools.now_ms()) end
 		return { stop = stop }
 	end
-	--: is_function(follow, { results.Follower(sound_lines.Happening) }, { results.Running })
 	local function close()
 		if state.is_over then return end
 		state.is_over, state.why, state.hearing = true, "it was closed", {}
@@ -131,7 +132,6 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 	end
 	return { samples_per_second = rate, channels = channels, is_alone = not options.is_server and number_in(about, "subdevices") <= 1, follow = follow, write = write, rest = rest, find_delay_samples = find_delay, knows_delay = function() return state.knows_delay end, choose_delay = not options.is_server and choose_delay or nil, close = close }
 end
---: is_function(line_of, { Options, State, values.Hearer, values.Fields, Number, Function({}, {}), Function({}, {}) }, { sound_lines.Line })
 
 return function(options)
 	--: is(options, Options)
@@ -168,6 +168,7 @@ return function(options)
 
 	local function open_line(wanted, told)
 		--: is(wanted, sound_lines.Wanted); is(told, results.Told(sound_lines.Line))
+		--: returns(results.Running)
 		local channels = wanted.channels
 		if channels ~= 1 and channels ~= 2 and channels ~= 6 and channels ~= 8 then return results.later(tools, told, results.failed("a line has 1, 2, 6 or 8 channels, not " .. channels)) end
 		if not (wanted.delay_ms > 0) then return results.later(tools, told, results.failed("a delay is more than 0 ms")) end
@@ -231,7 +232,6 @@ return function(options)
 		end)
 		return { stop = function() is_stopped = true end }
 	end
-	--: is_function(open_line, { sound_lines.Wanted, results.Told(sound_lines.Line) }, { results.Running })
 	local lines = { name = options.name, open = open_line } --: is(lines, sound_lines.SoundLines)
 	return lines
 end

@@ -90,13 +90,14 @@ local SQL = {
 -- The upper bound for a range of all texts with this prefix.
 local function behind(start)
 	--: is(start, String)
+	--: returns(String)
 	return start:sub(1, -2) .. string.char(math.min(255, (start:byte(-1) or 0) + 1))
 end
---: is_function(behind, { String }, { String })
 
 -- Whether the character belongs to a script without spaces between words: Thai, Lao, Burmese, Khmer, Chinese and Japanese.
 local function is_paired(character)
 	--: is(character, String)
+	--: returns(Boolean)
 	local a, b = character:byte(1, 2)
 	if not a or not b or a < 0xE0 then return false end
 	if a == 0xE0 then return b >= 0xB8 and b <= 0xBB end
@@ -105,23 +106,23 @@ local function is_paired(character)
 	if a >= 0xE3 and a <= 0xE9 then return true end
 	return a == 0xEF and b >= 0xA4 and b <= 0xAB or a == 0xF0 and b >= 0xA0
 end
---: is_function(is_paired, { String }, { Boolean })
 
 local CHARACTER = "[%z\1-\127\194-\244][\128-\191]*"
 
 -- Calls f() for each row.
 local function through(query, values, f)
 	--: is(query, rows.Query); is(values, List(rows.Value)); is(f, Function({}, {}))
+	--: returns()
 	query:each(values, function()
 		f()
 		return nil
 	end)
 end
---: is_function(through, { rows.Query, List(rows.Value), Function({}, {}) }, {})
 
 -- Calls cut(kind, text, from, to) for each part of a folded text: "word", "mark", or "pairs": characters that are indexed as pairs.
 local function pieces(text, cut)
 	--: is(text, String); is(cut, Function({ String, String, Number, Number }, {}))
+	--: returns()
 	for from, token in text:gmatch("()([^ ]+)") do
 		local start = tonumber(from) or 0
 		if not token:find("[^%w]") then cut("word", token, start, start + #token - 1)
@@ -159,11 +160,11 @@ local function pieces(text, cut)
 		end
 	end
 end
---: is_function(pieces, { String, Function({ String, String, Number, Number }, {}) }, {})
 
 -- The last character is also added alone, so that a prefix search for a character finds every occurrence. is_open: the text may continue, so the last one isn't added.
 local function pairs_of(text, is_open, put)
 	--: is(text, String); is(is_open, Boolean); is(put, Function({ String }, {}))
+	--: returns()
 	local last = nil
 	--: is(last, Optional(String))
 	for one in text:gmatch(CHARACTER) do
@@ -173,45 +174,45 @@ local function pairs_of(text, is_open, put)
 	end
 	if last and not is_open then put(PAIR .. last) end
 end
---: is_function(pairs_of, { String, Boolean, Function({ String }, {}) }, {})
 
 -- All suffixes of a word that start at a character boundary.
 local function endings_of(word, f)
 	--: is(word, String); is(f, Function({ String }, {}))
+	--: returns()
 	if word:sub(1, 1) == PAIR then return end
 	for i = 1, #word do
 		local first = word:byte(i) or 0
 		if first < 128 or first >= 192 then f(word:sub(i)) end
 	end
 end
---: is_function(endings_of, { String, Function({ String }, {}) }, {})
 
 local Values = {}
 Values.__index = Values
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Values)
 	return setmetatable({ query_of = options.query, name = options.name, names = options.names, now_ms = options.now_ms }, Values)
 end
---: is_function(M.new, { Options }, { Values })
 
 function Values:query(name)
 	--: is(name, String)
+	--: returns(rows.Query)
 	return self.query_of(SQL[name] or error("no such query: " .. name))
 end
---: is_function(Values.query, { Values, String }, { rows.Query })
 
 function Values:record(n)
 	--: is(n, Number)
+	--: returns(Optional(List(property.Property)))
 	local own = self:query("record")
 	if not own:one({ n }) then return nil end
 	return telling.taker(telling.unpacked(own:text(1) or ""), 1).properties()
 end
---: is_function(Values.record, { Values, Number }, { Optional(List(property.Property)) })
 
 -- A record is its folded properties, then those short texts that folding changed, as they were put: a second list that `record` doesn't read. Records from before this have none.
 function Values:written(n, wanted)
 	--: is(n, Number); is(wanted, Set(String))
+	--: returns(List(property.Property))
 	local out, own = {}, self:query("record") --: is(out, List(property.Property))
 	if not own:one({ n }) then return out end
 	local list = telling.unpacked(own:text(1) or "")
@@ -232,11 +233,11 @@ function Values:written(n, wanted)
 	end
 	return out
 end
---: is_function(Values.written, { Values, Number, Set(String) }, { List(property.Property) })
 
 -- The index rows for these properties, without duplicates, and their units.
 function Values:rows_of(properties)
 	--: is(properties, List(property.Property))
+	--: returns(Map(String, Row), Units)
 	local all, units, taken = {}, { list = {}, names = {} }, {}
 	--: is(all, Map(String, Row)); is(units, Units); is(taken, Set(String))
 	local function put(kind_of_table, name, value, kind, amount)
@@ -264,18 +265,18 @@ function Values:rows_of(properties)
 	end
 	return all, units
 end
---: is_function(Values.rows_of, { Values, List(property.Property) }, { Map(String, Row), Units })
 
 function Values:word(word)
 	--: is(word, String)
+	--: returns(Optional(Number))
 	local known = self:query("word")
 	return known:one({ rows.bytes(word) }) and known:number(1) or nil
 end
---: is_function(Values.word, { Values, String }, { Optional(Number) })
 
 -- The text for a thing in the postings. numbers: is filled with the number of each unit.
 function Values:postings(units, numbers)
 	--: is(units, Units); is(numbers, Map(String, Number))
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for _, unit in ipairs(units.list) do
@@ -288,12 +289,12 @@ function Values:postings(units, numbers)
 	end
 	return table.concat(out, " ")
 end
---: is_function(Values.postings, { Values, Units, Map(String, Number) }, { String })
 
 local NONE = {} --: is(NONE, List(property.Property))
 
 function Values:put(n, properties)
 	--: is(n, Number); is(properties, Optional(List(property.Property)))
+	--: returns()
 	local before, after = self:record(n) or NONE, property.folded(properties or NONE)
 	if properties then
 		local out = {}
@@ -345,11 +346,11 @@ function Values:put(n, properties)
 	end
 	if #new_units.list > 0 then self:query("put_postings"):run({ n, self:postings(new_units, numbers) }) end
 end
---: is_function(Values.put, { Values, Number, Optional(List(property.Property)) }, {})
 
 -- A Lead from a query that continues after the last thing it returned. ask() gets the query on each call, because the connection may have changed.
 local function lead_of(is_sure, ask)
 	--: is(is_sure, Boolean); is(ask, Function({ Number, Function({ Number }, {}) }, {}))
+	--: returns(Lead)
 	return { next = function(count)
 		local some = {}
 		--: is(some, List(Number))
@@ -357,11 +358,11 @@ local function lead_of(is_sure, ask)
 		return some, #some < count, is_sure
 	end }
 end
---: is_function(lead_of, { Boolean, Function({ Number, Function({ Number }, {}) }, {}) }, { Lead })
 
 -- Concatenates leads. another() -> the next lead, or nil after the last.
 local function one_by_one(another)
 	--: is(another, Function({}, { Optional(Lead) }))
+	--: returns(Lead)
 	local current = another()
 	--: is(current, Optional(Lead))
 	return { next = function(count)
@@ -371,29 +372,29 @@ local function one_by_one(another)
 		return some, current == nil, is_sure
 	end }
 end
---: is_function(one_by_one, { Function({}, { Optional(Lead) }) }, { Lead })
 
 local function all_of(leads)
 	--: is(leads, List(Lead))
+	--: returns(Lead)
 	local at = 0
 	return one_by_one(function()
 		at = at + 1
 		return leads[at]
 	end)
 end
---: is_function(all_of, { List(Lead) }, { Lead })
 
 local function unsure(lead)
 	--: is(lead, Lead)
+	--: returns(Lead)
 	return { next = function(count)
 		local some, is_end = lead.next(count)
 		return some, is_end, false
 	end }
 end
---: is_function(unsure, { Lead }, { Lead })
 
 function Values:postings_lead(is_sure, wanted)
 	--: is(is_sure, Boolean); is(wanted, String)
+	--: returns(Lead)
 	local after = 0
 	return lead_of(is_sure, function(count, put)
 		local own = self:query("find_postings")
@@ -403,18 +404,18 @@ function Values:postings_lead(is_sure, wanted)
 		end)
 	end)
 end
---: is_function(Values.postings_lead, { Values, Boolean, String }, { Lead })
 
 -- The fts5 term for a unit in the property with this name, or in any.
 local function posting(n, name)
 	--: is(n, Number); is(name, Optional(Number))
+	--: returns(String)
 	return name and ('"%dn%d"'):format(n, name) or ('"%d"'):format(n)
 end
---: is_function(posting, { Number, Optional(Number) }, { String })
 
 -- A lead of all things that contain any of the units. some(count) -> the next numbers of units, at most this many; empty after the last.
 function Values:words_lead(name, some)
 	--: is(name, Optional(Number)); is(some, Function({ Number }, { List(Number) }))
+	--: returns(Lead)
 	return one_by_one(function()
 		local words, wanted, taken = some(WORDS), {}, {}
 		--: is(wanted, List(String)); is(taken, Set(Number))
@@ -428,10 +429,10 @@ function Values:words_lead(name, some)
 		return self:postings_lead(true, table.concat(wanted, " OR "))
 	end)
 end
---: is_function(Values.words_lead, { Values, Optional(Number), Function({ Number }, { List(Number) }) }, { Lead })
 
 function Values:beginning(start)
 	--: is(start, String)
+	--: returns(Function({ Number }, { List(Number) }))
 	local after = ""
 	return function(count)
 		local some, own = {}, self:query("words_beginning")
@@ -443,11 +444,11 @@ function Values:beginning(start)
 		return some
 	end
 end
---: is_function(Values.beginning, { Values, String }, { Function({ Number }, { List(Number) }) })
 
 -- For text that is indexed as character pairs: things that contain all of its pairs.
 function Values:pairs_lead(name, text)
 	--: is(name, Optional(Number)); is(text, String)
+	--: returns(Lead)
 	local wanted, is_missing, count = {}, false, 0
 	--: is(wanted, List(String)); is(is_missing, Boolean)
 	pairs_of(text, true, function(pair)
@@ -459,11 +460,11 @@ function Values:pairs_lead(name, text)
 	if is_missing then return all_of({}) end
 	return self:postings_lead(count == 1, table.concat(wanted, " AND "))
 end
---: is_function(Values.pairs_lead, { Values, Optional(Number), String }, { Lead })
 
 -- For one part of the search text. goes_left, goes_right: whether the word may continue on that side, which is the case at the start and the end of the search text.
 function Values:piece_lead(name, kind, text, goes_left, goes_right)
 	--: is(name, Optional(Number)); is(kind, String); is(text, String); is(goes_left, Boolean); is(goes_right, Boolean)
+	--: returns(Lead)
 	if kind == "pairs" then return self:pairs_lead(name, text) end
 	local function exact()
 		local is_told = false
@@ -490,11 +491,11 @@ function Values:piece_lead(name, kind, text, goes_left, goes_right)
 	else some = exact() end
 	return all_of({ self:words_lead(name, some), self:pairs_lead(name, text) })
 end
---: is_function(Values.piece_lead, { Values, Optional(Number), String, String, Boolean, Boolean }, { Lead })
 
 -- The leads for a condition with folded texts. Each contains all things that match. Empty if the index can't be used for it.
 function Values:leads(one)
 	--: is(one, property.Condition)
+	--: returns(List(Lead))
 	if one.is == "not" then return {} end
 	if one.is == "any of" then
 		local parts = {}
@@ -578,15 +579,16 @@ function Values:leads(one)
 	end
 	return { all_of(parts) }
 end
---: is_function(Values.leads, { Values, property.Condition }, { List(Lead) })
 
 function Values:search(conditions, unread_of, within)
 	--: is(conditions, List(property.Condition)); is(unread_of, Function({ Number }, { List(property.UnreadText) })); is(within, Optional(Within))
+	--: returns(Search)
 	local leads, wanted = {}, property.folded_conditions(conditions)
 	--: is(leads, List(Lead))
 	for _, one in ipairs(wanted) do for _, lead in ipairs(self:leads(one)) do leads[#leads + 1] = lead end end
 	if within then leads[#leads + 1] = within.lead end
 	local function everything()
+		--: returns(Lead)
 		local after = 0
 		return lead_of(true, function(count, put)
 			local own = self:query("find_all")
@@ -596,7 +598,6 @@ function Values:search(conditions, unread_of, within)
 			end)
 		end)
 	end
-	--: is_function(everything, {}, { Lead })
 	if #leads == 0 then leads[1] = everything() end
 	-- Reads all leads in turn until one of them ends: that is the shortest, and it contains all matches. If there's only one, its results are checked as they arrive.
 	local given, turn, size, leader = {}, 0, FIRST, #leads == 1 and leads[1] or nil
@@ -645,14 +646,13 @@ function Values:search(conditions, unread_of, within)
 		return found, false
 	end }
 end
---: is_function(Values.search, { Values, List(property.Condition), Function({ Number }, { List(property.UnreadText) }), Optional(Within) }, { Search })
 
 function Values:count(name)
 	--: is(name, Number)
+	--: returns(Number)
 	local own = self:query("count_so")
 	return own:one({ name }) and own:number(1) or 0
 end
---: is_function(Values.count, { Values, Number }, { Number })
 
 
 return M

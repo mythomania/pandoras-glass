@@ -33,12 +33,12 @@ Layer.__index = Layer
 function M.problem(global, where)
 	--: is(global, Optional(wire.Global))
 	--: is(where, places.Where)
+	--: returns(Optional(String))
 	if where.is == "ordinary" then return nil end
 	if not global then return "this desktop doesn't support the layer-shell protocol" end
 	if where.keyboard == "when clicked" and global.version < ON_DEMAND then return "this desktop's layer-shell is too old for keyboard focus on click" end
 	return places.problem(where)
 end
---: is_function(M.problem, { Optional(wire.Global), places.Where }, { Optional(String) })
 
 -- Sends everything except the level, which is set differently at creation.
 local function tell(self, where, w, h)
@@ -68,6 +68,7 @@ function M.new(place, where, w, h, heard)
 	--: is(where, places.Pinned)
 	--: is(w, Number); is(h, Number)
 	--: is(heard, Heard)
+	--: returns(Layer)
 	local conn = place.conn
 	local id = conn:new_id()
 	conn:send(place.manager, 0, u32(id) .. u32(place.surface) .. u32(place.output or 0) .. u32(LEVELS[where.level] ?? 2) .. wire.string(place.name)) -- get_layer_surface
@@ -83,7 +84,6 @@ function M.new(place, where, w, h, heard)
 	tell(self, where, w, h)
 	return self
 end
---: is_function(M.new, { Place, places.Pinned, Number, Number, Heard }, { Layer })
 
 function Layer:change(where, w, h)
 	--: is(where, places.Pinned)

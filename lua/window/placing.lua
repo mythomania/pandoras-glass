@@ -24,6 +24,7 @@ end
 local function along(line, may)
 	--: is(line, Line)
 	--: is(may, Map(String, Boolean))
+	--: returns(Number, Number)
 	local low, high, size = line.low, line.high, line.own
 	local function fits(start)
 		--: is(start, Number)
@@ -43,11 +44,11 @@ local function along(line, may)
 	end
 	return math.floor(start + 0.5), math.floor(size + 0.5)
 end
---: is_function(along, { Line, Map(String, Boolean) }, { Number, Number })
 
 function M.place(place, rect, room)
 	--: is(place, Place)
 	--: is(rect, Rect); is(room, Rect)
+	--: returns(Number, Number, Number, Number)
 	local across, down = {}, {}
 	--: is(across, Map(String, Boolean)); is(down, Map(String, Boolean))
 	for _, name in ipairs(place.adjust or {}) do
@@ -60,6 +61,5 @@ function M.place(place, rect, room)
 		low = room.y, high = room.y + room.h }, down)
 	return x, y, w, h
 end
---: is_function(M.place, { Place, Rect, Rect }, { Number, Number, Number, Number })
 
 return M

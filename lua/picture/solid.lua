@@ -29,6 +29,7 @@ Solid.__index = Solid
 
 function M.new(picture, told)
 	--: is(picture, larges.Source); is(told, Function({}, {}))
+	--: returns(Solid)
 	-- cells: row after row, for those that have something.
 	local self = setmetatable({ across = 0, down = 0, width = picture.width, height = picture.height, cells = {}, is_known = false, has_any = false, request = nil, is_over = false }, Solid)
 	--: is(self.cells, Set(Number))
@@ -38,6 +39,7 @@ function M.new(picture, told)
 	self.across, self.down = ceil(size.width / CELL), ceil(size.height / CELL)
 	local function add(image)
 		--: is(image, pictures.Image)
+		--: returns()
 		local px, cells, across = image.px, self.cells, self.across
 		for y = 0, min(image.h, size.height) - 1 do
 			local from, row = y * image.w, floor(y / CELL) * across
@@ -49,9 +51,9 @@ function M.new(picture, told)
 			end
 		end
 	end
-	--: is_function(add, { pictures.Image }, {})
 	local function read(number)
 		--: is(number, Number)
+		--: returns()
 		local wanted = { size = size, number = number, is_mean = true } --: is(wanted, pictures.Wanted)
 		self.request = picture:read(wanted, function(image)
 			self.request = nil
@@ -64,14 +66,13 @@ function M.new(picture, told)
 			told()
 		end)
 	end
-	--: is_function(read, { Number }, {})
 	read(0)
 	return self
 end
---: is_function(M.new, { larges.Source, Function({}, {}) }, { Solid })
 
 function Solid:rects(x, y, scale, leeway, w, h)
 	--: is(x, Number); is(y, Number); is(scale, Number); is(leeway, Number); is(w, Number); is(h, Number)
+	--: returns(Optional(List(Rect)))
 	if not self.is_known or not self.has_any then return nil end
 	local across, down, cells = self.across, self.down, self.cells
 	local wide, high = self.width * scale / across, self.height * scale / down
@@ -100,17 +101,17 @@ function Solid:rects(x, y, scale, leeway, w, h)
 	end
 	return out
 end
---: is_function(Solid.rects, { Solid, Number, Number, Number, Number, Number, Number }, { Optional(List(Rect)) })
 
 function Solid:rects_of(memory, across, down, w, h, boxes)
 	--: is(memory, memories.Memory); is(across, Function({ Number }, { Number })); is(down, Function({ Number }, { Number })); is(w, Number); is(h, Number); is(boxes, List(Rect))
+	--: returns(Optional(List(Rect)))
 	if not self.is_known then return nil end
 	local columns, rows = self.across, self.down
 	local function cell_of(place, size, count)
 		--: is(place, Number); is(size, Number); is(count, Number)
+		--: returns(Number)
 		return max(0, min(count - 1, floor(place / size * count)))
 	end
-	--: is_function(cell_of, { Number, Number, Number }, { Number })
 	local seen = memory.Bytes(columns * rows)
 	for i = 0, columns * rows - 1 do if self.cells[i] then seen:set(i, 1) end end
 	for _, one in ipairs(boxes) do
@@ -127,7 +128,6 @@ function Solid:rects_of(memory, across, down, w, h, boxes)
 	local drawn = { px = px, w = w, h = h, stride = w, new = memory } --: is(drawn, filled.Drawn)
 	return filled(drawn, 1, MOST_PLACES)
 end
---: is_function(Solid.rects_of, { Solid, memories.Memory, Function({ Number }, { Number }), Function({ Number }, { Number }), Number, Number, List(Rect) }, { Optional(List(Rect)) })
 
 function Solid:stop()
 	self.is_over = true

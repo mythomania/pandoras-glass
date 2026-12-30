@@ -13,6 +13,7 @@ local M = {}
 
 function M.in_folder(place)
 	--: is(place, folders.NewPlace)
+	--: returns(saving.NewFile)
 	return { begin_writing = function(coming, told)
 		local in_pieces, add_file = place.folder.add_file_in_pieces, place.folder.add_file
 		local steps = results.steps()
@@ -39,9 +40,9 @@ function M.in_folder(place)
 		-- Asking for what is there is a way to tell later without a clock.
 		local function later(hear)
 			--: is(hear, results.Told(results.Nothing))
+			--: returns(results.Running)
 			return place.folder.list(function() hear(results.nothing) end)
 		end
-		--: is_function(later, { results.Told(results.Nothing) }, { results.Running })
 		local writing = { write = function(bytes, written)
 			all[#all + 1] = bytes
 			return later(written)
@@ -58,23 +59,24 @@ function M.in_folder(place)
 		return steps.running
 	end }
 end
---: is_function(M.in_folder, { folders.NewPlace }, { saving.NewFile })
 
 function M.write(new_file, coming, more, told)
 	--: is(new_file, saving.NewFile)
 	--: is(coming, files.Coming)
 	--: is(more, Function({ Function({ Optional(String), Optional(results.Trouble) }, {}) }, {}))
 	--: is(told, results.Told(files.File))
+	--: returns(results.Running)
 	local steps = results.steps()
 	steps.now(new_file.begin_writing(coming, function(begun)
 		if begun.is ~= "done" then return told(begun) end
 		local writing = begun.value
 		local function give_up(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			writing.give_up(function() told(trouble) end)
 		end
-		--: is_function(give_up, { results.Trouble }, {})
 		local function go_on()
+			--: returns()
 			if steps.is_stopped() then return give_up({ is = "stopped" }) end
 			more(function(bytes, trouble)
 				if trouble then return give_up(trouble) end
@@ -90,19 +92,17 @@ function M.write(new_file, coming, more, told)
 				end))
 			end)
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end))
 	return steps.running
 end
---: is_function(M.write, { saving.NewFile, files.Coming, Function({ Function({ Optional(String), Optional(results.Trouble) }, {}) }, {}), results.Told(files.File) }, { results.Running })
 
 function M.copy(file, new_file, told)
 	--: is(file, files.File)
 	--: is(new_file, saving.NewFile)
 	--: is(told, results.Told(files.File))
+	--: returns(results.Running)
 	return files.write_content(file, function(begun) return new_file.begin_writing({ size_bytes = file.size_bytes }, begun) end, told)
 end
---: is_function(M.copy, { files.File, saving.NewFile, results.Told(files.File) }, { results.Running })
 
 return M

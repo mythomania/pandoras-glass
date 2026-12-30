@@ -19,8 +19,11 @@ local M = {}
 local Choice = {}
 Choice.__index = Choice
 
-local function everything(_, _) return true end
---: is_function(everything, { String, String }, { Boolean })
+local function everything(_, _)
+	--: is(_, String); is(_, String)
+	--: returns(Boolean)
+	return true
+end
 
 function M.new(saved)
 	--: is(saved, Optional(Saved))
@@ -38,13 +41,13 @@ end
 
 local function sorted(set)
 	--: is(set, Set(String))
+	--: returns(List(String))
 	local keys = {}
 	--: is(keys, List(String))
 	for key in pairs(set) do keys[#keys + 1] = key end
 	table.sort(keys)
 	return keys
 end
---: is_function(sorted, { Set(String) }, { List(String) })
 
 function Choice:out()
 	local many = self.many

@@ -18,14 +18,15 @@ local LOOK_MS = 5000
 
 local function apart(c, memory, tools)
 	--: is(c, libc.Library); is(memory, memories.Memory); is(tools, results.Tools)
+	--: returns(Start)
 	local files = files_of(c, memory)
 	local ending = require("linux.ending")(c)
 	local running = {} --: is(running, List(Number))
 	local function look()
+		--: returns()
 		for i = #running, 1, -1 do if c.waitpid(running[i] or 0, c.WNOHANG) ~= 0 then table.remove(running, i) end end
 		if #running > 0 then tools.wake(look, tools.now_ms() + LOOK_MS) end
 	end
-	--: is_function(look, {}, {})
 	local function start(path, words, environment, directory)
 		--: is(path, String); is(words, List(String)); is(environment, List(String)); is(directory, String)
 		local open, trouble = files.list("/proc/self/fd")
@@ -53,6 +54,5 @@ local function apart(c, memory, tools)
 	--: is(start, Start)
 	return start
 end
---: is_function(apart, { libc.Library, memories.Memory, results.Tools }, { Start })
 
 return apart

@@ -23,13 +23,14 @@ local SCHEMES = { http = true, https = true } --: is(SCHEMES, Set(String))
 
 local function usable(address)
 	--: is(address, Optional(String))
+	--: returns(Optional(String))
 	local scheme = address and address:match("^(%a[%w+.-]*):")
 	return scheme and SCHEMES[scheme:lower()] and address or nil
 end
---: is_function(usable, { Optional(String) }, { Optional(String) })
 
 function M.link_in(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	local is_inside = false
 	for line in text:gsub("^\239\187\191", ""):gmatch("[^\r\n]+") do
 		local section = line:match("^%s*%[(.-)%]%s*$")
@@ -39,18 +40,18 @@ function M.link_in(text)
 	end
 	return nil
 end
---: is_function(M.link_in, { String }, { Optional(String) })
 
 function M.properties(address, is_converted)
 	--: is(address, String); is(is_converted, Boolean)
+	--: returns(List(property.Text))
 	local out = { { is = "text", name = M.PROPERTY, text = address } } --: is(out, List(property.Text))
 	if is_converted then out[2] = { is = "text", name = M.CONVERTED, text = "yes" } end
 	return out
 end
---: is_function(M.properties, { String, Boolean }, { List(property.Text) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Function({ String }, { Optional(thing_windows.Origin) }))
 	return function(path)
 		--: is(path, String)
 		if path:lower():find("%.url$") then
@@ -67,6 +68,5 @@ function M.new(o)
 		return address and { address = address, is_link = false, is_converted = is_converted } or nil
 	end
 end
---: is_function(M.new, { Options }, { Function({ String }, { Optional(thing_windows.Origin) }) })
 
 return M

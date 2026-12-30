@@ -78,6 +78,7 @@ local LONGEST_TITLE = 500
 function M.harmless(text, longest)
 	--: is(text, String)
 	--: is(longest, Number)
+	--: returns(String)
 	local parts, count = {}, 0
 	--: is(parts, List(String))
 	for _, cp in ipairs(utf8.decode(text)) do
@@ -91,7 +92,6 @@ function M.harmless(text, longest)
 	end
 	return table.concat(parts)
 end
---: is_function(M.harmless, { String, Number }, { String })
 
 local Screen = {}
 Screen.__index = Screen
@@ -100,21 +100,21 @@ local function side(columns, count, style)
 	--: is(columns, Number)
 	--: is(count, Number)
 	--: is(style, Style)
+	--: returns(Side)
 	local list = {}
 	--: is(list, List(Row))
 	for i = 1, count do list[i] = rows_of.blank(columns, style) end
 	return { rows = list, saved = nil, keyboard = { 0 } }
 end
---: is_function(side, { Number, Number, Style }, { Side })
 
 local function modes(from)
 	--: is(from, Map(Number, Boolean))
+	--: returns(Map(Number, Boolean))
 	local all = {}
 	--: is(all, Map(Number, Boolean))
 	for number, is_on in pairs(from) do all[number] = is_on end
 	return all
 end
---: is_function(modes, { Map(Number, Boolean) }, { Map(Number, Boolean) })
 
 function M.new(options)
 	--: is(options, Options)
@@ -152,27 +152,29 @@ function Screen:write(bytes)
 	if read then read(bytes) end
 end
 
-function Screen:rows() return self.shown.rows end
---: is_function(Screen.rows, { Screen }, { List(Row) })
+function Screen:rows()
+	--: returns(List(Row))
+	return self.shown.rows
+end
 function Screen:is_alternate() return self.shown ~= self.main end
 function Screen:is_drawing() return self.dec[2026] == true end
 -- For who looks when a program has said for too long that it is still drawing.
 function Screen:end_drawing() self.dec[2026] = false end
 
 function Screen:cursor()
+	--: returns(Optional(Cursor))
 	if not self.dec[25] then return nil end
 	return { column = self.x, row = self.y, shape = self.shape, blinks = self.blinks }
 end
---: is_function(Screen.cursor, { Screen }, { Optional(Cursor) })
 
 function Screen:input()
+	--: returns(Input)
 	local dec, keyboard = self.dec, self.shown.keyboard
 	return { has_application_keys = dec[1] == true, has_application_keypad = self.has_keypad, kitty_flags = keyboard[#keyboard] or 0, other_keys = self.other_keys,
 		pointer = dec[1003] and "moves" or dec[1002] and "drags" or dec[1000] and "presses and releases" or dec[9] and "presses" or "none",
 		pointer_form = dec[1016] and "pixels" or dec[1006] and "sgr" or dec[1005] and "utf8" or "old", wheel_is_arrows = dec[1007] == true and self:is_alternate(),
 		marks_pasted = dec[2004] == true, wants_focus = dec[1004] == true, backspace_is_bs = dec[67] == true, return_has_line_feed = self.ansi[20] == true }
 end
---: is_function(Screen.input, { Screen }, { Input })
 
 function Screen:tell(event)
 	--: is(event, Event)
@@ -188,11 +190,11 @@ end
 
 function Screen:row(y)
 	--: is(y, Number)
+	--: returns(Row)
 	local row = self.shown.rows[y]
 	if row then return row end
 	error("there is no row " .. y)
 end
---: is_function(Screen.row, { Screen, Number }, { Row })
 
 function Screen:touch()
 	self.version = self.version + 1
@@ -207,11 +209,11 @@ end
 function Screen:cleared(row, style)
 	--: is(row, Optional(Row))
 	--: is(style, Style)
+	--: returns(Row)
 	if not row then return rows_of.blank(self.columns, style) end
 	rows_of.reuse(row, style)
 	return row
 end
---: is_function(Screen.cleared, { Screen, Optional(Row), Style }, { Row })
 
 -- Moves what is between the margins up by n rows.
 function Screen:scroll_up(top, bottom, n)
@@ -335,9 +337,9 @@ end
 
 function Screen:set_of(final)
 	--: is(final, String)
+	--: returns(Optional(Map(Number, String)))
 	return final == "0" and LINES or nil
 end
---: is_function(Screen.set_of, { Screen, String }, { Optional(Map(Number, String)) })
 
 function Screen:text(bytes, from, to)
 	--: is(bytes, String)
@@ -611,11 +613,11 @@ function Screen:rectangle(all, at)
 	local function number(i, usual)
 		--: is(i, Number)
 		--: is(usual, Number)
+		--: returns(Number)
 		local own = all[at + i]
 		local n = own and own[1] or -1
 		return n > 0 and n or usual
 	end
-	--: is_function(number, { Number, Number }, { Number })
 	local dx, dy, columns, count = 0, 0, self.columns, self.count
 	if self.dec[6] then dx, dy, columns, count = self.left - 1, self.top - 1, self.right - self.left + 1, self.bottom - self.top + 1 end
 	local top, left, bottom, right = number(0, 1), number(1, 1), number(2, count), number(3, columns)
@@ -852,6 +854,7 @@ end
 -- "#rgb", "#rrggbb" and "rgb:r/g/b" with 1 to 4 digits each, as 0xRRGGBB, or nil.
 local function color_of(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	local r, g, b = text:match("^rgb:(%x%x?%x?%x?)/(%x%x?%x?%x?)/(%x%x?%x?%x?)$")
 	if r and g and b then
 		local out = 0
@@ -865,7 +868,6 @@ local function color_of(text)
 	for i = 0, 2 do out = out * 256 + floor((tonumber(digits:sub(i * size + 1, i * size + size), 16) or 0) * 256 / 16 ^ size) end
 	return out
 end
---: is_function(color_of, { String }, { Optional(Number) })
 
 local function written(color)
 	--: is(color, Number)
@@ -876,6 +878,7 @@ end
 -- The usual 256 colors of xterm.
 function M.usual_color(number)
 	--: is(number, Number)
+	--: returns(Number)
 	if number < 16 then
 		local value = ({ [0] = 0x000000, 0xCD0000, 0x00CD00, 0xCDCD00, 0x0000EE, 0xCD00CD, 0x00CDCD, 0xE5E5E5, 0x7F7F7F, 0xFF0000, 0x00FF00, 0xFFFF00, 0x5C5CFF, 0xFF00FF, 0x00FFFF, 0xFFFFFF })[number]
 		return value or 0
@@ -885,15 +888,14 @@ function M.usual_color(number)
 	for _, step in ipairs({ floor(n / 36), floor(n / 6) % 6, n % 6 }) do out = out * 256 + (step > 0 and 55 + step * 40 or 0) end
 	return out
 end
---: is_function(M.usual_color, { Number }, { Number })
 
 -- Which of its own colors a program sees changed: 0 to 255, 256 the text, 257 behind it, 258 the cursor.
 function Screen:color(which)
 	--: is(which, Number)
+	--: returns(Number)
 	local own = self.own_colors
 	return self.changed_colors[which] or which == 256 and own.text or which == 257 and own.back or which == 258 and own.cursor or own.palette[which] or M.usual_color(which)
 end
---: is_function(Screen.color, { Screen, Number }, { Number })
 
 function Screen:colors(given)
 	--: is(given, Colors)

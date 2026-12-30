@@ -31,9 +31,10 @@ return function(opts)
 	end
 
 	local function directory_source(dir)
+		--: is(dir, String)
+		--: returns(compose.Source)
 		return { root = dir, read = function(name) return (read_file(dir .. "/" .. name)) end }
 	end
-	--: is_function(directory_source, { String }, { compose.Source })
 
 	-- The system's X locale directory, or nil.
 	local function system_directory()
@@ -52,6 +53,7 @@ return function(opts)
 	end
 
 	local function copy_source()
+		--: returns(compose.Source)
 		local index = {}
 		for dir, n in (read_file(opts.copy .. "/index") or ""):gmatch("(%S+) (%d+)") do index[dir] = n end
 		return {
@@ -65,7 +67,6 @@ return function(opts)
 			end,
 		}
 	end
-	--: is_function(copy_source, {}, { compose.Source })
 
 	local M = {}
 

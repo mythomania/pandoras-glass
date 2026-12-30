@@ -17,6 +17,7 @@ end
 
 function M.key(text)
 	--: is(text, String)
+	--: returns(String)
 	local function encoded(c)
 		--: is(c, String)
 		return ("%%%02X"):format(c:byte() or 0)
@@ -24,16 +25,15 @@ function M.key(text)
 	local out = text:gsub("[%z\1-\31/#%%+~]", encoded)
 	return json.is_utf8(text) and out or (out:gsub("[\128-\255]", encoded))
 end
---: is_function(M.key, { String }, { String })
 
 -- RFC 3986: what isn't unreserved or a separator is encoded.
 function M.file(path)
 	--: is(path, String)
+	--: returns(String)
 	return "file://" .. path:gsub("[^%w%-%._~/]", function(c)
 		--: is(c, String)
 		return ("%%%02X"):format(c:byte() or 0)
 	end)
 end
---: is_function(M.file, { String }, { String })
 
 return M

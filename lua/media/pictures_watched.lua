@@ -46,9 +46,9 @@ end
 
 local function values_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(values_watched.Watcher)
 	return {  }
 end
---: is_function(values_watcher, { Watcher }, { values_watched.Watcher })
 local function kind_values_Value(watcher)
 	--: is(watcher, Watcher)
 	return values_watched.kinds.Value(values_watcher(watcher))
@@ -56,9 +56,9 @@ end
 
 local function formulas_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(formulas_watched.Watcher)
 	return {  }
 end
---: is_function(formulas_watcher, { Watcher }, { formulas_watched.Watcher })
 local function kind_formulas_Formula(watcher)
 	--: is(watcher, Watcher)
 	return formulas_watched.kinds.Formula(formulas_watcher(watcher))
@@ -66,9 +66,9 @@ end
 
 local function images_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(images_watched.Watcher)
 	return { keeps_content = watcher.keeps_content }
 end
---: is_function(images_watcher, { Watcher }, { images_watched.Watcher })
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
 	return images_watched.kinds.Image(images_watcher(watcher))
@@ -79,27 +79,30 @@ local function kind_images_Color(watcher)
 end
 
 function kinds.Mixing(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(pictures.Mixing, pictures.Mixing))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Mixing, { Watcher }, { watching.Kind(pictures.Mixing, pictures.Mixing) })
 function texts.Mixing(value)
 	--: is(value, pictures.Mixing)
 	return watching.quoted(value)
 end
 
 function kinds.Kernel(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(pictures.Kernel, pictures.Kernel))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Kernel, { Watcher }, { watching.Kind(pictures.Kernel, pictures.Kernel) })
 function texts.Kernel(value)
 	--: is(value, pictures.Kernel)
 	return watching.quoted(value)
 end
 
 function kinds.Blend(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(pictures.Blend, pictures.Blend))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Blend, { Watcher }, { watching.Kind(pictures.Blend, pictures.Blend) })
 function texts.Blend(value)
 	--: is(value, pictures.Blend)
 	return watching.quoted(value)
@@ -107,13 +110,15 @@ end
 
 function kinds.PictureSource(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.PictureSource, pictures.PictureSource))
 	local function unwrap(value)
 		--: is(value, pictures.PictureSource)
+		--: returns(pictures.PictureSource)
 		return PictureSource_originals[value] or value
 	end
-	--: is_function(unwrap, { pictures.PictureSource }, { pictures.PictureSource })
 	local function wrap(value)
 		--: is(value, pictures.PictureSource)
+		--: returns(pictures.PictureSource)
 		local own_read = value.read
 		local kept = {} --: is(kept, List(pictures.PictureSource))
 		local function on() return kept[1] or value end
@@ -133,10 +138,8 @@ function kinds.PictureSource(watcher)
 		PictureSource_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { pictures.PictureSource }, { pictures.PictureSource })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.PictureSource, { Watcher }, { watching.Kind(pictures.PictureSource, pictures.PictureSource) })
 function texts.PictureSource(value)
 	--: is(value, pictures.PictureSource)
 	return watching.fields("PictureSource", watching.field("width_px", watching.number_text(value.width_px)) .. watching.field("height_px", watching.number_text(value.height_px)) .. watching.field("seconds", watching.optional_text(watching.number_text)(value.seconds)))
@@ -150,24 +153,25 @@ end
 
 function kinds.Font(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Font, Font))
 	local function note(value)
 		--: is(value, pictures.Font)
+		--: returns(Font)
 		local own = { content = watching.content(keeps(watcher, "Font.content")).note(value.content) } --: is(own, Font)
 		return own
 	end
-	--: is_function(note, { pictures.Font }, { Font })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Font, { Watcher }, { watching.Kind(pictures.Font, Font) })
 function texts.Font(value)
 	--: is(value, Font)
 	return watching.fields("Font", watching.field("content", watching.content_text(value.content)))
 end
 
 function kinds.Stop(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(pictures.Stop, pictures.Stop))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Stop, { Watcher }, { watching.Kind(pictures.Stop, pictures.Stop) })
 function texts.Stop(value)
 	--: is(value, pictures.Stop)
 	return watching.fields("Stop", watching.field("at", watching.number_text(value.at)) .. watching.field("color", images_watched.texts.Color(value.color)))
@@ -175,22 +179,22 @@ end
 
 function kinds.Given(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Given, pictures.Given))
 	local function unwrap(value)
 		--: is(value, pictures.Given)
+		--: returns(pictures.Given)
 		return { is = "given", source = kinds.PictureSource(watcher).unwrap(value.source) }
 	end
-	--: is_function(unwrap, { pictures.Given }, { pictures.Given })
 	local function wrap(value)
 		--: is(value, pictures.Given)
+		--: returns(pictures.Given)
 		return {
 			is = "given",
 			source = kinds.PictureSource(watcher).wrap(value.source),
 		}
 	end
-	--: is_function(wrap, { pictures.Given }, { pictures.Given })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Given, { Watcher }, { watching.Kind(pictures.Given, pictures.Given) })
 function texts.Given(value)
 	--: is(value, pictures.Given)
 	return watching.fields("Given", watching.field("source", texts.PictureSource(value.source)))
@@ -202,27 +206,30 @@ function walks.Given(value, visitor)
 end
 
 function kinds.Plain(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(pictures.Plain, pictures.Plain))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Plain, { Watcher }, { watching.Kind(pictures.Plain, pictures.Plain) })
 function texts.Plain(value)
 	--: is(value, pictures.Plain)
 	return watching.fields("Plain", watching.field("color", images_watched.texts.Color(value.color)))
 end
 
 function kinds.Gradient(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(pictures.Gradient, pictures.Gradient))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Gradient, { Watcher }, { watching.Kind(pictures.Gradient, pictures.Gradient) })
 function texts.Gradient(value)
 	--: is(value, pictures.Gradient)
 	return watching.fields("Gradient", watching.field("shape", watching.quoted(value.shape)) .. watching.field("from_x_px", values_watched.texts.Value(value.from_x_px)) .. watching.field("from_y_px", values_watched.texts.Value(value.from_y_px)) .. watching.field("to_x_px", values_watched.texts.Value(value.to_x_px)) .. watching.field("to_y_px", values_watched.texts.Value(value.to_y_px)) .. watching.field("stops", watching.list_text(texts.Stop)(value.stops)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
 end
 
 function kinds.Noise(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(pictures.Noise, pictures.Noise))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Noise, { Watcher }, { watching.Kind(pictures.Noise, pictures.Noise) })
 function texts.Noise(value)
 	--: is(value, pictures.Noise)
 	return watching.fields("Noise", watching.field("seed", watching.number_text(value.seed)) .. watching.field("mean", watching.number_text(value.mean)) .. watching.field("standard_deviation", watching.number_text(value.standard_deviation)))
@@ -230,15 +237,15 @@ end
 
 function kinds.Text(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Text, Text))
 	local function note(value)
 		--: is(value, pictures.Text)
+		--: returns(Text)
 		local own = { is = "text", text = watching.content(keeps(watcher, "Text.text")).note(value.text), font = kinds.Font(watcher).note(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, Text)
 		return own
 	end
-	--: is_function(note, { pictures.Text }, { Text })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Text, { Watcher }, { watching.Kind(pictures.Text, Text) })
 function texts.Text(value)
 	--: is(value, Text)
 	return watching.fields("Text", watching.field("text", watching.content_text(value.text)) .. watching.field("font", texts.Font(value.font)) .. watching.field("size_px", watching.number_text(value.size_px)) .. watching.field("color", images_watched.texts.Color(value.color)) .. watching.field("left_px", watching.number_text(value.left_px)) .. watching.field("baseline_px", watching.number_text(value.baseline_px)))
@@ -246,15 +253,15 @@ end
 
 function kinds.Svg(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Svg, Svg))
 	local function note(value)
 		--: is(value, pictures.Svg)
+		--: returns(Svg)
 		local own = { is = "SVG", content = watching.content(keeps(watcher, "Svg.content")).note(value.content), width_px = value.width_px, height_px = value.height_px } --: is(own, Svg)
 		return own
 	end
-	--: is_function(note, { pictures.Svg }, { Svg })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Svg, { Watcher }, { watching.Kind(pictures.Svg, Svg) })
 function texts.Svg(value)
 	--: is(value, Svg)
 	return watching.fields("Svg", watching.field("content", watching.content_text(value.content)) .. watching.field("width_px", watching.number_text(value.width_px)) .. watching.field("height_px", watching.number_text(value.height_px)))
@@ -262,19 +269,21 @@ end
 
 function kinds.Framed(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Framed, Framed))
 	local function note(value)
 		--: is(value, pictures.Framed)
+		--: returns(Framed)
 		local own = { is = "framed", picture = kinds.Picture(watcher).note(value.picture), left_px = value.left_px, top_px = value.top_px, width_px = value.width_px, height_px = value.height_px } --: is(own, Framed)
 		return own
 	end
-	--: is_function(note, { pictures.Framed }, { Framed })
 	local function unwrap(value)
 		--: is(value, pictures.Framed)
+		--: returns(pictures.Framed)
 		return { is = "framed", picture = kinds.Picture(watcher).unwrap(value.picture), left_px = value.left_px, top_px = value.top_px, width_px = value.width_px, height_px = value.height_px }
 	end
-	--: is_function(unwrap, { pictures.Framed }, { pictures.Framed })
 	local function wrap(value)
 		--: is(value, pictures.Framed)
+		--: returns(pictures.Framed)
 		return {
 			is = "framed",
 			picture = kinds.Picture(watcher).wrap(value.picture),
@@ -284,10 +293,8 @@ function kinds.Framed(watcher)
 			height_px = value.height_px,
 		}
 	end
-	--: is_function(wrap, { pictures.Framed }, { pictures.Framed })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Framed, { Watcher }, { watching.Kind(pictures.Framed, Framed) })
 function texts.Framed(value)
 	--: is(value, Framed)
 	return watching.fields("Framed", watching.field("picture", texts.Picture(value.picture)) .. watching.field("left_px", values_watched.texts.Value(value.left_px)) .. watching.field("top_px", values_watched.texts.Value(value.top_px)) .. watching.field("width_px", values_watched.texts.Value(value.width_px)) .. watching.field("height_px", values_watched.texts.Value(value.height_px)))
@@ -300,19 +307,21 @@ end
 
 function kinds.Moved(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Moved, Moved))
 	local function note(value)
 		--: is(value, pictures.Moved)
+		--: returns(Moved)
 		local own = { is = "moved", picture = kinds.Picture(watcher).note(value.picture), right_px = value.right_px, down_px = value.down_px, mixing = value.mixing } --: is(own, Moved)
 		return own
 	end
-	--: is_function(note, { pictures.Moved }, { Moved })
 	local function unwrap(value)
 		--: is(value, pictures.Moved)
+		--: returns(pictures.Moved)
 		return { is = "moved", picture = kinds.Picture(watcher).unwrap(value.picture), right_px = value.right_px, down_px = value.down_px, mixing = value.mixing }
 	end
-	--: is_function(unwrap, { pictures.Moved }, { pictures.Moved })
 	local function wrap(value)
 		--: is(value, pictures.Moved)
+		--: returns(pictures.Moved)
 		return {
 			is = "moved",
 			picture = kinds.Picture(watcher).wrap(value.picture),
@@ -321,10 +330,8 @@ function kinds.Moved(watcher)
 			mixing = value.mixing,
 		}
 	end
-	--: is_function(wrap, { pictures.Moved }, { pictures.Moved })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Moved, { Watcher }, { watching.Kind(pictures.Moved, Moved) })
 function texts.Moved(value)
 	--: is(value, Moved)
 	return watching.fields("Moved", watching.field("picture", texts.Picture(value.picture)) .. watching.field("right_px", values_watched.texts.Value(value.right_px)) .. watching.field("down_px", values_watched.texts.Value(value.down_px)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
@@ -337,29 +344,29 @@ end
 
 function kinds.Flipped(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Flipped, Flipped))
 	local function note(value)
 		--: is(value, pictures.Flipped)
+		--: returns(Flipped)
 		local own = { is = "flipped", picture = kinds.Picture(watcher).note(value.picture), exchanged = value.exchanged } --: is(own, Flipped)
 		return own
 	end
-	--: is_function(note, { pictures.Flipped }, { Flipped })
 	local function unwrap(value)
 		--: is(value, pictures.Flipped)
+		--: returns(pictures.Flipped)
 		return { is = "flipped", picture = kinds.Picture(watcher).unwrap(value.picture), exchanged = value.exchanged }
 	end
-	--: is_function(unwrap, { pictures.Flipped }, { pictures.Flipped })
 	local function wrap(value)
 		--: is(value, pictures.Flipped)
+		--: returns(pictures.Flipped)
 		return {
 			is = "flipped",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			exchanged = value.exchanged,
 		}
 	end
-	--: is_function(wrap, { pictures.Flipped }, { pictures.Flipped })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Flipped, { Watcher }, { watching.Kind(pictures.Flipped, Flipped) })
 function texts.Flipped(value)
 	--: is(value, Flipped)
 	return watching.fields("Flipped", watching.field("picture", texts.Picture(value.picture)) .. watching.field("exchanged", watching.quoted(value.exchanged)))
@@ -372,19 +379,21 @@ end
 
 function kinds.Turned(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Turned, Turned))
 	local function note(value)
 		--: is(value, pictures.Turned)
+		--: returns(Turned)
 		local own = { is = "turned", picture = kinds.Picture(watcher).note(value.picture), degrees_clockwise = value.degrees_clockwise, mixing = value.mixing } --: is(own, Turned)
 		return own
 	end
-	--: is_function(note, { pictures.Turned }, { Turned })
 	local function unwrap(value)
 		--: is(value, pictures.Turned)
+		--: returns(pictures.Turned)
 		return { is = "turned", picture = kinds.Picture(watcher).unwrap(value.picture), degrees_clockwise = value.degrees_clockwise, mixing = value.mixing }
 	end
-	--: is_function(unwrap, { pictures.Turned }, { pictures.Turned })
 	local function wrap(value)
 		--: is(value, pictures.Turned)
+		--: returns(pictures.Turned)
 		return {
 			is = "turned",
 			picture = kinds.Picture(watcher).wrap(value.picture),
@@ -392,10 +401,8 @@ function kinds.Turned(watcher)
 			mixing = value.mixing,
 		}
 	end
-	--: is_function(wrap, { pictures.Turned }, { pictures.Turned })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Turned, { Watcher }, { watching.Kind(pictures.Turned, Turned) })
 function texts.Turned(value)
 	--: is(value, Turned)
 	return watching.fields("Turned", watching.field("picture", texts.Picture(value.picture)) .. watching.field("degrees_clockwise", values_watched.texts.Value(value.degrees_clockwise)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
@@ -408,19 +415,21 @@ end
 
 function kinds.Resized(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Resized, Resized))
 	local function note(value)
 		--: is(value, pictures.Resized)
+		--: returns(Resized)
 		local own = { is = "resized", picture = kinds.Picture(watcher).note(value.picture), width_px = value.width_px, height_px = value.height_px, kernel = value.kernel, mixing = value.mixing } --: is(own, Resized)
 		return own
 	end
-	--: is_function(note, { pictures.Resized }, { Resized })
 	local function unwrap(value)
 		--: is(value, pictures.Resized)
+		--: returns(pictures.Resized)
 		return { is = "resized", picture = kinds.Picture(watcher).unwrap(value.picture), width_px = value.width_px, height_px = value.height_px, kernel = value.kernel, mixing = value.mixing }
 	end
-	--: is_function(unwrap, { pictures.Resized }, { pictures.Resized })
 	local function wrap(value)
 		--: is(value, pictures.Resized)
+		--: returns(pictures.Resized)
 		return {
 			is = "resized",
 			picture = kinds.Picture(watcher).wrap(value.picture),
@@ -430,10 +439,8 @@ function kinds.Resized(watcher)
 			mixing = value.mixing,
 		}
 	end
-	--: is_function(wrap, { pictures.Resized }, { pictures.Resized })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Resized, { Watcher }, { watching.Kind(pictures.Resized, Resized) })
 function texts.Resized(value)
 	--: is(value, Resized)
 	return watching.fields("Resized", watching.field("picture", texts.Picture(value.picture)) .. watching.field("width_px", watching.number_text(value.width_px)) .. watching.field("height_px", watching.number_text(value.height_px)) .. watching.field("kernel", watching.optional_text(texts.Kernel)(value.kernel)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
@@ -446,19 +453,21 @@ end
 
 function kinds.Blurred(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Blurred, Blurred))
 	local function note(value)
 		--: is(value, pictures.Blurred)
+		--: returns(Blurred)
 		local own = { is = "blurred", picture = kinds.Picture(watcher).note(value.picture), standard_deviation_px = value.standard_deviation_px, edges = value.edges, mixing = value.mixing } --: is(own, Blurred)
 		return own
 	end
-	--: is_function(note, { pictures.Blurred }, { Blurred })
 	local function unwrap(value)
 		--: is(value, pictures.Blurred)
+		--: returns(pictures.Blurred)
 		return { is = "blurred", picture = kinds.Picture(watcher).unwrap(value.picture), standard_deviation_px = value.standard_deviation_px, edges = value.edges, mixing = value.mixing }
 	end
-	--: is_function(unwrap, { pictures.Blurred }, { pictures.Blurred })
 	local function wrap(value)
 		--: is(value, pictures.Blurred)
+		--: returns(pictures.Blurred)
 		return {
 			is = "blurred",
 			picture = kinds.Picture(watcher).wrap(value.picture),
@@ -467,10 +476,8 @@ function kinds.Blurred(watcher)
 			mixing = value.mixing,
 		}
 	end
-	--: is_function(wrap, { pictures.Blurred }, { pictures.Blurred })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Blurred, { Watcher }, { watching.Kind(pictures.Blurred, Blurred) })
 function texts.Blurred(value)
 	--: is(value, Blurred)
 	return watching.fields("Blurred", watching.field("picture", texts.Picture(value.picture)) .. watching.field("standard_deviation_px", values_watched.texts.Value(value.standard_deviation_px)) .. watching.field("edges", watching.optional_text(watching.quoted)(value.edges)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
@@ -483,19 +490,21 @@ end
 
 function kinds.Sharpened(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Sharpened, Sharpened))
 	local function note(value)
 		--: is(value, pictures.Sharpened)
+		--: returns(Sharpened)
 		local own = { is = "sharpened", picture = kinds.Picture(watcher).note(value.picture), standard_deviation_px = value.standard_deviation_px, amount = value.amount, mixing = value.mixing } --: is(own, Sharpened)
 		return own
 	end
-	--: is_function(note, { pictures.Sharpened }, { Sharpened })
 	local function unwrap(value)
 		--: is(value, pictures.Sharpened)
+		--: returns(pictures.Sharpened)
 		return { is = "sharpened", picture = kinds.Picture(watcher).unwrap(value.picture), standard_deviation_px = value.standard_deviation_px, amount = value.amount, mixing = value.mixing }
 	end
-	--: is_function(unwrap, { pictures.Sharpened }, { pictures.Sharpened })
 	local function wrap(value)
 		--: is(value, pictures.Sharpened)
+		--: returns(pictures.Sharpened)
 		return {
 			is = "sharpened",
 			picture = kinds.Picture(watcher).wrap(value.picture),
@@ -504,10 +513,8 @@ function kinds.Sharpened(watcher)
 			mixing = value.mixing,
 		}
 	end
-	--: is_function(wrap, { pictures.Sharpened }, { pictures.Sharpened })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Sharpened, { Watcher }, { watching.Kind(pictures.Sharpened, Sharpened) })
 function texts.Sharpened(value)
 	--: is(value, Sharpened)
 	return watching.fields("Sharpened", watching.field("picture", texts.Picture(value.picture)) .. watching.field("standard_deviation_px", values_watched.texts.Value(value.standard_deviation_px)) .. watching.field("amount", values_watched.texts.Value(value.amount)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
@@ -520,19 +527,21 @@ end
 
 function kinds.Recolored(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Recolored, Recolored))
 	local function note(value)
 		--: is(value, pictures.Recolored)
+		--: returns(Recolored)
 		local own = { is = "recolored", picture = kinds.Picture(watcher).note(value.picture), brightness = value.brightness, contrast = value.contrast, saturation = value.saturation, mixing = value.mixing } --: is(own, Recolored)
 		return own
 	end
-	--: is_function(note, { pictures.Recolored }, { Recolored })
 	local function unwrap(value)
 		--: is(value, pictures.Recolored)
+		--: returns(pictures.Recolored)
 		return { is = "recolored", picture = kinds.Picture(watcher).unwrap(value.picture), brightness = value.brightness, contrast = value.contrast, saturation = value.saturation, mixing = value.mixing }
 	end
-	--: is_function(unwrap, { pictures.Recolored }, { pictures.Recolored })
 	local function wrap(value)
 		--: is(value, pictures.Recolored)
+		--: returns(pictures.Recolored)
 		return {
 			is = "recolored",
 			picture = kinds.Picture(watcher).wrap(value.picture),
@@ -542,10 +551,8 @@ function kinds.Recolored(watcher)
 			mixing = value.mixing,
 		}
 	end
-	--: is_function(wrap, { pictures.Recolored }, { pictures.Recolored })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Recolored, { Watcher }, { watching.Kind(pictures.Recolored, Recolored) })
 function texts.Recolored(value)
 	--: is(value, Recolored)
 	return watching.fields("Recolored", watching.field("picture", texts.Picture(value.picture)) .. watching.field("brightness", values_watched.texts.Value(value.brightness)) .. watching.field("contrast", values_watched.texts.Value(value.contrast)) .. watching.field("saturation", values_watched.texts.Value(value.saturation)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
@@ -558,29 +565,29 @@ end
 
 function kinds.Faded(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Faded, Faded))
 	local function note(value)
 		--: is(value, pictures.Faded)
+		--: returns(Faded)
 		local own = { is = "faded", picture = kinds.Picture(watcher).note(value.picture), opacity = value.opacity } --: is(own, Faded)
 		return own
 	end
-	--: is_function(note, { pictures.Faded }, { Faded })
 	local function unwrap(value)
 		--: is(value, pictures.Faded)
+		--: returns(pictures.Faded)
 		return { is = "faded", picture = kinds.Picture(watcher).unwrap(value.picture), opacity = value.opacity }
 	end
-	--: is_function(unwrap, { pictures.Faded }, { pictures.Faded })
 	local function wrap(value)
 		--: is(value, pictures.Faded)
+		--: returns(pictures.Faded)
 		return {
 			is = "faded",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			opacity = value.opacity,
 		}
 	end
-	--: is_function(wrap, { pictures.Faded }, { pictures.Faded })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Faded, { Watcher }, { watching.Kind(pictures.Faded, Faded) })
 function texts.Faded(value)
 	--: is(value, Faded)
 	return watching.fields("Faded", watching.field("picture", texts.Picture(value.picture)) .. watching.field("opacity", values_watched.texts.Value(value.opacity)))
@@ -593,19 +600,21 @@ end
 
 function kinds.InTime(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.InTime, InTime))
 	local function note(value)
 		--: is(value, pictures.InTime)
+		--: returns(InTime)
 		local own = { is = "in time", picture = kinds.Picture(watcher).note(value.picture), from_seconds = value.from_seconds, speed = value.speed } --: is(own, InTime)
 		return own
 	end
-	--: is_function(note, { pictures.InTime }, { InTime })
 	local function unwrap(value)
 		--: is(value, pictures.InTime)
+		--: returns(pictures.InTime)
 		return { is = "in time", picture = kinds.Picture(watcher).unwrap(value.picture), from_seconds = value.from_seconds, speed = value.speed }
 	end
-	--: is_function(unwrap, { pictures.InTime }, { pictures.InTime })
 	local function wrap(value)
 		--: is(value, pictures.InTime)
+		--: returns(pictures.InTime)
 		return {
 			is = "in time",
 			picture = kinds.Picture(watcher).wrap(value.picture),
@@ -613,10 +622,8 @@ function kinds.InTime(watcher)
 			speed = value.speed,
 		}
 	end
-	--: is_function(wrap, { pictures.InTime }, { pictures.InTime })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.InTime, { Watcher }, { watching.Kind(pictures.InTime, InTime) })
 function texts.InTime(value)
 	--: is(value, InTime)
 	return watching.fields("InTime", watching.field("picture", texts.Picture(value.picture)) .. watching.field("from_seconds", watching.number_text(value.from_seconds)) .. watching.field("speed", watching.number_text(value.speed)))
@@ -629,19 +636,21 @@ end
 
 function kinds.Laid(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Laid, Laid))
 	local function note(value)
 		--: is(value, pictures.Laid)
+		--: returns(Laid)
 		local own = { is = "laid", below = kinds.Picture(watcher).note(value.below), above = kinds.Picture(watcher).note(value.above), blend = value.blend, mixing = value.mixing } --: is(own, Laid)
 		return own
 	end
-	--: is_function(note, { pictures.Laid }, { Laid })
 	local function unwrap(value)
 		--: is(value, pictures.Laid)
+		--: returns(pictures.Laid)
 		return { is = "laid", below = kinds.Picture(watcher).unwrap(value.below), above = kinds.Picture(watcher).unwrap(value.above), blend = value.blend, mixing = value.mixing }
 	end
-	--: is_function(unwrap, { pictures.Laid }, { pictures.Laid })
 	local function wrap(value)
 		--: is(value, pictures.Laid)
+		--: returns(pictures.Laid)
 		return {
 			is = "laid",
 			below = kinds.Picture(watcher).wrap(value.below),
@@ -650,10 +659,8 @@ function kinds.Laid(watcher)
 			mixing = value.mixing,
 		}
 	end
-	--: is_function(wrap, { pictures.Laid }, { pictures.Laid })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Laid, { Watcher }, { watching.Kind(pictures.Laid, Laid) })
 function texts.Laid(value)
 	--: is(value, Laid)
 	return watching.fields("Laid", watching.field("below", texts.Picture(value.below)) .. watching.field("above", texts.Picture(value.above)) .. watching.field("blend", watching.optional_text(texts.Blend)(value.blend)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
@@ -667,19 +674,21 @@ end
 
 function kinds.Mixed(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Mixed, Mixed))
 	local function note(value)
 		--: is(value, pictures.Mixed)
+		--: returns(Mixed)
 		local own = { is = "mixed", from = kinds.Picture(watcher).note(value.from), to = kinds.Picture(watcher).note(value.to), share = value.share, mask = watching.optional(kinds.Picture(watcher)).note(value.mask), mixing = value.mixing } --: is(own, Mixed)
 		return own
 	end
-	--: is_function(note, { pictures.Mixed }, { Mixed })
 	local function unwrap(value)
 		--: is(value, pictures.Mixed)
+		--: returns(pictures.Mixed)
 		return { is = "mixed", from = kinds.Picture(watcher).unwrap(value.from), to = kinds.Picture(watcher).unwrap(value.to), share = value.share, mask = watching.optional(kinds.Picture(watcher)).unwrap(value.mask), mixing = value.mixing }
 	end
-	--: is_function(unwrap, { pictures.Mixed }, { pictures.Mixed })
 	local function wrap(value)
 		--: is(value, pictures.Mixed)
+		--: returns(pictures.Mixed)
 		return {
 			is = "mixed",
 			from = kinds.Picture(watcher).wrap(value.from),
@@ -689,10 +698,8 @@ function kinds.Mixed(watcher)
 			mixing = value.mixing,
 		}
 	end
-	--: is_function(wrap, { pictures.Mixed }, { pictures.Mixed })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Mixed, { Watcher }, { watching.Kind(pictures.Mixed, Mixed) })
 function texts.Mixed(value)
 	--: is(value, Mixed)
 	return watching.fields("Mixed", watching.field("from", texts.Picture(value.from)) .. watching.field("to", texts.Picture(value.to)) .. watching.field("share", values_watched.texts.Value(value.share)) .. watching.field("mask", watching.optional_text(texts.Picture)(value.mask)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
@@ -707,28 +714,28 @@ end
 
 function kinds.Part(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Part, Part))
 	local function note(value)
 		--: is(value, pictures.Part)
+		--: returns(Part)
 		local own = { picture = kinds.Picture(watcher).note(value.picture), seconds = value.seconds } --: is(own, Part)
 		return own
 	end
-	--: is_function(note, { pictures.Part }, { Part })
 	local function unwrap(value)
 		--: is(value, pictures.Part)
+		--: returns(pictures.Part)
 		return { picture = kinds.Picture(watcher).unwrap(value.picture), seconds = value.seconds }
 	end
-	--: is_function(unwrap, { pictures.Part }, { pictures.Part })
 	local function wrap(value)
 		--: is(value, pictures.Part)
+		--: returns(pictures.Part)
 		return {
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			seconds = value.seconds,
 		}
 	end
-	--: is_function(wrap, { pictures.Part }, { pictures.Part })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Part, { Watcher }, { watching.Kind(pictures.Part, Part) })
 function texts.Part(value)
 	--: is(value, Part)
 	return watching.fields("Part", watching.field("picture", texts.Picture(value.picture)) .. watching.field("seconds", watching.optional_text(watching.number_text)(value.seconds)))
@@ -741,28 +748,28 @@ end
 
 function kinds.Sequence(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Sequence, Sequence))
 	local function note(value)
 		--: is(value, pictures.Sequence)
+		--: returns(Sequence)
 		local own = { is = "sequence", parts = watching.list(kinds.Part(watcher)).note(value.parts) } --: is(own, Sequence)
 		return own
 	end
-	--: is_function(note, { pictures.Sequence }, { Sequence })
 	local function unwrap(value)
 		--: is(value, pictures.Sequence)
+		--: returns(pictures.Sequence)
 		return { is = "sequence", parts = watching.list(kinds.Part(watcher)).unwrap(value.parts) }
 	end
-	--: is_function(unwrap, { pictures.Sequence }, { pictures.Sequence })
 	local function wrap(value)
 		--: is(value, pictures.Sequence)
+		--: returns(pictures.Sequence)
 		return {
 			is = "sequence",
 			parts = watching.list(kinds.Part(watcher)).wrap(value.parts),
 		}
 	end
-	--: is_function(wrap, { pictures.Sequence }, { pictures.Sequence })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Sequence, { Watcher }, { watching.Kind(pictures.Sequence, Sequence) })
 function texts.Sequence(value)
 	--: is(value, Sequence)
 	return watching.fields("Sequence", watching.field("parts", watching.list_text(texts.Part)(value.parts)))
@@ -775,19 +782,21 @@ end
 
 function kinds.Calculated(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Calculated, Calculated))
 	local function note(value)
 		--: is(value, pictures.Calculated)
+		--: returns(Calculated)
 		local own = { is = "calculated", pictures = watching.list(kinds.Picture(watcher)).note(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, Calculated)
 		return own
 	end
-	--: is_function(note, { pictures.Calculated }, { Calculated })
 	local function unwrap(value)
 		--: is(value, pictures.Calculated)
+		--: returns(pictures.Calculated)
 		return { is = "calculated", pictures = watching.list(kinds.Picture(watcher)).unwrap(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing }
 	end
-	--: is_function(unwrap, { pictures.Calculated }, { pictures.Calculated })
 	local function wrap(value)
 		--: is(value, pictures.Calculated)
+		--: returns(pictures.Calculated)
 		return {
 			is = "calculated",
 			pictures = watching.list(kinds.Picture(watcher)).wrap(value.pictures),
@@ -798,10 +807,8 @@ function kinds.Calculated(watcher)
 			mixing = value.mixing,
 		}
 	end
-	--: is_function(wrap, { pictures.Calculated }, { pictures.Calculated })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Calculated, { Watcher }, { watching.Kind(pictures.Calculated, Calculated) })
 function texts.Calculated(value)
 	--: is(value, Calculated)
 	return watching.fields("Calculated", watching.field("pictures", watching.list_text(texts.Picture)(value.pictures)) .. watching.field("red", formulas_watched.texts.Formula(value.red)) .. watching.field("green", formulas_watched.texts.Formula(value.green)) .. watching.field("blue", formulas_watched.texts.Formula(value.blue)) .. watching.field("opacity", watching.optional_text(formulas_watched.texts.Formula)(value.opacity)) .. watching.field("mixing", watching.optional_text(texts.Mixing)(value.mixing)))
@@ -814,6 +821,7 @@ end
 
 function kinds.Picture(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Picture, Picture))
 	local function note(value)
 		--: is(value, pictures.Picture)
 		if value.is == "given" then return kinds.Given(watcher).note(value)
@@ -885,7 +893,6 @@ function kinds.Picture(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Picture, { Watcher }, { watching.Kind(pictures.Picture, Picture) })
 function texts.Picture(value)
 	--: is(value, Picture)
 		if value.is == "given" then return texts.Given(value)
@@ -937,9 +944,9 @@ end
 function M.PictureSource(value, watcher)
 	--: is(value, pictures.PictureSource)
 	--: is(watcher, Watcher)
+	--: returns(pictures.PictureSource)
 	return kinds.PictureSource(watcher).wrap(value)
 end
---: is_function(M.PictureSource, { pictures.PictureSource, Watcher }, { pictures.PictureSource })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -949,9 +956,9 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	return texts.PictureSource(call.on) .. ": read(" .. watching.number_text(call.given) .. ")" .. watching.result_text(images_watched.texts.Image)(call.result)
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

@@ -34,10 +34,12 @@ local new_annotations = require("annotated_lua.annotations")
 local new_walker = require("annotated_lua.walk")
 local signatures = require("annotated_lua.library")
 local in_order = require("annotated_lua.in_order")
+local readonly = require("annotated_lua.readonly")
 local scan = require("annotated_lua.scan")
 local find_changes = require("annotated_lua.filled")
 local syntax = require("annotated_lua.syntax")
 local find_uses = require("annotated_lua.uses")
+local signatures_below = require("annotated_lua.signatures_below")
 
 -- The library as types: globals = { [name] = type }, with a table for each library.
 local function read_library(state, types, annotations)
@@ -162,6 +164,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 		state.failed = state.failed + 1
 		state.report(describe_error(state.site, state.inside, state.is_inner, ...))
 	end
+	state.fail_later = state.fail
 
 	local find_names, resolve = new_names(repository, inside, files)
 	local walk = new_walker(state, types, annotations, library)
@@ -448,7 +451,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 	-- own: from `parse`. key?: of kept.lua, for a file that is kept if the walk finds no error
 	function walk_file(path, own, key)
 		local result, chunk, names = { file = own.file, taken = {} }, own.chunk, own.names
-		local reports, first_problem = state.reports, #problems + 1
+		local reports, first_problem, first_place = state.reports, #problems + 1, readonly.last_place()
 		results[path] = result
 		if not chunk then
 			state.report(own.problem)
@@ -480,7 +483,12 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 		end)
 		types.check_counts()
 		close(type, named_types, path, chunk)
+		readonly.freeze(first_place)
 		report_names(result.file, own.errors, found.annotations)
+		for _, one in ipairs(signatures_below(result.file.source, chunk)) do
+			one.file = path
+			state.report(one)
+		end
 		result.is_checked = true
 		if #state.extended == 0 then
 			-- Nobody has to know that a file is there if it only says something of its own types.

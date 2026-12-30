@@ -30,6 +30,7 @@ return function(tools, reach, name)
 		--: is(began, Optional(Function({}, {})))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Answer }, {}))
+		--: returns()
 		local is_over, was_said, close = false, false, function() end
 		local expire = function() end
 		local function finish()
@@ -83,12 +84,12 @@ return function(tools, reach, name)
 			if is_change and was_said then fail({ is = "unclear", why = "it was stopped on the way" }) else fail({ is = "stopped" }) end
 		end })
 	end
-	--: is_function(say, { results.Steps, List(String), Boolean, Optional(Function({}, {})), Function({ results.Trouble }, {}), Function({ Answer }, {}) }, {})
 
 	local function look(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ players.Playing, Boolean }, {}))
+		--: returns()
 		say(steps, { "status", "currentsong" }, false, nil, fail, function(answer)
 			local all, artists = {}, {}
 			--: is(all, Map(String, String)); is(artists, List(String))
@@ -101,10 +102,10 @@ return function(tools, reach, name)
 				at_seconds = tonumber(all.elapsed or ""), volume = volume and volume >= 0 and volume / 100 or nil }, (tonumber(all.playlistlength or "") or 0) > 0)
 		end)
 	end
-	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ players.Playing, Boolean }, {}) }, {})
 
 	local function doing(command)
 		--: is(command, String)
+		--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(results.Nothing))
 			local steps = results.steps()
@@ -112,17 +113,17 @@ return function(tools, reach, name)
 			return steps.running
 		end
 	end
-	--: is_function(doing, { String }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 	local function find_playing(told)
 		--: is(told, results.Told(players.Playing))
+		--: returns(results.Running)
 		local steps = results.steps()
 		look(steps, told, function(playing) told(results.done(playing)) end)
 		return steps.running
 	end
-	--: is_function(find_playing, { results.Told(players.Playing) }, { results.Running })
 	local function play(told)
 		--: is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		local steps = results.steps()
 		look(steps, told, function(_, is_any)
 			if not is_any then return told(results.failed("there is nothing to play")) end
@@ -130,10 +131,10 @@ return function(tools, reach, name)
 		end)
 		return steps.running
 	end
-	--: is_function(play, { results.Told(results.Nothing) }, { results.Running })
 	local function jump_to(at_seconds, told)
 		--: is(at_seconds, Number)
 		--: is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		local steps = results.steps()
 		look(steps, told, function(playing)
 			local long = playing.length_seconds
@@ -143,17 +144,17 @@ return function(tools, reach, name)
 		end)
 		return steps.running
 	end
-	--: is_function(jump_to, { Number, results.Told(results.Nothing) }, { results.Running })
 	local function change_volume(volume, told)
 		--: is(volume, Number)
 		--: is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		if volume < 0 or volume > 1 then return results.later(tools, told, results.failed("a volume is from 0 to 1")) end
 		return doing(("setvol %d"):format(math.floor(volume * 100 + 0.5)))(told)
 	end
-	--: is_function(change_volume, { Number, results.Told(results.Nothing) }, { results.Running })
 
 	local function follow(follower)
 		--: is(follower, results.Follower(players.Playing))
+		--: returns(results.Running)
 		local steady, steps, is_stopped, is_first = results.steady(follower), results.steps(), false, true
 		local looking = results.steps()
 		local again = function() end
@@ -183,7 +184,6 @@ return function(tools, reach, name)
 			looking.running.stop()
 		end }
 	end
-	--: is_function(follow, { results.Follower(players.Playing) }, { results.Running })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(players.Player)))

@@ -31,6 +31,7 @@ local M = {}
 
 function M.properties_of(booking)
 	--: is(booking, Booking)
+	--: returns(List(property.Property))
 	local amount = booking.amount
 	local all = { { is = "number", name = "amount " .. amount.currency, number = amount.units / 10 ^ amount.digits }, { is = "time", name = "booked_at", unix_seconds = days.number(booking.on) * 86400 }, { is = "yes or no", name = "is_pending", is_so = booking.is_pending } }
 	--: is(all, List(property.Property))
@@ -39,26 +40,25 @@ function M.properties_of(booking)
 	for _, one in ipairs(booking.categories) do all[#all + 1] = property.tag(one) end
 	return all
 end
---: is_function(M.properties_of, { Booking }, { List(property.Property) })
 
 function M.findable(account)
 	--: is(account, Account)
+	--: returns(finding.Findable(Booking))
 	return finding.by_looking(account.list_bookings, M.properties_of)
 end
---: is_function(M.findable, { Account }, { finding.Findable(Booking) })
 
 function M.source(tools, account)
 	--: is(tools, results.Tools); is(account, Account)
+	--: returns(sources.Source(Booking))
 	return sources.listed({ tools = tools, list = account.list_bookings, key_of = function(booking) return booking.key end, find_one = account.find_one, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
 end
---: is_function(M.source, { results.Tools, Account }, { sources.Source(Booking) })
 
 -- For impls: what is the same for the same booking, wherever it's read from.
 function M.key_of(said)
 	--: is(said, Said)
+	--: returns(String)
 	return keys.of_content({ ("%d"):format(days.number(said.on)), amounts.write(said.amount), said.with, said.text })
 end
---: is_function(M.key_of, { Said }, { String })
 
 -- For impls: said: in the order of the source.
 function M.account(tools, name, said, read_balances)
@@ -66,9 +66,11 @@ function M.account(tools, name, said, read_balances)
 	--: is(name, String)
 	--: is(said, List(Said))
 	--: is(read_balances, Function({ results.Told(List(Balance)) }, { Running }))
+	--: returns(Account)
 	local all, by_key = nil, {}
 	--: is(all, Optional(List(Booking))); is(by_key, Map(String, Booking))
 	local function bookings()
+		--: returns(List(Booking))
 		local before = all
 		if before then return before end
 		local now, distinct = {}, keys.new()
@@ -81,17 +83,16 @@ function M.account(tools, name, said, read_balances)
 		all = M.newest_first(now)
 		return all or now
 	end
-	--: is_function(bookings, {}, { List(Booking) })
 	return { name = name, read_balances = read_balances, list_bookings = function(told) return results.later(tools, told, results.part(bookings(), nil)) end, find_one = function(key, told)
 		bookings()
 		return results.later(tools, told, results.done(by_key[key]))
 	end }
 end
---: is_function(M.account, { results.Tools, String, List(Said), Function({ results.Told(List(Balance)) }, { Running }) }, { Account })
 
 -- The newest first, and of one day what comes last in the source.
 function M.newest_first(bookings)
 	--: is(bookings, List(Booking))
+	--: returns(List(Booking))
 	local places, all = {}, {}
 	--: is(places, Map(Booking, Number)); is(all, List(Booking))
 	for i, one in ipairs(bookings) do places[one], all[i] = i, one end
@@ -102,6 +103,5 @@ function M.newest_first(bookings)
 	end)
 	return all
 end
---: is_function(M.newest_first, { List(Booking) }, { List(Booking) })
 
 return M

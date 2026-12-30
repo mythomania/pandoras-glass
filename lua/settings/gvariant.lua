@@ -22,6 +22,7 @@ end
 local function read_text(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Optional(String), Number)
 	local quote = text:sub(at, at)
 	if quote ~= "'" and quote ~= '"' then return nil, at end
 	local out = {} --: is(out, List(String))
@@ -42,10 +43,10 @@ local function read_text(text, at)
 	end
 	return nil, at
 end
---: is_function(read_text, { String, Number }, { Optional(String), Number })
 
 local function read_texts(text)
 	--: is(text, String)
+	--: returns(Optional(List(String)))
 	local all, at = {}, 2
 	--: is(all, List(String))
 	if text == "[]" then return all end
@@ -58,10 +59,10 @@ local function read_texts(text)
 		at = after + 2
 	end
 end
---: is_function(read_texts, { String }, { Optional(List(String)) })
 
 function M.read(written)
 	--: is(written, String)
+	--: returns(settings.Value)
 	if written == "true" or written == "false" then return { is = "yes or no", yes = written == "true" } end
 	-- "uint32 5"; 0x05 is a byte
 	local number = tonumber(written:match("^%l+%d+ (%S+)$") or written:match("^byte (%S+)$") or written)
@@ -73,7 +74,6 @@ function M.read(written)
 	if texts then return { is = "texts", texts = texts } end
 	return { is = "other", written = written }
 end
---: is_function(M.read, { String }, { settings.Value })
 
 local function quoted(text)
 	--: is(text, String)
@@ -82,6 +82,7 @@ end
 
 function M.write(value)
 	--: is(value, settings.Value)
+	--: returns(String)
 	if value.is == "yes or no" then return value.yes and "true" or "false"
 	elseif value.is == "number" then return ("%.17g"):format(value.number)
 	elseif value.is == "text" then return quoted(value.text)
@@ -90,6 +91,5 @@ function M.write(value)
 	for i, one in ipairs(value.texts) do all[i] = quoted(one) end
 	return "[" .. table.concat(all, ", ") .. "]"
 end
---: is_function(M.write, { settings.Value }, { String })
 
 return M

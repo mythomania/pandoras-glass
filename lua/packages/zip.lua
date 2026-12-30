@@ -10,6 +10,7 @@ local WHEN = parts.written_time(0)
 
 local function zip(crc32, files)
 	--: is(crc32, Function({ Number, String }, { Number })); is(files, Map(String, String))
+	--: returns(String)
 	local paths = {} --: is(paths, List(String))
 	for path in pairs(files) do paths[#paths + 1] = path end
 	table.sort(paths)
@@ -26,6 +27,5 @@ local function zip(crc32, files)
 	end
 	return table.concat(archive) .. parts.ending(#paths, table.concat(listed), bytes, parts.two(0))
 end
---: is_function(zip, { Function({ Number, String }, { Number }), Map(String, String) }, { String })
 
 return zip

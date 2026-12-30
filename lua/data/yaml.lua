@@ -38,6 +38,7 @@ end
 
 function M.text_source(text, like, in_brackets)
 	--: is(text, String); is(like, String); is(in_brackets, Boolean)
+	--: returns(Optional(String), Optional(String))
 	if not json.is_utf8(text) then return nil, "Not UTF-8." end
 	local has_control = find(text, "[%z\1-\8\11-\31\127]") ~= nil
 	local lines = text:match("^(.-)\n*$") or text
@@ -53,19 +54,18 @@ function M.text_source(text, like, in_brackets)
 	-- A text of JSON is one of YAML.
 	return parts.quoted(text), nil
 end
---: is_function(M.text_source, { String, String, Boolean }, { Optional(String), Optional(String) })
 local text_source = M.text_source
 
 -- like: a name beside it, as it's written.
 local function name_as(name, like, in_brackets)
 	--: is(name, String); is(like, String); is(in_brackets, Boolean)
+	--: returns(String)
 	local first = like:sub(1, 1)
 	local is_quoted = first == '"' or first == "'"
 	-- `8080:` beside `9090:`, and `on:`, which has always been written so.
 	if not is_quoted and name ~= "" and (reader.kind_of(like) ~= "text" and reader.kind_of(like) == reader.kind_of(name) or like:lower() == name:lower() or reader.is_date(like) and reader.is_date(name)) then return name end
 	return text_source(name, is_quoted and first or "plain", in_brackets) or parts.quoted(name)
 end
---: is_function(name_as, { String, String, Boolean }, { String })
 function M.name_source(name)
 	--: is(name, String)
 	return name_as(name, "", false)
@@ -73,6 +73,7 @@ end
 
 local function inline(node)
 	--: is(node, Node)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	if node.kind == "record" then
 		for i, one in ipairs(node.items) do out[i] = name_as(one.entry.name or "", "", true) .. ": " .. inline(one) end
@@ -85,7 +86,6 @@ local function inline(node)
 	elseif node.kind == "nothing" then return "null" end
 	return node.value
 end
---: is_function(inline, { Node }, { String })
 function M.inline(node) return inline(node), nil end
 --: is(M.inline, tree.Inline)
 
@@ -94,14 +94,15 @@ function M.inline(node) return inline(node), nil end
 -- How far into its line a place is.
 local function column(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Number)
 	local _, _, from = parts.margin(text, at)
 	return at - from
 end
---: is_function(column, { String, Number }, { Number })
 
 -- All lines but the first further in, or less.
 local function shifted(source, by)
 	--: is(source, String); is(by, Number)
+	--: returns(String)
 	if by == 0 or not find(source, "\n", 1, true) then return source end
 	if by > 0 then return (source:gsub("\n([^\r\n])", "\n" .. (" "):rep(by) .. "%1")) end
 	return (source:gsub("\n( *)", function(space)
@@ -109,11 +110,11 @@ local function shifted(source, by)
 		return "\n" .. space:sub(1 - by)
 	end))
 end
---: is_function(shifted, { String, Number }, { String })
 
 -- From where on what is behind the name or the "-" counts, where that line ends without its comment, and where with it.
 local function head_of(text, node)
 	--: is(text, String); is(node, Node)
+	--: returns(Number, Number, Number)
 	local entry = node.entry
 	local from = entry.name and (find(text, ":", entry.name_to + 1, true) or entry.name_to) or entry.from + 1
 	local last = (find(text, "[\r\n]", from + 1) or #text + 1) - 1
@@ -123,11 +124,11 @@ local function head_of(text, node)
 	while ends > from and find(sub(text, ends, ends), "%s") do ends = ends - 1 end
 	return from, ends, last
 end
---: is_function(head_of, { String, Node }, { Number, Number, Number })
 
 -- A value that begins in the line of its name, in the place of what is there now.
 local function replaced(text, node, source)
 	--: is(text, String); is(node, Node); is(source, String)
+	--: returns(List(Part))
 	local entry, over = node.entry, node.over
 	if over and over.kind ~= "file" and over.style == "block" then
 		local _, ends, last = head_of(text, node)
@@ -137,26 +138,25 @@ local function replaced(text, node, source)
 	local gap = entry.value_from == entry.value_to and find(sub(text, entry.value_from, entry.value_from), "[^%s%[{,]") and " " or ""
 	return { part(text, entry.value_from, entry.value_to, gap .. source) }
 end
---: is_function(replaced, { String, Node, String }, { List(Part) })
 
 local ALIAS = "^%*.* needs &"
 local function value(source)
 	--: is(source, String)
+	--: returns(Optional(Node), Optional(String), Number)
 	local read = reader.read(source, nil)
 	local one = read.root.items[1]
 	for _, each in ipairs(read.mistakes) do if not each.why:find(ALIAS) then return nil, each.why, 0 end end
 	if not one or #read.root.items ~= 1 then return nil, "Only one value is allowed here.", 0 end
 	return one, nil, #read.comments
 end
---: is_function(value, { String }, { Optional(Node), Optional(String), Number })
 
 -- How texts are written there: as the first one that is.
 local function style_in(holder)
 	--: is(holder, Optional(Node))
+	--: returns(String)
 	for _, one in ipairs(holder and holder.items or {}) do if one.kind == "text" and one.tag == "" and (one.style == "plain" or one.style == '"' or one.style == "'") then return one.style end end
 	return "plain"
 end
---: is_function(style_in, { Optional(Node) }, { String })
 
 local function is_in_brackets(node)
 	--: is(node, Optional(Node))
@@ -175,6 +175,7 @@ end
 -- A source as it's written among these.
 local function fitted(source, holder, old)
 	--: is(source, String); is(holder, Optional(Node)); is(old, Optional(Node))
+	--: returns(Optional(String), Optional(String))
 	local new, why = value(source)
 	if not new then return nil, why end
 	local in_brackets = is_in_brackets(holder)
@@ -194,11 +195,11 @@ local function fitted(source, holder, old)
 	if in_brackets and new.style == "block" and is_holder(new) then return inline(new), nil end
 	return source, nil
 end
---: is_function(fitted, { String, Optional(Node), Optional(Node) }, { Optional(String), Optional(String) })
 
 -- A list or record in brackets as lines, as it's written among others in lines.
 local function in_lines(node)
 	--: is(node, Node)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(node.items) do
 		local source = inline(one)
@@ -208,7 +209,6 @@ local function in_lines(node)
 	end
 	return table.concat(out, "\n")
 end
---: is_function(in_lines, { Node }, { String })
 
 -- How much further in what is below a name begins, as the first time in the file: lists, for which that can be 0, and records.
 local function dash_in(text)
@@ -225,6 +225,7 @@ end
 -- An entry of a list or record whose entries begin `col` bytes into their lines. name: as it's written, or nil.
 local function entry_source(text, name, source, col)
 	--: is(text, String); is(name, Optional(String)); is(source, String); is(col, Number)
+	--: returns(String)
 	local new = value(source)
 	if new and new.style == "block" and is_holder(new) and #new.items > 0 then
 		if not name then return "- " .. shifted(source, col + 2) end
@@ -233,24 +234,24 @@ local function entry_source(text, name, source, col)
 	end
 	return (name and name .. ": " or "- ") .. shifted(source, col)
 end
---: is_function(entry_source, { String, Optional(String), String, Number }, { String })
 
 local function name_like(text, holder)
 	--: is(text, String); is(holder, Node)
+	--: returns(String)
 	local first = holder.items[1]
 	return first and first.entry.name and sub(text, first.entry.name_from + 1, first.entry.name_to) or ""
 end
---: is_function(name_like, { String, Node }, { String })
 
 -- A piece of a text by itself, as if its first line began at 0.
 local function lifted(text, from, to)
 	--: is(text, String); is(from, Number); is(to, Number)
+	--: returns(String)
 	return shifted(sub(text, from + 1, to), -column(text, from))
 end
---: is_function(lifted, { String, Number, Number }, { String })
 
 local function nodes_of(pasted)
 	--: is(pasted, String)
+	--: returns(Optional(tree.Read), String)
 	-- What was taken from further in.
 	local space = pasted:match("^\n*( +)[^%s]")
 	if space then pasted = ("\n" .. pasted):gsub("\n" .. space, "\n"):sub(2) end
@@ -258,7 +259,6 @@ local function nodes_of(pasted)
 	for _, one in ipairs(read.mistakes) do if not one.why:find(ALIAS) then return nil, pasted end end
 	return read, pasted
 end
---: is_function(nodes_of, { String }, { Optional(tree.Read), String })
 M.nodes = nodes_of
 
 local spec = { read = reader.read, value = value, set = function(text, node, source)

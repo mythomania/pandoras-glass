@@ -12,12 +12,13 @@ local MOST = 1000
 
 local function lines_said(first, count)
 	--: is(first, Number); is(count, Number)
+	--: returns(String)
 	return count == 1 and ("line %d"):format(first) or ("lines %d to %d"):format(first, first + count - 1)
 end
---: is_function(lines_said, { Number, Number }, { String })
 
 function M.of(ed, width)
 	--: is(ed, editor.Editor); is(width, Number)
+	--: returns(List(controls.Inner))
 	local out, comparison, parts = {}, ed.comparison, ed.parts
 	--: is(out, List(controls.Inner))
 	if not parts then return out end
@@ -70,6 +71,5 @@ function M.of(ed, width)
 	add_regions(math.huge)
 	return out
 end
---: is_function(M.of, { editor.Editor, Number }, { List(controls.Inner) })
 
 return M

@@ -40,6 +40,7 @@ function M.newest(tools, live, told)
 	--: is(tools, results.Tools)
 	--: is(live, Live)
 	--: is(told, results.Told(results.Nothing))
+	--: returns(Optional(Newest))
 	local shown = live.pictures
 	if not shown then return nil end
 	local newest, ended, waiting = nil, nil, {}
@@ -49,11 +50,11 @@ function M.newest(tools, live, told)
 	local count = 0
 	local function tell_all(result)
 		--: is(result, results.Result(images.Image))
+		--: returns()
 		local all = waiting
 		waiting = {}
 		for _, one in pairs(all) do one(result) end
 	end
-	--: is_function(tell_all, { results.Result(images.Image) }, {})
 	local running = live.follow({ picture = function(now)
 		local image = now.image
 		newest = image
@@ -79,13 +80,13 @@ function M.newest(tools, live, told)
 		end }
 	end } }
 end
---: is_function(M.newest, { results.Tools, Live, results.Told(results.Nothing) }, { Optional(Newest) })
 
 function M.keep(options, live, most, told)
 	--: is(options, Options)
 	--: is(live, Live)
 	--: is(most, Most)
 	--: is(told, results.Told(results.WithLosses(films.Film)))
+	--: returns(Keeping)
 	local tools, memory = options.tools, options.memory
 	local seen, heard, bytes, ends_at, losses, missed = {}, {}, 0, 0, {}, {}
 	--: is(seen, List(Seen))
@@ -96,6 +97,7 @@ function M.keep(options, live, most, told)
 	local shown, sounding = live.pictures, live.sound
 
 	local function finish()
+		--: returns()
 		if is_over then return end
 		is_over = true
 		steps.running.stop()
@@ -130,11 +132,11 @@ function M.keep(options, live, most, told)
 		end
 		told(results.with_losses(film, losses))
 	end
-	--: is_function(finish, {}, {})
 
 	local function took(size, until_seconds)
 		--: is(size, Number)
 		--: is(until_seconds, Number)
+		--: returns()
 		bytes, ends_at = bytes + size, max(ends_at, until_seconds)
 		steps.tell_progress({ done = min(ends_at, most.seconds), total = most.seconds, unit = "seconds" })
 		if ends_at >= most.seconds or bytes >= most.bytes then
@@ -144,7 +146,6 @@ function M.keep(options, live, most, told)
 			tools.wake(finish, tools.now_ms())
 		end
 	end
-	--: is_function(took, { Number, Number }, {})
 	local on = { picture = nil, sound = nil, missed = function(one) missed[one.what] = (missed[one.what] or 0) + one.seconds end } --: is(on, On)
 	if shown then
 		on.picture = function(now)
@@ -174,6 +175,5 @@ function M.keep(options, live, most, told)
 	end))
 	return { stop = steps.running.stop, follow_progress = steps.running.follow_progress, finish = function() tools.wake(finish, tools.now_ms()) end }
 end
---: is_function(M.keep, { Options, Live, Most, results.Told(results.WithLosses(films.Film)) }, { Keeping })
 
 return M

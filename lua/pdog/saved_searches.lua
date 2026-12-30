@@ -98,70 +98,72 @@ local MOST_FOLLOWED = 64
 
 function M.is_at(at)
 	--: is(at, String)
+	--: returns(Boolean)
 	return at:sub(1, #PLACE) == PLACE
 end
---: is_function(M.is_at, { String }, { Boolean })
 
 local function trimmed(words)
 	--: is(words, String)
+	--: returns(String)
 	return (words:gsub("%s+", " "):match("^ ?(.-) ?$")) or ""
 end
---: is_function(trimmed, { String }, { String })
 
 local function key_of(path)
 	--: is(path, String)
+	--: returns(String)
 	return (path:gsub("[^%w_%-]", function(one)
 		--: is(one, String)
 		return (".%02x"):format(one:byte() or 0)
 	end))
 end
---: is_function(key_of, { String }, { String })
 
 -- Where a row's thing is: its path, or its address if it isn't on a disk.
 local function path_in(row)
 	--: is(row, Row)
+	--: returns(String)
 	local one = row.properties[1]
 	return one and one.is == "text" and one.text or ""
 end
---: is_function(path_in, { Row }, { String })
 
 local function split(path)
 	--: is(path, String)
+	--: returns(Optional(String), Optional(String))
 	local place, name = path:match("^(.*)/([^/]+)/*$")
 	return place == "" and "/" or place, name
 end
---: is_function(split, { String }, { Optional(String), Optional(String) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(SavedSearches)
 	local store, tools = o.store, o.tools
 	local kept = store.named(NAME)
 	local made = {} --: is(made, Map(String, Made))
 	local places = nil --: is(places, Optional(Map(String, Place)))
 
 	local function all()
+		--: returns(List(String))
 		local out = {} --: is(out, List(String))
 		for line in (kept.text(FIELD) or ""):gmatch("[^\n]+") do out[#out + 1] = line end
 		return out
 	end
-	--: is_function(all, {}, { List(String) })
 	local function has(words)
 		--: is(words, String)
+		--: returns(Boolean)
 		local own = trimmed(words)
 		for _, one in ipairs(all()) do if one == own then return true end end
 		return false
 	end
-	--: is_function(has, { String }, { Boolean })
 	local function at_of(words)
 		--: is(words, String)
+		--: returns(String)
 		return PLACE .. (trimmed(words):gsub(".", function(one)
 			--: is(one, String)
 			return ("%02x"):format(one:byte() or 0)
 		end))
 	end
-	--: is_function(at_of, { String }, { String })
 	local function words_at(at)
 		--: is(at, String)
+		--: returns(Optional(String))
 		local digits = M.is_at(at) and at:sub(#PLACE + 1):match("^(%x+)") or nil
 		if not digits or #digits % 2 == 1 then return nil end
 		return (digits:gsub("%x%x", function(one)
@@ -169,10 +171,10 @@ function M.new(o)
 			return string.char(tonumber(one, 16) or 0)
 		end))
 	end
-	--: is_function(words_at, { String }, { Optional(String) })
 
 	local function listing_of(words)
 		--: is(words, String)
+		--: returns(Made)
 		local known, rows, is_listed = {}, {}, false --: is(known, Map(String, Row)); is(rows, List(Row))
 		local followers = {} --: is(followers, List(results.Follower(Changes)))
 		local followed = {} --: is(followed, Map(String, Running))
@@ -184,6 +186,7 @@ function M.new(o)
 
 		-- Follows the searched folders and those that have something found, while somebody follows the list. A folder tells the name of what changed in it.
 		local function follow_folders()
+			--: returns()
 			local wanted, count = {}, 0 --: is(wanted, Set(String))
 			if #followers > 0 then
 				for _, path in ipairs(o.roots()) do wanted[path] = true end
@@ -208,11 +211,11 @@ function M.new(o)
 				end }) or { stop = function() end }
 			end
 		end
-		--: is_function(follow_folders, {}, {})
 
 		-- The row of the thing at an address, and whether the list doesn't have it yet: by its path, or by its address if it has none. called: what the search calls it.
 		local function row_of(at, called)
 			--: is(at, String); is(called, String)
+			--: returns(Optional(Row), Boolean)
 			local path = o.path_of(at)
 			local _, name = split(path or "")
 			local where = path and name and path or thing.place(at)
@@ -223,17 +226,17 @@ function M.new(o)
 			local new = { key = key, name = path and name or called, properties = { { is = "text", name = path and name and search_rows.PATH or search_rows.AT, text = where } } } --: is(new, Row)
 			return new, true
 		end
-		--: is_function(row_of, { String, String }, { Optional(Row), Boolean })
 		local function tell(changes)
 			--: is(changes, Changes)
+			--: returns()
 			for from = 1, math.max(#changes.rows, 1), PART do
 				local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
 				for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
 				for _, follower in ipairs({ unpack(followers) }) do follower.heard(part) end
 			end
 		end
-		--: is_function(tell, { Changes }, {})
 		local function ask_later()
+			--: returns()
 			if is_asked or is_looking then return end
 			is_asked = true
 			tools.wake(function()
@@ -248,19 +251,19 @@ function M.new(o)
 				if #about.these + #about.with_inside + #about.keys > 0 then look_at(about) end
 			end, tools.now_ms() + math.max(PAUSE_MS, took_ms))
 		end
-		--: is_function(ask_later, {}, {})
 		local function go_on()
+			--: returns()
 			local heard = waiting
 			waiting = {}
 			for _, hear in ipairs(heard) do current(hear) end
 			if is_stale or next(stale.these) or next(stale.with_inside) or next(stale.keys) then ask_later() end
 		end
-		--: is_function(go_on, {}, {})
 
 		-- done(rows): what the search finds now, having searched everything. Followers hear what is different from before; if nothing is, they still hear, as a
 		-- found item can be another size now.
 		local function look(done)
 			--: is(done, Function({ List(Row) }, {}))
+			--: returns()
 			waiting[#waiting + 1] = done
 			if is_looking then return end
 			is_looking, is_stale, stale = true, false, { these = {}, with_inside = {}, keys = {} }
@@ -268,14 +271,15 @@ function M.new(o)
 			local now, found, changes = {}, {}, { rows = {}, gone = {} } --: is(now, Map(String, Row)); is(found, List(Row)); is(changes, Changes)
 			local function take(at, called)
 				--: is(at, String); is(called, String)
+				--: returns()
 				local row, is_new = row_of(at, called)
 				if not row or now[row.key] then return end
 				if is_new then changes.rows[#changes.rows + 1] = row end
 				now[row.key], found[#found + 1] = row, row
 			end
-			--: is_function(take, { String, String }, {})
 			local left = 2
 			local function ended()
+				--: returns()
 				left = left - 1
 				if left > 0 then return end
 				for key in pairs(known) do if not now[key] then changes.gone[#changes.gone + 1] = key end end
@@ -289,7 +293,6 @@ function M.new(o)
 				for _, hear in ipairs(heard) do hear(found) end
 				go_on()
 			end
-			--: is_function(ended, {}, {})
 			local is_over = false
 			o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.at, one.thing.name) end end, function()
 				if is_over then return end
@@ -303,7 +306,6 @@ function M.new(o)
 				ended()
 			end, nil)
 		end
-		--: is_function(look, { Function({ List(Row) }, {}) }, {})
 
 		-- The same for what a change can be about, and nothing else. Of these things, the list has afterwards what a search of everything would find; its other
 		-- rows stay as they are, unread.
@@ -314,24 +316,25 @@ function M.new(o)
 			local now, changes, has_known = {}, { rows = {}, gone = {} }, false --: is(now, Map(String, Row)); is(changes, Changes)
 			local function is_meant(path)
 				--: is(path, String)
+				--: returns(Boolean)
 				for _, one in ipairs(about.these) do if path == one then return true end end
 				-- What isn't on a disk is a row by its address.
 				for _, key in ipairs(about.keys) do if path == thing.place(key) then return true end end
 				for _, one in ipairs(about.with_inside) do if path == one or path:sub(1, #one + 1) == one .. "/" then return true end end
 				return false
 			end
-			--: is_function(is_meant, { String }, { Boolean })
 			local function take(at, called)
 				--: is(at, String); is(called, String)
+				--: returns()
 				local row, is_new = row_of(at, called)
 				-- A folder on the way to a path is found by its name as well, but wasn't asked about.
 				if not row or now[row.key] or not is_meant(path_in(row)) then return end
 				now[row.key] = row
 				if is_new then changes.rows[#changes.rows + 1] = row else has_known = true end
 			end
-			--: is_function(take, { String, String }, {})
 			local left = 2
 			local function ended()
+				--: returns()
 				left = left - 1
 				if left > 0 then return end
 				local still = {} --: is(still, List(Row))
@@ -348,14 +351,13 @@ function M.new(o)
 				if is_other or has_known then tell(changes) end
 				go_on()
 			end
-			--: is_function(ended, {}, {})
 			local is_over = false
 			local function over()
+				--: returns()
 				if is_over then return end
 				is_over = true
 				ended()
 			end
-			--: is_function(over, {}, {})
 			if #about.these + #about.with_inside > 0 then
 				o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.at, one.thing.name) end end, over, "indexed", { these = about.these, with_inside = about.with_inside })
 			else over() end
@@ -391,13 +393,13 @@ function M.new(o)
 				is_over = true
 				local function part(from)
 					--: is(from, Number)
+					--: returns(results.Done(results.Part(Row)))
 					local items = {} --: is(items, List(Row))
 					for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
 					local more = nil --: is(more, Optional(Function({ results.Told(results.Part(Row)) }, { Running })))
 					if from + PART <= #found then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
 					return results.part(items, more, {})
 				end
-				--: is_function(part, { Number }, { results.Done(results.Part(Row)) })
 				results.later(tools, told, part(1))
 			end)
 			return { stop = function()
@@ -448,11 +450,11 @@ function M.new(o)
 		end } --: is(out, Made)
 		return out
 	end
-	--: is_function(listing_of, { String }, { Made })
 
 	-- The place of these words is there from now on, for as long as the app runs: a window can still show a search that was removed, and Undo saves it again.
 	local function begin(words)
 		--: is(words, String)
+		--: returns()
 		local at = at_of(words)
 		if made[at] then return end
 		local own = listing_of(words)
@@ -461,11 +463,11 @@ function M.new(o)
 		local place = { name = words, empty = M.EMPTY } --: is(place, Place)
 		if places then places[at] = place end
 	end
-	--: is_function(begin, { String }, {})
 	for _, words in ipairs(all()) do begin(words) end
 
 	local function write(now, says, hear)
 		--: is(now, List(String)); is(says, String); is(hear, Function({ Optional(String) }, {}))
+		--: returns()
 		local is_told = false
 		local function ended(why)
 			--: is(why, Optional(String))
@@ -479,23 +481,22 @@ function M.new(o)
 			kept.set(FIELD, #now > 0 and table.concat(now, "\n") or nil)
 		end, ended) then ended(nil) end
 	end
-	--: is_function(write, { List(String), String, Function({ Optional(String) }, {}) }, {})
 	local function put(words, hear)
 		--: is(words, String); is(hear, Function({ Optional(String) }, {}))
+		--: returns()
 		local now = all()
 		for _, one in ipairs(now) do if one == words then return hear(nil) end end
 		now[#now + 1] = words
 		begin(words)
 		write(now, "Save a search", hear)
 	end
-	--: is_function(put, { String, Function({ Optional(String) }, {}) }, {})
 	local function take(words, hear)
 		--: is(words, String); is(hear, Function({ Optional(String) }, {}))
+		--: returns()
 		local now = {} --: is(now, List(String))
 		for _, one in ipairs(all()) do if one ~= words then now[#now + 1] = one end end
 		write(now, "Remove a saved search", hear)
 	end
-	--: is_function(take, { String, Function({ Optional(String) }, {}) }, {})
 
 	local own = { all = all, at_of = at_of, words_at = words_at, has = has, save = function(words, told)
 		local wanted = trimmed(words)
@@ -545,6 +546,5 @@ function M.new(o)
 	end } --: is(own, SavedSearches)
 	return own
 end
---: is_function(M.new, { Options }, { SavedSearches })
 
 return M

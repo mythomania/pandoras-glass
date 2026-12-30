@@ -31,8 +31,11 @@ local SAYS = 400
 local Devices = {}
 Devices.__index = Devices
 
-local function hashed(secret) return hash.hex(hash.sha256(secret)) end
---: is_function(hashed, { String }, { String })
+local function hashed(secret)
+	--: is(secret, String)
+	--: returns(String)
+	return hash.hex(hash.sha256(secret))
+end
 
 function M.new(o)
 	--: is(o, Options)
@@ -55,6 +58,7 @@ end
 
 function Devices:invite(gives)
 	--: is(gives, Optional(String))
+	--: returns(String)
 	local word, now = hash.hex(self.random(16)), self.now_ms()
 	for other, one in pairs(self.words) do
 		if one.ends <= now then self.words[other] = nil end
@@ -63,21 +67,21 @@ function Devices:invite(gives)
 	self.words[hashed(word)] = one
 	return word
 end
---: is_function(Devices.invite, { Devices, Optional(String) }, { String })
 
 -- How long a word still works (ms), or nil if it doesn't.
 function Devices:left(word)
 	--: is(word, String)
+	--: returns(Optional(Number))
 	self.changes:read("words")
 	local one, now = self.words[hashed(word)], self.now_ms()
 	return one and one.ends > now and one.ends - now or nil
 end
---: is_function(Devices.left, { Devices, String }, { Optional(Number) })
 
 function Devices:enter(word, says, is_private)
 	--: is(word, String)
 	--: is(says, String)
 	--: is(is_private, Optional(Boolean))
+	--: returns(Optional(String), Optional(String))
 	local known = hashed(word)
 	local one = self.words[known]
 	self.words[known] = nil
@@ -91,11 +95,11 @@ function Devices:enter(word, says, is_private)
 	kept(self)
 	return path, key
 end
---: is_function(Devices.enter, { Devices, String, String, Optional(Boolean) }, { Optional(String), Optional(String) })
 
 function Devices:of(path, key)
 	--: is(path, String)
 	--: is(key, String)
+	--: returns(Optional(String))
 	-- By their hashes, so how long it takes says nothing about them.
 	local known = hashed(path .. "/" .. key)
 	for _, one in ipairs(self.all) do
@@ -103,14 +107,13 @@ function Devices:of(path, key)
 	end
 	return nil
 end
---: is_function(Devices.of, { Devices, String, String }, { Optional(String) })
 
 function Devices:gives(id)
 	--: is(id, String)
+	--: returns(Optional(String))
 	for _, one in ipairs(self.all) do if one.id == id then return one.gives end end
 	return nil
 end
---: is_function(Devices.gives, { Devices, String }, { Optional(String) })
 
 function Devices:is_private(id)
 	--: is(id, String)

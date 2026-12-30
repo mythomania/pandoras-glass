@@ -18,12 +18,16 @@ M.MOST_JOINED = 5
 
 --: Sign = { strokes = List(List(Number)), solids = List(List(Number)) }
 
-local function rounded(v) return floor(v * 100 + 0.5) / 100 end
---: is_function(rounded, { Number }, { Number })
+local function rounded(v)
+	--: is(v, Number)
+	--: returns(Number)
+	return floor(v * 100 + 0.5) / 100
+end
 
 -- The points of an arc around x, y from one angle to the other, in degrees clockwise from the top.
 local function arc(x, y, r, from, to)
 	--: is(x, Number); is(y, Number); is(r, Number); is(from, Number); is(to, Number)
+	--: returns(List(Number))
 	local out, count = {}, max(2, ceil(math.abs(to - from) / 15)) --: is(out, List(Number))
 	for i = 0, count do
 		local a = (from + (to - from) * i / count) * pi / 180
@@ -32,24 +36,30 @@ local function arc(x, y, r, from, to)
 	end
 	return out
 end
---: is_function(arc, { Number, Number, Number, Number, Number }, { List(Number) })
-local function circle(x, y, r) return arc(x, y, r, 0, 360) end
---: is_function(circle, { Number, Number, Number }, { List(Number) })
+local function circle(x, y, r)
+	--: is(x, Number); is(y, Number); is(r, Number)
+	--: returns(List(Number))
+	return arc(x, y, r, 0, 360)
+end
 -- One line through all of these lines.
 local function joined(parts)
 	--: is(parts, List(List(Number)))
+	--: returns(List(Number))
 	local out = {} --: is(out, List(Number))
 	for _, part in ipairs(parts) do
 		for _, v in ipairs(part) do out[#out + 1] = v end
 	end
 	return out
 end
---: is_function(joined, { List(List(Number)) }, { List(Number) })
-local function box(x, y, w, h) return { x, y, x + w, y, x + w, y + h, x, y + h, x, y } end
---: is_function(box, { Number, Number, Number, Number }, { List(Number) })
+local function box(x, y, w, h)
+	--: is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	--: returns(List(Number))
+	return { x, y, x + w, y, x + w, y + h, x, y + h, x, y }
+end
 -- The same lines, with left and right exchanged.
 local function mirrored(lines)
 	--: is(lines, List(List(Number)))
+	--: returns(List(List(Number)))
 	local out = {} --: is(out, List(List(Number)))
 	for i, line in ipairs(lines) do
 		local new = {} --: is(new, List(Number))
@@ -58,12 +68,11 @@ local function mirrored(lines)
 	end
 	return out
 end
---: is_function(mirrored, { List(List(Number)) }, { List(List(Number)) })
 local function sign(strokes, solids)
 	--: is(strokes, List(List(Number))); is(solids, Optional(List(List(Number))))
+	--: returns(Sign)
 	return { strokes = strokes, solids = solids or {} }
 end
---: is_function(sign, { List(List(Number)), Optional(List(List(Number))) }, { Sign })
 
 local SPEAKER = { 2, 6.25, 4.75, 6.25, 8, 3.5, 8, 12.5, 4.75, 9.75, 2, 9.75, 2, 6.25 } --: is(SPEAKER, List(Number))
 local LENS, GRIP = circle(7, 7, 4.5), { 10.3, 10.3, 13.75, 13.75 } --: is(LENS, List(Number)); is(GRIP, List(Number))
@@ -135,6 +144,7 @@ local STEP, FILL = 0.5, 1
 -- The lines that fill a convex shape, from side to side.
 local function filling(shape)
 	--: is(shape, List(Number))
+	--: returns(List(List(Number)))
 	local out, top, bottom = {}, math.huge, -math.huge --: is(out, List(List(Number)))
 	for i = 2, #shape, 2 do top, bottom = min(top, shape[i] or 0), max(bottom, shape[i] or 0) end
 	local y = top + FILL / 2
@@ -154,12 +164,12 @@ local function filling(shape)
 	end
 	return out
 end
---: is_function(filling, { List(Number) }, { List(List(Number)) })
 
 local draws = {} --: is(draws, Map(String, elements.Draw))
 -- args: the color, and that of the outline or 0.
 local function draw_of(name)
 	--: is(name, String)
+	--: returns(Optional(elements.Draw))
 	local known, one = draws[name], M.SIGNS[name]
 	if known or not one then return known end
 	local strokes, fills = one.strokes, {} --: is(fills, List(List(Number)))
@@ -179,18 +189,18 @@ local function draw_of(name)
 	draws[name] = draw
 	return draw
 end
---: is_function(draw_of, { String }, { Optional(elements.Draw) })
 
 function M.shown(name, color, outline)
 	--: is(name, String); is(color, Number); is(outline, Number)
+	--: returns(Optional(elements.Element))
 	local draw = draw_of(name)
 	if not draw then return nil end
 	return { kind = "drawing", w = SIDE, h = SIDE, draw = draw, args = { color, outline } }
 end
---: is_function(M.shown, { String, Number, Number }, { Optional(elements.Element) })
 
 local function path_of(lines, closes)
 	--: is(lines, List(List(Number))); is(closes, Boolean)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for _, line in ipairs(lines) do
 		for i = 1, #line, 2 do out[#out + 1] = (i == 1 and "M" or "L") .. tostring(line[i] or 0) .. " " .. tostring(line[i + 1] or 0) end
@@ -198,14 +208,13 @@ local function path_of(lines, closes)
 	end
 	return table.concat(out)
 end
---: is_function(path_of, { List(List(Number)), Boolean }, { String })
 
 function M.path(name)
 	--: is(name, String)
+	--: returns(Optional(String), Optional(String))
 	local one = M.SIGNS[name]
 	if not one then return nil, nil end
 	return path_of(one.strokes, false), path_of(one.solids, true)
 end
---: is_function(M.path, { String }, { Optional(String), Optional(String) })
 
 return M

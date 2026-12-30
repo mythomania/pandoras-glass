@@ -75,12 +75,12 @@ local LARGE = 2 ^ 20
 
 local function text_list(list)
 	--: is(list, List(String))
+	--: returns(Value)
 	local items = {}
 	--: is(items, List(Value))
 	for index, one in ipairs(list) do items[index] = one end
 	return { kind = "items", items = items }
 end
---: is_function(text_list, { List(String) }, { Value })
 
 -- What the driver may reach besides libraries: the card, and what tells it which one that is.
 function Card:limits(driver, kept_in)
@@ -113,6 +113,7 @@ end
 
 -- Finds the chosen card and its drivers. Returns why there's none, or nil.
 function Card:find()
+	--: returns(Optional(String))
 	local all, which = self.found.list(), self.chosen
 	self.which, self.unfit = 1, {}
 	if which == "software" then
@@ -126,7 +127,6 @@ function Card:find()
 	if not self.drivers[1] then return "No Vulkan driver found for GPU " .. (card.id ~= "" and card.id or card.driver) end
 	return nil
 end
---: is_function(Card.find, { Card }, { Optional(String) })
 
 -- The processor draws from now on.
 function Card:give_up(why)
@@ -136,6 +136,7 @@ function Card:give_up(why)
 end
 
 function Card:start()
+	--: returns(Optional(String))
 	local opts, driver = self.opts, self.drivers[self.which]
 	local c = opts.c
 	if not driver then return "no Vulkan driver found" end
@@ -171,7 +172,6 @@ function Card:start()
 	self:say("start", 0, { { kind = "fields", fields = settings } }, nil)
 	return nil
 end
---: is_function(Card.start, { Card }, { Optional(String) })
 
 function Card:say(word, id, list, fds)
 	--: is(word, String); is(id, Number); is(list, List(Value)); is(fds, Optional(List(libc.Descriptor)))
@@ -222,11 +222,11 @@ end
 
 local function fields_of(message)
 	--: is(message, values.Message)
+	--: returns(Map(String, Value))
 	local first = message.values[1]
 	if type(first) == "table" and first.kind == "fields" then return first.fields end
 	return {}
 end
---: is_function(fields_of, { values.Message }, { Map(String, Value) })
 local function number(value)
 	--: is(value, Optional(Value))
 	return type(value) == "number" and value or 0
@@ -250,11 +250,11 @@ end
 
 local function costs_of(fields)
 	--: is(fields, Map(String, Value))
+	--: returns(solid.Costs)
 	local list = fields.costs
 	local items = type(list) == "table" and list.kind == "items" and list.items or {}
 	return { fragment = number(items[1]), vertex = number(items[2]), draw = number(items[3]), longest = number(items[4]) }
 end
---: is_function(costs_of, { Map(String, Value) }, { solid.Costs })
 
 function Card:receive()
 	local connection = self.connection
@@ -290,6 +290,7 @@ function Card:receive()
 end
 
 function Card:writer()
+	--: returns(Optional(on_card.Cards))
 	local after_ms = self.opts.starts_after_ms
 	if after_ms then
 		if not self.is_asked then
@@ -314,7 +315,6 @@ function Card:writer()
 	end
 	return self.own
 end
---: is_function(Card.writer, { Card }, { Optional(on_card.Cards) })
 
 function Card:prefer(major, minor)
 	--: is(major, Optional(Number)); is(minor, Optional(Number))
@@ -323,10 +323,10 @@ function Card:prefer(major, minor)
 end
 
 function Card:preferred()
+	--: returns(Optional(Number), Optional(Number))
 	local wanted = self.wanted
 	return wanted and wanted[1], wanted and wanted[2]
 end
---: is_function(Card.preferred, { Card }, { Optional(Number), Optional(Number) })
 
 function Card:choose(which)
 	--: is(which, String)
@@ -368,6 +368,7 @@ function Card:gone(id)
 end
 
 function Card:new_id()
+	--: returns(Number)
 	for id = 1, on_card.FIRST - 1 do
 		if not self.ids[id] then
 			self.ids[id] = true
@@ -376,7 +377,6 @@ function Card:new_id()
 	end
 	error("too many surfaces", 0)
 end
---: is_function(Card.new_id, { Card }, { Number })
 
 function Card:give_id(id)
 	--: is(id, Number)
@@ -386,6 +386,7 @@ end
 -- With room for so many bytes.
 function Card:file(size)
 	--: is(size, Number)
+	--: returns(File)
 	local c, file = self.opts.c, table.remove(self.files)
 	if not file then
 		local fd = c.memfd_create("order", c.MFD_CLOEXEC)
@@ -398,7 +399,6 @@ function Card:file(size)
 	file.size = math.max(file.size, size)
 	return file
 end
---: is_function(Card.file, { Card, Number }, { File })
 
 function Card:send(target, done)
 	--: is(target, Optional(libc.Descriptor))
@@ -443,6 +443,7 @@ end
 
 function M.new(opts)
 	--: is(opts, Options)
+	--: returns(Card)
 	local files = opts.files
 	local found = drivers({ list = files.list, realpath = files.realpath, open = function(path)
 		local file, why = files.open(path)
@@ -461,6 +462,5 @@ function M.new(opts)
 	self.on_late = function() self:lose("it doesn't respond", false) end
 	return self
 end
---: is_function(M.new, { Options }, { Card })
 
 return M

@@ -16,6 +16,7 @@ local M = {}
 function M.at(value, seconds)
 	--: is(value, Value)
 	--: is(seconds, Number)
+	--: returns(Number)
 	if type(value) == "number" then return value end
 	local before = nil
 	--: is(before, Optional(Point))
@@ -31,27 +32,27 @@ function M.at(value, seconds)
 	end
 	return before and before.value or 0
 end
---: is_function(M.at, { Value, Number }, { Number })
 
 function M.shifted(value, seconds)
 	--: is(value, Value)
 	--: is(seconds, Number)
+	--: returns(Value)
 	if type(value) == "number" then return value end
 	local points = {} --: is(points, List(Point))
 	for i, point in ipairs(value.points) do points[i] = { at_seconds = point.at_seconds + seconds, value = point.value, to_next = point.to_next } end
 	return { is = "moving", points = points }
 end
---: is_function(M.shifted, { Value, Number }, { Value })
 
 function M.only(from_seconds, to_seconds)
 	--: is(from_seconds, Number)
 	--: is(to_seconds, Number)
+	--: returns(Value)
 	return { is = "moving", points = { { at_seconds = from_seconds - 1, value = 0, to_next = "held" }, { at_seconds = from_seconds, value = 1, to_next = "held" }, { at_seconds = to_seconds, value = 0, to_next = "held" } } }
 end
---: is_function(M.only, { Number, Number }, { Value })
 
 function M.problem_of(value)
 	--: is(value, Value)
+	--: returns(Optional(String))
 	if type(value) == "number" then return (value ~= value or value == math.huge or value == -math.huge) and "a value has to be a number that can be written" or nil end
 	local last = nil
 	--: is(last, Optional(Number))
@@ -63,6 +64,5 @@ function M.problem_of(value)
 	if not last then return "a value that moves needs a point" end
 	return nil
 end
---: is_function(M.problem_of, { Value }, { Optional(String) })
 
 return M

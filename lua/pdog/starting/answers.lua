@@ -41,6 +41,7 @@ return function(o)
 	local pending = {} --: is(pending, Map(String, One))
 	local function of(ticket)
 		--: is(ticket, String)
+		--: returns(One)
 		local known = pending[ticket]
 		if known then return known end
 		local one = { result = nil, waiter = nil, heard = nil, is_gone = false, who = nil, known = nil } --: is(one, One)
@@ -53,7 +54,6 @@ return function(o)
 		end, o.now_ms() + KEPT_MS)
 		return one
 	end
-	--: is_function(of, { String }, { One })
 	local stop, why = o.serve(o.path, function(ticket, waiter)
 		--: is(ticket, String); is(waiter, answering.Waiter)
 		local one = of(ticket)

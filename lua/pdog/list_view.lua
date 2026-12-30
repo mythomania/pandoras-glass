@@ -146,29 +146,30 @@ local NOTHING = { supply = arranging.supply(listed.of({})), thing = function() r
 
 local function copy_of(map)
 	--: is(map, Map(String, String))
+	--: returns(Map(String, String))
 	local out = {} --: is(out, Map(String, String))
 	for key, one in pairs(map) do out[key] = one end
 	return out
 end
---: is_function(copy_of, { Map(String, String) }, { Map(String, String) })
 local function is_same(one, other)
 	--: is(one, Map(String, String)); is(other, Map(String, String))
+	--: returns(Boolean)
 	for key, value in pairs(one) do if other[key] ~= value then return false end end
 	for key in pairs(other) do if one[key] == nil then return false end end
 	return true
 end
---: is_function(is_same, { Map(String, String), Map(String, String) }, { Boolean })
 
 function M.new(o, around, feed)
 	--: is(o, Options); is(around, way.Around); is(feed, Feed)
+	--: returns(Shown)
 	local types, kept, noted, kind = around.types, around.kept, changes.new(), feed.kind
 	local BEGINS_DOWN = {} --: is(BEGINS_DOWN, Set(String))
 	for _, one in ipairs(kind.parts) do if one.begins_down then BEGINS_DOWN[one.id] = true end end
 	local function said_now()
+		--: returns(Said)
 		local own = around.seen(kind.id, around.thing).lists[kind.id]
 		return { sort = own and own.sort or kind.sort, filter = own and own.filter or {}, layout = own and own.layout or kind.layout }
 	end
-	--: is_function(said_now, {}, { Said })
 	local saved = around.saved
 	local was, scale = type(saved) == "table" and saved.is == "object" and saved.fields.scale or nil, 1
 	if type(was) == "number" then scale = was end
@@ -182,19 +183,22 @@ function M.new(o, around, feed)
 	local deep, deep_count = {}, 0 --: is(deep, Map(String, Thing))
 	-- Whether the layout is "squares" (pdog.squares), where what is chosen needn't be in the list.
 	local is_squared = false
-	local function thing_at(key) return has.thing(key) or deep[key] end
-	--: is_function(thing_at, { String }, { Optional(Thing) })
+	local function thing_at(key)
+		--: is(key, String)
+		--: returns(Optional(Thing))
+		return has.thing(key) or deep[key]
+	end
 	local function key_of(one)
 		--: is(one, Thing)
+		--: returns(String)
 		local own = feed.key_of
 		return own and own(one) or one.name
 	end
-	--: is_function(key_of, { Thing }, { String })
 	local function is_there(key)
 		--: is(key, String)
+		--: returns(Boolean)
 		return has.supply.mark(key) ~= nil
 	end
-	--: is_function(is_there, { String }, { Boolean })
 	-- sort, midnight: what the order was made with.
 	local sort, filing, midnight = {}, nil, 0 --: is(sort, Map(String, String)); is(filing, Optional(arranged.Filing))
 	local filter = {} --: is(filter, Map(String, String))
@@ -212,18 +216,18 @@ function M.new(o, around, feed)
 	local shown_now = {} --: is(shown_now, Set(String))
 	local function small_of(key)
 		--: is(key, String)
+		--: returns(Optional(way.Small))
 		shown_now[key] = true
 		local one, now = thing_at(key), held
 		if not one and now and key == held_key then return now.small end
 		return one and around.small(one)
 	end
-	--: is_function(small_of, { String }, { Optional(way.Small) })
 	local function is_cut(key)
 		--: is(key, String)
+		--: returns(Boolean)
 		local ask = around.is_cut
 		return ask ~= nil and is_there(key) and ask(feed.at_of(key))
 	end
-	--: is_function(is_cut, { String }, { Boolean })
 	local source = { count = function()
 		noted:read("all")
 		return order.count()
@@ -242,6 +246,7 @@ function M.new(o, around, feed)
 	-- The last answer, since it's asked for several times in a row, and making thousands of things takes seconds.
 	local last_version, last_keys, last_chosen, last_marks = -1, {}, {}, {} --: is(last_marks, Map(String, String)); is(last_keys, List(String)); is(last_chosen, List(Thing))
 	local function chosen()
+		--: returns(List(Thing))
 		local keys = list and list:chosen() or {}
 		if is_squared then
 			keys = {}
@@ -271,7 +276,6 @@ function M.new(o, around, feed)
 		last_version, last_keys, last_chosen, last_marks = version, names, out, marks
 		return out
 	end
-	--: is_function(chosen, {}, { List(Thing) })
 	local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, frames = function(how) return around.drag_of("content:" .. how .. "drag", { "select area" }) ~= nil end, opens = around.opens, does = function(key, p)
 		local id, one = around.drag_of(bindings.of_press(p), nil), thing_at(key)
 		if not id or not one then return false end
@@ -311,30 +315,35 @@ function M.new(o, around, feed)
 	-- Measuring: of what takes up the space (feed.measured), which begins when something is shown or sorted by that needs it.
 	local measured, MEASURED = feed.measured, {} --: is(MEASURED, Set(String))
 	for _, one in ipairs(kind.parts) do if one.measured then MEASURED[one.id] = true end end
-	local function is_squares() return is_squared end
-	--: is_function(is_squares, {}, { Boolean })
+	local function is_squares()
+		--: returns(Boolean)
+		return is_squared
+	end
 	-- Whether something that is shown now needs it; by_sort: the order does.
 	local function needs_measured()
+		--: returns(Boolean, Boolean)
 		local by_sort, is_needed = MEASURED[said_now().sort.by or ""] == true, is_squares()
 		for _, one in ipairs(parts) do is_needed = is_needed or MEASURED[one.id] == true end
 		return is_needed or by_sort, by_sort
 	end
-	--: is_function(needs_measured, {}, { Boolean, Boolean })
 	-- is_asked: the person has just chosen what needs it.
 	local function measure_if_needed(is_asked)
 		--: is(is_asked, Boolean)
+		--: returns()
 		if measured and needs_measured() then measured.want(is_asked) end
 	end
-	--: is_function(measure_if_needed, { Boolean }, {})
-	local function sheet() return around.seen(kind.id, around.thing).folder(scale, wides) end
-	--: is_function(sheet, {}, { looks.Sheet })
+	local function sheet()
+		--: returns(looks.Sheet)
+		return around.seen(kind.id, around.thing).folder(scale, wides)
+	end
 	local function rule(name)
 		--: is(name, String)
+		--: returns(looks.Rule)
 		return sheet()[name] or NONE
 	end
-	--: is_function(rule, { String }, { looks.Rule })
 	local function find_deep(key, got)
 		--: is(key, String); is(got, Optional(Function({ Thing }, {})))
+		--: returns()
 		local known, find = thing_at(key), feed.find
 		if known then
 			if got then got(known) end
@@ -350,10 +359,10 @@ function M.new(o, around, feed)
 			if got then got(one) end
 		end)
 	end
-	--: is_function(find_deep, { String, Optional(Function({ Thing }, {})) }, {})
 	-- The layout "squares", once it's used.
 	local squared = nil --: is(squared, Optional(squares.Squares))
 	local function squares_now()
+		--: returns(Optional(squares.Squares))
 		local now, areas, by = squared, measured, nil --: is(by, Optional(arranging.Part))
 		for _, one in ipairs(kind.parts) do if one.id == kind.squares_by then by = one end end
 		if now or not areas or not by then return now end
@@ -375,11 +384,11 @@ function M.new(o, around, feed)
 		squared = new
 		return new
 	end
-	--: is_function(squares_now, {}, { Optional(squares.Squares) })
 	-- The grids of table previews, by name. They're recreated when the table changes.
 	local drawn = {} --: is(drawn, Map(String, { small = way.Small, size = Number, shown = shown.Shown }))
 	local function cells_of(key, small)
 		--: is(key, String); is(small, way.Small)
+		--: returns(Optional(shown.Shown))
 		local known, first, draw, draw_itself = drawn[key], small.table, o.draw_table, small.drawn
 		if known and known.small == small and known.size == scale then return known.shown end
 		local own = { person = around.person, kept = kept, key = key, size = CELLS * scale, high = seens.SIDE * scale * around.person.style(16).size - 2, seen = function() return around.seen(first and "table" or "document", around.thing) end } --: is(own, Small)
@@ -388,52 +397,52 @@ function M.new(o, around, feed)
 		drawn[key] = { small = small, size = scale, shown = new }
 		return new
 	end
-	--: is_function(cells_of, { String, way.Small }, { Optional(shown.Shown) })
 	local function name_of(key)
 		--: is(key, String)
+		--: returns(String)
 		return not is_there(key) and names_still[key] or has.supply.name(key)
 	end
-	--: is_function(name_of, { String }, { String })
 	local function is_missing(key)
 		--: is(key, String)
+		--: returns(Boolean)
 		local ask, one = around.is_missing, thing_at(key)
 		return ask ~= nil and one ~= nil and ask(one)
 	end
-	--: is_function(is_missing, { String }, { Boolean })
 	local function states_of(key)
 		--: is(key, String)
+		--: returns(List(String))
 		if over == key then return OVER elseif is_cut(key) or is_missing(key) then return CUT elseif key ~= held_key or is_there(key) then return NO_STATES end
 		return (over or "") ~= "" and AWAY or HELD
 	end
-	--: is_function(states_of, { String }, { List(String) })
 	local function text_of(part, key, small)
 		--: is(part, arranging.Part); is(key, String); is(small, Optional(way.Small))
+		--: returns(String)
 		if not is_there(key) then return "" end
 		local want = has.supply.want
 		if want then want(key, part.id) end
 		return arranging.text(part, has.supply, key, around.written, small and small.count)
 	end
-	--: is_function(text_of, { arranging.Part, String, Optional(way.Small) }, { String })
 	-- look: of its rule; nil: "control". Also: whether it is_going.
 	local function control_of(key, look)
 		--: is(key, String); is(look, Optional(String))
+		--: returns(Optional(things.Thing), Boolean)
 		local control = feed.control and feed.control(key)
 		if not control then return nil, false end
 		local button = { kind = "button", key = "control", look = rule(look or "control"), states = control.is_going and GOING or control.is_on and ON or nil, text = SIGNS[control.sign] or control.sign, label = control.label, press = control.press } --: is(button, things.Thing)
 		return button, control.is_going
 	end
-	--: is_function(control_of, { String, Optional(String) }, { Optional(things.Thing), Boolean })
 	local function progress_of(key)
 		--: is(key, String)
+		--: returns(Optional(things.Thing))
 		local progress = feed.progress and feed.progress(key)
 		if not progress then return nil end
 		local bar = { kind = "range", key = "progress", look = rule("progress"), label = "Progress", value = progress.share, text = math.floor(progress.share * 100 + 0.5) .. "%", set = progress.seek, wave = progress.wave, live = progress.live } --: is(bar, things.Thing)
 		return bar
 	end
-	--: is_function(progress_of, { String }, { Optional(things.Thing) })
 	-- The name of a thing as its cell, with the sign of the feed before it, if it has one. to: where the name leads as a link; nil: it's no link.
 	local function title_of(key, to)
 		--: is(key, String); is(to, Optional(String))
+		--: returns(things.Cell)
 		local ask = feed.sign
 		local sign = ask and is_there(key) and ask(key) or nil
 		if not sign then
@@ -447,10 +456,10 @@ function M.new(o, around, feed)
 		local signed = { look = rule("title"), thing = { kind = "group", key = "signed", look = rule("signed"), children = { mark, named } } } --: is(signed, things.Cell)
 		return signed
 	end
-	--: is_function(title_of, { String, Optional(String) }, { things.Cell })
 	-- What a tile shows of a thing: its picture, or what stands for one. look(name): the rule of that name in the sheet of the tiles; size: theirs, as that sheet was made for.
 	local function seen_of(key, small, look, size)
 		--: is(key, String); is(small, Optional(way.Small)); is(look, Function({ String }, { looks.Rule })); is(size, Number)
+		--: returns(things.Cell)
 		local one = thing_at(key)
 		if small and small.picture then
 			local whose = small.way
@@ -461,9 +470,9 @@ function M.new(o, around, feed)
 		elseif small and small.text then return { look = look("words"), text = small.text } end
 		return { look = look("other"), text = key:match("%.(%w+)$") or "" }
 	end
-	--: is_function(seen_of, { String, Optional(way.Small), Function({ String }, { looks.Rule }), Number }, { things.Cell })
 	local function row(key, is_unseen)
 		--: is(key, String); is(is_unseen, Boolean)
+		--: returns(List(things.Cell))
 		noted:read("entry " .. key)
 		local one = thing_at(key)
 		local small = nil --: is(small, Optional(way.Small))
@@ -487,9 +496,9 @@ function M.new(o, around, feed)
 		end
 		return cells
 	end
-	--: is_function(row, { String, Boolean }, { List(things.Cell) })
 	local function list_row(key, is_unseen)
 		--: is(key, String); is(is_unseen, Boolean)
+		--: returns(List(things.Cell))
 		noted:read("entry " .. key)
 		local one, icon = thing_at(key), { kind = "group", key = "box", look = rule("icon_other"), children = {} } --: is(icon, things.Thing)
 		local small = nil --: is(small, Optional(way.Small))
@@ -522,17 +531,16 @@ function M.new(o, around, feed)
 		if parts[1] and is_missing(key) then cells[3] = { look = rule("part_1"), text = "Missing" } end
 		return cells
 	end
-	--: is_function(list_row, { String, Boolean }, { List(things.Cell) })
 
 	-- Items that the user has just added, until they appear in the listing, and the selection at that time, which may change before then.
 	local brought, chosen_then, waits, brought_told = nil, "", 0, nil --: is(brought, Optional(List(String))); is(waits, Number); is(brought_told, Optional(Function({}, {})))
 	local function choice_now()
+		--: returns(String)
 		local all = {} --: is(all, List(String))
 		for key in pairs(choice:all()) do all[#all + 1] = key end
 		table.sort(all)
 		return table.concat(all, "/")
 	end
-	--: is_function(choice_now, {}, { String })
 	local function choose_brought()
 		local names = brought
 		if not names then return end
@@ -558,8 +566,10 @@ function M.new(o, around, feed)
 		made:ask()
 		if brought_told then brought_told() end
 	end
-	local function clock() return around.clock and around.clock() or { now = 0, midnight = 0 } end
-	--: is_function(clock, {}, { arranging.Clock })
+	local function clock()
+		--: returns(arranging.Clock)
+		return around.clock and around.clock() or { now = 0, midnight = 0 }
+	end
 	-- What is dragged over it is shown where it would be, under a name that nothing here has.
 	local function hold()
 		local now_held = held
@@ -579,6 +589,7 @@ function M.new(o, around, feed)
 	-- Sorts and filters all that is there. is_chosen: the person has chosen another order or filter, which is shown from its beginning, or where the selection is.
 	local function arrange(is_chosen)
 		--: is(is_chosen, Boolean)
+		--: returns()
 		local now = clock()
 		sort, midnight = copy_of(said_now().sort), now.midnight
 		local how = arranging.filing(kind, function() return has.supply end, sort, filter, now)
@@ -603,7 +614,6 @@ function M.new(o, around, feed)
 		stays_due = is_chosen
 		noted:wrote("all")
 	end
-	--: is_function(arrange, { Boolean }, {})
 	-- While all files are read to sort or filter them: how many there were to read, and about how many are left. to_read 0: nothing is being read.
 	local to_read, left_to_read = 0, 0
 	-- How many files the filter hides because they aren't read, and won't be unless somebody asks.
@@ -616,11 +626,14 @@ function M.new(o, around, feed)
 		noted:wrote("all")
 	end
 	-- The kinds of files that the sort and the filter need read.
-	local function kinds_to_read() return arranging.read_kinds(kind, sort, filter) end
-	--: is_function(kinds_to_read, {}, { String })
+	local function kinds_to_read()
+		--: returns(String)
+		return arranging.read_kinds(kind, sort, filter)
+	end
 	-- Sorting or filtering by what is inside the files needs all of them read: that is said, and above o.most_read only done when asked (is_asked).
 	local function read_to_sort(is_asked)
 		--: is(is_asked, Boolean)
+		--: returns()
 		local reading, wanted = has.supply.reading, kinds_to_read()
 		local left = reading and wanted ~= "" and reading.left(wanted) or 0
 		not_read = 0
@@ -641,11 +654,11 @@ function M.new(o, around, feed)
 			around.say((label and "Sorted by “" .. label .. "”" or "Filtered") .. " as far as it's known. “Read all” reads the other " .. files_text)
 		end
 	end
-	--: is_function(read_to_sort, { Boolean }, {})
 	local is_first = true
 	-- keys: what is different, new or gone; nil: nobody knows, so all of it is compared.
 	local function took(keys)
 		--: is(keys, Optional(List(String)))
+		--: returns()
 		version = version + 1
 		-- What is said of several chosen ones is of what they have now.
 		noted:wrote("taken")
@@ -699,7 +712,6 @@ function M.new(o, around, feed)
 		is_first = false
 		choose_brought()
 	end
-	--: is_function(took, { Optional(List(String)) }, {})
 
 	-- Sorting and filtering ----------------------------------------------------------------------------------------
 
@@ -724,6 +736,7 @@ function M.new(o, around, feed)
 	local offered = {} --: is(offered, List(arranging.Suggestion))
 	local function filter_by(new)
 		--: is(new, Map(String, String))
+		--: returns()
 		filter = new
 		if words:text() ~= (new.text or "") then
 			words.on:set_text(new.text or "")
@@ -733,7 +746,6 @@ function M.new(o, around, feed)
 		read_to_sort(false)
 		around.keep()
 	end
-	--: is_function(filter_by, { Map(String, String) }, {})
 	-- Finding in files ---------------------------------------------------------------------------------------------
 
 	local searching, search_was = nil, type(saved) == "table" and saved.is == "object" and saved.fields.search or nil
@@ -773,6 +785,7 @@ function M.new(o, around, feed)
 	--: is(arrange_here, Optional(Function({ arranging.Arranged }, {}))); is(arrange_all, Optional(Function({ OneOf("sort", "filter", "layout") }, {})))
 	local function sort_by(f)
 		--: is(f, Function({ Map(String, String) }, {}))
+		--: returns()
 		if not arrange_here then return end
 		local new = {} --: is(new, Map(String, String))
 		for key, one in pairs(kind.sort) do new[key] = sort[key] or one end
@@ -782,10 +795,10 @@ function M.new(o, around, feed)
 		read_to_sort(false)
 		measure_if_needed(true)
 	end
-	--: is_function(sort_by, { Function({ Map(String, String) }, {}) }, {})
 	-- What it's sorted by already goes the other way.
 	local function order_by(id)
 		--: is(id, String)
+		--: returns()
 		sort_by(function(new)
 			if new.by == id then
 				new.direction = new.direction == "ascending" and "descending" or "ascending"
@@ -794,14 +807,14 @@ function M.new(o, around, feed)
 			new.by, new.direction = id, BEGINS_DOWN[id] and "descending" or "ascending"
 		end)
 	end
-	--: is_function(order_by, { String }, {})
 	local function said(key)
 		--: is(key, String)
+		--: returns(String)
 		return sort[key] or kind.sort[key] or ""
 	end
-	--: is_function(said, { String }, { String })
 	local function change_layout(f)
 		--: is(f, Function({ Map(String, String) }, {}))
+		--: returns()
 		if not arrange_here then return end
 		local new = {} --: is(new, Map(String, String))
 		for key, one in pairs(kind.layout) do new[key] = layout and layout[key] or one end
@@ -812,9 +825,9 @@ function M.new(o, around, feed)
 		noted:wrote("page")
 		noted:wrote("all")
 	end
-	--: is_function(change_layout, { Function({ Map(String, String) }, {}) }, {})
 	local function layout_do(id)
 		--: is(id, String)
+		--: returns()
 		local as, part = id:match("^layout_(.*)$"), id:match("^show_(.*)$")
 		if id == "layout_for_all" then
 			if arrange_all then arrange_all("layout") end
@@ -829,7 +842,6 @@ function M.new(o, around, feed)
 			end)
 		end
 	end
-	--: is_function(layout_do, { String }, {})
 	local laying = { id = "layout", label = around.label("layout"), says = function()
 		noted:read("page")
 		local how = is_squares() and "Squares" or wides and "List" or "Tiles"
@@ -856,14 +868,15 @@ function M.new(o, around, feed)
 		folders_first = { "folders", "first" }, folders_mixed = { "folders", "mixed" } } --: is(SAYS, Map(String, List(String)))
 	local function sort_do(id)
 		--: is(id, String)
+		--: returns()
 		local by, says = id:match("^sort_by_(.*)$"), SAYS[id]
 		if by then order_by(by)
 		elseif says then sort_by(function(new) new[says[1] or ""] = says[2] end)
 		elseif id == "sort_for_all" and arrange_all then arrange_all("sort") end
 	end
-	--: is_function(sort_do, { String }, {})
 	local function choices_of(ids)
 		--: is(ids, List(String))
+		--: returns(List(choosers.Choice))
 		local out = {} --: is(out, List(choosers.Choice))
 		for i, id in ipairs(ids) do
 			local says = SAYS[id]
@@ -871,7 +884,6 @@ function M.new(o, around, feed)
 		end
 		return out
 	end
-	--: is_function(choices_of, { List(String) }, { List(choosers.Choice) })
 	local sorting = { id = "sort", label = around.label("sort"), says = function()
 		noted:read("all")
 		local how = around.label("sort_by_" .. said("by")) .. (said("direction") == "descending" and " ↓" or " ↑")
@@ -894,14 +906,16 @@ function M.new(o, around, feed)
 	end, pick = sort_do } --: is(sorting, choosers.Chooser)
 	local function toggled(all, id)
 		--: is(all, String); is(id, String)
+		--: returns(Optional(String))
 		local out, was_there = {}, false --: is(out, List(String))
 		for one in all:gmatch("%S+") do if one == id then was_there = true else out[#out + 1] = one end end
 		if not was_there then out[#out + 1] = id end
 		return #out > 0 and table.concat(out, " ") or nil
 	end
-	--: is_function(toggled, { String, String }, { Optional(String) })
-	local function is_usual() return is_same(filter, said_now().filter) end
-	--: is_function(is_usual, {}, { Boolean })
+	local function is_usual()
+		--: returns(Boolean)
+		return is_same(filter, said_now().filter)
+	end
 	local filtering = { id = "filter", label = around.label("filter"), field = words, says = function()
 		noted:read("all")
 		if not next(filter) then return nil end
@@ -969,15 +983,16 @@ function M.new(o, around, feed)
 		filter_by(new)
 	end } --: is(filtering, choosers.Chooser)
 	local function actions()
+		--: returns(List(invoking.Action))
 		local out = {} --: is(out, List(invoking.Action))
 		local function add(id, run)
 			--: is(id, String); is(run, Function({}, {}))
+			--: returns()
 			out[#out + 1] = { id = id, needs = {}, run = function(_, context)
 				run()
 				context.finish()
 			end }
 		end
-		--: is_function(add, { String, Function({}, {}) }, {})
 		local files = in_files
 		if files and files.texts.unsaved(files.path) > 0 then
 			add("save_all", function()
@@ -1028,28 +1043,28 @@ function M.new(o, around, feed)
 		if next(filter) then add("filter_none", function() filter_by({}) end) end
 		return out
 	end
-	--: is_function(actions, {}, { List(invoking.Action) })
 	-- Above the list: the names of the columns. Pressing one sorts by it.
 	local function head()
+		--: returns(things.Thing)
 		local function named(name, id, label)
 			--: is(name, String); is(id, String); is(label, String)
+			--: returns(things.Thing)
 			local is_by = said("by") == id
 			return { kind = "button", key = name, look = rule(name), text = label .. (is_by and (said("direction") == "descending" and " ↓" or " ↑") or ""), label = around.label("sort_by_" .. id), press = arrange_here and function() order_by(id) end or nil }
 		end
-		--: is_function(named, { String, String, String }, { things.Thing })
 		local all = { named("head_title", "name", "Name") } --: is(all, List(things.Thing))
 		for i, one in ipairs(parts) do all[#all + 1] = named("head_" .. i, one.id, one.label) end
 		return { kind = "group", key = "head", look = rule("head"), label = "Columns", children = all }
 	end
-	--: is_function(head, {}, { things.Thing })
 	local function picture_of(name)
 		--: is(name, String)
+		--: returns(Optional(paints.Image))
 		local small = small_of(name)
 		return small and small.picture or o.blank
 	end
-	--: is_function(picture_of, { String }, { Optional(paints.Image) })
 	local function document_of(name)
 		--: is(name, String)
+		--: returns(shown.Shown)
 		local small = small_of(name)
 		local cells = small and cells_of(name, small)
 		if cells then return cells end
@@ -1057,25 +1072,25 @@ function M.new(o, around, feed)
 		if not known then error("there is no table " .. name, 0) end
 		return known.shown
 	end
-	--: is_function(document_of, { String }, { shown.Shown })
 	-- Beside the list: what is said of the chosen things while they're several (way.Several). BESIDE: the size of their tiles, in sizes of the list's own at 100%.
 	local BESIDE = 0.5
 	local function beside_rule(name)
 		--: is(name, String)
+		--: returns(looks.Rule)
 		return around.seen(kind.id, around.thing).folder(BESIDE, nil, true)[name] or NONE
 	end
-	--: is_function(beside_rule, { String }, { looks.Rule })
 	local function beside_row(key, is_unseen)
 		--: is(key, String); is(is_unseen, Boolean)
+		--: returns(List(things.Cell))
 		noted:read("entry " .. key)
 		local small = nil --: is(small, Optional(way.Small))
 		if not is_unseen then small = small_of(key) end
 		return { seen_of(key, small, beside_rule, BESIDE) }
 	end
-	--: is_function(beside_row, { String, Boolean }, { List(things.Cell) })
 	-- The chosen keys that the tiles beside the list were last made for, and their source: another one for other keys, as a source says by what it reads when it's different.
 	local beside_keys, beside_source = {}, nil --: is(beside_keys, List(String)); is(beside_source, Optional(controls.Source))
 	local function several()
+		--: returns(Optional(way.Several))
 		noted:read("page")
 		noted:read("all")
 		noted:read("taken")
@@ -1105,7 +1120,6 @@ function M.new(o, around, feed)
 		end } --: is(own, way.Several)
 		return own
 	end
-	--: is_function(several, {}, { Optional(way.Several) })
 	local is_due = false
 	local view = { page = function()
 		noted:read("page")
@@ -1298,6 +1312,5 @@ function M.new(o, around, feed)
 		how = function() return copy_of(sort), copy_of(filter) end, redraw = function(key) noted:wrote("entry " .. key) end } --: is(own, Shown)
 	return own
 end
---: is_function(M.new, { Options, way.Around, Feed }, { Shown })
 
 return M

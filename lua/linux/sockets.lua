@@ -134,6 +134,7 @@ return function(c, memory, log)
 	-- C's reason if that failed.
 	local function look(others, list, fd, timeout_ms)
 		--: is(others, Optional(Descriptor)); is(list, List(Descriptor)); is(fd, Optional(Descriptor)); is(timeout_ms, Number)
+		--: returns(List(Descriptor), Boolean, Optional(Number))
 		local ready, is_ready = {}, false
 		--: is(ready, List(Descriptor))
 		if fd or #list > 0 or not others then
@@ -177,7 +178,6 @@ return function(c, memory, log)
 		if is_left_over then renew() end
 		return ready, is_ready
 	end
-	--: is_function(look, { Optional(Descriptor), List(Descriptor), Optional(Descriptor), Number }, { List(Descriptor), Boolean, Optional(Number) })
 
 	-- Waits until fd, if there is one, or a watched descriptor is ready or a
 	-- time of wake has come, and serves all but fd. Returns whether fd is ready
@@ -306,6 +306,7 @@ return function(c, memory, log)
 	function Socket:recv(max, timeout_ms)
 		--: is(max, Number)
 		--: is(timeout_ms, Number)
+		--: returns(Optional(Received), Optional(String))
 		local fd = self.fd
 		if not fd then return nil, "recv: the socket is closed" end
 		local ready, served, why = wait(fd, timeout_ms)
@@ -326,7 +327,6 @@ return function(c, memory, log)
 		if n == 0 then return nil, "closed" end
 		return { data = buf:text(0, n), fds = control:get_handles(), served = served }
 	end
-	--: is_function(Socket.recv, { Socket, Number, Number }, { Optional(Received), Optional(String) })
 
 	function Socket:close()
 		local fd = self.fd

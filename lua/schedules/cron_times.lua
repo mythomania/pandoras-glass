@@ -31,14 +31,15 @@ local function read_field(text, low, high, names)
 	--: is(low, Number)
 	--: is(high, Number)
 	--: is(names, Map(String, Number))
+	--: returns(Optional(Set(Number)), Boolean, Boolean)
 	local all, is_chance = {}, false
 	--: is(all, Set(Number))
 	local function number(word)
 		--: is(word, String)
+		--: returns(Optional(Number))
 		local value = word:find("^%d+$") and tonumber(word) or names[word:lower()]
 		return value and value >= low and value <= high and value or nil
 	end
-	--: is_function(number, { String }, { Optional(Number) })
 	for part in (text .. ","):gmatch("([^,]*),") do
 		local range, step_text = part:match("^([^/]+)/(%d+)$")
 		local span = range or part
@@ -54,10 +55,10 @@ local function read_field(text, low, high, names)
 	end
 	return all, text:sub(1, 1) == "*", is_chance
 end
---: is_function(read_field, { String, Number, Number, Map(String, Number) }, { Optional(Set(Number)), Boolean, Boolean })
 
 function M.read(line)
 	--: is(line, String)
+	--: returns(Optional(Times), Optional(String))
 	-- "-": it isn't logged.
 	local text = line:gsub("^[ \t]*%-?", "")
 	local short, after = text:match("^(@%a+)[ \t]+(.*)$")
@@ -84,7 +85,6 @@ function M.read(line)
 	--: is(times, Times)
 	return times, rest
 end
---: is_function(M.read, { String }, { Optional(Times), Optional(String) })
 
 function M.due(times, zone, from, to, most)
 	--: is(times, Times)
@@ -92,6 +92,7 @@ function M.due(times, zone, from, to, most)
 	--: is(from, Number)
 	--: is(to, Number)
 	--: is(most, Number)
+	--: returns(Optional(List(Number)), Optional(String))
 	if times.is == "unsaid" then return nil, times.why end
 	local all, seen = {}, {}
 	--: is(all, List(Number)); is(seen, Set(Number))
@@ -132,6 +133,5 @@ function M.due(times, zone, from, to, most)
 	for i = #all, most + 1, -1 do all[i] = nil end
 	return all
 end
---: is_function(M.due, { Times, local_times.Zone, Number, Number, Number }, { Optional(List(Number)), Optional(String) })
 
 return M

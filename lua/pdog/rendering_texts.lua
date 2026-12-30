@@ -57,19 +57,20 @@ return function(o)
 	local held = nil --: is(held, Optional(Held))
 	local function path_of(file)
 		--: is(file, Optional(files.File))
+		--: returns(Optional(String))
 		return file and o.path_of(file) or nil
 	end
-	--: is_function(path_of, { Optional(files.File) }, { Optional(String) })
 	local function fail(told, why)
 		--: is(told, Function({ results.Trouble }, {})); is(why, String)
+		--: returns(results.Running)
 		tools.wake(function() told({ is = "failed", why = why }) end, tools.now_ms())
 		return { stop = function() end }
 	end
-	--: is_function(fail, { Function({ results.Trouble }, {}), String }, { results.Running })
 	local TOO_LARGE, UNKNOWN = "This file is too large to format.", "Unsupported format."
 	-- The document in an archive. is_kept: for its pictures.
 	local function read_packed(file, format, is_kept, told)
 		--: is(file, files.File); is(format, String); is(is_kept, Boolean); is(told, results.Told(documents.Document))
+		--: returns(results.Running)
 		local one, now, steps = readers[format], held, results.steps()
 		if now and now.format == format and now.file.is_same_as(file) and now.changed == file.changed_at_unix_seconds and now.size == file.size_bytes then return results.later(tools, told, results.done(now.document)) end
 		if not one then return fail(told, UNKNOWN) end
@@ -84,28 +85,28 @@ return function(o)
 		end))
 		return steps.running
 	end
-	--: is_function(read_packed, { files.File, String, Boolean, results.Told(documents.Document) }, { results.Running })
 	-- found(body, sources, document)
 	local function rendered_of(text, format, file, instead, told, found)
 		--: is(text, String); is(format, String); is(file, Optional(files.File)); is(instead, Optional(from_document.Instead)); is(told, Function({ results.Trouble }, {})); is(found, Function({ tree.Element, Map(tree.Element, documents.Block), documents.Document }, {}))
+		--: returns(results.Running)
 		local one = readers[format]
 		if #text > LONGEST then return fail(told, TOO_LARGE) end
 		local function render(document)
 			--: is(document, documents.Document)
+			--: returns()
 			local page, sources = from_document.page(document, { colored = function() return nil end, instead = instead })
 			local body = tree.all(page.root, "body")[1]
 			if not body then return told(results.failed("It's empty.")) end
 			found(body, sources, document)
 		end
-		--: is_function(render, { documents.Document }, {})
 		if file and formatted.PACKED[format] then return read_packed(file, format, true, function(result) if result.is == "done" then render(result.value) else told(result) end end) end
 		if not one then return fail(told, UNKNOWN) end
 		return one.reader.read({ content = text, format = one.format }, function(result) if result.is == "done" then render(result.value.value) else told(result) end end)
 	end
-	--: is_function(rendered_of, { String, String, Optional(files.File), Optional(from_document.Instead), Function({ results.Trouble }, {}), Function({ tree.Element, Map(tree.Element, documents.Block), documents.Document }, {}) }, { results.Running })
 	-- A list or a quote has no text itself, but what is in it has.
 	local function first_text(element, sources)
 		--: is(element, tree.Element); is(sources, Map(tree.Element, documents.Block))
+		--: returns(Optional(documents.TextBlock))
 		for _, one in ipairs(tree.all(element, nil)) do
 			local block = sources[one]
 			if not block then continue end
@@ -116,10 +117,10 @@ return function(o)
 		end
 		return nil
 	end
-	--: is_function(first_text, { tree.Element, Map(tree.Element, documents.Block) }, { Optional(documents.TextBlock) })
 	-- body: of from_document. Gives what goes to the other device.
 	local function handed_out(body, after)
 		--: is(body, tree.Element); is(after, Optional(String))
+		--: returns(rendered_texts.Rendered)
 		body.name, body.attributes.class = "div", "body"
 		for _, element in ipairs(tree.all(body, nil)) do
 			local at = element.attributes
@@ -129,7 +130,6 @@ return function(o)
 		local rendered = { html = html.written(body), css = css, next = after } --: is(rendered, rendered_texts.Rendered)
 		return rendered
 	end
-	--: is_function(handed_out, { tree.Element, Optional(String) }, { rendered_texts.Rendered })
 	local own = { read = function(what, told)
 		local path = path_of(what.file)
 		local function instead(address)
@@ -155,6 +155,7 @@ return function(o)
 		if not one then return fail(told, UNKNOWN) end
 		local function render(document)
 			--: is(document, documents.Document)
+			--: returns()
 			local body = tree.all(from_document.page(formats.beginning(document), { colored = function() return nil end, instead = nil }).root, "body")[1]
 			if not body or #document.blocks == 0 then return told(results.failed("It's empty.")) end
 			for _, element in ipairs(tree.all(body, "img")) do
@@ -164,7 +165,6 @@ return function(o)
 			end
 			told(results.done(handed_out(body, nil)))
 		end
-		--: is_function(render, { documents.Document }, {})
 		if wanted.format == CHAT then
 			steps.now(file.read_part({ from_byte = 0, count_bytes = recognized.MOST_BYTES }, function(begins)
 				if begins.is ~= "done" then return told(begins) end
@@ -179,6 +179,7 @@ return function(o)
 		if formatted.PACKED[wanted.format] then return read_packed(file, wanted.format, false, function(result) if result.is == "done" then render(result.value) else told(result) end end) end
 		local function read(bytes)
 			--: is(bytes, Number)
+			--: returns()
 			steps.now(file.read_part({ from_byte = 0, count_bytes = bytes }, function(part)
 				if part.is ~= "done" then return told(part) end
 				local content = text_files.whole_letters(part.value, #part.value)
@@ -191,7 +192,6 @@ return function(o)
 				end))
 			end))
 		end
-		--: is_function(read, { Number }, {})
 		read(way.BEGINS)
 		return steps.running
 	end, find_block = function(wanted, told)

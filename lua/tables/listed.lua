@@ -9,6 +9,7 @@ local M = {}
 
 function M.table(tools, listing, name)
 	--: is(tools, results.Tools); is(listing, tables.Listing); is(name, String)
+	--: returns(tables.Table)
 	local rows, at, has_hidden = {}, {}, false
 	--: is(rows, List(tables.Row)); is(at, Map(String, Number))
 	for _, is_hidden in ipairs({ false, true }) do
@@ -34,6 +35,5 @@ function M.table(tools, listing, name)
 	local own = walked.new({ tools = tools, columns = columns, blocks = blocks })
 	return { name = name, columns = columns, kinds = {}, removes = false, read_rows = own.read_rows, count_rows = own.count_rows }
 end
---: is_function(M.table, { results.Tools, tables.Listing, String }, { tables.Table })
 
 return M

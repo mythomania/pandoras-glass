@@ -21,15 +21,16 @@ local SPECIAL = { { "\0\0\0", "\0\255\255" }, { "\10\0\0", "\10\255\255" }, { "\
 -- Compared byte by byte, as `<` goes by the language of the system.
 local function is_before(a, b)
 	--: is(a, String); is(b, String)
+	--: returns(Boolean)
 	for i = 1, 3 do
 		local x, y = byte(a, i) or 0, byte(b, i) or 0
 		if x ~= y then return x < y end
 	end
 	return false
 end
---: is_function(is_before, { String, String }, { Boolean })
 function M.is_public(address)
 	--: is(address, String)
+	--: returns(Boolean)
 	if #address == 4 then
 		for _, one in ipairs(SPECIAL) do if not is_before(address, one[1]) and not is_before(one[2], address) then return false end end
 		return true
@@ -43,7 +44,6 @@ function M.is_public(address)
 	if first == 32 and second == 1 and third < 2 or address:sub(1, 4) == "\32\1\13\184" or first == 32 and second == 2 then return false end
 	return true
 end
---: is_function(M.is_public, { String }, { Boolean })
 
 function M.question(id, host, is_six)
 	--: is(id, Number)
@@ -84,6 +84,7 @@ end
 function M.answer(message, id)
 	--: is(message, String)
 	--: is(id, Number)
+	--: returns(Optional(List(String)), Optional(String))
 	if #message < 12 or two(message, 1) ~= id or (byte(message, 3) or 0) < 128 then return nil, nil end
 	local code = (byte(message, 4) or 0) % 16
 	if code == 3 then return nil, "host not found" end
@@ -100,10 +101,10 @@ function M.answer(message, id)
 	end
 	return found
 end
---: is_function(M.answer, { String, Number }, { Optional(List(String)), Optional(String) })
 
 function M.address(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	local a, b, c, d = text:match("^(%d%d?%d?)%.(%d%d?%d?)%.(%d%d?%d?)%.(%d%d?%d?)$")
 	if a and b and c and d then
 		local out = {}
@@ -136,10 +137,10 @@ function M.address(text)
 	if #first + #last > 14 then return nil end
 	return first .. ("\0"):rep(16 - #first - #last) .. last
 end
---: is_function(M.address, { String }, { Optional(String) })
 
 function M.servers(resolv_conf)
 	--: is(resolv_conf, String)
+	--: returns(List(String))
 	local list = {}
 	--: is(list, List(String))
 	for text in ("\n" .. resolv_conf):gmatch("\n%s*nameserver%s+(%S+)") do
@@ -147,11 +148,11 @@ function M.servers(resolv_conf)
 	end
 	return list
 end
---: is_function(M.servers, { String }, { List(String) })
 
 function M.hosts(hosts, host)
 	--: is(hosts, String)
 	--: is(host, String)
+	--: returns(List(String))
 	local list = {}
 	--: is(list, List(String))
 	for line in (hosts .. "\n"):gmatch("([^\n]*)\n") do
@@ -162,6 +163,5 @@ function M.hosts(hosts, host)
 	end
 	return list
 end
---: is_function(M.hosts, { String, String }, { List(String) })
 
 return M

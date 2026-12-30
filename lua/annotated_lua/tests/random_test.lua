@@ -5,6 +5,7 @@
 -- programs that were made without a mistake
 local outside = ...
 local run = require("annotated_lua.tests.runner")(outside)
+local move = require("annotated_lua.tests.at_the_top")(outside)
 local programs = require("annotated_lua.tests.programs")
 local circles = require("annotated_lua.tests.circles")
 local shrink = require("annotated_lua.tests.shrink")
@@ -45,6 +46,9 @@ for number = seed, seed + count - 1 do
 	local call = calls[#calls]
 	sources.main = source .. "\nlocal _ = " .. call:format("1") .. " + 1\nlocal _ = " .. call:format("'a'") .. ":upper()\n"
 		.. "--circle\ndo\n--numbers\n" .. of_numbers .. "\nend\n" .. sources.main
+	for name, one in pairs(sources) do
+		sources[name] = move(one)
+	end
 	if faults then
 		faults[#faults + 1] = { name = "main", marker = "--circle\n", feature = "circle", text = "local _ = " .. call:format("'a'")
 			.. " + 1\n" }

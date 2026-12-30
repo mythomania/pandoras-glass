@@ -12,6 +12,7 @@ local UNUSED_MS = 10000
 -- Gives what a search adds to whoever asks for one part after the other. start(add, ended) starts the search. ended(why, losses): why: it failed, which is told after what was found
 local function in_parts(tools, told, start)
 	--: is(tools, results.Tools); is(told, results.Told(results.Part(T))); is(start, Function({ Function({ List(T) }, {}), Function({ Optional(String), List(results.Loss) }, {}) }, { Optional(results.Running) }))
+	--: returns(results.Running)
 	local losses, failed = {}, nil --: is(losses, List(results.Loss)); is(failed, Optional(String))
 	local found, is_over, is_given_up, waiting, running = {}, false, false, nil, nil
 	--: is(found, List(T)); is(waiting, Optional(results.Told(results.Part(T)))); is(running, Optional(results.Running))
@@ -32,13 +33,13 @@ local function in_parts(tools, told, start)
 	end
 	local function ask(new)
 		--: is(new, results.Told(results.Part(T)))
+		--: returns(results.Running)
 		tools.wake(give_up, nil)
 		if is_given_up then return results.later(tools, new, results.failed("This search has ended. Search again.")) end
 		waiting = new
 		answer()
 		return { stop = function() if waiting == new then waiting = nil give_up() end end }
 	end
-	--: is_function(ask, { results.Told(results.Part(T)) }, { results.Running })
 	-- Whoever asks twice for the same part, as after a lost connection, gets the same one.
 	function more()
 		local known = nil --: is(known, Optional(results.Result(results.Part(T))))
@@ -59,10 +60,10 @@ local function in_parts(tools, told, start)
 	end)
 	return ask(told)
 end
---: is_function(in_parts, { results.Tools, results.Told(results.Part(T)), Function({ Function({ List(T) }, {}), Function({ Optional(String), List(results.Loss) }, {}) }, { Optional(results.Running) }) }, { results.Running })
 
 local function searched(tools, look, others)
 	--: is(tools, results.Tools); is(look, looking.Look); is(others, List(sources.Source))
+	--: returns(searches.Search)
 	local ids, by_id, opened = {}, {}, {} --: is(ids, List(String)); is(by_id, Map(String, sources.Source)); is(opened, Map(String, sources.Asked))
 	for i, one in ipairs(others) do ids[i], by_id[one.id] = one.id, one end
 	return { sources = ids, ask = function(asked, told)
@@ -103,6 +104,5 @@ local function searched(tools, look, others)
 		end)
 	end }
 end
---: is_function(searched, { results.Tools, looking.Look, List(sources.Source) }, { searches.Search })
 
 return searched

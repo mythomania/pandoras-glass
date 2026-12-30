@@ -28,6 +28,7 @@ local M = {}
 
 function M.properties_of(entry)
 	--: is(entry, Entry)
+	--: returns(List(property.Property))
 	local all = { property.title(entry.title), { is = "text", name = "text", text = entry.text } }
 	--: is(all, List(property.Property))
 	for _, one in ipairs(entry.tags) do all[#all + 1] = property.tag(one) end
@@ -36,33 +37,32 @@ function M.properties_of(entry)
 	if at then all[#all + 1] = { is = "time", name = "published", unix_seconds = at } end
 	return all
 end
---: is_function(M.properties_of, { Entry }, { List(property.Property) })
 
 function M.findable(feed)
 	--: is(feed, Feed)
+	--: returns(finding.Findable(Entry))
 	return finding.by_looking(feed.list_entries, M.properties_of)
 end
---: is_function(M.findable, { Feed }, { finding.Findable(Entry) })
 
 -- What is new is heard, what is gone isn't.
 function M.source(tools, feed)
 	--: is(tools, results.Tools); is(feed, Feed)
+	--: returns(sources.Source(Entry))
 	return sources.listed({ tools = tools, list = feed.list_entries, key_of = function(entry) return entry.key end, find_one = nil, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
 end
---: is_function(M.source, { results.Tools, Feed }, { sources.Source(Entry) })
 
 -- For impls whose source can only be asked for all.
 function M.find_one(list, key, told)
 	--: is(list, Function({ results.Told(List(Entry)) }, { Running }))
 	--: is(key, String)
 	--: is(told, results.Told(Optional(Entry)))
+	--: returns(Running)
 	return list(function(listed)
 		if listed.is ~= "done" then return told(listed) end
 		for _, one in ipairs(listed.value) do if one.key == key then return told(results.done(one)) end end
 		told(results.done(nil))
 	end)
 end
---: is_function(M.find_one, { Function({ results.Told(List(Entry)) }, { Running }), String, results.Told(Optional(Entry)) }, { Running })
 
 -- The same: follows by asking every_ms.
 function M.following(tools, list, every_ms, follower)
@@ -70,9 +70,11 @@ function M.following(tools, list, every_ms, follower)
 	--: is(list, Function({ results.Told(List(Entry)) }, { Running }))
 	--: is(every_ms, Number)
 	--: is(follower, results.Follower(Entry))
+	--: returns(Running)
 	local steps, own, known = results.steps(), results.steady(follower), nil
 	--: is(known, Optional(Set(String)))
 	local function look()
+		--: returns()
 		if steps.is_stopped() then return end
 		steps.now(list(function(result)
 			if steps.is_stopped() then return end
@@ -102,10 +104,8 @@ function M.following(tools, list, every_ms, follower)
 			tools.wake(look, tools.now_ms() + again_ms)
 		end))
 	end
-	--: is_function(look, {}, {})
 	tools.wake(look, tools.now_ms())
 	return steps.running
 end
---: is_function(M.following, { results.Tools, Function({ results.Told(List(Entry)) }, { Running }), Number, results.Follower(Entry) }, { Running })
 
 return M

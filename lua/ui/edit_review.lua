@@ -142,6 +142,7 @@ function M.new(o)
 	self.list = list
 	local function row(key)
 		--: is(key, String)
+		--: returns(List(things.Cell))
 		self.noted:read("proposes")
 		local own = self.rows[key]
 		local label = self:label(key)
@@ -154,7 +155,6 @@ function M.new(o)
 		local cell = { look = PLAIN, thing = { kind = "group", key = "in", look = own and own.entry and INDENTED or ROW, children = { check, { kind = "text", key = "label", text = label } } } } --: is(cell, things.Cell)
 		return { cell }
 	end
-	--: is_function(row, { String }, { List(things.Cell) })
 	-- Kept, as a table with another function is shown anew.
 	self.row = row
 	self.reader = changes.reader(function() self:follow() end)
@@ -189,23 +189,23 @@ end
 
 function Review:entries_of(key)
 	--: is(key, String)
+	--: returns(List(Number))
 	local row, out = self.rows[key], {} --: is(out, List(Number))
 	if not row then return out end
 	if row.entry then return { row.entry } end
 	for _, one in ipairs(self.by_text[row.text] or {}) do out[#out + 1] = one.entry end
 	return out
 end
---: is_function(Review.entries_of, { Review, String }, { List(Number) })
 
 -- "true", "false", or "mixed" for a text with only some of its entries.
 function Review:checked(key)
 	--: is(key, String)
+	--: returns(String)
 	self.noted:read("chosen")
 	local all, count = self:entries_of(key), 0
 	for _, index in ipairs(all) do if self.picked[index] then count = count + 1 end end
 	return count == 0 and "false" or count == #all and "true" or "mixed"
 end
---: is_function(Review.checked, { Review, String }, { String })
 
 function Review:choose(entries, so)
 	--: is(entries, List(Number)); is(so, Boolean)
@@ -225,12 +225,12 @@ function Review:propose(so)
 end
 
 function Review:active()
+	--: returns(Optional(Number))
 	self.choice.changes:read("active")
 	local active = self.choice.active
 	local row = active and self.rows[active]
 	return row and row.entry
 end
---: is_function(Review.active, { Review }, { Optional(Number) })
 
 function Review:chosen()
 	self.noted:read("chosen")
@@ -240,6 +240,7 @@ end
 -- What is before and after these bytes in their line. Of a long line, only so much before that they can be seen.
 local function line_around(content, from, to)
 	--: is(content, String); is(from, Number); is(to, Number)
+	--: returns(String, String)
 	local start = from
 	while start > 0 and from - start < MOST and content:byte(start) ~= 10 do start = start - 1 end
 	local finish, before = content:find("\n", to + 1, true) or #content + 1, content:sub(start + 1, from):gsub("^%s+", "")
@@ -250,19 +251,19 @@ local function line_around(content, from, to)
 	end
 	return before, content:sub(to + 1, math.min(finish - 1, to + MOST))
 end
---: is_function(line_around, { String, Number, Number }, { String, String })
 local function line_of(content, from, to, replacement)
 	--: is(content, String); is(from, Number); is(to, Number); is(replacement, String)
+	--: returns(String)
 	local before, after = line_around(content, from, to)
 	local line = (before .. replacement .. after):gsub("^%s+", ""):gsub("[\r\n].*$", " …")
 	if #line > MOST then line = line:sub(1, MOST):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
 	return line
 end
---: is_function(line_of, { String, Number, Number, String }, { String })
 
 -- What a row is called: the text, what the entry says about itself, or the line as it would become.
 function Review:label(key)
 	--: is(key, String)
+	--: returns(String)
 	local row = self.rows[key]
 	local text = row and self.set.texts[row.text]
 	if not row or not text then return "" end
@@ -273,7 +274,6 @@ function Review:label(key)
 	if line == "" then line = "Delete “" .. text.content:sub(part.from_byte + 1, math.min(part.to_byte, part.from_byte + MOST)):gsub("^%s+", ""):gsub("[\r\n].*$", "") .. "”" end
 	return line
 end
---: is_function(Review.label, { Review, String }, { String })
 
 function Review:show(key)
 	--: is(key, Optional(String))
@@ -328,6 +328,7 @@ end
 
 function Review:add(texts, entries)
 	--: is(texts, List(edit_set.EditedText)); is(entries, List(edit_set.EditEntry))
+	--: returns()
 	local set = self.set
 	for _, one in ipairs(texts) do set.texts[#set.texts + 1] = one end
 	for _, one in ipairs(entries) do
@@ -339,7 +340,6 @@ function Review:add(texts, entries)
 	self.noted:wrote("chosen")
 	if not self.field then self:show(self.keys[2] or self.keys[1]) end
 end
---: is_function(Review.add, { Review, List(edit_set.EditedText), List(edit_set.EditEntry) }, {})
 
 function Review:changed()
 	self:preview(nil)
@@ -391,6 +391,7 @@ function Review:trouble()
 end
 
 function Review:main()
+	--: returns(things.Thing)
 	self.noted:read("shown")
 	local field, index = self.field, self.shown
 	local text = index and self.set.texts[index]
@@ -398,18 +399,17 @@ function Review:main()
 	local code = self.o.code(index)
 	return { kind = "field", key = ("preview %d"):format(index), label = self.o.name(text.address), field = field, letters = code and "fixed" or nil, hangs = code ~= nil, numbers = code ~= nil }
 end
---: is_function(Review.main, { Review }, { things.Thing })
 
 -- row_look: as things.Table has it, or nil for the one that the page has for rows.
 function Review:side(row_look)
 	--: is(row_look, Optional(looks.Rule))
+	--: returns(Optional(things.Group))
 	self.noted:read("shown")
 	if not self.field then return nil end
 	local table_, list, row = {}, self.list, self.row --: is(table_, List(things.Thing))
 	if list and row then table_[1] = { kind = "table", key = "list", name = self.set.title, columns = { { name = "Change" } }, source = list.o.source, row = row, row_look = row_look, list = list } end
 	return { kind = "group", key = "changes", label = self.set.title, children = table_ }
 end
---: is_function(Review.side, { Review, Optional(looks.Rule) }, { Optional(things.Group) })
 
 -- Ends what the preview needs; own:show begins it again.
 function Review:close()

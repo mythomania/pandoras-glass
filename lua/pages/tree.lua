@@ -17,15 +17,15 @@ local M = {}
 
 function M.element(name, attributes, from_byte, kind)
 	--: is(name, String); is(from_byte, Number); is(attributes, Map(String, String)); is(kind, Optional(OneOf("html", "svg", "math")))
+	--: returns(Element)
 	return { is = "element", name = name, kind = kind or "html", attributes = attributes, nodes = {}, parent = nil, index = 0, from_byte = from_byte }
 end
---: is_function(M.element, { String, Map(String, String), Number, Optional(OneOf("html", "svg", "math")) }, { Element })
 
 function M.text(text)
 	--: is(text, String)
+	--: returns(Text)
 	return { is = "text", text = text, parent = nil, index = 0 }
 end
---: is_function(M.text, { String }, { Text })
 
 local function number_from(parent, first)
 	--: is(parent, Element); is(first, Number)
@@ -64,10 +64,12 @@ end
 
 function M.all(element, name)
 	--: is(element, Element); is(name, Optional(String))
+	--: returns(List(Element))
 	local found = {}
 	--: is(found, List(Element))
 	local function look(one)
 		--: is(one, Element)
+		--: returns()
 		for _, node in ipairs(one.nodes) do
 			if node.is == "element" then
 				if not name or node.name == name then found[#found + 1] = node end
@@ -75,26 +77,24 @@ function M.all(element, name)
 			else continue end
 		end
 	end
-	--: is_function(look, { Element }, {})
 	look(element)
 	return found
 end
---: is_function(M.all, { Element, Optional(String) }, { List(Element) })
 
 function M.words(element)
 	--: is(element, Element)
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	local function look(one)
 		--: is(one, Element)
+		--: returns()
 		for _, node in ipairs(one.nodes) do
 			if node.is == "text" then out[#out + 1] = node.text else look(node) end
 		end
 	end
-	--: is_function(look, { Element }, {})
 	look(element)
 	return table.concat(out)
 end
---: is_function(M.words, { Element }, { String })
 
 return M

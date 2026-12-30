@@ -31,20 +31,20 @@ local writing = {}
 
 function reading.SqqyE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_qqy)
 	from:struct()
 	local struct = { item1 = from:q(), item2 = from:q(), item3 = from:y() }
 	--: is(struct, Struct_qqy)
 	return struct
 end
---: is_function(reading.SqqyE, { wire.Reader }, { Struct_qqy })
 
 function reading.aSqqyE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_qqy))
 	local list = wire.items(from, 8, reading.SqqyE)
 	--: is(list, List(Struct_qqy))
 	return list
 end
---: is_function(reading.aSqqyE, { wire.Reader }, { List(Struct_qqy) })
 
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
@@ -203,6 +203,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -225,7 +226,6 @@ local function read_onto(old, from)
 		FormatPercentRemaining = calls.newer(all.FormatPercentRemaining, old.FormatPercentRemaining)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

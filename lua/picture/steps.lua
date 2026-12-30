@@ -33,39 +33,42 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 --: Place = { x = Number, y = Number, w = Number, h = Number, across = Number, down = Number }
 
-function M.size(length, step) return ceil(length / 2 ^ step) end
---: is_function(M.size, { Number, Number }, { Number })
+function M.size(length, step)
+	--: is(length, Number); is(step, Number)
+	--: returns(Number)
+	return ceil(length / 2 ^ step)
+end
 
 function M.last(width, height)
 	--: is(width, Number)
 	--: is(height, Number)
+	--: returns(Number)
 	local step = 0
 	while M.size(max(width, height), step) > TILE do step = step + 1 end
 	return step
 end
---: is_function(M.last, { Number, Number }, { Number })
 
 function M.enough(last, scale, share, finest)
 	--: is(last, Number)
 	--: is(scale, Number)
 	--: is(share, Number)
 	--: is(finest, Optional(Number))
+	--: returns(Number)
 	local step = finest or 0
 	-- What is as good as enough is: sides are whole numbers of places.
 	while step < last and 0.5 ^ (step + 1) >= scale * share * 0.995 do step = step + 1 end
 	return step
 end
---: is_function(M.enough, { Number, Number, Number, Optional(Number) }, { Number })
 
 function M.place(width, height, tile)
 	--: is(width, Number)
 	--: is(height, Number)
 	--: is(tile, Tile)
+	--: returns(Place)
 	local by, left, top = 2 ^ tile.step, tile.column * TILE, tile.row * TILE
 	local across, down = min(TILE, M.size(width, tile.step) - left), min(TILE, M.size(height, tile.step) - top)
 	return { x = left * by, y = top * by, w = across * by, h = down * by, across = across, down = down }
 end
---: is_function(M.place, { Number, Number, Tile }, { Place })
 
 function M.in_sight(width, height, step, seen, number)
 	--: is(width, Number)
@@ -73,6 +76,7 @@ function M.in_sight(width, height, step, seen, number)
 	--: is(step, Number)
 	--: is(seen, Box)
 	--: is(number, Number)
+	--: returns(List(Tile))
 	local side, all = TILE * 2 ^ step, {}
 	--: is(all, List({ tile = Tile, far = Number }))
 	local x0, y0, x1, y1 = max(0, seen.x), max(0, seen.y), min(width, seen.x + seen.w), min(height, seen.y + seen.h)
@@ -89,24 +93,26 @@ function M.in_sight(width, height, step, seen, number)
 	for i, one in ipairs(all) do tiles[i] = one.tile end
 	return tiles
 end
---: is_function(M.in_sight, { Number, Number, Number, Box, Number }, { List(Tile) })
 
 function M.enlargement(finest, shows, part, width, height)
 	--: is(finest, Number); is(shows, Number); is(part, Part); is(width, Number); is(height, Number)
+	--: returns(Number)
 	if finest >= 0 then return 1 end
 	return max(1, min(shows, 2 ^ -finest, (M.MOST_ENLARGED / (part.width * part.height)) ^ 0.5, 2 ^ 20 / max(width, height)))
 end
---: is_function(M.enlargement, { Number, Number, Part, Number, Number }, { Number })
 
 function M.enlarged(part, by, width, height)
 	--: is(part, Part); is(by, Number); is(width, Number); is(height, Number)
+	--: returns(Part)
 	local function whole(v) return floor(v * by + 0.5) end
 	local x, y = min(whole(part.x), width - 1), min(whole(part.y), height - 1)
 	return { x = x, y = y, width = max(1, min(whole(part.x + part.width), width) - x), height = max(1, min(whole(part.y + part.height), height) - y) }
 end
---: is_function(M.enlarged, { Part, Number, Number, Number }, { Part })
 
-function M.name(tile) return ("%d %d %d %d"):format(tile.number, tile.step, tile.column, tile.row) end
---: is_function(M.name, { Tile }, { String })
+function M.name(tile)
+	--: is(tile, Tile)
+	--: returns(String)
+	return ("%d %d %d %d"):format(tile.number, tile.step, tile.column, tile.row)
+end
 
 return M

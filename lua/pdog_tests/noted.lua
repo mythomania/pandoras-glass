@@ -10,24 +10,25 @@ local M = {}
 
 local function copy(page)
 	--: is(page, lines.Page)
+	--: returns(lines.Page)
 	local answers = {}
 	--: is(answers, Map(Number, String))
 	for n, answer in pairs(page.answers) do answers[n] = answer end
 	return { noted = page.last, last = page.last, known = page.known, seen = page.seen, is_open = false, answers = answers }
 end
---: is_function(copy, { lines.Page }, { lines.Page })
 
 local function all_of(pages)
 	--: is(pages, Map(String, lines.Page))
+	--: returns(Map(String, lines.Page))
 	local all = {}
 	--: is(all, Map(String, lines.Page))
 	for id, page in pairs(pages) do all[id] = copy(page) end
 	return all
 end
---: is_function(all_of, { Map(String, lines.Page) }, { Map(String, lines.Page) })
 
 function M.new(saved)
 	--: is(saved, Optional(Saved))
+	--: returns(Noted)
 	local devices = {}
 	--: is(devices, Saved)
 	for device, pages in pairs(saved or {}) do devices[device] = all_of(pages) end
@@ -55,6 +56,5 @@ function M.new(saved)
 		return all
 	end }
 end
---: is_function(M.new, { Optional(Saved) }, { Noted })
 
 return M

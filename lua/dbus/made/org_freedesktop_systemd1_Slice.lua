@@ -120,122 +120,122 @@ local writing = {}
 
 function reading.SsusE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_sus)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:u(), item3 = from:s() }
 	--: is(struct, Struct_sus)
 	return struct
 end
---: is_function(reading.SsusE, { wire.Reader }, { Struct_sus })
 
 function reading.aSsusE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_sus))
 	local list = wire.items(from, 8, reading.SsusE)
 	--: is(list, List(Struct_sus))
 	return list
 end
---: is_function(reading.aSsusE, { wire.Reader }, { List(Struct_sus) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.SstE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_st)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:t() }
 	--: is(struct, Struct_st)
 	return struct
 end
---: is_function(reading.SstE, { wire.Reader }, { Struct_st })
 
 function reading.aSstE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_st))
 	local list = wire.items(from, 8, reading.SstE)
 	--: is(list, List(Struct_st))
 	return list
 end
---: is_function(reading.aSstE, { wire.Reader }, { List(Struct_st) })
 
 function reading.SssE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ss)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:s() }
 	--: is(struct, Struct_ss)
 	return struct
 end
---: is_function(reading.SssE, { wire.Reader }, { Struct_ss })
 
 function reading.aSssE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ss))
 	local list = wire.items(from, 8, reading.SssE)
 	--: is(list, List(Struct_ss))
 	return list
 end
---: is_function(reading.aSssE, { wire.Reader }, { List(Struct_ss) })
 
 function reading.SiayuE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iayu)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:ay(), item3 = from:u() }
 	--: is(struct, Struct_iayu)
 	return struct
 end
---: is_function(reading.SiayuE, { wire.Reader }, { Struct_iayu })
 
 function reading.aSiayuE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_iayu))
 	local list = wire.items(from, 8, reading.SiayuE)
 	--: is(list, List(Struct_iayu))
 	return list
 end
---: is_function(reading.aSiayuE, { wire.Reader }, { List(Struct_iayu) })
 
 function reading.SiiqqE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iiqq)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:i(), item3 = from:q(), item4 = from:q() }
 	--: is(struct, Struct_iiqq)
 	return struct
 end
---: is_function(reading.SiiqqE, { wire.Reader }, { Struct_iiqq })
 
 function reading.aSiiqqE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_iiqq))
 	local list = wire.items(from, 8, reading.SiiqqE)
 	--: is(list, List(Struct_iiqq))
 	return list
 end
---: is_function(reading.aSiiqqE, { wire.Reader }, { List(Struct_iiqq) })
 
 function reading.SbasE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_bas)
 	from:struct()
 	local struct = { item1 = from:b(), item2 = reading.as(from) }
 	--: is(struct, Struct_bas)
 	return struct
 end
---: is_function(reading.SbasE, { wire.Reader }, { Struct_bas })
 
 function reading.SiissE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iiss)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:i(), item3 = from:s(), item4 = from:s() }
 	--: is(struct, Struct_iiss)
 	return struct
 end
---: is_function(reading.SiissE, { wire.Reader }, { Struct_iiss })
 
 function reading.aSiissE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_iiss))
 	local list = wire.items(from, 8, reading.SiissE)
 	--: is(list, List(Struct_iiss))
 	return list
 end
---: is_function(reading.aSiissE, { wire.Reader }, { List(Struct_iiss) })
 
 function writing.au(to, value)
 	--: is(to, wire.Writer)
@@ -1407,6 +1407,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -1511,7 +1512,6 @@ local function read_onto(old, from)
 		CoredumpReceive = calls.newer(all.CoredumpReceive, old.CoredumpReceive)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

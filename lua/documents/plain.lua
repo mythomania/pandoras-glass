@@ -15,6 +15,7 @@ local function nothing() return nil, "a text alone has no marks" end
 -- language: nil for a text that nobody runs.
 local function language_of(language)
 	--: is(language, Optional(String))
+	--: returns(source.Language)
 	return { read = function(parts)
 		--: is(parts, List(String))
 		local reading, text = source.reading(), parts[1] or ""
@@ -55,10 +56,10 @@ local function language_of(language)
 		return at and "\n\n" .. text or text .. "\n\n", nil
 	end, suggest = nil, mend = function(_, edits) return edits end }
 end
---: is_function(language_of, { Optional(String) }, { source.Language })
 
 local function reader(tools, formats, are_code)
 	--: is(tools, results.Tools); is(formats, List(documents.Format)); is(are_code, Boolean)
+	--: returns(documents.Reader)
 	return { formats = formats, read = function(original, told)
 		--: is(original, documents.Original)
 		--: is(told, results.Told(results.WithLosses(documents.Document)))
@@ -69,15 +70,21 @@ local function reader(tools, formats, are_code)
 		return results.later(tools, told, results.with_losses(source.document(tools, original.format, language, { content = original.content, parts = { original.content }, reading = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), none))
 	end }
 end
---: is_function(reader, { results.Tools, List(documents.Format), Boolean }, { documents.Reader })
 
-function M.reader(tools) return reader(tools, { M.FORMAT }, false) end
---: is_function(M.reader, { results.Tools }, { documents.Reader })
-function M.code_reader(tools, formats) return reader(tools, formats, true) end
---: is_function(M.code_reader, { results.Tools, List(documents.Format) }, { documents.Reader })
+function M.reader(tools)
+	--: is(tools, results.Tools)
+	--: returns(documents.Reader)
+	return reader(tools, { M.FORMAT }, false)
+end
+function M.code_reader(tools, formats)
+	--: is(tools, results.Tools); is(formats, List(documents.Format))
+	--: returns(documents.Reader)
+	return reader(tools, formats, true)
+end
 
 function M.writer(tools)
 	--: is(tools, results.Tools)
+	--: returns(documents.Writer)
 	return { formats = { M.FORMAT }, write = function(new, told)
 		--: is(new, documents.New)
 		--: is(told, results.Told(results.WithLosses(String)))
@@ -91,6 +98,5 @@ function M.writer(tools)
 		return results.later(tools, told, results.with_losses(table.concat(texts, "\n\n") .. "\n", losses))
 	end }
 end
---: is_function(M.writer, { results.Tools }, { documents.Writer })
 
 return M

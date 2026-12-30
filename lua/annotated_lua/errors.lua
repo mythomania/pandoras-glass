@@ -103,6 +103,27 @@ local function show(type, depth)
 	return kind == "nil" and "nil" or "value"
 end
 
+-- The `returns` that says what a pack of types.lua has, or nil if one of its types can't be written
+local function show_returns(pack)
+	local texts = {}
+	for index, type in ipairs(pack) do
+		local names, seen, has_nil = {}, {}, false
+		for _, one in ipairs(type.kind == "var" and type.lower or { type }) do
+			local name = show(one)
+			has_nil = has_nil or name == "nil"
+			if name ~= "nil" and not seen[name] then
+				seen[name], names[#names + 1] = true, name
+			end
+		end
+		local text = #names > 1 and "OneOf(" .. table.concat(names, ", ") .. ")" or names[1] or "Nil"
+		if text:find("...", 1, true) or text:find("%f[%w_]table%f[^%w_]") or text:find("%f[%w_]Function%f[^%w_(]") or text:find("%f[%w_]value%f[^%w_]") or text:find(" or ", 1, true) then
+			return nil
+		end
+		texts[index] = has_nil and #names > 0 and not text:find("^Optional%(") and "Optional(" .. text .. ")" or text
+	end
+	return not pack.rest and #texts > 0 and "returns(" .. table.concat(texts, ", ") .. ")" or nil
+end
+
 -- How many letters have to be added, removed, replaced or swapped to make one word of the other.
 local function distance(first, second)
 	local before, row = nil, {}
@@ -484,6 +505,8 @@ local function errors(source_of, types)
 				return messages.class_field(target, lhs.name, key)
 			end
 			return messages.read_only(target)
+		elseif kind == "readonly" then
+			return messages.readonly(site.target or not is_inner and is_place(site.node) and what or nil, show(lhs))
 		elseif kind == "metamethod" then
 			return messages.metamethod(key)
 		elseif kind == "late" then
@@ -548,9 +571,10 @@ local function errors(source_of, types)
 			return messages.contains(callee, what, whole, got), help
 		elseif kind == "kind" and part_of_function(site, is_inner, from, to, lhs, rhs) then
 			local part = part_of_function(site, is_inner, from, to, lhs, rhs)
+			local line = part == "returns" and site.gives and show_returns(site.gives)
 			return messages[part](not site.extended and position and messages.who.callee(site.callee) or nil,
 				(site.extended or is_place(site.node)) and what or nil, wanted, part == "takes" and is_undeclared(lhs, rhs) and "any function" or got),
-				is_undeclared(lhs, rhs) and (part == "takes" and messages.name_it(written(is_undeclared(lhs, rhs), site.file)) or false) or nil
+				is_undeclared(lhs, rhs) and (part == "takes" and messages.name_it(written(is_undeclared(lhs, rhs), site.file)) or false) or line and messages.write_returns(line) or nil
 		elseif is_nil and site.is_missing then
 			return messages.no_argument(position, site.callee, wanted)
 		elseif is_nil and (site.node.type ~= "Nil" or site.kind ~= "argument" and site.kind ~= "operand" or position == 0) then
@@ -666,7 +690,7 @@ local function errors(source_of, types)
 					or "value"))
 			end
 		end
-		local is_target = kind == "read-only" or kind == "tag" or kind == "no field" or kind == "metamethod"
+		local is_target = kind == "read-only" or kind == "readonly" or kind == "tag" or kind == "no field" or kind == "metamethod"
 		local node = is_target and at.target_node or (is_target or kind == "early" or kind == "unset") and at.whole
 			or wrong or at.node
 		local places = {}
@@ -733,4 +757,4 @@ local function show_all(problems, sources)
 	return table.concat(texts, "\n\n")
 end
 
-return { errors = errors, show = show, similar = similar, show_all = show_all }
+return { errors = errors, show = show, show_returns = show_returns, similar = similar, show_all = show_all }

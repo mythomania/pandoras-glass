@@ -23,10 +23,10 @@ local NOT_HERE = "Only files and folders on this computer can be moved to the tr
 
 local function same_server(a, b)
 	--: is(a, String); is(b, String)
+	--: returns(Boolean)
 	local first, second = addresses.read(a, true), addresses.read(b, true)
 	return first ~= nil and second ~= nil and addresses.server_of(first) == addresses.server_of(second)
 end
---: is_function(same_server, { String, String }, { Boolean })
 
 return function(o)
 	--: is(o, Options)
@@ -34,6 +34,7 @@ return function(o)
 
 	local function put_in_trash(one, told, as)
 		--: is(one, thing.Thing); is(told, doing.Put); is(as, Optional(trashes.Noted))
+		--: returns()
 		local path = disk.path_of(one.at)
 		local far = not path and disk.place_of(one.at)
 		local server = far and addresses.read(far.address, true)
@@ -45,14 +46,15 @@ return function(o)
 			told(thing.in_folder(reach, disk.folder_at(reach, place), name), "")
 		end, as)
 	end
-	--: is_function(put_in_trash, { thing.Thing, doing.Put, Optional(trashes.Noted) }, {})
 
 	-- What is at these names below a folder: next_(the entry), or next_(nil) for the folder itself.
 	local function find_below(steps, folder, names, fail, next_)
 		--: is(steps, results.Steps); is(folder, folders.Folder); is(names, List(String))
 		--: is(fail, Function({ String }, {})); is(next_, Function({ Optional(folders.Entry), folders.Folder }, {}))
+		--: returns()
 		local function go_on(from, i)
 			--: is(from, folders.Folder); is(i, Number)
+			--: returns()
 			local name = names[i]
 			if not name then return next_(nil, from) end
 			steps.now(folders.find(from, name, function(found)
@@ -63,17 +65,17 @@ return function(o)
 				go_on(entry, i + 1)
 			end))
 		end
-		--: is_function(go_on, { folders.Folder, Number }, {})
 		go_on(folder, 1)
 	end
-	--: is_function(find_below, { results.Steps, folders.Folder, List(String), Function({ String }, {}), Function({ Optional(folders.Entry), folders.Folder }, {}) }, {})
 
 	-- How many bytes the files below a folder say they have, for a folder of any kind.
 	local function measure(steps, folder, fail, next_)
 		--: is(steps, results.Steps); is(folder, folders.Folder)
 		--: is(fail, Function({ String }, {})); is(next_, Function({ Number }, {}))
+		--: returns()
 		local total, waiting = 0, { folder } --: is(waiting, List(folders.Folder))
 		local function go_on()
+			--: returns()
 			local from = table.remove(waiting)
 			if not from then return next_(total) end
 			if steps.is_stopped() then return fail("it was stopped") end
@@ -86,28 +88,27 @@ return function(o)
 				go_on()
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end
-	--: is_function(measure, { results.Steps, folders.Folder, Function({ String }, {}), Function({ Number }, {}) }, {})
 
 	-- Out of an archive, onto the disk. A folder is called NAME.part until all of it is there, and a file is only there when it's complete (folder.add_file_in_pieces).
 	-- No more is written than was free when it began, whatever the archive says about its sizes.
 	local function copy_out(inside, to, name, told)
 		--: is(inside, disk.Inside); is(to, String); is(name, String); is(told, doing.Copied)
+		--: returns(results.Running)
 		local steps, target, room = results.steps_with_progress(), o.folder(to), o.room(to)
 		local function fail(why)
 			--: is(why, String)
+			--: returns()
 			told(why, {}, nil)
 		end
-		--: is_function(fail, { String }, {})
 		local function fits(bytes)
 			--: is(bytes, Number)
+			--: returns(Boolean)
 			if not room or bytes <= room then return true end
 			fail(("It extracts to %s, and only %s is free there."):format(words.bytes(bytes), words.bytes(room)))
 			return false
 		end
-		--: is_function(fits, { Number }, { Boolean })
 		steps.now(o.open_inside({ path = inside.path, within = inside.within }, function(opened)
 			if opened.is ~= "done" then return fail(results.why(opened)) end
 			find_below(steps, opened.value, inside.names, fail, function(entry, around)
@@ -132,12 +133,12 @@ return function(o)
 					-- What was written of a copy that didn't end is removed (docs/archives.md). Not as one of the steps, which may have been stopped.
 					local function discard(why)
 						--: is(why, String)
+						--: returns()
 						folders.find(target, part, function(found)
 							if found.is ~= "done" or found.value.is ~= "folder" then return told(why, {}, part) end
 							folders.remove_with_contents(found.value, function(removed) told(why, {}, removed.is ~= "done" and part or nil) end)
 						end)
 					end
-					--: is_function(discard, { String }, {})
 					local copying = folders.copy_folder(from, { folder = target, name = part }, room, function(copied)
 						if copied.is ~= "done" then return discard(results.why(copied)) end
 						local rename = copied.value.value.rename
@@ -155,11 +156,11 @@ return function(o)
 		end))
 		return steps.running
 	end
-	--: is_function(copy_out, { disk.Inside, String, String, doing.Copied }, { results.Running })
 
 	local function transfer(one, folder_at, name, takes, told)
 		--: is(takes, Boolean)
 		--: is(one, thing.Thing); is(folder_at, String); is(name, String); is(told, doing.Copied)
+		--: returns(Optional(results.Running))
 		local path, to = disk.path_of(one.at), disk.path_of(thing.place(folder_at))
 		local far = o.between and o.between(one, folder_at, name, takes, told)
 		if far then return far end
@@ -187,10 +188,10 @@ return function(o)
 		end))
 		return steps.running
 	end
-	--: is_function(transfer, { thing.Thing, String, String, Boolean, doing.Copied }, { Optional(results.Running) })
 	-- A new archive called name in that folder, with these things in it, each under its own name. Nothing of it is there unless all of it is (folder.add_file_in_pieces).
 	local function pack(all, folder_at, name, format, told)
 		--: is(all, List(thing.Thing)); is(folder_at, String); is(name, String); is(format, String); is(told, doing.Copied)
+		--: returns(Optional(results.Running))
 		local packing, to = o.packing, disk.path_of(thing.place(folder_at))
 		local writer = packing and packing.writer(format)
 		if not packing or not writer or not to then return nil end
@@ -198,11 +199,12 @@ return function(o)
 		--: is(items, List(packings.Item)); is(taken, Set(String))
 		local function fail(why)
 			--: is(why, String)
+			--: returns()
 			writer.close()
 			told(why, {}, nil)
 		end
-		--: is_function(fail, { String }, {})
 		local function write()
+			--: returns()
 			local add = o.folder(to).add_file_in_pieces
 			if not add then return fail("Files can't be added there.") end
 			steps.now(add({ name = name, size_bytes = nil }, function(begun)
@@ -221,9 +223,9 @@ return function(o)
 				steps.now(running)
 			end))
 		end
-		--: is_function(write, {}, {})
 		local function find(i)
 			--: is(i, Number)
+			--: returns()
 			local one = all[i]
 			if not one then return write() end
 			if steps.is_stopped() then return fail("it was stopped") end
@@ -246,15 +248,17 @@ return function(o)
 				end)
 			end))
 		end
-		--: is_function(find, { Number }, {})
 		o.wake(function() find(1) end, o.now_ms())
 		return steps.running
 	end
-	--: is_function(pack, { List(thing.Thing), String, String, String, doing.Copied }, { Optional(results.Running) })
-	local function copy(one, folder_at, name, told) return transfer(one, folder_at, name, false, told) end
-	--: is_function(copy, { thing.Thing, String, String, doing.Copied }, { Optional(results.Running) })
+	local function copy(one, folder_at, name, told)
+		--: is(one, thing.Thing); is(folder_at, String); is(name, String); is(told, doing.Copied)
+		--: returns(Optional(results.Running))
+		return transfer(one, folder_at, name, false, told)
+	end
 	local function carry(one, folder_at, name, trouble, told)
 		--: is(one, thing.Thing); is(folder_at, String); is(name, String); is(trouble, String); is(told, doing.Copied)
+		--: returns(Optional(results.Running))
 		if not trouble:find(on_disk.ELSEWHERE, 1, true) then
 			-- Between a server and anything else, a move is always a copy and then a removal. On one server, the server moves it or says why not.
 			local from, to = disk.place_of(one.at), disk.place_of(thing.place(folder_at))
@@ -262,7 +266,6 @@ return function(o)
 		end
 		return transfer(one, folder_at, name, true, told)
 	end
-	--: is_function(carry, { thing.Thing, String, String, String, doing.Copied }, { Optional(results.Running) })
 
 	local files = { inside_at = function(at) return disk.inside_at_of(reach, at) end, key = function(at) return disk.path_of(at) or at end, is_in_trash = function(at)
 		local path = disk.path_of(at)

@@ -47,6 +47,7 @@ local floor, max, min = math.floor, math.max, math.min
 -- The outline of what ui.toolbar's `levels` draws, as a CSS polygon() in shares of the element.
 function M.shape(kind, values)
 	--: is(kind, String); is(values, List(Number))
+	--: returns(String)
 	local points = {} --: is(points, List(String))
 	local function add(x, y)
 		--: is(x, Number); is(y, Number)
@@ -76,13 +77,13 @@ function M.shape(kind, values)
 		local heights, peaks = curves.through(values, 0, bars), curves.through(values, bars, bars)
 		local function along(of, lower, is_back)
 			--: is(of, List(Number)); is(lower, Number); is(is_back, Boolean)
+			--: returns()
 			local count = #of
 			for n = 1, count do
 				local i = is_back and count + 1 - n or n
 				add((0.5 + (i - 1) * (bars - 1) / max(1, count - 1)) / bars, 1 - max(0.04, of[i] or 0) + lower)
 			end
 		end
-		--: is_function(along, { List(Number), Number, Boolean }, {})
 		if bars > 0 then
 			add(0, 1)
 			add(0, 1 - max(0.04, peaks[1] or 0))
@@ -104,17 +105,17 @@ function M.shape(kind, values)
 	end
 	return #points > 0 and "polygon(" .. table.concat(points, ", ") .. ")" or "inset(50%)"
 end
---: is_function(M.shape, { String, List(Number) }, { String })
 
 function M.new(browser, types, sound, from)
 	--: is(browser, browsers.Window); is(types, described.Types); is(sound, Sound); is(from, Files)
+	--: returns(playing_here.Voices)
 	local chosen = nil --: is(chosen, Optional(String))
 	local function display()
+		--: returns(moving_levels.Display)
 		local set = sound.display()
 		local now = { kind = chosen or moving_levels.kind_of(set.kind, set.shape or "bars"), bars = set.bars, scale = set.scale, fall_ms = set.fall_ms, hold_ms = set.hold_ms } --: is(now, moving_levels.Display)
 		return now
 	end
-	--: is_function(display, {}, { moving_levels.Display })
 	-- context: made when a file first plays, which a person began: before that a browser lets none run. heard: the look() of the file that played last.
 	local context = nil --: is(context, Optional(browsers.AudioContext))
 	local heard = nil --: is(heard, Optional(Function({}, { Optional(moving_levels.Look) })))
@@ -141,9 +142,11 @@ function M.new(browser, types, sound, from)
 	-- The look() of an <audio>: its sound goes through an AnalyserNode from when the context runs.
 	local function look_of(audio)
 		--: is(audio, browsers.HTMLAudioElement)
+		--: returns(Function({}, { Optional(moving_levels.Look) }))
 		local analyser = nil --: is(analyser, Optional(browsers.AnalyserNode))
 		local samples, levels = browser.Float32Array.new(browser.ArrayBuffer.new(SIZE * 4)), browser.Float32Array.new(browser.ArrayBuffer.new(SIZE * 2))
 		local function look()
+			--: returns(Optional(moving_levels.Look))
 			local all = context
 			if not all or all.state ~= "running" or audio.paused or audio.ended then return nil end
 			local node = analyser
@@ -161,10 +164,8 @@ function M.new(browser, types, sound, from)
 			local new = { wave = wave, decibels = decibels, rate = all.sampleRate } --: is(new, moving_levels.Look)
 			return new
 		end
-		--: is_function(look, {}, { Optional(moving_levels.Look) })
 		return look
 	end
-	--: is_function(look_of, { browsers.HTMLAudioElement }, { Function({}, { Optional(moving_levels.Look) }) })
 	local own = { first_volume = sound.first_volume, after = sound.after, display = display, show = function(kind)
 		chosen = kind
 		is_stale = true
@@ -237,6 +238,5 @@ function M.new(browser, types, sound, from)
 	end } --: is(own, playing_here.Voices)
 	return own
 end
---: is_function(M.new, { browsers.Window, described.Types, Sound, Files }, { playing_here.Voices })
 
 return M

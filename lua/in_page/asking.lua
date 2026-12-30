@@ -34,8 +34,11 @@ local HERE = { localhost = true, ["127.0.0.1"] = true } --: is(HERE, Set(String)
 -- For so long it's asked how a change ended, when nobody answers, and by so much both clocks can differ.
 local LONGEST_MS, CLOCKS_MS = 60000, 5000
 
-local function not_now(why) return { is = "not now", why = why, again_in_ms = nil } end
---: is_function(not_now, { String }, { results.NotNow })
+local function not_now(why)
+	--: is(why, String)
+	--: returns(results.NotNow)
+	return { is = "not now", why = why, again_in_ms = nil }
+end
 
 local DIGITS = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f" }
 
@@ -43,6 +46,7 @@ local function nothing() end
 
 local function heard_of(answer)
 	--: is(answer, Optional(json.Json))
+	--: returns(Heard)
 	if type(answer) == "table" and answer.is == "object" then
 		local f = answer.fields
 		local is, said, kind, again = f.is, f.why, f.type, f.again_in_ms
@@ -55,17 +59,17 @@ local function heard_of(answer)
 	else end
 	return { is = "failed", why = UNKNOWN }
 end
---: is_function(heard_of, { Optional(json.Json) }, { Heard })
 
 function M.new(browser, told, bytes, is_old_wanted)
 	--: is(browser, browsers.Window); is(told, tolds.Told); is(bytes, Bytes); is(is_old_wanted, Function({}, { Boolean }))
+	--: returns(Asking)
 	-- What says that an answer comes later doesn't keep its connection (RFC 7240).
 	local function headers()
+		--: returns(browsers.Headers)
 		local all = browser.Headers.new()
 		all.set("Prefer", "respond-async")
 		return all
 	end
-	--: is_function(headers, {}, { browsers.Headers })
 	local function now_ms() return browser.Date.new().getTime() end
 
 	-- hear(heard), or hear(nil, call) if something is under way, by this key. failed(): the connection broke.
@@ -86,6 +90,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 
 	-- Names one change, for the computer to know it by when it comes again: 32 hexadecimal digits.
 	local function new_key()
+		--: returns(String)
 		local all, out = browser.Uint8Array.new(browser.ArrayBuffer.new(16)), {} --: is(out, List(String))
 		browser.crypto.getRandomValues(all)
 		for i = 0, all.length - 1 do
@@ -94,7 +99,6 @@ function M.new(browser, told, bytes, is_old_wanted)
 		end
 		return table.concat(out)
 	end
-	--: is_function(new_key, {}, { String })
 
 	-- What became of a change whose answer didn't come, or comes later. sent: when (now_ms).
 	local function ending_of(key, progress, sent, content, hear)
@@ -151,6 +155,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 
 	local function ask(asked, hear, content)
 		--: is(asked, carried.Asked); is(hear, Hear); is(content, Content)
+		--: returns(results.Running)
 		local at, name, given, version = asked.at, asked.name, asked.given, asked.version
 		local thing = "to/" .. browser.encodeURIComponent(at) .. (name ~= "" and "/" .. name or "")
 		local hearing = {} --: is(hearing, List(Follow))
@@ -216,13 +221,12 @@ function M.new(browser, told, bytes, is_old_wanted)
 		go()
 		return running
 	end
-	--: is_function(ask, { carried.Asked, Hear, Content }, { results.Running })
 
 	local function side_with(own_ask)
 		--: is(own_ask, Function({ carried.Asked, Hear }, { results.Running }))
+		--: returns(carried.Side)
 		return { add = function() error("only the computer gives things out", 0) end, find = function() return nil end, step = function() return "" end, ask = own_ask, follow = told.follow }
 	end
-	--: is_function(side_with, { Function({ carried.Asked, Hear }, { results.Running }) }, { carried.Side })
 	return { side = side_with(function(asked, hear) return ask(asked, hear, function(buffer) return bytes.text_of(browser.Uint8Array.new(buffer)) end) end), buffers = function()
 		local all, count = {}, 0 --: is(all, Map(String, browsers.ArrayBuffer))
 		return { side = side_with(function(asked, hear)
@@ -241,6 +245,5 @@ function M.new(browser, told, bytes, is_old_wanted)
 		end), take = function(name) return all[name] end }
 	end }
 end
---: is_function(M.new, { browsers.Window, tolds.Told, Bytes, Function({}, { Boolean }) }, { Asking })
 
 return M

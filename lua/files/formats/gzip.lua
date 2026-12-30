@@ -27,24 +27,24 @@ local HAS_EXTRA, HAS_NAME, HAS_COMMENT = 4, 8, 16
 
 local function read_head(text)
 	--: is(text, String)
+	--: returns(Optional(Head))
 	if text:sub(1, 3) ~= "\31\139\8" or #text < 10 then return nil end
 	local flags, at = text:byte(4) or 0, 11
 	local seconds = (text:byte(5) or 0) + (text:byte(6) or 0) * 256 + (text:byte(7) or 0) * 65536 + (text:byte(8) or 0) * 2 ^ 24
 	local head = { flags = flags, seconds = seconds, name = nil, comment = nil } --: is(head, Head)
 	if flags % (2 * HAS_EXTRA) >= HAS_EXTRA then at = at + 2 + (text:byte(11) or 0) + (text:byte(12) or 0) * 256 end
 	local function take()
+		--: returns(Optional(String))
 		local ends = text:find("\0", at, true)
 		if not ends then return nil end
 		local found = text:sub(at, ends - 1)
 		at = ends + 1
 		return found
 	end
-	--: is_function(take, {}, { Optional(String) })
 	if flags % (2 * HAS_NAME) >= HAS_NAME then head.name = take() end
 	if flags % (2 * HAS_COMMENT) >= HAS_COMMENT then head.comment = take() end
 	return head
 end
---: is_function(read_head, { String }, { Optional(Head) })
 
 return function(tools)
 	--: is(tools, Tools)

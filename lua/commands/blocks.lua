@@ -16,9 +16,9 @@ function M.new(kind, depth, text, fonts, tag)
 	--: is(text, String)
 	--: is(fonts, String)
 	--: is(tag, Boolean)
+	--: returns(Block)
 	return { kind = kind, depth = depth, text = text, fonts = fonts, tag = tag }
 end
---: is_function(M.new, { Kind, Number, String, String, Boolean }, { Block })
 
 -- Both without the spaces around, and with one space for several.
 function M.tidy(text, fonts)

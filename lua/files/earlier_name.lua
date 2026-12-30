@@ -17,25 +17,26 @@ M.EARLIER, M.NAME = "everything", "pdog"
 
 function M.path_in(files, folder)
 	--: is(files, on_disk.Files); is(folder, String)
+	--: returns(String)
 	local before, now = paths.join(folder, M.EARLIER), paths.join(folder, M.NAME)
 	return files.kind(before) and not files.kind(now) and before or now
 end
---: is_function(M.path_in, { on_disk.Files, String }, { String })
 
 function M.is_earlier(folder)
 	--: is(folder, String)
+	--: returns(Boolean)
 	return folder:match("[^/]*$") == M.EARLIER
 end
---: is_function(M.is_earlier, { String }, { Boolean })
 
 function M.instances(state)
 	--: is(state, String)
+	--: returns(List(String))
 	return { M.NAME .. " " .. state, M.EARLIER .. " " .. state }
 end
---: is_function(M.instances, { String }, { List(String) })
 
 function M.move_store(files, folder)
 	--: is(files, on_disk.Files); is(folder, String)
+	--: returns(Optional(String))
 	local before = folder .. "/" .. M.EARLIER
 	if not files.kind(before) then return nil end
 	if not files.is_free(folder .. "/" .. M.NAME) then return folder .. "/" .. M.NAME .. " exists already" end
@@ -58,6 +59,5 @@ function M.move_store(files, folder)
 	files.sync_dir(folder)
 	return nil
 end
---: is_function(M.move_store, { on_disk.Files, String }, { Optional(String) })
 
 return M

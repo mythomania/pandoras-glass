@@ -13,24 +13,25 @@ local values = require("web.values")
 
 local function object(fields)
 	--: is(fields, Map(String, Json))
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Map(String, Json) }, { Json })
 
 return function(reach, files_at, removed_at)
 	--: is(reach, reaching.Reach); is(files_at, String); is(removed_at, String)
 	-- A folder as a parameter, which needs the address with the version.
 	local function given_folder(at, told)
 		--: is(at, String); is(told, Function({ Optional(Json), String }, {}))
+		--: returns()
 		reach.find(at, function(found)
 			if found.is ~= "done" then return told(nil, results.why(found)) end
 			told(object({ at = found.value.at }), "")
 		end)
 	end
-	--: is_function(given_folder, { String, Function({ Optional(Json), String }, {}) }, {})
 
 	local function put_in_trash(one, told)
 		--: is(one, thing.Thing); is(told, doing.Put)
+		--: returns()
 		local folder_at, name = thing.place_of(one.at)
 		if not folder_at or not name then return told(nil, "Only items in a folder can be moved to the trash.") end
 		given_folder(folder_at, function(folder, why)
@@ -41,10 +42,10 @@ return function(reach, files_at, removed_at)
 			end)
 		end)
 	end
-	--: is_function(put_in_trash, { thing.Thing, doing.Put }, {})
 
 	local function copy(one, folder_at, name, told)
 		--: is(one, thing.Thing); is(folder_at, String); is(name, String); is(told, doing.Copied)
+		--: returns(Optional(results.Running))
 		local from_at, own_name = thing.place_of(one.at)
 		if not from_at or not own_name then return nil end
 		local steps = results.steps_with_progress()
@@ -70,7 +71,6 @@ return function(reach, files_at, removed_at)
 		end)
 		return steps.running
 	end
-	--: is_function(copy, { thing.Thing, String, String, doing.Copied }, { Optional(results.Running) })
 
 	local files = { trashed = function() return nil end, key = function(at) return at end, is_in_trash = function(at) return texts.starts(at, removed_at .. "/") end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
 		given_folder(folder_at, function(folder, why)

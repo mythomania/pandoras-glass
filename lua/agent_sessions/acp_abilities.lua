@@ -19,21 +19,22 @@ local NONE = {} --: is(NONE, Fields)
 
 local function object(fields)
 	--: is(fields, Fields)
+	--: returns(json.Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Fields }, { json.Json })
 
 function M.introduction(client_version)
 	--: is(client_version, String)
+	--: returns(Fields)
 	return { protocolVersion = VERSION, clientInfo = object({ name = "pdog", version = client_version }), clientCapabilities = object({
 		fs = object({ readTextFile = false, writeTextFile = false }), terminal = false,
 		session = object({ notices = object({}), compaction = object({}) }), elicitation = object({ form = object({}) }),
 	}) }
 end
---: is_function(M.introduction, { String }, { Fields })
 
 function M.of_answer(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Optional(AcpAbilities), Optional(String))
 	local given = fields_of(value) or NONE
 	if given.protocolVersion ~= VERSION then return nil, "it speaks version " .. json.write(given.protocolVersion or "unknown") .. " of the Agent Client Protocol, and only version 1 is known here" end
 	local can, sign_ins = fields_of(given.agentCapabilities) or NONE, {}
@@ -46,14 +47,13 @@ function M.of_answer(value)
 	end
 	return { has_load = can.loadSession == true, has_resume = fields_of(of_sessions.resume) ~= nil, has_listing = fields_of(of_sessions.list) ~= nil, sign_ins = sign_ins }, nil
 end
---: is_function(M.of_answer, { Optional(json.Json) }, { Optional(AcpAbilities), Optional(String) })
 
 function M.why_failed(failure, abilities)
 	--: is(failure, rpc.Failure); is(abilities, Optional(AcpAbilities))
+	--: returns(String)
 	if failure.code ~= NEEDS_SIGN_IN then return failure.message end
 	local ways = abilities and table.concat(abilities.sign_ins, ", ") or ""
 	return "somebody has to sign in with the agent's own program first" .. (ways ~= "" and ": " .. ways or "") .. ". It says: " .. failure.message
 end
---: is_function(M.why_failed, { rpc.Failure, Optional(AcpAbilities) }, { String })
 
 return M

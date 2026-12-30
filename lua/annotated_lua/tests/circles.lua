@@ -5,6 +5,9 @@
 --   is_number: that has to be a number, and some use the result of another as one. wrong: the same with one of these uses
 --     as a string, or nil if there is none
 local function circles(random, name, is_number)
+	--: is(random, Function({ Number }, { Number })); is(name, Function({ String }, { String }))
+	--: is(is_number, Optional(Boolean))
+	--: returns(String, List(String), Optional(String))
 	local kind, count = random(3), 1 + random(4)
 	local owner, functions = name(kind == 2 and "C" or "M"), {}
 	for index = 1, count do
@@ -71,5 +74,4 @@ local function circles(random, name, is_number)
 	local wrong, found = source:gsub("%) %+ 1 end", "):upper() end", 1)
 	return source, calls, found == 1 and wrong or nil
 end
---: is_function(circles, { Function({ Number }, { Number }), Function({ String }, { String }), Optional(Boolean) }, { String, List(String), Optional(String) })
 return circles

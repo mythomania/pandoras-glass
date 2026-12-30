@@ -76,16 +76,17 @@ local MADE_HERE = pulse_levels.MARK
 -- source) are marked as monitors too, and are what it gives; those of a program's stream repeat what it takes, and are left out.
 local function side_of(node, port)
 	--: is(node, Node); is(port, Port)
+	--: returns(Optional(String))
 	if not port.gives then return TAKES end
 	if not port.is_monitor then return GIVES end
 	local class = node.properties["media.class"] or ""
 	return class == "Audio/Sink" and MONITOR or class:find("^Audio/Source") and GIVES or nil
 end
---: is_function(side_of, { Node, Port }, { Optional(String) })
 
 -- What a node is as a thing that gives (as its monitor, too) and as one that takes, by its class and its ports; nil: it's none.
 local function kinds_of(node, has)
 	--: is(node, Node); is(has, Map(String, Boolean))
+	--: returns(Optional(Kind), Optional(Kind), Optional(Kind))
 	local class = node.properties["media.class"] or ""
 	local gives, takes, monitor = nil, nil, nil --: is(gives, Optional(Kind)); is(takes, Optional(Kind)); is(monitor, Optional(Kind))
 	if node.properties[MADE_HERE] then
@@ -102,7 +103,6 @@ local function kinds_of(node, has)
 	if has[MONITOR] and is_sink then monitor = "monitor" end
 	return gives, takes, monitor
 end
---: is_function(kinds_of, { Node, Map(String, Boolean) }, { Optional(Kind), Optional(Kind), Optional(Kind) })
 
 return function(opts)
 	--: is(opts, Options)
@@ -123,6 +123,7 @@ return function(opts)
 
 	local function hear_node(node)
 		--: is(node, Node)
+		--: returns(native.Hear)
 		return function(opcode, r)
 			--: is(opcode, Number); is(r, pod.Reader)
 			if opcode ~= NODE_INFO then return end
@@ -140,10 +141,10 @@ return function(opts)
 			changed()
 		end
 	end
-	--: is_function(hear_node, { Node }, { native.Hear })
 
 	local function hear_registry(own)
 		--: is(own, native.Connection)
+		--: returns(native.Hear)
 		return function(opcode, r)
 			--: is(opcode, Number); is(r, pod.Reader)
 			if opcode == REGISTRY_EVENTS.global_remove then
@@ -180,7 +181,6 @@ return function(opts)
 			changed()
 		end
 	end
-	--: is_function(hear_registry, { native.Connection }, { native.Hear })
 
 	local again = function() end
 	local function answer()
@@ -225,6 +225,7 @@ return function(opts)
 	-- next_(): the server's things are known; fail: there is no server.
 	local function ready(told, next_)
 		--: is(told, Function({ results.Trouble }, {})); is(next_, Function({ native.Connection }, {}))
+		--: returns(results.Running)
 		local is_stopped = false
 		local function go()
 			local own = conn
@@ -238,10 +239,10 @@ return function(opts)
 		end
 		return { stop = function() is_stopped = true end, follow_progress = nil }
 	end
-	--: is_function(ready, { Function({ results.Trouble }, {}), Function({ native.Connection }, {}) }, { results.Running })
 
 	local function ports_of(node, which)
 		--: is(node, Node); is(which, String)
+		--: returns(List(Number))
 		local all = {} --: is(all, List(Number))
 		for id, port in pairs(seen.ports) do
 			if port.node == node.id and side_of(node, port) == which then all[#all + 1] = id end
@@ -252,17 +253,16 @@ return function(opts)
 		end)
 		return all
 	end
-	--: is_function(ports_of, { Node, String }, { List(Number) })
 
 	-- The node and which of its sides a key means.
 	local function find(key)
 		--: is(key, String)
+		--: returns(Optional(Node), String)
 		local serial, which = key:match("^(%d+) (%l+)$")
 		if not serial or not which then return nil, "" end
 		for _, node in pairs(seen.nodes) do if node.serial == serial then return node, which end end
 		return nil, ""
 	end
-	--: is_function(find, { String }, { Optional(Node), String })
 
 	local function look(told)
 		--: is(told, results.Told(sound_graph.Graph))
@@ -338,6 +338,7 @@ return function(opts)
 
 	local function change(from_key, to_key, is_wanted, told)
 		--: is(from_key, String); is(to_key, String); is(is_wanted, Boolean); is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		return ready(told, function(own)
 			local from, from_side = find(from_key)
 			local to, to_side = find(to_key)
@@ -367,11 +368,11 @@ return function(opts)
 			end)
 		end)
 	end
-	--: is_function(change, { String, String, Boolean, results.Told(results.Nothing) }, { results.Running })
 
 	local listen = opts.listen
 	local function follow_levels(keys, follower)
 		--: is(keys, List(String)); is(follower, results.Follower(sound_graph.Heard))
+		--: returns(results.Running)
 		local taps = {} --: is(taps, List(pulse_levels.Tap))
 		if not listen then return { stop = function() end, follow_progress = nil } end
 		for _, key in ipairs(keys) do
@@ -383,7 +384,6 @@ return function(opts)
 		end
 		return listen(taps, { started = follower.started, interrupted = follower.interrupted, heard = function(levels) follower.heard({ levels = levels }) end })
 	end
-	--: is_function(follow_levels, { List(String), results.Follower(sound_graph.Heard) }, { results.Running })
 	local graph = { look = look, follow = function(follower)
 		--: is(follower, results.Follower(sound_graph.SomethingChanged))
 		followers[follower] = true

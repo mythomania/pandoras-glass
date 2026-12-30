@@ -320,7 +320,7 @@ return function(c)
 		-- In itself, a function can still be called with something else.
 		local function calls_itself(about, func)
 			about = strip(about)
-			local id, key, found = about.type == "Name" and declarations[about], about.type == "Index" and strip(about.key).value, false
+			local id, key, found = about.type == "Id" and about or about.type == "Name" and declarations[about], about.type == "Index" and strip(about.key).value, false
 			each(func.body, function(one)
 				found = found or id and one.type == "Name" and declarations[one] == id
 					or key and (one.type == "MethodCall" and one.method.value == key or one.type == "Index" and strip(one.key).value == key)
@@ -348,12 +348,20 @@ return function(c)
 				return node.type ~= "Function"
 			end)
 		end
+		local function has_signature(about, func)
+			local type = facts.signed(func)
+			if type and not calls_itself(about, func) then
+				has_type(func, type, has_self[func])
+			end
+		end
 		each(facts.chunk.body, function(node)
 			if node.type == "LocalFunction" then
 				made[node.name] = node.func
+				has_signature(node.name, node.func)
 			elseif node.type == "FunctionDecl" then
 				made[name_of_place(node.target) or false] = node.func
 				has_self[node.func] = node.method
+				has_signature(node.target, node.func)
 				-- A method is only ever called on what it belongs to: as a value it's refused.
 				local id = node.method and strip(node.target.object).type == "Name" and declarations[strip(node.target.object)]
 				-- The Id of its `self` is the function's node.

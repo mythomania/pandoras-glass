@@ -23,6 +23,7 @@ local FIRST_SYLLABLE, LAST_SYLLABLE = 0xAC00, 0xD7A3
 
 function M.new(text)
 	--: is(text, String)
+	--: returns(Names)
 	local blocks, by_code, before = {}, {}, -1 --: is(blocks, List(Block)); is(by_code, Map(Number, String))
 	for line in text:gmatch("[^\n]+") do
 		local first, last, name = line:match("^B (%x+) (%x+) (.+)$")
@@ -47,6 +48,5 @@ function M.new(text)
 		return nil
 	end }
 end
---: is_function(M.new, { String }, { Names })
 
 return M

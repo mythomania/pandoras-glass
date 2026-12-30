@@ -12,23 +12,24 @@ local M = {}
 
 local function number_of(source)
 	--: is(source, String)
+	--: returns(Optional(Number))
 	local plain = source:gsub("_", ""):gsub("^%+", "")
 	local base, digits = plain:match("^0([ob])(%w+)$")
 	local number = base and digits and tonumber(digits, base == "o" and 8 or 2) or tonumber(plain)
 	return number == number and number or nil
 end
---: is_function(number_of, { String }, { Optional(Number) })
 
 function M.read(spoken, text)
 	--: is(spoken, language.Language); is(text, String)
+	--: returns(Optional(Map(String, Json)), Optional(String))
 	if not json.is_utf8(text) then return nil, "it isn't valid UTF-8" end
 	local doc = language.read_text(spoken, text)
 	local function line_of(at)
 		--: is(at, Number)
+		--: returns(String)
 		local _, count = text:sub(1, at):gsub("\n", "")
 		return "line " .. count + 1
 	end
-	--: is_function(line_of, { Number }, { String })
 	local wrong = doc.mistakes(nil)[1]
 	if wrong then
 		-- A file without anything is a mistake in JSON.
@@ -37,9 +38,11 @@ function M.read(spoken, text)
 	end
 	local function fields_at(at, key)
 		--: is(at, Number); is(key, String)
+		--: returns(Map(String, Json))
 		local fields = {} --: is(fields, Map(String, Json))
 		local function value_of(one)
 			--: is(one, Entry)
+			--: returns(Json)
 			if one.kind == "record" then return { is = "object", fields = fields_at(one.value_from, one.key) } end
 			if one.kind == "list" then
 				local items = {} --: is(items, List(Json))
@@ -55,16 +58,13 @@ function M.read(spoken, text)
 			elseif one.kind == "nothing" then return { is = "null" } end
 			return meant or typed
 		end
-		--: is_function(value_of, { Entry }, { Json })
 		for _, one in ipairs(language.entries(doc.inside(at, key))) do fields[one.name or ""] = value_of(one) end
 		return fields
 	end
-	--: is_function(fields_at, { Number, String }, { Map(String, Json) })
 	local top = doc.inside(language.WHOLE, "").entry(1)
 	if not top then return {}, nil end
 	if top.kind ~= "record" then return nil, "it isn't a table" end
 	return attempt(function() return fields_at(top.value_from, top.key) end)
 end
---: is_function(M.read, { language.Language, String }, { Optional(Map(String, Json)), Optional(String) })
 
 return M

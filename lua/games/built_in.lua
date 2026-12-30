@@ -34,11 +34,11 @@ return function(options)
 			end
 			local function wait(hear)
 				--: is(hear, results.Told(results.Nothing))
+				--: returns(results.Running)
 				if not is_running then return results.later(tools, hear, results.nothing) end
 				waiting[#waiting + 1] = hear
 				return { stop = function() for at, one in ipairs(waiting) do if one == hear then return table.remove(waiting, at) end end end }
 			end
-			--: is_function(wait, { results.Told(results.Nothing) }, { results.Running })
 			local own_play = { wait_for_end = wait, quit = function(hear)
 				--: is(hear, results.Told(results.Nothing))
 				local running = wait(hear)

@@ -404,21 +404,23 @@ function M.nothing() end
 -- For `close` in views that never write anything.
 function M.at_once(told)
 	--: is(told, Function({}, {}))
+	--: returns()
 	told()
 end
---: is_function(M.at_once, { Function({}, {}) }, {})
 
-function M.no_actions() return {} end
---: is_function(M.no_actions, {}, { List(invoking.Action) })
+function M.no_actions()
+	--: returns(List(invoking.Action))
+	return {}
+end
 
 -- Where a window reacts to the pointer if clicks go through what is empty in it, for every kind of thing; as View's takes.
 function M.taken(view, seen, w, h)
 	--: is(view, View); is(seen, seens.Seen); is(w, Number); is(h, Number)
+	--: returns(Optional(Takes))
 	local takes = view.takes
 	if takes then return takes(w, h) end
 	if view.is_paper and seen.window > 0 then return nil end
 	return {}
 end
---: is_function(M.taken, { View, seens.Seen, Number, Number }, { Optional(Takes) })
 
 return M

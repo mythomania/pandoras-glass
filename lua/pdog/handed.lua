@@ -31,6 +31,7 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 	--: is(path_of, Function({ String }, { Optional(String) }))
 	--: is(shown, Function({ String }, { String }))
 	--: is(read, Function({ String }, { Optional(String), Optional(String) }))
+	--: returns(selections.Offered)
 	local at, addresses, paths, loose = {}, {}, {}, {}
 	--: is(at, List(Json)); is(addresses, List(String)); is(paths, List(String)); is(loose, List(thing.Thing))
 	for i, one in ipairs(all) do
@@ -41,6 +42,7 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 	-- The addresses of all of them as files, of which some may have to be made first.
 	local function as_files(give)
 		--: is(give, Function({ Optional(List(String)) }, {}))
+		--: returns()
 		if #loose == 0 or not files_of then return give(addresses) end
 		files_of(loose, function(made)
 			if not made then return give(nil) end
@@ -50,7 +52,6 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 			give(out)
 		end)
 	end
-	--: is_function(as_files, { Function({ Optional(List(String)) }, {}) }, {})
 	local own = json.write_any({ is = "object", fields = { verb = verb, at = { is = "list", items = at } } })
 	local first = all[1]
 	local picture, picture_path = first and #all == 1 and PICTURES[texts.fold(first.name:match("%.([^.]+)$") or "")] or nil, first and path_of(first.at)
@@ -70,12 +71,12 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 		else give(nil) end
 	end }
 end
---: is_function(M.offer, { List(thing.Thing), String, Function({ String }, { Optional(String) }), Function({ String }, { String }), Function({ String }, { Optional(String), Optional(String) }), Optional(Function({ List(thing.Thing), Function({ Optional(List(String)) }, {}) }, {})) }, { selections.Offered })
 
 function M.instead(offered, given, address)
 	--: is(offered, selections.Offered)
 	--: is(given, way.Given)
 	--: is(address, Function({ String, String }, { Optional(String) }))
+	--: returns(selections.Offered)
 	return { types = { M.OWN, "text/uri-list", given.type }, keeps = { M.OWN, given.type }, write = function(mime, give)
 		if mime == M.OWN then return offered.write(mime, give) end
 		given.write(function(content)
@@ -85,10 +86,10 @@ function M.instead(offered, given, address)
 		end)
 	end }
 end
---: is_function(M.instead, { selections.Offered, way.Given, Function({ String, String }, { Optional(String) }) }, { selections.Offered })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(String), List(String))
 	local at = {} --: is(at, List(String))
 	local verb = attempt(function()
 		local f = values.fields(json.read_any(text))
@@ -98,6 +99,5 @@ function M.read(text)
 	if not verb then return nil, at end
 	return verb, at
 end
---: is_function(M.read, { String }, { Optional(String), List(String) })
 
 return M

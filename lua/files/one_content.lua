@@ -18,6 +18,7 @@ local unpacked = require("files.unpacked")
 
 local function new(options)
 	--: is(options, Options)
+	--: returns(insides.Format)
 	local tools = options.tools
 	-- The surrounding file of each content. Contents are the same file if those are.
 	local outer_of = weak_map() --: is(outer_of, Map(files.File, files.File))
@@ -26,6 +27,7 @@ local function new(options)
 	function content_of(outer, seen)
 		--: is(outer, files.File)
 		--: is(seen, Seen)
+		--: returns(files.File)
 		local read_part = unpacked.reader(tools, seen.start, seen.size_bytes)
 		local outer_replace, outer_in_pieces, pack = outer.replace, outer.replace_in_pieces, seen.pack
 		local content = { is_same_as = function(other)
@@ -39,6 +41,7 @@ local function new(options)
 		local function replaced(steps, told)
 			--: is(steps, results.Steps)
 			--: is(told, results.Told(files.File))
+			--: returns(results.Told(files.File))
 			return function(result)
 				--: is(result, results.Result(files.File))
 				if result.is ~= "done" then return told(result) end
@@ -46,7 +49,6 @@ local function new(options)
 				options.look(steps, new, function(trouble) told({ is = "unclear", why = "it was written, but can't be read back: " .. results.why(trouble) }) end, function(now) told(results.done(content_of(new, now))) end)
 			end
 		end
-		--: is_function(replaced, { results.Steps, results.Told(files.File) }, { results.Told(files.File) })
 		if pack and (outer_replace or outer_in_pieces) then
 			local pieces = outer_in_pieces ~= nil and not outer.is_size_needed_first
 			if outer_in_pieces and pieces then
@@ -99,7 +101,6 @@ local function new(options)
 		end
 		return content
 	end
-	--: is_function(content_of, { files.File, Seen }, { files.File })
 
 	return { name = options.name, recognize = options.recognize, look_inside = function(file, told)
 		local steps = results.steps()
@@ -110,6 +111,5 @@ local function new(options)
 		return steps.running
 	end }
 end
---: is_function(new, { Options }, { insides.Format })
 
 return new

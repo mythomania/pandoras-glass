@@ -13,6 +13,7 @@ local FOR, FIRST = 2000, 100
 
 function M.new(browser)
 	--: is(browser, browsers.Window)
+	--: returns(Function({}, {}))
 	local till, root, listens = 0, browser.document.documentElement, false
 	local function look()
 		local seen = browser.visualViewport
@@ -32,6 +33,5 @@ function M.new(browser)
 		browser.setTimeout(look, FIRST)
 	end
 end
---: is_function(M.new, { browsers.Window }, { Function({}, {}) })
 
 return M

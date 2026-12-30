@@ -20,6 +20,7 @@ return function(o)
 	-- hear: the folder that is in the file, or nil and why there is none.
 	local function look(around, hear)
 		--: is(around, way.Around); is(hear, Function({ Optional(thing.Thing), String }, {}))
+		--: returns()
 		local folder_at = disk.inside_at_of(around.reach, thing.place(around.thing.at))
 		if not folder_at then return hear(nil, "") end
 		around.reach.find(folder_at, function(found)
@@ -32,9 +33,9 @@ return function(o)
 			hear({ at = folder_at, seen = found.value.at, type = part.type, name = around.thing.name, value = part.value, can = part.can }, "")
 		end)
 	end
-	--: is_function(look, { way.Around, Function({ Optional(thing.Thing), String }, {}) }, {})
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		look(around, function(folder, why)
 			if not folder then
 				-- Of what is an archive by its name, people want to know why it doesn't open as one.
@@ -46,10 +47,10 @@ return function(o)
 			o.folder.open(around, told)
 		end)
 	end
-	--: is_function(open, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 	local own = { id = "archive", shows = "files.file.File", open = open } --: is(own, way.Way)
 	local function other(fits, kind, first)
 		--: is(fits, Function({ String }, { Boolean })); is(kind, Optional(Function({ way.Around }, { Optional(also.Kind) }))); is(first, Optional(Function({ way.Around }, { Boolean })))
+		--: returns(also.Other)
 		local out = { as = "archive", action = "as_archive", open = function(around, told)
 			look(around, function(folder)
 				if not folder then return told(nil) end
@@ -65,6 +66,5 @@ return function(o)
 		end, offers = function(_, begins, hear) hear(fits(begins)) end, shares = false, blocked = "", cant = "Can't show the file as an archive: it can't be read.", first = first, kind = kind } --: is(out, also.Other)
 		return out
 	end
-	--: is_function(other, { Function({ String }, { Boolean }), Optional(Function({ way.Around }, { Optional(also.Kind) })), Optional(Function({ way.Around }, { Boolean })) }, { also.Other })
 	return { way = own, other = other }
 end

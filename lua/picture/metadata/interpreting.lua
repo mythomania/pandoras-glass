@@ -33,30 +33,31 @@ M.MOST_COMMON = { "Image generation", "Hidden in the pixels", "Character card", 
 
 local function says(all, what)
 	--: is(all, All); is(what, String)
+	--: returns()
 	for _, one in ipairs(all.contents) do if one == what then return end end
 	all.contents[#all.contents + 1] = what
 end
---: is_function(says, { All, String }, {})
 
 local function section(all, name, list)
 	--: is(all, All); is(name, String); is(list, List(Entry))
+	--: returns()
 	if #list > 0 then all.sections[#all.sections + 1] = entries.group(name, list) end
 end
---: is_function(section, { All, String, List(Entry) }, {})
 
 -- Bytes. An index stores this for each image.
 local MOST_TO_FIND = 100000
 
 local function find_by(all, name, text)
 	--: is(all, All); is(name, String); is(text, Optional(String))
+	--: returns()
 	if not text or text == "" then return end
 	-- Not in the middle of a character.
 	if #text > MOST_TO_FIND then text = text:sub(1, MOST_TO_FIND):gsub("[\192-\255]?[\128-\191]*$", "") end
 	all.properties[#all.properties + 1] = { is = "text", name = name, text = text }
 end
---: is_function(find_by, { All, String, Optional(String) }, {})
 local function find_by_prompt(all, list)
 	--: is(all, All); is(list, List(Entry))
+	--: returns()
 	find_by(all, "prompt", entries.text_of(list, "Prompt"))
 	for _, one in ipairs(list) do
 		local inside = one.entries or {} --: is(inside, List(Entry))
@@ -64,24 +65,24 @@ local function find_by_prompt(all, list)
 		if one.name == "Settings" then find_by(all, "model", entries.text_of(inside, "Model")) end
 	end
 end
---: is_function(find_by_prompt, { All, List(Entry) }, {})
 
 local function kilobytes(size)
 	--: is(size, Number)
+	--: returns(String)
 	if size < 1000 then return size .. (size == 1 and " byte" or " bytes") end
 	return size < 1e6 and ("%.1f kB"):format(size / 1e3) or ("%.1f MB"):format(size / 1e6)
 end
---: is_function(kilobytes, { Number }, { String })
 
 local function has_prompt(list)
 	--: is(list, List(Entry))
+	--: returns(Boolean)
 	for _, one in ipairs(list) do if one.name == "Prompt" then return true end end
 	return false
 end
---: is_function(has_prompt, { List(Entry) }, { Boolean })
 
 local function read_generated(all)
 	--: is(all, All)
+	--: returns()
 	local fields = {} --: is(fields, Map(String, String))
 	for name, text in pairs(all.fields) do fields[name] = text end
 	local comment_tag = nil --: is(comment_tag, Optional(tiffs.Tag))
@@ -108,10 +109,10 @@ local function read_generated(all)
 	find_by_prompt(all, out)
 	says(all, has_prompt(out) and "prompt" or "image generation settings")
 end
---: is_function(read_generated, { All }, {})
 
 local function read_hidden(all)
 	--: is(all, All)
+	--: returns()
 	local hidden = all.hidden
 	if not hidden then return end
 	local fields = generators.fields_in(hidden.text)
@@ -127,10 +128,10 @@ local function read_hidden(all)
 	find_by_prompt(all, out)
 	says(all, "metadata hidden in the pixels")
 end
---: is_function(read_hidden, { All }, {})
 
 local function read_card(all)
 	--: is(all, All)
+	--: returns()
 	local content = all.fields.ccv3 or all.fields.chara
 	if not content then return end
 	local out = generators.card(hash.from_base64(content))
@@ -140,12 +141,12 @@ local function read_card(all)
 	-- What pdog.recognized finds the format by, where the beginning of the file doesn't show it.
 	find_by(all, "contains", "character_card")
 end
---: is_function(read_card, { All }, {})
 
 -- Summary: EXIF comes first, as cameras write it, then XMP, then IPTC.
 
 local function exif_value(all, list, number)
 	--: is(all, All); is(list, String); is(number, Number)
+	--: returns(Optional(String))
 	for _, tiff in ipairs(all.tiffs) do
 		local tag = tiffs.find(tiff, list, number)
 		local value = tag and not all.taken_tags[tag] and exif_tags.value(tiff, list, tag)
@@ -153,34 +154,34 @@ local function exif_value(all, list, number)
 	end
 	return nil
 end
---: is_function(exif_value, { All, String, Number }, { Optional(String) })
 local function xmp_value(all, name)
 	--: is(all, All); is(name, String)
+	--: returns(Optional(String))
 	for _, one in ipairs(all.xmps) do
 		local value = xmps.find(one, name)
 		if value then return value end
 	end
 	return nil
 end
---: is_function(xmp_value, { All, String }, { Optional(String) })
 local function iptc_value(all, number)
 	--: is(all, All); is(number, Number)
+	--: returns(Optional(String))
 	for _, one in ipairs(all.iptcs) do
 		local list = one[number]
 		if list then return table.concat(list, ", ") end
 	end
 	return nil
 end
---: is_function(iptc_value, { All, Number }, { Optional(String) })
 
 local function degrees(value, positive, negative)
 	--: is(value, Number); is(positive, String); is(negative, String)
+	--: returns(String)
 	return (("%.6f"):format(math.abs(value)):gsub("0+$", ""):gsub("%.$", "")) .. "° " .. (value < 0 and negative or positive)
 end
---: is_function(degrees, { Number, String, String }, { String })
 
 local function coordinate(all, ref, number, name)
 	--: is(all, All); is(ref, Number); is(number, Number); is(name, String)
+	--: returns(Optional(Number))
 	for _, tiff in ipairs(all.tiffs) do
 		local tag, side = tiffs.find(tiff, "GPS", number), tiffs.find(tiff, "GPS", ref)
 		local v = tag and tiffs.numbers(tiff, tag) or {} --: is(v, List(Number))
@@ -192,10 +193,10 @@ local function coordinate(all, ref, number, name)
 	if not d then return nil end
 	return ((tonumber(d) or 0) + (tonumber(m) or 0) / 60 + (tonumber(s) or 0) / 3600) * ((letter == "S" or letter == "W") and -1 or 1)
 end
---: is_function(coordinate, { All, Number, Number, String }, { Optional(Number) })
 
 local function join(list, between)
 	--: is(list, List(Optional(String))); is(between, String)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i = 1, 8 do
 		local one = list[i]
@@ -203,18 +204,18 @@ local function join(list, between)
 	end
 	return table.concat(out, between)
 end
---: is_function(join, { List(Optional(String)), String }, { String })
 
 local function read_summary(all)
 	--: is(all, All)
+	--: returns()
 	local out = {} --: is(out, List(Entry))
 	local function add(name, what, value)
 		--: is(name, String); is(what, String); is(value, Optional(String))
+		--: returns()
 		if not value or not value:find("%S") then return end
 		entries.add(out, name, value)
 		says(all, what)
 	end
-	--: is_function(add, { String, String, Optional(String) }, {})
 	add("Title", "title", xmp_value(all, "dc:title") or iptc_value(all, 5) or exif_value(all, "Image", 40091))
 	add("Description", "description", exif_value(all, "Image", 270) or xmp_value(all, "dc:description") or iptc_value(all, 120))
 	add("Keywords", "keywords", xmp_value(all, "dc:subject") or iptc_value(all, 25) or exif_value(all, "Image", 40094))
@@ -246,7 +247,6 @@ local function read_summary(all)
 	end
 	if clock then all.properties[#all.properties + 1] = { is = "time", name = "taken_at", unix_seconds = clock } end
 end
---: is_function(read_summary, { All }, {})
 
 -- Tags that lead to other lists, and those that have a section of their own.
 local ELSEWHERE = { [34665] = true, [34853] = true, [40965] = true, [330] = true, [700] = true, [33723] = true, [34377] = true, [34675] = true } --: is(ELSEWHERE, Set(Number))
@@ -254,6 +254,7 @@ local HEAD_TAGS = { [271] = "camera", [272] = "camera", [37500] = "camera", [420
 
 local function read_exif(all)
 	--: is(all, All)
+	--: returns()
 	local is_file = all.found.format == "TIFF"
 	for _, tiff in ipairs(all.tiffs) do
 		local out = {} --: is(out, List(Entry))
@@ -277,10 +278,10 @@ local function read_exif(all)
 		section(all, is_file and "TIFF tags" or "EXIF", out)
 	end
 end
---: is_function(read_exif, { All }, {})
 
 local function read_rest(all)
 	--: is(all, All)
+	--: returns()
 	for _, one in ipairs(all.xmps) do section(all, "XMP", xmps.entries(one)) end
 	for _, one in ipairs(all.iptcs) do section(all, "IPTC", iptc.entries(one)) end
 	local texts, others = {}, {} --: is(texts, List(Entry)); is(others, List(Entry))
@@ -299,7 +300,6 @@ local function read_rest(all)
 	section(all, "Text", texts)
 	section(all, "Other data", others)
 end
---: is_function(read_rest, { All }, {})
 
 -- In the order in which they are shown. A later one only shows texts that no earlier one has taken.
 local readers = {
@@ -313,6 +313,7 @@ local readers = {
 
 function M.interpret(found, hidden, size)
 	--: is(found, founds.Found); is(hidden, Optional(stealth.Hidden)); is(size, Number)
+	--: returns(Meaning)
 	local all = { found = found, hidden = hidden, size = size, tiffs = {}, xmps = {}, iptcs = {}, fields = {}, taken = {}, taken_tags = {}, contents = {}, sections = {}, properties = {} } --: is(all, All)
 	for _, one in ipairs(found.blocks) do
 		if one.kind == "text" then all.fields[one.name] = all.fields[one.name] or one.bytes
@@ -341,6 +342,5 @@ function M.interpret(found, hidden, size)
 	section(all, "File", file)
 	return { sections = all.sections, contents = all.contents, properties = all.properties }
 end
---: is_function(M.interpret, { founds.Found, Optional(stealth.Hidden), Number }, { Meaning })
 
 return M

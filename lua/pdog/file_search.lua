@@ -39,6 +39,7 @@ M.MOST = MOST
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Search)
 	return function(path, wanted, changed, add, ended)
 		--: is(path, String); is(wanted, Wanted); is(changed, Map(String, String)); is(add, Function({ List(Found) }, {})); is(ended, Function({ Skipped, Boolean }, {}))
 		local steps, count = results.steps(), 0
@@ -49,6 +50,7 @@ function M.new(o)
 
 		local function is_wanted(entry, name, levels)
 			--: is(entry, folders.Entry); is(name, String); is(levels, List(left_out.Level))
+			--: returns(Boolean)
 			local is_folder = entry.is == "folder"
 			if not is_folder and entry.is ~= "file" then return false end
 			if ignoring.says(exclude, name, is_folder) then
@@ -65,11 +67,11 @@ function M.new(o)
 			end
 			return is_folder or #include == 0 or ignoring.is_in(include, name, false)
 		end
-		--: is_function(is_wanted, { folders.Entry, String, List(left_out.Level) }, { Boolean })
 
 		-- The same files, each read before it's asked for (files.read_ahead).
 		local function ahead(items)
 			--: is(items, List(folders.Entry))
+			--: returns(List(folders.Entry))
 			local out, all, read = {}, {}, nil --: is(out, List(folders.Entry)); is(all, List(files.File)); is(read, Optional(Function({ Number, results.Told(results.Content(String)) }, { results.Running })))
 			for _, one in ipairs(items) do
 				if one.is == "file" then
@@ -83,13 +85,13 @@ function M.new(o)
 			read = read_ahead.of(all)
 			return out
 		end
-		--: is_function(ahead, { List(folders.Entry) }, { List(folders.Entry) })
 
 		-- The same folder with only what is wanted.
 		local without = nil --: is(without, Optional(Function({ folders.Folder, String, List(left_out.Level) }, { folders.Folder })))
 		without = function(folder, from, levels)
 			local function hear(told, now)
 				--: is(told, Told); is(now, List(left_out.Level))
+				--: returns(Told)
 				return function(listed)
 					--: is(listed, results.Result(results.Part(folders.Entry)))
 					if listed.is ~= "done" then return told(listed) end
@@ -109,7 +111,6 @@ function M.new(o)
 					told(results.part(out, list_more, listed.value.losses))
 				end
 			end
-			--: is_function(hear, { Told, List(left_out.Level) }, { Told })
 			return { find_one = folder.find_one, list = function(told)
 				if wanted.has_ignored then return folder.list(hear(told, levels)) end
 				local own = results.steps()
@@ -124,6 +125,7 @@ function M.new(o)
 		local known = weak_map() --: is(known, Map(files.File, Found))
 		local function found_in(content, told)
 			--: is(content, String); is(told, Function({ Found, Boolean }, {}))
+			--: returns(results.Running)
 			local step, is_stopped = wanted.matching.begin(content, math.max(0, MOST - count)), false
 			local function go_on()
 				if is_stopped then return end
@@ -134,7 +136,6 @@ function M.new(o)
 			go_on()
 			return { stop = function() is_stopped = true end }
 		end
-		--: is_function(found_in, { String, Function({ Found, Boolean }, {}) }, { results.Running })
 		local has_more, held = false, 0
 		-- Counts one that can't be searched, by its first bytes.
 		local function not_text(begins)
@@ -175,6 +176,7 @@ function M.new(o)
 			end
 			local function look(at, tail)
 				--: is(at, Number); is(tail, String)
+				--: returns()
 				if at >= size then return told(results.done(nil)) end
 				own.now(file.read_part({ from_byte = at, count_bytes = PART }, function(part)
 					if part.is ~= "done" then return not_read(part) end
@@ -184,7 +186,6 @@ function M.new(o)
 					look(at + #part.value, wanted.matching.overlap > 0 and text:sub(-wanted.matching.overlap) or "")
 				end))
 			end
-			--: is_function(look, { Number, String }, {})
 			if size <= SMALL then read_all() else
 				own.now(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
 					if begun.is ~= "done" then return not_read(begun) end
@@ -204,6 +205,7 @@ function M.new(o)
 		local is_changed = {} --: is(is_changed, Set(String))
 		local function add_changed(levels, told)
 			--: is(levels, List(left_out.Level)); is(told, Function({}, {}))
+			--: returns()
 			local paths, names, out = {}, {}, {} --: is(paths, List(String)); is(names, List(String)); is(out, List(Found))
 			for one in pairs(changed) do if one:sub(1, #root + 1) == root .. "/" then paths[#paths + 1] = one end end
 			table.sort(paths)
@@ -221,6 +223,7 @@ function M.new(o)
 			end
 			local function next_(i)
 				--: is(i, Number)
+				--: returns()
 				local name = names[i]
 				if not name then
 					if #out > 0 then add(out) end
@@ -234,10 +237,8 @@ function M.new(o)
 					next_(i + 1)
 				end))
 			end
-			--: is_function(next_, { Number }, {})
 			next_(1)
 		end
-		--: is_function(add_changed, { List(left_out.Level), Function({}, {}) }, {})
 
 		local function begin(levels)
 			--: is(levels, List(left_out.Level))
@@ -256,6 +257,7 @@ function M.new(o)
 			end
 			local function take(i)
 				--: is(i, Number)
+				--: returns()
 				local one = waiting[i]
 				if not one then return finish() end
 				local entry = one.entry
@@ -278,7 +280,6 @@ function M.new(o)
 				if known[file] or count >= MOST then return told(results.done(nil)) end
 				steps.now(read_text(file, nil, told))
 			end
-			--: is_function(take, { Number }, {})
 			local function heard(listed)
 				--: is(listed, results.Result(results.Part(folder_finding.Found)))
 				if listed.is == "stopped" then return end
@@ -295,11 +296,13 @@ function M.new(o)
 			-- Everything below a folder, by reading it. from: its path relative to `path`: "" or "a/b/".
 			local function go_through(from, own_levels)
 				--: is(from, String); is(own_levels, List(left_out.Level))
+				--: returns()
 				local own = {} --: is(own, List(String))
 				for one in from:gmatch("[^/]+") do own[#own + 1] = tostring(one) end
 				local findable = folder_finding.findable(o.tools, again(o.folder(from == "" and path or root .. "/" .. from:sub(1, -2)), from, own_levels), read_text)
 				local function placed(told)
 					--: is(told, results.Told(results.Part(folder_finding.Found)))
+					--: returns(results.Told(results.Part(folder_finding.Found)))
 					return function(part)
 						--: is(part, results.Result(results.Part(folder_finding.Found)))
 						if part.is ~= "done" or from == "" then return told(part) end
@@ -313,13 +316,12 @@ function M.new(o)
 						told(results.part(items, more and function(told_more) return more(placed(told_more)) end or nil, part.value.losses))
 					end
 				end
-				--: is_function(placed, { results.Told(results.Part(folder_finding.Found)) }, { results.Told(results.Part(folder_finding.Found)) })
 				steps.now(findable.find(conditions, placed(heard)))
 			end
-			--: is_function(go_through, { String, List(left_out.Level) }, {})
 			-- Of what the index knows, only that which is wanted.
 			local function narrowed(list)
 				--: is(list, List(folder_finding.Found))
+				--: returns(List(folder_finding.Found))
 				local kept, entries, names = {}, {}, {} --: is(kept, List(folder_finding.Found)); is(entries, List(folders.Entry)); is(names, List(List(String)))
 				for _, one in ipairs(list) do
 					local entry = one.entry
@@ -330,14 +332,15 @@ function M.new(o)
 				for i, entry in ipairs(ahead(entries)) do kept[i] = { entry = entry, folder_names = names[i] or {} } end
 				return kept
 			end
-			--: is_function(narrowed, { List(folder_finding.Found) }, { List(folder_finding.Found) })
 			local function by_index(place, unread)
 				--: is(place, Place); is(unread, List(folder_finding.Found))
+				--: returns()
 				local index = place.index
 				local state = index.state()
 				skipped.by_index, skipped.is_checking = true, not state.is_known or not state.is_heard
 				local function hear(told)
 					--: is(told, results.Told(results.Part(folder_finding.Found)))
+					--: returns(results.Told(results.Part(folder_finding.Found)))
 					return function(part)
 						--: is(part, results.Result(results.Part(folder_finding.Found)))
 						if part.is ~= "done" then return told(part) end
@@ -345,7 +348,6 @@ function M.new(o)
 						told(results.part(narrowed(part.value.items), more and function(told_more) return more(hear(told_more)) end or nil, {}))
 					end
 				end
-				--: is_function(hear, { results.Told(results.Part(folder_finding.Found)) }, { results.Told(results.Part(folder_finding.Found)) })
 				left[1] = function() steps.now(index.find(place.below, conditions, hear(heard))) end
 				-- What is left out isn't in the index, but where it is.
 				for _, what in ipairs({ "hidden", "ignored" }) do
@@ -383,7 +385,6 @@ function M.new(o)
 					heard(results.part(narrowed(unread), nil, {}))
 				end))
 			end
-			--: is_function(by_index, { Place, List(folder_finding.Found) }, {})
 			add_changed(levels, function()
 				local place = o.index and o.index(path)
 				-- Without a text that is in every match, the index would only say that all files have to be read.
@@ -400,6 +401,5 @@ function M.new(o)
 		return steps.running
 	end
 end
---: is_function(M.new, { Options }, { Search })
 
 return M

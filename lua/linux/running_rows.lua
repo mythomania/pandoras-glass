@@ -37,6 +37,7 @@ return function(o)
 		local room = o.memory.Bytes(MOST)
 		local function read(path)
 			--: is(path, String)
+			--: returns(Optional(String))
 			local fd = c.open(path, c.O_RDONLY + c.O_CLOEXEC + c.O_NONBLOCK)
 			if not fd then return nil end
 			local count = c.read(fd, room)
@@ -44,7 +45,6 @@ return function(o)
 			if count == MOST then return (files.read_file(path)) end
 			return count and room:text(0, count) or nil
 		end
-		--: is_function(read, { String }, { Optional(String) })
 		local programs = processes({ tools = tools, machine = { processes = own.processes, process = own.process }, read_file = read, watch = watching({ c = c, memory = o.memory, socket = o.socket }).process,
 			signal = signals(c), user_id = nil, below = nil })
 		local names = nil --: is(names, Optional(Map(Number, String)))

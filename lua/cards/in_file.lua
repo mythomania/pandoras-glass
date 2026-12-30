@@ -26,6 +26,7 @@ local HEAD = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//pdog//calendars//EN\r\
 local function split(text, kind)
 	--: is(text, String)
 	--: is(kind, Kind)
+	--: returns(Optional(Whole))
 	local deepest, has_begun = kind == "calendar" and 1 or 0, false
 	local head, foot, blocks, depth, current, name, uid, count = {}, {}, {}, 0, {}, "", nil, 0
 	--: is(head, List(String)); is(foot, List(String)); is(blocks, List(Block)); is(current, List(String)); is(uid, Optional(String))
@@ -53,17 +54,17 @@ local function split(text, kind)
 	if depth ~= 0 or not has_begun and text:find("%S") then return nil end
 	return { head = table.concat(head), blocks = blocks, foot = table.concat(foot) }
 end
---: is_function(split, { String, Kind }, { Optional(Whole) })
 local function not_whole(kind)
 	--: is(kind, Kind)
+	--: returns(String)
 	return kind == "calendar" and "the file isn't a whole calendar" or "the file isn't a whole list of contacts"
 end
---: is_function(not_whole, { Kind }, { String })
 
 -- The cards by their keys, and the keys in order.
 local function cards_in(whole, kind)
 	--: is(whole, Whole)
 	--: is(kind, Kind)
+	--: returns(Map(String, String), List(String))
 	local texts, order, zones = {}, {}, {}
 	--: is(texts, Map(String, String)); is(order, List(String)); is(zones, List(String))
 	for _, one in ipairs(whole.blocks) do
@@ -79,7 +80,6 @@ local function cards_in(whole, kind)
 	for uid, text in pairs(texts) do texts[uid] = whole.head .. (text:find("TZID", 1, true) and all_zones or "") .. text .. "END:VCALENDAR\r\n" end
 	return texts, order
 end
---: is_function(cards_in, { Whole, Kind }, { Map(String, String), List(String) })
 
 -- The text with this card in the place of the one with this uid; nil: none.
 local function with(whole, uid, new, kind)
@@ -87,6 +87,7 @@ local function with(whole, uid, new, kind)
 	--: is(uid, String)
 	--: is(new, Optional(String))
 	--: is(kind, Kind)
+	--: returns(String)
 	local parts, zones, is_there = {}, {}, false
 	--: is(parts, List(String)); is(zones, Set(String))
 	for _, one in ipairs(whole.blocks) do if one.name == "VTIMEZONE" then zones[one.text:match("TZID:%s*([^\r\n]*)") or ""] = true end end
@@ -108,13 +109,14 @@ local function with(whole, uid, new, kind)
 	local is_calendar = kind == "calendar"
 	return (is_calendar and whole.head == "" and HEAD or whole.head) .. table.concat(parts) .. (is_calendar and "END:VCALENDAR\r\n" or "")
 end
---: is_function(with, { Whole, String, Optional(String), Kind }, { String })
 
 -- list and find_one of what is in the text that read tells.
 local function reading(read, kind, make)
 	--: is(read, Function({ results.Told(String) }, { Running })); is(kind, Kind); is(make, Function({ String, String }, { Card }))
+	--: returns(card.Cards)
 	local function look(told, next_)
 		--: is(told, Function({ results.Trouble }, {})); is(next_, Function({ Map(String, String), List(String) }, {}))
+		--: returns(Running)
 		return read(function(result)
 			if result.is ~= "done" then return told(result) end
 			local whole = split(result.value, kind)
@@ -122,7 +124,6 @@ local function reading(read, kind, make)
 			next_(cards_in(whole, kind))
 		end)
 	end
-	--: is_function(look, { Function({ results.Trouble }, {}), Function({ Map(String, String), List(String) }, {}) }, { Running })
 	return { list = function(_, told)
 		return look(told, function(texts, order)
 			local all = {}
@@ -149,17 +150,17 @@ local function reading(read, kind, make)
 		end)
 	end }
 end
---: is_function(reading, { Function({ results.Told(String) }, { Running }), Kind, Function({ String, String }, { Card }) }, { card.Cards })
 
 function M.only_read(read, kind)
 	--: is(read, Function({ results.Told(String) }, { Running }))
 	--: is(kind, Kind)
+	--: returns(card.Cards)
 	return reading(read, kind, function(uid, text) return { key = uid, text = text } end)
 end
---: is_function(M.only_read, { Function({ results.Told(String) }, { Running }), Kind }, { card.Cards })
 
 function M.of(options)
 	--: is(options, Options)
+	--: returns(card.Cards)
 	local file, kind = text_file.open(options.folder, options.name), options.kind
 	local make
 	-- before: the text that is to be replaced, or nil if there has to be none. new: nil: none is left
@@ -168,6 +169,7 @@ function M.of(options)
 		--: is(before, Optional(String))
 		--: is(new, Optional(String))
 		--: is(told, results.Told(String))
+		--: returns(Running)
 		return file.change(function(text)
 			local whole = split(text, kind)
 			if not whole then return nil, not_whole(kind) end
@@ -175,11 +177,11 @@ function M.of(options)
 			return with(whole, uid, new, kind), nil
 		end, told)
 	end
-	--: is_function(change, { String, Optional(String), Optional(String), results.Told(String) }, { Running })
 	-- Its zones and its head are those of the whole file, so what it is then is read from that.
 	local function tell(uid, told)
 		--: is(uid, String)
 		--: is(told, results.Told(Card))
+		--: returns(results.Told(String))
 		return function(result)
 			--: is(result, results.Result(String))
 			if result.is ~= "done" then return told(result) end
@@ -187,14 +189,13 @@ function M.of(options)
 			told(results.done(make(uid, whole and cards_in(whole, kind)[uid] or "")))
 		end
 	end
-	--: is_function(tell, { String, results.Told(Card) }, { results.Told(String) })
 	make = function(uid, text)
 		--: is(uid, String)
 		--: is(text, String)
+		--: returns(Card)
 		return { key = uid, text = text, replace = function(new, told) return change(uid, text, new, tell(uid, told)) end,
 			remove = function(told) return change(uid, text, nil, function(result) if result.is == "done" then told(results.nothing) else told(result) end end) end }
 	end
-	--: is_function(make, { String, String }, { Card })
 
 	local own = reading(file.read, kind, make)
 	local compare = own.list_changes
@@ -221,6 +222,5 @@ function M.of(options)
 	own.add, own.remove_all = function(new, told) return change(new.uid, nil, new.text, tell(new.uid, told)) end, file.remove
 	return own
 end
---: is_function(M.of, { Options }, { card.Cards })
 
 return M

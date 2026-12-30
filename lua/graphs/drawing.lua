@@ -39,22 +39,23 @@ local MOST_TEXT = 4000
 
 local function mixed(one, other, part)
 	--: is(one, Number); is(other, Number); is(part, Number)
+	--: returns(Number)
 	local out = 0xff000000
 	for _, unit in ipairs({ 2 ^ 16, 2 ^ 8, 1 }) do
 		out = out + floor(floor(one / unit) % 256 * part + floor(other / unit) % 256 * (1 - part) + 0.5) * unit
 	end
 	return out
 end
---: is_function(mixed, { Number, Number, Number }, { Number })
 
 local function thin(color, part)
 	--: is(color, Number); is(part, Number)
+	--: returns(Number)
 	return floor(255 * part + 0.5) * 2 ^ 24 + color % 2 ^ 24
 end
---: is_function(thin, { Number, Number }, { Number })
 
 local function color_of(type)
 	--: is(type, Optional(String))
+	--: returns(Optional(Number))
 	if not type then return nil end
 	local known = TYPES[type]
 	if known then return known end
@@ -62,21 +63,21 @@ local function color_of(type)
 	for i = 1, #type do sum = (sum * 31 + (type:byte(i) or 0)) % 65521 end
 	return OTHERS[sum % #OTHERS + 1]
 end
---: is_function(color_of, { Optional(String) }, { Optional(Number) })
 
 -- Without control characters, and not longer than can be seen.
 local function clean(text, is_wrapped)
 	--: is(text, String); is(is_wrapped, Boolean)
+	--: returns(String)
 	local most = is_wrapped and MOST_TEXT or 300
 	if #text > most then text = text:sub(1, most):gsub("[\192-\255]?[\128-\191]*$", "") end
 	if is_wrapped then return (text:gsub("\r\n?", "\n"):gsub("[%z\1-\9\11-\31]", " ")) end
 	return (text:gsub("[%z\1-\32]+", " "))
 end
---: is_function(clean, { String, Boolean }, { String })
 
 -- On one line, shortened with an ellipsis if it's wider than this.
 local function laid(text, style, most)
 	--: is(text, String); is(style, layouts.Wanted); is(most, Number)
+	--: returns(Optional(layouts.Layout))
 	if most < 4 then return nil end
 	text = clean(text, false)
 	local layout = layouts.new(text, style)
@@ -89,13 +90,13 @@ local function laid(text, style, most)
 	end
 	return short
 end
---: is_function(laid, { String, layouts.Wanted, Number }, { Optional(layouts.Layout) })
 
 local Drawing = {}
 Drawing.__index = Drawing
 
 local function curve_of(self, link)
 	--: is(self, Drawing); is(link, graphs.Link)
+	--: returns(Curve)
 	local from, to = link.from, link.to
 	local a, b = self.heights[from], self.heights[to]
 	local x0, y0 = from.x + from.w, from.y + (a and a.outputs[link.from_port] or TITLE / 2)
@@ -106,10 +107,10 @@ local function curve_of(self, link)
 	if highlights.contrast(color, colors.solid) < 2 then color = mixed(color, colors.ink, 0.7) end
 	return { x0 = min(x0, x1 - bend) - 2, y0 = min(y0, y1) - 2, x1 = max(x0 + bend, x1) + 2, y1 = max(y0, y1) + 2, from_x = x0, from_y = y0, to_x = x1, to_y = y1, bend = bend, color = color, link = link }
 end
---: is_function(curve_of, { Drawing, graphs.Link }, { Curve })
 
 function M.new(graph, o)
 	--: is(graph, graphs.Graph); is(o, Options)
+	--: returns(Drawing)
 	local around, heights = {}, {} --: is(around, List(boxes.Box)); is(heights, Map(graphs.Node, Heights))
 	for i, node in ipairs(graph.nodes) do
 		around[i] = { x0 = node.x, y0 = node.y, x1 = node.x + node.w, y1 = node.y + node.h }
@@ -130,7 +131,6 @@ function M.new(graph, o)
 	drawing.tree = boxes(bounds)
 	return drawing
 end
---: is_function(M.new, { graphs.Graph, Options }, { Drawing })
 
 local function draw_curve(list, curve, thick, scale)
 	--: is(list, display.DisplayList); is(curve, Curve); is(thick, Number); is(scale, Number)
@@ -150,19 +150,23 @@ end
 -- One node, from 0, 0 on.
 local function node_list(self, node, detail)
 	--: is(self, Drawing); is(node, graphs.Node); is(detail, Number)
+	--: returns(display.DisplayList)
 	local list, colors, w, h = display.new(), self.o.colors, node.w, node.h
 	local ground, bar = node.ground or mixed(colors.ink, colors.solid, 0.05), node.color or mixed(colors.ink, colors.solid, 0.16)
 	local function faded(color)
 		--: is(color, Number)
+		--: returns(Number)
 		local tint = node.tint
 		if tint then color = mixed(tint, color, 0.2) end
 		return node.is_pale and mixed(color, colors.solid, 0.5) or color
 	end
-	--: is_function(faded, { Number }, { Number })
 	ground, bar = faded(ground), faded(bar)
 	-- The file decides the colors of a node, so the letters go by them.
-	local function ink_on(color) return highlights.contrast(0xffffffff, color) > highlights.contrast(0xff000000, color) and 0xffffffff or 0xff000000 end
-	--: is_function(ink_on, { Number }, { Number })
+	local function ink_on(color)
+		--: is(color, Number)
+		--: returns(Number)
+		return highlights.contrast(0xffffffff, color) > highlights.contrast(0xff000000, color) and 0xffffffff or 0xff000000
+	end
 	local ink, edge = faded(mixed(ink_on(ground), ground, 0.9)), mixed(colors.ink, colors.solid, 0.35)
 	list:round_rect(0, 0, w, h, 8, ground, 1, edge)
 	-- The lower corners of the title are straight, unless it's all there is.
@@ -216,7 +220,6 @@ local function node_list(self, node, detail)
 	end
 	return list
 end
---: is_function(node_list, { Drawing, graphs.Node, Number }, { display.DisplayList })
 
 local function draw_group(self, list, group, has_text)
 	--: is(self, Drawing); is(list, display.DisplayList); is(group, graphs.Group); is(has_text, Boolean)

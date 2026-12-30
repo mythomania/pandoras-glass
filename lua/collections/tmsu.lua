@@ -38,17 +38,18 @@ local MOST_BYTES = 60000
 -- As TMSU reads it: "\" before any character is that character, and "=", spaces and what queries are made of mean something without.
 local function escaped(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("[^%w\128-\255]", "\\%0"))
 end
---: is_function(escaped, { String }, { String })
 local function written(one)
 	--: is(one, named_texts.NamedText)
+	--: returns(String)
 	if one.text == "" then return escaped(one.name) end
 	return escaped(one.name) .. "=" .. escaped(one.text)
 end
---: is_function(written, { named_texts.NamedText }, { String })
 local function read_tag(line)
 	--: is(line, String)
+	--: returns(named_texts.NamedText)
 	local before, text, is_value, at = "", "", false, 1
 	while at <= #line do
 		local one = line:sub(at, at)
@@ -61,7 +62,6 @@ local function read_tag(line)
 	if is_value then return { name = before, text = text } end
 	return { name = text, text = "" }
 end
---: is_function(read_tag, { String }, { named_texts.NamedText })
 
 return function(options)
 	--: is(options, Options)
@@ -81,6 +81,7 @@ return function(options)
 		--: is(found, Map(String, folders.PlacedFile))
 		--: is(fail, Fail)
 		--: is(next_, Function({}, {}))
+		--: returns()
 		steps.now(results.list_all(at.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return fail(listed) end
@@ -96,15 +97,14 @@ return function(options)
 			end
 			for _, one in ipairs(listed.value) do take(one) end
 			local function go_on()
+				--: returns()
 				local one = table.remove(below)
 				if not one then return next_() end
 				walk(steps, one, prefix .. one.name .. "/", is_wanted, found, fail, go_on)
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end))
 	end
-	--: is_function(walk, { results.Steps, folders.Folder, String, Function({ String }, { Boolean }), Map(String, folders.PlacedFile), Fail, Function({}, {}) }, {})
 
 	-- The names in TMSU of which a file must have one to fit, by the first condition that says so, or nil if none does. Queries fold letters, which TMSU doesn't.
 	local function needed(steps, conditions, fail, next_)
@@ -112,6 +112,7 @@ return function(options)
 		--: is(conditions, List(property.Condition))
 		--: is(fail, Fail)
 		--: is(next_, Function({ Optional(List(String)) }, {}))
+		--: returns()
 		local name, tag = nil, nil
 		--: is(name, Optional(String)); is(tag, Optional(String))
 		local function look(one)
@@ -136,7 +137,6 @@ return function(options)
 			next_(names)
 		end)
 	end
-	--: is_function(needed, { results.Steps, List(property.Condition), Fail, Function({ Optional(List(String)) }, {}) }, {})
 
 	-- The paths that TMSU has with one of these names, or with any if it's nil.
 	local function tagged(steps, names, fail, next_)
@@ -144,6 +144,7 @@ return function(options)
 		--: is(names, Optional(List(String)))
 		--: is(fail, Fail)
 		--: is(next_, Function({ List(String) }, {}))
+		--: returns()
 		local arguments = { tmsu.files.print0() }
 		if names then
 			local some = {} --: is(some, List(String))
@@ -166,7 +167,6 @@ return function(options)
 			next_(paths)
 		end)
 	end
-	--: is_function(tagged, { results.Steps, Optional(List(String)), Fail, Function({ List(String) }, {}) }, {})
 
 	-- The tags of all these paths.
 	local function read_tags(steps, paths, fail, next_)
@@ -174,17 +174,22 @@ return function(options)
 		--: is(paths, List(String))
 		--: is(fail, Fail)
 		--: is(next_, Function({ Tags }, {}))
+		--: returns()
 		local found, at = {}, 1
 		--: is(found, Tags)
 		local function go_on()
+			--: returns()
 			local first = paths[at]
 			if not first then return next_(found) end
 			local asked, bytes = { first }, #first
 			--: is(asked, List(String))
 			at = at + 1
 			-- The answer has the paths in it, with some characters written otherwise: such a file is asked about alone.
-			local function is_plain(path) return path:find("^[%w%./_ -]+$") ~= nil end
-			--: is_function(is_plain, { String }, { Boolean })
+			local function is_plain(path)
+				--: is(path, String)
+				--: returns(Boolean)
+				return path:find("^[%w%./_ -]+$") ~= nil
+			end
 			local is_alone = not is_plain(first)
 			while not is_alone and bytes < MOST_BYTES do
 				local path = paths[at]
@@ -211,10 +216,8 @@ return function(options)
 				go_on()
 			end)
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end
-	--: is_function(read_tags, { results.Steps, List(String), Fail, Function({ Tags }, {}) }, {})
 
 	-- next_ once it's sure that the path still has this file.
 	local function look_again(steps, path, file, fail, next_)
@@ -223,6 +226,7 @@ return function(options)
 		--: is(file, files.File)
 		--: is(fail, Fail)
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local found = {} --: is(found, Map(String, folders.PlacedFile))
 		walk(steps, folder, "", function(on_the_way) return path:sub(1, #on_the_way + 1) == on_the_way .. "/" end, found, fail, function()
 			local placed = found[path]
@@ -230,34 +234,40 @@ return function(options)
 			next_()
 		end)
 	end
-	--: is_function(look_again, { results.Steps, String, files.File, Fail, Function({}, {}) }, {})
 
-	local function change(steps, call, fail, next_) running.run(runner, steps, call, fail, function() next_() end) end
-	--: is_function(change, { results.Steps, words.Call, Fail, Function({}, {}) }, {})
+	local function change(steps, call, fail, next_)
+		--: is(steps, results.Steps); is(call, words.Call); is(fail, Fail); is(next_, Function({}, {}))
+		--: returns()
+		running.run(runner, steps, call, fail, function() next_() end)
+	end
 
 	-- file: the folder's own
 	function M.file(path, file)
 		--: is(path, String)
 		--: is(file, files.File)
-		local function again(told) return function(result)
+		--: returns(files.File)
+		local function again(told)
+			--: is(told, results.Told(files.File))
+			--: returns(results.Told(files.File))
+			return function(result)
 			if result.is ~= "done" then return told(result) end
 			told(results.done(M.file(path, result.value)))
 		end end
-		--: is_function(again, { results.Told(files.File) }, { results.Told(files.File) })
 		local function known(steps, fail, next_)
 			--: is(steps, results.Steps)
 			--: is(fail, Fail)
 			--: is(next_, Function({ List(named_texts.NamedText) }, {}))
+			--: returns()
 			look_again(steps, path, file, fail, function()
 				read_tags(steps, { path }, fail, function(tags) next_(tags[path] or {}) end)
 			end)
 		end
-		--: is_function(known, { results.Steps, Fail, Function({ List(named_texts.NamedText) }, {}) }, {})
 		-- What of these says the same as the property, or what else has its name.
 		local function some_of(tags, this_property, is_same)
 			--: is(tags, List(named_texts.NamedText))
 			--: is(this_property, property.Property)
 			--: is(is_same, Boolean)
+			--: returns(List(named_texts.NamedText))
 			local some = {} --: is(some, List(named_texts.NamedText))
 			for _, one in ipairs(tags) do
 				local own = named_texts.read(one)
@@ -265,39 +275,38 @@ return function(options)
 			end
 			return some
 		end
-		--: is_function(some_of, { List(named_texts.NamedText), property.Property, Boolean }, { List(named_texts.NamedText) })
 		local function untag(steps, tags, fail, next_)
 			--: is(steps, results.Steps)
 			--: is(tags, List(named_texts.NamedText))
 			--: is(fail, Fail)
 			--: is(next_, Function({}, {}))
+			--: returns()
 			if #tags == 0 then return next_() end
 			local arguments = { tmsu.untag.raw("--"), tmsu.untag.raw("./" .. path) }
 			for _, one in ipairs(tags) do arguments[#arguments + 1] = tmsu.untag.raw(written(one)) end
 			change(steps, tmsu.untag.call(arguments), fail, next_)
 		end
-		--: is_function(untag, { results.Steps, List(named_texts.NamedText), Fail, Function({}, {}) }, {})
 		-- is_only: takes the others of this name away
 		local function add(this_property, is_only, told)
 			--: is(this_property, property.Property)
 			--: is(is_only, Boolean)
 			--: is(told, results.Told(Nothing))
+			--: returns(Running)
 			local new, why = named_texts.write(this_property)
 			if not new then return results.later(tools, told, results.failed(why or "")) end
 			return running.queued(runner, function(steps, tell)
 				known(steps, tell, function(tags)
 					local function take_others()
+						--: returns()
 						untag(steps, is_only and some_of(tags, this_property, false) or {}, function(trouble)
 							tell({ is = "unclear", why = "it has " .. this_property.name .. " now, but maybe also as it was before: " .. results.why(trouble) })
 						end, function() tell(results.nothing) end)
 					end
-					--: is_function(take_others, {}, {})
 					if #some_of(tags, this_property, true) > 0 then return take_others() end
 					change(steps, tmsu.tag.call({ tmsu.tag.raw("--"), tmsu.tag.raw("./" .. path), tmsu.tag.raw(written(new)) }), tell, take_others)
 				end)
 			end, told)
 		end
-		--: is_function(add, { property.Property, Boolean, results.Told(Nothing) }, { Running })
 		local replace, replace_in_pieces, set_is_program, delete = file.replace, file.replace_in_pieces, file.set_is_program, file.delete_everywhere
 		local own = { is_same_as = function(other) return file.is_same_as(originals[other] or other) end, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds,
 			is_program = file.is_program, unpacks_before_bytes = file.unpacks_before_bytes, loses_if_changed = file.loses_if_changed, read = file.read, read_part = file.read_part,
@@ -316,6 +325,7 @@ return function(options)
 						if deleted.is ~= "done" then return tell(deleted) end
 						local function forget(paths)
 							--: is(paths, List(String))
+							--: returns()
 							for _, one in ipairs(paths) do
 								if one == path then
 									return change(steps, tmsu.untag.call({ tmsu.untag.all(), tmsu.untag.raw("./" .. path) }), function(trouble)
@@ -325,7 +335,6 @@ return function(options)
 							end
 							tell(results.nothing)
 						end
-						--: is_function(forget, { List(String) }, {})
 						tagged(steps, nil, function(trouble) tell({ is = "unclear", why = "it was deleted, but TMSU may still have its tags: " .. results.why(trouble) }) end, forget)
 					end))
 				end, told)
@@ -344,7 +353,6 @@ return function(options)
 		originals[own] = file
 		return own
 	end
-	--: is_function(M.file, { String, files.File }, { files.File })
 
 	-- Those that fit, by path.
 	--: Described = { file = files.File, properties = List(property.Property), is_shared = Boolean }
@@ -353,6 +361,7 @@ return function(options)
 		--: is(conditions, List(property.Condition))
 		--: is(fail, Fail)
 		--: is(next_, Function({ List(Described) }, {}))
+		--: returns()
 		needed(steps, conditions, fail, function(names) tagged(steps, names, fail, function(paths)
 			local found, on_the_way, has_untagged = {}, {}, property.fits({}, conditions) == true
 			--: is(found, Map(String, folders.PlacedFile)); is(on_the_way, Set(String))
@@ -382,7 +391,6 @@ return function(options)
 			end)
 		end) end)
 	end
-	--: is_function(find, { results.Steps, List(property.Condition), Fail, Function({ List(Described) }, {}) }, {})
 
 	local own = { find = function(conditions, told)
 		return running.queued(runner, function(steps, tell)
@@ -418,6 +426,7 @@ return function(options)
 		own.add_file, own.add_file_in_pieces = placing.new({ tools = tools, folder = folder, name_new_file = name_new_file, describe = function(steps, placed, properties, told)
 			local file, at = M.file(placed.name, placed.file), 0
 			local function go_on()
+				--: returns()
 				at = at + 1
 				local this_property = properties[at]
 				local add = file.add_another_property
@@ -427,7 +436,6 @@ return function(options)
 					go_on()
 				end))
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end })
 	end

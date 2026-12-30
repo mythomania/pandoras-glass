@@ -31,20 +31,21 @@ local PART = 50
 
 local function person(address)
 	--: is(address, mailpit.Address)
+	--: returns(mails.Person)
 	return { name = address.Name or "", address = address.Address or "" }
 end
---: is_function(person, { mailpit.Address }, { mails.Person })
 local function persons(list)
 	--: is(list, Optional(List(mailpit.Address)))
+	--: returns(List(mails.Person))
 	local all = {}
 	--: is(all, List(mails.Person))
 	for i, one in ipairs(list or {}) do all[i] = person(one) end
 	return all
 end
---: is_function(persons, { Optional(List(mailpit.Address)) }, { List(mails.Person) })
 
 function M.mailbox(options)
 	--: is(options, MailboxOptions)
+	--: returns(mails.Mailbox)
 	local tools, connection = options.tools, options.connection
 
 	-- What is changed is always one mail: without any id, Mailpit takes it to mean all.
@@ -71,6 +72,7 @@ function M.mailbox(options)
 		--: is(is_read, Boolean)
 		--: is(labels, List(String))
 		--: is(told, results.Told(Mail))
+		--: returns(results.Running)
 		-- It would leave out those that it can't have, or change them, and say nothing.
 		for _, one in ipairs(labels) do
 			if #one > 100 or one:find("[^%w%-_.@ ]") or one:find("^ ") or one:find(" $") or one:find("  ") or one == "" then
@@ -80,8 +82,11 @@ function M.mailbox(options)
 		local steps = results.steps()
 		if_there(id, steps, told, function()
 			steps.now(mailpit.SetTagsParams(connection, { body = { IDs = only(id), Tags = labels } }, outcomes.expect(true, told, function()
-				local function unclear(trouble) told({ is = "unclear", why = "the labels were set, but can't be read back: " .. results.why(trouble) }) end
-				--: is_function(unclear, { results.Trouble }, {})
+				local function unclear(trouble)
+					--: is(trouble, results.Trouble)
+					--: returns()
+					told({ is = "unclear", why = "the labels were set, but can't be read back: " .. results.why(trouble) })
+				end
 				-- One that it knew before stays in the case that it had.
 				steps.now(mailpit.GetAllTags(connection, {}, outcomes.expect(false, unclear, function(known)
 					--: is(known, List(String))
@@ -95,12 +100,12 @@ function M.mailbox(options)
 		end)
 		return steps.running
 	end
-	--: is_function(set_labels, { String, mailpit.MessageSummary, Boolean, List(String), results.Told(Mail) }, { results.Running })
 	local function changed(id, about, is_read, labels)
 		--: is(id, String)
 		--: is(about, mailpit.MessageSummary)
 		--: is(is_read, Boolean)
 		--: is(labels, List(String))
+		--: returns(Function({ results.Told(Mail) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(Mail))
 			local steps = results.steps()
@@ -112,13 +117,13 @@ function M.mailbox(options)
 			return steps.running
 		end
 	end
-	--: is_function(changed, { String, mailpit.MessageSummary, Boolean, List(String) }, { Function({ results.Told(Mail) }, { results.Running }) })
 
 	mail = function(id, about, is_read, labels)
 		--: is(id, String)
 		--: is(about, mailpit.MessageSummary)
 		--: is(is_read, Boolean)
 		--: is(labels, List(String))
+		--: returns(Mail)
 		local message_id = about.MessageID or ""
 		local made = { key = id, sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), hidden_recipients = persons(about.Bcc), subject = about.Subject or "",
 			reference = message_id ~= "" and { message_id = "<" .. message_id .. ">", earlier_message_ids = {} } or nil, arrived_at_unix_seconds = times.seconds(about.Created or "") or 0, is_read = is_read,
@@ -138,7 +143,6 @@ function M.mailbox(options)
 			end } --: is(made, Mail)
 		return made
 	end
-	--: is_function(mail, { String, mailpit.MessageSummary, Boolean, List(String) }, { Mail })
 	local function told_mail(about)
 		--: is(about, mailpit.MessageSummary)
 		return mail(about.ID or "", about, about.Read == true, about.Tags or {})
@@ -146,9 +150,9 @@ function M.mailbox(options)
 
 	local function came_at(about)
 		--: is(about, mailpit.MessageSummary)
+		--: returns(Number)
 		return times.seconds(about.Created or "") or 0
 	end
-	--: is_function(came_at, { mailpit.MessageSummary }, { Number })
 
 	-- `count` mails from the newest on, but for the first `from`.
 	local function ask(steps, query, from, count, fail, next_)
@@ -174,9 +178,11 @@ function M.mailbox(options)
 		--: is(before, Set(String))
 		--: is(newest, Optional(Number))
 		--: is(told, results.Told(results.Part(Mail)))
+		--: returns(results.Running)
 		local steps = results.steps()
 		local function look(at)
 			--: is(at, Number)
+			--: returns()
 			ask(steps, query, at, PART, told, function(found)
 				local first = found[1]
 				if at > 0 and not (first and before[first.ID or ""]) then return look(math.max(0, at - PART)) end
@@ -197,11 +203,9 @@ function M.mailbox(options)
 				told(results.part(all, function(more) return list(query, at + PART - 1, ids, last, more) end))
 			end)
 		end
-		--: is_function(look, { Number }, {})
 		look(from)
 		return steps.running
 	end
-	--: is_function(list, { Optional(String), Number, Set(String), Optional(Number), results.Told(results.Part(Mail)) }, { results.Running })
 
 	-- All with this one are few: it's copies of one mail.
 	local function look_for(steps, message_id, is_it, told)
@@ -276,6 +280,7 @@ function M.mailbox(options)
 			--: is(fresh, Summaries)
 			local function go(from)
 				--: is(from, Number)
+				--: returns()
 				ask(steps, nil, from, PART, fail, function(found)
 					if is_over then return end
 					local since = newest
@@ -300,7 +305,6 @@ function M.mailbox(options)
 					again()
 				end)
 			end
-			--: is_function(go, { Number }, {})
 			go(0)
 		end
 		look()
@@ -310,16 +314,16 @@ function M.mailbox(options)
 		end }
 	end }
 end
---: is_function(M.mailbox, { MailboxOptions }, { mails.Mailbox })
 function M.account(options)
 	--: is(options, MailboxOptions)
+	--: returns(mails.MailAccount)
 	local mailbox = M.mailbox(options)
 	return { list_mailboxes = function(told) return results.later(options.tools, told, results.done({ mailbox })) end }
 end
---: is_function(M.account, { MailboxOptions }, { mails.MailAccount })
 
 function M.sender(options)
 	--: is(options, SenderOptions)
+	--: returns(mails.MailSender)
 	local from = options.from
 
 	return { send_mail = function(mail, told)
@@ -342,6 +346,5 @@ function M.sender(options)
 		end))
 	end }
 end
---: is_function(M.sender, { SenderOptions }, { mails.MailSender })
 
 return M

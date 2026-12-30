@@ -84,9 +84,9 @@ end
 
 local function board_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(board_watched.Watcher)
 	return { keeps_content = watcher.keeps_content }
 end
---: is_function(board_watcher, { Watcher }, { board_watched.Watcher })
 local function kind_board_File(watcher)
 	--: is(watcher, Watcher)
 	return board_watched.kinds.File(board_watcher(watcher))
@@ -94,9 +94,9 @@ end
 
 local function days_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(days_watched.Watcher)
 	return {  }
 end
---: is_function(days_watcher, { Watcher }, { days_watched.Watcher })
 local function kind_days_Day(watcher)
 	--: is(watcher, Watcher)
 	return days_watched.kinds.Day(days_watcher(watcher))
@@ -104,14 +104,14 @@ end
 
 local function document_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(document_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(document_watcher, { Watcher }, { document_watched.Watcher })
 local function document_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(document_watched.Visitor)
 	return { Document = visitor.Document, Reader = visitor.Reader, Writer = visitor.Writer }
 end
---: is_function(document_visitor, { Visitor }, { document_watched.Visitor })
 local function kind_document_TextBlock(watcher)
 	--: is(watcher, Watcher)
 	return document_watched.kinds.TextBlock(document_watcher(watcher))
@@ -132,14 +132,14 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
@@ -151,14 +151,14 @@ end
 
 local function task_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(task_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(task_watcher, { Watcher }, { task_watched.Watcher })
 local function task_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(task_watched.Visitor)
 	return { Task = visitor.Task, TaskList = visitor.TaskList, TaskAccount = visitor.TaskAccount }
 end
---: is_function(task_visitor, { Visitor }, { task_watched.Visitor })
 local function walk_task_Task(value, visitor)
 	--: is(value, task_watched.Task)
 	--: is(visitor, Visitor)
@@ -171,13 +171,15 @@ end
 
 function kinds.AttachedFile(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.AttachedFile, notebook.AttachedFile))
 	local function unwrap(value)
 		--: is(value, notebook.AttachedFile)
+		--: returns(notebook.AttachedFile)
 		return AttachedFile_originals[value] or value
 	end
-	--: is_function(unwrap, { notebook.AttachedFile }, { notebook.AttachedFile })
 	local function wrap(value)
 		--: is(value, notebook.AttachedFile)
+		--: returns(notebook.AttachedFile)
 		local own_read = value.read
 		local kept = {} --: is(kept, List(notebook.AttachedFile))
 		local function on() return kept[1] or value end
@@ -193,10 +195,8 @@ function kinds.AttachedFile(watcher)
 		AttachedFile_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { notebook.AttachedFile }, { notebook.AttachedFile })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.AttachedFile, { Watcher }, { watching.Kind(notebook.AttachedFile, notebook.AttachedFile) })
 function texts.AttachedFile(value)
 	--: is(value, notebook.AttachedFile)
 	return watching.fields("AttachedFile", watching.field("name", watching.quoted(value.name)))
@@ -210,15 +210,15 @@ end
 
 function kinds.NewFile(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NewFile, NewFile))
 	local function note(value)
 		--: is(value, notebook.NewFile)
+		--: returns(NewFile)
 		local own = { name = value.name, content = watching.content(keeps(watcher, "NewFile.content")).note(value.content) } --: is(own, NewFile)
 		return own
 	end
-	--: is_function(note, { notebook.NewFile }, { NewFile })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewFile, { Watcher }, { watching.Kind(notebook.NewFile, NewFile) })
 function texts.NewFile(value)
 	--: is(value, NewFile)
 	return watching.fields("NewFile", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
@@ -226,20 +226,22 @@ end
 
 function kinds.Note(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Note, Note))
 	local function note(value)
 		--: is(value, notebook.Note)
+		--: returns(Note)
 		local own = { key = value.key, title = watching.content(keeps(watcher, "Note.title")).note(value.title), properties = watching.list(kind_property_Property(watcher)).note(value.properties), day = value.day, read = value.read, list_links_here = value.list_links_here } --: is(own, Note)
 		if keeps(watcher, "Note.title") and keeps(watcher, "Text.text") then Note_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { notebook.Note }, { Note })
 	local function unwrap(value)
 		--: is(value, notebook.Note)
+		--: returns(notebook.Note)
 		return Note_originals[value] or value
 	end
-	--: is_function(unwrap, { notebook.Note }, { notebook.Note })
 	local function wrap(value)
 		--: is(value, notebook.Note)
+		--: returns(notebook.Note)
 		local own_read = value.read
 		local own_list_links_here = value.list_links_here
 		local kept = {} --: is(kept, List(notebook.Note))
@@ -262,10 +264,8 @@ function kinds.Note(watcher)
 		Note_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { notebook.Note }, { notebook.Note })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Note, { Watcher }, { watching.Kind(notebook.Note, Note) })
 function texts.Note(value)
 	--: is(value, Note)
 	return watching.fields("Note", watching.field("key", watching.quoted(value.key)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)) .. watching.field("day", watching.optional_text(days_watched.texts.Day)(value.day)))
@@ -279,15 +279,15 @@ end
 
 function kinds.Saying(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Saying, Saying))
 	local function note(value)
 		--: is(value, notebook.Saying)
+		--: returns(Saying)
 		local own = { block = kind_document_Block(watcher).note(value.block), properties = watching.list(kind_property_Property(watcher)).note(value.properties) } --: is(own, Saying)
 		return own
 	end
-	--: is_function(note, { notebook.Saying }, { Saying })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Saying, { Watcher }, { watching.Kind(notebook.Saying, Saying) })
 function texts.Saying(value)
 	--: is(value, Saying)
 	return watching.fields("Saying", watching.field("block", document_watched.texts.Block(value.block)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
@@ -295,28 +295,28 @@ end
 
 function kinds.TaskThere(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.TaskThere, TaskThere))
 	local function note(value)
 		--: is(value, notebook.TaskThere)
+		--: returns(TaskThere)
 		local own = { block = watching.optional(kind_document_Block(watcher)).note(value.block), task = kind_task_Task(watcher).note(value.task) } --: is(own, TaskThere)
 		return own
 	end
-	--: is_function(note, { notebook.TaskThere }, { TaskThere })
 	local function unwrap(value)
 		--: is(value, notebook.TaskThere)
+		--: returns(notebook.TaskThere)
 		return { block = value.block, task = kind_task_Task(watcher).unwrap(value.task) }
 	end
-	--: is_function(unwrap, { notebook.TaskThere }, { notebook.TaskThere })
 	local function wrap(value)
 		--: is(value, notebook.TaskThere)
+		--: returns(notebook.TaskThere)
 		return {
 			block = value.block,
 			task = kind_task_Task(watcher).wrap(value.task),
 		}
 	end
-	--: is_function(wrap, { notebook.TaskThere }, { notebook.TaskThere })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.TaskThere, { Watcher }, { watching.Kind(notebook.TaskThere, TaskThere) })
 function texts.TaskThere(value)
 	--: is(value, TaskThere)
 	return watching.fields("TaskThere", watching.field("block", watching.optional_text(document_watched.texts.Block)(value.block)) .. watching.field("task", task_watched.texts.Task(value.task)))
@@ -329,19 +329,21 @@ end
 
 function kinds.Page(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Page, Page))
 	local function note(value)
 		--: is(value, notebook.Page)
+		--: returns(Page)
 		local own = { note = kinds.Note(watcher).note(value.note), document = kind_document_Document(watcher).note(value.document), links = watching.list(kinds.Link(watcher)).note(value.links), sayings = watching.list(kinds.Saying(watcher)).note(value.sayings), tasks = watching.list(kinds.TaskThere(watcher)).note(value.tasks), board = watching.optional(kind_board_File(watcher)).note(value.board) } --: is(own, Page)
 		return own
 	end
-	--: is_function(note, { notebook.Page }, { Page })
 	local function unwrap(value)
 		--: is(value, notebook.Page)
+		--: returns(notebook.Page)
 		return { note = kinds.Note(watcher).unwrap(value.note), document = kind_document_Document(watcher).unwrap(value.document), links = watching.list(kinds.Link(watcher)).unwrap(value.links), sayings = value.sayings, tasks = watching.list(kinds.TaskThere(watcher)).unwrap(value.tasks), board = value.board }
 	end
-	--: is_function(unwrap, { notebook.Page }, { notebook.Page })
 	local function wrap(value)
 		--: is(value, notebook.Page)
+		--: returns(notebook.Page)
 		return {
 			note = kinds.Note(watcher).wrap(value.note),
 			document = kind_document_Document(watcher).wrap(value.document),
@@ -351,10 +353,8 @@ function kinds.Page(watcher)
 			board = value.board,
 		}
 	end
-	--: is_function(wrap, { notebook.Page }, { notebook.Page })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Page, { Watcher }, { watching.Kind(notebook.Page, Page) })
 function texts.Page(value)
 	--: is(value, Page)
 	return watching.fields("Page", watching.field("note", texts.Note(value.note)) .. watching.field("document", document_watched.texts.Document(value.document)) .. watching.field("links", watching.list_text(texts.Link)(value.links)) .. watching.field("sayings", watching.list_text(texts.Saying)(value.sayings)) .. watching.field("tasks", watching.list_text(texts.TaskThere)(value.tasks)) .. watching.field("board", watching.optional_text(board_watched.texts.File)(value.board)))
@@ -370,20 +370,22 @@ end
 
 function kinds.ToNote(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.ToNote, ToNote))
 	local function note(value)
 		--: is(value, notebook.ToNote)
+		--: returns(ToNote)
 		local own = { is = "note", part = watching.optional(watching.content(keeps(watcher, "ToNote.part"))).note(value.part), open = value.open } --: is(own, ToNote)
 		if keeps(watcher, "ToNote.part") then ToNote_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { notebook.ToNote }, { ToNote })
 	local function unwrap(value)
 		--: is(value, notebook.ToNote)
+		--: returns(notebook.ToNote)
 		return ToNote_originals[value] or value
 	end
-	--: is_function(unwrap, { notebook.ToNote }, { notebook.ToNote })
 	local function wrap(value)
 		--: is(value, notebook.ToNote)
+		--: returns(notebook.ToNote)
 		local own_open = value.open
 		local kept = {} --: is(kept, List(notebook.ToNote))
 		local function on() return note(kept[1] or value) end
@@ -399,10 +401,8 @@ function kinds.ToNote(watcher)
 		ToNote_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { notebook.ToNote }, { notebook.ToNote })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.ToNote, { Watcher }, { watching.Kind(notebook.ToNote, ToNote) })
 function texts.ToNote(value)
 	--: is(value, ToNote)
 	return watching.fields("ToNote", watching.field("part", watching.optional_text(watching.content_text)(value.part)))
@@ -416,22 +416,22 @@ end
 
 function kinds.ToFile(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.ToFile, notebook.ToFile))
 	local function unwrap(value)
 		--: is(value, notebook.ToFile)
+		--: returns(notebook.ToFile)
 		return { is = "file", file = kinds.AttachedFile(watcher).unwrap(value.file) }
 	end
-	--: is_function(unwrap, { notebook.ToFile }, { notebook.ToFile })
 	local function wrap(value)
 		--: is(value, notebook.ToFile)
+		--: returns(notebook.ToFile)
 		return {
 			is = "file",
 			file = kinds.AttachedFile(watcher).wrap(value.file),
 		}
 	end
-	--: is_function(wrap, { notebook.ToFile }, { notebook.ToFile })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.ToFile, { Watcher }, { watching.Kind(notebook.ToFile, notebook.ToFile) })
 function texts.ToFile(value)
 	--: is(value, notebook.ToFile)
 	return watching.fields("ToFile", watching.field("file", texts.AttachedFile(value.file)))
@@ -444,15 +444,15 @@ end
 
 function kinds.ToAddress(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.ToAddress, ToAddress))
 	local function note(value)
 		--: is(value, notebook.ToAddress)
+		--: returns(ToAddress)
 		local own = { is = "address", address = watching.content(keeps(watcher, "ToAddress.address")).note(value.address) } --: is(own, ToAddress)
 		return own
 	end
-	--: is_function(note, { notebook.ToAddress }, { ToAddress })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.ToAddress, { Watcher }, { watching.Kind(notebook.ToAddress, ToAddress) })
 function texts.ToAddress(value)
 	--: is(value, ToAddress)
 	return watching.fields("ToAddress", watching.field("address", watching.content_text(value.address)))
@@ -460,24 +460,25 @@ end
 
 function kinds.ToNothing(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.ToNothing, ToNothing))
 	local function note(value)
 		--: is(value, notebook.ToNothing)
+		--: returns(ToNothing)
 		local own = { is = "nothing yet", title = watching.content(keeps(watcher, "ToNothing.title")).note(value.title) } --: is(own, ToNothing)
 		return own
 	end
-	--: is_function(note, { notebook.ToNothing }, { ToNothing })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.ToNothing, { Watcher }, { watching.Kind(notebook.ToNothing, ToNothing) })
 function texts.ToNothing(value)
 	--: is(value, ToNothing)
 	return watching.fields("ToNothing", watching.field("title", watching.content_text(value.title)))
 end
 
 function kinds.ToUnknown(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(notebook.ToUnknown, notebook.ToUnknown))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.ToUnknown, { Watcher }, { watching.Kind(notebook.ToUnknown, notebook.ToUnknown) })
 function texts.ToUnknown(value)
 	--: is(value, notebook.ToUnknown)
 	return watching.fields("ToUnknown", watching.field("why", watching.quoted(value.why)))
@@ -485,6 +486,7 @@ end
 
 function kinds.Target(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Target, Target))
 	local function note(value)
 		--: is(value, notebook.Target)
 		if value.is == "note" then return kinds.ToNote(watcher).note(value)
@@ -511,7 +513,6 @@ function kinds.Target(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Target, { Watcher }, { watching.Kind(notebook.Target, Target) })
 function texts.Target(value)
 	--: is(value, Target)
 		if value.is == "note" then return texts.ToNote(value)
@@ -532,19 +533,21 @@ end
 
 function kinds.Link(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Link, Link))
 	local function note(value)
 		--: is(value, notebook.Link)
+		--: returns(Link)
 		local own = { block = watching.optional(kind_document_TextBlock(watcher)).note(value.block), from_byte = value.from_byte, to_byte = value.to_byte, property_name = value.property_name, is_embedded = value.is_embedded, to = kinds.Target(watcher).note(value.to) } --: is(own, Link)
 		return own
 	end
-	--: is_function(note, { notebook.Link }, { Link })
 	local function unwrap(value)
 		--: is(value, notebook.Link)
+		--: returns(notebook.Link)
 		return { block = value.block, from_byte = value.from_byte, to_byte = value.to_byte, property_name = value.property_name, is_embedded = value.is_embedded, to = kinds.Target(watcher).unwrap(value.to) }
 	end
-	--: is_function(unwrap, { notebook.Link }, { notebook.Link })
 	local function wrap(value)
 		--: is(value, notebook.Link)
+		--: returns(notebook.Link)
 		return {
 			block = value.block,
 			from_byte = value.from_byte,
@@ -554,10 +557,8 @@ function kinds.Link(watcher)
 			to = kinds.Target(watcher).wrap(value.to),
 		}
 	end
-	--: is_function(wrap, { notebook.Link }, { notebook.Link })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Link, { Watcher }, { watching.Kind(notebook.Link, Link) })
 function texts.Link(value)
 	--: is(value, Link)
 	return watching.fields("Link", watching.field("block", watching.optional_text(document_watched.texts.TextBlock)(value.block)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("property_name", watching.optional_text(watching.quoted)(value.property_name)) .. watching.field("is_embedded", watching.boolean_text(value.is_embedded)) .. watching.field("to", texts.Target(value.to)))
@@ -570,29 +571,29 @@ end
 
 function kinds.Spot(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Spot, Spot))
 	local function note(value)
 		--: is(value, notebook.Spot)
+		--: returns(Spot)
 		local own = { page = kinds.Page(watcher).note(value.page), block = watching.optional(kind_document_Block(watcher)).note(value.block), is_part_lost = value.is_part_lost } --: is(own, Spot)
 		return own
 	end
-	--: is_function(note, { notebook.Spot }, { Spot })
 	local function unwrap(value)
 		--: is(value, notebook.Spot)
+		--: returns(notebook.Spot)
 		return { page = kinds.Page(watcher).unwrap(value.page), block = value.block, is_part_lost = value.is_part_lost }
 	end
-	--: is_function(unwrap, { notebook.Spot }, { notebook.Spot })
 	local function wrap(value)
 		--: is(value, notebook.Spot)
+		--: returns(notebook.Spot)
 		return {
 			page = kinds.Page(watcher).wrap(value.page),
 			block = value.block,
 			is_part_lost = value.is_part_lost,
 		}
 	end
-	--: is_function(wrap, { notebook.Spot }, { notebook.Spot })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Spot, { Watcher }, { watching.Kind(notebook.Spot, Spot) })
 function texts.Spot(value)
 	--: is(value, Spot)
 	return watching.fields("Spot", watching.field("page", texts.Page(value.page)) .. watching.field("block", watching.optional_text(document_watched.texts.Block)(value.block)) .. watching.field("is_part_lost", watching.boolean_text(value.is_part_lost)))
@@ -605,28 +606,28 @@ end
 
 function kinds.Reference(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Reference, Reference))
 	local function note(value)
 		--: is(value, notebook.Reference)
+		--: returns(Reference)
 		local own = { page = kinds.Page(watcher).note(value.page), link = kinds.Link(watcher).note(value.link) } --: is(own, Reference)
 		return own
 	end
-	--: is_function(note, { notebook.Reference }, { Reference })
 	local function unwrap(value)
 		--: is(value, notebook.Reference)
+		--: returns(notebook.Reference)
 		return { page = kinds.Page(watcher).unwrap(value.page), link = kinds.Link(watcher).unwrap(value.link) }
 	end
-	--: is_function(unwrap, { notebook.Reference }, { notebook.Reference })
 	local function wrap(value)
 		--: is(value, notebook.Reference)
+		--: returns(notebook.Reference)
 		return {
 			page = kinds.Page(watcher).wrap(value.page),
 			link = kinds.Link(watcher).wrap(value.link),
 		}
 	end
-	--: is_function(wrap, { notebook.Reference }, { notebook.Reference })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Reference, { Watcher }, { watching.Kind(notebook.Reference, Reference) })
 function texts.Reference(value)
 	--: is(value, Reference)
 	return watching.fields("Reference", watching.field("page", texts.Page(value.page)) .. watching.field("link", texts.Link(value.link)))
@@ -640,29 +641,29 @@ end
 
 function kinds.GoalNote(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.GoalNote, GoalNote))
 	local function note(value)
 		--: is(value, notebook.GoalNote)
+		--: returns(GoalNote)
 		local own = { is = "note", page = kinds.Page(watcher).note(value.page), block = watching.optional(kind_document_Block(watcher)).note(value.block) } --: is(own, GoalNote)
 		return own
 	end
-	--: is_function(note, { notebook.GoalNote }, { GoalNote })
 	local function unwrap(value)
 		--: is(value, notebook.GoalNote)
+		--: returns(notebook.GoalNote)
 		return { is = "note", page = kinds.Page(watcher).unwrap(value.page), block = value.block }
 	end
-	--: is_function(unwrap, { notebook.GoalNote }, { notebook.GoalNote })
 	local function wrap(value)
 		--: is(value, notebook.GoalNote)
+		--: returns(notebook.GoalNote)
 		return {
 			is = "note",
 			page = kinds.Page(watcher).wrap(value.page),
 			block = value.block,
 		}
 	end
-	--: is_function(wrap, { notebook.GoalNote }, { notebook.GoalNote })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.GoalNote, { Watcher }, { watching.Kind(notebook.GoalNote, GoalNote) })
 function texts.GoalNote(value)
 	--: is(value, GoalNote)
 	return watching.fields("GoalNote", watching.field("page", texts.Page(value.page)) .. watching.field("block", watching.optional_text(document_watched.texts.Block)(value.block)))
@@ -675,6 +676,7 @@ end
 
 function kinds.Goal(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Goal, Goal))
 	local function note(value)
 		--: is(value, notebook.Goal)
 		if value.is == "note" then return kinds.GoalNote(watcher).note(value)
@@ -698,7 +700,6 @@ function kinds.Goal(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Goal, { Watcher }, { watching.Kind(notebook.Goal, Goal) })
 function texts.Goal(value)
 	--: is(value, Goal)
 		if value.is == "note" then return texts.GoalNote(value)
@@ -717,19 +718,21 @@ end
 
 function kinds.NewNote(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NewNote, NewNote))
 	local function note(value)
 		--: is(value, notebook.NewNote)
+		--: returns(NewNote)
 		local own = { is = "new note", title = watching.optional(watching.content(keeps(watcher, "NewNote.title"))).note(value.title), day = value.day, blocks = watching.list(kind_document_Block(watcher)).note(value.blocks), properties = watching.list(kind_property_Property(watcher)).note(value.properties), board = watching.optional(kind_board_File(watcher)).note(value.board), links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).note(value.links) } --: is(own, NewNote)
 		return own
 	end
-	--: is_function(note, { notebook.NewNote }, { NewNote })
 	local function unwrap(value)
 		--: is(value, notebook.NewNote)
+		--: returns(notebook.NewNote)
 		return { is = "new note", title = value.title, day = value.day, blocks = value.blocks, properties = value.properties, board = value.board, links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).unwrap(value.links) }
 	end
-	--: is_function(unwrap, { notebook.NewNote }, { notebook.NewNote })
 	local function wrap(value)
 		--: is(value, notebook.NewNote)
+		--: returns(notebook.NewNote)
 		return {
 			is = "new note",
 			title = value.title,
@@ -740,10 +743,8 @@ function kinds.NewNote(watcher)
 			links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).wrap(value.links),
 		}
 	end
-	--: is_function(wrap, { notebook.NewNote }, { notebook.NewNote })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NewNote, { Watcher }, { watching.Kind(notebook.NewNote, NewNote) })
 function texts.NewNote(value)
 	--: is(value, NewNote)
 	return watching.fields("NewNote", watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("day", watching.optional_text(days_watched.texts.Day)(value.day)) .. watching.field("blocks", watching.list_text(document_watched.texts.Block)(value.blocks)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)) .. watching.field("board", watching.optional_text(board_watched.texts.File)(value.board)) .. watching.field("links", watching.optional_text(watching.list_text(texts.NewNoteLink))(value.links)))
@@ -756,29 +757,29 @@ end
 
 function kinds.GoalNew(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.GoalNew, GoalNew))
 	local function note(value)
 		--: is(value, notebook.GoalNew)
+		--: returns(GoalNew)
 		local own = { is = "new note", note = kinds.NewNote(watcher).note(value.note), block = watching.optional(kind_document_Block(watcher)).note(value.block) } --: is(own, GoalNew)
 		return own
 	end
-	--: is_function(note, { notebook.GoalNew }, { GoalNew })
 	local function unwrap(value)
 		--: is(value, notebook.GoalNew)
+		--: returns(notebook.GoalNew)
 		return { is = "new note", note = kinds.NewNote(watcher).unwrap(value.note), block = value.block }
 	end
-	--: is_function(unwrap, { notebook.GoalNew }, { notebook.GoalNew })
 	local function wrap(value)
 		--: is(value, notebook.GoalNew)
+		--: returns(notebook.GoalNew)
 		return {
 			is = "new note",
 			note = kinds.NewNote(watcher).wrap(value.note),
 			block = value.block,
 		}
 	end
-	--: is_function(wrap, { notebook.GoalNew }, { notebook.GoalNew })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.GoalNew, { Watcher }, { watching.Kind(notebook.GoalNew, GoalNew) })
 function texts.GoalNew(value)
 	--: is(value, GoalNew)
 	return watching.fields("GoalNew", watching.field("note", texts.NewNote(value.note)) .. watching.field("block", watching.optional_text(document_watched.texts.Block)(value.block)))
@@ -791,6 +792,7 @@ end
 
 function kinds.GoalOfNew(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.GoalOfNew, GoalOfNew))
 	local function note(value)
 		--: is(value, notebook.GoalOfNew)
 		if value.is == "note" then return kinds.GoalNote(watcher).note(value)
@@ -817,7 +819,6 @@ function kinds.GoalOfNew(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.GoalOfNew, { Watcher }, { watching.Kind(notebook.GoalOfNew, GoalOfNew) })
 function texts.GoalOfNew(value)
 	--: is(value, GoalOfNew)
 		if value.is == "note" then return texts.GoalNote(value)
@@ -838,19 +839,21 @@ end
 
 function kinds.NewNoteLink(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NewNoteLink, NewNoteLink))
 	local function note(value)
 		--: is(value, notebook.NewNoteLink)
+		--: returns(NewNoteLink)
 		local own = { block = kind_document_TextBlock(watcher).note(value.block), from_byte = value.from_byte, to_byte = value.to_byte, is_embedded = value.is_embedded, to = kinds.GoalOfNew(watcher).note(value.to) } --: is(own, NewNoteLink)
 		return own
 	end
-	--: is_function(note, { notebook.NewNoteLink }, { NewNoteLink })
 	local function unwrap(value)
 		--: is(value, notebook.NewNoteLink)
+		--: returns(notebook.NewNoteLink)
 		return { block = value.block, from_byte = value.from_byte, to_byte = value.to_byte, is_embedded = value.is_embedded, to = kinds.GoalOfNew(watcher).unwrap(value.to) }
 	end
-	--: is_function(unwrap, { notebook.NewNoteLink }, { notebook.NewNoteLink })
 	local function wrap(value)
 		--: is(value, notebook.NewNoteLink)
+		--: returns(notebook.NewNoteLink)
 		return {
 			block = value.block,
 			from_byte = value.from_byte,
@@ -859,10 +862,8 @@ function kinds.NewNoteLink(watcher)
 			to = kinds.GoalOfNew(watcher).wrap(value.to),
 		}
 	end
-	--: is_function(wrap, { notebook.NewNoteLink }, { notebook.NewNoteLink })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NewNoteLink, { Watcher }, { watching.Kind(notebook.NewNoteLink, NewNoteLink) })
 function texts.NewNoteLink(value)
 	--: is(value, NewNoteLink)
 	return watching.fields("NewNoteLink", watching.field("block", document_watched.texts.TextBlock(value.block)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("is_embedded", watching.boolean_text(value.is_embedded)) .. watching.field("to", texts.GoalOfNew(value.to)))
@@ -875,29 +876,29 @@ end
 
 function kinds.NewBoard(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NewBoard, NewBoard))
 	local function note(value)
 		--: is(value, notebook.NewBoard)
+		--: returns(NewBoard)
 		local own = { is = "new board", page = kinds.Page(watcher).note(value.page), board = kind_board_File(watcher).note(value.board) } --: is(own, NewBoard)
 		return own
 	end
-	--: is_function(note, { notebook.NewBoard }, { NewBoard })
 	local function unwrap(value)
 		--: is(value, notebook.NewBoard)
+		--: returns(notebook.NewBoard)
 		return { is = "new board", page = kinds.Page(watcher).unwrap(value.page), board = value.board }
 	end
-	--: is_function(unwrap, { notebook.NewBoard }, { notebook.NewBoard })
 	local function wrap(value)
 		--: is(value, notebook.NewBoard)
+		--: returns(notebook.NewBoard)
 		return {
 			is = "new board",
 			page = kinds.Page(watcher).wrap(value.page),
 			board = value.board,
 		}
 	end
-	--: is_function(wrap, { notebook.NewBoard }, { notebook.NewBoard })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NewBoard, { Watcher }, { watching.Kind(notebook.NewBoard, NewBoard) })
 function texts.NewBoard(value)
 	--: is(value, NewBoard)
 	return watching.fields("NewBoard", watching.field("page", texts.Page(value.page)) .. watching.field("board", board_watched.texts.File(value.board)))
@@ -910,19 +911,21 @@ end
 
 function kinds.NewContent(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NewContent, NewContent))
 	local function note(value)
 		--: is(value, notebook.NewContent)
+		--: returns(NewContent)
 		local own = { is = "new content", page = kinds.Page(watcher).note(value.page), document = kind_document_Document(watcher).note(value.document), joins = value.joins } --: is(own, NewContent)
 		return own
 	end
-	--: is_function(note, { notebook.NewContent }, { NewContent })
 	local function unwrap(value)
 		--: is(value, notebook.NewContent)
+		--: returns(notebook.NewContent)
 		return { is = "new content", page = kinds.Page(watcher).unwrap(value.page), document = kind_document_Document(watcher).unwrap(value.document), joins = value.joins }
 	end
-	--: is_function(unwrap, { notebook.NewContent }, { notebook.NewContent })
 	local function wrap(value)
 		--: is(value, notebook.NewContent)
+		--: returns(notebook.NewContent)
 		return {
 			is = "new content",
 			page = kinds.Page(watcher).wrap(value.page),
@@ -930,10 +933,8 @@ function kinds.NewContent(watcher)
 			joins = value.joins,
 		}
 	end
-	--: is_function(wrap, { notebook.NewContent }, { notebook.NewContent })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NewContent, { Watcher }, { watching.Kind(notebook.NewContent, NewContent) })
 function texts.NewContent(value)
 	--: is(value, NewContent)
 	return watching.fields("NewContent", watching.field("page", texts.Page(value.page)) .. watching.field("document", document_watched.texts.Document(value.document)) .. watching.field("joins", watching.optional_text(watching.boolean_text)(value.joins)))
@@ -947,29 +948,29 @@ end
 
 function kinds.NewTitle(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NewTitle, NewTitle))
 	local function note(value)
 		--: is(value, notebook.NewTitle)
+		--: returns(NewTitle)
 		local own = { is = "new title", note = kinds.Note(watcher).note(value.note), title = watching.content(keeps(watcher, "NewTitle.title")).note(value.title) } --: is(own, NewTitle)
 		return own
 	end
-	--: is_function(note, { notebook.NewTitle }, { NewTitle })
 	local function unwrap(value)
 		--: is(value, notebook.NewTitle)
+		--: returns(notebook.NewTitle)
 		return { is = "new title", note = kinds.Note(watcher).unwrap(value.note), title = value.title }
 	end
-	--: is_function(unwrap, { notebook.NewTitle }, { notebook.NewTitle })
 	local function wrap(value)
 		--: is(value, notebook.NewTitle)
+		--: returns(notebook.NewTitle)
 		return {
 			is = "new title",
 			note = kinds.Note(watcher).wrap(value.note),
 			title = value.title,
 		}
 	end
-	--: is_function(wrap, { notebook.NewTitle }, { notebook.NewTitle })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NewTitle, { Watcher }, { watching.Kind(notebook.NewTitle, NewTitle) })
 function texts.NewTitle(value)
 	--: is(value, NewTitle)
 	return watching.fields("NewTitle", watching.field("note", texts.Note(value.note)) .. watching.field("title", watching.content_text(value.title)))
@@ -982,19 +983,21 @@ end
 
 function kinds.NewProperties(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NewProperties, NewProperties))
 	local function note(value)
 		--: is(value, notebook.NewProperties)
+		--: returns(NewProperties)
 		local own = { is = "new properties", note = kinds.Note(watcher).note(value.note), taken = watching.list(kind_property_Property(watcher)).note(value.taken), put = watching.list(kind_property_Property(watcher)).note(value.put) } --: is(own, NewProperties)
 		return own
 	end
-	--: is_function(note, { notebook.NewProperties }, { NewProperties })
 	local function unwrap(value)
 		--: is(value, notebook.NewProperties)
+		--: returns(notebook.NewProperties)
 		return { is = "new properties", note = kinds.Note(watcher).unwrap(value.note), taken = value.taken, put = value.put }
 	end
-	--: is_function(unwrap, { notebook.NewProperties }, { notebook.NewProperties })
 	local function wrap(value)
 		--: is(value, notebook.NewProperties)
+		--: returns(notebook.NewProperties)
 		return {
 			is = "new properties",
 			note = kinds.Note(watcher).wrap(value.note),
@@ -1002,10 +1005,8 @@ function kinds.NewProperties(watcher)
 			put = value.put,
 		}
 	end
-	--: is_function(wrap, { notebook.NewProperties }, { notebook.NewProperties })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NewProperties, { Watcher }, { watching.Kind(notebook.NewProperties, NewProperties) })
 function texts.NewProperties(value)
 	--: is(value, NewProperties)
 	return watching.fields("NewProperties", watching.field("note", texts.Note(value.note)) .. watching.field("taken", watching.list_text(property_watched.texts.Property)(value.taken)) .. watching.field("put", watching.list_text(property_watched.texts.Property)(value.put)))
@@ -1018,19 +1019,21 @@ end
 
 function kinds.NewHeading(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NewHeading, NewHeading))
 	local function note(value)
 		--: is(value, notebook.NewHeading)
+		--: returns(NewHeading)
 		local own = { is = "new heading", page = kinds.Page(watcher).note(value.page), block = kind_document_TextBlock(watcher).note(value.block), text = watching.content(keeps(watcher, "NewHeading.text")).note(value.text) } --: is(own, NewHeading)
 		return own
 	end
-	--: is_function(note, { notebook.NewHeading }, { NewHeading })
 	local function unwrap(value)
 		--: is(value, notebook.NewHeading)
+		--: returns(notebook.NewHeading)
 		return { is = "new heading", page = kinds.Page(watcher).unwrap(value.page), block = value.block, text = value.text }
 	end
-	--: is_function(unwrap, { notebook.NewHeading }, { notebook.NewHeading })
 	local function wrap(value)
 		--: is(value, notebook.NewHeading)
+		--: returns(notebook.NewHeading)
 		return {
 			is = "new heading",
 			page = kinds.Page(watcher).wrap(value.page),
@@ -1038,10 +1041,8 @@ function kinds.NewHeading(watcher)
 			text = value.text,
 		}
 	end
-	--: is_function(wrap, { notebook.NewHeading }, { notebook.NewHeading })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NewHeading, { Watcher }, { watching.Kind(notebook.NewHeading, NewHeading) })
 function texts.NewHeading(value)
 	--: is(value, NewHeading)
 	return watching.fields("NewHeading", watching.field("page", texts.Page(value.page)) .. watching.field("block", document_watched.texts.TextBlock(value.block)) .. watching.field("text", watching.content_text(value.text)))
@@ -1054,19 +1055,21 @@ end
 
 function kinds.NewSayings(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NewSayings, NewSayings))
 	local function note(value)
 		--: is(value, notebook.NewSayings)
+		--: returns(NewSayings)
 		local own = { is = "new sayings", page = kinds.Page(watcher).note(value.page), block = kind_document_Block(watcher).note(value.block), taken = watching.list(kind_property_Property(watcher)).note(value.taken), put = watching.list(kind_property_Property(watcher)).note(value.put) } --: is(own, NewSayings)
 		return own
 	end
-	--: is_function(note, { notebook.NewSayings }, { NewSayings })
 	local function unwrap(value)
 		--: is(value, notebook.NewSayings)
+		--: returns(notebook.NewSayings)
 		return { is = "new sayings", page = kinds.Page(watcher).unwrap(value.page), block = value.block, taken = value.taken, put = value.put }
 	end
-	--: is_function(unwrap, { notebook.NewSayings }, { notebook.NewSayings })
 	local function wrap(value)
 		--: is(value, notebook.NewSayings)
+		--: returns(notebook.NewSayings)
 		return {
 			is = "new sayings",
 			page = kinds.Page(watcher).wrap(value.page),
@@ -1075,10 +1078,8 @@ function kinds.NewSayings(watcher)
 			put = value.put,
 		}
 	end
-	--: is_function(wrap, { notebook.NewSayings }, { notebook.NewSayings })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NewSayings, { Watcher }, { watching.Kind(notebook.NewSayings, NewSayings) })
 function texts.NewSayings(value)
 	--: is(value, NewSayings)
 	return watching.fields("NewSayings", watching.field("page", texts.Page(value.page)) .. watching.field("block", document_watched.texts.Block(value.block)) .. watching.field("taken", watching.list_text(property_watched.texts.Property)(value.taken)) .. watching.field("put", watching.list_text(property_watched.texts.Property)(value.put)))
@@ -1091,19 +1092,21 @@ end
 
 function kinds.NewLink(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NewLink, NewLink))
 	local function note(value)
 		--: is(value, notebook.NewLink)
+		--: returns(NewLink)
 		local own = { is = "new link", page = kinds.Page(watcher).note(value.page), block = kind_document_TextBlock(watcher).note(value.block), from_byte = value.from_byte, to_byte = value.to_byte, is_embedded = value.is_embedded, to = kinds.Goal(watcher).note(value.to) } --: is(own, NewLink)
 		return own
 	end
-	--: is_function(note, { notebook.NewLink }, { NewLink })
 	local function unwrap(value)
 		--: is(value, notebook.NewLink)
+		--: returns(notebook.NewLink)
 		return { is = "new link", page = kinds.Page(watcher).unwrap(value.page), block = value.block, from_byte = value.from_byte, to_byte = value.to_byte, is_embedded = value.is_embedded, to = kinds.Goal(watcher).unwrap(value.to) }
 	end
-	--: is_function(unwrap, { notebook.NewLink }, { notebook.NewLink })
 	local function wrap(value)
 		--: is(value, notebook.NewLink)
+		--: returns(notebook.NewLink)
 		return {
 			is = "new link",
 			page = kinds.Page(watcher).wrap(value.page),
@@ -1114,10 +1117,8 @@ function kinds.NewLink(watcher)
 			to = kinds.Goal(watcher).wrap(value.to),
 		}
 	end
-	--: is_function(wrap, { notebook.NewLink }, { notebook.NewLink })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NewLink, { Watcher }, { watching.Kind(notebook.NewLink, NewLink) })
 function texts.NewLink(value)
 	--: is(value, NewLink)
 	return watching.fields("NewLink", watching.field("page", texts.Page(value.page)) .. watching.field("block", document_watched.texts.TextBlock(value.block)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("is_embedded", watching.boolean_text(value.is_embedded)) .. watching.field("to", texts.Goal(value.to)))
@@ -1131,28 +1132,28 @@ end
 
 function kinds.Removal(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Removal, Removal))
 	local function note(value)
 		--: is(value, notebook.Removal)
+		--: returns(Removal)
 		local own = { is = "removal", note = kinds.Note(watcher).note(value.note) } --: is(own, Removal)
 		return own
 	end
-	--: is_function(note, { notebook.Removal }, { Removal })
 	local function unwrap(value)
 		--: is(value, notebook.Removal)
+		--: returns(notebook.Removal)
 		return { is = "removal", note = kinds.Note(watcher).unwrap(value.note) }
 	end
-	--: is_function(unwrap, { notebook.Removal }, { notebook.Removal })
 	local function wrap(value)
 		--: is(value, notebook.Removal)
+		--: returns(notebook.Removal)
 		return {
 			is = "removal",
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
-	--: is_function(wrap, { notebook.Removal }, { notebook.Removal })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Removal, { Watcher }, { watching.Kind(notebook.Removal, Removal) })
 function texts.Removal(value)
 	--: is(value, Removal)
 	return watching.fields("Removal", watching.field("note", texts.Note(value.note)))
@@ -1165,6 +1166,7 @@ end
 
 function kinds.Edit(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Edit, Edit))
 	local function note(value)
 		--: is(value, notebook.Edit)
 		if value.is == "new note" then return kinds.NewNote(watcher).note(value)
@@ -1203,7 +1205,6 @@ function kinds.Edit(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Edit, { Watcher }, { watching.Kind(notebook.Edit, Edit) })
 function texts.Edit(value)
 	--: is(value, Edit)
 		if value.is == "new note" then return texts.NewNote(value)
@@ -1232,20 +1233,22 @@ end
 
 function kinds.Changed(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Changed, Changed))
 	local function note(value)
 		--: is(value, notebook.Changed)
+		--: returns(Changed)
 		local own = { notes = watching.list(kinds.Note(watcher)).note(value.notes), count_others = value.count_others, losses = value.losses, undo = value.undo } --: is(own, Changed)
 		if keeps(watcher, "Note.title") and keeps(watcher, "Text.text") then Changed_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { notebook.Changed }, { Changed })
 	local function unwrap(value)
 		--: is(value, notebook.Changed)
+		--: returns(notebook.Changed)
 		return Changed_originals[value] or value
 	end
-	--: is_function(unwrap, { notebook.Changed }, { notebook.Changed })
 	local function wrap(value)
 		--: is(value, notebook.Changed)
+		--: returns(notebook.Changed)
 		local own_undo = value.undo
 		local kept = {} --: is(kept, List(notebook.Changed))
 		local function on() return note(kept[1] or value) end
@@ -1262,10 +1265,8 @@ function kinds.Changed(watcher)
 		Changed_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { notebook.Changed }, { notebook.Changed })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Changed, { Watcher }, { watching.Kind(notebook.Changed, Changed) })
 function texts.Changed(value)
 	--: is(value, Changed)
 	return watching.fields("Changed", watching.field("notes", watching.list_text(texts.Note)(value.notes)) .. watching.field("count_others", watching.number_text(value.count_others)) .. watching.field("losses", watching.list_text(watching.loss_text)(value.losses)))
@@ -1280,29 +1281,29 @@ end
 
 function kinds.Foreseen(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Foreseen, Foreseen))
 	local function note(value)
 		--: is(value, notebook.Foreseen)
+		--: returns(Foreseen)
 		local own = { pages = watching.list(kinds.Page(watcher)).note(value.pages), count_others = value.count_others, losses = value.losses } --: is(own, Foreseen)
 		return own
 	end
-	--: is_function(note, { notebook.Foreseen }, { Foreseen })
 	local function unwrap(value)
 		--: is(value, notebook.Foreseen)
+		--: returns(notebook.Foreseen)
 		return { pages = watching.list(kinds.Page(watcher)).unwrap(value.pages), count_others = value.count_others, losses = value.losses }
 	end
-	--: is_function(unwrap, { notebook.Foreseen }, { notebook.Foreseen })
 	local function wrap(value)
 		--: is(value, notebook.Foreseen)
+		--: returns(notebook.Foreseen)
 		return {
 			pages = watching.list(kinds.Page(watcher)).wrap(value.pages),
 			count_others = value.count_others,
 			losses = value.losses,
 		}
 	end
-	--: is_function(wrap, { notebook.Foreseen }, { notebook.Foreseen })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Foreseen, { Watcher }, { watching.Kind(notebook.Foreseen, Foreseen) })
 function texts.Foreseen(value)
 	--: is(value, Foreseen)
 	return watching.fields("Foreseen", watching.field("pages", watching.list_text(texts.Page)(value.pages)) .. watching.field("count_others", watching.number_text(value.count_others)) .. watching.field("losses", watching.list_text(watching.loss_text)(value.losses)))
@@ -1315,28 +1316,28 @@ end
 
 function kinds.NoteAdded(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NoteAdded, NoteAdded))
 	local function note(value)
 		--: is(value, notebook.NoteAdded)
+		--: returns(NoteAdded)
 		local own = { is = "added", note = kinds.Note(watcher).note(value.note) } --: is(own, NoteAdded)
 		return own
 	end
-	--: is_function(note, { notebook.NoteAdded }, { NoteAdded })
 	local function unwrap(value)
 		--: is(value, notebook.NoteAdded)
+		--: returns(notebook.NoteAdded)
 		return { is = "added", note = kinds.Note(watcher).unwrap(value.note) }
 	end
-	--: is_function(unwrap, { notebook.NoteAdded }, { notebook.NoteAdded })
 	local function wrap(value)
 		--: is(value, notebook.NoteAdded)
+		--: returns(notebook.NoteAdded)
 		return {
 			is = "added",
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
-	--: is_function(wrap, { notebook.NoteAdded }, { notebook.NoteAdded })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NoteAdded, { Watcher }, { watching.Kind(notebook.NoteAdded, NoteAdded) })
 function texts.NoteAdded(value)
 	--: is(value, NoteAdded)
 	return watching.fields("NoteAdded", watching.field("note", texts.Note(value.note)))
@@ -1349,28 +1350,28 @@ end
 
 function kinds.NoteChanged(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NoteChanged, NoteChanged))
 	local function note(value)
 		--: is(value, notebook.NoteChanged)
+		--: returns(NoteChanged)
 		local own = { is = "changed", note = kinds.Note(watcher).note(value.note) } --: is(own, NoteChanged)
 		return own
 	end
-	--: is_function(note, { notebook.NoteChanged }, { NoteChanged })
 	local function unwrap(value)
 		--: is(value, notebook.NoteChanged)
+		--: returns(notebook.NoteChanged)
 		return { is = "changed", note = kinds.Note(watcher).unwrap(value.note) }
 	end
-	--: is_function(unwrap, { notebook.NoteChanged }, { notebook.NoteChanged })
 	local function wrap(value)
 		--: is(value, notebook.NoteChanged)
+		--: returns(notebook.NoteChanged)
 		return {
 			is = "changed",
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
-	--: is_function(wrap, { notebook.NoteChanged }, { notebook.NoteChanged })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NoteChanged, { Watcher }, { watching.Kind(notebook.NoteChanged, NoteChanged) })
 function texts.NoteChanged(value)
 	--: is(value, NoteChanged)
 	return watching.fields("NoteChanged", watching.field("note", texts.Note(value.note)))
@@ -1383,28 +1384,28 @@ end
 
 function kinds.NoteRemoved(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.NoteRemoved, NoteRemoved))
 	local function note(value)
 		--: is(value, notebook.NoteRemoved)
+		--: returns(NoteRemoved)
 		local own = { is = "removed", note = kinds.Note(watcher).note(value.note) } --: is(own, NoteRemoved)
 		return own
 	end
-	--: is_function(note, { notebook.NoteRemoved }, { NoteRemoved })
 	local function unwrap(value)
 		--: is(value, notebook.NoteRemoved)
+		--: returns(notebook.NoteRemoved)
 		return { is = "removed", note = kinds.Note(watcher).unwrap(value.note) }
 	end
-	--: is_function(unwrap, { notebook.NoteRemoved }, { notebook.NoteRemoved })
 	local function wrap(value)
 		--: is(value, notebook.NoteRemoved)
+		--: returns(notebook.NoteRemoved)
 		return {
 			is = "removed",
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
-	--: is_function(wrap, { notebook.NoteRemoved }, { notebook.NoteRemoved })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.NoteRemoved, { Watcher }, { watching.Kind(notebook.NoteRemoved, NoteRemoved) })
 function texts.NoteRemoved(value)
 	--: is(value, NoteRemoved)
 	return watching.fields("NoteRemoved", watching.field("note", texts.Note(value.note)))
@@ -1417,6 +1418,7 @@ end
 
 function kinds.Happening(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Happening, Happening))
 	local function note(value)
 		--: is(value, notebook.Happening)
 		if value.is == "added" then return kinds.NoteAdded(watcher).note(value)
@@ -1437,7 +1439,6 @@ function kinds.Happening(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Happening, { Watcher }, { watching.Kind(notebook.Happening, Happening) })
 function texts.Happening(value)
 	--: is(value, Happening)
 		if value.is == "added" then return texts.NoteAdded(value)
@@ -1454,13 +1455,15 @@ end
 
 function kinds.Notebook(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Notebook, notebook.Notebook))
 	local function unwrap(value)
 		--: is(value, notebook.Notebook)
+		--: returns(notebook.Notebook)
 		return Notebook_originals[value] or value
 	end
-	--: is_function(unwrap, { notebook.Notebook }, { notebook.Notebook })
 	local function wrap(value)
 		--: is(value, notebook.Notebook)
+		--: returns(notebook.Notebook)
 		local own_find_one = value.find_one
 		local own_find = value.find
 		local own_change = value.change
@@ -1531,10 +1534,8 @@ function kinds.Notebook(watcher)
 		Notebook_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { notebook.Notebook }, { notebook.Notebook })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Notebook, { Watcher }, { watching.Kind(notebook.Notebook, notebook.Notebook) })
 function texts.Notebook(value)
 	--: is(value, notebook.Notebook)
 	return watching.fields("Notebook", watching.field("name", watching.quoted(value.name)))
@@ -1549,55 +1550,55 @@ end
 function M.AttachedFile(value, watcher)
 	--: is(value, notebook.AttachedFile)
 	--: is(watcher, Watcher)
+	--: returns(notebook.AttachedFile)
 	return kinds.AttachedFile(watcher).wrap(value)
 end
---: is_function(M.AttachedFile, { notebook.AttachedFile, Watcher }, { notebook.AttachedFile })
 
 function M.Note(value, watcher)
 	--: is(value, notebook.Note)
 	--: is(watcher, Watcher)
+	--: returns(notebook.Note)
 	return kinds.Note(watcher).wrap(value)
 end
---: is_function(M.Note, { notebook.Note, Watcher }, { notebook.Note })
 
 function M.ToNote(value, watcher)
 	--: is(value, notebook.ToNote)
 	--: is(watcher, Watcher)
+	--: returns(notebook.ToNote)
 	return kinds.ToNote(watcher).wrap(value)
 end
---: is_function(M.ToNote, { notebook.ToNote, Watcher }, { notebook.ToNote })
 
 function M.Changed(value, watcher)
 	--: is(value, notebook.Changed)
 	--: is(watcher, Watcher)
+	--: returns(notebook.Changed)
 	return kinds.Changed(watcher).wrap(value)
 end
---: is_function(M.Changed, { notebook.Changed, Watcher }, { notebook.Changed })
 
 function M.Notebook(value, watcher)
 	--: is(value, notebook.Notebook)
 	--: is(watcher, Watcher)
+	--: returns(notebook.Notebook)
 	return kinds.Notebook(watcher).wrap(value)
 end
---: is_function(M.Notebook, { notebook.Notebook, Watcher }, { notebook.Notebook })
 
 function M.whole_Note(value)
 	--: is(value, Note)
+	--: returns(Optional(notebook.Note))
 	return Note_whole[value]
 end
---: is_function(M.whole_Note, { Note }, { Optional(notebook.Note) })
 
 function M.whole_ToNote(value)
 	--: is(value, ToNote)
+	--: returns(Optional(notebook.ToNote))
 	return ToNote_whole[value]
 end
---: is_function(M.whole_ToNote, { ToNote }, { Optional(notebook.ToNote) })
 
 function M.whole_Changed(value)
 	--: is(value, Changed)
+	--: returns(Optional(notebook.Changed))
 	return Changed_whole[value]
 end
---: is_function(M.whole_Changed, { Changed }, { Optional(notebook.Changed) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -1684,6 +1685,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "document.Document.change" then
 		return document_watched.to_text(call)
 	elseif call.does == "document.Document.suggest" then
@@ -1750,7 +1752,6 @@ function M.to_text(call)
 		return texts.Notebook(call.on) .. ": follow_changes()" .. watching.heard_text(texts.Happening)(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

@@ -67,7 +67,7 @@
 4: 'up' needs a String as argument #1, which is missing
 == 1/09b
 1: '...' needs a type
-   help: write what it is after the parameters, as in --: Item = { upper = ... }; is_function(f, { Rest(Item) }, { ... })
+   help: write what it is after the parameters, as in --: Item = { upper = ... }; is(..., Item)
 1: 's' is possibly nil
    help: test it first, as in: if s then
 == 1/10
@@ -151,12 +151,12 @@
 2: 'xs[1]' is possibly nil
    help: test it first, as in: if xs[1] then
 == 2/P6
-1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
-2: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
-3: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
-4: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
-5: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
-6: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+1: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
+2: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
+3: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
+4: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
+5: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
+6: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 7: 'P6' is not a type
    help: write a type, as in String, List(Number) or { name = String }
 == 2/?. on a ref

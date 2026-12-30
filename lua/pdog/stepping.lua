@@ -36,12 +36,13 @@ local floor, max, min = math.floor, math.max, math.min
 
 function M.fixed(list, is_there, is_cut)
 	--: is(list, List(Known)); is(is_there, Function({ String }, { Boolean })); is(is_cut, Boolean)
+	--: returns(Stepping)
 	local function index_of(from)
 		--: is(from, Known)
+		--: returns(Optional(Number))
 		for i, one in ipairs(list) do if one.at == from.at then return i end end
 		return nil
 	end
-	--: is_function(index_of, { Known }, { Optional(Number) })
 	local own = { step = function(from, by, told)
 		local i = index_of(from)
 		while i do
@@ -60,18 +61,18 @@ function M.fixed(list, is_there, is_cut)
 	end } --: is(own, Stepping)
 	return own
 end
---: is_function(M.fixed, { List(Known), Function({ String }, { Boolean }), Boolean }, { Stepping })
 
 local function written(n)
 	--: is(n, Number)
+	--: returns(String)
 	local groups = ""
 	while n >= 1000 do n, groups = floor(n / 1000), (",%03d"):format(n % 1000) .. groups end
 	return ("%d"):format(n) .. groups
 end
---: is_function(written, { Number }, { String })
 
 function M.says(steps, from, position)
 	--: is(steps, Stepping); is(from, Known); is(position, Optional(Number))
+	--: returns(String)
 	local at = position or steps.position and steps.position(from) or nil
 	local count, grows = nil, false --: is(count, Optional(Number))
 	if steps.count then count, grows = steps.count() end
@@ -81,20 +82,20 @@ function M.says(steps, from, position)
 	if grows then return "At least " .. written(count) .. (count == 1 and " item" or " items") end
 	return count == 1 and "1 item" or written(count) .. " items"
 end
---: is_function(M.says, { Stepping, Known, Optional(Number) }, { String })
 
 function M.toolbar(steps, label, key, from, go, changed)
 	--: is(steps, Stepping); is(label, Function({ String }, { String })); is(key, Function({ String }, { Optional(String) })); is(from, Function({}, { Known })); is(go, Function({ Known }, {})); is(changed, Function({}, {}))
+	--: returns(toolbars.Toolbar)
 	-- Where the slider is held, while it is.
 	local dragged = nil --: is(dragged, Optional(Number))
 	-- A toolbar's button shows only its sign, and its label is all that the pointer over it is told: the key has to be in the label, as on the player's buttons.
 	local function button(id, sign)
 		--: is(id, String); is(sign, String)
+		--: returns(toolbars.Button)
 		local text, bound = label(id), key(id)
 		local new = { is = "button", id = id, sign = sign, label = bound and text .. " (" .. bound .. ")" or text } --: is(new, toolbars.Button)
 		return new
 	end
-	--: is_function(button, { String, String }, { toolbars.Button })
 	local out = { id = "items", label = "Items", is_idle_hidden = function() return false end, parts = function()
 		local parts = { button("previous_item", "step_back"), button("next_item", "step_forward") } --: is(parts, List(toolbars.Part))
 		local now = from()
@@ -108,9 +109,9 @@ function M.toolbar(steps, label, key, from, go, changed)
 			local last = total - 1
 			local function at_of(value)
 				--: is(value, Number)
+				--: returns(Number)
 				return max(1, min(total, floor(value * last + 0.5) + 1))
 			end
-			--: is_function(at_of, { Number }, { Number })
 			local glance = steps.glance
 			parts[#parts + 1] = { is = "slider", id = "item_position", label = "Position", value = function() return ((dragged or position(from()) or 1) - 1) / last end, text = function() return M.says(steps, from(), dragged) end, set = function(value, is_dragged)
 				local to = at_of(value)
@@ -127,6 +128,5 @@ function M.toolbar(steps, label, key, from, go, changed)
 	end } --: is(out, toolbars.Toolbar)
 	return out
 end
---: is_function(M.toolbar, { Stepping, Function({ String }, { String }), Function({ String }, { Optional(String) }), Function({}, { Known }), Function({ Known }, {}), Function({}, {}) }, { toolbars.Toolbar })
 
 return M

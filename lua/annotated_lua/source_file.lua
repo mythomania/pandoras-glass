@@ -41,6 +41,8 @@ end
 
 -- The number of the line of a byte, counted from 1, and its first byte.
 local function line_of(source, position)
+	--: is(source, String); is(position, Number)
+	--: returns(Number, Number)
 	local starts = line_starts(source)
 	local low, high, start = 1, #starts, 1
 	while low < high do
@@ -54,33 +56,38 @@ local function line_of(source, position)
 	end
 	return low, start
 end
---: is_function(line_of, { String, Number }, { Number, Number })
 
 function source_file.line(source, position)
+	--: is(source, String); is(position, Number)
+	--: returns(Number)
 	return (line_of(source, position))
 end
---: is_function(source_file.line, { String, Number }, { Number })
 
 -- The line and column of a byte, both counted from 1.
 function source_file.place(source, position)
+	--: is(source, String); is(position, Number)
+	--: returns(String)
 	local line, start = line_of(source, position)
 	return line .. ":" .. position - start + 1
 end
---: is_function(source_file.place, { String, Number }, { String })
 
 -- How many columns a text takes, if each character takes one.
 local function width(text)
+	--: is(text, String)
+	--: returns(Number)
 	return #text:gsub("[\128-\191]", "")
 end
---: is_function(width, { String }, { Number })
 
 local function expand(text)
+	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("\t", TAB))
 end
---: is_function(expand, { String }, { String })
 
 -- The part of a line to show, and how many of its bytes are before that.
 local function window(text, from)
+	--: is(text, String); is(from, Number)
+	--: returns(String, Number)
 	if #text <= WIDTH then
 		return text, 0
 	end
@@ -94,10 +101,11 @@ local function window(text, from)
 	end
 	return text:sub(first, last), first - 1
 end
---: is_function(window, { String, Number }, { String, Number })
 
 -- "also in lines 3, 5 and 8", without the line of the problem itself, or nothing
 local function also_text(own_file, also, own_line, sources)
+	--: is(own_file, String); is(also, List(CodePlace)); is(own_line, Number); is(sources, SourceOf)
+	--: returns(Optional(String))
 	local seen, texts, more = {}, {}, 0
 	for _, place in ipairs(also) do
 		local file = place.file or own_file
@@ -120,10 +128,11 @@ local function also_text(own_file, also, own_line, sources)
 	local last = more > 0 and more .. " more" or #texts > 1 and table.remove(texts)
 	return "also in " .. lines .. table.concat(texts, ", ") .. (last and " and " .. last or "")
 end
---: is_function(also_text, { String, List(CodePlace), Number, SourceOf }, { Optional(String) })
 
 -- A problem as text for a terminal: "file:line:col: error: message", and below it the code. sources(file) -> its bytes
 function source_file.show(problem, sources)
+	--: is(problem, CodeProblem); is(sources, SourceOf)
+	--: returns(String)
 	local source = sources(problem.file)
 	local own_line = line_of(source, problem.from)
 	local text = problem.text
@@ -135,6 +144,8 @@ function source_file.show(problem, sources)
 	-- What to show. The file of the problem comes first, then the others in the order in which they are needed, each from its start to its end.
 	local shown, ranks, files = {}, { [problem.file] = 1 }, 1 --: is(shown, List(ShownCode)); is(ranks, Map(String, Number))
 	local function add(file, place, place_text)
+		--: is(file, String); is(place, CodePlace); is(place_text, Optional(String))
+		--: returns()
 		local whole = sources(file)
 		local number, start = line_of(whole, place.from)
 		local code = whole:sub(start, (whole:find("[\r\n]", start) or #whole + 1) - 1)
@@ -146,7 +157,6 @@ function source_file.show(problem, sources)
 		shown[#shown + 1] = { code_file = file, file_rank = rank, number_of_line = number, line_code = code, first_byte = place.from - start + 1,
 			last_byte = math.min(place.to - start + 1, #code), said_there = place_text, added_after = #shown }
 	end
-	--: is_function(add, { String, CodePlace, Optional(String) }, {})
 	add(problem.file, { from = problem.from, to = problem.to }, text)
 	for _, place in ipairs(problem.places or {}) do
 		add(place.file or problem.file, place, place.text)
@@ -188,16 +198,16 @@ function source_file.show(problem, sources)
 	end
 	return table.concat(lines, "\n")
 end
---: is_function(source_file.show, { CodeProblem, SourceOf }, { String })
 
 -- The same for several, with an empty line between them.
 function source_file.show_all(problems, sources)
+	--: is(problems, List(CodeProblem)); is(sources, SourceOf)
+	--: returns(String)
 	local texts = {}
 	for index, problem in ipairs(problems) do
 		texts[index] = source_file.show(problem, sources)
 	end
 	return table.concat(texts, "\n\n")
 end
---: is_function(source_file.show_all, { List(CodeProblem), SourceOf }, { String })
 
 return source_file

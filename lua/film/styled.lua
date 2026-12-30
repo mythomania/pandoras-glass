@@ -26,13 +26,13 @@ local PLAIN = { look = { bold = false, italic = false, underline = false, strike
 local function color_of(text, alpha)
 	--: is(text, String)
 	--: is(alpha, Optional(Number))
+	--: returns(Number)
 	local hex = text:match("^%s*&?[Hh](%x+)")
 	local value = hex and tonumber(hex:sub(-8), 16) or tonumber(text:match("^%s*(%-?%d+)")) or 0xffffff
 	value = value % 2 ^ 32
 	local clear, blue, green, red = math.floor(value / 2 ^ 24), math.floor(value / 65536) % 256, math.floor(value / 256) % 256, value % 256
 	return (alpha or 255 - clear) * 2 ^ 24 + red * 65536 + green * 256 + blue
 end
---: is_function(color_of, { String, Optional(Number) }, { Number })
 
 -- SSA, and \a, count 1 to 3 below, from 5 on above and from 9 on in the middle.
 local function old_place(n)
@@ -44,6 +44,7 @@ end
 
 local function styles(head)
 	--: is(head, String)
+	--: returns(Styles)
 	local named, breaks, section, names = {}, false, "", {}
 	--: is(named, Map(String, Style))
 	--: is(names, List(String))
@@ -86,24 +87,24 @@ local function styles(head)
 	end
 	return { named = named, breaks = breaks }
 end
---: is_function(styles, { String }, { Styles })
 
 local function style_of(all, name)
 	--: is(all, Styles)
 	--: is(name, String)
+	--: returns(Style)
 	return all.named[name] or all.named[name:gsub("^%*+", "")] or all.named.Default or PLAIN
 end
---: is_function(style_of, { Styles, String }, { Style })
 
 local function copy(look)
 	--: is(look, Look)
+	--: returns(Look)
 	return { bold = look.bold, italic = look.italic, underline = look.underline, strike = look.strike, color = look.color }
 end
---: is_function(copy, { Look }, { Look })
 
 local function styled(event, all)
 	--: is(event, String)
 	--: is(all, Styles)
+	--: returns(Styled)
 	local name, said = event:match("^[^,]*,[^,]*,([^,]*),[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(.*)$")
 	local style = style_of(all, name or "")
 	local look, place, has_place, draws = copy(style.look), style.place, false, false
@@ -203,6 +204,5 @@ local function styled(event, all)
 	for i, one in ipairs(parts) do all_text[i] = one.text end
 	return { text = table.concat(all_text), parts = parts, place = place, event = event }
 end
---: is_function(styled, { String, Styles }, { Styled })
 
 return { styles = styles, styled = styled }

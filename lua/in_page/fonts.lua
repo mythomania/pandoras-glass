@@ -12,6 +12,7 @@ local GENERIC = { ["sans-serif"] = true, serif = true, monospace = true, ["syste
 
 local function families(choice, usual)
 	--: is(choice, Optional(choices.Choice)); is(usual, String)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	local function add(name)
 		--: is(name, Optional(String))
@@ -23,19 +24,19 @@ local function families(choice, usual)
 	if #out == 0 then return "" end
 	return table.concat(out, ", ") .. ", " .. usual
 end
---: is_function(families, { Optional(choices.Choice), String }, { String })
 
 local function tagged(all)
 	--: is(all, Optional(Map(String, Number)))
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for tag, value in pairs(all or {}) do out[#out + 1] = json.any_text(tag) .. " " .. value end
 	table.sort(out)
 	return table.concat(out, ", ")
 end
---: is_function(tagged, { Optional(Map(String, Number)) }, { String })
 
 function M.put(style, font, code_font)
 	--: is(style, browsers.Style); is(font, Optional(choices.Choice)); is(code_font, Optional(choices.Choice))
+	--: returns()
 	local size, code_size = font and font.size or 1, code_font and code_font.size or 1
 	-- Without a value, what is set outside of the element applies.
 	local function put(name, value, is_usual)
@@ -59,6 +60,5 @@ function M.put(style, font, code_font)
 	put("--code-features", code_features ~= "" and code_features or "normal", false)
 	put("--code-axes", code_axes ~= "" and code_axes or "normal", false)
 end
---: is_function(M.put, { browsers.Style, Optional(choices.Choice), Optional(choices.Choice) }, {})
 
 return M

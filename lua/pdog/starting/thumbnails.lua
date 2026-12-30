@@ -34,6 +34,7 @@ return function(o)
 	for _, one in ipairs(o.ways) do if one.id == "picture" then of_picture = one end end
 	local function image_of(small)
 		--: is(small, way.Small)
+		--: returns(Optional(raster.Image))
 		local picture = small.picture
 		if not picture then return nil end
 		local px, count = picture.px, picture.w * picture.h
@@ -41,9 +42,9 @@ return function(o)
 		for i = 0, count - 1 do own:set(i, px:get(i)) end
 		return { px = own, w = picture.w, h = picture.h }
 	end
-	--: is_function(image_of, { way.Small }, { Optional(raster.Image) })
 	local function around(at, small)
 		--: is(at, String); is(small, Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}))
+		--: returns(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}))
 		local path = most_bytes() > 0 and o.path_of(at) or nil
 		if not path then return small end
 		return function(begins, read, side, told, of)
@@ -58,7 +59,6 @@ return function(o)
 			end)(begins, read, side, function(look) told(look and last) end)
 		end
 	end
-	--: is_function(around, { String, Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) }, { Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) })
 	local made = { around = around, forget = function(paths)
 		--: is(paths, List(String))
 		for _, path in ipairs(paths) do kept.forget(path) end

@@ -40,9 +40,10 @@ local PROPERTIES = {}
 local INHERITED, PASSED = true, false
 
 local function define(name, is_inherited, copy, read)
+	--: is(name, String); is(is_inherited, Boolean); is(copy, Copy); is(read, Read)
+	--: returns()
 	PROPERTIES[name] = { is_inherited = is_inherited, read = read, copy = copy }
 end
---: is_function(define, { String, Boolean, Copy, Read }, {})
 
 local function set_of(text)
 	--: is(text, String)
@@ -54,25 +55,25 @@ end
 
 local function scale_of(on, font)
 	--: is(on, Making); is(font, Number)
+	--: returns(values.Scale)
 	return { font = font, root = on.root_px, w = on.w, h = on.h, zero = on.zero }
 end
---: is_function(scale_of, { Making, Number }, { values.Scale })
 local function at(sum, on)
 	--: is(sum, values.Sum); is(on, Making)
+	--: returns(Length)
 	return values.at(sum, scale_of(on, on.style.font_size))
 end
---: is_function(at, { values.Sum, Making }, { Length })
 local function px(sum, on)
 	--: is(sum, values.Sum); is(on, Making)
+	--: returns(Number)
 	return at(sum, on).px
 end
---: is_function(px, { values.Sum, Making }, { Number })
 local function not_below(length)
 	--: is(length, Length)
+	--: returns(Length)
 	if length.percent == 0 and length.px < 0 then return { px = 0, percent = 0 } end
 	return length
 end
---: is_function(not_below, { Length }, { Length })
 
 local ZERO = { px = 0, percent = 0 }
 --: is(ZERO, Length)
@@ -83,22 +84,24 @@ local SYSTEM = { canvas = { 0xFFFFFFFF, 0xFF121212 }, canvastext = { 0xFF000000,
 --: is(SYSTEM, Map(String, { Number, Number }))
 local function system_color(name, canvas)
 	--: is(name, String); is(canvas, OneOf("light", "dark"))
+	--: returns(Optional(Number))
 	local both = SYSTEM[name]
 	return both and (canvas == "dark" and both[2] or both[1]) or nil
 end
---: is_function(system_color, { String, OneOf("light", "dark") }, { Optional(Number) })
 -- nil: that of the text.
 local function argb_of(color, on)
 	--: is(color, values.Color); is(on, Making)
+	--: returns(Optional(Number))
 	if color.system == "body" then return on.body_color end
 	if color.system then return system_color(color.system, on.style.canvas) end
 	return color.argb
 end
---: is_function(argb_of, { values.Color, Making }, { Optional(Number) })
 
 -- Only one of these words.
 local function choice(name, is_inherited, words, copy, set)
 	--: is(words, String)
+	--: is(name, String); is(is_inherited, Boolean); is(copy, Copy); is(set, Function({ Style, String }, {}))
+	--: returns()
 	local all = set_of(words)
 	define(name, is_inherited, copy, function(said)
 		local word = values.word(said)
@@ -106,7 +109,6 @@ local function choice(name, is_inherited, words, copy, set)
 		return function(on) set(on.style, word) end
 	end)
 end
---: is_function(choice, { String, Boolean, String, Copy, Function({ Style, String }, {}) }, {})
 
 -- Boxes -------------------------------------------------------------------------------------------------------------------
 
@@ -121,21 +123,24 @@ define("display", PASSED, function(to, from) to.display = from.display end, func
 end)
 
 local function margin(name, copy, set)
+	--: is(name, String); is(copy, Copy); is(set, Function({ Style, Optional(Length) }, {}))
+	--: returns()
 	define(name, PASSED, copy, function(words, is_old)
 		if values.word(words) == "auto" then return function(on) set(on.style, nil) end end
 		local sum = values.length(words, { percent = true, negative = true, old = is_old })
 		return sum and function(on) set(on.style, at(sum, on)) end or nil
 	end)
 end
---: is_function(margin, { String, Copy, Function({ Style, Optional(Length) }, {}) }, {})
 -- Above and below, it matters whether it is only the usual one of the element.
 local function is_usual(words)
 	--: is(words, List(css.Word))
+	--: returns(Boolean)
 	local first = words[1]
 	return first ~= nil and first.kind == "dimension" and first.unit == "__qem"
 end
---: is_function(is_usual, { List(css.Word) }, { Boolean })
 local function high_margin(name, copy, set)
+	--: is(name, String); is(copy, Copy); is(set, Function({ Style, Optional(Length), Boolean }, {}))
+	--: returns()
 	define(name, PASSED, copy, function(words, is_old)
 		if values.word(words) == "auto" then return function(on) set(on.style, nil, false) end end
 		local sum = values.length(words, { percent = true, negative = true, old = is_old })
@@ -143,19 +148,19 @@ local function high_margin(name, copy, set)
 		return sum and function(on) set(on.style, at(sum, on), usual) end or nil
 	end)
 end
---: is_function(high_margin, { String, Copy, Function({ Style, Optional(Length), Boolean }, {}) }, {})
 high_margin("margin-top", function(to, from) to.margin_top, to.has_usual_top = from.margin_top, from.has_usual_top end, function(style, v, is_usual_one) style.margin_top, style.has_usual_top = v, is_usual_one end)
 margin("margin-right", function(to, from) to.margin_right = from.margin_right end, function(style, v) style.margin_right = v end)
 high_margin("margin-bottom", function(to, from) to.margin_bottom, to.has_usual_bottom = from.margin_bottom, from.has_usual_bottom end, function(style, v, is_usual_one) style.margin_bottom, style.has_usual_bottom = v, is_usual_one end)
 margin("margin-left", function(to, from) to.margin_left = from.margin_left end, function(style, v) style.margin_left = v end)
 
 local function padding(name, copy, set)
+	--: is(name, String); is(copy, Copy); is(set, Function({ Style, Length }, {}))
+	--: returns()
 	define(name, PASSED, copy, function(words, is_old)
 		local sum = values.length(words, { percent = true, old = is_old })
 		return sum and function(on) set(on.style, not_below(at(sum, on))) end or nil
 	end)
 end
---: is_function(padding, { String, Copy, Function({ Style, Length }, {}) }, {})
 padding("padding-top", function(to, from) to.padding_top = from.padding_top end, function(style, v) style.padding_top = v end)
 padding("padding-right", function(to, from) to.padding_right = from.padding_right end, function(style, v) style.padding_right = v end)
 padding("padding-bottom", function(to, from) to.padding_bottom = from.padding_bottom end, function(style, v) style.padding_bottom = v end)
@@ -163,13 +168,14 @@ padding("padding-left", function(to, from) to.padding_left = from.padding_left e
 
 -- auto: what this word means: nil.
 local function size(name, auto, copy, set)
+	--: is(name, String); is(auto, String); is(copy, Copy); is(set, Function({ Style, Optional(Length) }, {}))
+	--: returns()
 	define(name, PASSED, copy, function(words, is_old)
 		if values.word(words) == auto then return function(on) set(on.style, nil) end end
 		local sum = values.length(words, { percent = true, old = is_old })
 		return sum and function(on) set(on.style, not_below(at(sum, on))) end or nil
 	end)
 end
---: is_function(size, { String, String, Copy, Function({ Style, Optional(Length) }, {}) }, {})
 size("width", "auto", function(to, from) to.width = from.width end, function(style, v) style.width = v end)
 size("height", "auto", function(to, from) to.height = from.height end, function(style, v) style.height = v end)
 size("min-width", "auto", function(to, from) to.least_w = from.least_w end, function(style, v) style.least_w = v or ZERO end)
@@ -223,6 +229,8 @@ edge("bottom", function(style) return style.border_bottom end, function(style, v
 edge("left", function(style) return style.border_left end, function(style, v) style.border_left = v end)
 
 local function corner(name, copy, set)
+	--: is(name, String); is(copy, Copy); is(set, Function({ Style, Corner }, {}))
+	--: returns()
 	define(name, PASSED, copy, function(words, is_old)
 		local parts = values.parts(words)
 		local first, second = parts[1], parts[2]
@@ -233,7 +241,6 @@ local function corner(name, copy, set)
 		return function(on) set(on.style, { across = at(across, on), down = at(down, on) }) end
 	end)
 end
---: is_function(corner, { String, Copy, Function({ Style, Corner }, {}) }, {})
 corner("border-top-left-radius", function(to, from) to.corner_top_left = from.corner_top_left end, function(style, v) style.corner_top_left = v end)
 corner("border-top-right-radius", function(to, from) to.corner_top_right = from.corner_top_right end, function(style, v) style.corner_top_right = v end)
 corner("border-bottom-right-radius", function(to, from) to.corner_bottom_right = from.corner_bottom_right end, function(style, v) style.corner_bottom_right = v end)
@@ -250,6 +257,7 @@ end)
 
 local function shadows(words, is_box)
 	--: is(words, List(Word)); is(is_box, Boolean)
+	--: returns(Optional(List(Cast)))
 	if values.word(words) == "none" then return {} end
 	local all = {}
 	--: Cast = { sums = List(values.Sum), color = values.Color, is_inside = Boolean }
@@ -275,9 +283,9 @@ local function shadows(words, is_box)
 	end
 	return all
 end
---: is_function(shadows, { List(Word), Boolean }, { Optional(List(Cast)) })
 local function cast(all, on)
 	--: is(all, List(Cast)); is(on, Making)
+	--: returns(List(Shadow))
 	local out = {}
 	--: is(out, List(Shadow))
 	for i, one in ipairs(all) do
@@ -289,7 +297,6 @@ local function cast(all, on)
 	end
 	return out
 end
---: is_function(cast, { List(Cast), Making }, { List(Shadow) })
 define("box-shadow", PASSED, function(to, from) to.shadows = from.shadows end, function(words)
 	local all = shadows(words, true)
 	return all and function(on) on.style.shadows = cast(all, on) end or nil
@@ -434,13 +441,14 @@ define("line-height", INHERITED, function(to, from) to.line_factor, to.line_px =
 	end
 end)
 local function spacing(name, copy, set)
+	--: is(name, String); is(copy, Copy); is(set, Function({ Style, Number }, {}))
+	--: returns()
 	define(name, INHERITED, copy, function(words, is_old)
 		if values.word(words) == "normal" then return function(on) set(on.style, 0) end end
 		local sum = values.length(words, { negative = true, old = is_old })
 		return sum and function(on) set(on.style, px(sum, on)) end or nil
 	end)
 end
---: is_function(spacing, { String, Copy, Function({ Style, Number }, {}) }, {})
 spacing("letter-spacing", function(to, from) to.letter_px = from.letter_px end, function(style, v) style.letter_px = v end)
 spacing("word-spacing", function(to, from) to.word_px = from.word_px end, function(style, v) style.word_px = v end)
 
@@ -631,9 +639,9 @@ local SHORT = {}
 -- A word that stands between others, for values that are put together here.
 local function sign(kind)
 	--: is(kind, String)
+	--: returns(Word)
 	return { kind = kind, text = kind == "space" and " " or kind, number = 0, unit = "", from = 0, to = 0, is_whole = false }
 end
---: is_function(sign, { String }, { Word })
 
 local function sides(name, before, after)
 	--: is(name, String); is(before, String); is(after, String)
@@ -715,13 +723,13 @@ SHORT["border-radius"] = { names = CORNERS, read = function(words)
 	--: is(out, Map(String, List(Word)))
 	local function four(half)
 		--: is(half, List(Word))
+		--: returns(Optional(List(List(Word))))
 		local parts = values.parts(half)
 		local first = parts[1]
 		if not first or #first == 0 or #parts > 4 then return nil end
 		local second = parts[2] or first
 		return { first, second, parts[3] or first, parts[4] or second }
 	end
-	--: is_function(four, { List(Word) }, { Optional(List(List(Word))) })
 	local across = four(halves[1] or {})
 	local down = halves[2] and four(halves[2]) or not halves[2] and across or nil
 	if not across or not down or #halves > 2 then return nil end
@@ -900,10 +908,10 @@ end
 
 function M.physical(name, is_rtl)
 	--: is(name, String); is(is_rtl, Boolean)
+	--: returns(String)
 	local both = BY_DIRECTION[name]
 	return both and (is_rtl and both[2] or both[1]) or name
 end
---: is_function(M.physical, { String, Boolean }, { String })
 
 M.FIRST = { "direction", "color-scheme", "font-family", "font-size", "color" }
 --: is(M.FIRST, List(String))
@@ -937,6 +945,7 @@ local SQUARE = { across = ZERO, down = ZERO }
 
 function M.initial(text_px, is_dark)
 	--: is(text_px, Number); is(is_dark, Boolean)
+	--: returns(Style)
 	return { display = "inline", is_rtl = false, has_usual_top = false, has_usual_bottom = false, margin_top = ZERO, margin_right = ZERO, margin_bottom = ZERO, margin_left = ZERO, padding_top = ZERO, padding_right = ZERO, padding_bottom = ZERO, padding_left = ZERO, border_top = NO_EDGE, border_right = NO_EDGE,
 		border_bottom = NO_EDGE, border_left = NO_EDGE, corner_top_left = SQUARE, corner_top_right = SQUARE, corner_bottom_right = SQUARE, corner_bottom_left = SQUARE, width = nil, height = nil, least_w = ZERO, most_w = nil, least_h = ZERO, most_h = nil,
 		has_border_box = false, color = is_dark and 0xFFFFFFFF or 0xFF000000, background = 0, font_size = text_px, families = { "serif" }, weight = 400, is_italic = false, line_factor = nil, line_px = nil, letter_px = 0, word_px = 0, align = "start", indent = ZERO, transform = "none",
@@ -944,25 +953,25 @@ function M.initial(text_px, is_dark)
 		bullet = "disc", bullet_text = "", is_bullet_inside = false, is_collapsed = false, spacing_x = 0, spacing_y = 0, is_caption_below = false, hides_empty = false, is_fixed_table = false, is_visible = true, overflow_x = "visible", overflow_y = "visible", opacity = 1,
 		shadows = {}, text_shadows = {}, pieces = nil, quotes = nil, size_word = "medium", has_own_size = false, isolates = "normal", canvas = is_dark and "dark" or "light", hyphens = "manual", is_centered_inside = false, float = "none", clear = "none", is_positioned = false, is_moved = false }
 end
---: is_function(M.initial, { Number, Boolean }, { Style })
 
 function M.inherited(parent)
 	--: is(parent, Style)
+	--: returns(Style)
 	local own = M.initial(16, parent.canvas == "dark")
 	for _, property in pairs(PROPERTIES) do if property.is_inherited then property.copy(own, parent) end end
 	own.decorations = parent.decorations
 	return own
 end
---: is_function(M.inherited, { Style }, { Style })
 
 local function said(name, set)
 	--: is(name, String); is(set, Optional(Effect))
+	--: returns(Said)
 	return { name = name, set = set }
 end
---: is_function(said, { String, Optional(Effect) }, { Said })
 
 local function wide(name, word)
 	--: is(name, String); is(word, String)
+	--: returns(Said)
 	-- What a style sheet of the browser would say isn't kept.
 	if word == "revert" or word == "revert-layer" then return said(name, nil) end
 	return said(name, function(on)
@@ -973,7 +982,6 @@ local function wide(name, word)
 		else own.copy(on.style, M.initial(on.text_px * (name == "font-size" and is_fixed(on.style.families) and FIXED or 1), on.style.canvas == "dark")) end
 	end)
 end
---: is_function(wide, { String, String }, { Said })
 
 -- Whether no browser takes a value for several properties at once: a part of it is nothing for any of them.
 local function is_wrong_short(name, short, words)
@@ -995,6 +1003,7 @@ local UNITLESS = set_of([[border-spacing border-top-width border-right-width bor
 local HASHLESS = set_of("background-color color border-top-color border-right-color border-bottom-color border-left-color")
 local function hashless(word)
 	--: is(word, Optional(Word))
+	--: returns(Optional(Word))
 	if not word then return nil end
 	local text = ""
 	if word.kind == "ident" then text = word.text
@@ -1005,16 +1014,16 @@ local function hashless(word)
 	if #text ~= 3 and #text ~= 6 or text:find("%X") then return nil end
 	return { kind = "hash", text = text, number = 0, unit = "", from = word.from, to = word.to, is_whole = false }
 end
---: is_function(hashless, { Optional(Word) }, { Optional(Word) })
 
 local function by_direction(from_left, from_right)
 	--: is(from_left, Effect); is(from_right, Effect)
+	--: returns(Effect)
 	return function(on) if on.style.is_rtl then from_right(on) else from_left(on) end end
 end
---: is_function(by_direction, { Effect, Effect }, { Effect })
 
 function M.read(name, words, is_old)
 	--: is(name, String); is(words, List(Word)); is(is_old, Boolean)
+	--: returns(List(Said))
 	local out = {}
 	--: is(out, List(Said))
 	if not known.properties[name] then return out end
@@ -1068,11 +1077,11 @@ function M.read(name, words, is_old)
 	out[1] = said(name, set and other and by_direction(set, other.read(words, is_old) or set) or set)
 	return out
 end
---: is_function(M.read, { String, List(Word), Boolean }, { List(Said) })
 
 -- Whether browsers take a value for a property; "maybe" if we don't know.
 function M.takes(name, words)
 	--: is(name, String); is(words, List(Word))
+	--: returns(OneOf("yes", "no", "maybe"))
 	if name:sub(1, 2) == "--" then return "yes" end
 	if not known.properties[name] then return "no" end
 	local first, taken = words[1], known_values.taken[name]
@@ -1082,10 +1091,10 @@ function M.takes(name, words)
 	for _, one in ipairs(all) do if not one.set then return "maybe" end end
 	return #all > 0 and "yes" or "maybe"
 end
---: is_function(M.takes, { String, List(Word) }, { OneOf("yes", "no", "maybe") })
 
 -- The names of all that is read here, sorted: those of a single property, those of several at once, and other names for one of them. without_effect: those that change nothing in what we show.
 function M.names()
+	--: returns(List(String), List(String))
 	local read, without_effect = {}, {}
 	--: is(read, List(String)); is(without_effect, List(String))
 	for name in pairs(PROPERTIES) do read[#read + 1] = name end
@@ -1097,6 +1106,5 @@ function M.names()
 	table.sort(without_effect)
 	return read, without_effect
 end
---: is_function(M.names, {}, { List(String), List(String) })
 
 return M

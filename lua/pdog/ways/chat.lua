@@ -22,6 +22,7 @@ local MOST_HEADER = 4 * 2 ^ 20
 
 local function grouped(count)
 	--: is(count, Number)
+	--: returns(String)
 	local digits = ("%d"):format(count)
 	while true do
 		local now, found = digits:gsub("^(%d+)(%d%d%d)", "%1,%2")
@@ -29,13 +30,13 @@ local function grouped(count)
 		digits = now
 	end
 end
---: is_function(grouped, { Number }, { String })
 
 local CHAT = { id = "sillytavern_chat", value = "chat", label = "SillyTavern chat" } --: is(CHAT, also.Kind)
 
 return function(o)
 	--: is(o, Options)
 	local function open_for()
+		--: returns(Function({ way.Around, Function({ Optional(way.View) }, {}) }, {}))
 		return function(around, told)
 			--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 			around.begins(function(begins)
@@ -52,6 +53,7 @@ return function(o)
 				local file_at = around.part.value.at
 				local function read_range(from, count, hear)
 					--: is(from, Number); is(count, Number); is(hear, results.Told(String))
+					--: returns()
 					if type(file_at) ~= "string" then return hear(results.failed("The path no longer points to a file.")) end
 					around.reach.call(file_at, "read_part", { is = "object", fields = { from_byte = from, count_bytes = count } }, function(got)
 						if got.is ~= "done" then return hear(got) end
@@ -60,9 +62,9 @@ return function(o)
 						hear(results.done(value))
 					end)
 				end
-				--: is_function(read_range, { Number, Number, results.Told(String) }, {})
 				local function end_line(to)
 					--: is(to, Number)
+					--: returns()
 					if not header then
 						header = chats.header(table.concat(header_text)) or { user = "You", character = "", created = nil }
 						header_text, starts[1], before[1] = {}, to, 0
@@ -73,10 +75,10 @@ return function(o)
 					end
 					line_from, has_text = to, false
 				end
-				--: is_function(end_line, { Number }, {})
 				-- Walks the next PART bytes. hear(nil), or hear(why).
 				local function walk(hear)
 					--: is(hear, Function({ Optional(String) }, {}))
+					--: returns()
 					read_range(scanned, PART, function(got)
 						if got.is ~= "done" then return hear(results.why(got)) end
 						local part, at = got.value, 1
@@ -99,20 +101,20 @@ return function(o)
 						hear(nil)
 					end)
 				end
-				--: is_function(walk, { Function({ Optional(String) }, {}) }, {})
 				-- Walks until the end of piece i is known.
 				local function walk_to(i, hear)
 					--: is(i, Number); is(hear, Function({ Optional(String) }, {}))
+					--: returns()
 					if is_all or starts[i + 1] then return hear(nil) end
 					walk(function(why)
 						if why then return hear(why) end
 						walk_to(i, hear)
 					end)
 				end
-				--: is_function(walk_to, { Number, Function({ Optional(String) }, {}) }, {})
 				-- Reads piece i, or the last one if there are fewer, as Markdown.
 				local function load(i, hear)
 					--: is(i, Number); is(hear, results.Told(String))
+					--: returns()
 					walk_to(i, function(why)
 						if why then return hear(results.failed(why)) end
 						local now = header
@@ -137,7 +139,6 @@ return function(o)
 						end)
 					end)
 				end
-				--: is_function(load, { Number, results.Told(String) }, {})
 				-- The rest of the file is walked between other work, so that the number of messages and the last piece are known.
 				local function walk_on()
 					if is_closed or is_all then return end
@@ -154,11 +155,12 @@ return function(o)
 					text = first.value
 					local function part_of(one)
 						--: is(one, thing.Thing)
+						--: returns(thing.Thing)
 						return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".md", value = {}, can = {} }
 					end
-					--: is_function(part_of, { thing.Thing }, { thing.Thing })
 					local function read_again(hear)
 						--: is(hear, results.Told(String))
+						--: returns()
 						-- The file can be another one by now.
 						starts, before, scanned, is_all, line_from, has_text, messages, header_text, header = {}, {}, 0, false, 0, false, 0, {}, nil
 						around.reach.find(around.at(), function(found)
@@ -173,7 +175,6 @@ return function(o)
 							end)
 						end)
 					end
-					--: is_function(read_again, { results.Told(String) }, {})
 					local derived = { is_draft = false, is_derived = true, tried_background = around.tried_background, format = "chat_markdown", timers = around.timers, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, thing = part_of(around.thing), part = part_of(around.part), saved = also.saved_of(around, "chat"), reach = around.reach, types = around.types, person = around.person, kept = around.kept:under("chat"), now_ms = around.now_ms,
 						log = around.log, say = around.say, begins = function(hear) hear(results.done(text:sub(1, way.BEGINS))) end, read = function(hear) hear(results.done(text)) end, read_again = read_again,
 						replace = function(_, hear) hear(results.failed("A chat shown as a document can't be edited.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, at = around.at, follow = around.follow, follow_link = around.follow_link, add = around.add, put_in_trash = around.put_in_trash, seen = around.seen, small = around.small, small_again = around.small_again,
@@ -183,6 +184,7 @@ return function(o)
 						local is_turning = false
 						local function turn(to)
 							--: is(to, Number)
+							--: returns()
 							if is_turning then return end
 							is_turning = true
 							load(to, function(got)
@@ -197,7 +199,6 @@ return function(o)
 								if reload then reload(function(why) if why then around.say(why) end end) end
 							end)
 						end
-						--: is_function(turn, { Number }, {})
 						local page, close = view.page, view.close
 						view.page = function()
 							noted:read("pieces")
@@ -227,7 +228,6 @@ return function(o)
 			end)
 		end
 	end
-	--: is_function(open_for, {}, { Function({ way.Around, Function({ Optional(way.View) }, {}) }, {}) })
 	local own = { as = "chat", action = "as_chat", open = open_for(), offers = function(_, begins, hear) hear(recognized.is(begins, "sillytavern_chat")) end, shares = false, blocked = "",
 		cant = "Can't show the file as a chat: it can't be read.", first = function() return o.view_of("sillytavern_chat") == "chat" end, kind = function() return CHAT end } --: is(own, also.Other)
 	return own

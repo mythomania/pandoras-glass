@@ -32,18 +32,22 @@ local TRIES = 9
 -- The same blocks without these marks.
 local function copied(blocks, without)
 	--: is(blocks, List(Block)); is(without, Set(Mark))
+	--: returns(List(Block))
 	local copy = nil
 	--: is(copy, Optional(Function({ List(Block) }, { List(Block) })))
-	local function inner(list) return copy and copy(list) or {} end
-	--: is_function(inner, { List(Block) }, { List(Block) })
+	local function inner(list)
+		--: is(list, List(Block))
+		--: returns(List(Block))
+		return copy and copy(list) or {}
+	end
 	local function marks_of(block)
 		--: is(block, TextBlock)
+		--: returns(List(Mark))
 		local all = {}
 		--: is(all, List(Mark))
 		for _, mark in ipairs(block.marks) do if not without[mark] then all[#all + 1] = mark end end
 		return all
 	end
-	--: is_function(marks_of, { TextBlock }, { List(Mark) })
 	copy = function(list)
 		local all = {}
 		--: is(all, List(Block))
@@ -74,36 +78,40 @@ local function copied(blocks, without)
 	end
 	return copy(blocks)
 end
---: is_function(copied, { List(Block), Set(Mark) }, { List(Block) })
 
 local function number_of(blocks, wanted)
 	--: is(blocks, List(Block)); is(wanted, Optional(Block))
+	--: returns(Optional(Number))
 	for i, one in ipairs(documents.texts(blocks)) do if one == wanted then return i end end
 	return nil
 end
---: is_function(number_of, { List(Block), Optional(Block) }, { Optional(Number) })
 
 local function said(one)
 	--: is(one, property.Property)
+	--: returns(String)
 	if one.is == "text" then return one.text elseif one.is == "number" then return tostring(one.number) elseif one.is == "time" then return tostring(one.unix_seconds) else return tostring(one.is_so) end
 end
---: is_function(said, { property.Property }, { String })
 
 function M.plan(from, to, told)
 	--: is(from, Notebook); is(to, Notebook); is(told, results.Told(Plan))
+	--: returns(results.Running)
 	local steps = results.steps_with_progress()
 	local all, losses, showing, files = {}, {}, {}, {}
 	--: is(all, List(Moving)); is(losses, List(LossOfNote)); is(showing, List(Showing)); is(files, List(notebooks.AttachedFile))
-	local function lose(title, what, why, content) losses[#losses + 1] = { title = title, loss = { what = what, content = content, why = why } } end
-	--: is_function(lose, { String, String, String, Optional(String) }, {})
+	local function lose(title, what, why, content)
+		--: is(title, String); is(what, String); is(why, String); is(content, Optional(String))
+		--: returns()
+		losses[#losses + 1] = { title = title, loss = { what = what, content = content, why = why } }
+	end
 	local function pass(result)
 		--: is(result, results.Trouble)
+		--: returns()
 		told(result)
 	end
-	--: is_function(pass, { results.Trouble }, {})
 	-- What `to` says to this: next_(pages), or no(why).
 	local function ask(edits, no, next_)
 		--: is(edits, List(NewNote)); is(no, Function({ String }, {})); is(next_, Function({ notebooks.Foreseen }, {}))
+		--: returns()
 		local own = {}
 		--: is(own, List(notebooks.Edit))
 		for i, one in ipairs(edits) do own[i] = one end
@@ -112,10 +120,10 @@ function M.plan(from, to, told)
 			if result.is == "done" then next_(result.value) elseif result.is == "failed" then no(result.why) else pass(result) end
 		end))
 	end
-	--: is_function(ask, { List(NewNote), Function({ String }, {}), Function({ notebooks.Foreseen }, {}) }, {})
 
 	local function finish(foreseen, notes)
 		--: is(foreseen, notebooks.Foreseen); is(notes, List(NewNote))
+		--: returns()
 		local at, known = 0, {}
 		--: is(known, Set(String))
 		for _, own in ipairs(all) do
@@ -158,6 +166,7 @@ function M.plan(from, to, told)
 			local own, added = results.steps_with_progress(), {}
 			--: is(added, List(notebooks.AttachedFile))
 			local function write()
+				--: returns()
 				for _, one in ipairs(showing) do
 					local file, block = added[one.file], documents.texts(one.of.new.blocks)[one.link.number]
 					local links = one.of.new.links or {}
@@ -173,8 +182,8 @@ function M.plan(from, to, told)
 				for i, one in ipairs(notes) do edits[i] = one end
 				own.now(to.change(edits, told_))
 			end
-			--: is_function(write, {}, {})
 			local function go_on()
+				--: returns()
 				local file, add = files[#added + 1], to.add_file
 				if own.is_stopped() then return told_({ is = "stopped" }) end
 				if not file or not add then return write() end
@@ -188,16 +197,15 @@ function M.plan(from, to, told)
 					end))
 				end))
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 			return own.running
 		end } --: is(plan, Plan)
 		told(results.done(plan))
 	end
-	--: is_function(finish, { notebooks.Foreseen, List(NewNote) }, {})
 
 	-- Once each note is known to be possible there: what leads from one to the other.
 	local function link_all()
+		--: returns()
 		local notes, moving = {}, {}
 		--: is(notes, List(NewNote)); is(moving, Map(String, Moving))
 		for _, own in ipairs(all) do if not own.is_out then moving[own.page.note.key] = own end end
@@ -244,24 +252,25 @@ function M.plan(from, to, told)
 		end
 		ask(notes, no, function(foreseen) finish(foreseen, notes) end)
 	end
-	--: is_function(link_all, {}, {})
 
 	-- Makes of a note one that there can be; tells what that costs.
 	local taken = {}
 	--: is(taken, Map(String, NewNote))
 	local function fit(own, next_)
 		--: is(own, Moving); is(next_, Function({}, {}))
+		--: returns()
 		local new, title = own.new, own.page.note.title
 		local function give_up(why)
 			--: is(why, String)
+			--: returns()
 			own.is_out = true
 			lose(title, "all of the note", why, nil)
 			next_()
 		end
-		--: is_function(give_up, { String }, {})
 		-- with: those before that are called the same.
 		local function try(count, why_not)
 			--: is(count, Number); is(why_not, String)
+			--: returns()
 			if count > TRIES then return give_up(why_not) end
 			local wanted = new.title or ""
 			local edits = { new }
@@ -281,11 +290,11 @@ function M.plan(from, to, told)
 				next_()
 			end)
 		end
-		--: is_function(try, { Number, String }, {})
 		-- One property after the other, on a note without anything else.
 		local kept, at = {}, 0
 		--: is(kept, List(property.Property))
 		local function go_on()
+			--: returns()
 			at = at + 1
 			local one = own.page.note.properties[at]
 			if not one then
@@ -306,7 +315,6 @@ function M.plan(from, to, told)
 				go_on()
 			end)
 		end
-		--: is_function(go_on, {}, {})
 		if #own.page.note.properties == 0 then return try(1, "") end
 		-- Mostly all of them can be.
 		local probe = { is = "new note", title = "f00dfeed", blocks = {}, properties = own.page.note.properties } --: is(probe, NewNote)
@@ -315,16 +323,16 @@ function M.plan(from, to, told)
 			try(1, "")
 		end)
 	end
-	--: is_function(fit, { Moving, Function({}, {}) }, {})
 	local function fit_all(at)
 		--: is(at, Number)
+		--: returns()
 		local own = all[at]
 		if own then fit(own, function() fit_all(at + 1) end) else link_all() end
 	end
-	--: is_function(fit_all, { Number }, {})
 
 	local function take(page, next_)
 		--: is(page, Page); is(next_, Function({}, {}))
+		--: returns()
 		local links, without = {}, {}
 		--: is(links, List(LinkThere)); is(without, Set(Mark))
 		local note = page.note
@@ -349,6 +357,7 @@ function M.plan(from, to, told)
 		all[#all + 1] = own
 		local at = 0
 		local function go_on()
+			--: returns()
 			at = at + 1
 			local link = own.links[at]
 			if not link then return next_() end
@@ -360,16 +369,15 @@ function M.plan(from, to, told)
 				go_on()
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end
-	--: is_function(take, { Page, Function({}, {}) }, {})
 
 	steps.now(results.list_all(function(hear) return from.find({}, hear) end, function(listed)
 		--: is(listed, results.Result(List(Note)))
 		if listed.is ~= "done" then return told(listed) end
 		local at = 0
 		local function go_on()
+			--: returns()
 			at = at + 1
 			local note = listed.value[at]
 			if not note then return fit_all(1) end
@@ -382,11 +390,9 @@ function M.plan(from, to, told)
 				else told(page) end
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end))
 	return steps.running
 end
---: is_function(M.plan, { Notebook, Notebook, results.Told(Plan) }, { results.Running })
 
 return M

@@ -48,63 +48,64 @@ local NEAREST = 1e-6
 
 local function point(list, first)
 	--: is(list, List(Number)); is(first, Number)
+	--: returns(Point)
 	return { x = list[first] or 0, y = list[first + 1] or 0, z = list[first + 2] or 0 }
 end
---: is_function(point, { List(Number), Number }, { Point })
 
 -- a + by * b
 local function add(a, by, b)
 	--: is(a, Point); is(by, Number); is(b, Point)
+	--: returns(Point)
 	return { x = a.x + by * b.x, y = a.y + by * b.y, z = a.z + by * b.z }
 end
---: is_function(add, { Point, Number, Point }, { Point })
 
 local function dot(a, b)
 	--: is(a, Point); is(b, Point)
+	--: returns(Number)
 	return a.x * b.x + a.y * b.y + a.z * b.z
 end
---: is_function(dot, { Point, Point }, { Number })
 
 -- The viewer's axes: to the right, up, and backward (away from the target).
 local function axes(view)
 	--: is(view, View)
+	--: returns(Point, Point, Point)
 	local pose = view.pose
 	if pose then return point(pose, 1), point(pose, 5), point(pose, 9) end
 	local sy, cy, sp, cp = sin(view.yaw), cos(view.yaw), sin(view.pitch), cos(view.pitch)
 	return { x = cy, y = 0, z = -sy }, { x = -sp * sy, y = cp, z = -sp * cy }, { x = cp * sy, y = sp, z = cp * cy }
 end
---: is_function(axes, { View }, { Point, Point, Point })
 
 -- The middle of a box and half of its diagonal, 1 for a box without a size.
 local function sphere(least, most)
 	--: is(least, List(Number)); is(most, List(Number))
+	--: returns(Point, Number)
 	local low, high = point(least, 1), point(most, 1)
 	local across = add(high, -1, low)
 	local radius = sqrt(dot(across, across)) / 2
 	return add(low, 0.5, across), radius > 0 and radius or 1
 end
---: is_function(sphere, { List(Number), List(Number) }, { Point, Number })
 
 function M.measure(least, most)
 	--: is(least, List(Number)); is(most, List(Number))
+	--: returns(Number)
 	local _, radius = sphere(least, most)
 	return 2 * radius
 end
---: is_function(M.measure, { List(Number), List(Number) }, { Number })
 
 function M.frame(least, most, field, front)
 	--: is(least, List(Number)); is(most, List(Number)); is(field, Optional(Number)); is(front, Optional(Number))
+	--: returns(View)
 	local middle, radius = sphere(least, most)
 	local angle = field and max(0.01, min(pi - 0.01, field)) or FIELD
 	return { target = { middle.x, middle.y, middle.z }, yaw = 0.5 + (front or 0), pitch = 0.35, distance = radius / sin(angle / 2) / FILLS, field = angle, pose = nil, half = nil }
 end
---: is_function(M.frame, { List(Number), List(Number), Optional(Number), Optional(Number) }, { View })
 
 -- pose: the matrix of the camera's node, to the scene. Its axes are brought to length 1; a node that is scaled to
 -- nothing gives the opening view.
 function M.stand(pose, field, least, most, half)
 	--: is(pose, List(Number)); is(field, Number); is(half, Optional(Number))
 	--: is(least, List(Number)); is(most, List(Number))
+	--: returns(View)
 	local own = {}
 	--: is(own, List(Number))
 	for column = 0, 2 do
@@ -125,17 +126,17 @@ function M.stand(pose, field, least, most, half)
 	return { target = { target.x, target.y, target.z }, yaw = math.atan2(back.x, back.z), pitch = math.asin(max(-1, min(1, back.y))), distance = distance,
 		field = max(0.01, min(pi - 0.01, field)), pose = own, half = half and half > 0 and half < math.huge and half or nil }
 end
---: is_function(M.stand, { List(Number), Number, List(Number), List(Number), Optional(Number) }, { View })
 
 function M.turn(view, by_yaw, by_pitch)
 	--: is(view, View); is(by_yaw, Number); is(by_pitch, Number)
+	--: returns(View)
 	return { target = view.target, yaw = (view.yaw + by_yaw) % (2 * pi), pitch = max(-STEEPEST, min(STEEPEST, view.pitch + by_pitch)),
 		distance = view.distance, field = view.field, pose = nil, half = view.half }
 end
---: is_function(M.turn, { View, Number, Number }, { View })
 
 local function moved(view, target, distance, half)
 	--: is(view, View); is(target, Point); is(distance, Number); is(half, Optional(Number))
+	--: returns(View)
 	local pose, old = view.pose, view.pose
 	if old then
 		local _, _, back = axes(view)
@@ -147,25 +148,25 @@ local function moved(view, target, distance, half)
 	end
 	return { target = { target.x, target.y, target.z }, yaw = view.yaw, pitch = view.pitch, distance = distance, field = view.field, pose = pose, half = half }
 end
---: is_function(moved, { View, Point, Number, Optional(Number) }, { View })
 
 function M.move(view, right, up)
 	--: is(view, View); is(right, Number); is(up, Number)
+	--: returns(View)
 	local across, above = axes(view)
 	local size = 2 * (view.half or view.distance * tan(view.field / 2))
 	return moved(view, add(add(point(view.target, 1), size * right, across), size * up, above), view.distance, view.half)
 end
---: is_function(M.move, { View, Number, Number }, { View })
 
 function M.fly(view, right, up, forward)
 	--: is(view, View); is(right, Number); is(up, Number); is(forward, Number)
+	--: returns(View)
 	local across, _, back = axes(view)
 	return moved(view, add(add(add(point(view.target, 1), right, across), up, { x = 0, y = 1, z = 0 }), -forward, back), view.distance, view.half)
 end
---: is_function(M.fly, { View, Number, Number, Number }, { View })
 
 function M.zoom(view, by, x, y)
 	--: is(view, View); is(by, Number); is(x, Number); is(y, Number)
+	--: returns(View)
 	if not (by > 0) then return view end
 	local across, above = axes(view)
 	local flat = view.half
@@ -174,11 +175,11 @@ function M.zoom(view, by, x, y)
 	local keeps = 1 - 1 / by
 	return moved(view, add(add(point(view.target, 1), x * half * keeps, across), -y * half * keeps, above), flat and view.distance or view.distance / by, flat and flat / by)
 end
---: is_function(M.zoom, { View, Number, Number, Number }, { View })
 
 function M.project(view, w, h, least, most)
 	--: is(view, View); is(w, Number); is(h, Number)
 	--: is(least, List(Number)); is(most, List(Number))
+	--: returns(Projection)
 	local across, above, back = axes(view)
 	local eye = add(point(view.target, 1), view.distance, back)
 	local middle, radius = sphere(least, most)
@@ -210,6 +211,5 @@ function M.project(view, w, h, least, most)
 		fx * ex, fy * ey, near, -ez,
 	}, eye = { eye.x, eye.y, eye.z } }
 end
---: is_function(M.project, { View, Number, Number, List(Number), List(Number) }, { Projection })
 
 return M

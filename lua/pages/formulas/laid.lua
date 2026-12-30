@@ -68,6 +68,7 @@ local SCRIPTED = { msub = true, msup = true, msubsup = true, mmultiscripts = tru
 -- The elements in one that are laid out.
 local function shown(element)
 	--: is(element, Element)
+	--: returns(List(Element))
 	local out, index = {}, 0
 	--: is(out, List(Element))
 	for _, node in ipairs(element.nodes) do
@@ -78,29 +79,29 @@ local function shown(element)
 	end
 	return out
 end
---: is_function(shown, { Element }, { List(Element) })
 
 -- The text of a token. White space at its ends is none, and any other is one space; a no-break space is a letter.
 local function text_of(element)
 	--: is(element, Element)
+	--: returns(String)
 	local text = trees.words(element):gsub("[ \t\r\n\f]+", " ")
 	return text:match("^ ?(.-) ?$") or ""
 end
---: is_function(text_of, { Element }, { String })
 
 -- Operators ------------------------------------------------------------------------------
 
 local function spacing(work, element, name, eighteenths)
 	--: is(work, Work); is(element, Element); is(name, String); is(eighteenths, Number)
+	--: returns(Number)
 	local size = work.sizes[element] or work.options.size
 	local said, whole = mathml.value(element, name), eighteenths / 18 * size
 	local length = said and mathml.length(said)
 	return max(0, length and mathml.pixels(length, size, work.metrics.x_height * size / work.units, whole) or whole)
 end
---: is_function(spacing, { Work, Element, String, Number }, { Number })
 
 local function operator_of(element)
 	--: is(element, Element)
+	--: returns(Operator)
 	local text, form, is_said = text_of(element), "infix", false
 	local said = mathml.value(element, "form")
 	if said then form, is_said = said, true
@@ -119,20 +120,20 @@ local function operator_of(element)
 	local cp = #cps == 1 and cps[1] or nil
 	local function is(name, usual)
 		--: is(name, String); is(usual, Boolean)
+		--: returns(Boolean)
 		local value = mathml.is_true(element, name)
 		if value == nil then return usual end
 		return value
 	end
-	--: is_function(is, { String, Boolean }, { Boolean })
 	local operator = { element = element, text = text, cp = cp, is_stretchy = is("stretchy", own.is_stretchy), is_symmetric = is("symmetric", own.is_symmetric), is_large = is("largeop", own.is_large),
 		has_movable_limits = is("movablelimits", own.has_movable_limits), is_across = cp ~= nil and operators.is_across(cp), left = own.left, right = own.right }
 	--: is(operator, Operator)
 	return operator
 end
---: is_function(operator_of, { Element }, { Operator })
 
 local function is_space_like(element)
 	--: is(element, Element)
+	--: returns(Boolean)
 	if element.name == "mtext" or element.name == "mspace" then return true end
 	if not GROUPS[element.name] then return false end
 	for _, one in ipairs(shown(element)) do
@@ -140,13 +141,13 @@ local function is_space_like(element)
 	end
 	return true
 end
---: is_function(is_space_like, { Element }, { Boolean })
 
 local core_of
 
 -- The operator that elements in a row are, if it is all that is in it but for space.
 local function core_among(work, elements)
 	--: is(work, Work); is(elements, List(Element))
+	--: returns(Optional(Operator))
 	local core = nil
 	--: is(core, Optional(Operator))
 	for _, one in ipairs(elements) do
@@ -158,11 +159,11 @@ local function core_among(work, elements)
 	end
 	return core
 end
---: is_function(core_among, { Work, List(Element) }, { Optional(Operator) })
 
 -- MathML Core, 3.2.4.2: the operator that an element is, with scripts or in groups; nil if it isn't one.
 function core_of(work, element)
 	--: is(work, Work); is(element, Element)
+	--: returns(Optional(Operator))
 	local before = work.cores[element]
 	if before ~= nil then
 		if type(before) == "boolean" then return nil end
@@ -178,47 +179,47 @@ function core_of(work, element)
 	work.cores[element] = core or false
 	return core
 end
---: is_function(core_of, { Work, Element }, { Optional(Operator) })
 
 local function stretches(work, element, is_across)
 	--: is(work, Work); is(element, Element); is(is_across, Boolean)
+	--: returns(Boolean)
 	local core = core_of(work, element)
 	return core ~= nil and core.is_stretchy and core.is_across == is_across
 end
---: is_function(stretches, { Work, Element, Boolean }, { Boolean })
 
 -- Glyphs ------------------------------------------------------------------------------
 
 -- A constant of the font in pixels, or what is usual without one.
 local function constant(work, style, name, usual)
 	--: is(work, Work); is(style, Style); is(name, String); is(usual, Number)
+	--: returns(Number)
 	local value = work.metrics.constants[name]
 	return value and value * style.size / work.units or usual
 end
---: is_function(constant, { Work, Style, String, Number }, { Number })
 
 local function x_height(work, style)
 	--: is(work, Work); is(style, Style)
+	--: returns(Number)
 	return work.metrics.x_height * style.size / work.units
 end
---: is_function(x_height, { Work, Style }, { Number })
 
 local function axis(work, style)
 	--: is(work, Work); is(style, Style)
+	--: returns(Number)
 	return constant(work, style, "axis_height", x_height(work, style) / 2)
 end
---: is_function(axis, { Work, Style }, { Number })
 
 -- What lines are as thick as without a font that says so.
 local function thickness(style)
 	--: is(style, Style)
+	--: returns(Number)
 	return 0.05 * style.size
 end
---: is_function(thickness, { Style }, { Number })
 
 -- MathML Core, 5.3: a glyph put together from parts, at least as large as target if it can be.
 local function assembled(work, gid, unit, target, is_across)
 	--: is(work, Work); is(gid, Number); is(unit, Number); is(target, Number); is(is_across, Boolean)
+	--: returns(Optional(Stretched))
 	local parts = work.metrics:parts(gid, is_across)
 	if not parts then return nil end
 	local list, count = parts.list, #parts.list
@@ -259,11 +260,11 @@ local function assembled(work, gid, unit, target, is_across)
 	end
 	return stretched
 end
---: is_function(assembled, { Work, Number, Number, Number, Boolean }, { Optional(Stretched) })
 
 -- A glyph as large as target, or the largest that there is. A 64th of a pixel is no difference, as in browsers.
 local function stretched(work, gid, size, target, is_across)
 	--: is(work, Work); is(gid, Number); is(size, Number); is(target, Number); is(is_across, Boolean)
+	--: returns(Stretched)
 	local unit, metrics, last = size / work.units, work.metrics, nil
 	--: is(last, Optional(Stretched))
 	for _, one in ipairs(metrics:variants(gid, is_across)) do
@@ -291,11 +292,11 @@ local function stretched(work, gid, size, target, is_across)
 	end
 	return last
 end
---: is_function(stretched, { Work, Number, Number, Number, Boolean }, { Stretched })
 
 -- MathML Core, 5.3: how wide an operator is that stretches up and down: as its widest size, however large it is.
 local function widest(work, gid, size)
 	--: is(work, Work); is(gid, Number); is(size, Number)
+	--: returns(Number)
 	local metrics = work.metrics
 	local w, parts = 0, metrics:parts(gid, false)
 	for _, one in ipairs(metrics:variants(gid, false)) do w = max(w, metrics:advance(one)) end
@@ -304,15 +305,14 @@ local function widest(work, gid, size)
 	end
 	return w * size / work.units
 end
---: is_function(widest, { Work, Number, Number }, { Number })
 
 -- Boxes ------------------------------------------------------------------------------
 
 local function new_box(w, ascent, descent)
 	--: is(w, Number); is(ascent, Number); is(descent, Number)
+	--: returns(Box)
 	return { w = w, ascent = ascent, descent = descent, italics = 0, pieces = {}, inner = {}, element = nil, color = nil }
 end
---: is_function(new_box, { Number, Number, Number }, { Box })
 
 local function put(box, inner, x, y)
 	--: is(box, Box); is(inner, Box); is(x, Number); is(y, Number)
@@ -330,32 +330,33 @@ end
 -- CSS Fonts 4, "math-depth": how large text at a depth is to that at 0.
 local function scale(work, depth)
 	--: is(work, Work); is(depth, Number)
+	--: returns(Number)
 	local constants = work.metrics.constants
 	local first, second = constants.script_percent or 0, constants.script_script_percent or 0
 	if depth <= 0 then return 0.71 ^ depth end
 	if depth == 1 then return first > 0 and first / 100 or 0.71 end
 	return (second > 0 and second / 100 or 0.5041) * 0.71 ^ (depth - 2)
 end
---: is_function(scale, { Work, Number }, { Number })
 
 local function deeper(work, style, by, keeps_size)
 	--: is(work, Work); is(style, Style); is(by, Number); is(keeps_size, Boolean)
+	--: returns(Style)
 	local size = keeps_size and style.size or style.size * scale(work, style.depth + by) / scale(work, style.depth)
 	local out = { size = size, depth = style.depth + by, is_display = false, is_cramped = style.is_cramped, is_hidden = style.is_hidden, color = style.color }
 	--: is(out, Style)
 	return out
 end
---: is_function(deeper, { Work, Style, Number, Boolean }, { Style })
 
 local function copied(style)
 	--: is(style, Style)
+	--: returns(Style)
 	return { size = style.size, depth = style.depth, is_display = style.is_display, is_cramped = style.is_cramped, is_hidden = style.is_hidden, color = style.color }
 end
---: is_function(copied, { Style }, { Style })
 
 -- MathML Core, appendix A, the style sheet of browsers: the style of a child before its own attributes.
 local function style_in(work, parent, style, index)
 	--: is(work, Work); is(parent, Element); is(style, Style); is(index, Number)
+	--: returns(Style)
 	local name = parent.name
 	if name == "mfrac" then
 		local out = deeper(work, style, style.is_display and 0 or 1, false)
@@ -384,11 +385,11 @@ local function style_in(work, parent, style, index)
 	end
 	return out
 end
---: is_function(style_in, { Work, Element, Style, Number }, { Style })
 
 -- The style of an element whose attributes and kind count, too.
 local function style_of(work, element, inherited)
 	--: is(work, Work); is(element, Element); is(inherited, Style)
+	--: returns(Style)
 	local style, name = inherited, element.name
 	local display, level, size, color = mathml.is_true(element, "displaystyle"), mathml.value(element, "scriptlevel"), mathml.value(element, "mathsize"), mathml.value(element, "mathcolor")
 	if display == nil and not level and not size and not color and name ~= "mtable" and name ~= "mphantom" and name ~= "msqrt" and name ~= "mroot" then return style end
@@ -407,7 +408,6 @@ local function style_of(work, element, inherited)
 	if color == "transparent" then style.is_hidden = true elseif color then style.color = mathml.color(color) end
 	return style
 end
---: is_function(style_of, { Work, Element, Style }, { Style })
 
 -- Layout ------------------------------------------------------------------------------
 
@@ -415,15 +415,16 @@ local lay
 
 local function length_of(work, style, element, name, whole)
 	--: is(work, Work); is(style, Style); is(element, Element); is(name, String); is(whole, Number)
+	--: returns(Optional(Number))
 	local said = mathml.value(element, name)
 	local length = said and mathml.length(said)
 	return length and mathml.pixels(length, style.size, x_height(work, style), whole)
 end
---: is_function(length_of, { Work, Style, Element, String, Number }, { Optional(Number) })
 
 -- MathML Core, 3.3.1.2: elements beside each other. is_root: they are all of the formula.
 local function lay_row(work, elements, styles, target, is_root)
 	--: is(work, Work); is(elements, List(Element)); is(styles, Function({ Number }, { Style })); is(target, Optional(Target)); is(is_root, Boolean)
+	--: returns(Box)
 	local has_space = is_root or not core_among(work, elements)
 	local boxes = {}
 	--: is(boxes, Map(Number, Box))
@@ -463,20 +464,20 @@ local function lay_row(work, elements, styles, target, is_root)
 	row.w = max(0, x)
 	return row
 end
---: is_function(lay_row, { Work, List(Element), Function({ Number }, { Style }), Optional(Target), Boolean }, { Box })
 
 -- What is in an element as if it were in an <mrow> of its own.
 local function lay_content(work, element, style, target)
 	--: is(work, Work); is(element, Element); is(style, Style); is(target, Optional(Target))
+	--: returns(Box)
 	return lay_row(work, shown(element), function(index) return style_in(work, element, style, index) end, target, element.name == "math")
 end
---: is_function(lay_content, { Work, Element, Style, Optional(Target) }, { Box })
 
 local WEIGHTS = { bold = 700, normal = 400 }
 --: is(WEIGHTS, Map(String, Number))
 
 local function fonts_for(work, weight, is_italic)
 	--: is(work, Work); is(weight, Number); is(is_italic, Boolean)
+	--: returns(Fonts)
 	local key = weight .. (is_italic and "i" or "")
 	local list = work.by_face[key]
 	if not list then
@@ -485,11 +486,11 @@ local function fonts_for(work, weight, is_italic)
 	end
 	return list
 end
---: is_function(fonts_for, { Work, Number, Boolean }, { Fonts })
 
 -- Whether no font has one of its letters.
 local function lacks(layout)
 	--: is(layout, layouts.Layout)
+	--: returns(Boolean)
 	for _, line in ipairs(layout.lines) do
 		for _, run in ipairs(line.runs) do
 			for _, glyph in ipairs(run.glyphs) do
@@ -499,11 +500,11 @@ local function lacks(layout)
 	end
 	return false
 end
---: is_function(lacks, { layouts.Layout }, { Boolean })
 
 -- MathML Core, 3.2.1.1: text of a token.
 local function lay_text(work, element, style)
 	--: is(work, Work); is(element, Element); is(style, Style)
+	--: returns(Box)
 	local text, box = text_of(element), new_box(0, 0, 0)
 	if text == "" then return box end
 	local said = mathml.style(element)
@@ -519,12 +520,12 @@ local function lay_text(work, element, style)
 		out[i] = utf8.char(to)
 	end
 	local function without_style()
+		--: returns()
 		for i, cp in ipairs(cps) do
 			local plain = letters.plain(cp)
 			out[i] = utf8.char(plain)
 		end
 	end
-	--: is_function(without_style, {}, {})
 	-- Bold and italic letters are in fonts of their own, if this one doesn't have them.
 	local is_face = kind == "bold" or kind == "italic" or kind == "bold-italic"
 	if is_missing and is_face then
@@ -556,11 +557,11 @@ local function lay_text(work, element, style)
 	piece(box, style, { is = "word", layout = layout, x = 0, y = -line.baseline })
 	return box
 end
---: is_function(lay_text, { Work, Element, Style }, { Box })
 
 -- MathML Core, 3.2.4.3.
 local function lay_operator(work, element, style, target)
 	--: is(work, Work); is(element, Element); is(style, Style); is(target, Optional(Target))
+	--: returns(Box)
 	work.sizes[element] = style.size
 	local core = core_of(work, element)
 	local gid = core and core.cp and work.face.font:glyph(core.cp)
@@ -612,11 +613,11 @@ local function lay_operator(work, element, style, target)
 	piece(box, style, { is = "glyphs", face = work.face, list = glyphs.list, x = (w - glyphs.advance) / 2, y = lower })
 	return box
 end
---: is_function(lay_operator, { Work, Element, Style, Optional(Target) }, { Box })
 
 -- MathML Core, 3.3.2.
 local function lay_fraction(work, element, style)
 	--: is(work, Work); is(element, Element); is(style, Style)
+	--: returns(Optional(Box))
 	local kids = shown(element)
 	local above, below = kids[1], kids[2]
 	if not above or not below or #kids > 2 then return nil end
@@ -642,11 +643,11 @@ local function lay_fraction(work, element, style)
 	if line > 0 then piece(box, style, { is = "bar", x = 1, y = -middle - line / 2, w = w, h = line }) end
 	return box
 end
---: is_function(lay_fraction, { Work, Element, Style }, { Optional(Box) })
 
 -- MathML Core, 3.3.3.
 local function lay_radical(work, element, style)
 	--: is(work, Work); is(element, Element); is(style, Style)
+	--: returns(Optional(Box))
 	local base, index = nil, nil
 	--: is(base, Optional(Box)); is(index, Optional(Box))
 	if element.name == "msqrt" then base = lay_content(work, element, style, nil)
@@ -692,13 +693,13 @@ local function lay_radical(work, element, style)
 	piece(box, style, { is = "bar", x = left + sign.advance, y = top, w = base.w, h = line })
 	return box
 end
---: is_function(lay_radical, { Work, Element, Style }, { Optional(Box) })
 
 --: Pair = { sub = Optional(Box), sup = Optional(Box) }
 
 -- MathML Core, 3.4.1. pairs: after the base; before: those before it.
 local function lay_scripts(work, style, base, pairs_after, pairs_before)
 	--: is(work, Work); is(style, Style); is(base, Box); is(pairs_after, List(Pair)); is(pairs_before, List(Pair))
+	--: returns(Box)
 	local ex, size = x_height(work, style), style.size
 	local top_max, bottom_min, gap_min = constant(work, style, "subscript_top_max", 4 * ex / 5), constant(work, style, "superscript_bottom_min", ex / 4), constant(work, style, "sub_superscript_gap_min", size / 5)
 	local bottom_max = constant(work, style, "superscript_bottom_max_with_subscript", 4 * ex / 5)
@@ -744,11 +745,11 @@ local function lay_scripts(work, style, base, pairs_after, pairs_before)
 	box.w = x
 	return box
 end
---: is_function(lay_scripts, { Work, Style, Box, List(Pair), List(Pair) }, { Box })
 
 -- MathML Core, 3.4.2.
 local function lay_limits(work, element, style, target)
 	--: is(work, Work); is(element, Element); is(style, Style); is(target, Optional(Target))
+	--: returns(Optional(Box))
 	local kids, name = shown(element), element.name
 	local first = kids[1]
 	if not first or #kids ~= (name == "munderover" and 3 or 2) then return nil end
@@ -806,10 +807,10 @@ local function lay_limits(work, element, style, target)
 	box.w, box.ascent, box.descent = w, max(0, box.ascent), max(0, box.descent)
 	return box
 end
---: is_function(lay_limits, { Work, Element, Style, Optional(Target) }, { Optional(Box) })
 
 local function lay_scripted(work, element, style, target)
 	--: is(work, Work); is(element, Element); is(style, Style); is(target, Optional(Target))
+	--: returns(Optional(Box))
 	local kids, name = shown(element), element.name
 	local first = kids[1]
 	if not first or first.name == "mprescripts" then return nil end
@@ -822,10 +823,10 @@ local function lay_scripted(work, element, style, target)
 	--: is(after, List(Pair)); is(before, List(Pair))
 	local function at(index)
 		--: is(index, Number)
+		--: returns(Optional(Box))
 		local one = kids[index]
 		return one and lay(work, one, style_in(work, element, style, index), nil)
 	end
-	--: is_function(at, { Number }, { Optional(Box) })
 	if name == "msub" or name == "munder" then after[1] = { sub = at(2) }
 	elseif name == "msup" or name == "mover" then after[1] = { sup = at(2) }
 	elseif name ~= "mmultiscripts" then after[1] = { sub = at(2), sup = at(3) }
@@ -846,13 +847,13 @@ local function lay_scripted(work, element, style, target)
 	end
 	return lay_scripts(work, style, lay(work, first, style_in(work, element, style, 1), nil), after, before)
 end
---: is_function(lay_scripted, { Work, Element, Style, Optional(Target) }, { Optional(Box) })
 
 --: Cell = { box = Box, side = String, top = Number, right = Number, bottom = Number, left = Number, lines = Map(String, Number), colors = Map(String, Number) }
 
 -- The nth of a list of words, or the last.
 local function nth(text, index)
 	--: is(text, Optional(String)); is(index, Number)
+	--: returns(Optional(String))
 	local last, count = nil, 0
 	--: is(last, Optional(String))
 	for one in (text or ""):gmatch("%S+") do
@@ -861,19 +862,19 @@ local function nth(text, index)
 	end
 	return last
 end
---: is_function(nth, { Optional(String), Number }, { Optional(String) })
 
 local function lay_cell(work, element, style, side)
 	--: is(work, Work); is(element, Element); is(style, Style); is(side, Optional(String))
+	--: returns(Cell)
 	local own, said = style_of(work, element, style), element.name == "mtd" and mathml.style(element) or {}
 	--: is(said, Map(String, String))
 	local em, ex = own.size, x_height(work, own)
 	local function padding(name, usual)
 		--: is(name, String); is(usual, Number)
+		--: returns(Number)
 		local length = mathml.length(said["padding-" .. name] or "")
 		return length and mathml.pixels(length, em, ex, 0) or usual
 	end
-	--: is_function(padding, { String, Number }, { Number })
 	local box = element.name == "mtd" and lay_content(work, element, own, nil) or lay(work, element, style, nil)
 	local cell = { box = box, side = said["text-align"] or side or "center", top = padding("top", ex / 2), right = padding("right", 0.4 * em), bottom = padding("bottom", ex / 2), left = padding("left", 0.4 * em),
 		lines = {}, colors = {} }
@@ -890,11 +891,11 @@ local function lay_cell(work, element, style, side)
 	end
 	return cell
 end
---: is_function(lay_cell, { Work, Element, Style, Optional(String) }, { Cell })
 
 -- MathML Core, 3.5: a table as CSS lays them out, its middle on the axis.
 local function lay_table(work, element, style)
 	--: is(work, Work); is(element, Element); is(style, Style)
+	--: returns(Box)
 	local rows, widths = {}, {}
 	--: is(rows, List(List(Cell))); is(widths, List(Number))
 	for r, one in ipairs(shown(element)) do
@@ -941,35 +942,35 @@ local function lay_table(work, element, style)
 	end
 	return box
 end
---: is_function(lay_table, { Work, Element, Style }, { Box })
 
 local function lay_space(work, element, style)
 	--: is(work, Work); is(element, Element); is(style, Style)
+	--: returns(Box)
 	local up = max(0, length_of(work, style, element, "height", 0) or 0)
 	local margin = mathml.length(mathml.style(element)["margin-left"] or "")
 	return new_box(max(0, length_of(work, style, element, "width", 0) or 0) + (margin and mathml.pixels(margin, style.size, x_height(work, style), 0) or 0), up, max(0, length_of(work, style, element, "depth", 0) or 0))
 end
---: is_function(lay_space, { Work, Element, Style }, { Box })
 
 -- MathML Core, 3.3.6.
 local function lay_padded(work, element, style)
 	--: is(work, Work); is(element, Element); is(style, Style)
+	--: returns(Box)
 	local content = lay_content(work, element, style, nil)
 	local function said(name)
 		--: is(name, String)
+		--: returns(Optional(Number))
 		local length = length_of(work, style, element, name, 0)
 		return length and length >= 0 and length or nil
 	end
-	--: is_function(said, { String }, { Optional(Number) })
 	local box = new_box(said("width") or content.w, said("height") or content.ascent, said("depth") or content.descent)
 	put(box, content, said("lspace") or 0, -(length_of(work, style, element, "voffset", 0) or 0))
 	return box
 end
---: is_function(lay_padded, { Work, Element, Style }, { Box })
 
 -- target: only for what stretches in that direction.
 function lay(work, element, inherited, target)
 	--: is(work, Work); is(element, Element); is(inherited, Style); is(target, Optional(Target))
+	--: returns(Box)
 	local style, name = style_of(work, element, inherited), element.name
 	if work.deep >= mathml.DEEPEST then return new_box(0, 0, 0) end
 	work.deep = work.deep + 1
@@ -1003,7 +1004,6 @@ function lay(work, element, inherited, target)
 	box.element = element
 	return box
 end
---: is_function(lay, { Work, Element, Style, Optional(Target) }, { Box })
 
 -- What is seen ------------------------------------------------------------------------------
 
@@ -1023,10 +1023,12 @@ end
 -- What a screen reader can say of a formula that nobody wrote a text for: its tokens, one after the other.
 local function plain(element)
 	--: is(element, Element)
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	local function look(one)
 		--: is(one, Element)
+		--: returns()
 		if mathml.is_token(one.name) then
 			local text = text_of(one)
 			-- Invisible operators, 0x2061 to 0x2064.
@@ -1035,14 +1037,13 @@ local function plain(element)
 		end
 		for _, kid in ipairs(shown(one)) do look(kid) end
 	end
-	--: is_function(look, { Element }, {})
 	look(element)
 	return table.concat(out, " ")
 end
---: is_function(plain, { Element }, { String })
 
 local function text_for(element)
 	--: is(element, Element)
+	--: returns(String)
 	local said = element.attributes.alttext
 	if said and said:find("%S") then return said end
 	for _, one in ipairs(trees.all(element, "annotation")) do
@@ -1051,10 +1052,10 @@ local function text_for(element)
 	end
 	return plain(element)
 end
---: is_function(text_for, { Element }, { String })
 
 function M.laid(element, options)
 	--: is(element, Element); is(options, Options)
+	--: returns(Laid)
 	local regular = options.fonts(400, false)
 	local face = regular.primary
 	local work = { options = options, face = face, metrics = font.of(face), units = face.units, by_face = { ["400"] = regular }, cores = {}, sizes = {}, deep = 0 }
@@ -1066,13 +1067,13 @@ function M.laid(element, options)
 	--: is(places, List(Placed)); is(all, List(Drawn))
 	local function look(one, x, y)
 		--: is(one, Box); is(x, Number); is(y, Number)
+		--: returns()
 		local own = one.element
 		if own then places[#places + 1] = { element = own, x = x, y = y, w = one.w, ascent = one.ascent, descent = one.descent } end
 		if one.color then all[#all + 1] = { piece = { is = "bar", x = 0, y = -one.ascent, w = one.w, h = one.ascent + one.descent, color = one.color }, x = x, y = y } end
 		for _, seen in ipairs(one.pieces) do all[#all + 1] = { piece = seen, x = x, y = y } end
 		for _, inner in ipairs(one.inner) do look(inner.box, x + inner.x, y + inner.y) end
 	end
-	--: is_function(look, { Box, Number, Number }, {})
 	look(box, 0, 0)
 	local function draw(list, x, y, color)
 		--: is(list, DisplayList); is(x, Number); is(y, Number); is(color, Number)
@@ -1096,6 +1097,5 @@ function M.laid(element, options)
 	end
 	return { w = box.w, ascent = box.ascent, descent = box.descent, draw = draw, text = text_for(element), places = places }
 end
---: is_function(M.laid, { Element, Options }, { Laid })
 
 return M

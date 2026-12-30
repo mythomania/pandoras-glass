@@ -21,13 +21,14 @@ return function(options)
 	local function open(address, told)
 		--: is(address, addresses.Address)
 		--: is(told, Told)
+		--: returns(Running)
 		return ask({ method = "GET", address = address, headers = {}, body = "" }, told)
 	end
-	--: is_function(open, { addresses.Address, Told }, { Running })
 	local function page_of(content, kind, address)
 		--: is(content, String)
 		--: is(kind, String)
 		--: is(address, addresses.Address)
+		--: returns(pages.Page)
 		local charset = kind:match("[Cc][Hh][Aa][Rr][Ss][Ee][Tt]=\"?([%w_-]+)") or content:sub(1, 1024):match("<[Mm][Ee][Tt][Aa][^>]-[Cc][Hh][Aa][Rr][Ss][Ee][Tt]=[\"']?([%w_-]+)")
 		local text = message.to_utf8(content:gsub("^\239\187\191", ""), (charset or "utf-8"):lower())
 		if kind:lower():find("^text/plain") then
@@ -59,10 +60,10 @@ return function(options)
 		end
 		return { address = addresses.write(address), title = seen.title, language = seen.language, text = seen.text, links = links, forms = forms, feeds = seen.feeds, facts = seen.facts }
 	end
-	--: is_function(page_of, { String, String, addresses.Address }, { pages.Page })
 	ask = function(request, told)
 		--: is(request, visiting.Request)
 		--: is(told, Told)
+		--: returns(Running)
 		local pieces, count, from, kind, status, reason, is_too_much = {}, 0, request.address, "", 0, "", false
 		--: is(pieces, List(String))
 		local running = nil
@@ -89,7 +90,6 @@ return function(options)
 		running = own
 		return own
 	end
-	--: is_function(ask, { visiting.Request, Told }, { Running })
 	return { open = function(text, told)
 		local address = addresses.read(text)
 		if not address then return results.later(tools, told, results.failed("the address isn't valid")) end

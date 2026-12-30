@@ -17,6 +17,7 @@ local SIDE = 128
 
 function M.new(browser)
 	--: is(browser, browsers.Window)
+	--: returns(Put)
 	-- By amount.
 	local tiles = {} --: is(tiles, Map(Number, Tile))
 
@@ -44,6 +45,7 @@ function M.new(browser)
 
 	local function add(amount)
 		--: is(amount, Number)
+		--: returns(Tile)
 		local tile = { url = nil, waits = {} } --: is(tile, Tile)
 		tiles[amount] = tile
 		drawn(amount, function(url)
@@ -53,7 +55,6 @@ function M.new(browser)
 		end)
 		return tile
 	end
-	--: is_function(add, { Number }, { Tile })
 
 	local function put(style, name, list, opacity)
 		--: is(style, browsers.Style); is(name, String); is(list, List(kinds.Effect)); is(opacity, Number)
@@ -77,6 +78,5 @@ function M.new(browser)
 	end
 	return put
 end
---: is_function(M.new, { browsers.Window }, { Put })
 
 return M

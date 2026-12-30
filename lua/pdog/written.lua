@@ -48,23 +48,24 @@ local BEHIND_MS = 20
 
 local function object(fields_)
 	--: is(fields_, Map(String, Json))
+	--: returns(Json)
 	return { is = "object", fields = fields_ }
 end
---: is_function(object, { Map(String, Json) }, { Json })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Written_)
 	local journal, all, live, begun, is_failing = o.journal, {}, {}, {}, false
 	local fresh = {} --: is(fresh, Map(Number, Fresh))
 	--: is(all, Map(String, Entry)); is(live, Map(String, Live)); is(begun, List(Begun)); is(is_failing, Boolean)
 	local function entry_of(key)
 		--: is(key, String)
+		--: returns(Entry)
 		local one = all[key] or { texts = {}, how = nil, more = {}, is_unsaved = false, seen = o.unix_time() }
 		--: is(one, Entry)
 		all[key] = one
 		return one
 	end
-	--: is_function(entry_of, { String }, { Entry })
 
 	attempt(function()
 		for key, one in pairs(values.fields(o.saved)) do
@@ -106,13 +107,14 @@ function M.new(o)
 	end
 	local function begun_as(number)
 		--: is(number, Optional(Number))
+		--: returns(Optional(Begun), Number)
 		for i, one in ipairs(begun) do if one.number == number then return one, i end end
 		return nil, 0
 	end
-	--: is_function(begun_as, { Optional(Number) }, { Optional(Begun), Number })
 	-- The next part of a long one.
 	local function go_on(now)
 		--: is(now, Begun)
+		--: returns()
 		local ok, why, is_all = now.go_on()
 		check(ok, why)
 		if ok and not is_all then return end
@@ -122,16 +124,15 @@ function M.new(o)
 		now.whole()
 		for _, step in ipairs(now.steps) do check(journal:add(now.number, step)) end
 	end
-	--: is_function(go_on, { Begun }, {})
 	local function finish(number)
 		--: is(number, Optional(Number))
+		--: returns()
 		local now = begun_as(number)
 		while now do
 			go_on(now)
 			now = begun_as(number)
 		end
 	end
-	--: is_function(finish, { Optional(Number) }, {})
 	local function begin_more()
 		local now = begun[1]
 		if not now then return end
@@ -141,12 +142,14 @@ function M.new(o)
 	end
 	local function begin(one, state)
 		--: is(one, Live); is(state, edits.State)
+		--: returns()
 		local entry = entry_of(one.key)
 		finish(entry.texts[one.name])
 		local mine, wrong = nil, nil --: is(mine, Optional(Number)); is(wrong, Optional(String))
 		-- The next edit starts another file. What this one replaces still applies, or else what is in it.
 		local function failed(why)
 			--: is(why, String)
+			--: returns()
 			wrong = why
 			check(false, why)
 			local number = mine
@@ -163,7 +166,6 @@ function M.new(o)
 			journal:forget(number)
 			o.changed()
 		end
-		--: is_function(failed, { String }, {})
 		local number, why, rest = journal:begin(one.key, one.name, state, failed)
 		if not number then return check(false, why) end
 		mine = number
@@ -184,30 +186,30 @@ function M.new(o)
 		begun[#begun + 1] = { number = number, go_on = rest, steps = {}, whole = whole, failed = failed }
 		if #begun == 1 then o.wake(begin_more, o.now_ms() + 1) end
 	end
-	--: is_function(begin, { Live, edits.State }, {})
 	local function write(one, step)
 		--: is(one, Live); is(step, journals.Step)
+		--: returns()
 		local number = one.number
 		local now = begun_as(number)
 		if now then
 			now.steps[#now.steps + 1] = step
 		elseif number then check(journal:add(number, step)) end
 	end
-	--: is_function(write, { Live, journals.Step }, {})
 	local function settle_one(one)
 		--: is(one, Live)
+		--: returns()
 		local waiting = one.waiting
 		one.waiting = nil
 		if waiting then write(one, waiting) end
 	end
-	--: is_function(settle_one, { Live }, {})
 	local function wait(one, step)
 		--: is(one, Live); is(step, OneOf(journals.New, journals.More))
+		--: returns()
 		one.since, one.waiting = o.now_ms(), step
 	end
-	--: is_function(wait, { Live, OneOf(journals.New, journals.More) }, {})
 	local is_waiting = false
 	local function look()
+		--: returns()
 		is_waiting = false
 		local least = nil --: is(least, Optional(Number))
 		for _, one in pairs(live) do
@@ -220,10 +222,10 @@ function M.new(o)
 			o.wake(look, least)
 		end
 	end
-	--: is_function(look, {}, {})
 
 	local function closed(key, how, is_unsaved, is_wanted)
 		--: is(key, String); is(how, Json); is(is_unsaved, Boolean); is(is_wanted, Boolean)
+		--: returns()
 		for name, one in pairs(live) do if one.key == key then
 			settle_one(one)
 			live[name] = nil
@@ -233,7 +235,6 @@ function M.new(o)
 		entry.how, entry.is_unsaved, entry.seen = how, is_unsaved, o.unix_time()
 		o.changed()
 	end
-	--: is_function(closed, { String, Json, Boolean, Boolean }, {})
 	local out = {
 		texts = function(key)
 			local found, entry = {}, all[key] --: is(found, Map(String, fields.Saved))
@@ -370,6 +371,5 @@ function M.new(o)
 	} --: is(out, Written_)
 	return out
 end
---: is_function(M.new, { Options }, { Written_ })
 
 return M

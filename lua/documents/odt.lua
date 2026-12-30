@@ -43,37 +43,41 @@ local child, children, attribute = tags.child, tags.children, tags.attribute
 -- 19.498: names can have other letters than XML allows, as "_20_" for a space.
 local function shown_name(name)
 	--: is(name, String)
+	--: returns(String)
 	return name:gsub("_(%x%x?)_", function(code) return string.char(tonumber(code, 16) or 32) end):lower()
 end
---: is_function(shown_name, { String }, { String })
 
 local function number_of(element, name)
 	--: is(element, Element); is(name, String)
+	--: returns(Optional(Number))
 	local text = attribute(element, name)
 	return text and tonumber(text:match("^%d+$") or "") or nil
 end
---: is_function(number_of, { Element, String }, { Optional(Number) })
 
 local function root_of(text, name)
 	--: is(text, String); is(name, String)
+	--: returns(Optional(Element), Optional(String))
 	local tree, why = tags.read(text, false, false)
 	local root = tree and child(tree, name)
 	return root, why or not root and "there is no " .. name .. " in it" or nil
 end
---: is_function(root_of, { String, String }, { Optional(Element), Optional(String) })
 
 local function looks_of(properties, fixed)
 	--: is(properties, Optional(Element)); is(fixed, Set(String))
+	--: returns(Map(String, Boolean))
 	local looks = {} --: is(looks, Map(String, Boolean))
 	if not properties then return looks end
 	local function say(look, name, is_on)
 		--: is(look, String); is(name, String); is(is_on, Function({ String }, { Boolean }))
+		--: returns()
 		local value = attribute(properties, name)
 		if value then looks[look] = is_on(value) end
 	end
-	--: is_function(say, { String, String, Function({ String }, { Boolean }) }, {})
-	local function is_some(value) return value ~= "none" and value ~= "transparent" end
-	--: is_function(is_some, { String }, { Boolean })
+	local function is_some(value)
+		--: is(value, String)
+		--: returns(Boolean)
+		return value ~= "none" and value ~= "transparent"
+	end
 	say("emphasized", "font-style", function(value) return value ~= "normal" end)
 	say("strong", "font-weight", function(value) return value == "bold" or (tonumber(value) or 0) >= 600 end)
 	say("underlined", "text-underline-style", is_some)
@@ -85,10 +89,10 @@ local function looks_of(properties, fixed)
 	say("code", "font-name", function(value) return fixed[value] == true end)
 	return looks
 end
---: is_function(looks_of, { Optional(Element), Set(String) }, { Map(String, Boolean) })
 
 local function read(parts)
 	--: is(parts, Parts)
+	--: returns(Optional(Reading), Optional(String))
 	local text, reading, content, trouble = parts.content, source.reading(), root_of(parts.content, "document-content")
 	if not content then return nil, trouble end
 	local styles, lists, fixed = {}, {}, {} --: is(styles, Map(String, Style)); is(lists, Map(String, Map(Number, Level))); is(fixed, Set(String))
@@ -96,6 +100,7 @@ local function read(parts)
 
 	local function add_styles(root)
 		--: is(root, Element)
+		--: returns()
 		for _, one in ipairs(children(child(root, "font-face-decls") or root, "font-face")) do
 			if attribute(one, "font-pitch") == "fixed" or (attribute(one, "font-family-generic") or "") == "modern" then fixed[attribute(one, "name") or ""] = true end
 		end
@@ -121,7 +126,6 @@ local function read(parts)
 			end
 		end
 	end
-	--: is_function(add_styles, { Element }, {})
 	local others = parts.styles and root_of(parts.styles, "document-styles")
 	if others then add_styles(others) end
 	add_styles(content)
@@ -129,10 +133,10 @@ local function read(parts)
 	-- A style and those that it's based on, from the nearest.
 	local function each_style(family, name, use)
 		--: is(family, String); is(name, Optional(String)); is(use, Function({ Style }, { Boolean }))
+		--: returns()
 		local style, count = name and styles[family .. ":" .. name], 0
 		while style and count < MOST_ABOVE and use(style) do style, count = style.above and styles[style.above] or nil, count + 1 end
 	end
-	--: is_function(each_style, { String, Optional(String), Function({ Style }, { Boolean }) }, {})
 
 	local about = parts.about and root_of(parts.about, "document-meta")
 	local author, first_author = nil, nil --: is(author, Optional(String)); is(first_author, Optional(String))
@@ -152,19 +156,19 @@ local function read(parts)
 	-- Several paragraphs as one text, as for a comment or what was deleted.
 	local function plain_of(element)
 		--: is(element, Element)
+		--: returns(String)
 		local lines = {} --: is(lines, List(String))
 		for _, one in ipairs(children(element, nil)) do
 			if one.name == "p" or one.name == "h" then lines[#lines + 1] = tags.plain(text, one, false) elseif one.name == "list" or one.name == "list-item" then lines[#lines + 1] = plain_of(one) end
 		end
 		return table.concat(lines, "\n")
 	end
-	--: is_function(plain_of, { Element }, { String })
 	local function said_in(element, name)
 		--: is(element, Element); is(name, String)
+		--: returns(Optional(String))
 		local one = child(element, name)
 		return one and tags.plain(text, one, false) or nil
 	end
-	--: is_function(said_in, { Element, String }, { Optional(String) })
 	for _, region in ipairs(children(child(body, "tracked-changes") or body, "changed-region")) do
 		local what = children(region, nil)[1]
 		local info = what and child(what, "change-info")
@@ -181,19 +185,21 @@ local function read(parts)
 	-- Adds what a paragraph says. after: gets the blocks that are in a frame. Gives the first bookmark in it.
 	local function say(own, element, usual, after)
 		--: is(own, source.Builder); is(element, Element); is(usual, Set(String)); is(after, List(Block))
+		--: returns(Optional(String))
 		local looks_now, is_after_space, name = source.looks(own), true, nil --: is(is_after_space, Boolean); is(name, Optional(String))
 		local commented = {} --: is(commented, Map(String, { from_byte = Number, element = Element }))
 		for id in pairs(inserted) do inserted[id] = own.length() end
 		local function end_insertion(id, at)
 			--: is(id, String); is(at, Element)
+			--: returns()
 			local from_byte, change = inserted[id], changed[id]
 			if from_byte and change and own.length() > from_byte then
 				own.mark({ is = "insertion", from_byte = from_byte, to_byte = own.length(), by = change.by, at_unix_seconds = change.at_unix_seconds }, at.from, at.from, at.to, at.to)
 			end
 		end
-		--: is_function(end_insertion, { String, Element }, {})
 		local function picture_of(frame, looks)
 			--: is(frame, Element); is(looks, Set(String))
+			--: returns(Boolean)
 			local object, picture = child(frame, "object"), child(frame, "image")
 			local from_byte = own.length()
 			local folder = object and (attribute(object, "href") or ""):gsub("^%./", "") or ""
@@ -212,9 +218,9 @@ local function read(parts)
 			is_after_space = false
 			return true
 		end
-		--: is_function(picture_of, { Element, Set(String) }, { Boolean })
 		local function inside(within, looks)
 			--: is(within, Element); is(looks, Set(String))
+			--: returns()
 			for _, node in ipairs(within.nodes) do
 				if node.is == "text" then
 					tags.decoded(text, node.from, node.to, false, function(said, from, to)
@@ -232,13 +238,16 @@ local function read(parts)
 				local kind = one.name
 				local function put(said)
 					--: is(said, String)
+					--: returns()
 					looks_now(looks)
 					own.add(said, one.from, one.to, false, "")
 					is_after_space = said == "\n"
 				end
-				--: is_function(put, { String }, {})
-				local function mark(what) own.mark(what, one.from, one.inner_from, one.inner_to, one.to) end
-				--: is_function(mark, { documents.Mark }, {})
+				local function mark(what)
+					--: is(what, documents.Mark)
+					--: returns()
+					own.mark(what, one.from, one.inner_from, one.inner_to, one.to)
+				end
 				if kind == "s" then put((" "):rep(math.min(number_of(one, "c") or 1, 1000)))
 				elseif kind == "tab" then put("\t")
 				elseif kind == "line-break" then put("\n")
@@ -303,7 +312,6 @@ local function read(parts)
 				elseif not APART[kind] then inside(one, looks) end
 			end
 		end
-		--: is_function(inside, { Element, Set(String) }, {})
 		inside(element, usual)
 		looks_now({})
 		for _, id in ipairs((function()
@@ -318,7 +326,6 @@ local function read(parts)
 		own.trim(" ")
 		return name
 	end
-	--: is_function(say, { source.Builder, Element, Set(String), List(Block) }, { Optional(String) })
 
 	-- What a paragraph is, by its style and those above it.
 	--: Kind = { is_quote = Boolean, is_code = Boolean, is_title = Boolean, is_line = Boolean, level = Optional(Number), looks = Set(String) }
@@ -326,6 +333,7 @@ local function read(parts)
 	--: OpenCode = { open_block = documents.Code, gathered_text = source.Builder }
 	local function kind_of(name)
 		--: is(name, Optional(String))
+		--: returns(Kind)
 		local out, is_own = { is_quote = false, is_code = false, is_title = false, is_line = false, level = nil, looks = {} }, true --: is(out, Kind); is(is_own, Boolean)
 		local known = {} --: is(known, Set(String))
 		each_style("paragraph", name, function(style)
@@ -346,14 +354,13 @@ local function read(parts)
 		if out.is_code then out.looks.code = nil end
 		return out
 	end
-	--: is_function(kind_of, { Optional(String) }, { Kind })
 
 	local function has_heading(list)
 		--: is(list, Element)
+		--: returns(Boolean)
 		for _, item in ipairs(children(list, nil)) do for _, one in ipairs(children(item, nil)) do if one.name == "h" or one.name == "list" and has_heading(one) then return true end end end
 		return false
 	end
-	--: is_function(has_heading, { Element }, { Boolean })
 
 	-- list: the style of the list that this is in, and how deep that is.
 	blocks_in = function(element, out, list, depth)
@@ -366,9 +373,11 @@ local function read(parts)
 		local quote = nil --: is(quote, Optional(Number))
 		local function table_of(whole)
 			--: is(whole, Element)
+			--: returns(documents.TableBlock)
 			local rows = {} --: is(rows, List(List(documents.Cell)))
 			local function rows_in(within, is_heading)
 				--: is(within, Element); is(is_heading, Boolean)
+				--: returns()
 				for _, row in ipairs(children(within, nil)) do
 					if row.name == "table-row" then
 						local cells = {} --: is(cells, List(documents.Cell))
@@ -384,13 +393,12 @@ local function read(parts)
 					elseif row.name == "table-rows" or row.name == "table-row-group" then rows_in(row, is_heading) end
 				end
 			end
-			--: is_function(rows_in, { Element, Boolean }, {})
 			rows_in(whole, false)
 			return { is = "table", rows = rows }
 		end
-		--: is_function(table_of, { Element }, { documents.TableBlock })
 		local function list_of(whole)
 			--: is(whole, Element)
+			--: returns()
 			local style = attribute(whole, "style-name") or list
 			if has_heading(whole) then
 				-- The numbers of headings.
@@ -412,7 +420,6 @@ local function read(parts)
 			counted[key] = (goes_on and counted[key] or 0) + #made.items
 			out[#out + 1] = made
 		end
-		--: is_function(list_of, { Element }, {})
 		for _, one in ipairs(children(element, nil)) do
 			if one.name == "p" or one.name == "h" then
 				local kind, after = kind_of(attribute(one, "style-name")), {} --: is(after, List(Block))
@@ -475,11 +482,11 @@ local function read(parts)
 	blocks_in(body, reading.blocks, nil, 0)
 	return reading, nil
 end
---: is_function(read, { Parts }, { Optional(Reading), Optional(String) })
 
 -- "#3.1.Name|outline" leads to a heading by its text, with its number if it has one; "#Name" to a bookmark.
 local function place_of(ids)
 	--: is(ids, Map(String, Number))
+	--: returns(Function({ Number, String }, { Optional(Number), Optional(String) }))
 	return function(part, address)
 		--: is(part, Number); is(address, String)
 		local name = address:match("^#(.+)$")
@@ -489,10 +496,10 @@ local function place_of(ids)
 		return part, name
 	end
 end
---: is_function(place_of, { Map(String, Number) }, { Function({ Number, String }, { Optional(Number), Optional(String) }) })
 
 function M.reader(tools)
 	--: is(tools, zips.Tools)
+	--: returns(documents.Reader)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original)
 		--: is(told, results.Told(results.WithLosses(documents.Document)))
@@ -501,6 +508,7 @@ function M.reader(tools)
 			if opened.is ~= "done" then return told(opened) end
 			local archive, found = opened.value, {} --: is(found, Map(String, String))
 			local function finish()
+				--: returns()
 				local objects = {} --: is(objects, Map(String, String))
 				for path, text in pairs(found) do
 					local folder = path:match("^(.+)/content%.xml$")
@@ -517,10 +525,10 @@ function M.reader(tools)
 				end, find_in_source = nil, leads_to = source.leads_to(got, place_of(got.ids[1] or {})) } --: is(document, documents.Document)
 				told(results.with_losses(document, none))
 			end
-			--: is_function(finish, {}, {})
 			local wanted = { "META-INF/manifest.xml", "content.xml", "styles.xml", "meta.xml" } --: is(wanted, List(String))
 			local function read_next(number)
 				--: is(number, Number)
+				--: returns()
 				local path = wanted[number]
 				if not path then return finish() end
 				if not archive.files[path] then
@@ -544,12 +552,10 @@ function M.reader(tools)
 					read_next(number + 1)
 				end))
 			end
-			--: is_function(read_next, { Number }, {})
 			read_next(1)
 		end))
 		return steps.running
 	end }
 end
---: is_function(M.reader, { zips.Tools }, { documents.Reader })
 
 return M

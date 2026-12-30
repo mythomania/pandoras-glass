@@ -27,6 +27,7 @@ return function(workshop, memory)
 		--: is(source, sounds.SoundSource)
 		--: is(filters, String)
 		--: is(told, results.Told(String))
+		--: returns(results.Running)
 		local seconds, rate = source.seconds or 0, source.samples_per_second
 		local total, at, progress = math.floor(seconds * rate + 0.5), 0, results.steps_with_progress()
 		progress.now(workshops.work(workshop, {}, function(bench)
@@ -43,19 +44,19 @@ return function(workshop, memory)
 		end, told))
 		return progress.running
 	end
-	--: is_function(listen, { sounds.SoundSource, String, results.Told(String) }, { results.Running })
 
 	local function problem_of(source)
 		--: is(source, sounds.SoundSource)
+		--: returns(Optional(String))
 		if not source.seconds then return "its duration is unknown" end
 		if source.samples_per_second % 1 ~= 0 then return "FFmpeg only knows whole rates" end
 		return nil
 	end
-	--: is_function(problem_of, { sounds.SoundSource }, { Optional(String) })
 
 	local function find_silence(wanted, told)
 		--: is(wanted, finding.SilenceSearch)
 		--: is(told, results.Told(List(finding.Silence)))
+		--: returns(results.Running)
 		local source = wanted.source
 		local problem = problem_of(source)
 		if problem then return results.later(tools, told, results.failed(problem)) end
@@ -80,11 +81,11 @@ return function(workshop, memory)
 			told(results.done(found))
 		end)
 	end
-	--: is_function(find_silence, { finding.SilenceSearch, results.Told(List(finding.Silence)) }, { results.Running })
 
 	local function measure_loudness(source, told)
 		--: is(source, sounds.SoundSource)
 		--: is(told, results.Told(finding.Loudness))
+		--: returns(results.Running)
 		local problem = finding.problem_of_loudness(source)
 		if problem then return results.later(tools, told, results.failed(problem)) end
 		return listen(source, "astats=measure_perchannel=none:measure_overall=Peak_level,ebur128=framelog=quiet:metadata=1,ametadata=print:key=lavfi.r128.I:file=/dev/stderr", function(result)
@@ -101,11 +102,11 @@ return function(workshop, memory)
 			told(results.done(measured))
 		end)
 	end
-	--: is_function(measure_loudness, { sounds.SoundSource, results.Told(finding.Loudness) }, { results.Running })
 
 	local function find_scene_changes(wanted, told)
 		--: is(wanted, finding.SceneSearch)
 		--: is(told, results.Told(List(finding.SceneChange)))
+		--: returns(results.Running)
 		local source = wanted.source
 		local seconds = source.seconds
 		if not seconds then return results.later(tools, told, results.failed("its duration is unknown")) end
@@ -143,7 +144,6 @@ return function(workshop, memory)
 		end, told))
 		return progress.running
 	end
-	--: is_function(find_scene_changes, { finding.SceneSearch, results.Told(List(finding.SceneChange)) }, { results.Running })
 
 	return { sounds = { name = "FFmpeg", most_off_seconds = 1e-6, most_off_decibels = 0.01, find_silence = find_silence, measure_loudness = measure_loudness }, scenes = { name = "FFmpeg", most_off = 5e-5, find_scene_changes = find_scene_changes } }
 end

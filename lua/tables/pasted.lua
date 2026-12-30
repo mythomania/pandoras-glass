@@ -6,12 +6,13 @@ local M = {}
 
 function M.quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return text:find('[\t\r\n"]') and '"' .. text:gsub('"', '""') .. '"' or text
 end
---: is_function(M.quoted, { String }, { String })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(List(List(String)))
 	local rows, row, at = {}, {}, 1
 	--: is(rows, List(List(String))); is(row, List(String))
 	while true do
@@ -38,6 +39,5 @@ function M.read(text)
 		end
 	end
 end
---: is_function(M.read, { String }, { List(List(String)) })
 
 return M

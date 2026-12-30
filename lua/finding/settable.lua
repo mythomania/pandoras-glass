@@ -25,17 +25,18 @@ local M = {}
 
 local function is_same(one, other)
 	--: is(one, property.Property); is(other, property.Property)
+	--: returns(Boolean)
 	if one.name ~= other.name then return false end
 	if one.is == "text" then return other.is == "text" and one.text == other.text
 	elseif one.is == "number" then return other.is == "number" and one.number == other.number
 	elseif one.is == "time" then return other.is == "time" and one.unix_seconds == other.unix_seconds
 	else return other.is == "yes or no" and one.is_so == other.is_so end
 end
---: is_function(is_same, { property.Property, property.Property }, { Boolean })
 M.is_same = is_same
 
 function M.either(own, kept)
 	--: is(own, Settable); is(kept, Settable)
+	--: returns(Settable)
 	local function list(told)
 		--: is(told, results.Told(List(property.Property)))
 		local running = { stop = function() end } --: is(running, Running)
@@ -70,11 +71,11 @@ function M.either(own, kept)
 				for _, one in ipairs(listed.is == "done" and listed.value or {}) do if one.name == this_property.name then left[#left + 1] = one end end
 				local function go_on(i)
 					--: is(i, Number)
+					--: returns()
 					local one = left[i]
 					if not one then return told(results.nothing) end
 					running = kept.remove(one, function() go_on(i + 1) end)
 				end
-				--: is_function(go_on, { Number }, {})
 				go_on(1)
 			end)
 		end)
@@ -110,6 +111,5 @@ function M.either(own, kept)
 	local both = { list = list, set = set, add_another = add_another, remove = remove } --: is(both, Settable)
 	return both
 end
---: is_function(M.either, { Settable, Settable }, { Settable })
 
 return M

@@ -32,6 +32,7 @@ return function(workshop, memory)
 			--: is(gave_up, Optional(results.Told(results.Nothing)))
 			--: is(result, Optional(results.Result(files.File)))
 			local function hand_over()
+				--: returns()
 				local give = asked
 				if not give then return end
 				local content = waiting[first]
@@ -44,15 +45,15 @@ return function(workshop, memory)
 					give(nil)
 				end
 			end
-			--: is_function(hand_over, {}, {})
 			local function add(content)
 				--: is(content, String)
+				--: returns()
 				last = last + 1
 				waiting[last], bytes = content, bytes + #content
 				hand_over()
 			end
-			--: is_function(add, { String }, {})
 			local function look_for_end()
+				--: returns()
 				local there, finished, left = result, ending, gave_up
 				if not there then return end
 				if finished then
@@ -63,11 +64,13 @@ return function(workshop, memory)
 					left(results.nothing)
 				end
 			end
-			--: is_function(look_for_end, {}, {})
 
 			local list = { command.hide_banner(), command.loglevel("error"), command.f("matroska"), command.i("pipe:0") } --: is(list, List(ffmpeg.OfFfmpeg))
-			local function more(...) for _, one in ipairs({ ... }) do list[#list + 1] = command.raw(one) end end
-			--: is_function(more, { Rest(String) }, {})
+			local function more(...)
+				--: is(..., String)
+				--: returns()
+				for _, one in ipairs({ ... }) do list[#list + 1] = command.raw(one) end
+			end
 			if shown then
 				-- The option -r sometimes takes the next picture for one that is missing.
 				local steady = ("fps=%.9g:start_time=0:round=near"):format(piece.pictures_per_second)

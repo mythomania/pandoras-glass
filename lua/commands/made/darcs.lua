@@ -13,21 +13,31 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcs)
 		return { is = "darcs", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcs })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcs))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcs) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcs })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcs })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcs })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcs)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcs)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcs)
+		return made({ words.text(value) }, {})
+	end
 	M.itself = command
 end
 
@@ -38,83 +48,159 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsAdd)
 		return { is = "darcs add", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsAdd })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsAdd))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "add" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsAdd) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsAdd })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsAdd })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsAdd })
-	function command.boring() return made({ "--boring" }, {}) end
-	--: is_function(command.boring, {  }, { OfDarcsAdd })
-	function command.no_boring() return made({ "--no-boring" }, {}) end
-	--: is_function(command.no_boring, {  }, { OfDarcsAdd })
-	function command.case_ok() return made({ "--case-ok" }, {}) end
-	--: is_function(command.case_ok, {  }, { OfDarcsAdd })
-	function command.no_case_ok() return made({ "--no-case-ok" }, {}) end
-	--: is_function(command.no_case_ok, {  }, { OfDarcsAdd })
-	function command.reserved_ok() return made({ "--reserved-ok" }, {}) end
-	--: is_function(command.reserved_ok, {  }, { OfDarcsAdd })
-	function command.no_reserved_ok() return made({ "--no-reserved-ok" }, {}) end
-	--: is_function(command.no_reserved_ok, {  }, { OfDarcsAdd })
-	function command.recursive() return made({ "--recursive" }, {}) end
-	--: is_function(command.recursive, {  }, { OfDarcsAdd })
-	function command.not_recursive() return made({ "--not-recursive" }, {}) end
-	--: is_function(command.not_recursive, {  }, { OfDarcsAdd })
-	function command.no_recursive() return made({ "--no-recursive" }, {}) end
-	--: is_function(command.no_recursive, {  }, { OfDarcsAdd })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsAdd })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfDarcsAdd })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsAdd })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsAdd })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsAdd })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsAdd })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsAdd })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsAdd })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsAdd })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsAdd })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsAdd })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsAdd })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsAdd })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsAdd })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsAdd })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsAdd })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsAdd })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsAdd })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsAdd })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsAdd })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsAdd })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsAdd })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsAdd)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsAdd)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsAdd)
+		return made({ words.text(value) }, {})
+	end
+	function command.boring()
+		--: returns(OfDarcsAdd)
+		return made({ "--boring" }, {})
+	end
+	function command.no_boring()
+		--: returns(OfDarcsAdd)
+		return made({ "--no-boring" }, {})
+	end
+	function command.case_ok()
+		--: returns(OfDarcsAdd)
+		return made({ "--case-ok" }, {})
+	end
+	function command.no_case_ok()
+		--: returns(OfDarcsAdd)
+		return made({ "--no-case-ok" }, {})
+	end
+	function command.reserved_ok()
+		--: returns(OfDarcsAdd)
+		return made({ "--reserved-ok" }, {})
+	end
+	function command.no_reserved_ok()
+		--: returns(OfDarcsAdd)
+		return made({ "--no-reserved-ok" }, {})
+	end
+	function command.recursive()
+		--: returns(OfDarcsAdd)
+		return made({ "--recursive" }, {})
+	end
+	function command.not_recursive()
+		--: returns(OfDarcsAdd)
+		return made({ "--not-recursive" }, {})
+	end
+	function command.no_recursive()
+		--: returns(OfDarcsAdd)
+		return made({ "--no-recursive" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsAdd)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.dry_run()
+		--: returns(OfDarcsAdd)
+		return made({ "--dry-run" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsAdd)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsAdd)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsAdd)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsAdd)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsAdd)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsAdd)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsAdd)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsAdd)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsAdd)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsAdd)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsAdd)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsAdd)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsAdd)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsAdd)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsAdd)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsAdd)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsAdd)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsAdd)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsAdd)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsAdd)
+		return made({ "--timings" }, {})
+	end
 	M.add = command
 end
 
@@ -125,139 +211,277 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsAmend)
 		return { is = "darcs amend", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsAmend })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsAmend))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "amend" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsAmend) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsAmend })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsAmend })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsAmend })
-	function command.unrecord() return made({ "--unrecord" }, {}) end
-	--: is_function(command.unrecord, {  }, { OfDarcsAmend })
-	function command.record() return made({ "--record" }, {}) end
-	--: is_function(command.record, {  }, { OfDarcsAmend })
-	function command.not_in_remote(value) if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {}) end
-	--: is_function(command.not_in_remote, { Optional(String) }, { OfDarcsAmend })
-	function command.match(value) return made({ "--match=" .. words.text(value) }, {  }) end
-	--: is_function(command.match, { String }, { OfDarcsAmend })
-	function command.patch(value) return made({ "--patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.patch, { String }, { OfDarcsAmend })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsAmend })
-	function command.test() return made({ "--test" }, {}) end
-	--: is_function(command.test, {  }, { OfDarcsAmend })
-	function command.no_test() return made({ "--no-test" }, {}) end
-	--: is_function(command.no_test, {  }, { OfDarcsAmend })
-	function command.leave_test_directory() return made({ "--leave-test-directory" }, {}) end
-	--: is_function(command.leave_test_directory, {  }, { OfDarcsAmend })
-	function command.remove_test_directory() return made({ "--remove-test-directory" }, {}) end
-	--: is_function(command.remove_test_directory, {  }, { OfDarcsAmend })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsAmend })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsAmend })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsAmend })
-	function command.author(value) return made({ "--author=" .. words.text(value) }, {  }) end
-	--: is_function(command.author, { String }, { OfDarcsAmend })
-	function command.select_author() return made({ "--select-author" }, {}) end
-	--: is_function(command.select_author, {  }, { OfDarcsAmend })
-	function command.name(value) return made({ "--name=" .. words.text(value) }, {  }) end
-	--: is_function(command.name, { String }, { OfDarcsAmend })
-	function command.ask_deps() return made({ "--ask-deps" }, {}) end
-	--: is_function(command.ask_deps, {  }, { OfDarcsAmend })
-	function command.no_ask_deps() return made({ "--no-ask-deps" }, {}) end
-	--: is_function(command.no_ask_deps, {  }, { OfDarcsAmend })
-	function command.edit_long_comment() return made({ "--edit-long-comment" }, {}) end
-	--: is_function(command.edit_long_comment, {  }, { OfDarcsAmend })
-	function command.skip_long_comment() return made({ "--skip-long-comment" }, {}) end
-	--: is_function(command.skip_long_comment, {  }, { OfDarcsAmend })
-	function command.prompt_long_comment() return made({ "--prompt-long-comment" }, {}) end
-	--: is_function(command.prompt_long_comment, {  }, { OfDarcsAmend })
-	function command.keep_date() return made({ "--keep-date" }, {}) end
-	--: is_function(command.keep_date, {  }, { OfDarcsAmend })
-	function command.no_keep_date() return made({ "--no-keep-date" }, {}) end
-	--: is_function(command.no_keep_date, {  }, { OfDarcsAmend })
-	function command.dont_look_for_adds() return made({ "--dont-look-for-adds" }, {}) end
-	--: is_function(command.dont_look_for_adds, {  }, { OfDarcsAmend })
-	function command.no_look_for_adds() return made({ "--no-look-for-adds" }, {}) end
-	--: is_function(command.no_look_for_adds, {  }, { OfDarcsAmend })
-	function command.look_for_adds() return made({ "--look-for-adds" }, {}) end
-	--: is_function(command.look_for_adds, {  }, { OfDarcsAmend })
-	function command.boring() return made({ "--boring" }, {}) end
-	--: is_function(command.boring, {  }, { OfDarcsAmend })
-	function command.look_for_replaces() return made({ "--look-for-replaces" }, {}) end
-	--: is_function(command.look_for_replaces, {  }, { OfDarcsAmend })
-	function command.dont_look_for_replaces() return made({ "--dont-look-for-replaces" }, {}) end
-	--: is_function(command.dont_look_for_replaces, {  }, { OfDarcsAmend })
-	function command.no_look_for_replaces() return made({ "--no-look-for-replaces" }, {}) end
-	--: is_function(command.no_look_for_replaces, {  }, { OfDarcsAmend })
-	function command.look_for_moves() return made({ "--look-for-moves" }, {}) end
-	--: is_function(command.look_for_moves, {  }, { OfDarcsAmend })
-	function command.dont_look_for_moves() return made({ "--dont-look-for-moves" }, {}) end
-	--: is_function(command.dont_look_for_moves, {  }, { OfDarcsAmend })
-	function command.no_look_for_moves() return made({ "--no-look-for-moves" }, {}) end
-	--: is_function(command.no_look_for_moves, {  }, { OfDarcsAmend })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsAmend })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsAmend })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsAmend })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsAmend })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsAmend })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsAmend })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsAmend })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsAmend })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsAmend })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsAmend })
-	function command.set_scripts_executable() return made({ "--set-scripts-executable" }, {}) end
-	--: is_function(command.set_scripts_executable, {  }, { OfDarcsAmend })
-	function command.dont_set_scripts_executable() return made({ "--dont-set-scripts-executable" }, {}) end
-	--: is_function(command.dont_set_scripts_executable, {  }, { OfDarcsAmend })
-	function command.no_set_scripts_executable() return made({ "--no-set-scripts-executable" }, {}) end
-	--: is_function(command.no_set_scripts_executable, {  }, { OfDarcsAmend })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsAmend })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsAmend })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsAmend })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsAmend })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsAmend })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsAmend })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsAmend })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsAmend })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsAmend })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsAmend })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsAmend })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsAmend })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsAmend })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsAmend)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsAmend)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsAmend)
+		return made({ words.text(value) }, {})
+	end
+	function command.unrecord()
+		--: returns(OfDarcsAmend)
+		return made({ "--unrecord" }, {})
+	end
+	function command.record()
+		--: returns(OfDarcsAmend)
+		return made({ "--record" }, {})
+	end
+	function command.not_in_remote(value)
+		--: is(value, Optional(String))
+		--: returns(OfDarcsAmend)
+		if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {})
+	end
+	function command.match(value)
+		--: is(value, String)
+		--: returns(OfDarcsAmend)
+		return made({ "--match=" .. words.text(value) }, {  })
+	end
+	function command.patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsAmend)
+		return made({ "--patch=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsAmend)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.test()
+		--: returns(OfDarcsAmend)
+		return made({ "--test" }, {})
+	end
+	function command.no_test()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-test" }, {})
+	end
+	function command.leave_test_directory()
+		--: returns(OfDarcsAmend)
+		return made({ "--leave-test-directory" }, {})
+	end
+	function command.remove_test_directory()
+		--: returns(OfDarcsAmend)
+		return made({ "--remove-test-directory" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsAmend)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsAmend)
+		return made({ "--interactive" }, {})
+	end
+	function command.author(value)
+		--: is(value, String)
+		--: returns(OfDarcsAmend)
+		return made({ "--author=" .. words.text(value) }, {  })
+	end
+	function command.select_author()
+		--: returns(OfDarcsAmend)
+		return made({ "--select-author" }, {})
+	end
+	function command.name(value)
+		--: is(value, String)
+		--: returns(OfDarcsAmend)
+		return made({ "--name=" .. words.text(value) }, {  })
+	end
+	function command.ask_deps()
+		--: returns(OfDarcsAmend)
+		return made({ "--ask-deps" }, {})
+	end
+	function command.no_ask_deps()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-ask-deps" }, {})
+	end
+	function command.edit_long_comment()
+		--: returns(OfDarcsAmend)
+		return made({ "--edit-long-comment" }, {})
+	end
+	function command.skip_long_comment()
+		--: returns(OfDarcsAmend)
+		return made({ "--skip-long-comment" }, {})
+	end
+	function command.prompt_long_comment()
+		--: returns(OfDarcsAmend)
+		return made({ "--prompt-long-comment" }, {})
+	end
+	function command.keep_date()
+		--: returns(OfDarcsAmend)
+		return made({ "--keep-date" }, {})
+	end
+	function command.no_keep_date()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-keep-date" }, {})
+	end
+	function command.dont_look_for_adds()
+		--: returns(OfDarcsAmend)
+		return made({ "--dont-look-for-adds" }, {})
+	end
+	function command.no_look_for_adds()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-look-for-adds" }, {})
+	end
+	function command.look_for_adds()
+		--: returns(OfDarcsAmend)
+		return made({ "--look-for-adds" }, {})
+	end
+	function command.boring()
+		--: returns(OfDarcsAmend)
+		return made({ "--boring" }, {})
+	end
+	function command.look_for_replaces()
+		--: returns(OfDarcsAmend)
+		return made({ "--look-for-replaces" }, {})
+	end
+	function command.dont_look_for_replaces()
+		--: returns(OfDarcsAmend)
+		return made({ "--dont-look-for-replaces" }, {})
+	end
+	function command.no_look_for_replaces()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-look-for-replaces" }, {})
+	end
+	function command.look_for_moves()
+		--: returns(OfDarcsAmend)
+		return made({ "--look-for-moves" }, {})
+	end
+	function command.dont_look_for_moves()
+		--: returns(OfDarcsAmend)
+		return made({ "--dont-look-for-moves" }, {})
+	end
+	function command.no_look_for_moves()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-look-for-moves" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsAmend)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.myers()
+		--: returns(OfDarcsAmend)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsAmend)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsAmend)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsAmend)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsAmend)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsAmend)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsAmend)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsAmend)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsAmend)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.set_scripts_executable()
+		--: returns(OfDarcsAmend)
+		return made({ "--set-scripts-executable" }, {})
+	end
+	function command.dont_set_scripts_executable()
+		--: returns(OfDarcsAmend)
+		return made({ "--dont-set-scripts-executable" }, {})
+	end
+	function command.no_set_scripts_executable()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-set-scripts-executable" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsAmend)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsAmend)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsAmend)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsAmend)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsAmend)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsAmend)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsAmend)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsAmend)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsAmend)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsAmend)
+		return made({ "--timings" }, {})
+	end
 	M.amend = command
 end
 
@@ -268,79 +492,155 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsAnnotate)
 		return { is = "darcs annotate", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsAnnotate })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsAnnotate))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "annotate" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsAnnotate) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsAnnotate })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsAnnotate })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsAnnotate })
-	function command.human_readable() return made({ "--human-readable" }, {}) end
-	--: is_function(command.human_readable, {  }, { OfDarcsAnnotate })
-	function command.machine_readable() return made({ "--machine-readable" }, {}) end
-	--: is_function(command.machine_readable, {  }, { OfDarcsAnnotate })
-	function command.match(value) return made({ "--match=" .. words.text(value) }, {  }) end
-	--: is_function(command.match, { String }, { OfDarcsAnnotate })
-	function command.patch(value) return made({ "--patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.patch, { String }, { OfDarcsAnnotate })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsAnnotate })
-	function command.tag(value) return made({ "--tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.tag, { String }, { OfDarcsAnnotate })
-	function command.index(value) return made({ "--index=" .. words.number(value) }, {  }) end
-	--: is_function(command.index, { Number }, { OfDarcsAnnotate })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsAnnotate })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsAnnotate })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsAnnotate })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsAnnotate })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsAnnotate })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsAnnotate })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsAnnotate })
-	function command.with_patch_index() return made({ "--with-patch-index" }, {}) end
-	--: is_function(command.with_patch_index, {  }, { OfDarcsAnnotate })
-	function command.no_patch_index() return made({ "--no-patch-index" }, {}) end
-	--: is_function(command.no_patch_index, {  }, { OfDarcsAnnotate })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsAnnotate })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsAnnotate })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsAnnotate })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsAnnotate })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsAnnotate })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsAnnotate })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsAnnotate })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsAnnotate })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsAnnotate })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsAnnotate })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsAnnotate })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsAnnotate })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsAnnotate })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsAnnotate)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsAnnotate)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsAnnotate)
+		return made({ words.text(value) }, {})
+	end
+	function command.human_readable()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--human-readable" }, {})
+	end
+	function command.machine_readable()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--machine-readable" }, {})
+	end
+	function command.match(value)
+		--: is(value, String)
+		--: returns(OfDarcsAnnotate)
+		return made({ "--match=" .. words.text(value) }, {  })
+	end
+	function command.patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsAnnotate)
+		return made({ "--patch=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsAnnotate)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsAnnotate)
+		return made({ "--tag=" .. words.text(value) }, {  })
+	end
+	function command.index(value)
+		--: is(value, Number)
+		--: returns(OfDarcsAnnotate)
+		return made({ "--index=" .. words.number(value) }, {  })
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsAnnotate)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--verbose" }, {})
+	end
+	function command.with_patch_index()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--with-patch-index" }, {})
+	end
+	function command.no_patch_index()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--no-patch-index" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsAnnotate)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsAnnotate)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsAnnotate)
+		return made({ "--timings" }, {})
+	end
 	M.annotate = command
 end
 
@@ -351,131 +651,262 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsApply)
 		return { is = "darcs apply", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsApply })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsApply))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "apply" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsApply) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsApply })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsApply })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsApply })
-	function command.verify(value) return made({ "--verify=" .. words.text(value) }, {  }) end
-	--: is_function(command.verify, { String }, { OfDarcsApply })
-	function command.verify_ssl(value) return made({ "--verify-ssl=" .. words.text(value) }, {  }) end
-	--: is_function(command.verify_ssl, { String }, { OfDarcsApply })
-	function command.no_verify() return made({ "--no-verify" }, {}) end
-	--: is_function(command.no_verify, {  }, { OfDarcsApply })
-	function command.reorder_patches() return made({ "--reorder-patches" }, {}) end
-	--: is_function(command.reorder_patches, {  }, { OfDarcsApply })
-	function command.no_reorder_patches() return made({ "--no-reorder-patches" }, {}) end
-	--: is_function(command.no_reorder_patches, {  }, { OfDarcsApply })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsApply })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsApply })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsApply })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfDarcsApply })
-	function command.xml_output() return made({ "--xml-output" }, {}) end
-	--: is_function(command.xml_output, {  }, { OfDarcsApply })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsApply })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsApply })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsApply })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsApply })
-	function command.mark_conflicts() return made({ "--mark-conflicts" }, {}) end
-	--: is_function(command.mark_conflicts, {  }, { OfDarcsApply })
-	function command.allow_conflicts() return made({ "--allow-conflicts" }, {}) end
-	--: is_function(command.allow_conflicts, {  }, { OfDarcsApply })
-	function command.external_merge(value) return made({ "--external-merge=" .. words.text(value) }, {  }) end
-	--: is_function(command.external_merge, { String }, { OfDarcsApply })
-	function command.dont_allow_conflicts() return made({ "--dont-allow-conflicts" }, {}) end
-	--: is_function(command.dont_allow_conflicts, {  }, { OfDarcsApply })
-	function command.no_allow_conflicts() return made({ "--no-allow-conflicts" }, {}) end
-	--: is_function(command.no_allow_conflicts, {  }, { OfDarcsApply })
-	function command.no_resolve_conflicts() return made({ "--no-resolve-conflicts" }, {}) end
-	--: is_function(command.no_resolve_conflicts, {  }, { OfDarcsApply })
-	function command.skip_conflicts() return made({ "--skip-conflicts" }, {}) end
-	--: is_function(command.skip_conflicts, {  }, { OfDarcsApply })
-	function command.test() return made({ "--test" }, {}) end
-	--: is_function(command.test, {  }, { OfDarcsApply })
-	function command.no_test() return made({ "--no-test" }, {}) end
-	--: is_function(command.no_test, {  }, { OfDarcsApply })
-	function command.leave_test_directory() return made({ "--leave-test-directory" }, {}) end
-	--: is_function(command.leave_test_directory, {  }, { OfDarcsApply })
-	function command.remove_test_directory() return made({ "--remove-test-directory" }, {}) end
-	--: is_function(command.remove_test_directory, {  }, { OfDarcsApply })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsApply })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsApply })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsApply })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsApply })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsApply })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsApply })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsApply })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsApply })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsApply })
-	function command.set_scripts_executable() return made({ "--set-scripts-executable" }, {}) end
-	--: is_function(command.set_scripts_executable, {  }, { OfDarcsApply })
-	function command.dont_set_scripts_executable() return made({ "--dont-set-scripts-executable" }, {}) end
-	--: is_function(command.dont_set_scripts_executable, {  }, { OfDarcsApply })
-	function command.no_set_scripts_executable() return made({ "--no-set-scripts-executable" }, {}) end
-	--: is_function(command.no_set_scripts_executable, {  }, { OfDarcsApply })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsApply })
-	function command.reverse() return made({ "--reverse" }, {}) end
-	--: is_function(command.reverse, {  }, { OfDarcsApply })
-	function command.no_reverse() return made({ "--no-reverse" }, {}) end
-	--: is_function(command.no_reverse, {  }, { OfDarcsApply })
-	function command.pause_for_gui() return made({ "--pause-for-gui" }, {}) end
-	--: is_function(command.pause_for_gui, {  }, { OfDarcsApply })
-	function command.no_pause_for_gui() return made({ "--no-pause-for-gui" }, {}) end
-	--: is_function(command.no_pause_for_gui, {  }, { OfDarcsApply })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsApply })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsApply })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsApply })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsApply })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsApply })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsApply })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsApply })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsApply })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsApply })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsApply })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsApply })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsApply })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsApply })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsApply)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ words.text(value) }, {})
+	end
+	function command.verify(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ "--verify=" .. words.text(value) }, {  })
+	end
+	function command.verify_ssl(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ "--verify-ssl=" .. words.text(value) }, {  })
+	end
+	function command.no_verify()
+		--: returns(OfDarcsApply)
+		return made({ "--no-verify" }, {})
+	end
+	function command.reorder_patches()
+		--: returns(OfDarcsApply)
+		return made({ "--reorder-patches" }, {})
+	end
+	function command.no_reorder_patches()
+		--: returns(OfDarcsApply)
+		return made({ "--no-reorder-patches" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsApply)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsApply)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsApply)
+		return made({ "--interactive" }, {})
+	end
+	function command.dry_run()
+		--: returns(OfDarcsApply)
+		return made({ "--dry-run" }, {})
+	end
+	function command.xml_output()
+		--: returns(OfDarcsApply)
+		return made({ "--xml-output" }, {})
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.mark_conflicts()
+		--: returns(OfDarcsApply)
+		return made({ "--mark-conflicts" }, {})
+	end
+	function command.allow_conflicts()
+		--: returns(OfDarcsApply)
+		return made({ "--allow-conflicts" }, {})
+	end
+	function command.external_merge(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ "--external-merge=" .. words.text(value) }, {  })
+	end
+	function command.dont_allow_conflicts()
+		--: returns(OfDarcsApply)
+		return made({ "--dont-allow-conflicts" }, {})
+	end
+	function command.no_allow_conflicts()
+		--: returns(OfDarcsApply)
+		return made({ "--no-allow-conflicts" }, {})
+	end
+	function command.no_resolve_conflicts()
+		--: returns(OfDarcsApply)
+		return made({ "--no-resolve-conflicts" }, {})
+	end
+	function command.skip_conflicts()
+		--: returns(OfDarcsApply)
+		return made({ "--skip-conflicts" }, {})
+	end
+	function command.test()
+		--: returns(OfDarcsApply)
+		return made({ "--test" }, {})
+	end
+	function command.no_test()
+		--: returns(OfDarcsApply)
+		return made({ "--no-test" }, {})
+	end
+	function command.leave_test_directory()
+		--: returns(OfDarcsApply)
+		return made({ "--leave-test-directory" }, {})
+	end
+	function command.remove_test_directory()
+		--: returns(OfDarcsApply)
+		return made({ "--remove-test-directory" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsApply)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.myers()
+		--: returns(OfDarcsApply)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsApply)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsApply)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsApply)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsApply)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsApply)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsApply)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsApply)
+		return made({ "--verbose" }, {})
+	end
+	function command.set_scripts_executable()
+		--: returns(OfDarcsApply)
+		return made({ "--set-scripts-executable" }, {})
+	end
+	function command.dont_set_scripts_executable()
+		--: returns(OfDarcsApply)
+		return made({ "--dont-set-scripts-executable" }, {})
+	end
+	function command.no_set_scripts_executable()
+		--: returns(OfDarcsApply)
+		return made({ "--no-set-scripts-executable" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.reverse()
+		--: returns(OfDarcsApply)
+		return made({ "--reverse" }, {})
+	end
+	function command.no_reverse()
+		--: returns(OfDarcsApply)
+		return made({ "--no-reverse" }, {})
+	end
+	function command.pause_for_gui()
+		--: returns(OfDarcsApply)
+		return made({ "--pause-for-gui" }, {})
+	end
+	function command.no_pause_for_gui()
+		--: returns(OfDarcsApply)
+		return made({ "--no-pause-for-gui" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsApply)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsApply)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsApply)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsApply)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsApply)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsApply)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsApply)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsApply)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsApply)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsApply)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsApply)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsApply)
+		return made({ "--timings" }, {})
+	end
 	M.apply = command
 end
 
@@ -486,81 +917,155 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsClean)
 		return { is = "darcs clean", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsClean })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsClean))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "clean" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsClean) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsClean })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsClean })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsClean })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsClean })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsClean })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsClean })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsClean })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsClean })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsClean })
-	function command.dont_look_for_adds() return made({ "--dont-look-for-adds" }, {}) end
-	--: is_function(command.dont_look_for_adds, {  }, { OfDarcsClean })
-	function command.no_look_for_adds() return made({ "--no-look-for-adds" }, {}) end
-	--: is_function(command.no_look_for_adds, {  }, { OfDarcsClean })
-	function command.look_for_adds() return made({ "--look-for-adds" }, {}) end
-	--: is_function(command.look_for_adds, {  }, { OfDarcsClean })
-	function command.boring() return made({ "--boring" }, {}) end
-	--: is_function(command.boring, {  }, { OfDarcsClean })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsClean })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsClean })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsClean })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsClean })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsClean })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsClean })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsClean })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsClean })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsClean })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsClean })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsClean })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsClean })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsClean })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsClean })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsClean })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsClean })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsClean })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsClean })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsClean })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsClean })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsClean)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsClean)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsClean)
+		return made({ words.text(value) }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsClean)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsClean)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsClean)
+		return made({ "--interactive" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsClean)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.myers()
+		--: returns(OfDarcsClean)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsClean)
+		return made({ "--patience" }, {})
+	end
+	function command.dont_look_for_adds()
+		--: returns(OfDarcsClean)
+		return made({ "--dont-look-for-adds" }, {})
+	end
+	function command.no_look_for_adds()
+		--: returns(OfDarcsClean)
+		return made({ "--no-look-for-adds" }, {})
+	end
+	function command.look_for_adds()
+		--: returns(OfDarcsClean)
+		return made({ "--look-for-adds" }, {})
+	end
+	function command.boring()
+		--: returns(OfDarcsClean)
+		return made({ "--boring" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsClean)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsClean)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsClean)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsClean)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsClean)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsClean)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsClean)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsClean)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsClean)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsClean)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsClean)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsClean)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsClean)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsClean)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsClean)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsClean)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsClean)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsClean)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsClean)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsClean)
+		return made({ "--timings" }, {})
+	end
 	M.clean = command
 end
 
@@ -571,111 +1076,222 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsClone)
 		return { is = "darcs clone", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsClone })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsClone))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "clone" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsClone) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsClone })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsClone })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsClone })
-	function command.repo_name(value) return made({ "--repo-name=" .. value.path }, { value }) end
-	--: is_function(command.repo_name, { Place }, { OfDarcsClone })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsClone })
-	function command.lazy() return made({ "--lazy" }, {}) end
-	--: is_function(command.lazy, {  }, { OfDarcsClone })
-	function command.complete() return made({ "--complete" }, {}) end
-	--: is_function(command.complete, {  }, { OfDarcsClone })
-	function command.to_match(value) return made({ "--to-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_match, { String }, { OfDarcsClone })
-	function command.to_patch(value) return made({ "--to-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_patch, { String }, { OfDarcsClone })
-	function command.to_hash(value) return made({ "--to-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_hash, { String }, { OfDarcsClone })
-	function command.tag(value) return made({ "--tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.tag, { String }, { OfDarcsClone })
-	function command.context(value) return made({ "--context=" .. value.path }, { value }) end
-	--: is_function(command.context, { Place }, { OfDarcsClone })
-	function command.set_default() return made({ "--set-default" }, {}) end
-	--: is_function(command.set_default, {  }, { OfDarcsClone })
-	function command.no_set_default() return made({ "--no-set-default" }, {}) end
-	--: is_function(command.no_set_default, {  }, { OfDarcsClone })
-	function command.inherit_default() return made({ "--inherit-default" }, {}) end
-	--: is_function(command.inherit_default, {  }, { OfDarcsClone })
-	function command.no_inherit_default() return made({ "--no-inherit-default" }, {}) end
-	--: is_function(command.no_inherit_default, {  }, { OfDarcsClone })
-	function command.set_scripts_executable() return made({ "--set-scripts-executable" }, {}) end
-	--: is_function(command.set_scripts_executable, {  }, { OfDarcsClone })
-	function command.dont_set_scripts_executable() return made({ "--dont-set-scripts-executable" }, {}) end
-	--: is_function(command.dont_set_scripts_executable, {  }, { OfDarcsClone })
-	function command.no_set_scripts_executable() return made({ "--no-set-scripts-executable" }, {}) end
-	--: is_function(command.no_set_scripts_executable, {  }, { OfDarcsClone })
-	function command.with_working_dir() return made({ "--with-working-dir" }, {}) end
-	--: is_function(command.with_working_dir, {  }, { OfDarcsClone })
-	function command.no_working_dir() return made({ "--no-working-dir" }, {}) end
-	--: is_function(command.no_working_dir, {  }, { OfDarcsClone })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsClone })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsClone })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsClone })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsClone })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsClone })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsClone })
-	function command.packs() return made({ "--packs" }, {}) end
-	--: is_function(command.packs, {  }, { OfDarcsClone })
-	function command.no_packs() return made({ "--no-packs" }, {}) end
-	--: is_function(command.no_packs, {  }, { OfDarcsClone })
-	function command.with_patch_index() return made({ "--with-patch-index" }, {}) end
-	--: is_function(command.with_patch_index, {  }, { OfDarcsClone })
-	function command.no_patch_index() return made({ "--no-patch-index" }, {}) end
-	--: is_function(command.no_patch_index, {  }, { OfDarcsClone })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsClone })
-	function command.remote_darcs(value) return made({ "--remote-darcs=" .. words.text(value) }, {  }) end
-	--: is_function(command.remote_darcs, { String }, { OfDarcsClone })
-	function command.with_prefs_templates() return made({ "--with-prefs-templates" }, {}) end
-	--: is_function(command.with_prefs_templates, {  }, { OfDarcsClone })
-	function command.no_prefs_templates() return made({ "--no-prefs-templates" }, {}) end
-	--: is_function(command.no_prefs_templates, {  }, { OfDarcsClone })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsClone })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsClone })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsClone })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsClone })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsClone })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsClone })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsClone })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsClone })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsClone })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsClone })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsClone })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsClone })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsClone })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsClone)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsClone)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsClone)
+		return made({ words.text(value) }, {})
+	end
+	function command.repo_name(value)
+		--: is(value, Place)
+		--: returns(OfDarcsClone)
+		return made({ "--repo-name=" .. value.path }, { value })
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsClone)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.lazy()
+		--: returns(OfDarcsClone)
+		return made({ "--lazy" }, {})
+	end
+	function command.complete()
+		--: returns(OfDarcsClone)
+		return made({ "--complete" }, {})
+	end
+	function command.to_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsClone)
+		return made({ "--to-match=" .. words.text(value) }, {  })
+	end
+	function command.to_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsClone)
+		return made({ "--to-patch=" .. words.text(value) }, {  })
+	end
+	function command.to_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsClone)
+		return made({ "--to-hash=" .. words.text(value) }, {  })
+	end
+	function command.tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsClone)
+		return made({ "--tag=" .. words.text(value) }, {  })
+	end
+	function command.context(value)
+		--: is(value, Place)
+		--: returns(OfDarcsClone)
+		return made({ "--context=" .. value.path }, { value })
+	end
+	function command.set_default()
+		--: returns(OfDarcsClone)
+		return made({ "--set-default" }, {})
+	end
+	function command.no_set_default()
+		--: returns(OfDarcsClone)
+		return made({ "--no-set-default" }, {})
+	end
+	function command.inherit_default()
+		--: returns(OfDarcsClone)
+		return made({ "--inherit-default" }, {})
+	end
+	function command.no_inherit_default()
+		--: returns(OfDarcsClone)
+		return made({ "--no-inherit-default" }, {})
+	end
+	function command.set_scripts_executable()
+		--: returns(OfDarcsClone)
+		return made({ "--set-scripts-executable" }, {})
+	end
+	function command.dont_set_scripts_executable()
+		--: returns(OfDarcsClone)
+		return made({ "--dont-set-scripts-executable" }, {})
+	end
+	function command.no_set_scripts_executable()
+		--: returns(OfDarcsClone)
+		return made({ "--no-set-scripts-executable" }, {})
+	end
+	function command.with_working_dir()
+		--: returns(OfDarcsClone)
+		return made({ "--with-working-dir" }, {})
+	end
+	function command.no_working_dir()
+		--: returns(OfDarcsClone)
+		return made({ "--no-working-dir" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsClone)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsClone)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsClone)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsClone)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsClone)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsClone)
+		return made({ "--verbose" }, {})
+	end
+	function command.packs()
+		--: returns(OfDarcsClone)
+		return made({ "--packs" }, {})
+	end
+	function command.no_packs()
+		--: returns(OfDarcsClone)
+		return made({ "--no-packs" }, {})
+	end
+	function command.with_patch_index()
+		--: returns(OfDarcsClone)
+		return made({ "--with-patch-index" }, {})
+	end
+	function command.no_patch_index()
+		--: returns(OfDarcsClone)
+		return made({ "--no-patch-index" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsClone)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.remote_darcs(value)
+		--: is(value, String)
+		--: returns(OfDarcsClone)
+		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+	end
+	function command.with_prefs_templates()
+		--: returns(OfDarcsClone)
+		return made({ "--with-prefs-templates" }, {})
+	end
+	function command.no_prefs_templates()
+		--: returns(OfDarcsClone)
+		return made({ "--no-prefs-templates" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsClone)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsClone)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsClone)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsClone)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsClone)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsClone)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsClone)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsClone)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsClone)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsClone)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsClone)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsClone)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsClone)
+		return made({ "--timings" }, {})
+	end
 	M.clone = command
 end
 
@@ -686,27 +1302,43 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsConvert)
 		return { is = "darcs convert", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsConvert })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsConvert))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "convert" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsConvert) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsConvert })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsConvert })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsConvert })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsConvert })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsConvert })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsConvert })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvert)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsConvert)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvert)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsConvert)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsConvert)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsConvert)
+		return made({ "--disable" }, {})
+	end
 	M.convert = command
 end
 
@@ -717,87 +1349,169 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsConvertDarcs2)
 		return { is = "darcs convert darcs-2", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsConvertDarcs2 })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsConvertDarcs2))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "convert", "darcs-2" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsConvertDarcs2) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsConvertDarcs2 })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsConvertDarcs2 })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsConvertDarcs2 })
-	function command.repo_name(value) return made({ "--repo-name=" .. value.path }, { value }) end
-	--: is_function(command.repo_name, { Place }, { OfDarcsConvertDarcs2 })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsConvertDarcs2 })
-	function command.set_scripts_executable() return made({ "--set-scripts-executable" }, {}) end
-	--: is_function(command.set_scripts_executable, {  }, { OfDarcsConvertDarcs2 })
-	function command.dont_set_scripts_executable() return made({ "--dont-set-scripts-executable" }, {}) end
-	--: is_function(command.dont_set_scripts_executable, {  }, { OfDarcsConvertDarcs2 })
-	function command.no_set_scripts_executable() return made({ "--no-set-scripts-executable" }, {}) end
-	--: is_function(command.no_set_scripts_executable, {  }, { OfDarcsConvertDarcs2 })
-	function command.with_working_dir() return made({ "--with-working-dir" }, {}) end
-	--: is_function(command.with_working_dir, {  }, { OfDarcsConvertDarcs2 })
-	function command.no_working_dir() return made({ "--no-working-dir" }, {}) end
-	--: is_function(command.no_working_dir, {  }, { OfDarcsConvertDarcs2 })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsConvertDarcs2 })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsConvertDarcs2 })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsConvertDarcs2 })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsConvertDarcs2 })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsConvertDarcs2 })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsConvertDarcs2 })
-	function command.remote_darcs(value) return made({ "--remote-darcs=" .. words.text(value) }, {  }) end
-	--: is_function(command.remote_darcs, { String }, { OfDarcsConvertDarcs2 })
-	function command.with_patch_index() return made({ "--with-patch-index" }, {}) end
-	--: is_function(command.with_patch_index, {  }, { OfDarcsConvertDarcs2 })
-	function command.no_patch_index() return made({ "--no-patch-index" }, {}) end
-	--: is_function(command.no_patch_index, {  }, { OfDarcsConvertDarcs2 })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsConvertDarcs2 })
-	function command.darcs_3() return made({ "--darcs-3" }, {}) end
-	--: is_function(command.darcs_3, {  }, { OfDarcsConvertDarcs2 })
-	function command.darcs_2() return made({ "--darcs-2" }, {}) end
-	--: is_function(command.darcs_2, {  }, { OfDarcsConvertDarcs2 })
-	function command.darcs_1() return made({ "--darcs-1" }, {}) end
-	--: is_function(command.darcs_1, {  }, { OfDarcsConvertDarcs2 })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsConvertDarcs2 })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsConvertDarcs2 })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsConvertDarcs2 })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsConvertDarcs2 })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsConvertDarcs2 })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsConvertDarcs2 })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsConvertDarcs2 })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsConvertDarcs2 })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsConvertDarcs2 })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsConvertDarcs2 })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsConvertDarcs2 })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsConvertDarcs2 })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsConvertDarcs2 })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ words.text(value) }, {})
+	end
+	function command.repo_name(value)
+		--: is(value, Place)
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--repo-name=" .. value.path }, { value })
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.set_scripts_executable()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--set-scripts-executable" }, {})
+	end
+	function command.dont_set_scripts_executable()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--dont-set-scripts-executable" }, {})
+	end
+	function command.no_set_scripts_executable()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--no-set-scripts-executable" }, {})
+	end
+	function command.with_working_dir()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--with-working-dir" }, {})
+	end
+	function command.no_working_dir()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--no-working-dir" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--verbose" }, {})
+	end
+	function command.remote_darcs(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+	end
+	function command.with_patch_index()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--with-patch-index" }, {})
+	end
+	function command.no_patch_index()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--no-patch-index" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.darcs_3()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--darcs-3" }, {})
+	end
+	function command.darcs_2()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--darcs-2" }, {})
+	end
+	function command.darcs_1()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--darcs-1" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsConvertDarcs2)
+		return made({ "--timings" }, {})
+	end
 	M.convert_darcs_2 = command
 end
 
@@ -808,67 +1522,129 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsConvertExport)
 		return { is = "darcs convert export", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsConvertExport })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsConvertExport))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "convert", "export" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsConvertExport) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsConvertExport })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsConvertExport })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsConvertExport })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsConvertExport })
-	function command.read_marks(value) return made({ "--read-marks=" .. value.path }, { value }) end
-	--: is_function(command.read_marks, { Place }, { OfDarcsConvertExport })
-	function command.write_marks(value) return made({ "--write-marks=" .. value.path }, { value }) end
-	--: is_function(command.write_marks, { Place }, { OfDarcsConvertExport })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsConvertExport })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsConvertExport })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsConvertExport })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsConvertExport })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsConvertExport })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsConvertExport })
-	function command.remote_darcs(value) return made({ "--remote-darcs=" .. words.text(value) }, {  }) end
-	--: is_function(command.remote_darcs, { String }, { OfDarcsConvertExport })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsConvertExport })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsConvertExport })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsConvertExport })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsConvertExport })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsConvertExport })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsConvertExport })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsConvertExport })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsConvertExport })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsConvertExport })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsConvertExport })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsConvertExport })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsConvertExport })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsConvertExport })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertExport)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsConvertExport)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertExport)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsConvertExport)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.read_marks(value)
+		--: is(value, Place)
+		--: returns(OfDarcsConvertExport)
+		return made({ "--read-marks=" .. value.path }, { value })
+	end
+	function command.write_marks(value)
+		--: is(value, Place)
+		--: returns(OfDarcsConvertExport)
+		return made({ "--write-marks=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--verbose" }, {})
+	end
+	function command.remote_darcs(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertExport)
+		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertExport)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertExport)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsConvertExport)
+		return made({ "--timings" }, {})
+	end
 	M.convert_export = command
 end
 
@@ -879,93 +1655,180 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsConvertImport)
 		return { is = "darcs convert import", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsConvertImport })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsConvertImport))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "convert", "import" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsConvertImport) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsConvertImport })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsConvertImport })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsConvertImport })
-	function command.repo_name(value) return made({ "--repo-name=" .. value.path }, { value }) end
-	--: is_function(command.repo_name, { Place }, { OfDarcsConvertImport })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsConvertImport })
-	function command.set_scripts_executable() return made({ "--set-scripts-executable" }, {}) end
-	--: is_function(command.set_scripts_executable, {  }, { OfDarcsConvertImport })
-	function command.dont_set_scripts_executable() return made({ "--dont-set-scripts-executable" }, {}) end
-	--: is_function(command.dont_set_scripts_executable, {  }, { OfDarcsConvertImport })
-	function command.no_set_scripts_executable() return made({ "--no-set-scripts-executable" }, {}) end
-	--: is_function(command.no_set_scripts_executable, {  }, { OfDarcsConvertImport })
-	function command.darcs_3() return made({ "--darcs-3" }, {}) end
-	--: is_function(command.darcs_3, {  }, { OfDarcsConvertImport })
-	function command.darcs_2() return made({ "--darcs-2" }, {}) end
-	--: is_function(command.darcs_2, {  }, { OfDarcsConvertImport })
-	function command.darcs_1() return made({ "--darcs-1" }, {}) end
-	--: is_function(command.darcs_1, {  }, { OfDarcsConvertImport })
-	function command.with_working_dir() return made({ "--with-working-dir" }, {}) end
-	--: is_function(command.with_working_dir, {  }, { OfDarcsConvertImport })
-	function command.no_working_dir() return made({ "--no-working-dir" }, {}) end
-	--: is_function(command.no_working_dir, {  }, { OfDarcsConvertImport })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsConvertImport })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsConvertImport })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsConvertImport })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsConvertImport })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsConvertImport })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsConvertImport })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsConvertImport })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsConvertImport })
-	function command.with_patch_index() return made({ "--with-patch-index" }, {}) end
-	--: is_function(command.with_patch_index, {  }, { OfDarcsConvertImport })
-	function command.no_patch_index() return made({ "--no-patch-index" }, {}) end
-	--: is_function(command.no_patch_index, {  }, { OfDarcsConvertImport })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsConvertImport })
-	function command.with_prefs_templates() return made({ "--with-prefs-templates" }, {}) end
-	--: is_function(command.with_prefs_templates, {  }, { OfDarcsConvertImport })
-	function command.no_prefs_templates() return made({ "--no-prefs-templates" }, {}) end
-	--: is_function(command.no_prefs_templates, {  }, { OfDarcsConvertImport })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsConvertImport })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsConvertImport })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsConvertImport })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsConvertImport })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsConvertImport })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsConvertImport })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsConvertImport })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsConvertImport })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsConvertImport })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsConvertImport })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsConvertImport })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsConvertImport })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsConvertImport })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertImport)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsConvertImport)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertImport)
+		return made({ words.text(value) }, {})
+	end
+	function command.repo_name(value)
+		--: is(value, Place)
+		--: returns(OfDarcsConvertImport)
+		return made({ "--repo-name=" .. value.path }, { value })
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsConvertImport)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.set_scripts_executable()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--set-scripts-executable" }, {})
+	end
+	function command.dont_set_scripts_executable()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--dont-set-scripts-executable" }, {})
+	end
+	function command.no_set_scripts_executable()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--no-set-scripts-executable" }, {})
+	end
+	function command.darcs_3()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--darcs-3" }, {})
+	end
+	function command.darcs_2()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--darcs-2" }, {})
+	end
+	function command.darcs_1()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--darcs-1" }, {})
+	end
+	function command.with_working_dir()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--with-working-dir" }, {})
+	end
+	function command.no_working_dir()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--no-working-dir" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--verbose" }, {})
+	end
+	function command.myers()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--patience" }, {})
+	end
+	function command.with_patch_index()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--with-patch-index" }, {})
+	end
+	function command.no_patch_index()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--no-patch-index" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertImport)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.with_prefs_templates()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--with-prefs-templates" }, {})
+	end
+	function command.no_prefs_templates()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--no-prefs-templates" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertImport)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsConvertImport)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsConvertImport)
+		return made({ "--timings" }, {})
+	end
 	M.convert_import = command
 end
 
@@ -976,117 +1839,241 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsDiff)
 		return { is = "darcs diff", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsDiff })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsDiff))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "diff" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsDiff) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsDiff })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsDiff })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsDiff })
-	function command.match(value) return made({ "--match=" .. words.text(value) }, {  }) end
-	--: is_function(command.match, { String }, { OfDarcsDiff })
-	function command.patch(value) return made({ "--patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.patch, { String }, { OfDarcsDiff })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsDiff })
-	function command.to_match(value) return made({ "--to-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_match, { String }, { OfDarcsDiff })
-	function command.to_patch(value) return made({ "--to-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_patch, { String }, { OfDarcsDiff })
-	function command.to_hash(value) return made({ "--to-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_hash, { String }, { OfDarcsDiff })
-	function command.to_tag(value) return made({ "--to-tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_tag, { String }, { OfDarcsDiff })
-	function command.from_match(value) return made({ "--from-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_match, { String }, { OfDarcsDiff })
-	function command.from_patch(value) return made({ "--from-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_patch, { String }, { OfDarcsDiff })
-	function command.from_hash(value) return made({ "--from-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_hash, { String }, { OfDarcsDiff })
-	function command.from_tag(value) return made({ "--from-tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_tag, { String }, { OfDarcsDiff })
-	function command.last(value) return made({ "--last=" .. words.number(value) }, {  }) end
-	--: is_function(command.last, { Number }, { OfDarcsDiff })
-	function command.index(value) return made({ "--index=" .. words.text(value) }, {  }) end
-	--: is_function(command.index, { String }, { OfDarcsDiff })
-	function command.diff_command(value) return made({ "--diff-command=" .. words.text(value) }, {  }) end
-	--: is_function(command.diff_command, { String }, { OfDarcsDiff })
-	function command.diff_opts(value) return made({ "--diff-opts=" .. words.text(value) }, {  }) end
-	--: is_function(command.diff_opts, { String }, { OfDarcsDiff })
-	function command.unified() return made({ "--unified" }, {}) end
-	--: is_function(command.unified, {  }, { OfDarcsDiff })
-	function command.no_unified() return made({ "--no-unified" }, {}) end
-	--: is_function(command.no_unified, {  }, { OfDarcsDiff })
-	function command.dont_look_for_adds() return made({ "--dont-look-for-adds" }, {}) end
-	--: is_function(command.dont_look_for_adds, {  }, { OfDarcsDiff })
-	function command.no_look_for_adds() return made({ "--no-look-for-adds" }, {}) end
-	--: is_function(command.no_look_for_adds, {  }, { OfDarcsDiff })
-	function command.look_for_adds() return made({ "--look-for-adds" }, {}) end
-	--: is_function(command.look_for_adds, {  }, { OfDarcsDiff })
-	function command.boring() return made({ "--boring" }, {}) end
-	--: is_function(command.boring, {  }, { OfDarcsDiff })
-	function command.look_for_moves() return made({ "--look-for-moves" }, {}) end
-	--: is_function(command.look_for_moves, {  }, { OfDarcsDiff })
-	function command.dont_look_for_moves() return made({ "--dont-look-for-moves" }, {}) end
-	--: is_function(command.dont_look_for_moves, {  }, { OfDarcsDiff })
-	function command.no_look_for_moves() return made({ "--no-look-for-moves" }, {}) end
-	--: is_function(command.no_look_for_moves, {  }, { OfDarcsDiff })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsDiff })
-	function command.store_in_memory() return made({ "--store-in-memory" }, {}) end
-	--: is_function(command.store_in_memory, {  }, { OfDarcsDiff })
-	function command.no_store_in_memory() return made({ "--no-store-in-memory" }, {}) end
-	--: is_function(command.no_store_in_memory, {  }, { OfDarcsDiff })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsDiff })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsDiff })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsDiff })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsDiff })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsDiff })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsDiff })
-	function command.pause_for_gui() return made({ "--pause-for-gui" }, {}) end
-	--: is_function(command.pause_for_gui, {  }, { OfDarcsDiff })
-	function command.no_pause_for_gui() return made({ "--no-pause-for-gui" }, {}) end
-	--: is_function(command.no_pause_for_gui, {  }, { OfDarcsDiff })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsDiff })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsDiff })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsDiff })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsDiff })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsDiff })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsDiff })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsDiff })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsDiff })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsDiff })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsDiff })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsDiff })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsDiff })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsDiff })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsDiff)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ words.text(value) }, {})
+	end
+	function command.match(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--match=" .. words.text(value) }, {  })
+	end
+	function command.patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--patch=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.to_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--to-match=" .. words.text(value) }, {  })
+	end
+	function command.to_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--to-patch=" .. words.text(value) }, {  })
+	end
+	function command.to_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--to-hash=" .. words.text(value) }, {  })
+	end
+	function command.to_tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--to-tag=" .. words.text(value) }, {  })
+	end
+	function command.from_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--from-match=" .. words.text(value) }, {  })
+	end
+	function command.from_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--from-patch=" .. words.text(value) }, {  })
+	end
+	function command.from_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--from-hash=" .. words.text(value) }, {  })
+	end
+	function command.from_tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--from-tag=" .. words.text(value) }, {  })
+	end
+	function command.last(value)
+		--: is(value, Number)
+		--: returns(OfDarcsDiff)
+		return made({ "--last=" .. words.number(value) }, {  })
+	end
+	function command.index(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--index=" .. words.text(value) }, {  })
+	end
+	function command.diff_command(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--diff-command=" .. words.text(value) }, {  })
+	end
+	function command.diff_opts(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--diff-opts=" .. words.text(value) }, {  })
+	end
+	function command.unified()
+		--: returns(OfDarcsDiff)
+		return made({ "--unified" }, {})
+	end
+	function command.no_unified()
+		--: returns(OfDarcsDiff)
+		return made({ "--no-unified" }, {})
+	end
+	function command.dont_look_for_adds()
+		--: returns(OfDarcsDiff)
+		return made({ "--dont-look-for-adds" }, {})
+	end
+	function command.no_look_for_adds()
+		--: returns(OfDarcsDiff)
+		return made({ "--no-look-for-adds" }, {})
+	end
+	function command.look_for_adds()
+		--: returns(OfDarcsDiff)
+		return made({ "--look-for-adds" }, {})
+	end
+	function command.boring()
+		--: returns(OfDarcsDiff)
+		return made({ "--boring" }, {})
+	end
+	function command.look_for_moves()
+		--: returns(OfDarcsDiff)
+		return made({ "--look-for-moves" }, {})
+	end
+	function command.dont_look_for_moves()
+		--: returns(OfDarcsDiff)
+		return made({ "--dont-look-for-moves" }, {})
+	end
+	function command.no_look_for_moves()
+		--: returns(OfDarcsDiff)
+		return made({ "--no-look-for-moves" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsDiff)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.store_in_memory()
+		--: returns(OfDarcsDiff)
+		return made({ "--store-in-memory" }, {})
+	end
+	function command.no_store_in_memory()
+		--: returns(OfDarcsDiff)
+		return made({ "--no-store-in-memory" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsDiff)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsDiff)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsDiff)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsDiff)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsDiff)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsDiff)
+		return made({ "--verbose" }, {})
+	end
+	function command.pause_for_gui()
+		--: returns(OfDarcsDiff)
+		return made({ "--pause-for-gui" }, {})
+	end
+	function command.no_pause_for_gui()
+		--: returns(OfDarcsDiff)
+		return made({ "--no-pause-for-gui" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsDiff)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsDiff)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsDiff)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsDiff)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsDiff)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsDiff)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsDiff)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsDiff)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsDiff)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsDiff)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsDiff)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsDiff)
+		return made({ "--timings" }, {})
+	end
 	M.diff = command
 end
 
@@ -1097,85 +2084,168 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsDist)
 		return { is = "darcs dist", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsDist })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsDist))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "dist" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsDist) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsDist })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsDist })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsDist })
-	function command.dist_name(value) return made({ "--dist-name=" .. words.text(value) }, {  }) end
-	--: is_function(command.dist_name, { String }, { OfDarcsDist })
-	function command.zip() return made({ "--zip" }, {}) end
-	--: is_function(command.zip, {  }, { OfDarcsDist })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsDist })
-	function command.match(value) return made({ "--match=" .. words.text(value) }, {  }) end
-	--: is_function(command.match, { String }, { OfDarcsDist })
-	function command.patch(value) return made({ "--patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.patch, { String }, { OfDarcsDist })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsDist })
-	function command.tag(value) return made({ "--tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.tag, { String }, { OfDarcsDist })
-	function command.index(value) return made({ "--index=" .. words.number(value) }, {  }) end
-	--: is_function(command.index, { Number }, { OfDarcsDist })
-	function command.set_scripts_executable() return made({ "--set-scripts-executable" }, {}) end
-	--: is_function(command.set_scripts_executable, {  }, { OfDarcsDist })
-	function command.dont_set_scripts_executable() return made({ "--dont-set-scripts-executable" }, {}) end
-	--: is_function(command.dont_set_scripts_executable, {  }, { OfDarcsDist })
-	function command.no_set_scripts_executable() return made({ "--no-set-scripts-executable" }, {}) end
-	--: is_function(command.no_set_scripts_executable, {  }, { OfDarcsDist })
-	function command.store_in_memory() return made({ "--store-in-memory" }, {}) end
-	--: is_function(command.store_in_memory, {  }, { OfDarcsDist })
-	function command.no_store_in_memory() return made({ "--no-store-in-memory" }, {}) end
-	--: is_function(command.no_store_in_memory, {  }, { OfDarcsDist })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsDist })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsDist })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsDist })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsDist })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsDist })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsDist })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsDist })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsDist })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsDist })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsDist })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsDist })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsDist })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsDist })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsDist })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsDist })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsDist })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsDist })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsDist })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsDist })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsDist)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsDist)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsDist)
+		return made({ words.text(value) }, {})
+	end
+	function command.dist_name(value)
+		--: is(value, String)
+		--: returns(OfDarcsDist)
+		return made({ "--dist-name=" .. words.text(value) }, {  })
+	end
+	function command.zip()
+		--: returns(OfDarcsDist)
+		return made({ "--zip" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsDist)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.match(value)
+		--: is(value, String)
+		--: returns(OfDarcsDist)
+		return made({ "--match=" .. words.text(value) }, {  })
+	end
+	function command.patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsDist)
+		return made({ "--patch=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsDist)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsDist)
+		return made({ "--tag=" .. words.text(value) }, {  })
+	end
+	function command.index(value)
+		--: is(value, Number)
+		--: returns(OfDarcsDist)
+		return made({ "--index=" .. words.number(value) }, {  })
+	end
+	function command.set_scripts_executable()
+		--: returns(OfDarcsDist)
+		return made({ "--set-scripts-executable" }, {})
+	end
+	function command.dont_set_scripts_executable()
+		--: returns(OfDarcsDist)
+		return made({ "--dont-set-scripts-executable" }, {})
+	end
+	function command.no_set_scripts_executable()
+		--: returns(OfDarcsDist)
+		return made({ "--no-set-scripts-executable" }, {})
+	end
+	function command.store_in_memory()
+		--: returns(OfDarcsDist)
+		return made({ "--store-in-memory" }, {})
+	end
+	function command.no_store_in_memory()
+		--: returns(OfDarcsDist)
+		return made({ "--no-store-in-memory" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsDist)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsDist)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsDist)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsDist)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsDist)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsDist)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsDist)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsDist)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsDist)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsDist)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsDist)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsDist)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsDist)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsDist)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsDist)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsDist)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsDist)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsDist)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsDist)
+		return made({ "--timings" }, {})
+	end
 	M.dist = command
 end
 
@@ -1186,117 +2256,233 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsFetch)
 		return { is = "darcs fetch", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsFetch })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsFetch))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "fetch" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsFetch) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsFetch })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsFetch })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsFetch })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsFetch })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsFetch })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsFetch })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsFetch })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsFetch })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsFetch })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsFetch })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfDarcsFetch })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsFetch })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsFetch })
-	function command.no_deps() return made({ "--no-deps" }, {}) end
-	--: is_function(command.no_deps, {  }, { OfDarcsFetch })
-	function command.auto_deps() return made({ "--auto-deps" }, {}) end
-	--: is_function(command.auto_deps, {  }, { OfDarcsFetch })
-	function command.dont_prompt_for_dependencies() return made({ "--dont-prompt-for-dependencies" }, {}) end
-	--: is_function(command.dont_prompt_for_dependencies, {  }, { OfDarcsFetch })
-	function command.prompt_deps() return made({ "--prompt-deps" }, {}) end
-	--: is_function(command.prompt_deps, {  }, { OfDarcsFetch })
-	function command.prompt_for_dependencies() return made({ "--prompt-for-dependencies" }, {}) end
-	--: is_function(command.prompt_for_dependencies, {  }, { OfDarcsFetch })
-	function command.set_default() return made({ "--set-default" }, {}) end
-	--: is_function(command.set_default, {  }, { OfDarcsFetch })
-	function command.no_set_default() return made({ "--no-set-default" }, {}) end
-	--: is_function(command.no_set_default, {  }, { OfDarcsFetch })
-	function command.inherit_default() return made({ "--inherit-default" }, {}) end
-	--: is_function(command.inherit_default, {  }, { OfDarcsFetch })
-	function command.no_inherit_default() return made({ "--no-inherit-default" }, {}) end
-	--: is_function(command.no_inherit_default, {  }, { OfDarcsFetch })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsFetch })
-	function command.output(value) return made({ "--output=" .. value.path }, { value }) end
-	--: is_function(command.output, { Place }, { OfDarcsFetch })
-	function command.output_auto_name(value) if value then return made({ "--output-auto-name=" .. value.path }, { value }) end return made({ "--output-auto-name" }, {}) end
-	--: is_function(command.output_auto_name, { Optional(Place) }, { OfDarcsFetch })
-	function command.ignore_unrelated_repos() return made({ "--ignore-unrelated-repos" }, {}) end
-	--: is_function(command.ignore_unrelated_repos, {  }, { OfDarcsFetch })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsFetch })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsFetch })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsFetch })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsFetch })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsFetch })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsFetch })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsFetch })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsFetch })
-	function command.intersection() return made({ "--intersection" }, {}) end
-	--: is_function(command.intersection, {  }, { OfDarcsFetch })
-	function command.union() return made({ "--union" }, {}) end
-	--: is_function(command.union, {  }, { OfDarcsFetch })
-	function command.complement() return made({ "--complement" }, {}) end
-	--: is_function(command.complement, {  }, { OfDarcsFetch })
-	function command.remote_darcs(value) return made({ "--remote-darcs=" .. words.text(value) }, {  }) end
-	--: is_function(command.remote_darcs, { String }, { OfDarcsFetch })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsFetch })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsFetch })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsFetch })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsFetch })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsFetch })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsFetch })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsFetch })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsFetch })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsFetch })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsFetch })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsFetch })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsFetch })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsFetch })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsFetch)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsFetch)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsFetch)
+		return made({ words.text(value) }, {})
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsFetch)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsFetch)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsFetch)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsFetch)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.all()
+		--: returns(OfDarcsFetch)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsFetch)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsFetch)
+		return made({ "--interactive" }, {})
+	end
+	function command.dry_run()
+		--: returns(OfDarcsFetch)
+		return made({ "--dry-run" }, {})
+	end
+	function command.summary()
+		--: returns(OfDarcsFetch)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsFetch)
+		return made({ "--no-summary" }, {})
+	end
+	function command.no_deps()
+		--: returns(OfDarcsFetch)
+		return made({ "--no-deps" }, {})
+	end
+	function command.auto_deps()
+		--: returns(OfDarcsFetch)
+		return made({ "--auto-deps" }, {})
+	end
+	function command.dont_prompt_for_dependencies()
+		--: returns(OfDarcsFetch)
+		return made({ "--dont-prompt-for-dependencies" }, {})
+	end
+	function command.prompt_deps()
+		--: returns(OfDarcsFetch)
+		return made({ "--prompt-deps" }, {})
+	end
+	function command.prompt_for_dependencies()
+		--: returns(OfDarcsFetch)
+		return made({ "--prompt-for-dependencies" }, {})
+	end
+	function command.set_default()
+		--: returns(OfDarcsFetch)
+		return made({ "--set-default" }, {})
+	end
+	function command.no_set_default()
+		--: returns(OfDarcsFetch)
+		return made({ "--no-set-default" }, {})
+	end
+	function command.inherit_default()
+		--: returns(OfDarcsFetch)
+		return made({ "--inherit-default" }, {})
+	end
+	function command.no_inherit_default()
+		--: returns(OfDarcsFetch)
+		return made({ "--no-inherit-default" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsFetch)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.output(value)
+		--: is(value, Place)
+		--: returns(OfDarcsFetch)
+		return made({ "--output=" .. value.path }, { value })
+	end
+	function command.output_auto_name(value)
+		--: is(value, Optional(Place))
+		--: returns(OfDarcsFetch)
+		if value then return made({ "--output-auto-name=" .. value.path }, { value }) end return made({ "--output-auto-name" }, {})
+	end
+	function command.ignore_unrelated_repos()
+		--: returns(OfDarcsFetch)
+		return made({ "--ignore-unrelated-repos" }, {})
+	end
+	function command.myers()
+		--: returns(OfDarcsFetch)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsFetch)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsFetch)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsFetch)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsFetch)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsFetch)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsFetch)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsFetch)
+		return made({ "--verbose" }, {})
+	end
+	function command.intersection()
+		--: returns(OfDarcsFetch)
+		return made({ "--intersection" }, {})
+	end
+	function command.union()
+		--: returns(OfDarcsFetch)
+		return made({ "--union" }, {})
+	end
+	function command.complement()
+		--: returns(OfDarcsFetch)
+		return made({ "--complement" }, {})
+	end
+	function command.remote_darcs(value)
+		--: is(value, String)
+		--: returns(OfDarcsFetch)
+		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsFetch)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsFetch)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsFetch)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsFetch)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsFetch)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsFetch)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsFetch)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsFetch)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsFetch)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsFetch)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsFetch)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsFetch)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsFetch)
+		return made({ "--timings" }, {})
+	end
 	M.fetch = command
 end
 
@@ -1307,85 +2493,164 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsInitialize)
 		return { is = "darcs initialize", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsInitialize })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsInitialize))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "initialize" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsInitialize) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsInitialize })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsInitialize })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsInitialize })
-	function command.darcs_3() return made({ "--darcs-3" }, {}) end
-	--: is_function(command.darcs_3, {  }, { OfDarcsInitialize })
-	function command.darcs_2() return made({ "--darcs-2" }, {}) end
-	--: is_function(command.darcs_2, {  }, { OfDarcsInitialize })
-	function command.darcs_1() return made({ "--darcs-1" }, {}) end
-	--: is_function(command.darcs_1, {  }, { OfDarcsInitialize })
-	function command.with_working_dir() return made({ "--with-working-dir" }, {}) end
-	--: is_function(command.with_working_dir, {  }, { OfDarcsInitialize })
-	function command.no_working_dir() return made({ "--no-working-dir" }, {}) end
-	--: is_function(command.no_working_dir, {  }, { OfDarcsInitialize })
-	function command.repo_name(value) return made({ "--repo-name=" .. value.path }, { value }) end
-	--: is_function(command.repo_name, { Place }, { OfDarcsInitialize })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsInitialize })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsInitialize })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsInitialize })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsInitialize })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsInitialize })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsInitialize })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsInitialize })
-	function command.with_patch_index() return made({ "--with-patch-index" }, {}) end
-	--: is_function(command.with_patch_index, {  }, { OfDarcsInitialize })
-	function command.no_patch_index() return made({ "--no-patch-index" }, {}) end
-	--: is_function(command.no_patch_index, {  }, { OfDarcsInitialize })
-	function command.hashed() return made({ "--hashed" }, {}) end
-	--: is_function(command.hashed, {  }, { OfDarcsInitialize })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsInitialize })
-	function command.with_prefs_templates() return made({ "--with-prefs-templates" }, {}) end
-	--: is_function(command.with_prefs_templates, {  }, { OfDarcsInitialize })
-	function command.no_prefs_templates() return made({ "--no-prefs-templates" }, {}) end
-	--: is_function(command.no_prefs_templates, {  }, { OfDarcsInitialize })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsInitialize })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsInitialize })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsInitialize })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsInitialize })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsInitialize })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsInitialize })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsInitialize })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsInitialize })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsInitialize })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsInitialize })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsInitialize })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsInitialize })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsInitialize })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsInitialize)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsInitialize)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsInitialize)
+		return made({ words.text(value) }, {})
+	end
+	function command.darcs_3()
+		--: returns(OfDarcsInitialize)
+		return made({ "--darcs-3" }, {})
+	end
+	function command.darcs_2()
+		--: returns(OfDarcsInitialize)
+		return made({ "--darcs-2" }, {})
+	end
+	function command.darcs_1()
+		--: returns(OfDarcsInitialize)
+		return made({ "--darcs-1" }, {})
+	end
+	function command.with_working_dir()
+		--: returns(OfDarcsInitialize)
+		return made({ "--with-working-dir" }, {})
+	end
+	function command.no_working_dir()
+		--: returns(OfDarcsInitialize)
+		return made({ "--no-working-dir" }, {})
+	end
+	function command.repo_name(value)
+		--: is(value, Place)
+		--: returns(OfDarcsInitialize)
+		return made({ "--repo-name=" .. value.path }, { value })
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsInitialize)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsInitialize)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsInitialize)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsInitialize)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsInitialize)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsInitialize)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsInitialize)
+		return made({ "--verbose" }, {})
+	end
+	function command.with_patch_index()
+		--: returns(OfDarcsInitialize)
+		return made({ "--with-patch-index" }, {})
+	end
+	function command.no_patch_index()
+		--: returns(OfDarcsInitialize)
+		return made({ "--no-patch-index" }, {})
+	end
+	function command.hashed()
+		--: returns(OfDarcsInitialize)
+		return made({ "--hashed" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsInitialize)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.with_prefs_templates()
+		--: returns(OfDarcsInitialize)
+		return made({ "--with-prefs-templates" }, {})
+	end
+	function command.no_prefs_templates()
+		--: returns(OfDarcsInitialize)
+		return made({ "--no-prefs-templates" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsInitialize)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsInitialize)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsInitialize)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsInitialize)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsInitialize)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsInitialize)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsInitialize)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsInitialize)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsInitialize)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsInitialize)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsInitialize)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsInitialize)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsInitialize)
+		return made({ "--timings" }, {})
+	end
 	M.initialize = command
 end
 
@@ -1396,129 +2661,267 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsLog)
 		return { is = "darcs log", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsLog })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsLog))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "log" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsLog) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsLog })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsLog })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsLog })
-	function command.to_match(value) return made({ "--to-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_match, { String }, { OfDarcsLog })
-	function command.to_patch(value) return made({ "--to-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_patch, { String }, { OfDarcsLog })
-	function command.to_hash(value) return made({ "--to-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_hash, { String }, { OfDarcsLog })
-	function command.to_tag(value) return made({ "--to-tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_tag, { String }, { OfDarcsLog })
-	function command.from_match(value) return made({ "--from-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_match, { String }, { OfDarcsLog })
-	function command.from_patch(value) return made({ "--from-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_patch, { String }, { OfDarcsLog })
-	function command.from_hash(value) return made({ "--from-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_hash, { String }, { OfDarcsLog })
-	function command.from_tag(value) return made({ "--from-tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_tag, { String }, { OfDarcsLog })
-	function command.last(value) return made({ "--last=" .. words.number(value) }, {  }) end
-	--: is_function(command.last, { Number }, { OfDarcsLog })
-	function command.index(value) return made({ "--index=" .. words.text(value) }, {  }) end
-	--: is_function(command.index, { String }, { OfDarcsLog })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsLog })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsLog })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsLog })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsLog })
-	function command.max_count(value) return made({ "--max-count=" .. words.number(value) }, {  }) end
-	--: is_function(command.max_count, { Number }, { OfDarcsLog })
-	function command.only_to_files() return made({ "--only-to-files" }, {}) end
-	--: is_function(command.only_to_files, {  }, { OfDarcsLog })
-	function command.no_only_to_files() return made({ "--no-only-to-files" }, {}) end
-	--: is_function(command.no_only_to_files, {  }, { OfDarcsLog })
-	function command.context() return made({ "--context" }, {}) end
-	--: is_function(command.context, {  }, { OfDarcsLog })
-	function command.xml_output() return made({ "--xml-output" }, {}) end
-	--: is_function(command.xml_output, {  }, { OfDarcsLog })
-	function command.human_readable() return made({ "--human-readable" }, {}) end
-	--: is_function(command.human_readable, {  }, { OfDarcsLog })
-	function command.machine_readable() return made({ "--machine-readable" }, {}) end
-	--: is_function(command.machine_readable, {  }, { OfDarcsLog })
-	function command.number() return made({ "--number" }, {}) end
-	--: is_function(command.number, {  }, { OfDarcsLog })
-	function command.count() return made({ "--count" }, {}) end
-	--: is_function(command.count, {  }, { OfDarcsLog })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsLog })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsLog })
-	function command.reverse() return made({ "--reverse" }, {}) end
-	--: is_function(command.reverse, {  }, { OfDarcsLog })
-	function command.no_reverse() return made({ "--no-reverse" }, {}) end
-	--: is_function(command.no_reverse, {  }, { OfDarcsLog })
-	function command.repo(value) return made({ "--repo=" .. words.text(value) }, {  }) end
-	--: is_function(command.repo, { String }, { OfDarcsLog })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsLog })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsLog })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsLog })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsLog })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsLog })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsLog })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsLog })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsLog })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsLog })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsLog })
-	function command.remote_darcs(value) return made({ "--remote-darcs=" .. words.text(value) }, {  }) end
-	--: is_function(command.remote_darcs, { String }, { OfDarcsLog })
-	function command.with_patch_index() return made({ "--with-patch-index" }, {}) end
-	--: is_function(command.with_patch_index, {  }, { OfDarcsLog })
-	function command.no_patch_index() return made({ "--no-patch-index" }, {}) end
-	--: is_function(command.no_patch_index, {  }, { OfDarcsLog })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsLog })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsLog })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsLog })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsLog })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsLog })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsLog })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsLog })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsLog })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsLog })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsLog })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsLog })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsLog })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsLog })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsLog)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ words.text(value) }, {})
+	end
+	function command.to_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--to-match=" .. words.text(value) }, {  })
+	end
+	function command.to_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--to-patch=" .. words.text(value) }, {  })
+	end
+	function command.to_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--to-hash=" .. words.text(value) }, {  })
+	end
+	function command.to_tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--to-tag=" .. words.text(value) }, {  })
+	end
+	function command.from_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--from-match=" .. words.text(value) }, {  })
+	end
+	function command.from_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--from-patch=" .. words.text(value) }, {  })
+	end
+	function command.from_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--from-hash=" .. words.text(value) }, {  })
+	end
+	function command.from_tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--from-tag=" .. words.text(value) }, {  })
+	end
+	function command.last(value)
+		--: is(value, Number)
+		--: returns(OfDarcsLog)
+		return made({ "--last=" .. words.number(value) }, {  })
+	end
+	function command.index(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--index=" .. words.text(value) }, {  })
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.max_count(value)
+		--: is(value, Number)
+		--: returns(OfDarcsLog)
+		return made({ "--max-count=" .. words.number(value) }, {  })
+	end
+	function command.only_to_files()
+		--: returns(OfDarcsLog)
+		return made({ "--only-to-files" }, {})
+	end
+	function command.no_only_to_files()
+		--: returns(OfDarcsLog)
+		return made({ "--no-only-to-files" }, {})
+	end
+	function command.context()
+		--: returns(OfDarcsLog)
+		return made({ "--context" }, {})
+	end
+	function command.xml_output()
+		--: returns(OfDarcsLog)
+		return made({ "--xml-output" }, {})
+	end
+	function command.human_readable()
+		--: returns(OfDarcsLog)
+		return made({ "--human-readable" }, {})
+	end
+	function command.machine_readable()
+		--: returns(OfDarcsLog)
+		return made({ "--machine-readable" }, {})
+	end
+	function command.number()
+		--: returns(OfDarcsLog)
+		return made({ "--number" }, {})
+	end
+	function command.count()
+		--: returns(OfDarcsLog)
+		return made({ "--count" }, {})
+	end
+	function command.summary()
+		--: returns(OfDarcsLog)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsLog)
+		return made({ "--no-summary" }, {})
+	end
+	function command.reverse()
+		--: returns(OfDarcsLog)
+		return made({ "--reverse" }, {})
+	end
+	function command.no_reverse()
+		--: returns(OfDarcsLog)
+		return made({ "--no-reverse" }, {})
+	end
+	function command.repo(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--repo=" .. words.text(value) }, {  })
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsLog)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.all()
+		--: returns(OfDarcsLog)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsLog)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsLog)
+		return made({ "--interactive" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsLog)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsLog)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsLog)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsLog)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsLog)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsLog)
+		return made({ "--verbose" }, {})
+	end
+	function command.remote_darcs(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+	end
+	function command.with_patch_index()
+		--: returns(OfDarcsLog)
+		return made({ "--with-patch-index" }, {})
+	end
+	function command.no_patch_index()
+		--: returns(OfDarcsLog)
+		return made({ "--no-patch-index" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsLog)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsLog)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsLog)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsLog)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsLog)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsLog)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsLog)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsLog)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsLog)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsLog)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsLog)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsLog)
+		return made({ "--timings" }, {})
+	end
 	M.log = command
 end
 
@@ -1529,71 +2932,135 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsMarkConflicts)
 		return { is = "darcs mark-conflicts", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsMarkConflicts })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsMarkConflicts))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "mark-conflicts" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsMarkConflicts) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsMarkConflicts })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsMarkConflicts })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsMarkConflicts })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsMarkConflicts })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsMarkConflicts })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsMarkConflicts })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfDarcsMarkConflicts })
-	function command.xml_output() return made({ "--xml-output" }, {}) end
-	--: is_function(command.xml_output, {  }, { OfDarcsMarkConflicts })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsMarkConflicts })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsMarkConflicts })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsMarkConflicts })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsMarkConflicts })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsMarkConflicts })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsMarkConflicts })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsMarkConflicts })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsMarkConflicts })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsMarkConflicts })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsMarkConflicts })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsMarkConflicts })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsMarkConflicts })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsMarkConflicts })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsMarkConflicts })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsMarkConflicts })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsMarkConflicts })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsMarkConflicts })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsMarkConflicts })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsMarkConflicts })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsMarkConflicts })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsMarkConflicts)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsMarkConflicts)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsMarkConflicts)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.myers()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--patience" }, {})
+	end
+	function command.dry_run()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--dry-run" }, {})
+	end
+	function command.xml_output()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--xml-output" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsMarkConflicts)
+		return made({ "--timings" }, {})
+	end
 	M.mark_conflicts = command
 end
 
@@ -1604,71 +3071,135 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsMove)
 		return { is = "darcs move", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsMove })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsMove))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "move" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsMove) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsMove })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsMove })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsMove })
-	function command.case_ok() return made({ "--case-ok" }, {}) end
-	--: is_function(command.case_ok, {  }, { OfDarcsMove })
-	function command.no_case_ok() return made({ "--no-case-ok" }, {}) end
-	--: is_function(command.no_case_ok, {  }, { OfDarcsMove })
-	function command.reserved_ok() return made({ "--reserved-ok" }, {}) end
-	--: is_function(command.reserved_ok, {  }, { OfDarcsMove })
-	function command.no_reserved_ok() return made({ "--no-reserved-ok" }, {}) end
-	--: is_function(command.no_reserved_ok, {  }, { OfDarcsMove })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsMove })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsMove })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsMove })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsMove })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsMove })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsMove })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsMove })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsMove })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsMove })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsMove })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsMove })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsMove })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsMove })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsMove })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsMove })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsMove })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsMove })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsMove })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsMove })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsMove })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsMove })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsMove)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsMove)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsMove)
+		return made({ words.text(value) }, {})
+	end
+	function command.case_ok()
+		--: returns(OfDarcsMove)
+		return made({ "--case-ok" }, {})
+	end
+	function command.no_case_ok()
+		--: returns(OfDarcsMove)
+		return made({ "--no-case-ok" }, {})
+	end
+	function command.reserved_ok()
+		--: returns(OfDarcsMove)
+		return made({ "--reserved-ok" }, {})
+	end
+	function command.no_reserved_ok()
+		--: returns(OfDarcsMove)
+		return made({ "--no-reserved-ok" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsMove)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsMove)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsMove)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsMove)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsMove)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsMove)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsMove)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsMove)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsMove)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsMove)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsMove)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsMove)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsMove)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsMove)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsMove)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsMove)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsMove)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsMove)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsMove)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsMove)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsMove)
+		return made({ "--timings" }, {})
+	end
 	M.move = command
 end
 
@@ -1679,123 +3210,251 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsObliterate)
 		return { is = "darcs obliterate", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsObliterate })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsObliterate))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "obliterate" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsObliterate) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsObliterate })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsObliterate })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsObliterate })
-	function command.not_in_remote(value) if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {}) end
-	--: is_function(command.not_in_remote, { Optional(String) }, { OfDarcsObliterate })
-	function command.from_match(value) return made({ "--from-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_match, { String }, { OfDarcsObliterate })
-	function command.from_patch(value) return made({ "--from-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_patch, { String }, { OfDarcsObliterate })
-	function command.from_hash(value) return made({ "--from-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_hash, { String }, { OfDarcsObliterate })
-	function command.from_tag(value) return made({ "--from-tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_tag, { String }, { OfDarcsObliterate })
-	function command.last(value) return made({ "--last=" .. words.number(value) }, {  }) end
-	--: is_function(command.last, { Number }, { OfDarcsObliterate })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsObliterate })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsObliterate })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsObliterate })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsObliterate })
-	function command.no_deps() return made({ "--no-deps" }, {}) end
-	--: is_function(command.no_deps, {  }, { OfDarcsObliterate })
-	function command.auto_deps() return made({ "--auto-deps" }, {}) end
-	--: is_function(command.auto_deps, {  }, { OfDarcsObliterate })
-	function command.dont_prompt_for_dependencies() return made({ "--dont-prompt-for-dependencies" }, {}) end
-	--: is_function(command.dont_prompt_for_dependencies, {  }, { OfDarcsObliterate })
-	function command.prompt_deps() return made({ "--prompt-deps" }, {}) end
-	--: is_function(command.prompt_deps, {  }, { OfDarcsObliterate })
-	function command.prompt_for_dependencies() return made({ "--prompt-for-dependencies" }, {}) end
-	--: is_function(command.prompt_for_dependencies, {  }, { OfDarcsObliterate })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsObliterate })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsObliterate })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsObliterate })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsObliterate })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsObliterate })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsObliterate })
-	function command.output(value) return made({ "--output=" .. value.path }, { value }) end
-	--: is_function(command.output, { Place }, { OfDarcsObliterate })
-	function command.output_auto_name(value) if value then return made({ "--output-auto-name=" .. value.path }, { value }) end return made({ "--output-auto-name" }, {}) end
-	--: is_function(command.output_auto_name, { Optional(Place) }, { OfDarcsObliterate })
-	function command.minimize() return made({ "--minimize" }, {}) end
-	--: is_function(command.minimize, {  }, { OfDarcsObliterate })
-	function command.no_minimize() return made({ "--no-minimize" }, {}) end
-	--: is_function(command.no_minimize, {  }, { OfDarcsObliterate })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsObliterate })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsObliterate })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfDarcsObliterate })
-	function command.xml_output() return made({ "--xml-output" }, {}) end
-	--: is_function(command.xml_output, {  }, { OfDarcsObliterate })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsObliterate })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsObliterate })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsObliterate })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsObliterate })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsObliterate })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsObliterate })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsObliterate })
-	function command.reverse() return made({ "--reverse" }, {}) end
-	--: is_function(command.reverse, {  }, { OfDarcsObliterate })
-	function command.no_reverse() return made({ "--no-reverse" }, {}) end
-	--: is_function(command.no_reverse, {  }, { OfDarcsObliterate })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsObliterate })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsObliterate })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsObliterate })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsObliterate })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsObliterate })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsObliterate })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsObliterate })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsObliterate })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsObliterate })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsObliterate })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsObliterate })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsObliterate })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsObliterate })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsObliterate)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ words.text(value) }, {})
+	end
+	function command.not_in_remote(value)
+		--: is(value, Optional(String))
+		--: returns(OfDarcsObliterate)
+		if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {})
+	end
+	function command.from_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ "--from-match=" .. words.text(value) }, {  })
+	end
+	function command.from_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ "--from-patch=" .. words.text(value) }, {  })
+	end
+	function command.from_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ "--from-hash=" .. words.text(value) }, {  })
+	end
+	function command.from_tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ "--from-tag=" .. words.text(value) }, {  })
+	end
+	function command.last(value)
+		--: is(value, Number)
+		--: returns(OfDarcsObliterate)
+		return made({ "--last=" .. words.number(value) }, {  })
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.no_deps()
+		--: returns(OfDarcsObliterate)
+		return made({ "--no-deps" }, {})
+	end
+	function command.auto_deps()
+		--: returns(OfDarcsObliterate)
+		return made({ "--auto-deps" }, {})
+	end
+	function command.dont_prompt_for_dependencies()
+		--: returns(OfDarcsObliterate)
+		return made({ "--dont-prompt-for-dependencies" }, {})
+	end
+	function command.prompt_deps()
+		--: returns(OfDarcsObliterate)
+		return made({ "--prompt-deps" }, {})
+	end
+	function command.prompt_for_dependencies()
+		--: returns(OfDarcsObliterate)
+		return made({ "--prompt-for-dependencies" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsObliterate)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsObliterate)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsObliterate)
+		return made({ "--interactive" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsObliterate)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.summary()
+		--: returns(OfDarcsObliterate)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsObliterate)
+		return made({ "--no-summary" }, {})
+	end
+	function command.output(value)
+		--: is(value, Place)
+		--: returns(OfDarcsObliterate)
+		return made({ "--output=" .. value.path }, { value })
+	end
+	function command.output_auto_name(value)
+		--: is(value, Optional(Place))
+		--: returns(OfDarcsObliterate)
+		if value then return made({ "--output-auto-name=" .. value.path }, { value }) end return made({ "--output-auto-name" }, {})
+	end
+	function command.minimize()
+		--: returns(OfDarcsObliterate)
+		return made({ "--minimize" }, {})
+	end
+	function command.no_minimize()
+		--: returns(OfDarcsObliterate)
+		return made({ "--no-minimize" }, {})
+	end
+	function command.myers()
+		--: returns(OfDarcsObliterate)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsObliterate)
+		return made({ "--patience" }, {})
+	end
+	function command.dry_run()
+		--: returns(OfDarcsObliterate)
+		return made({ "--dry-run" }, {})
+	end
+	function command.xml_output()
+		--: returns(OfDarcsObliterate)
+		return made({ "--xml-output" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsObliterate)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsObliterate)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsObliterate)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsObliterate)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsObliterate)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsObliterate)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.reverse()
+		--: returns(OfDarcsObliterate)
+		return made({ "--reverse" }, {})
+	end
+	function command.no_reverse()
+		--: returns(OfDarcsObliterate)
+		return made({ "--no-reverse" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsObliterate)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsObliterate)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsObliterate)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsObliterate)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsObliterate)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsObliterate)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsObliterate)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsObliterate)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsObliterate)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsObliterate)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsObliterate)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsObliterate)
+		return made({ "--timings" }, {})
+	end
 	M.obliterate = command
 end
 
@@ -1806,27 +3465,43 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsOptimize)
 		return { is = "darcs optimize", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsOptimize })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsOptimize))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "optimize" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsOptimize) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsOptimize })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsOptimize })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsOptimize })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsOptimize })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsOptimize })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsOptimize })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimize)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsOptimize)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimize)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsOptimize)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsOptimize)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsOptimize)
+		return made({ "--disable" }, {})
+	end
 	M.optimize = command
 end
 
@@ -1837,63 +3512,119 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsOptimizeCache)
 		return { is = "darcs optimize cache", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsOptimizeCache })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsOptimizeCache))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "optimize", "cache" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsOptimizeCache) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsOptimizeCache })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsOptimizeCache })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsOptimizeCache })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsOptimizeCache })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsOptimizeCache })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsOptimizeCache })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsOptimizeCache })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsOptimizeCache })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsOptimizeCache })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsOptimizeCache })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsOptimizeCache })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsOptimizeCache })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsOptimizeCache })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsOptimizeCache })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsOptimizeCache })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsOptimizeCache })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsOptimizeCache })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsOptimizeCache })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsOptimizeCache })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsOptimizeCache })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsOptimizeCache })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsOptimizeCache })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsOptimizeCache })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsOptimizeCache })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeCache)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsOptimizeCache)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeCache)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsOptimizeCache)
+		return made({ "--timings" }, {})
+	end
 	M.optimize_cache = command
 end
 
@@ -1904,63 +3635,119 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsOptimizeClean)
 		return { is = "darcs optimize clean", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsOptimizeClean })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsOptimizeClean))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "optimize", "clean" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsOptimizeClean) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsOptimizeClean })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsOptimizeClean })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsOptimizeClean })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsOptimizeClean })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsOptimizeClean })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsOptimizeClean })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsOptimizeClean })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsOptimizeClean })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsOptimizeClean })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsOptimizeClean })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsOptimizeClean })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsOptimizeClean })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsOptimizeClean })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsOptimizeClean })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsOptimizeClean })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsOptimizeClean })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsOptimizeClean })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsOptimizeClean })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsOptimizeClean })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsOptimizeClean })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsOptimizeClean })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsOptimizeClean })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsOptimizeClean })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsOptimizeClean })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeClean)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsOptimizeClean)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeClean)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsOptimizeClean)
+		return made({ "--timings" }, {})
+	end
 	M.optimize_clean = command
 end
 
@@ -1971,63 +3758,119 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsOptimizeCompress)
 		return { is = "darcs optimize compress", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsOptimizeCompress })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsOptimizeCompress))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "optimize", "compress" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsOptimizeCompress) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsOptimizeCompress })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsOptimizeCompress })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsOptimizeCompress })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsOptimizeCompress })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsOptimizeCompress })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsOptimizeCompress })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsOptimizeCompress })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsOptimizeCompress })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsOptimizeCompress })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsOptimizeCompress })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsOptimizeCompress })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsOptimizeCompress })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsOptimizeCompress })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsOptimizeCompress })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsOptimizeCompress })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsOptimizeCompress })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsOptimizeCompress })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsOptimizeCompress })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsOptimizeCompress })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsOptimizeCompress })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsOptimizeCompress })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsOptimizeCompress })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsOptimizeCompress })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsOptimizeCompress })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsOptimizeCompress)
+		return made({ "--timings" }, {})
+	end
 	M.optimize_compress = command
 end
 
@@ -2038,63 +3881,119 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
 		return { is = "darcs optimize disable-patch-index", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsOptimizeDisablePatchIndex))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "optimize", "disable-patch-index" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsOptimizeDisablePatchIndex) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsOptimizeDisablePatchIndex })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsOptimizeDisablePatchIndex })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsOptimizeDisablePatchIndex)
+		return made({ "--timings" }, {})
+	end
 	M.optimize_disable_patch_index = command
 end
 
@@ -2105,63 +4004,119 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
 		return { is = "darcs optimize enable-patch-index", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsOptimizeEnablePatchIndex))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "optimize", "enable-patch-index" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsOptimizeEnablePatchIndex) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsOptimizeEnablePatchIndex })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsOptimizeEnablePatchIndex })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsOptimizeEnablePatchIndex)
+		return made({ "--timings" }, {})
+	end
 	M.optimize_enable_patch_index = command
 end
 
@@ -2172,63 +4127,119 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsOptimizeHttp)
 		return { is = "darcs optimize http", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsOptimizeHttp })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsOptimizeHttp))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "optimize", "http" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsOptimizeHttp) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsOptimizeHttp })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsOptimizeHttp })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsOptimizeHttp })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsOptimizeHttp })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsOptimizeHttp })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsOptimizeHttp })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsOptimizeHttp })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsOptimizeHttp })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsOptimizeHttp })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsOptimizeHttp })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsOptimizeHttp })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsOptimizeHttp })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsOptimizeHttp })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsOptimizeHttp })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsOptimizeHttp })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsOptimizeHttp })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsOptimizeHttp })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsOptimizeHttp })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsOptimizeHttp })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsOptimizeHttp })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsOptimizeHttp })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsOptimizeHttp })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsOptimizeHttp })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsOptimizeHttp })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsOptimizeHttp)
+		return made({ "--timings" }, {})
+	end
 	M.optimize_http = command
 end
 
@@ -2239,65 +4250,124 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsOptimizeRelink)
 		return { is = "darcs optimize relink", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsOptimizeRelink })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsOptimizeRelink))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "optimize", "relink" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsOptimizeRelink) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsOptimizeRelink })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsOptimizeRelink })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsOptimizeRelink })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsOptimizeRelink })
-	function command.sibling(value) return made({ "--sibling=" .. value.path }, { value }) end
-	--: is_function(command.sibling, { Place }, { OfDarcsOptimizeRelink })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsOptimizeRelink })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsOptimizeRelink })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsOptimizeRelink })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsOptimizeRelink })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsOptimizeRelink })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsOptimizeRelink })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsOptimizeRelink })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsOptimizeRelink })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsOptimizeRelink })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsOptimizeRelink })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsOptimizeRelink })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsOptimizeRelink })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsOptimizeRelink })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsOptimizeRelink })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsOptimizeRelink })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsOptimizeRelink })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsOptimizeRelink })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsOptimizeRelink })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsOptimizeRelink })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsOptimizeRelink })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.sibling(value)
+		--: is(value, Place)
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--sibling=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsOptimizeRelink)
+		return made({ "--timings" }, {})
+	end
 	M.optimize_relink = command
 end
 
@@ -2308,67 +4378,127 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsOptimizeReorder)
 		return { is = "darcs optimize reorder", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsOptimizeReorder })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsOptimizeReorder))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "optimize", "reorder" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsOptimizeReorder) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsOptimizeReorder })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsOptimizeReorder })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsOptimizeReorder })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsOptimizeReorder })
-	function command.deep() return made({ "--deep" }, {}) end
-	--: is_function(command.deep, {  }, { OfDarcsOptimizeReorder })
-	function command.shallow() return made({ "--shallow" }, {}) end
-	--: is_function(command.shallow, {  }, { OfDarcsOptimizeReorder })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsOptimizeReorder })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsOptimizeReorder })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsOptimizeReorder })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsOptimizeReorder })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsOptimizeReorder })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsOptimizeReorder })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsOptimizeReorder })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsOptimizeReorder })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsOptimizeReorder })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsOptimizeReorder })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsOptimizeReorder })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsOptimizeReorder })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsOptimizeReorder })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsOptimizeReorder })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsOptimizeReorder })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsOptimizeReorder })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsOptimizeReorder })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsOptimizeReorder })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsOptimizeReorder })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsOptimizeReorder })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.deep()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--deep" }, {})
+	end
+	function command.shallow()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--shallow" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsOptimizeReorder)
+		return made({ "--timings" }, {})
+	end
 	M.optimize_reorder = command
 end
 
@@ -2379,63 +4509,119 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsOptimizeUncompress)
 		return { is = "darcs optimize uncompress", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsOptimizeUncompress })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsOptimizeUncompress))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "optimize", "uncompress" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsOptimizeUncompress) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsOptimizeUncompress })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsOptimizeUncompress })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsOptimizeUncompress })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsOptimizeUncompress })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsOptimizeUncompress })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsOptimizeUncompress })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsOptimizeUncompress })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsOptimizeUncompress })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsOptimizeUncompress })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsOptimizeUncompress })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsOptimizeUncompress })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsOptimizeUncompress })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsOptimizeUncompress })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsOptimizeUncompress })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsOptimizeUncompress })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsOptimizeUncompress })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsOptimizeUncompress })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsOptimizeUncompress })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsOptimizeUncompress })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsOptimizeUncompress })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsOptimizeUncompress })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsOptimizeUncompress })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsOptimizeUncompress })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsOptimizeUncompress })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsOptimizeUncompress)
+		return made({ "--timings" }, {})
+	end
 	M.optimize_uncompress = command
 end
 
@@ -2446,63 +4632,119 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsOptimizeUpgrade)
 		return { is = "darcs optimize upgrade", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsOptimizeUpgrade })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsOptimizeUpgrade))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "optimize", "upgrade" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsOptimizeUpgrade) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsOptimizeUpgrade })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsOptimizeUpgrade })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsOptimizeUpgrade })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsOptimizeUpgrade })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsOptimizeUpgrade })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsOptimizeUpgrade })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsOptimizeUpgrade })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsOptimizeUpgrade })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsOptimizeUpgrade })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsOptimizeUpgrade })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsOptimizeUpgrade })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsOptimizeUpgrade })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsOptimizeUpgrade })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsOptimizeUpgrade })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsOptimizeUpgrade })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsOptimizeUpgrade })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsOptimizeUpgrade })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsOptimizeUpgrade })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsOptimizeUpgrade })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsOptimizeUpgrade })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsOptimizeUpgrade })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsOptimizeUpgrade })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsOptimizeUpgrade })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsOptimizeUpgrade })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsOptimizeUpgrade)
+		return made({ "--timings" }, {})
+	end
 	M.optimize_upgrade = command
 end
 
@@ -2513,157 +4755,313 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsPull)
 		return { is = "darcs pull", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsPull })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsPull))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "pull" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsPull) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsPull })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsPull })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsPull })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsPull })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsPull })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsPull })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsPull })
-	function command.reorder_patches() return made({ "--reorder-patches" }, {}) end
-	--: is_function(command.reorder_patches, {  }, { OfDarcsPull })
-	function command.no_reorder_patches() return made({ "--no-reorder-patches" }, {}) end
-	--: is_function(command.no_reorder_patches, {  }, { OfDarcsPull })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsPull })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsPull })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsPull })
-	function command.mark_conflicts() return made({ "--mark-conflicts" }, {}) end
-	--: is_function(command.mark_conflicts, {  }, { OfDarcsPull })
-	function command.allow_conflicts() return made({ "--allow-conflicts" }, {}) end
-	--: is_function(command.allow_conflicts, {  }, { OfDarcsPull })
-	function command.external_merge(value) return made({ "--external-merge=" .. words.text(value) }, {  }) end
-	--: is_function(command.external_merge, { String }, { OfDarcsPull })
-	function command.dont_allow_conflicts() return made({ "--dont-allow-conflicts" }, {}) end
-	--: is_function(command.dont_allow_conflicts, {  }, { OfDarcsPull })
-	function command.no_allow_conflicts() return made({ "--no-allow-conflicts" }, {}) end
-	--: is_function(command.no_allow_conflicts, {  }, { OfDarcsPull })
-	function command.no_resolve_conflicts() return made({ "--no-resolve-conflicts" }, {}) end
-	--: is_function(command.no_resolve_conflicts, {  }, { OfDarcsPull })
-	function command.skip_conflicts() return made({ "--skip-conflicts" }, {}) end
-	--: is_function(command.skip_conflicts, {  }, { OfDarcsPull })
-	function command.test() return made({ "--test" }, {}) end
-	--: is_function(command.test, {  }, { OfDarcsPull })
-	function command.no_test() return made({ "--no-test" }, {}) end
-	--: is_function(command.no_test, {  }, { OfDarcsPull })
-	function command.leave_test_directory() return made({ "--leave-test-directory" }, {}) end
-	--: is_function(command.leave_test_directory, {  }, { OfDarcsPull })
-	function command.remove_test_directory() return made({ "--remove-test-directory" }, {}) end
-	--: is_function(command.remove_test_directory, {  }, { OfDarcsPull })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfDarcsPull })
-	function command.xml_output() return made({ "--xml-output" }, {}) end
-	--: is_function(command.xml_output, {  }, { OfDarcsPull })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsPull })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsPull })
-	function command.no_deps() return made({ "--no-deps" }, {}) end
-	--: is_function(command.no_deps, {  }, { OfDarcsPull })
-	function command.auto_deps() return made({ "--auto-deps" }, {}) end
-	--: is_function(command.auto_deps, {  }, { OfDarcsPull })
-	function command.dont_prompt_for_dependencies() return made({ "--dont-prompt-for-dependencies" }, {}) end
-	--: is_function(command.dont_prompt_for_dependencies, {  }, { OfDarcsPull })
-	function command.prompt_deps() return made({ "--prompt-deps" }, {}) end
-	--: is_function(command.prompt_deps, {  }, { OfDarcsPull })
-	function command.prompt_for_dependencies() return made({ "--prompt-for-dependencies" }, {}) end
-	--: is_function(command.prompt_for_dependencies, {  }, { OfDarcsPull })
-	function command.set_default() return made({ "--set-default" }, {}) end
-	--: is_function(command.set_default, {  }, { OfDarcsPull })
-	function command.no_set_default() return made({ "--no-set-default" }, {}) end
-	--: is_function(command.no_set_default, {  }, { OfDarcsPull })
-	function command.inherit_default() return made({ "--inherit-default" }, {}) end
-	--: is_function(command.inherit_default, {  }, { OfDarcsPull })
-	function command.no_inherit_default() return made({ "--no-inherit-default" }, {}) end
-	--: is_function(command.no_inherit_default, {  }, { OfDarcsPull })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsPull })
-	function command.ignore_unrelated_repos() return made({ "--ignore-unrelated-repos" }, {}) end
-	--: is_function(command.ignore_unrelated_repos, {  }, { OfDarcsPull })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsPull })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsPull })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsPull })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsPull })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsPull })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsPull })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsPull })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsPull })
-	function command.intersection() return made({ "--intersection" }, {}) end
-	--: is_function(command.intersection, {  }, { OfDarcsPull })
-	function command.union() return made({ "--union" }, {}) end
-	--: is_function(command.union, {  }, { OfDarcsPull })
-	function command.complement() return made({ "--complement" }, {}) end
-	--: is_function(command.complement, {  }, { OfDarcsPull })
-	function command.set_scripts_executable() return made({ "--set-scripts-executable" }, {}) end
-	--: is_function(command.set_scripts_executable, {  }, { OfDarcsPull })
-	function command.dont_set_scripts_executable() return made({ "--dont-set-scripts-executable" }, {}) end
-	--: is_function(command.dont_set_scripts_executable, {  }, { OfDarcsPull })
-	function command.no_set_scripts_executable() return made({ "--no-set-scripts-executable" }, {}) end
-	--: is_function(command.no_set_scripts_executable, {  }, { OfDarcsPull })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsPull })
-	function command.reverse() return made({ "--reverse" }, {}) end
-	--: is_function(command.reverse, {  }, { OfDarcsPull })
-	function command.no_reverse() return made({ "--no-reverse" }, {}) end
-	--: is_function(command.no_reverse, {  }, { OfDarcsPull })
-	function command.pause_for_gui() return made({ "--pause-for-gui" }, {}) end
-	--: is_function(command.pause_for_gui, {  }, { OfDarcsPull })
-	function command.no_pause_for_gui() return made({ "--no-pause-for-gui" }, {}) end
-	--: is_function(command.no_pause_for_gui, {  }, { OfDarcsPull })
-	function command.remote_darcs(value) return made({ "--remote-darcs=" .. words.text(value) }, {  }) end
-	--: is_function(command.remote_darcs, { String }, { OfDarcsPull })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsPull })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsPull })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsPull })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsPull })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsPull })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsPull })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsPull })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsPull })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsPull })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsPull })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsPull })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsPull })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsPull })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsPull)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsPull)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsPull)
+		return made({ words.text(value) }, {})
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsPull)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsPull)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsPull)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsPull)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.reorder_patches()
+		--: returns(OfDarcsPull)
+		return made({ "--reorder-patches" }, {})
+	end
+	function command.no_reorder_patches()
+		--: returns(OfDarcsPull)
+		return made({ "--no-reorder-patches" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsPull)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsPull)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsPull)
+		return made({ "--interactive" }, {})
+	end
+	function command.mark_conflicts()
+		--: returns(OfDarcsPull)
+		return made({ "--mark-conflicts" }, {})
+	end
+	function command.allow_conflicts()
+		--: returns(OfDarcsPull)
+		return made({ "--allow-conflicts" }, {})
+	end
+	function command.external_merge(value)
+		--: is(value, String)
+		--: returns(OfDarcsPull)
+		return made({ "--external-merge=" .. words.text(value) }, {  })
+	end
+	function command.dont_allow_conflicts()
+		--: returns(OfDarcsPull)
+		return made({ "--dont-allow-conflicts" }, {})
+	end
+	function command.no_allow_conflicts()
+		--: returns(OfDarcsPull)
+		return made({ "--no-allow-conflicts" }, {})
+	end
+	function command.no_resolve_conflicts()
+		--: returns(OfDarcsPull)
+		return made({ "--no-resolve-conflicts" }, {})
+	end
+	function command.skip_conflicts()
+		--: returns(OfDarcsPull)
+		return made({ "--skip-conflicts" }, {})
+	end
+	function command.test()
+		--: returns(OfDarcsPull)
+		return made({ "--test" }, {})
+	end
+	function command.no_test()
+		--: returns(OfDarcsPull)
+		return made({ "--no-test" }, {})
+	end
+	function command.leave_test_directory()
+		--: returns(OfDarcsPull)
+		return made({ "--leave-test-directory" }, {})
+	end
+	function command.remove_test_directory()
+		--: returns(OfDarcsPull)
+		return made({ "--remove-test-directory" }, {})
+	end
+	function command.dry_run()
+		--: returns(OfDarcsPull)
+		return made({ "--dry-run" }, {})
+	end
+	function command.xml_output()
+		--: returns(OfDarcsPull)
+		return made({ "--xml-output" }, {})
+	end
+	function command.summary()
+		--: returns(OfDarcsPull)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsPull)
+		return made({ "--no-summary" }, {})
+	end
+	function command.no_deps()
+		--: returns(OfDarcsPull)
+		return made({ "--no-deps" }, {})
+	end
+	function command.auto_deps()
+		--: returns(OfDarcsPull)
+		return made({ "--auto-deps" }, {})
+	end
+	function command.dont_prompt_for_dependencies()
+		--: returns(OfDarcsPull)
+		return made({ "--dont-prompt-for-dependencies" }, {})
+	end
+	function command.prompt_deps()
+		--: returns(OfDarcsPull)
+		return made({ "--prompt-deps" }, {})
+	end
+	function command.prompt_for_dependencies()
+		--: returns(OfDarcsPull)
+		return made({ "--prompt-for-dependencies" }, {})
+	end
+	function command.set_default()
+		--: returns(OfDarcsPull)
+		return made({ "--set-default" }, {})
+	end
+	function command.no_set_default()
+		--: returns(OfDarcsPull)
+		return made({ "--no-set-default" }, {})
+	end
+	function command.inherit_default()
+		--: returns(OfDarcsPull)
+		return made({ "--inherit-default" }, {})
+	end
+	function command.no_inherit_default()
+		--: returns(OfDarcsPull)
+		return made({ "--no-inherit-default" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsPull)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.ignore_unrelated_repos()
+		--: returns(OfDarcsPull)
+		return made({ "--ignore-unrelated-repos" }, {})
+	end
+	function command.myers()
+		--: returns(OfDarcsPull)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsPull)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsPull)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsPull)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsPull)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsPull)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsPull)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsPull)
+		return made({ "--verbose" }, {})
+	end
+	function command.intersection()
+		--: returns(OfDarcsPull)
+		return made({ "--intersection" }, {})
+	end
+	function command.union()
+		--: returns(OfDarcsPull)
+		return made({ "--union" }, {})
+	end
+	function command.complement()
+		--: returns(OfDarcsPull)
+		return made({ "--complement" }, {})
+	end
+	function command.set_scripts_executable()
+		--: returns(OfDarcsPull)
+		return made({ "--set-scripts-executable" }, {})
+	end
+	function command.dont_set_scripts_executable()
+		--: returns(OfDarcsPull)
+		return made({ "--dont-set-scripts-executable" }, {})
+	end
+	function command.no_set_scripts_executable()
+		--: returns(OfDarcsPull)
+		return made({ "--no-set-scripts-executable" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsPull)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.reverse()
+		--: returns(OfDarcsPull)
+		return made({ "--reverse" }, {})
+	end
+	function command.no_reverse()
+		--: returns(OfDarcsPull)
+		return made({ "--no-reverse" }, {})
+	end
+	function command.pause_for_gui()
+		--: returns(OfDarcsPull)
+		return made({ "--pause-for-gui" }, {})
+	end
+	function command.no_pause_for_gui()
+		--: returns(OfDarcsPull)
+		return made({ "--no-pause-for-gui" }, {})
+	end
+	function command.remote_darcs(value)
+		--: is(value, String)
+		--: returns(OfDarcsPull)
+		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsPull)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsPull)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsPull)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsPull)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsPull)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsPull)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsPull)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsPull)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsPull)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsPull)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsPull)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsPull)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsPull)
+		return made({ "--timings" }, {})
+	end
 	M.pull = command
 end
 
@@ -2674,133 +5072,266 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsPush)
 		return { is = "darcs push", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsPush })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsPush))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "push" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsPush) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsPush })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsPush })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsPush })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsPush })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsPush })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsPush })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsPush })
-	function command.no_deps() return made({ "--no-deps" }, {}) end
-	--: is_function(command.no_deps, {  }, { OfDarcsPush })
-	function command.auto_deps() return made({ "--auto-deps" }, {}) end
-	--: is_function(command.auto_deps, {  }, { OfDarcsPush })
-	function command.dont_prompt_for_dependencies() return made({ "--dont-prompt-for-dependencies" }, {}) end
-	--: is_function(command.dont_prompt_for_dependencies, {  }, { OfDarcsPush })
-	function command.prompt_deps() return made({ "--prompt-deps" }, {}) end
-	--: is_function(command.prompt_deps, {  }, { OfDarcsPush })
-	function command.prompt_for_dependencies() return made({ "--prompt-for-dependencies" }, {}) end
-	--: is_function(command.prompt_for_dependencies, {  }, { OfDarcsPush })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsPush })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsPush })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsPush })
-	function command.sign() return made({ "--sign" }, {}) end
-	--: is_function(command.sign, {  }, { OfDarcsPush })
-	function command.sign_as(value) return made({ "--sign-as=" .. words.text(value) }, {  }) end
-	--: is_function(command.sign_as, { String }, { OfDarcsPush })
-	function command.sign_ssl(value) return made({ "--sign-ssl=" .. words.text(value) }, {  }) end
-	--: is_function(command.sign_ssl, { String }, { OfDarcsPush })
-	function command.dont_sign() return made({ "--dont-sign" }, {}) end
-	--: is_function(command.dont_sign, {  }, { OfDarcsPush })
-	function command.no_sign() return made({ "--no-sign" }, {}) end
-	--: is_function(command.no_sign, {  }, { OfDarcsPush })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfDarcsPush })
-	function command.xml_output() return made({ "--xml-output" }, {}) end
-	--: is_function(command.xml_output, {  }, { OfDarcsPush })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsPush })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsPush })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsPush })
-	function command.set_default() return made({ "--set-default" }, {}) end
-	--: is_function(command.set_default, {  }, { OfDarcsPush })
-	function command.no_set_default() return made({ "--no-set-default" }, {}) end
-	--: is_function(command.no_set_default, {  }, { OfDarcsPush })
-	function command.inherit_default() return made({ "--inherit-default" }, {}) end
-	--: is_function(command.inherit_default, {  }, { OfDarcsPush })
-	function command.no_inherit_default() return made({ "--no-inherit-default" }, {}) end
-	--: is_function(command.no_inherit_default, {  }, { OfDarcsPush })
-	function command.ignore_unrelated_repos() return made({ "--ignore-unrelated-repos" }, {}) end
-	--: is_function(command.ignore_unrelated_repos, {  }, { OfDarcsPush })
-	function command.reorder_patches() return made({ "--reorder-patches" }, {}) end
-	--: is_function(command.reorder_patches, {  }, { OfDarcsPush })
-	function command.no_reorder_patches() return made({ "--no-reorder-patches" }, {}) end
-	--: is_function(command.no_reorder_patches, {  }, { OfDarcsPush })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsPush })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsPush })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsPush })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsPush })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsPush })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsPush })
-	function command.apply_as(value) return made({ "--apply-as=" .. words.text(value) }, {  }) end
-	--: is_function(command.apply_as, { String }, { OfDarcsPush })
-	function command.no_apply_as() return made({ "--no-apply-as" }, {}) end
-	--: is_function(command.no_apply_as, {  }, { OfDarcsPush })
-	function command.reverse() return made({ "--reverse" }, {}) end
-	--: is_function(command.reverse, {  }, { OfDarcsPush })
-	function command.no_reverse() return made({ "--no-reverse" }, {}) end
-	--: is_function(command.no_reverse, {  }, { OfDarcsPush })
-	function command.compress() return made({ "--compress" }, {}) end
-	--: is_function(command.compress, {  }, { OfDarcsPush })
-	function command.dont_compress() return made({ "--dont-compress" }, {}) end
-	--: is_function(command.dont_compress, {  }, { OfDarcsPush })
-	function command.no_compress() return made({ "--no-compress" }, {}) end
-	--: is_function(command.no_compress, {  }, { OfDarcsPush })
-	function command.remote_darcs(value) return made({ "--remote-darcs=" .. words.text(value) }, {  }) end
-	--: is_function(command.remote_darcs, { String }, { OfDarcsPush })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsPush })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsPush })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsPush })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsPush })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsPush })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsPush })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsPush })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsPush })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsPush })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsPush })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsPush })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsPush })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsPush })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsPush)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ words.text(value) }, {})
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.no_deps()
+		--: returns(OfDarcsPush)
+		return made({ "--no-deps" }, {})
+	end
+	function command.auto_deps()
+		--: returns(OfDarcsPush)
+		return made({ "--auto-deps" }, {})
+	end
+	function command.dont_prompt_for_dependencies()
+		--: returns(OfDarcsPush)
+		return made({ "--dont-prompt-for-dependencies" }, {})
+	end
+	function command.prompt_deps()
+		--: returns(OfDarcsPush)
+		return made({ "--prompt-deps" }, {})
+	end
+	function command.prompt_for_dependencies()
+		--: returns(OfDarcsPush)
+		return made({ "--prompt-for-dependencies" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsPush)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsPush)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsPush)
+		return made({ "--interactive" }, {})
+	end
+	function command.sign()
+		--: returns(OfDarcsPush)
+		return made({ "--sign" }, {})
+	end
+	function command.sign_as(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ "--sign-as=" .. words.text(value) }, {  })
+	end
+	function command.sign_ssl(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ "--sign-ssl=" .. words.text(value) }, {  })
+	end
+	function command.dont_sign()
+		--: returns(OfDarcsPush)
+		return made({ "--dont-sign" }, {})
+	end
+	function command.no_sign()
+		--: returns(OfDarcsPush)
+		return made({ "--no-sign" }, {})
+	end
+	function command.dry_run()
+		--: returns(OfDarcsPush)
+		return made({ "--dry-run" }, {})
+	end
+	function command.xml_output()
+		--: returns(OfDarcsPush)
+		return made({ "--xml-output" }, {})
+	end
+	function command.summary()
+		--: returns(OfDarcsPush)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsPush)
+		return made({ "--no-summary" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsPush)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.set_default()
+		--: returns(OfDarcsPush)
+		return made({ "--set-default" }, {})
+	end
+	function command.no_set_default()
+		--: returns(OfDarcsPush)
+		return made({ "--no-set-default" }, {})
+	end
+	function command.inherit_default()
+		--: returns(OfDarcsPush)
+		return made({ "--inherit-default" }, {})
+	end
+	function command.no_inherit_default()
+		--: returns(OfDarcsPush)
+		return made({ "--no-inherit-default" }, {})
+	end
+	function command.ignore_unrelated_repos()
+		--: returns(OfDarcsPush)
+		return made({ "--ignore-unrelated-repos" }, {})
+	end
+	function command.reorder_patches()
+		--: returns(OfDarcsPush)
+		return made({ "--reorder-patches" }, {})
+	end
+	function command.no_reorder_patches()
+		--: returns(OfDarcsPush)
+		return made({ "--no-reorder-patches" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsPush)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsPush)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsPush)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsPush)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsPush)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsPush)
+		return made({ "--verbose" }, {})
+	end
+	function command.apply_as(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ "--apply-as=" .. words.text(value) }, {  })
+	end
+	function command.no_apply_as()
+		--: returns(OfDarcsPush)
+		return made({ "--no-apply-as" }, {})
+	end
+	function command.reverse()
+		--: returns(OfDarcsPush)
+		return made({ "--reverse" }, {})
+	end
+	function command.no_reverse()
+		--: returns(OfDarcsPush)
+		return made({ "--no-reverse" }, {})
+	end
+	function command.compress()
+		--: returns(OfDarcsPush)
+		return made({ "--compress" }, {})
+	end
+	function command.dont_compress()
+		--: returns(OfDarcsPush)
+		return made({ "--dont-compress" }, {})
+	end
+	function command.no_compress()
+		--: returns(OfDarcsPush)
+		return made({ "--no-compress" }, {})
+	end
+	function command.remote_darcs(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsPush)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsPush)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsPush)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsPush)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsPush)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsPush)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsPush)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsPush)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsPush)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsPush)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsPush)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsPush)
+		return made({ "--timings" }, {})
+	end
 	M.push = command
 end
 
@@ -2811,27 +5342,43 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRebase)
 		return { is = "darcs rebase", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRebase })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRebase))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "rebase" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRebase) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRebase })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRebase })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRebase })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRebase })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRebase })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRebase })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebase)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRebase)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebase)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRebase)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRebase)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRebase)
+		return made({ "--disable" }, {})
+	end
 	M.rebase = command
 end
 
@@ -2842,109 +5389,217 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRebaseApply)
 		return { is = "darcs rebase apply", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRebaseApply })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRebaseApply))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "rebase", "apply" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRebaseApply) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRebaseApply })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRebaseApply })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRebaseApply })
-	function command.verify(value) return made({ "--verify=" .. words.text(value) }, {  }) end
-	--: is_function(command.verify, { String }, { OfDarcsRebaseApply })
-	function command.verify_ssl(value) return made({ "--verify-ssl=" .. words.text(value) }, {  }) end
-	--: is_function(command.verify_ssl, { String }, { OfDarcsRebaseApply })
-	function command.no_verify() return made({ "--no-verify" }, {}) end
-	--: is_function(command.no_verify, {  }, { OfDarcsRebaseApply })
-	function command.reorder_patches() return made({ "--reorder-patches" }, {}) end
-	--: is_function(command.reorder_patches, {  }, { OfDarcsRebaseApply })
-	function command.no_reorder_patches() return made({ "--no-reorder-patches" }, {}) end
-	--: is_function(command.no_reorder_patches, {  }, { OfDarcsRebaseApply })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsRebaseApply })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsRebaseApply })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsRebaseApply })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfDarcsRebaseApply })
-	function command.xml_output() return made({ "--xml-output" }, {}) end
-	--: is_function(command.xml_output, {  }, { OfDarcsRebaseApply })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsRebaseApply })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsRebaseApply })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsRebaseApply })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsRebaseApply })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsRebaseApply })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsRebaseApply })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsRebaseApply })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRebaseApply })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRebaseApply })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRebaseApply })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRebaseApply })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRebaseApply })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRebaseApply })
-	function command.set_scripts_executable() return made({ "--set-scripts-executable" }, {}) end
-	--: is_function(command.set_scripts_executable, {  }, { OfDarcsRebaseApply })
-	function command.dont_set_scripts_executable() return made({ "--dont-set-scripts-executable" }, {}) end
-	--: is_function(command.dont_set_scripts_executable, {  }, { OfDarcsRebaseApply })
-	function command.no_set_scripts_executable() return made({ "--no-set-scripts-executable" }, {}) end
-	--: is_function(command.no_set_scripts_executable, {  }, { OfDarcsRebaseApply })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsRebaseApply })
-	function command.reverse() return made({ "--reverse" }, {}) end
-	--: is_function(command.reverse, {  }, { OfDarcsRebaseApply })
-	function command.no_reverse() return made({ "--no-reverse" }, {}) end
-	--: is_function(command.no_reverse, {  }, { OfDarcsRebaseApply })
-	function command.pause_for_gui() return made({ "--pause-for-gui" }, {}) end
-	--: is_function(command.pause_for_gui, {  }, { OfDarcsRebaseApply })
-	function command.no_pause_for_gui() return made({ "--no-pause-for-gui" }, {}) end
-	--: is_function(command.no_pause_for_gui, {  }, { OfDarcsRebaseApply })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRebaseApply })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRebaseApply })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRebaseApply })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRebaseApply })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRebaseApply })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRebaseApply })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRebaseApply })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRebaseApply })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRebaseApply })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRebaseApply })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRebaseApply })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRebaseApply })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRebaseApply })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseApply)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRebaseApply)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseApply)
+		return made({ words.text(value) }, {})
+	end
+	function command.verify(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--verify=" .. words.text(value) }, {  })
+	end
+	function command.verify_ssl(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--verify-ssl=" .. words.text(value) }, {  })
+	end
+	function command.no_verify()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--no-verify" }, {})
+	end
+	function command.reorder_patches()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--reorder-patches" }, {})
+	end
+	function command.no_reorder_patches()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--no-reorder-patches" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--interactive" }, {})
+	end
+	function command.dry_run()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--dry-run" }, {})
+	end
+	function command.xml_output()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--xml-output" }, {})
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.myers()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--verbose" }, {})
+	end
+	function command.set_scripts_executable()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--set-scripts-executable" }, {})
+	end
+	function command.dont_set_scripts_executable()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--dont-set-scripts-executable" }, {})
+	end
+	function command.no_set_scripts_executable()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--no-set-scripts-executable" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.reverse()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--reverse" }, {})
+	end
+	function command.no_reverse()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--no-reverse" }, {})
+	end
+	function command.pause_for_gui()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--pause-for-gui" }, {})
+	end
+	function command.no_pause_for_gui()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--no-pause-for-gui" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRebaseApply)
+		return made({ "--timings" }, {})
+	end
 	M.rebase_apply = command
 end
 
@@ -2955,69 +5610,130 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRebaseEdit)
 		return { is = "darcs rebase edit", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRebaseEdit })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRebaseEdit))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "rebase", "edit" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRebaseEdit) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRebaseEdit })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRebaseEdit })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRebaseEdit })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsRebaseEdit })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsRebaseEdit })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsRebaseEdit })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsRebaseEdit })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRebaseEdit })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRebaseEdit })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRebaseEdit })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRebaseEdit })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRebaseEdit })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRebaseEdit })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsRebaseEdit })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRebaseEdit })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRebaseEdit })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRebaseEdit })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRebaseEdit })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRebaseEdit })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRebaseEdit })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRebaseEdit })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRebaseEdit })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRebaseEdit })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRebaseEdit })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRebaseEdit })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRebaseEdit })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRebaseEdit })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseEdit)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRebaseEdit)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseEdit)
+		return made({ words.text(value) }, {})
+	end
+	function command.myers()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--patience" }, {})
+	end
+	function command.summary()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--no-summary" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRebaseEdit)
+		return made({ "--timings" }, {})
+	end
 	M.rebase_edit = command
 end
 
@@ -3028,69 +5744,129 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRebaseLog)
 		return { is = "darcs rebase log", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRebaseLog })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRebaseLog))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "rebase", "log" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRebaseLog) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRebaseLog })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRebaseLog })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRebaseLog })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsRebaseLog })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsRebaseLog })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsRebaseLog })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsRebaseLog })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsRebaseLog })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRebaseLog })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRebaseLog })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRebaseLog })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRebaseLog })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRebaseLog })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRebaseLog })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRebaseLog })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRebaseLog })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRebaseLog })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRebaseLog })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRebaseLog })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRebaseLog })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRebaseLog })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRebaseLog })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRebaseLog })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRebaseLog })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRebaseLog })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRebaseLog })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRebaseLog })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseLog)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRebaseLog)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseLog)
+		return made({ words.text(value) }, {})
+	end
+	function command.summary()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--no-summary" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--interactive" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRebaseLog)
+		return made({ "--timings" }, {})
+	end
 	M.rebase_log = command
 end
 
@@ -3101,65 +5877,122 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRebaseObliterate)
 		return { is = "darcs rebase obliterate", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRebaseObliterate })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRebaseObliterate))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "rebase", "obliterate" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRebaseObliterate) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRebaseObliterate })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRebaseObliterate })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRebaseObliterate })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsRebaseObliterate })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsRebaseObliterate })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRebaseObliterate })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRebaseObliterate })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRebaseObliterate })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRebaseObliterate })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRebaseObliterate })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRebaseObliterate })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsRebaseObliterate })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRebaseObliterate })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRebaseObliterate })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRebaseObliterate })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRebaseObliterate })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRebaseObliterate })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRebaseObliterate })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRebaseObliterate })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRebaseObliterate })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRebaseObliterate })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRebaseObliterate })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRebaseObliterate })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRebaseObliterate })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRebaseObliterate })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ words.text(value) }, {})
+	end
+	function command.myers()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRebaseObliterate)
+		return made({ "--timings" }, {})
+	end
 	M.rebase_obliterate = command
 end
 
@@ -3170,145 +6003,289 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRebasePull)
 		return { is = "darcs rebase pull", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRebasePull })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRebasePull))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "rebase", "pull" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRebasePull) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRebasePull })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRebasePull })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRebasePull })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsRebasePull })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsRebasePull })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsRebasePull })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsRebasePull })
-	function command.reorder_patches() return made({ "--reorder-patches" }, {}) end
-	--: is_function(command.reorder_patches, {  }, { OfDarcsRebasePull })
-	function command.no_reorder_patches() return made({ "--no-reorder-patches" }, {}) end
-	--: is_function(command.no_reorder_patches, {  }, { OfDarcsRebasePull })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsRebasePull })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsRebasePull })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsRebasePull })
-	function command.mark_conflicts() return made({ "--mark-conflicts" }, {}) end
-	--: is_function(command.mark_conflicts, {  }, { OfDarcsRebasePull })
-	function command.allow_conflicts() return made({ "--allow-conflicts" }, {}) end
-	--: is_function(command.allow_conflicts, {  }, { OfDarcsRebasePull })
-	function command.external_merge(value) return made({ "--external-merge=" .. words.text(value) }, {  }) end
-	--: is_function(command.external_merge, { String }, { OfDarcsRebasePull })
-	function command.dont_allow_conflicts() return made({ "--dont-allow-conflicts" }, {}) end
-	--: is_function(command.dont_allow_conflicts, {  }, { OfDarcsRebasePull })
-	function command.no_allow_conflicts() return made({ "--no-allow-conflicts" }, {}) end
-	--: is_function(command.no_allow_conflicts, {  }, { OfDarcsRebasePull })
-	function command.no_resolve_conflicts() return made({ "--no-resolve-conflicts" }, {}) end
-	--: is_function(command.no_resolve_conflicts, {  }, { OfDarcsRebasePull })
-	function command.skip_conflicts() return made({ "--skip-conflicts" }, {}) end
-	--: is_function(command.skip_conflicts, {  }, { OfDarcsRebasePull })
-	function command.test() return made({ "--test" }, {}) end
-	--: is_function(command.test, {  }, { OfDarcsRebasePull })
-	function command.no_test() return made({ "--no-test" }, {}) end
-	--: is_function(command.no_test, {  }, { OfDarcsRebasePull })
-	function command.leave_test_directory() return made({ "--leave-test-directory" }, {}) end
-	--: is_function(command.leave_test_directory, {  }, { OfDarcsRebasePull })
-	function command.remove_test_directory() return made({ "--remove-test-directory" }, {}) end
-	--: is_function(command.remove_test_directory, {  }, { OfDarcsRebasePull })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfDarcsRebasePull })
-	function command.xml_output() return made({ "--xml-output" }, {}) end
-	--: is_function(command.xml_output, {  }, { OfDarcsRebasePull })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsRebasePull })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsRebasePull })
-	function command.no_deps() return made({ "--no-deps" }, {}) end
-	--: is_function(command.no_deps, {  }, { OfDarcsRebasePull })
-	function command.auto_deps() return made({ "--auto-deps" }, {}) end
-	--: is_function(command.auto_deps, {  }, { OfDarcsRebasePull })
-	function command.dont_prompt_for_dependencies() return made({ "--dont-prompt-for-dependencies" }, {}) end
-	--: is_function(command.dont_prompt_for_dependencies, {  }, { OfDarcsRebasePull })
-	function command.prompt_deps() return made({ "--prompt-deps" }, {}) end
-	--: is_function(command.prompt_deps, {  }, { OfDarcsRebasePull })
-	function command.prompt_for_dependencies() return made({ "--prompt-for-dependencies" }, {}) end
-	--: is_function(command.prompt_for_dependencies, {  }, { OfDarcsRebasePull })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsRebasePull })
-	function command.ignore_unrelated_repos() return made({ "--ignore-unrelated-repos" }, {}) end
-	--: is_function(command.ignore_unrelated_repos, {  }, { OfDarcsRebasePull })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsRebasePull })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsRebasePull })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRebasePull })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRebasePull })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRebasePull })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRebasePull })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRebasePull })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRebasePull })
-	function command.intersection() return made({ "--intersection" }, {}) end
-	--: is_function(command.intersection, {  }, { OfDarcsRebasePull })
-	function command.union() return made({ "--union" }, {}) end
-	--: is_function(command.union, {  }, { OfDarcsRebasePull })
-	function command.complement() return made({ "--complement" }, {}) end
-	--: is_function(command.complement, {  }, { OfDarcsRebasePull })
-	function command.set_scripts_executable() return made({ "--set-scripts-executable" }, {}) end
-	--: is_function(command.set_scripts_executable, {  }, { OfDarcsRebasePull })
-	function command.dont_set_scripts_executable() return made({ "--dont-set-scripts-executable" }, {}) end
-	--: is_function(command.dont_set_scripts_executable, {  }, { OfDarcsRebasePull })
-	function command.no_set_scripts_executable() return made({ "--no-set-scripts-executable" }, {}) end
-	--: is_function(command.no_set_scripts_executable, {  }, { OfDarcsRebasePull })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsRebasePull })
-	function command.reverse() return made({ "--reverse" }, {}) end
-	--: is_function(command.reverse, {  }, { OfDarcsRebasePull })
-	function command.no_reverse() return made({ "--no-reverse" }, {}) end
-	--: is_function(command.no_reverse, {  }, { OfDarcsRebasePull })
-	function command.remote_darcs(value) return made({ "--remote-darcs=" .. words.text(value) }, {  }) end
-	--: is_function(command.remote_darcs, { String }, { OfDarcsRebasePull })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRebasePull })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRebasePull })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRebasePull })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRebasePull })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRebasePull })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRebasePull })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRebasePull })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRebasePull })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRebasePull })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRebasePull })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRebasePull })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRebasePull })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRebasePull })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebasePull)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRebasePull)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebasePull)
+		return made({ words.text(value) }, {})
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebasePull)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebasePull)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebasePull)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebasePull)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.reorder_patches()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--reorder-patches" }, {})
+	end
+	function command.no_reorder_patches()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-reorder-patches" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--interactive" }, {})
+	end
+	function command.mark_conflicts()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--mark-conflicts" }, {})
+	end
+	function command.allow_conflicts()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--allow-conflicts" }, {})
+	end
+	function command.external_merge(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebasePull)
+		return made({ "--external-merge=" .. words.text(value) }, {  })
+	end
+	function command.dont_allow_conflicts()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--dont-allow-conflicts" }, {})
+	end
+	function command.no_allow_conflicts()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-allow-conflicts" }, {})
+	end
+	function command.no_resolve_conflicts()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-resolve-conflicts" }, {})
+	end
+	function command.skip_conflicts()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--skip-conflicts" }, {})
+	end
+	function command.test()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--test" }, {})
+	end
+	function command.no_test()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-test" }, {})
+	end
+	function command.leave_test_directory()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--leave-test-directory" }, {})
+	end
+	function command.remove_test_directory()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--remove-test-directory" }, {})
+	end
+	function command.dry_run()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--dry-run" }, {})
+	end
+	function command.xml_output()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--xml-output" }, {})
+	end
+	function command.summary()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-summary" }, {})
+	end
+	function command.no_deps()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-deps" }, {})
+	end
+	function command.auto_deps()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--auto-deps" }, {})
+	end
+	function command.dont_prompt_for_dependencies()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--dont-prompt-for-dependencies" }, {})
+	end
+	function command.prompt_deps()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--prompt-deps" }, {})
+	end
+	function command.prompt_for_dependencies()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--prompt-for-dependencies" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsRebasePull)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.ignore_unrelated_repos()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--ignore-unrelated-repos" }, {})
+	end
+	function command.myers()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--verbose" }, {})
+	end
+	function command.intersection()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--intersection" }, {})
+	end
+	function command.union()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--union" }, {})
+	end
+	function command.complement()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--complement" }, {})
+	end
+	function command.set_scripts_executable()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--set-scripts-executable" }, {})
+	end
+	function command.dont_set_scripts_executable()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--dont-set-scripts-executable" }, {})
+	end
+	function command.no_set_scripts_executable()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-set-scripts-executable" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebasePull)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.reverse()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--reverse" }, {})
+	end
+	function command.no_reverse()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-reverse" }, {})
+	end
+	function command.remote_darcs(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebasePull)
+		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebasePull)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebasePull)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRebasePull)
+		return made({ "--timings" }, {})
+	end
 	M.rebase_pull = command
 end
 
@@ -3319,109 +6296,220 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRebaseSuspend)
 		return { is = "darcs rebase suspend", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRebaseSuspend })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRebaseSuspend))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "rebase", "suspend" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRebaseSuspend) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRebaseSuspend })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRebaseSuspend })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRebaseSuspend })
-	function command.not_in_remote(value) if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {}) end
-	--: is_function(command.not_in_remote, { Optional(String) }, { OfDarcsRebaseSuspend })
-	function command.from_match(value) return made({ "--from-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_match, { String }, { OfDarcsRebaseSuspend })
-	function command.from_patch(value) return made({ "--from-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_patch, { String }, { OfDarcsRebaseSuspend })
-	function command.from_hash(value) return made({ "--from-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_hash, { String }, { OfDarcsRebaseSuspend })
-	function command.from_tag(value) return made({ "--from-tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_tag, { String }, { OfDarcsRebaseSuspend })
-	function command.last(value) return made({ "--last=" .. words.number(value) }, {  }) end
-	--: is_function(command.last, { Number }, { OfDarcsRebaseSuspend })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsRebaseSuspend })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsRebaseSuspend })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsRebaseSuspend })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsRebaseSuspend })
-	function command.no_deps() return made({ "--no-deps" }, {}) end
-	--: is_function(command.no_deps, {  }, { OfDarcsRebaseSuspend })
-	function command.auto_deps() return made({ "--auto-deps" }, {}) end
-	--: is_function(command.auto_deps, {  }, { OfDarcsRebaseSuspend })
-	function command.dont_prompt_for_dependencies() return made({ "--dont-prompt-for-dependencies" }, {}) end
-	--: is_function(command.dont_prompt_for_dependencies, {  }, { OfDarcsRebaseSuspend })
-	function command.prompt_deps() return made({ "--prompt-deps" }, {}) end
-	--: is_function(command.prompt_deps, {  }, { OfDarcsRebaseSuspend })
-	function command.prompt_for_dependencies() return made({ "--prompt-for-dependencies" }, {}) end
-	--: is_function(command.prompt_for_dependencies, {  }, { OfDarcsRebaseSuspend })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsRebaseSuspend })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsRebaseSuspend })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsRebaseSuspend })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsRebaseSuspend })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsRebaseSuspend })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsRebaseSuspend })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsRebaseSuspend })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRebaseSuspend })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRebaseSuspend })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRebaseSuspend })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRebaseSuspend })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRebaseSuspend })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRebaseSuspend })
-	function command.reverse() return made({ "--reverse" }, {}) end
-	--: is_function(command.reverse, {  }, { OfDarcsRebaseSuspend })
-	function command.no_reverse() return made({ "--no-reverse" }, {}) end
-	--: is_function(command.no_reverse, {  }, { OfDarcsRebaseSuspend })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsRebaseSuspend })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRebaseSuspend })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRebaseSuspend })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRebaseSuspend })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRebaseSuspend })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRebaseSuspend })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRebaseSuspend })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRebaseSuspend })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRebaseSuspend })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRebaseSuspend })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRebaseSuspend })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRebaseSuspend })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRebaseSuspend })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRebaseSuspend })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ words.text(value) }, {})
+	end
+	function command.not_in_remote(value)
+		--: is(value, Optional(String))
+		--: returns(OfDarcsRebaseSuspend)
+		if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {})
+	end
+	function command.from_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--from-match=" .. words.text(value) }, {  })
+	end
+	function command.from_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--from-patch=" .. words.text(value) }, {  })
+	end
+	function command.from_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--from-hash=" .. words.text(value) }, {  })
+	end
+	function command.from_tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--from-tag=" .. words.text(value) }, {  })
+	end
+	function command.last(value)
+		--: is(value, Number)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--last=" .. words.number(value) }, {  })
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.no_deps()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--no-deps" }, {})
+	end
+	function command.auto_deps()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--auto-deps" }, {})
+	end
+	function command.dont_prompt_for_dependencies()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--dont-prompt-for-dependencies" }, {})
+	end
+	function command.prompt_deps()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--prompt-deps" }, {})
+	end
+	function command.prompt_for_dependencies()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--prompt-for-dependencies" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--interactive" }, {})
+	end
+	function command.summary()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--no-summary" }, {})
+	end
+	function command.myers()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--verbose" }, {})
+	end
+	function command.reverse()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--reverse" }, {})
+	end
+	function command.no_reverse()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--no-reverse" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRebaseSuspend)
+		return made({ "--timings" }, {})
+	end
 	M.rebase_suspend = command
 end
 
@@ -3432,125 +6520,253 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRebaseUnsuspend)
 		return { is = "darcs rebase unsuspend", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRebaseUnsuspend })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRebaseUnsuspend))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "rebase", "unsuspend" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRebaseUnsuspend) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRebaseUnsuspend })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRebaseUnsuspend })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRebaseUnsuspend })
-	function command.mark_conflicts() return made({ "--mark-conflicts" }, {}) end
-	--: is_function(command.mark_conflicts, {  }, { OfDarcsRebaseUnsuspend })
-	function command.allow_conflicts() return made({ "--allow-conflicts" }, {}) end
-	--: is_function(command.allow_conflicts, {  }, { OfDarcsRebaseUnsuspend })
-	function command.external_merge(value) return made({ "--external-merge=" .. words.text(value) }, {  }) end
-	--: is_function(command.external_merge, { String }, { OfDarcsRebaseUnsuspend })
-	function command.dont_allow_conflicts() return made({ "--dont-allow-conflicts" }, {}) end
-	--: is_function(command.dont_allow_conflicts, {  }, { OfDarcsRebaseUnsuspend })
-	function command.no_allow_conflicts() return made({ "--no-allow-conflicts" }, {}) end
-	--: is_function(command.no_allow_conflicts, {  }, { OfDarcsRebaseUnsuspend })
-	function command.no_resolve_conflicts() return made({ "--no-resolve-conflicts" }, {}) end
-	--: is_function(command.no_resolve_conflicts, {  }, { OfDarcsRebaseUnsuspend })
-	function command.skip_conflicts() return made({ "--skip-conflicts" }, {}) end
-	--: is_function(command.skip_conflicts, {  }, { OfDarcsRebaseUnsuspend })
-	function command.to_match(value) return made({ "--to-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_match, { String }, { OfDarcsRebaseUnsuspend })
-	function command.to_patch(value) return made({ "--to-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_patch, { String }, { OfDarcsRebaseUnsuspend })
-	function command.to_hash(value) return made({ "--to-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_hash, { String }, { OfDarcsRebaseUnsuspend })
-	function command.to_tag(value) return made({ "--to-tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_tag, { String }, { OfDarcsRebaseUnsuspend })
-	function command.last(value) return made({ "--last=" .. words.number(value) }, {  }) end
-	--: is_function(command.last, { Number }, { OfDarcsRebaseUnsuspend })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsRebaseUnsuspend })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsRebaseUnsuspend })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsRebaseUnsuspend })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsRebaseUnsuspend })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsRebaseUnsuspend })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsRebaseUnsuspend })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsRebaseUnsuspend })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsRebaseUnsuspend })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsRebaseUnsuspend })
-	function command.author(value) return made({ "--author=" .. words.text(value) }, {  }) end
-	--: is_function(command.author, { String }, { OfDarcsRebaseUnsuspend })
-	function command.select_author() return made({ "--select-author" }, {}) end
-	--: is_function(command.select_author, {  }, { OfDarcsRebaseUnsuspend })
-	function command.name(value) return made({ "--name=" .. words.text(value) }, {  }) end
-	--: is_function(command.name, { String }, { OfDarcsRebaseUnsuspend })
-	function command.ask_deps() return made({ "--ask-deps" }, {}) end
-	--: is_function(command.ask_deps, {  }, { OfDarcsRebaseUnsuspend })
-	function command.no_ask_deps() return made({ "--no-ask-deps" }, {}) end
-	--: is_function(command.no_ask_deps, {  }, { OfDarcsRebaseUnsuspend })
-	function command.edit_long_comment() return made({ "--edit-long-comment" }, {}) end
-	--: is_function(command.edit_long_comment, {  }, { OfDarcsRebaseUnsuspend })
-	function command.skip_long_comment() return made({ "--skip-long-comment" }, {}) end
-	--: is_function(command.skip_long_comment, {  }, { OfDarcsRebaseUnsuspend })
-	function command.prompt_long_comment() return made({ "--prompt-long-comment" }, {}) end
-	--: is_function(command.prompt_long_comment, {  }, { OfDarcsRebaseUnsuspend })
-	function command.keep_date() return made({ "--keep-date" }, {}) end
-	--: is_function(command.keep_date, {  }, { OfDarcsRebaseUnsuspend })
-	function command.no_keep_date() return made({ "--no-keep-date" }, {}) end
-	--: is_function(command.no_keep_date, {  }, { OfDarcsRebaseUnsuspend })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsRebaseUnsuspend })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsRebaseUnsuspend })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRebaseUnsuspend })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRebaseUnsuspend })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRebaseUnsuspend })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRebaseUnsuspend })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRebaseUnsuspend })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRebaseUnsuspend })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRebaseUnsuspend })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRebaseUnsuspend })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRebaseUnsuspend })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRebaseUnsuspend })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRebaseUnsuspend })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRebaseUnsuspend })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRebaseUnsuspend })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRebaseUnsuspend })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRebaseUnsuspend })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRebaseUnsuspend })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRebaseUnsuspend })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRebaseUnsuspend })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRebaseUnsuspend })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ words.text(value) }, {})
+	end
+	function command.mark_conflicts()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--mark-conflicts" }, {})
+	end
+	function command.allow_conflicts()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--allow-conflicts" }, {})
+	end
+	function command.external_merge(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--external-merge=" .. words.text(value) }, {  })
+	end
+	function command.dont_allow_conflicts()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--dont-allow-conflicts" }, {})
+	end
+	function command.no_allow_conflicts()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--no-allow-conflicts" }, {})
+	end
+	function command.no_resolve_conflicts()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--no-resolve-conflicts" }, {})
+	end
+	function command.skip_conflicts()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--skip-conflicts" }, {})
+	end
+	function command.to_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--to-match=" .. words.text(value) }, {  })
+	end
+	function command.to_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--to-patch=" .. words.text(value) }, {  })
+	end
+	function command.to_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--to-hash=" .. words.text(value) }, {  })
+	end
+	function command.to_tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--to-tag=" .. words.text(value) }, {  })
+	end
+	function command.last(value)
+		--: is(value, Number)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--last=" .. words.number(value) }, {  })
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.all()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--interactive" }, {})
+	end
+	function command.summary()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--no-summary" }, {})
+	end
+	function command.author(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--author=" .. words.text(value) }, {  })
+	end
+	function command.select_author()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--select-author" }, {})
+	end
+	function command.name(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--name=" .. words.text(value) }, {  })
+	end
+	function command.ask_deps()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--ask-deps" }, {})
+	end
+	function command.no_ask_deps()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--no-ask-deps" }, {})
+	end
+	function command.edit_long_comment()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--edit-long-comment" }, {})
+	end
+	function command.skip_long_comment()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--skip-long-comment" }, {})
+	end
+	function command.prompt_long_comment()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--prompt-long-comment" }, {})
+	end
+	function command.keep_date()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--keep-date" }, {})
+	end
+	function command.no_keep_date()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--no-keep-date" }, {})
+	end
+	function command.myers()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRebaseUnsuspend)
+		return made({ "--timings" }, {})
+	end
 	M.rebase_unsuspend = command
 end
 
@@ -3561,61 +6777,114 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRebaseUpgrade)
 		return { is = "darcs rebase upgrade", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRebaseUpgrade })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRebaseUpgrade))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "rebase", "upgrade" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRebaseUpgrade) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRebaseUpgrade })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRebaseUpgrade })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRebaseUpgrade })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRebaseUpgrade })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRebaseUpgrade })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRebaseUpgrade })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRebaseUpgrade })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRebaseUpgrade })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRebaseUpgrade })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsRebaseUpgrade })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRebaseUpgrade })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRebaseUpgrade })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRebaseUpgrade })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRebaseUpgrade })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRebaseUpgrade })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRebaseUpgrade })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRebaseUpgrade })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRebaseUpgrade })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRebaseUpgrade })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRebaseUpgrade })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRebaseUpgrade })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRebaseUpgrade })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRebaseUpgrade })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRebaseUpgrade)
+		return made({ "--timings" }, {})
+	end
 	M.rebase_upgrade = command
 end
 
@@ -3626,129 +6895,254 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRecord)
 		return { is = "darcs record", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRecord })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRecord))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "record" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRecord) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRecord })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRecord })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRecord })
-	function command.name(value) return made({ "--name=" .. words.text(value) }, {  }) end
-	--: is_function(command.name, { String }, { OfDarcsRecord })
-	function command.author(value) return made({ "--author=" .. words.text(value) }, {  }) end
-	--: is_function(command.author, { String }, { OfDarcsRecord })
-	function command.test() return made({ "--test" }, {}) end
-	--: is_function(command.test, {  }, { OfDarcsRecord })
-	function command.no_test() return made({ "--no-test" }, {}) end
-	--: is_function(command.no_test, {  }, { OfDarcsRecord })
-	function command.leave_test_directory() return made({ "--leave-test-directory" }, {}) end
-	--: is_function(command.leave_test_directory, {  }, { OfDarcsRecord })
-	function command.remove_test_directory() return made({ "--remove-test-directory" }, {}) end
-	--: is_function(command.remove_test_directory, {  }, { OfDarcsRecord })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsRecord })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsRecord })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsRecord })
-	function command.pipe() return made({ "--pipe" }, {}) end
-	--: is_function(command.pipe, {  }, { OfDarcsRecord })
-	function command.ask_deps() return made({ "--ask-deps" }, {}) end
-	--: is_function(command.ask_deps, {  }, { OfDarcsRecord })
-	function command.no_ask_deps() return made({ "--no-ask-deps" }, {}) end
-	--: is_function(command.no_ask_deps, {  }, { OfDarcsRecord })
-	function command.edit_long_comment() return made({ "--edit-long-comment" }, {}) end
-	--: is_function(command.edit_long_comment, {  }, { OfDarcsRecord })
-	function command.skip_long_comment() return made({ "--skip-long-comment" }, {}) end
-	--: is_function(command.skip_long_comment, {  }, { OfDarcsRecord })
-	function command.prompt_long_comment() return made({ "--prompt-long-comment" }, {}) end
-	--: is_function(command.prompt_long_comment, {  }, { OfDarcsRecord })
-	function command.dont_look_for_adds() return made({ "--dont-look-for-adds" }, {}) end
-	--: is_function(command.dont_look_for_adds, {  }, { OfDarcsRecord })
-	function command.no_look_for_adds() return made({ "--no-look-for-adds" }, {}) end
-	--: is_function(command.no_look_for_adds, {  }, { OfDarcsRecord })
-	function command.look_for_adds() return made({ "--look-for-adds" }, {}) end
-	--: is_function(command.look_for_adds, {  }, { OfDarcsRecord })
-	function command.boring() return made({ "--boring" }, {}) end
-	--: is_function(command.boring, {  }, { OfDarcsRecord })
-	function command.look_for_replaces() return made({ "--look-for-replaces" }, {}) end
-	--: is_function(command.look_for_replaces, {  }, { OfDarcsRecord })
-	function command.dont_look_for_replaces() return made({ "--dont-look-for-replaces" }, {}) end
-	--: is_function(command.dont_look_for_replaces, {  }, { OfDarcsRecord })
-	function command.no_look_for_replaces() return made({ "--no-look-for-replaces" }, {}) end
-	--: is_function(command.no_look_for_replaces, {  }, { OfDarcsRecord })
-	function command.look_for_moves() return made({ "--look-for-moves" }, {}) end
-	--: is_function(command.look_for_moves, {  }, { OfDarcsRecord })
-	function command.dont_look_for_moves() return made({ "--dont-look-for-moves" }, {}) end
-	--: is_function(command.dont_look_for_moves, {  }, { OfDarcsRecord })
-	function command.no_look_for_moves() return made({ "--no-look-for-moves" }, {}) end
-	--: is_function(command.no_look_for_moves, {  }, { OfDarcsRecord })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsRecord })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsRecord })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsRecord })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRecord })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRecord })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRecord })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRecord })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRecord })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRecord })
-	function command.logfile(value) return made({ "--logfile=" .. value.path }, { value }) end
-	--: is_function(command.logfile, { Place }, { OfDarcsRecord })
-	function command.delete_logfile() return made({ "--delete-logfile" }, {}) end
-	--: is_function(command.delete_logfile, {  }, { OfDarcsRecord })
-	function command.no_delete_logfile() return made({ "--no-delete-logfile" }, {}) end
-	--: is_function(command.no_delete_logfile, {  }, { OfDarcsRecord })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsRecord })
-	function command.set_scripts_executable() return made({ "--set-scripts-executable" }, {}) end
-	--: is_function(command.set_scripts_executable, {  }, { OfDarcsRecord })
-	function command.dont_set_scripts_executable() return made({ "--dont-set-scripts-executable" }, {}) end
-	--: is_function(command.dont_set_scripts_executable, {  }, { OfDarcsRecord })
-	function command.no_set_scripts_executable() return made({ "--no-set-scripts-executable" }, {}) end
-	--: is_function(command.no_set_scripts_executable, {  }, { OfDarcsRecord })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRecord })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRecord })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRecord })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRecord })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRecord })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRecord })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRecord })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRecord })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRecord })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRecord })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRecord })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRecord })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRecord })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRecord)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRecord)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRecord)
+		return made({ words.text(value) }, {})
+	end
+	function command.name(value)
+		--: is(value, String)
+		--: returns(OfDarcsRecord)
+		return made({ "--name=" .. words.text(value) }, {  })
+	end
+	function command.author(value)
+		--: is(value, String)
+		--: returns(OfDarcsRecord)
+		return made({ "--author=" .. words.text(value) }, {  })
+	end
+	function command.test()
+		--: returns(OfDarcsRecord)
+		return made({ "--test" }, {})
+	end
+	function command.no_test()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-test" }, {})
+	end
+	function command.leave_test_directory()
+		--: returns(OfDarcsRecord)
+		return made({ "--leave-test-directory" }, {})
+	end
+	function command.remove_test_directory()
+		--: returns(OfDarcsRecord)
+		return made({ "--remove-test-directory" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsRecord)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsRecord)
+		return made({ "--interactive" }, {})
+	end
+	function command.pipe()
+		--: returns(OfDarcsRecord)
+		return made({ "--pipe" }, {})
+	end
+	function command.ask_deps()
+		--: returns(OfDarcsRecord)
+		return made({ "--ask-deps" }, {})
+	end
+	function command.no_ask_deps()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-ask-deps" }, {})
+	end
+	function command.edit_long_comment()
+		--: returns(OfDarcsRecord)
+		return made({ "--edit-long-comment" }, {})
+	end
+	function command.skip_long_comment()
+		--: returns(OfDarcsRecord)
+		return made({ "--skip-long-comment" }, {})
+	end
+	function command.prompt_long_comment()
+		--: returns(OfDarcsRecord)
+		return made({ "--prompt-long-comment" }, {})
+	end
+	function command.dont_look_for_adds()
+		--: returns(OfDarcsRecord)
+		return made({ "--dont-look-for-adds" }, {})
+	end
+	function command.no_look_for_adds()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-look-for-adds" }, {})
+	end
+	function command.look_for_adds()
+		--: returns(OfDarcsRecord)
+		return made({ "--look-for-adds" }, {})
+	end
+	function command.boring()
+		--: returns(OfDarcsRecord)
+		return made({ "--boring" }, {})
+	end
+	function command.look_for_replaces()
+		--: returns(OfDarcsRecord)
+		return made({ "--look-for-replaces" }, {})
+	end
+	function command.dont_look_for_replaces()
+		--: returns(OfDarcsRecord)
+		return made({ "--dont-look-for-replaces" }, {})
+	end
+	function command.no_look_for_replaces()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-look-for-replaces" }, {})
+	end
+	function command.look_for_moves()
+		--: returns(OfDarcsRecord)
+		return made({ "--look-for-moves" }, {})
+	end
+	function command.dont_look_for_moves()
+		--: returns(OfDarcsRecord)
+		return made({ "--dont-look-for-moves" }, {})
+	end
+	function command.no_look_for_moves()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-look-for-moves" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsRecord)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.myers()
+		--: returns(OfDarcsRecord)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsRecord)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRecord)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRecord)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRecord)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRecord)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRecord)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRecord)
+		return made({ "--verbose" }, {})
+	end
+	function command.logfile(value)
+		--: is(value, Place)
+		--: returns(OfDarcsRecord)
+		return made({ "--logfile=" .. value.path }, { value })
+	end
+	function command.delete_logfile()
+		--: returns(OfDarcsRecord)
+		return made({ "--delete-logfile" }, {})
+	end
+	function command.no_delete_logfile()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-delete-logfile" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsRecord)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.set_scripts_executable()
+		--: returns(OfDarcsRecord)
+		return made({ "--set-scripts-executable" }, {})
+	end
+	function command.dont_set_scripts_executable()
+		--: returns(OfDarcsRecord)
+		return made({ "--dont-set-scripts-executable" }, {})
+	end
+	function command.no_set_scripts_executable()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-set-scripts-executable" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRecord)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRecord)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRecord)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRecord)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRecord)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRecord)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRecord)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRecord)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRecord)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRecord)
+		return made({ "--timings" }, {})
+	end
 	M.record = command
 end
 
@@ -3759,69 +7153,131 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRemove)
 		return { is = "darcs remove", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRemove })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRemove))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "remove" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRemove) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRemove })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRemove })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRemove })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsRemove })
-	function command.recursive() return made({ "--recursive" }, {}) end
-	--: is_function(command.recursive, {  }, { OfDarcsRemove })
-	function command.not_recursive() return made({ "--not-recursive" }, {}) end
-	--: is_function(command.not_recursive, {  }, { OfDarcsRemove })
-	function command.no_recursive() return made({ "--no-recursive" }, {}) end
-	--: is_function(command.no_recursive, {  }, { OfDarcsRemove })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRemove })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRemove })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRemove })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRemove })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRemove })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRemove })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsRemove })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRemove })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRemove })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRemove })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRemove })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRemove })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRemove })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRemove })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRemove })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRemove })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRemove })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRemove })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRemove })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRemove })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRemove)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRemove)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRemove)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsRemove)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.recursive()
+		--: returns(OfDarcsRemove)
+		return made({ "--recursive" }, {})
+	end
+	function command.not_recursive()
+		--: returns(OfDarcsRemove)
+		return made({ "--not-recursive" }, {})
+	end
+	function command.no_recursive()
+		--: returns(OfDarcsRemove)
+		return made({ "--no-recursive" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRemove)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRemove)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRemove)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRemove)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRemove)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRemove)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsRemove)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRemove)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRemove)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRemove)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRemove)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRemove)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRemove)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRemove)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRemove)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRemove)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRemove)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRemove)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRemove)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRemove)
+		return made({ "--timings" }, {})
+	end
 	M.remove = command
 end
 
@@ -3832,69 +7288,131 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRepair)
 		return { is = "darcs repair", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRepair })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRepair))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "repair" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRepair) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRepair })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRepair })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRepair })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsRepair })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsRepair })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsRepair })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfDarcsRepair })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRepair })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRepair })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRepair })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRepair })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRepair })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRepair })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsRepair })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRepair })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRepair })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRepair })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRepair })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRepair })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRepair })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRepair })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRepair })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRepair })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRepair })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRepair })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRepair })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRepair })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRepair)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRepair)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRepair)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsRepair)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.myers()
+		--: returns(OfDarcsRepair)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsRepair)
+		return made({ "--patience" }, {})
+	end
+	function command.dry_run()
+		--: returns(OfDarcsRepair)
+		return made({ "--dry-run" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRepair)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRepair)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRepair)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRepair)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRepair)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRepair)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsRepair)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRepair)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRepair)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRepair)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRepair)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRepair)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRepair)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRepair)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRepair)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRepair)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRepair)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRepair)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRepair)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRepair)
+		return made({ "--timings" }, {})
+	end
 	M.repair = command
 end
 
@@ -3905,69 +7423,132 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsReplace)
 		return { is = "darcs replace", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsReplace })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsReplace))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "replace" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsReplace) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsReplace })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsReplace })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsReplace })
-	function command.token_chars(value) return made({ "--token-chars=" .. words.text(value) }, {  }) end
-	--: is_function(command.token_chars, { String }, { OfDarcsReplace })
-	function command.force() return made({ "--force" }, {}) end
-	--: is_function(command.force, {  }, { OfDarcsReplace })
-	function command.no_force() return made({ "--no-force" }, {}) end
-	--: is_function(command.no_force, {  }, { OfDarcsReplace })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsReplace })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsReplace })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsReplace })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsReplace })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsReplace })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsReplace })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsReplace })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsReplace })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsReplace })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsReplace })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsReplace })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsReplace })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsReplace })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsReplace })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsReplace })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsReplace })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsReplace })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsReplace })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsReplace })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsReplace })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsReplace })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsReplace)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsReplace)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsReplace)
+		return made({ words.text(value) }, {})
+	end
+	function command.token_chars(value)
+		--: is(value, String)
+		--: returns(OfDarcsReplace)
+		return made({ "--token-chars=" .. words.text(value) }, {  })
+	end
+	function command.force()
+		--: returns(OfDarcsReplace)
+		return made({ "--force" }, {})
+	end
+	function command.no_force()
+		--: returns(OfDarcsReplace)
+		return made({ "--no-force" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsReplace)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsReplace)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsReplace)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsReplace)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsReplace)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsReplace)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsReplace)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsReplace)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsReplace)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsReplace)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsReplace)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsReplace)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsReplace)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsReplace)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsReplace)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsReplace)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsReplace)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsReplace)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsReplace)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsReplace)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsReplace)
+		return made({ "--timings" }, {})
+	end
 	M.replace = command
 end
 
@@ -3978,81 +7559,155 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRevert)
 		return { is = "darcs revert", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRevert })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRevert))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "revert" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRevert) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRevert })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRevert })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRevert })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsRevert })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsRevert })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsRevert })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsRevert })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsRevert })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsRevert })
-	function command.dont_look_for_adds() return made({ "--dont-look-for-adds" }, {}) end
-	--: is_function(command.dont_look_for_adds, {  }, { OfDarcsRevert })
-	function command.no_look_for_adds() return made({ "--no-look-for-adds" }, {}) end
-	--: is_function(command.no_look_for_adds, {  }, { OfDarcsRevert })
-	function command.look_for_adds() return made({ "--look-for-adds" }, {}) end
-	--: is_function(command.look_for_adds, {  }, { OfDarcsRevert })
-	function command.boring() return made({ "--boring" }, {}) end
-	--: is_function(command.boring, {  }, { OfDarcsRevert })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRevert })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRevert })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRevert })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRevert })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRevert })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRevert })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsRevert })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRevert })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRevert })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRevert })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRevert })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRevert })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRevert })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRevert })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRevert })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRevert })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRevert })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRevert })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRevert })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRevert })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRevert)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRevert)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRevert)
+		return made({ words.text(value) }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsRevert)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsRevert)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsRevert)
+		return made({ "--interactive" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsRevert)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.myers()
+		--: returns(OfDarcsRevert)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsRevert)
+		return made({ "--patience" }, {})
+	end
+	function command.dont_look_for_adds()
+		--: returns(OfDarcsRevert)
+		return made({ "--dont-look-for-adds" }, {})
+	end
+	function command.no_look_for_adds()
+		--: returns(OfDarcsRevert)
+		return made({ "--no-look-for-adds" }, {})
+	end
+	function command.look_for_adds()
+		--: returns(OfDarcsRevert)
+		return made({ "--look-for-adds" }, {})
+	end
+	function command.boring()
+		--: returns(OfDarcsRevert)
+		return made({ "--boring" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRevert)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRevert)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRevert)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRevert)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRevert)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRevert)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsRevert)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRevert)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRevert)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRevert)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRevert)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRevert)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRevert)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRevert)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRevert)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRevert)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRevert)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRevert)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRevert)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRevert)
+		return made({ "--timings" }, {})
+	end
 	M.revert = command
 end
 
@@ -4063,91 +7718,184 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsRollback)
 		return { is = "darcs rollback", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsRollback })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsRollback))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "rollback" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsRollback) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsRollback })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsRollback })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsRollback })
-	function command.from_match(value) return made({ "--from-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_match, { String }, { OfDarcsRollback })
-	function command.from_patch(value) return made({ "--from-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_patch, { String }, { OfDarcsRollback })
-	function command.from_hash(value) return made({ "--from-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_hash, { String }, { OfDarcsRollback })
-	function command.from_tag(value) return made({ "--from-tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_tag, { String }, { OfDarcsRollback })
-	function command.last(value) return made({ "--last=" .. words.number(value) }, {  }) end
-	--: is_function(command.last, { Number }, { OfDarcsRollback })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsRollback })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsRollback })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsRollback })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsRollback })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsRollback })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsRollback })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsRollback })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsRollback })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsRollback })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsRollback })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsRollback })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsRollback })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsRollback })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsRollback })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsRollback })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsRollback })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsRollback })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsRollback })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsRollback })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsRollback })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsRollback })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsRollback })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsRollback })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsRollback })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsRollback })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsRollback })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsRollback })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsRollback })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsRollback })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsRollback })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsRollback)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ words.text(value) }, {})
+	end
+	function command.from_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ "--from-match=" .. words.text(value) }, {  })
+	end
+	function command.from_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ "--from-patch=" .. words.text(value) }, {  })
+	end
+	function command.from_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ "--from-hash=" .. words.text(value) }, {  })
+	end
+	function command.from_tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ "--from-tag=" .. words.text(value) }, {  })
+	end
+	function command.last(value)
+		--: is(value, Number)
+		--: returns(OfDarcsRollback)
+		return made({ "--last=" .. words.number(value) }, {  })
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.all()
+		--: returns(OfDarcsRollback)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsRollback)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsRollback)
+		return made({ "--interactive" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsRollback)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.myers()
+		--: returns(OfDarcsRollback)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsRollback)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsRollback)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsRollback)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsRollback)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsRollback)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsRollback)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsRollback)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsRollback)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsRollback)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsRollback)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsRollback)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsRollback)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsRollback)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsRollback)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsRollback)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsRollback)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsRollback)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsRollback)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsRollback)
+		return made({ "--timings" }, {})
+	end
 	M.rollback = command
 end
 
@@ -4158,159 +7906,329 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsSend)
 		return { is = "darcs send", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsSend })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsSend))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "send" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsSend) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsSend })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsSend })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsSend })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsSend })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsSend })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsSend })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsSend })
-	function command.no_deps() return made({ "--no-deps" }, {}) end
-	--: is_function(command.no_deps, {  }, { OfDarcsSend })
-	function command.auto_deps() return made({ "--auto-deps" }, {}) end
-	--: is_function(command.auto_deps, {  }, { OfDarcsSend })
-	function command.dont_prompt_for_dependencies() return made({ "--dont-prompt-for-dependencies" }, {}) end
-	--: is_function(command.dont_prompt_for_dependencies, {  }, { OfDarcsSend })
-	function command.prompt_deps() return made({ "--prompt-deps" }, {}) end
-	--: is_function(command.prompt_deps, {  }, { OfDarcsSend })
-	function command.prompt_for_dependencies() return made({ "--prompt-for-dependencies" }, {}) end
-	--: is_function(command.prompt_for_dependencies, {  }, { OfDarcsSend })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsSend })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsSend })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsSend })
-	function command.to(value) return made({ "--to=" .. words.text(value) }, {  }) end
-	--: is_function(command.to, { String }, { OfDarcsSend })
-	function command.cc(value) return made({ "--cc=" .. words.text(value) }, {  }) end
-	--: is_function(command.cc, { String }, { OfDarcsSend })
-	function command.from(value) return made({ "--from=" .. words.text(value) }, {  }) end
-	--: is_function(command.from, { String }, { OfDarcsSend })
-	function command.subject(value) return made({ "--subject=" .. words.text(value) }, {  }) end
-	--: is_function(command.subject, { String }, { OfDarcsSend })
-	function command.in_reply_to(value) return made({ "--in-reply-to=" .. words.text(value) }, {  }) end
-	--: is_function(command.in_reply_to, { String }, { OfDarcsSend })
-	function command.author(value) return made({ "--author=" .. words.text(value) }, {  }) end
-	--: is_function(command.author, { String }, { OfDarcsSend })
-	function command.charset(value) return made({ "--charset=" .. words.text(value) }, {  }) end
-	--: is_function(command.charset, { String }, { OfDarcsSend })
-	function command.mail() return made({ "--mail" }, {}) end
-	--: is_function(command.mail, {  }, { OfDarcsSend })
-	function command.sendmail_command(value) return made({ "--sendmail-command=" .. words.text(value) }, {  }) end
-	--: is_function(command.sendmail_command, { String }, { OfDarcsSend })
-	function command.output(value) return made({ "--output=" .. value.path }, { value }) end
-	--: is_function(command.output, { Place }, { OfDarcsSend })
-	function command.output_auto_name(value) if value then return made({ "--output-auto-name=" .. value.path }, { value }) end return made({ "--output-auto-name" }, {}) end
-	--: is_function(command.output_auto_name, { Optional(Place) }, { OfDarcsSend })
-	function command.sign() return made({ "--sign" }, {}) end
-	--: is_function(command.sign, {  }, { OfDarcsSend })
-	function command.sign_as(value) return made({ "--sign-as=" .. words.text(value) }, {  }) end
-	--: is_function(command.sign_as, { String }, { OfDarcsSend })
-	function command.sign_ssl(value) return made({ "--sign-ssl=" .. words.text(value) }, {  }) end
-	--: is_function(command.sign_ssl, { String }, { OfDarcsSend })
-	function command.dont_sign() return made({ "--dont-sign" }, {}) end
-	--: is_function(command.dont_sign, {  }, { OfDarcsSend })
-	function command.no_sign() return made({ "--no-sign" }, {}) end
-	--: is_function(command.no_sign, {  }, { OfDarcsSend })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfDarcsSend })
-	function command.xml_output() return made({ "--xml-output" }, {}) end
-	--: is_function(command.xml_output, {  }, { OfDarcsSend })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsSend })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsSend })
-	function command.edit_description() return made({ "--edit-description" }, {}) end
-	--: is_function(command.edit_description, {  }, { OfDarcsSend })
-	function command.dont_edit_description() return made({ "--dont-edit-description" }, {}) end
-	--: is_function(command.dont_edit_description, {  }, { OfDarcsSend })
-	function command.no_edit_description() return made({ "--no-edit-description" }, {}) end
-	--: is_function(command.no_edit_description, {  }, { OfDarcsSend })
-	function command.set_default() return made({ "--set-default" }, {}) end
-	--: is_function(command.set_default, {  }, { OfDarcsSend })
-	function command.no_set_default() return made({ "--no-set-default" }, {}) end
-	--: is_function(command.no_set_default, {  }, { OfDarcsSend })
-	function command.inherit_default() return made({ "--inherit-default" }, {}) end
-	--: is_function(command.inherit_default, {  }, { OfDarcsSend })
-	function command.no_inherit_default() return made({ "--no-inherit-default" }, {}) end
-	--: is_function(command.no_inherit_default, {  }, { OfDarcsSend })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsSend })
-	function command.minimize() return made({ "--minimize" }, {}) end
-	--: is_function(command.minimize, {  }, { OfDarcsSend })
-	function command.no_minimize() return made({ "--no-minimize" }, {}) end
-	--: is_function(command.no_minimize, {  }, { OfDarcsSend })
-	function command.ignore_unrelated_repos() return made({ "--ignore-unrelated-repos" }, {}) end
-	--: is_function(command.ignore_unrelated_repos, {  }, { OfDarcsSend })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsSend })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsSend })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsSend })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsSend })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsSend })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsSend })
-	function command.logfile(value) return made({ "--logfile=" .. value.path }, { value }) end
-	--: is_function(command.logfile, { Place }, { OfDarcsSend })
-	function command.delete_logfile() return made({ "--delete-logfile" }, {}) end
-	--: is_function(command.delete_logfile, {  }, { OfDarcsSend })
-	function command.no_delete_logfile() return made({ "--no-delete-logfile" }, {}) end
-	--: is_function(command.no_delete_logfile, {  }, { OfDarcsSend })
-	function command.context(value) return made({ "--context=" .. value.path }, { value }) end
-	--: is_function(command.context, { Place }, { OfDarcsSend })
-	function command.reverse() return made({ "--reverse" }, {}) end
-	--: is_function(command.reverse, {  }, { OfDarcsSend })
-	function command.no_reverse() return made({ "--no-reverse" }, {}) end
-	--: is_function(command.no_reverse, {  }, { OfDarcsSend })
-	function command.remote_darcs(value) return made({ "--remote-darcs=" .. words.text(value) }, {  }) end
-	--: is_function(command.remote_darcs, { String }, { OfDarcsSend })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsSend })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsSend })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsSend })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsSend })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsSend })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsSend })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsSend })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsSend })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsSend })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsSend })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsSend })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsSend })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsSend })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsSend)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ words.text(value) }, {})
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.no_deps()
+		--: returns(OfDarcsSend)
+		return made({ "--no-deps" }, {})
+	end
+	function command.auto_deps()
+		--: returns(OfDarcsSend)
+		return made({ "--auto-deps" }, {})
+	end
+	function command.dont_prompt_for_dependencies()
+		--: returns(OfDarcsSend)
+		return made({ "--dont-prompt-for-dependencies" }, {})
+	end
+	function command.prompt_deps()
+		--: returns(OfDarcsSend)
+		return made({ "--prompt-deps" }, {})
+	end
+	function command.prompt_for_dependencies()
+		--: returns(OfDarcsSend)
+		return made({ "--prompt-for-dependencies" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsSend)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsSend)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsSend)
+		return made({ "--interactive" }, {})
+	end
+	function command.to(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--to=" .. words.text(value) }, {  })
+	end
+	function command.cc(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--cc=" .. words.text(value) }, {  })
+	end
+	function command.from(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--from=" .. words.text(value) }, {  })
+	end
+	function command.subject(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--subject=" .. words.text(value) }, {  })
+	end
+	function command.in_reply_to(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--in-reply-to=" .. words.text(value) }, {  })
+	end
+	function command.author(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--author=" .. words.text(value) }, {  })
+	end
+	function command.charset(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--charset=" .. words.text(value) }, {  })
+	end
+	function command.mail()
+		--: returns(OfDarcsSend)
+		return made({ "--mail" }, {})
+	end
+	function command.sendmail_command(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--sendmail-command=" .. words.text(value) }, {  })
+	end
+	function command.output(value)
+		--: is(value, Place)
+		--: returns(OfDarcsSend)
+		return made({ "--output=" .. value.path }, { value })
+	end
+	function command.output_auto_name(value)
+		--: is(value, Optional(Place))
+		--: returns(OfDarcsSend)
+		if value then return made({ "--output-auto-name=" .. value.path }, { value }) end return made({ "--output-auto-name" }, {})
+	end
+	function command.sign()
+		--: returns(OfDarcsSend)
+		return made({ "--sign" }, {})
+	end
+	function command.sign_as(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--sign-as=" .. words.text(value) }, {  })
+	end
+	function command.sign_ssl(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--sign-ssl=" .. words.text(value) }, {  })
+	end
+	function command.dont_sign()
+		--: returns(OfDarcsSend)
+		return made({ "--dont-sign" }, {})
+	end
+	function command.no_sign()
+		--: returns(OfDarcsSend)
+		return made({ "--no-sign" }, {})
+	end
+	function command.dry_run()
+		--: returns(OfDarcsSend)
+		return made({ "--dry-run" }, {})
+	end
+	function command.xml_output()
+		--: returns(OfDarcsSend)
+		return made({ "--xml-output" }, {})
+	end
+	function command.summary()
+		--: returns(OfDarcsSend)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsSend)
+		return made({ "--no-summary" }, {})
+	end
+	function command.edit_description()
+		--: returns(OfDarcsSend)
+		return made({ "--edit-description" }, {})
+	end
+	function command.dont_edit_description()
+		--: returns(OfDarcsSend)
+		return made({ "--dont-edit-description" }, {})
+	end
+	function command.no_edit_description()
+		--: returns(OfDarcsSend)
+		return made({ "--no-edit-description" }, {})
+	end
+	function command.set_default()
+		--: returns(OfDarcsSend)
+		return made({ "--set-default" }, {})
+	end
+	function command.no_set_default()
+		--: returns(OfDarcsSend)
+		return made({ "--no-set-default" }, {})
+	end
+	function command.inherit_default()
+		--: returns(OfDarcsSend)
+		return made({ "--inherit-default" }, {})
+	end
+	function command.no_inherit_default()
+		--: returns(OfDarcsSend)
+		return made({ "--no-inherit-default" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsSend)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.minimize()
+		--: returns(OfDarcsSend)
+		return made({ "--minimize" }, {})
+	end
+	function command.no_minimize()
+		--: returns(OfDarcsSend)
+		return made({ "--no-minimize" }, {})
+	end
+	function command.ignore_unrelated_repos()
+		--: returns(OfDarcsSend)
+		return made({ "--ignore-unrelated-repos" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsSend)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsSend)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsSend)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsSend)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsSend)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsSend)
+		return made({ "--verbose" }, {})
+	end
+	function command.logfile(value)
+		--: is(value, Place)
+		--: returns(OfDarcsSend)
+		return made({ "--logfile=" .. value.path }, { value })
+	end
+	function command.delete_logfile()
+		--: returns(OfDarcsSend)
+		return made({ "--delete-logfile" }, {})
+	end
+	function command.no_delete_logfile()
+		--: returns(OfDarcsSend)
+		return made({ "--no-delete-logfile" }, {})
+	end
+	function command.context(value)
+		--: is(value, Place)
+		--: returns(OfDarcsSend)
+		return made({ "--context=" .. value.path }, { value })
+	end
+	function command.reverse()
+		--: returns(OfDarcsSend)
+		return made({ "--reverse" }, {})
+	end
+	function command.no_reverse()
+		--: returns(OfDarcsSend)
+		return made({ "--no-reverse" }, {})
+	end
+	function command.remote_darcs(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsSend)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsSend)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsSend)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsSend)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsSend)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsSend)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsSend)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsSend)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsSend)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsSend)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsSend)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsSend)
+		return made({ "--timings" }, {})
+	end
 	M.send = command
 end
 
@@ -4321,63 +8239,119 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsSetpref)
 		return { is = "darcs setpref", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsSetpref })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsSetpref))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "setpref" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsSetpref) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsSetpref })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsSetpref })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsSetpref })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsSetpref })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsSetpref })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsSetpref })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsSetpref })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsSetpref })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsSetpref })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsSetpref })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsSetpref })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsSetpref })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsSetpref })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsSetpref })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsSetpref })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsSetpref })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsSetpref })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsSetpref })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsSetpref })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsSetpref })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsSetpref })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsSetpref })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsSetpref })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsSetpref })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsSetpref)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsSetpref)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsSetpref)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsSetpref)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsSetpref)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsSetpref)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsSetpref)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsSetpref)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsSetpref)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsSetpref)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsSetpref)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsSetpref)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsSetpref)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsSetpref)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsSetpref)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsSetpref)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsSetpref)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsSetpref)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsSetpref)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsSetpref)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsSetpref)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsSetpref)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsSetpref)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsSetpref)
+		return made({ "--timings" }, {})
+	end
 	M.setpref = command
 end
 
@@ -4388,27 +8362,43 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsShow)
 		return { is = "darcs show", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsShow })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsShow))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "show" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsShow) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsShow })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsShow })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsShow })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsShow })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsShow })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsShow })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsShow)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsShow)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsShow)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsShow)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsShow)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsShow)
+		return made({ "--disable" }, {})
+	end
 	M.show = command
 end
 
@@ -4419,61 +8409,114 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsShowAuthors)
 		return { is = "darcs show authors", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsShowAuthors })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsShowAuthors))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "show", "authors" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsShowAuthors) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsShowAuthors })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsShowAuthors })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsShowAuthors })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsShowAuthors })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsShowAuthors })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsShowAuthors })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsShowAuthors })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsShowAuthors })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsShowAuthors })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsShowAuthors })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsShowAuthors })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsShowAuthors })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsShowAuthors })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsShowAuthors })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsShowAuthors })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsShowAuthors })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsShowAuthors })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsShowAuthors })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsShowAuthors })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsShowAuthors })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsShowAuthors })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsShowAuthors })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsShowAuthors })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowAuthors)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsShowAuthors)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowAuthors)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsShowAuthors)
+		return made({ "--timings" }, {})
+	end
 	M.show_authors = command
 end
 
@@ -4484,71 +8527,139 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsShowContents)
 		return { is = "darcs show contents", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsShowContents })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsShowContents))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "show", "contents" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsShowContents) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsShowContents })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsShowContents })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsShowContents })
-	function command.match(value) return made({ "--match=" .. words.text(value) }, {  }) end
-	--: is_function(command.match, { String }, { OfDarcsShowContents })
-	function command.patch(value) return made({ "--patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.patch, { String }, { OfDarcsShowContents })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsShowContents })
-	function command.tag(value) return made({ "--tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.tag, { String }, { OfDarcsShowContents })
-	function command.index(value) return made({ "--index=" .. words.number(value) }, {  }) end
-	--: is_function(command.index, { Number }, { OfDarcsShowContents })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsShowContents })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsShowContents })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsShowContents })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsShowContents })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsShowContents })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsShowContents })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsShowContents })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsShowContents })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsShowContents })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsShowContents })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsShowContents })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsShowContents })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsShowContents })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsShowContents })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsShowContents })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsShowContents })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsShowContents })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsShowContents })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsShowContents })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsShowContents })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowContents)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsShowContents)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowContents)
+		return made({ words.text(value) }, {})
+	end
+	function command.match(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowContents)
+		return made({ "--match=" .. words.text(value) }, {  })
+	end
+	function command.patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowContents)
+		return made({ "--patch=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowContents)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowContents)
+		return made({ "--tag=" .. words.text(value) }, {  })
+	end
+	function command.index(value)
+		--: is(value, Number)
+		--: returns(OfDarcsShowContents)
+		return made({ "--index=" .. words.number(value) }, {  })
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsShowContents)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsShowContents)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsShowContents)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsShowContents)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsShowContents)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsShowContents)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsShowContents)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsShowContents)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsShowContents)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsShowContents)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowContents)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsShowContents)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsShowContents)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsShowContents)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowContents)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsShowContents)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsShowContents)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsShowContents)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsShowContents)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsShowContents)
+		return made({ "--timings" }, {})
+	end
 	M.show_contents = command
 end
 
@@ -4559,79 +8670,159 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsShowDependencies)
 		return { is = "darcs show dependencies", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsShowDependencies })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsShowDependencies))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "show", "dependencies" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsShowDependencies) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsShowDependencies })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsShowDependencies })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsShowDependencies })
-	function command.to_match(value) return made({ "--to-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_match, { String }, { OfDarcsShowDependencies })
-	function command.to_patch(value) return made({ "--to-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_patch, { String }, { OfDarcsShowDependencies })
-	function command.to_hash(value) return made({ "--to-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_hash, { String }, { OfDarcsShowDependencies })
-	function command.to_tag(value) return made({ "--to-tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_tag, { String }, { OfDarcsShowDependencies })
-	function command.from_match(value) return made({ "--from-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_match, { String }, { OfDarcsShowDependencies })
-	function command.from_patch(value) return made({ "--from-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_patch, { String }, { OfDarcsShowDependencies })
-	function command.from_hash(value) return made({ "--from-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_hash, { String }, { OfDarcsShowDependencies })
-	function command.from_tag(value) return made({ "--from-tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_tag, { String }, { OfDarcsShowDependencies })
-	function command.last(value) return made({ "--last=" .. words.number(value) }, {  }) end
-	--: is_function(command.last, { Number }, { OfDarcsShowDependencies })
-	function command.index(value) return made({ "--index=" .. words.text(value) }, {  }) end
-	--: is_function(command.index, { String }, { OfDarcsShowDependencies })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsShowDependencies })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsShowDependencies })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsShowDependencies })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsShowDependencies })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsShowDependencies })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsShowDependencies })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsShowDependencies })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsShowDependencies })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsShowDependencies })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsShowDependencies })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsShowDependencies })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsShowDependencies })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsShowDependencies })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsShowDependencies })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsShowDependencies })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsShowDependencies })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsShowDependencies })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsShowDependencies })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsShowDependencies })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsShowDependencies)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ words.text(value) }, {})
+	end
+	function command.to_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--to-match=" .. words.text(value) }, {  })
+	end
+	function command.to_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--to-patch=" .. words.text(value) }, {  })
+	end
+	function command.to_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--to-hash=" .. words.text(value) }, {  })
+	end
+	function command.to_tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--to-tag=" .. words.text(value) }, {  })
+	end
+	function command.from_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--from-match=" .. words.text(value) }, {  })
+	end
+	function command.from_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--from-patch=" .. words.text(value) }, {  })
+	end
+	function command.from_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--from-hash=" .. words.text(value) }, {  })
+	end
+	function command.from_tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--from-tag=" .. words.text(value) }, {  })
+	end
+	function command.last(value)
+		--: is(value, Number)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--last=" .. words.number(value) }, {  })
+	end
+	function command.index(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--index=" .. words.text(value) }, {  })
+	end
+	function command.help()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsShowDependencies)
+		return made({ "--timings" }, {})
+	end
 	M.show_dependencies = command
 end
 
@@ -4642,85 +8833,167 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsShowFiles)
 		return { is = "darcs show files", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsShowFiles })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsShowFiles))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "show", "files" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsShowFiles) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsShowFiles })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsShowFiles })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsShowFiles })
-	function command.files() return made({ "--files" }, {}) end
-	--: is_function(command.files, {  }, { OfDarcsShowFiles })
-	function command.no_files() return made({ "--no-files" }, {}) end
-	--: is_function(command.no_files, {  }, { OfDarcsShowFiles })
-	function command.directories() return made({ "--directories" }, {}) end
-	--: is_function(command.directories, {  }, { OfDarcsShowFiles })
-	function command.no_directories() return made({ "--no-directories" }, {}) end
-	--: is_function(command.no_directories, {  }, { OfDarcsShowFiles })
-	function command.pending() return made({ "--pending" }, {}) end
-	--: is_function(command.pending, {  }, { OfDarcsShowFiles })
-	function command.no_pending() return made({ "--no-pending" }, {}) end
-	--: is_function(command.no_pending, {  }, { OfDarcsShowFiles })
-	function command.null() return made({ "--null" }, {}) end
-	--: is_function(command.null, {  }, { OfDarcsShowFiles })
-	function command.match(value) return made({ "--match=" .. words.text(value) }, {  }) end
-	--: is_function(command.match, { String }, { OfDarcsShowFiles })
-	function command.patch(value) return made({ "--patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.patch, { String }, { OfDarcsShowFiles })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsShowFiles })
-	function command.tag(value) return made({ "--tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.tag, { String }, { OfDarcsShowFiles })
-	function command.index(value) return made({ "--index=" .. words.number(value) }, {  }) end
-	--: is_function(command.index, { Number }, { OfDarcsShowFiles })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsShowFiles })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsShowFiles })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsShowFiles })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsShowFiles })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsShowFiles })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsShowFiles })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsShowFiles })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsShowFiles })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsShowFiles })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsShowFiles })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsShowFiles })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsShowFiles })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsShowFiles })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsShowFiles })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsShowFiles })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsShowFiles })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsShowFiles })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsShowFiles })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsShowFiles })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsShowFiles })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowFiles)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsShowFiles)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowFiles)
+		return made({ words.text(value) }, {})
+	end
+	function command.files()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--files" }, {})
+	end
+	function command.no_files()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--no-files" }, {})
+	end
+	function command.directories()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--directories" }, {})
+	end
+	function command.no_directories()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--no-directories" }, {})
+	end
+	function command.pending()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--pending" }, {})
+	end
+	function command.no_pending()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--no-pending" }, {})
+	end
+	function command.null()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--null" }, {})
+	end
+	function command.match(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowFiles)
+		return made({ "--match=" .. words.text(value) }, {  })
+	end
+	function command.patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowFiles)
+		return made({ "--patch=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowFiles)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowFiles)
+		return made({ "--tag=" .. words.text(value) }, {  })
+	end
+	function command.index(value)
+		--: is(value, Number)
+		--: returns(OfDarcsShowFiles)
+		return made({ "--index=" .. words.number(value) }, {  })
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsShowFiles)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowFiles)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowFiles)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsShowFiles)
+		return made({ "--timings" }, {})
+	end
 	M.show_files = command
 end
 
@@ -4731,63 +9004,118 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsShowIndex)
 		return { is = "darcs show index", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsShowIndex })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsShowIndex))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "show", "index" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsShowIndex) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsShowIndex })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsShowIndex })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsShowIndex })
-	function command.null() return made({ "--null" }, {}) end
-	--: is_function(command.null, {  }, { OfDarcsShowIndex })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsShowIndex })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsShowIndex })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsShowIndex })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsShowIndex })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsShowIndex })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsShowIndex })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsShowIndex })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsShowIndex })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsShowIndex })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsShowIndex })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsShowIndex })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsShowIndex })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsShowIndex })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsShowIndex })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsShowIndex })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsShowIndex })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsShowIndex })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsShowIndex })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsShowIndex })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsShowIndex })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowIndex)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsShowIndex)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowIndex)
+		return made({ words.text(value) }, {})
+	end
+	function command.null()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--null" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsShowIndex)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowIndex)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowIndex)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsShowIndex)
+		return made({ "--timings" }, {})
+	end
 	M.show_index = command
 end
 
@@ -4798,63 +9126,118 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsShowPatchIndex)
 		return { is = "darcs show patch-index", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsShowPatchIndex })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsShowPatchIndex))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "show", "patch-index" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsShowPatchIndex) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsShowPatchIndex })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsShowPatchIndex })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsShowPatchIndex })
-	function command.null() return made({ "--null" }, {}) end
-	--: is_function(command.null, {  }, { OfDarcsShowPatchIndex })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsShowPatchIndex })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsShowPatchIndex })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsShowPatchIndex })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsShowPatchIndex })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsShowPatchIndex })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsShowPatchIndex })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsShowPatchIndex })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsShowPatchIndex })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsShowPatchIndex })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsShowPatchIndex })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsShowPatchIndex })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsShowPatchIndex })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsShowPatchIndex })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsShowPatchIndex })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsShowPatchIndex })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsShowPatchIndex })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsShowPatchIndex })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsShowPatchIndex })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsShowPatchIndex })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsShowPatchIndex })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ words.text(value) }, {})
+	end
+	function command.null()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--null" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsShowPatchIndex)
+		return made({ "--timings" }, {})
+	end
 	M.show_patch_index = command
 end
 
@@ -4865,63 +9248,118 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsShowPristine)
 		return { is = "darcs show pristine", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsShowPristine })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsShowPristine))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "show", "pristine" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsShowPristine) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsShowPristine })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsShowPristine })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsShowPristine })
-	function command.null() return made({ "--null" }, {}) end
-	--: is_function(command.null, {  }, { OfDarcsShowPristine })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsShowPristine })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsShowPristine })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsShowPristine })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsShowPristine })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsShowPristine })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsShowPristine })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsShowPristine })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsShowPristine })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsShowPristine })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsShowPristine })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsShowPristine })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsShowPristine })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsShowPristine })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsShowPristine })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsShowPristine })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsShowPristine })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsShowPristine })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsShowPristine })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsShowPristine })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsShowPristine })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowPristine)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsShowPristine)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowPristine)
+		return made({ words.text(value) }, {})
+	end
+	function command.null()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--null" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsShowPristine)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowPristine)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowPristine)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsShowPristine)
+		return made({ "--timings" }, {})
+	end
 	M.show_pristine = command
 end
 
@@ -4932,67 +9370,126 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsShowRepo)
 		return { is = "darcs show repo", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsShowRepo })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsShowRepo))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "show", "repo" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsShowRepo) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsShowRepo })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsShowRepo })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsShowRepo })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsShowRepo })
-	function command.xml_output() return made({ "--xml-output" }, {}) end
-	--: is_function(command.xml_output, {  }, { OfDarcsShowRepo })
-	function command.enum_patches() return made({ "--enum-patches" }, {}) end
-	--: is_function(command.enum_patches, {  }, { OfDarcsShowRepo })
-	function command.no_enum_patches() return made({ "--no-enum-patches" }, {}) end
-	--: is_function(command.no_enum_patches, {  }, { OfDarcsShowRepo })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsShowRepo })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsShowRepo })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsShowRepo })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsShowRepo })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsShowRepo })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsShowRepo })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsShowRepo })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsShowRepo })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsShowRepo })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsShowRepo })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsShowRepo })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsShowRepo })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsShowRepo })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsShowRepo })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsShowRepo })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsShowRepo })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsShowRepo })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsShowRepo })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsShowRepo })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowRepo)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsShowRepo)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowRepo)
+		return made({ words.text(value) }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsShowRepo)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.xml_output()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--xml-output" }, {})
+	end
+	function command.enum_patches()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--enum-patches" }, {})
+	end
+	function command.no_enum_patches()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--no-enum-patches" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowRepo)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowRepo)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsShowRepo)
+		return made({ "--timings" }, {})
+	end
 	M.show_repo = command
 end
 
@@ -5003,61 +9500,114 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsShowTags)
 		return { is = "darcs show tags", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsShowTags })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsShowTags))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "show", "tags" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsShowTags) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsShowTags })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsShowTags })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsShowTags })
-	function command.repo(value) return made({ "--repo=" .. words.text(value) }, {  }) end
-	--: is_function(command.repo, { String }, { OfDarcsShowTags })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsShowTags })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsShowTags })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsShowTags })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsShowTags })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsShowTags })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsShowTags })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsShowTags })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsShowTags })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsShowTags })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsShowTags })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsShowTags })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsShowTags })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsShowTags })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsShowTags })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsShowTags })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsShowTags })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsShowTags })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsShowTags })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsShowTags })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowTags)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsShowTags)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowTags)
+		return made({ words.text(value) }, {})
+	end
+	function command.repo(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowTags)
+		return made({ "--repo=" .. words.text(value) }, {  })
+	end
+	function command.help()
+		--: returns(OfDarcsShowTags)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsShowTags)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsShowTags)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsShowTags)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsShowTags)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsShowTags)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsShowTags)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsShowTags)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsShowTags)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowTags)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsShowTags)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsShowTags)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsShowTags)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsShowTags)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsShowTags)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsShowTags)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsShowTags)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsShowTags)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsShowTags)
+		return made({ "--timings" }, {})
+	end
 	M.show_tags = command
 end
 
@@ -5068,79 +9618,153 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsTag)
 		return { is = "darcs tag", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsTag })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsTag))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "tag" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsTag) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsTag })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsTag })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsTag })
-	function command.name(value) return made({ "--name=" .. words.text(value) }, {  }) end
-	--: is_function(command.name, { String }, { OfDarcsTag })
-	function command.author(value) return made({ "--author=" .. words.text(value) }, {  }) end
-	--: is_function(command.author, { String }, { OfDarcsTag })
-	function command.pipe() return made({ "--pipe" }, {}) end
-	--: is_function(command.pipe, {  }, { OfDarcsTag })
-	function command.edit_long_comment() return made({ "--edit-long-comment" }, {}) end
-	--: is_function(command.edit_long_comment, {  }, { OfDarcsTag })
-	function command.skip_long_comment() return made({ "--skip-long-comment" }, {}) end
-	--: is_function(command.skip_long_comment, {  }, { OfDarcsTag })
-	function command.prompt_long_comment() return made({ "--prompt-long-comment" }, {}) end
-	--: is_function(command.prompt_long_comment, {  }, { OfDarcsTag })
-	function command.ask_deps() return made({ "--ask-deps" }, {}) end
-	--: is_function(command.ask_deps, {  }, { OfDarcsTag })
-	function command.no_ask_deps() return made({ "--no-ask-deps" }, {}) end
-	--: is_function(command.no_ask_deps, {  }, { OfDarcsTag })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsTag })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsTag })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsTag })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsTag })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsTag })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsTag })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsTag })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsTag })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsTag })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsTag })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsTag })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsTag })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsTag })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsTag })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsTag })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsTag })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsTag })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsTag })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsTag })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsTag })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsTag })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsTag)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsTag)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsTag)
+		return made({ words.text(value) }, {})
+	end
+	function command.name(value)
+		--: is(value, String)
+		--: returns(OfDarcsTag)
+		return made({ "--name=" .. words.text(value) }, {  })
+	end
+	function command.author(value)
+		--: is(value, String)
+		--: returns(OfDarcsTag)
+		return made({ "--author=" .. words.text(value) }, {  })
+	end
+	function command.pipe()
+		--: returns(OfDarcsTag)
+		return made({ "--pipe" }, {})
+	end
+	function command.edit_long_comment()
+		--: returns(OfDarcsTag)
+		return made({ "--edit-long-comment" }, {})
+	end
+	function command.skip_long_comment()
+		--: returns(OfDarcsTag)
+		return made({ "--skip-long-comment" }, {})
+	end
+	function command.prompt_long_comment()
+		--: returns(OfDarcsTag)
+		return made({ "--prompt-long-comment" }, {})
+	end
+	function command.ask_deps()
+		--: returns(OfDarcsTag)
+		return made({ "--ask-deps" }, {})
+	end
+	function command.no_ask_deps()
+		--: returns(OfDarcsTag)
+		return made({ "--no-ask-deps" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsTag)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsTag)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsTag)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsTag)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsTag)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsTag)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsTag)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsTag)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsTag)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsTag)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsTag)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsTag)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsTag)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsTag)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsTag)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsTag)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsTag)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsTag)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsTag)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsTag)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsTag)
+		return made({ "--timings" }, {})
+	end
 	M.tag = command
 end
 
@@ -5151,83 +9775,158 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsTest)
 		return { is = "darcs test", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsTest })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsTest))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "test" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsTest) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsTest })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsTest })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsTest })
-	function command.once() return made({ "--once" }, {}) end
-	--: is_function(command.once, {  }, { OfDarcsTest })
-	function command.linear() return made({ "--linear" }, {}) end
-	--: is_function(command.linear, {  }, { OfDarcsTest })
-	function command.backoff() return made({ "--backoff" }, {}) end
-	--: is_function(command.backoff, {  }, { OfDarcsTest })
-	function command.bisect() return made({ "--bisect" }, {}) end
-	--: is_function(command.bisect, {  }, { OfDarcsTest })
-	function command.leave_test_directory() return made({ "--leave-test-directory" }, {}) end
-	--: is_function(command.leave_test_directory, {  }, { OfDarcsTest })
-	function command.remove_test_directory() return made({ "--remove-test-directory" }, {}) end
-	--: is_function(command.remove_test_directory, {  }, { OfDarcsTest })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsTest })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsTest })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsTest })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsTest })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsTest })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsTest })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsTest })
-	function command.set_scripts_executable() return made({ "--set-scripts-executable" }, {}) end
-	--: is_function(command.set_scripts_executable, {  }, { OfDarcsTest })
-	function command.dont_set_scripts_executable() return made({ "--dont-set-scripts-executable" }, {}) end
-	--: is_function(command.dont_set_scripts_executable, {  }, { OfDarcsTest })
-	function command.no_set_scripts_executable() return made({ "--no-set-scripts-executable" }, {}) end
-	--: is_function(command.no_set_scripts_executable, {  }, { OfDarcsTest })
-	function command.shrink_failure() return made({ "--shrink-failure" }, {}) end
-	--: is_function(command.shrink_failure, {  }, { OfDarcsTest })
-	function command.no_shrink_failure() return made({ "--no-shrink-failure" }, {}) end
-	--: is_function(command.no_shrink_failure, {  }, { OfDarcsTest })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsTest })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsTest })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsTest })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsTest })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsTest })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsTest })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsTest })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsTest })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsTest })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsTest })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsTest })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsTest })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsTest })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsTest)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsTest)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsTest)
+		return made({ words.text(value) }, {})
+	end
+	function command.once()
+		--: returns(OfDarcsTest)
+		return made({ "--once" }, {})
+	end
+	function command.linear()
+		--: returns(OfDarcsTest)
+		return made({ "--linear" }, {})
+	end
+	function command.backoff()
+		--: returns(OfDarcsTest)
+		return made({ "--backoff" }, {})
+	end
+	function command.bisect()
+		--: returns(OfDarcsTest)
+		return made({ "--bisect" }, {})
+	end
+	function command.leave_test_directory()
+		--: returns(OfDarcsTest)
+		return made({ "--leave-test-directory" }, {})
+	end
+	function command.remove_test_directory()
+		--: returns(OfDarcsTest)
+		return made({ "--remove-test-directory" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsTest)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsTest)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsTest)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsTest)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsTest)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsTest)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsTest)
+		return made({ "--verbose" }, {})
+	end
+	function command.set_scripts_executable()
+		--: returns(OfDarcsTest)
+		return made({ "--set-scripts-executable" }, {})
+	end
+	function command.dont_set_scripts_executable()
+		--: returns(OfDarcsTest)
+		return made({ "--dont-set-scripts-executable" }, {})
+	end
+	function command.no_set_scripts_executable()
+		--: returns(OfDarcsTest)
+		return made({ "--no-set-scripts-executable" }, {})
+	end
+	function command.shrink_failure()
+		--: returns(OfDarcsTest)
+		return made({ "--shrink-failure" }, {})
+	end
+	function command.no_shrink_failure()
+		--: returns(OfDarcsTest)
+		return made({ "--no-shrink-failure" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsTest)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsTest)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsTest)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsTest)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsTest)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsTest)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsTest)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsTest)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsTest)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsTest)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsTest)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsTest)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsTest)
+		return made({ "--timings" }, {})
+	end
 	M.test = command
 end
 
@@ -5238,103 +9937,209 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsUnrecord)
 		return { is = "darcs unrecord", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsUnrecord })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsUnrecord))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "unrecord" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsUnrecord) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsUnrecord })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsUnrecord })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsUnrecord })
-	function command.not_in_remote(value) if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {}) end
-	--: is_function(command.not_in_remote, { Optional(String) }, { OfDarcsUnrecord })
-	function command.from_match(value) return made({ "--from-match=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_match, { String }, { OfDarcsUnrecord })
-	function command.from_patch(value) return made({ "--from-patch=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_patch, { String }, { OfDarcsUnrecord })
-	function command.from_hash(value) return made({ "--from-hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_hash, { String }, { OfDarcsUnrecord })
-	function command.from_tag(value) return made({ "--from-tag=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_tag, { String }, { OfDarcsUnrecord })
-	function command.last(value) return made({ "--last=" .. words.number(value) }, {  }) end
-	--: is_function(command.last, { Number }, { OfDarcsUnrecord })
-	function command.matches(value) return made({ "--matches=" .. words.text(value) }, {  }) end
-	--: is_function(command.matches, { String }, { OfDarcsUnrecord })
-	function command.patches(value) return made({ "--patches=" .. words.text(value) }, {  }) end
-	--: is_function(command.patches, { String }, { OfDarcsUnrecord })
-	function command.tags(value) return made({ "--tags=" .. words.text(value) }, {  }) end
-	--: is_function(command.tags, { String }, { OfDarcsUnrecord })
-	function command.hash(value) return made({ "--hash=" .. words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfDarcsUnrecord })
-	function command.no_deps() return made({ "--no-deps" }, {}) end
-	--: is_function(command.no_deps, {  }, { OfDarcsUnrecord })
-	function command.auto_deps() return made({ "--auto-deps" }, {}) end
-	--: is_function(command.auto_deps, {  }, { OfDarcsUnrecord })
-	function command.dont_prompt_for_dependencies() return made({ "--dont-prompt-for-dependencies" }, {}) end
-	--: is_function(command.dont_prompt_for_dependencies, {  }, { OfDarcsUnrecord })
-	function command.prompt_deps() return made({ "--prompt-deps" }, {}) end
-	--: is_function(command.prompt_deps, {  }, { OfDarcsUnrecord })
-	function command.prompt_for_dependencies() return made({ "--prompt-for-dependencies" }, {}) end
-	--: is_function(command.prompt_for_dependencies, {  }, { OfDarcsUnrecord })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsUnrecord })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsUnrecord })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsUnrecord })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsUnrecord })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsUnrecord })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsUnrecord })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsUnrecord })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsUnrecord })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsUnrecord })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsUnrecord })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsUnrecord })
-	function command.reverse() return made({ "--reverse" }, {}) end
-	--: is_function(command.reverse, {  }, { OfDarcsUnrecord })
-	function command.no_reverse() return made({ "--no-reverse" }, {}) end
-	--: is_function(command.no_reverse, {  }, { OfDarcsUnrecord })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsUnrecord })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsUnrecord })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsUnrecord })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsUnrecord })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsUnrecord })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsUnrecord })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsUnrecord })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsUnrecord })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsUnrecord })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsUnrecord })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsUnrecord })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsUnrecord })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsUnrecord })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsUnrecord)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ words.text(value) }, {})
+	end
+	function command.not_in_remote(value)
+		--: is(value, Optional(String))
+		--: returns(OfDarcsUnrecord)
+		if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {})
+	end
+	function command.from_match(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--from-match=" .. words.text(value) }, {  })
+	end
+	function command.from_patch(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--from-patch=" .. words.text(value) }, {  })
+	end
+	function command.from_hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--from-hash=" .. words.text(value) }, {  })
+	end
+	function command.from_tag(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--from-tag=" .. words.text(value) }, {  })
+	end
+	function command.last(value)
+		--: is(value, Number)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--last=" .. words.number(value) }, {  })
+	end
+	function command.matches(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--matches=" .. words.text(value) }, {  })
+	end
+	function command.patches(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--patches=" .. words.text(value) }, {  })
+	end
+	function command.tags(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--tags=" .. words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--hash=" .. words.text(value) }, {  })
+	end
+	function command.no_deps()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--no-deps" }, {})
+	end
+	function command.auto_deps()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--auto-deps" }, {})
+	end
+	function command.dont_prompt_for_dependencies()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--dont-prompt-for-dependencies" }, {})
+	end
+	function command.prompt_deps()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--prompt-deps" }, {})
+	end
+	function command.prompt_for_dependencies()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--prompt-for-dependencies" }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--interactive" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.help()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.reverse()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--reverse" }, {})
+	end
+	function command.no_reverse()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--no-reverse" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrecord)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsUnrecord)
+		return made({ "--timings" }, {})
+	end
 	M.unrecord = command
 end
 
@@ -5345,73 +10150,139 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsUnrevert)
 		return { is = "darcs unrevert", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsUnrevert })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsUnrevert))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "unrevert" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsUnrevert) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsUnrevert })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsUnrevert })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsUnrevert })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsUnrevert })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsUnrevert })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsUnrevert })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsUnrevert })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsUnrevert })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsUnrevert })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsUnrevert })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsUnrevert })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsUnrevert })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsUnrevert })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsUnrevert })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsUnrevert })
-	function command.umask(value) return made({ "--umask=" .. words.text(value) }, {  }) end
-	--: is_function(command.umask, { String }, { OfDarcsUnrevert })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsUnrevert })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsUnrevert })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsUnrevert })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsUnrevert })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsUnrevert })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsUnrevert })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsUnrevert })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsUnrevert })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsUnrevert })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsUnrevert })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsUnrevert })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsUnrevert })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsUnrevert })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrevert)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsUnrevert)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrevert)
+		return made({ words.text(value) }, {})
+	end
+	function command.all()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--interactive" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsUnrevert)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.myers()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--patience" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--verbose" }, {})
+	end
+	function command.umask(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrevert)
+		return made({ "--umask=" .. words.text(value) }, {  })
+	end
+	function command.no_cache()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrevert)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsUnrevert)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsUnrevert)
+		return made({ "--timings" }, {})
+	end
 	M.unrevert = command
 end
 
@@ -5422,103 +10293,198 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDarcsWhatsnew)
 		return { is = "darcs whatsnew", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDarcsWhatsnew })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDarcsWhatsnew))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("darcs", { "whatsnew" }, list)
-	 end
-	--: is_function(command.call, { List(OfDarcsWhatsnew) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDarcsWhatsnew })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDarcsWhatsnew })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDarcsWhatsnew })
-	function command.summary() return made({ "--summary" }, {}) end
-	--: is_function(command.summary, {  }, { OfDarcsWhatsnew })
-	function command.no_summary() return made({ "--no-summary" }, {}) end
-	--: is_function(command.no_summary, {  }, { OfDarcsWhatsnew })
-	function command.unified() return made({ "--unified" }, {}) end
-	--: is_function(command.unified, {  }, { OfDarcsWhatsnew })
-	function command.no_unified() return made({ "--no-unified" }, {}) end
-	--: is_function(command.no_unified, {  }, { OfDarcsWhatsnew })
-	function command.human_readable() return made({ "--human-readable" }, {}) end
-	--: is_function(command.human_readable, {  }, { OfDarcsWhatsnew })
-	function command.machine_readable() return made({ "--machine-readable" }, {}) end
-	--: is_function(command.machine_readable, {  }, { OfDarcsWhatsnew })
-	function command.dont_look_for_adds() return made({ "--dont-look-for-adds" }, {}) end
-	--: is_function(command.dont_look_for_adds, {  }, { OfDarcsWhatsnew })
-	function command.no_look_for_adds() return made({ "--no-look-for-adds" }, {}) end
-	--: is_function(command.no_look_for_adds, {  }, { OfDarcsWhatsnew })
-	function command.look_for_adds() return made({ "--look-for-adds" }, {}) end
-	--: is_function(command.look_for_adds, {  }, { OfDarcsWhatsnew })
-	function command.boring() return made({ "--boring" }, {}) end
-	--: is_function(command.boring, {  }, { OfDarcsWhatsnew })
-	function command.look_for_replaces() return made({ "--look-for-replaces" }, {}) end
-	--: is_function(command.look_for_replaces, {  }, { OfDarcsWhatsnew })
-	function command.dont_look_for_replaces() return made({ "--dont-look-for-replaces" }, {}) end
-	--: is_function(command.dont_look_for_replaces, {  }, { OfDarcsWhatsnew })
-	function command.no_look_for_replaces() return made({ "--no-look-for-replaces" }, {}) end
-	--: is_function(command.no_look_for_replaces, {  }, { OfDarcsWhatsnew })
-	function command.look_for_moves() return made({ "--look-for-moves" }, {}) end
-	--: is_function(command.look_for_moves, {  }, { OfDarcsWhatsnew })
-	function command.dont_look_for_moves() return made({ "--dont-look-for-moves" }, {}) end
-	--: is_function(command.dont_look_for_moves, {  }, { OfDarcsWhatsnew })
-	function command.no_look_for_moves() return made({ "--no-look-for-moves" }, {}) end
-	--: is_function(command.no_look_for_moves, {  }, { OfDarcsWhatsnew })
-	function command.myers() return made({ "--myers" }, {}) end
-	--: is_function(command.myers, {  }, { OfDarcsWhatsnew })
-	function command.patience() return made({ "--patience" }, {}) end
-	--: is_function(command.patience, {  }, { OfDarcsWhatsnew })
-	function command.repodir(value) return made({ "--repodir=" .. value.path }, { value }) end
-	--: is_function(command.repodir, { Place }, { OfDarcsWhatsnew })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfDarcsWhatsnew })
-	function command.no_interactive() return made({ "--no-interactive" }, {}) end
-	--: is_function(command.no_interactive, {  }, { OfDarcsWhatsnew })
-	function command.interactive() return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, {  }, { OfDarcsWhatsnew })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfDarcsWhatsnew })
-	function command.list_options() return made({ "--list-options" }, {}) end
-	--: is_function(command.list_options, {  }, { OfDarcsWhatsnew })
-	function command.disable() return made({ "--disable" }, {}) end
-	--: is_function(command.disable, {  }, { OfDarcsWhatsnew })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfDarcsWhatsnew })
-	function command.standard_verbosity() return made({ "--standard-verbosity" }, {}) end
-	--: is_function(command.standard_verbosity, {  }, { OfDarcsWhatsnew })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfDarcsWhatsnew })
-	function command.no_cache() return made({ "--no-cache" }, {}) end
-	--: is_function(command.no_cache, {  }, { OfDarcsWhatsnew })
-	function command.ignore_times() return made({ "--ignore-times" }, {}) end
-	--: is_function(command.ignore_times, {  }, { OfDarcsWhatsnew })
-	function command.no_ignore_times() return made({ "--no-ignore-times" }, {}) end
-	--: is_function(command.no_ignore_times, {  }, { OfDarcsWhatsnew })
-	function command.prehook(value) return made({ "--prehook=" .. words.text(value) }, {  }) end
-	--: is_function(command.prehook, { String }, { OfDarcsWhatsnew })
-	function command.no_prehook() return made({ "--no-prehook" }, {}) end
-	--: is_function(command.no_prehook, {  }, { OfDarcsWhatsnew })
-	function command.prompt_prehook() return made({ "--prompt-prehook" }, {}) end
-	--: is_function(command.prompt_prehook, {  }, { OfDarcsWhatsnew })
-	function command.run_prehook() return made({ "--run-prehook" }, {}) end
-	--: is_function(command.run_prehook, {  }, { OfDarcsWhatsnew })
-	function command.posthook(value) return made({ "--posthook=" .. words.text(value) }, {  }) end
-	--: is_function(command.posthook, { String }, { OfDarcsWhatsnew })
-	function command.no_posthook() return made({ "--no-posthook" }, {}) end
-	--: is_function(command.no_posthook, {  }, { OfDarcsWhatsnew })
-	function command.prompt_posthook() return made({ "--prompt-posthook" }, {}) end
-	--: is_function(command.prompt_posthook, {  }, { OfDarcsWhatsnew })
-	function command.run_posthook() return made({ "--run-posthook" }, {}) end
-	--: is_function(command.run_posthook, {  }, { OfDarcsWhatsnew })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfDarcsWhatsnew })
-	function command.timings() return made({ "--timings" }, {}) end
-	--: is_function(command.timings, {  }, { OfDarcsWhatsnew })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDarcsWhatsnew)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDarcsWhatsnew)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDarcsWhatsnew)
+		return made({ words.text(value) }, {})
+	end
+	function command.summary()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--summary" }, {})
+	end
+	function command.no_summary()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--no-summary" }, {})
+	end
+	function command.unified()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--unified" }, {})
+	end
+	function command.no_unified()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--no-unified" }, {})
+	end
+	function command.human_readable()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--human-readable" }, {})
+	end
+	function command.machine_readable()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--machine-readable" }, {})
+	end
+	function command.dont_look_for_adds()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--dont-look-for-adds" }, {})
+	end
+	function command.no_look_for_adds()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--no-look-for-adds" }, {})
+	end
+	function command.look_for_adds()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--look-for-adds" }, {})
+	end
+	function command.boring()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--boring" }, {})
+	end
+	function command.look_for_replaces()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--look-for-replaces" }, {})
+	end
+	function command.dont_look_for_replaces()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--dont-look-for-replaces" }, {})
+	end
+	function command.no_look_for_replaces()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--no-look-for-replaces" }, {})
+	end
+	function command.look_for_moves()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--look-for-moves" }, {})
+	end
+	function command.dont_look_for_moves()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--dont-look-for-moves" }, {})
+	end
+	function command.no_look_for_moves()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--no-look-for-moves" }, {})
+	end
+	function command.myers()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--myers" }, {})
+	end
+	function command.patience()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--patience" }, {})
+	end
+	function command.repodir(value)
+		--: is(value, Place)
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--repodir=" .. value.path }, { value })
+	end
+	function command.all()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--all" }, {})
+	end
+	function command.no_interactive()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--no-interactive" }, {})
+	end
+	function command.interactive()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--interactive" }, {})
+	end
+	function command.help()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--help" }, {})
+	end
+	function command.list_options()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--list-options" }, {})
+	end
+	function command.disable()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--disable" }, {})
+	end
+	function command.quiet()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--quiet" }, {})
+	end
+	function command.standard_verbosity()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--standard-verbosity" }, {})
+	end
+	function command.verbose()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--verbose" }, {})
+	end
+	function command.no_cache()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--no-cache" }, {})
+	end
+	function command.ignore_times()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--ignore-times" }, {})
+	end
+	function command.no_ignore_times()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--no-ignore-times" }, {})
+	end
+	function command.prehook(value)
+		--: is(value, String)
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--prehook=" .. words.text(value) }, {  })
+	end
+	function command.no_prehook()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--no-prehook" }, {})
+	end
+	function command.prompt_prehook()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--prompt-prehook" }, {})
+	end
+	function command.run_prehook()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--run-prehook" }, {})
+	end
+	function command.posthook(value)
+		--: is(value, String)
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--posthook=" .. words.text(value) }, {  })
+	end
+	function command.no_posthook()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--no-posthook" }, {})
+	end
+	function command.prompt_posthook()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--prompt-posthook" }, {})
+	end
+	function command.run_posthook()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--run-posthook" }, {})
+	end
+	function command.debug()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--debug" }, {})
+	end
+	function command.timings()
+		--: returns(OfDarcsWhatsnew)
+		return made({ "--timings" }, {})
+	end
 	M.whatsnew = command
 end
 

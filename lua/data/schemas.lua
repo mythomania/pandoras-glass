@@ -39,23 +39,24 @@ local DEEPEST = 400
 -- Whether that is a name or an address of this computer or the local network, as far as it can be told without asking anybody. The rest is told once it's resolved.
 local function is_near(host)
 	--: is(host, String)
+	--: returns(Boolean)
 	local bare = host:gsub("^%[", ""):gsub("%]$", ""):gsub("%.$", "")
 	local written = dns.address(bare)
 	if written then return not dns.is_public(written) end
 	return not bare:find(".", 1, true) or bare:find("%.local$") ~= nil or bare:find("%.localhost$") ~= nil or bare:find("%.internal$") ~= nil or bare:find("%.home%.arpa$") ~= nil or bare:find("^[%d.]+$") ~= nil
 end
---: is_function(is_near, { String }, { Boolean })
 M.is_near = is_near
 
 -- The pattern that only the file at this path fits.
 function M.pattern_of(path)
 	--: is(path, String)
+	--: returns(String)
 	return (path:gsub("[%[%]{}*!]", "?"))
 end
---: is_function(M.pattern_of, { String }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Schemas)
 	local built, built_with = {}, nil --: is(built, Map(String, Found)); is(built_with, Optional(Settings))
 	-- Where what was asked for leads to instead, which has to be agreed to as well.
 	local leads = {} --: is(leads, Map(String, String))
@@ -63,6 +64,7 @@ function M.new(o)
 	-- The whole address of what a file or the settings name, or nil and why it isn't one.
 	local function whole(said, folder, is_entered)
 		--: is(said, String); is(folder, Optional(String)); is(is_entered, Boolean)
+		--: returns(Optional(String), Optional(String))
 		local read = addresses.read(said)
 		if not read then
 			local path = said:gsub("^~/", function() return o.home .. "/" end)
@@ -85,16 +87,16 @@ function M.new(o)
 		end
 		return addresses.write(read), nil
 	end
-	--: is_function(whole, { String, Optional(String), Boolean }, { Optional(String), Optional(String) })
 	local function path_of(address)
 		--: is(address, String)
+		--: returns(Optional(String))
 		local path = address:match("^file://(/.*)$")
 		return path and percent.decoded(path) or nil
 	end
-	--: is_function(path_of, { String }, { Optional(String) })
 
 	local function read(text)
 		--: is(text, String)
+		--: returns(Optional(Json), Optional(String))
 		text = text:gsub("^\239\187\191", "")
 		if not json.is_utf8(text) then return nil, "it isn't UTF-8" end
 		local value, why = json.read_in_order(text, DEEPEST)
@@ -102,14 +104,15 @@ function M.new(o)
 		if type(value) ~= "table" or value.is ~= "object" then return nil, "it isn't a schema" end
 		return value, nil
 	end
-	--: is_function(read, { String }, { Optional(Json), Optional(String) })
 
 	local function build(all, origin)
 		--: is(all, List(String)); is(origin, Origin)
+		--: returns(Found)
 		local out = { origin = origin, needs = {}, uses = {}, unchecked = {} } --: is(out, Found)
 		local parts, names, unchecked, seen, docs = {}, {}, {}, {}, {} --: is(parts, List(types.Type)); is(names, types.Names); is(unchecked, Set(String)); is(seen, Set(String)); is(docs, Map(String, Json))
 		local function get(address, is_local)
 			--: is(address, String); is(is_local, Boolean)
+			--: returns(Optional(Json))
 			if seen[address] then return docs[address] end
 			seen[address] = true
 			local path, text, why = path_of(address), nil, nil --: is(text, Optional(String)); is(why, Optional(String))
@@ -131,7 +134,6 @@ function M.new(o)
 			docs[address] = value
 			return value
 		end
-		--: is_function(get, { String, Boolean }, { Optional(Json) })
 		for _, address in ipairs(all) do
 			local is_local = path_of(address) ~= nil
 			local document = get(address, is_local)
@@ -153,11 +155,11 @@ function M.new(o)
 		if #parts > 0 then out.description = { type = #parts == 1 and parts[1] or { is = "all", types = parts }, names = names, holds = function() return nil end, opens = {}, has_all = false, unchecked = out.unchecked } end
 		return out
 	end
-	--: is_function(build, { List(String), Origin }, { Found })
 
 	local NONE = { needs = {}, uses = {}, unchecked = {} } --: is(NONE, Found)
 	local function find(format, path, text, named)
 		--: is(format, String); is(path, Optional(String)); is(text, String); is(named, Optional(String))
+		--: returns(Found)
 		local now = o.settings()
 		if built_with ~= now then built, built_with = {}, now end
 		if now.off[format] then return NONE end
@@ -193,16 +195,18 @@ function M.new(o)
 		if not key:find("file://", 1, true) then built[key] = new end
 		return new
 	end
-	--: is_function(find, { String, Optional(String), String, Optional(String) }, { Found })
 
 	local function site(address)
 		--: is(address, String)
+		--: returns(String)
 		local read = addresses.read(address)
 		return read and read.host or address
 	end
-	--: is_function(site, { String }, { String })
-	local function is_always(address) return o.may(address) and not is_near(site(address)) end
-	--: is_function(is_always, { String }, { Boolean })
+	local function is_always(address)
+		--: is(address, String)
+		--: returns(Boolean)
+		return o.may(address) and not is_near(site(address))
+	end
 	return { find = find, site = site, is_always = is_always, get = function(all, told)
 		--: is(all, List(String)); is(told, Function({ Optional(String) }, {}))
 		local left, trouble = #all, nil --: is(trouble, Optional(String))
@@ -235,6 +239,5 @@ function M.new(o)
 		if left == 0 then told(trouble) end
 	end }
 end
---: is_function(M.new, { Options }, { Schemas })
 
 return M

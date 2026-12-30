@@ -19,9 +19,9 @@ local M = {}
 
 function M.server(name, user_id, plugins, may_be_open)
 	--: is(name, String); is(user_id, Number); is(plugins, String); is(may_be_open, Boolean)
+	--: returns(alsa_library.Server)
 	return { socket = ("/dev/shm/jack_%s_%d_0"):format(name, user_id), read = {}, write = { "/dev/shm" }, plugins = plugins, environment = { JACK_DEFAULT_SERVER = name, JACK_NO_START_SERVER = "1" }, semaphores = true, may_be_open = may_be_open }
 end
---: is_function(M.server, { String, Number, String, Boolean }, { alsa_library.Server })
 
 local function quoted(text)
 	--: is(text, String)
@@ -30,6 +30,7 @@ end
 
 function M.lines(options)
 	--: is(options, Options)
+	--: returns(sound_lines.SoundLines)
 	return alsa_streams({ alsa = options.alsa, name = options.name, is_server = true, is_recording = options.is_recording, tools = options.tools, memory = options.memory, recordings = nil, find_stream = function(channels)
 		--: is(channels, Number)
 		if channels > #options.ports then return nil, ("%d channels, but only %d ports"):format(channels, #options.ports) end
@@ -41,6 +42,5 @@ function M.lines(options)
 		return { name = "line", definition = "pcm.line { type jack name " .. quoted(options.name) .. " playback_ports " .. list .. " capture_ports " .. list .. " }", ports = table.concat(options.ports, "\n", 1, channels) }
 	end })
 end
---: is_function(M.lines, { Options }, { sound_lines.SoundLines })
 
 return M

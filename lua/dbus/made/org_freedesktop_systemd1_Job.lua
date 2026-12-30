@@ -27,46 +27,46 @@ local reading = {}
 
 function reading.SusssooE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_usssoo)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:s(), item3 = from:s(), item4 = from:s(), item5 = from:o(), item6 = from:o() }
 	--: is(struct, Struct_usssoo)
 	return struct
 end
---: is_function(reading.SusssooE, { wire.Reader }, { Struct_usssoo })
 
 function reading.aSusssooE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_usssoo))
 	local list = wire.items(from, 8, reading.SusssooE)
 	--: is(list, List(Struct_usssoo))
 	return list
 end
---: is_function(reading.aSusssooE, { wire.Reader }, { List(Struct_usssoo) })
 
 function reading.SsoE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_so)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:o() }
 	--: is(struct, Struct_so)
 	return struct
 end
---: is_function(reading.SsoE, { wire.Reader }, { Struct_so })
 
 function reading.SssE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ss)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:s() }
 	--: is(struct, Struct_ss)
 	return struct
 end
---: is_function(reading.SssE, { wire.Reader }, { Struct_ss })
 
 function reading.aSssE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ss))
 	local list = wire.items(from, 8, reading.SssE)
 	--: is(list, List(Struct_ss))
 	return list
 end
---: is_function(reading.aSssE, { wire.Reader }, { List(Struct_ss) })
 
 function call.Cancel(object, options, done)
 	--: is(object, services.Object)
@@ -169,6 +169,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -185,7 +186,6 @@ local function read_onto(old, from)
 		ActivationDetails = calls.newer(all.ActivationDetails, old.ActivationDetails)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

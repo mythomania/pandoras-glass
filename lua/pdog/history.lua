@@ -84,13 +84,14 @@ M.AT, M.TITLE = "history", "History"
 
 local function text(name, value)
 	--: is(name, String); is(value, String)
+	--: returns(property.Text)
 	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
---: is_function(text, { String, String }, { property.Text })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Record)
 	local tools = o.tools
 	local known_edits = weak.create() --: is(known_edits, weak.Weak(edits.Edit, KnownEdit))
 	local edit_count, source_count = 0, 0
@@ -101,6 +102,7 @@ function M.new(o)
 
 	local function know(edit)
 		--: is(edit, edits.Edit)
+		--: returns(KnownEdit)
 		local own = known_edits.get(edit)
 		if own then return own end
 		edit_count = edit_count + 1
@@ -108,10 +110,10 @@ function M.new(o)
 		known_edits.set(edit, new)
 		return new
 	end
-	--: is_function(know, { edits.Edit }, { KnownEdit })
 
 	local function going(source, id, is_after)
 		--: is(source, Source); is(id, String); is(is_after, Boolean)
+		--: returns(Function({ results.Told(Nothing) }, { Running }))
 		return function(told)
 			--: is(told, results.Told(Nothing))
 			local is_over = false
@@ -127,10 +129,10 @@ function M.new(o)
 			end }
 		end
 	end
-	--: is_function(going, { Source, String, Boolean }, { Function({ results.Told(Nothing) }, { Running }) })
 
 	local function rows_of(entry)
 		--: is(entry, Entry)
+		--: returns(List(Told))
 		local source = entry.source
 		local steps, thing_name, last_done = source.steps(), source.name(), 0
 		for i, step in ipairs(steps) do if not step.is_undone then last_done = i end end
@@ -150,10 +152,10 @@ function M.new(o)
 		end
 		return found
 	end
-	--: is_function(rows_of, { Entry }, { List(Told) })
 
 	local function tell(changes)
 		--: is(changes, Changes)
+		--: returns()
 		if #changes.rows == 0 and #changes.gone == 0 then return end
 		for from = 1, math.max(#changes.rows, 1), PART do
 			local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
@@ -161,11 +163,11 @@ function M.new(o)
 			for _, follower in ipairs({ unpack(followers) }) do follower.heard(part) end
 		end
 	end
-	--: is_function(tell, { Changes }, {})
 
 	-- Reads the steps of this source again, and adds what is different to `changes`.
 	local function read(entry, changes)
 		--: is(entry, Entry); is(changes, Changes)
+		--: returns()
 		local new = {} --: is(new, Map(String, Told))
 		for _, one in ipairs(rows_of(entry)) do
 			local before = entry.rows[one.row.key]
@@ -176,7 +178,6 @@ function M.new(o)
 		for key in pairs(entry.rows) do if not new[key] then changes.gone[#changes.gone + 1] = key end end
 		entry.rows = new
 	end
-	--: is_function(read, { Entry, Changes }, {})
 
 	local function read_stale()
 		local changes = { rows = {}, gone = {} } --: is(changes, Changes)
@@ -197,11 +198,11 @@ function M.new(o)
 
 	local function entry_of(key)
 		--: is(key, String)
+		--: returns(Optional(Entry))
 		local number = tonumber(key:match("^(%d+)%."))
 		for _, entry in ipairs(entries) do if entry.number == number then return entry end end
 		return nil
 	end
-	--: is_function(entry_of, { String }, { Optional(Entry) })
 
 	local listing = { list = function(told)
 		--: is(told, results.Told(results.Part(Row)))
@@ -211,13 +212,13 @@ function M.new(o)
 		for _, entry in ipairs(entries) do for _, one in pairs(entry.rows) do found[#found + 1] = one.row end end
 		local function part(from)
 			--: is(from, Number)
+			--: returns(results.Done(results.Part(Row)))
 			local items = {} --: is(items, List(Row))
 			for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
 			local more = nil --: is(more, Optional(Function({ results.Told(results.Part(Row)) }, { Running })))
 			if from + PART <= #found then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
 			return results.part(items, more, {})
 		end
-		--: is_function(part, { Number }, { results.Done(results.Part(Row)) })
 		return results.later(tools, told, part(1))
 	end, find_one = function(key, told)
 		--: is(key, String)
@@ -280,6 +281,5 @@ function M.new(o)
 	end, listing = function() return listing end, unix_time = o.unix_time, at = M.AT, title = M.TITLE } --: is(own, Record)
 	return own
 end
---: is_function(M.new, { Options }, { Record })
 
 return M

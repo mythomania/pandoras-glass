@@ -39,10 +39,12 @@ local LOOK = { back = nil, colors = M.COLORS, halo = nil, sources = M.SOURCES } 
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(drawings.Drawing)
 	local version, units = 0, 1
 	-- The same one as long as nothing changes, as what is known about it is kept by it.
 	local board = drawings.board(o.items())
 	local function now()
+		--: returns(boards.Board)
 		local items = o.items()
 		if board.items ~= items then
 			board = drawings.board(items)
@@ -50,7 +52,6 @@ function M.new(o)
 		end
 		return board
 	end
-	--: is_function(now, {}, { boards.Board })
 	local painter = drawn.new(o.style, o.now_ms)
 	local first_color = o.palette[1]
 	local all = tools.new({ plane = o.plane, origin = o.origin, board = now, edit = o.edit, changed = function() version = version + 1 end, drag_of = o.drag_of, new_id = o.new_id, only = nil, is_always = false, measure = function(text, size) return painter.measure(text, size) end, color = first_color and first_color.color or BLACK, size = o.size,
@@ -59,6 +60,7 @@ function M.new(o)
 	local seen_last = nil --: is(seen_last, Optional(painting.Box))
 	local function draw(list, w, h, seen)
 		--: is(list, display.DisplayList); is(w, Number); is(h, Number); is(seen, Optional(planes.Area))
+		--: returns()
 		local x, y = o.origin()
 		local scale = w / units
 		seen_last = seen and { x = x + seen.x / scale, y = y + seen.y / scale, w = seen.w / scale, h = seen.h / scale } or { x = x, y = y, w = units, h = h / scale }
@@ -73,7 +75,6 @@ function M.new(o)
 		end
 		all.draw(list, scale, ACCENT, WHITE)
 	end
-	--: is_function(draw, { display.DisplayList, Number, Number, Optional(planes.Area) }, {})
 	local function draws(list, w, h, _, status)
 		local seen = status.seen
 		draw(list, w, h, seen and { x = seen.x, y = seen.y, w = seen.w, h = seen.h } or nil)
@@ -96,6 +97,5 @@ function M.new(o)
 		return out
 	end }
 end
---: is_function(M.new, { Options }, { drawings.Drawing })
 
 return M

@@ -55,42 +55,44 @@ local WIDE = 8
 
 function M.id(name)
 	--: is(name, String)
+	--: returns(String)
 	-- Ids are kept with blanks between them, and are part of the ids of actions.
 	return PREFIX .. (name:gsub("[^%w_.%-\128-\255]", function(c) return ("%%%02X"):format(c:byte() or 0) end))
 end
---: is_function(M.id, { String }, { String })
 
 function M.name(id)
 	--: is(id, String)
+	--: returns(Optional(String))
 	if id:sub(1, #PREFIX) ~= PREFIX then return nil end
 	return percent.decoded(id:sub(#PREFIX + 1))
 end
---: is_function(M.name, { String }, { Optional(String) })
 
 local function part_of(name, kind_of)
 	--: is(name, String); is(kind_of, KindOf)
+	--: returns(arranging.Part)
 	local kind = kind_of(name)
 	local part = { id = M.id(name), name = name, label = name, wide = WIDE, begins_down = kind ~= nil and (kind.is == "number" or kind.is == "date"), set = true } --: is(part, arranging.Part)
 	return part
 end
---: is_function(part_of, { String, KindOf }, { arranging.Part })
 
 function M.kind(base, names, kind_of)
 	--: is(base, arranging.Kind); is(names, List(String)); is(kind_of, KindOf)
+	--: returns(arranging.Kind)
 	local parts = {} --: is(parts, List(arranging.Part))
 	for i, one in ipairs(base.parts) do parts[i] = one end
 	for _, name in ipairs(names) do parts[#parts + 1] = part_of(name, kind_of) end
 	local own = { id = base.id, label = base.label, parts = parts, groups = base.groups, sort = base.sort, layout = base.layout, has_folders = base.has_folders, words_in = base.words_in, squares_by = base.squares_by } --: is(own, arranging.Kind)
 	return own
 end
---: is_function(M.kind, { arranging.Kind, List(String), KindOf }, { arranging.Kind })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Read)
 	local known, waiting, is_asked, running = {}, {}, {}, 0 --: is(known, Map(String, List(property.Property))); is(waiting, List(String)); is(is_asked, Set(String))
 	local go_on
 	local function read(key)
 		--: is(key, String)
+		--: returns()
 		local on = o.of(key)
 		if not on then
 			known[key], is_asked[key] = {}, nil
@@ -104,7 +106,6 @@ function M.new(o)
 			go_on()
 		end)
 	end
-	--: is_function(read, { String }, {})
 	function go_on()
 		while running < o.at_once do
 			local key = table.remove(waiting)
@@ -114,13 +115,13 @@ function M.new(o)
 	end
 	local function want(key, is_first)
 		--: is(key, String); is(is_first, Boolean)
+		--: returns()
 		if is_asked[key] then return end
 		is_asked[key] = true
 		-- The last one is read next.
 		if is_first then waiting[#waiting + 1] = key else table.insert(waiting, 1, key) end
 		go_on()
 	end
-	--: is_function(want, { String, Boolean }, {})
 	local own = { known = function(key) return known[key] end, want = function(key, is_first)
 		if not known[key] then want(key, is_first) end
 	end, again = function(keys)
@@ -140,29 +141,29 @@ function M.new(o)
 	end } --: is(own, Read)
 	return own
 end
---: is_function(M.new, { Options }, { Read })
 
 function M.supply(inner, read, kind, kind_of, pieces, suggest)
 	--: is(inner, arranging.Supply); is(read, Read); is(kind, arranging.Kind); is(kind_of, KindOf); is(pieces, Pieces); is(suggest, Optional(Function({ String, Number }, { List(arranging.Suggestion) })))
+	--: returns(arranging.Supply)
 	-- The kind gets parts while the list is open, and a name another declared kind.
 	local names, count = {}, 0 --: is(names, Map(String, String))
 	local function name_of(part)
 		--: is(part, String)
+		--: returns(Optional(String))
 		if count ~= #kind.parts then
 			names, count = {}, #kind.parts
 			for _, one in ipairs(kind.parts) do if one.set then names[one.id] = one.name end end
 		end
 		return names[part]
 	end
-	--: is_function(name_of, { String }, { Optional(String) })
 	local function of(key, part)
 		--: is(key, String); is(part, String)
+		--: returns(Optional(List(property.Property)))
 		local name, all, out = name_of(part), read.known(key), {} --: is(out, List(property.Property))
 		if not name or not all then return nil end
 		for _, one in ipairs(all) do if one.name == name then out[#out + 1] = one end end
 		return #out > 0 and out or nil
 	end
-	--: is_function(of, { String, String }, { Optional(List(property.Property)) })
 	local inner_want = inner.want
 	local own = { keys = inner.keys, mark = function(key)
 		local mark = inner.mark(key)
@@ -197,10 +198,10 @@ function M.supply(inner, read, kind, kind_of, pieces, suggest)
 	end, there = inner.there, reading = inner.reading, is_read = inner.is_read, is_least = inner.is_least, pieces = pieces, suggest = suggest } --: is(own, arranging.Supply)
 	return own
 end
---: is_function(M.supply, { arranging.Supply, Read, arranging.Kind, KindOf, Pieces, Optional(Function({ String, Number }, { List(arranging.Suggestion) })) }, { arranging.Supply })
 
 function M.more(o)
 	--: is(o, MoreOptions)
+	--: returns(arranging.More)
 	local more = { kind = function(base) return M.kind(base, o.names(), o.kind_of) end, label = function(id)
 		local part = id:match("^sort_by_(.*)$") or id:match("^show_(.*)$")
 		local name = part and M.name(part)
@@ -209,10 +210,10 @@ function M.more(o)
 	end, open = function(kind, thing_of, came)
 		local function is_name(name)
 			--: is(name, String)
+			--: returns(Boolean)
 			for _, part in ipairs(kind.parts) do if part.set and part.name == name then return true end end
 			return false
 		end
-		--: is_function(is_name, { String }, { Boolean })
 		local read = M.new({ of = function(key)
 			local one = thing_of(key)
 			return one and o.of(one) or nil
@@ -231,6 +232,7 @@ function M.more(o)
 		end)
 		local function typed(word)
 			--: is(word, String)
+			--: returns(Optional(List(property.Condition)))
 			local name, value = word:match("^([^:]+):(.*)$")
 			if not name or not value or not is_name(name) then return nil end
 			local declared = o.kind_of(name)
@@ -239,7 +241,6 @@ function M.more(o)
 			local plain = { value == "" and { is = "has", name = name } or { is = "text has", name = name, text = value } } --: is(plain, List(property.Condition))
 			return plain
 		end
-		--: is_function(typed, { String }, { Optional(List(property.Condition)) })
 		-- The text is read as the search reads one (pdog.typed_names), so a name, its colon and its value are one piece, also where quotation marks keep the
 		-- words of the value together. Outside of a condition they keep nothing together.
 		local function pieces(text)
@@ -266,6 +267,5 @@ function M.more(o)
 	end } --: is(more, arranging.More)
 	return more
 end
---: is_function(M.more, { MoreOptions }, { arranging.More })
 
 return M

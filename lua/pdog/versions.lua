@@ -10,9 +10,9 @@ local AGAIN_MS, ANSWER_MS = 60000, 1500
 
 local function quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return "'" .. text:gsub("'", "'\\''") .. "'"
 end
---: is_function(quoted, { String }, { String })
 
 --: Files = { realpath = Function({ String }, { Optional(String), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
 --: Options = { source = String, root = String, id_path = String, own_state = Optional(String), files = Files, execute = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
@@ -20,6 +20,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Optional(Versions))
 	if o.source == o.root then return nil end
 	local own_id = (o.files.realpath(o.root) or o.root):match("([^/]+)/*$")
 	local command, asked_at, is_restarting = o.source .. "/bin/pdog", nil, false --: is(asked_at, Optional(Number))
@@ -41,6 +42,5 @@ function M.new(o)
 		o.execute("setsid -f sh -c " .. quoted(start) .. " sh $PPID </dev/null >/dev/null 2>&1")
 	end }
 end
---: is_function(M.new, { Options }, { Optional(Versions) })
 
 return M

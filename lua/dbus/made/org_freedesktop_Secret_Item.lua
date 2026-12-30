@@ -27,20 +27,20 @@ local writing = {}
 
 function reading.SoayaysE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_oayays)
 	from:struct()
 	local struct = { item1 = from:o(), item2 = from:ay(), item3 = from:ay(), item4 = from:s() }
 	--: is(struct, Struct_oayays)
 	return struct
 end
---: is_function(reading.SoayaysE, { wire.Reader }, { Struct_oayays })
 
 function reading.aDssE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, String))
 	local map = wire.map(from, calls.reading.s, calls.reading.s)
 	--: is(map, Map(String, String))
 	return map
 end
---: is_function(reading.aDssE, { wire.Reader }, { Map(String, String) })
 
 function writing.SoayaysE(to, value)
 	--: is(to, wire.Writer)
@@ -189,6 +189,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -205,7 +206,6 @@ local function read_onto(old, from)
 		Modified = calls.newer(all.Modified, old.Modified)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

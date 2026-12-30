@@ -43,6 +43,7 @@ local PARTS = noted.parts({}, { noted.wikilink, noted.highlight("==") }, obsidia
 
 local function schedules_in(comment)
 	--: is(comment, String)
+	--: returns(List(Schedule))
 	local all = {}
 	--: is(all, List(Schedule))
 	for written in comment:gmatch("!([^!]+)") do
@@ -58,11 +59,11 @@ local function schedules_in(comment)
 	end
 	return all
 end
---: is_function(schedules_in, { String }, { List(Schedule) })
 
 -- Where the sign is, outside of `code`.
 local function sign_in(line, sign)
 	--: is(line, String); is(sign, String)
+	--: returns(Optional(Number))
 	local at = line:find(sign, 1, true)
 	if not at then return nil end
 	local _, before = line:sub(1, at - 1):gsub("`", "")
@@ -70,10 +71,10 @@ local function sign_in(line, sign)
 	if before % 2 == 1 and behind % 2 == 1 then return nil end
 	return at
 end
---: is_function(sign_in, { String, String }, { Optional(Number) })
 
 local function marked_sides(text)
 	--: is(text, String)
+	--: returns(List(Side))
 	local sides = {}
 	--: is(sides, List(Side))
 	local _, count = text:gsub("==[^=\n]+==", "")
@@ -87,10 +88,10 @@ local function marked_sides(text)
 	end
 	return sides
 end
---: is_function(marked_sides, { String }, { List(Side) })
 
 local function asked_in(content)
 	--: is(content, String)
+	--: returns(List(Asked))
 	local all, lines, at = {}, {}, 0
 	--: is(all, List(Asked)); is(lines, List({ text = String, from_source = Number }))
 	for line in (content .. "\n"):gmatch("([^\n]*)\n") do
@@ -108,6 +109,7 @@ local function asked_in(content)
 	--: is(first, Optional(Number)); is(sign, Optional(String))
 	local function text_of(from, to)
 		--: is(from, Number); is(to, Number)
+		--: returns(String)
 		local own = {}
 		--: is(own, List(String))
 		for k = from, to do
@@ -116,10 +118,10 @@ local function asked_in(content)
 		end
 		return table.concat(own, "\n")
 	end
-	--: is_function(text_of, { Number, Number }, { String })
 	-- The card is in these lines; a comment may come behind it.
 	local function take(from, to, sides)
 		--: is(from, Number); is(to, Number); is(sides, List(Side))
+		--: returns(Number)
 		local last, start, next_ = lines[to], lines[from], lines[to + 1]
 		if not last or not start or #sides == 0 then return to end
 		local ends = last.from_source + #last.text
@@ -129,10 +131,10 @@ local function asked_in(content)
 		all[#all + 1] = own
 		return comment and to + 1 or to
 	end
-	--: is_function(take, { Number, Number, List(Side) }, { Number })
 	-- The lines until this one are over.
 	local function finish(last)
 		--: is(last, Number)
+		--: returns()
 		local from, own_sign = first, sign
 		first, sign = nil, nil
 		if not from then return end
@@ -148,7 +150,6 @@ local function asked_in(content)
 			take(from, stop, sides)
 		else take(from, stop, marked_sides(text_of(from, stop))) end
 	end
-	--: is_function(finish, { Number }, {})
 	while i <= #lines do
 		local line = lines[i] or { text = "", from_source = 0 }
 		local trimmed = line.text:match("^%s*(.-)%s*$") or ""
@@ -180,24 +181,28 @@ local function asked_in(content)
 	finish(#lines)
 	return all
 end
---: is_function(asked_in, { String }, { List(Asked) })
 
 function M.open(options)
 	--: is(options, Options)
+	--: returns(decks.Deck)
 	local tools, clock, notebook, rules = options.tools, options.clock, options.notebook, options.rules
 
 	local function blocks_of(text)
 		--: is(text, String)
+		--: returns(List(documents.Block))
 		local document = noted.open(tools, text, PARTS)
 		return document and document.blocks or {}
 	end
-	--: is_function(blocks_of, { String }, { List(documents.Block) })
-	local function day_written(day) return ("%04d-%02d-%02d"):format(day.year, day.month, day.day) end
-	--: is_function(day_written, { days.Day }, { String })
+	local function day_written(day)
+		--: is(day, days.Day)
+		--: returns(String)
+		return ("%04d-%02d-%02d"):format(day.year, day.month, day.day)
+	end
 
 	-- The plugin's osrSchedule.
 	local function graded(schedule, how)
 		--: is(schedule, Optional(Schedule)); is(how, decks.Grade)
+		--: returns(String)
 		local today = days.number((clock.at(clock.now())))
 		local ease, length, late = rules.ease_of_new_percent, 1, 0
 		local day = schedule and schedule.day
@@ -213,7 +218,6 @@ function M.open(options)
 		length = math.min(math.floor(length + 0.5), rules.longest_days)
 		return ("%s,%d,%d"):format(day_written(days.from_number(today + length)), length, ease)
 	end
-	--: is_function(graded, { Optional(Schedule), decks.Grade }, { String })
 
 	--: Origin = { note = notebooks.Note, number = Number, side = Number }
 	local origins = weak_map()
@@ -222,6 +226,7 @@ function M.open(options)
 	-- With another content, unless somebody has changed the note meanwhile in the same place.
 	local function rewrite(steps, page, content, told, next_)
 		--: is(steps, results.Steps); is(page, notebooks.Page); is(content, String); is(told, results.Told(T)); is(next_, Function({ notebooks.Note }, {}))
+		--: returns()
 		local document, _, why = noted.open(tools, content, PARTS)
 		if not document then return told(results.failed(why or "it can't be read any more")) end
 		steps.now(notebook.change({ { is = "new content", page = page, document = document, joins = true } }, function(changed)
@@ -230,10 +235,10 @@ function M.open(options)
 			if note then next_(note) else told({ is = "unclear", why = "it was written, but the note no longer exists" }) end
 		end))
 	end
-	--: is_function(rewrite, { results.Steps, notebooks.Page, String, results.Told(T), Function({ notebooks.Note }, {}) }, {})
 
 	local function make(page, asked, number, side)
 		--: is(page, notebooks.Page); is(asked, Asked); is(number, Number); is(side, Number)
+		--: returns(Optional(Card))
 		local content, own_side, schedule = page.document.content, asked.sides[side], asked.schedules[side]
 		if not own_side then return nil end
 		local source = content:sub(asked.from_source + 1, asked.to_source)
@@ -244,6 +249,7 @@ function M.open(options)
 		-- Looks again: next_ gets what is there now, if this card still says and is what it did.
 		local function again(steps, told, next_)
 			--: is(steps, results.Steps); is(told, results.Told(T)); is(next_, Function({ notebooks.Page, Asked, Number }, {}))
+			--: returns()
 			steps.now(page.note.read(function(result)
 				if result.is ~= "done" then return told(result) end
 				local now = result.value.document.content
@@ -259,9 +265,9 @@ function M.open(options)
 				next_(result.value, found, at)
 			end))
 		end
-		--: is_function(again, { results.Steps, results.Told(T), Function({ notebooks.Page, Asked, Number }, {}) }, {})
 		local function put(steps, there, now, at, text, told)
 			--: is(steps, results.Steps); is(there, notebooks.Page); is(now, Asked); is(at, Number); is(text, String); is(told, results.Told(Card))
+			--: returns()
 			rewrite(steps, there, there.document.content:sub(1, now.from_source) .. text .. there.document.content:sub(now.to_source + 1), told, function(note)
 				local function lost(trouble)
 					--: is(trouble, results.Trouble)
@@ -275,7 +281,6 @@ function M.open(options)
 				end))
 			end)
 		end
-		--: is_function(put, { results.Steps, notebooks.Page, Asked, Number, String, results.Told(Card) }, {})
 		local own = { question = blocks_of(own_side.question), answer = blocks_of(own_side.answer), properties = all, comes_back_at_unix_seconds = day and clock.from(day, 0, 0) or nil,
 		is_due = not (schedule and schedule.why_not) and (not day or days.number(day) <= days.number((clock.at(clock.now())))), is_same_as = function(other)
 			local mine, theirs = { note = page.note, number = number, side = side }, origins[other]
@@ -304,10 +309,10 @@ function M.open(options)
 		origins[own] = { note = page.note, number = number, side = side }
 		return own
 	end
-	--: is_function(make, { notebooks.Page, Asked, Number, Number }, { Optional(Card) })
 
 	local function list(told)
 		--: is(told, results.Told(List(Card)))
+		--: returns(Running)
 		local steps, all = results.steps(), {}
 		--: is(all, List(Card))
 		steps.now(results.list_all(function(hear) return notebook.find({ { is = "text has", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
@@ -315,6 +320,7 @@ function M.open(options)
 			if listed.is ~= "done" then return told(listed) end
 			local at = 0
 			local function go_on()
+				--: returns()
 				at = at + 1
 				local note = listed.value[at]
 				if not note then return told(results.done(all)) end
@@ -335,15 +341,14 @@ function M.open(options)
 					else told(page) end
 				end))
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end))
 		return steps.running
 	end
-	--: is_function(list, { results.Told(List(Card)) }, { Running })
 
 	local function written(blocks)
 		--: is(blocks, List(documents.Block))
+		--: returns(String, Optional(String))
 		local why = nil
 		--: is(why, Optional(String))
 		local text = markdown.written(blocks, function(what, reason) why = why or what .. ": " .. reason end, 1, obsidian.OWN):gsub("^%s+", ""):gsub("%s+$", "")
@@ -351,7 +356,6 @@ function M.open(options)
 		if text:find("\n%s*\n") then why = why or "a card in a note can't contain an empty line" end
 		return text, why
 	end
-	--: is_function(written, { List(documents.Block) }, { String, Optional(String) })
 
 	return { name = options.tag, find = function(wanted, told)
 		return list(function(listed)
@@ -391,6 +395,7 @@ function M.open(options)
 		if #again ~= 1 or #(again[1] or { sides = {} }).sides ~= 1 then return results.later(tools, told, results.failed("it would be read as something else")) end
 		local function into(note)
 			--: is(note, notebooks.Note)
+			--: returns()
 			steps.now(note.read(function(page)
 				if page.is ~= "done" then return told(page) end
 				local content = page.value.document.content
@@ -405,7 +410,6 @@ function M.open(options)
 				end)
 			end))
 		end
-		--: is_function(into, { notebooks.Note }, {})
 		steps.now(results.list_all(function(hear) return notebook.find({ { is = "text is", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
 			--: is(listed, results.Result(List(notebooks.Note)))
 			if listed.is ~= "done" then return told(listed) end
@@ -419,6 +423,5 @@ function M.open(options)
 		return steps.running
 	end }
 end
---: is_function(M.open, { Options }, { decks.Deck })
 
 return M

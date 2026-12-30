@@ -111,6 +111,7 @@ return function(connection, notes)
 	local function service(name, limits)
 		--: is(name, String)
 		--: is(limits, Limits)
+		--: returns(Service)
 		local errors = notes(name).errors
 
 		local function there(tell)
@@ -139,6 +140,7 @@ return function(connection, notes)
 
 		local function make(path)
 			--: is(path, String)
+			--: returns(Object)
 			local function send(request, done)
 				--: is(request, connections.Request)
 				--: is(done, Done)
@@ -263,7 +265,6 @@ return function(connection, notes)
 				end,
 			}
 		end
-		--: is_function(make, { String }, { Object })
 		return { name = name, object = make, there = there, only = function(rules)
 			--: is(rules, List(Rule))
 			local more = { unpack(limits) }
@@ -272,7 +273,6 @@ return function(connection, notes)
 			return service(name, more)
 		end }
 	end
-	--: is_function(service, { String, Limits }, { Service })
 
 	local function ask_bus(member, signature, write, done)
 		--: is(member, String)

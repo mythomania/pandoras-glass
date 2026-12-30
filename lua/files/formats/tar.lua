@@ -37,13 +37,13 @@ local function text(header, where)
 end
 local function number(header, from, count)
 	--: is(header, String); is(from, Number); is(count, Number)
+	--: returns(Number)
 	if (header:byte(from + 1) or 0) < 128 then return tonumber(header:sub(from + 1, from + count):match("^[%s%z]*([0-7]+)") or "0", 8) or 0 end
 	-- GNU: the bytes themselves, but for the first bit.
 	local all = (header:byte(from + 1) or 0) % 64
 	for i = 2, count do all = all * 256 + (header:byte(from + i) or 0) end
 	return all
 end
---: is_function(number, { String, Number, Number }, { Number })
 local function is_header(header)
 	--: is(header, String)
 	return #header == BLOCK and header:find("[^%z]") ~= nil and number(header, 148, 8) == sum_of(header)
@@ -51,6 +51,7 @@ end
 
 local function read_records(content)
 	--: is(content, String)
+	--: returns(Optional(Map(String, String)))
 	local records, from = {}, 1
 	--: is(records, Map(String, String))
 	while from <= #content do
@@ -63,10 +64,10 @@ local function read_records(content)
 	end
 	return records
 end
---: is_function(read_records, { String }, { Optional(Map(String, String)) })
 
 local function with_mode(header, is_program)
 	--: is(header, String); is(is_program, Boolean)
+	--: returns(String)
 	local mode = number(header, 100, 8)
 	local all = mode - mode % 512
 	for _, who in ipairs({ 64, 8, 1 }) do
@@ -75,7 +76,6 @@ local function with_mode(header, is_program)
 	end
 	return set(header, 100, ("%07o\0"):format(all % 8 ^ 7))
 end
---: is_function(with_mode, { String, Boolean }, { String })
 
 
 return function(tools)
@@ -98,6 +98,7 @@ return function(tools)
 		local function with(count, take)
 			--: is(count, Number)
 			--: is(take, Function({ String }, {}))
+			--: returns()
 			if at >= ahead_at and at + count <= ahead_at + #ahead then return take(ahead:sub(at - ahead_at + 1, at - ahead_at + count)) end
 			steps.now(file.read_part({ from_byte = at, count_bytes = math.max(count, AHEAD) }, function(got)
 				if got.is ~= "done" then return fail(got) end
@@ -105,7 +106,6 @@ return function(tools)
 				take(ahead:sub(1, count))
 			end))
 		end
-		--: is_function(with, { Number, Function({ String }, {}) }, {})
 		local function finish()
 			local listing = { items = items, problems = problems, loses_if_changed = {} } --: is(listing, archives.Listing)
 			blocks_of[listing] = blocks
@@ -114,6 +114,7 @@ return function(tools)
 		local function broken() fail(results.failed("this tar archive is damaged or incomplete")) end
 		local function add(header)
 			--: is(header, String)
+			--: returns()
 			local records, given = {}, own
 			--: is(records, Map(String, String))
 			for name, value in pairs(global) do records[name] = value end
@@ -151,7 +152,6 @@ return function(tools)
 			begins_at, map_bytes = at, 0
 			go_on()
 		end
-		--: is_function(add, { String }, {})
 		function look(header)
 			--: is(header, String)
 			if #header == 0 then return finish() end
@@ -167,6 +167,7 @@ return function(tools)
 				-- Its map goes on in more blocks, and each says at 504 whether there is another one.
 				local start = at
 				local function skip()
+					--: returns()
 					at = at + BLOCK
 					with(BLOCK, function(block)
 						if #block < BLOCK then return broken() end
@@ -177,7 +178,6 @@ return function(tools)
 						add(header)
 					end)
 				end
-				--: is_function(skip, {}, {})
 				return skip()
 			end
 			if kind ~= "x" and kind ~= "g" and kind ~= "L" and kind ~= "K" and kind ~= "X" then return add(header) end
@@ -215,6 +215,7 @@ return function(tools)
 	local function content(file, item)
 		--: is(file, files.File)
 		--: is(item, archives.Item)
+		--: returns(archives.Content)
 		local own = assert(known[item])
 		local entry = own.first and known[own.first] or own
 		local before = file.unpacks_before_bytes
@@ -227,7 +228,6 @@ return function(tools)
 			end)
 		end }
 	end
-	--: is_function(content, { files.File, archives.Item }, { archives.Content })
 
 	local function write(_, job, fail, next_)
 		--: is(job, archives.Job)
@@ -275,10 +275,10 @@ return function(tools)
 		end
 		local total = 0
 		local function after()
+			--: returns(List(archives.Segment))
 			local filled = new and new.is == "file" and not new.same_as and padding(new.content and #new.content or new.size_bytes or 0) or ""
 			return { archives.text(filled .. ("\0"):rep(2 * BLOCK)) }
 		end
-		--: is_function(after, {}, { List(archives.Segment) })
 		if new then
 			local content_bytes = new.content and #new.content or new.size_bytes or 0
 			local same_as, now, records, kind = new.same_as, tools.unix_time(), {}, FILE

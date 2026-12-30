@@ -70,8 +70,6 @@ local FORMS = {
 local PLACES = {
 	["a parameter"] = { "local function run(X, Y, H, T, I, M, L)\n--: is(X, Optional(Box)); is(Y, Optional(Number)); is(H, Optional(Function({ Number }, { Number }))); is(T, Optional(Map(Number, Number)))\n"
 		.. "--: is(I, Optional(Class)); is(M, Optional(Box)); is(L, List(Number))\n", "end" },
-	["a parameter, by is_function"] = { "local function run(X, Y, H, T, I, M, L)\n", "end\n--: is_function(run, { Optional(Box), Optional(Number), Optional(Function({ Number }, { Number })), "
-		.. "Optional(Map(Number, Number)), Optional(Class), Optional(Box), List(Number) }, {})" },
 	["a local"] = { "local function run()\nlocal X = box(box(nil)) --: is(X, Optional(Box))\nlocal Y = 2 --: is(Y, Optional(Number))\nlocal H = id --: is(H, Optional(Function({ Number }, { Number })))\n"
 		.. "local T = { 1, 2 } --: is(T, Optional(Map(Number, Number)))\nlocal I = Class.new(1) --: is(I, Optional(Class))\nlocal M, L = X, { 1 } --: is(L, List(Number)); is(M, Optional(Box))\n", "end" },
 	["a local without a type"] = { "local function run(...)\nlocal X, Y, H, T, I = box(box(nil)), 2, function(n) return n + 0 end, { 1, 2 }, Class.new(1)\nlocal M, L = X, { 1 }\n", "end" },
@@ -83,7 +81,7 @@ local PLACES = {
 	["a field"] = { "local function run(o, H, T, I, M, L)\n--: is(o, Holder); is(H, Optional(Function({ Number }, { Number }))); is(T, Optional(Map(Number, Number)))\n"
 		.. "--: is(I, Optional(Class)); is(M, Optional(Box)); is(L, List(Number))\n", "end", { X = "o.x", Y = "o.y" } },
 }
-local CALLS = { ["a parameter"] = "run(box(box(nil)), 2, id, { 1, 2 }, Class.new(1), box(nil), { 1 })", ["a parameter, by is_function"] = "run(box(box(nil)), 2, id, { 1, 2 }, Class.new(1), box(nil), { 1 })",
+local CALLS = { ["a parameter"] = "run(box(box(nil)), 2, id, { 1, 2 }, Class.new(1), box(nil), { 1 })",
 	["a local"] = "run()", ["a local without a type"] = "run()", ["an upvalue"] = "run()", ["a loop variable"] = "run({ box(box(nil)) }, { 2 }, { id }, { { 1, 2 } }, { Class.new(1) }, box(nil), { 1 })",
 	["a field"] = "run({ x = box(box(nil)), y = 2, h = id }, id, { 1, 2 }, Class.new(1), box(nil), { 1 })" }
 

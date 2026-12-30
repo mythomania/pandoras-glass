@@ -39,17 +39,17 @@ local NONE = 2 ^ 63
 
 function M.number(whole)
 	--: is(whole, Optional(wire.Whole))
+	--: returns(Optional(Number))
 	local number = whole and tonumber(whole)
 	if not number or number >= NONE then return nil end
 	return number
 end
---: is_function(M.number, { Optional(wire.Whole) }, { Optional(Number) })
 function M.seconds(whole)
 	--: is(whole, Optional(wire.Whole))
+	--: returns(Optional(Number))
 	local number = M.number(whole)
 	return number and number > 0 and number / 1e6 or nil
 end
---: is_function(M.seconds, { Optional(wire.Whole) }, { Optional(Number) })
 
 -- What a generated `follow` tells first, and no more of it.
 function M.once(steps, follow, fail, next_)
@@ -57,6 +57,7 @@ function M.once(steps, follow, fail, next_)
 	--: is(follow, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { live.Live }))
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ T }, {}))
+	--: returns()
 	bus_outcomes.ask(steps, false, function(done)
 		local stop, is_told = function() end, false
 		local own = follow(function(all, problem)
@@ -69,7 +70,6 @@ function M.once(steps, follow, fail, next_)
 		return own.stop
 	end, fail, next_)
 end
---: is_function(M.once, { results.Steps, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { live.Live }), Function({ results.Trouble }, {}), Function({ T }, {}) }, {})
 
 function M.new(tools, service)
 	--: is(tools, results.Tools)
@@ -160,9 +160,9 @@ function M.new(tools, service)
 		--: is(start, Function({ services.Object, services.Options, Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ T }, {}))
+		--: returns()
 		bus_outcomes.ask(steps, true, function(done) return start(object, OPTIONS, done) end, fail, next_)
 	end
-	--: is_function(own.call, { results.Steps, Function({ services.Object, services.Options, Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }), Function({ results.Trouble }, {}), Function({ T }, {}) }, {})
 
 	-- begun(): once it's under way.
 	function own.run_job(steps, how, name, fail, next_, begun)
@@ -172,6 +172,7 @@ function M.new(tools, service)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		--: is(begun, Optional(Function({}, {})))
+		--: returns()
 		-- It can end before the answer that says which it is.
 		local job, ended, is_over = nil, {}, false
 		--: is(job, Optional(String)); is(ended, Map(String, String))
@@ -210,11 +211,11 @@ function M.new(tools, service)
 		elseif how == "stop" then own.call(steps, function(to, options, done) return manager.call.StopUnit(to, name, "replace", options, done) end, lost, function(answer) took(answer.job) end)
 		else own.call(steps, function(to, options, done) return manager.call.RestartUnit(to, name, "replace", options, done) end, lost, function(answer) took(answer.job) end) end
 	end
-	--: is_function(own.run_job, { results.Steps, JobKind, String, Function({ results.Trouble }, {}), Function({}, {}), Optional(Function({}, {})) }, {})
 
 	function own.follow(name, tell)
 		--: is(name, String)
 		--: is(tell, Function({ Optional(Both), Optional(String) }, {}))
+		--: returns(Function({}, {}))
 		local is_stopped, stops, steps = false, {}, results.steps()
 		--: is(stops, List(Function({}, {})))
 		local begin = function() end
@@ -255,7 +256,6 @@ function M.new(tools, service)
 			for _, one in ipairs(stops) do one() end
 		end
 	end
-	--: is_function(own.follow, { String, Function({ Optional(Both), Optional(String) }, {}) }, { Function({}, {}) })
 
 	return own
 end

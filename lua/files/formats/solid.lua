@@ -28,13 +28,13 @@ local function tail_of(file, from_byte, size)
 	--: is(file, files.File)
 	--: is(from_byte, Number)
 	--: is(size, Number)
+	--: returns(files.File)
 	local tail = { is_same_as = function() return false end, size_bytes = size - from_byte, unpacks_before_bytes = file.unpacks_before_bytes and file.unpacks_before_bytes + from_byte, loses_if_changed = {}, read = function() error("it's set below") end, read_part = function(range, told)
 		return file.read_part({ from_byte = from_byte + range.from_byte, count_bytes = math.max(0, math.min(range.count_bytes, size - from_byte - range.from_byte)) }, told)
 	end } --: is(tail, files.File)
 	tail.read = function(told) return files.read_whole(tail, told) end
 	return tail
 end
---: is_function(tail_of, { files.File, Number, Number }, { files.File })
 
 return function(options, kind)
 	--: is(options, Options)
@@ -71,13 +71,16 @@ return function(options, kind)
 			steps.now(files.find_size(file, function(size)
 				if size.is ~= "done" then return fail(size) end
 				local tail = tail_of(file, from_byte, size.value)
-				local function open() return options.libarchive.read(tail, tail.size_bytes, FORMATS[kind] or {}, {}) end
-				--: is_function(open, {}, { libarchives.Archive })
+				local function open()
+					--: returns(libarchives.Archive)
+					return options.libarchive.read(tail, tail.size_bytes, FORMATS[kind] or {}, {})
+				end
 				local archive, stream, before, by_path = open(), entries(tools, open), 0, {}
 				--: is(by_path, Map(String, archives.Item))
 				local listing = { items = {}, problems = {}, loses_if_changed = {} } --: is(listing, archives.Listing)
 				local items = listing.items
 				local function go_on()
+					--: returns()
 					steps.now(archive.next_entry(function(result)
 						if result.is ~= "done" then
 							archive.close()
@@ -105,7 +108,6 @@ return function(options, kind)
 						go_on()
 					end))
 				end
-				--: is_function(go_on, {}, {})
 				go_on()
 			end))
 		end)
@@ -114,13 +116,13 @@ return function(options, kind)
 	local function content(file, item)
 		--: is(file, files.File)
 		--: is(item, archives.Item)
+		--: returns(archives.Content)
 		local entry = assert(known[item])
 		local held = entry.first or item
 		local own, stream = known[held] or entry, assert(streams[held])
 		if own.is_encrypted then return { unpacks_before_bytes = own.before_bytes, read_part = function(_, told) return results.later(tools, told, results.failed("it's encrypted")) end } end
 		return { unpacks_before_bytes = own.before_bytes + (file.unpacks_before_bytes or 0), read_part = unpacked.reader(tools, function() return stream(own.index) end, held.size_bytes) }
 	end
-	--: is_function(content, { files.File, archives.Item }, { archives.Content })
 
 	return archives.format({ tools = tools, codec = { name = kind, needs_size = true, takes_pieces = false, has_links = false, has_programs = false, has_same_files = false, write = nil, list = list, content = content, recognize = function(file, told)
 		local steps = results.steps()

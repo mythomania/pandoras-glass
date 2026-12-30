@@ -59,12 +59,13 @@ local NO = { no = true, n = true, ["false"] = true, off = true } --: is(NO, Set(
 
 local function trimmed(text)
 	--: is(text, String)
+	--: returns(String)
 	return text:match("^%s*(.-)%s*$") or ""
 end
---: is_function(trimmed, { String }, { String })
 
 local function kind_of(is, choices, is_list)
 	--: is(is, String); is(choices, List(String)); is(is_list, Boolean)
+	--: returns(Optional(Kind))
 	local own = nil --: is(own, Optional(Kind))
 	if is == "text" then own = { is = "text", choices = choices, is_list = is_list }
 	elseif is == "number" then own = { is = "number", choices = choices, is_list = is_list }
@@ -74,11 +75,11 @@ local function kind_of(is, choices, is_list)
 	elseif is == "thing" then own = { is = "thing", choices = choices, is_list = is_list } end
 	return own
 end
---: is_function(kind_of, { String, List(String), Boolean }, { Optional(Kind) })
 
 -- The texts between the parentheses of OneOf("a", "b"), written as Lua writes them in double quotes.
 local function literals(text)
 	--: is(text, String)
+	--: returns(Optional(List(String)))
 	local out, at = {}, 1 --: is(out, List(String))
 	while true do
 		local from = text:find("%S", at)
@@ -102,10 +103,10 @@ local function literals(text)
 		at = next_ + 1
 	end
 end
---: is_function(literals, { String }, { Optional(List(String)) })
 
 local function read(text, may_be_list)
 	--: is(text, String); is(may_be_list, Boolean)
+	--: returns(Optional(Kind), Optional(String))
 	text = trimmed(text)
 	local inner = text:match("^List%s*%((.*)%)$")
 	if inner then
@@ -124,13 +125,16 @@ local function read(text, may_be_list)
 	if not is then return nil, "“" .. text .. "” is none of String, Number, Boolean, times.days.Day, pdog.thing.Thing, OneOf(…) and List(…)" end
 	return kind_of(is, {}, false), nil
 end
---: is_function(read, { String, Boolean }, { Optional(Kind), Optional(String) })
 
-function M.read(text) return read(text, true) end
---: is_function(M.read, { String }, { Optional(Kind), Optional(String) })
+function M.read(text)
+	--: is(text, String)
+	--: returns(Optional(Kind), Optional(String))
+	return read(text, true)
+end
 
 function M.write(kind)
 	--: is(kind, Kind)
+	--: returns(String)
 	local own = "String"
 	for name, is in pairs(NAMES) do if is == kind.is then own = name end end
 	if kind.is == "one of" then
@@ -140,45 +144,45 @@ function M.write(kind)
 	end
 	return kind.is_list and "List(" .. own .. ")" or own
 end
---: is_function(M.write, { Kind }, { String })
 
 local ONE = { text = "Text", number = "Number", ["yes or no"] = "Yes or no", date = "Date", thing = "Item" } --: is(ONE, Map(String, String))
 local MANY = { text = "texts", number = "numbers", ["yes or no"] = "yes or no", date = "dates", thing = "items" } --: is(MANY, Map(String, String))
 function M.label(kind)
 	--: is(kind, Kind)
+	--: returns(String)
 	if kind.is == "one of" then return (kind.is_list and "Several of: " or "One of: ") .. table.concat(kind.choices, ", ") end
 	return kind.is_list and "List of " .. (MANY[kind.is] or "") or ONE[kind.is] or ""
 end
---: is_function(M.label, { Kind }, { String })
 
 -- "2026-12-27" -> the first second of that day, in UTC: a date is the same day everywhere.
 local function date_of(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	local year, month, date = text:match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)$")
 	local day = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(date or "") or 0 } --: is(day, days.Day)
 	if not year or not days.is_real(day) then return nil end
 	return days.number(day) * DAY
 end
---: is_function(date_of, { String }, { Optional(Number) })
 
 local function number_text(number)
 	--: is(number, Number)
+	--: returns(String)
 	return ("%.14g"):format(number)
 end
---: is_function(number_text, { Number }, { String })
 
 local function time_text(unix_seconds)
 	--: is(unix_seconds, Number)
+	--: returns(String)
 	local day = days.from_number(math.floor(unix_seconds / DAY))
 	local own = ("%04d-%02d-%02d"):format(day.year, day.month, day.day)
 	local rest = unix_seconds % DAY
 	if rest == 0 then return own end
 	return own .. (" %02d:%02d"):format(math.floor(rest / 3600), math.floor(rest / 60) % 60)
 end
---: is_function(time_text, { Number }, { String })
 
 local function one_value(kind, name, typed)
 	--: is(kind, Kind); is(name, String); is(typed, String)
+	--: returns(Optional(Property), Optional(String))
 	local own = nil --: is(own, Optional(Property))
 	if typed == "" then return nil, "it has no value" end
 	if kind.is == "number" then
@@ -199,10 +203,10 @@ local function one_value(kind, name, typed)
 	else own = { is = "text", name = name, text = typed } end
 	return own, nil
 end
---: is_function(one_value, { Kind, String, String }, { Optional(Property), Optional(String) })
 
 function M.value(kind, name, typed)
 	--: is(kind, Kind); is(name, String); is(typed, String)
+	--: returns(Optional(List(Property)), Optional(String))
 	local out = {} --: is(out, List(Property))
 	if not kind.is_list then
 		local own, why = one_value(kind, name, trimmed(typed))
@@ -221,35 +225,35 @@ function M.value(kind, name, typed)
 	if #out == 0 then return nil, "it has no value" end
 	return out, nil
 end
---: is_function(M.value, { Kind, String, String }, { Optional(List(Property)), Optional(String) })
 
 function M.to_text(one)
 	--: is(one, Property)
+	--: returns(String)
 	if one.is == "text" then return one.text
 	elseif one.is == "number" then return number_text(one.number)
 	elseif one.is == "time" then return time_text(one.unix_seconds)
 	else return one.is_so and "yes" or "no" end
 end
---: is_function(M.to_text, { Property }, { String })
 
 function M.said(one)
 	--: is(one, Property)
+	--: returns(String)
 	if one.is == "yes or no" then return one.is_so and "Yes" or "No" end
 	return M.to_text(one)
 end
---: is_function(M.said, { Property }, { String })
 
 function M.from_text(kind, name, text)
 	--: is(kind, Kind); is(name, String); is(text, String)
+	--: returns(List(Property))
 	local as_it_is = { { is = "text", name = name, text = text } } --: is(as_it_is, List(Property))
 	return M.value(kind, name, text) or as_it_is
 end
---: is_function(M.from_text, { Kind, String, String }, { List(Property) })
 
 -- What a text can be written as besides a text, each as a list, as one value is a list of one.
 local WRITTEN = { { is = "number", choices = {}, is_list = true }, { is = "date", choices = {}, is_list = true }, { is = "yes or no", choices = {}, is_list = true } } --: is(WRITTEN, List(Kind))
 function M.readings(properties)
 	--: is(properties, List(Property))
+	--: returns(List(Property))
 	local out = {} --: is(out, List(Property))
 	for i, one in ipairs(properties) do out[i] = one end
 	for _, one in ipairs(properties) do
@@ -264,20 +268,20 @@ function M.readings(properties)
 	end
 	return out
 end
---: is_function(M.readings, { List(Property) }, { List(Property) })
 
 function M.sorts(all)
 	--: is(all, List(Property))
+	--: returns(Optional(OneOf(String, Number)))
 	local first, texts = all[1], {} --: is(texts, List(String))
 	if not first then return nil end
 	if first.is == "number" then return first.number elseif first.is == "time" then return first.unix_seconds elseif first.is == "yes or no" then return first.is_so and 1 or 0 end
 	for i, one in ipairs(all) do texts[i] = fold(M.to_text(one)) end
 	return table.concat(texts, ", ")
 end
---: is_function(M.sorts, { List(Property) }, { Optional(OneOf(String, Number)) })
 
 function M.span(text)
 	--: is(text, String)
+	--: returns(Optional(Number), Optional(Number))
 	local year, month, date = text:match("^(%d%d%d%d)$"), nil, nil --: is(month, Optional(String)); is(date, Optional(String))
 	if not year then year, month = text:match("^(%d%d%d%d)%-(%d%d?)$") end
 	if not year then year, month, date = text:match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)$") end
@@ -289,10 +293,10 @@ function M.span(text)
 	local next_ = month and m < 12 and { year = y, month = m + 1, day = 1 } or { year = y + 1, month = 1, day = 1 } --: is(next_, days.Day)
 	return from, days.number(next_) * DAY
 end
---: is_function(M.span, { String }, { Optional(Number), Optional(Number) })
 
 function M.compared(wanted, read)
 	--: is(wanted, String); is(read, Function({ String }, { Optional(Number), Optional(Number) }))
+	--: returns(Optional(Bounds))
 	local own = { from = nil, to = nil, above = nil, below = nil } --: is(own, Bounds)
 	local first, last = wanted:match("^(.-)%.%.(.*)$")
 	if first and last then
@@ -308,37 +312,37 @@ function M.compared(wanted, read)
 	if sign == ">=" then own.from = low elseif sign == "<=" then own.to = high elseif sign == ">" then own.above = high elseif sign == "<" then own.below = low else own.from, own.to = low, high end
 	return own
 end
---: is_function(M.compared, { String, Function({ String }, { Optional(Number), Optional(Number) }) }, { Optional(Bounds) })
 
 -- "number from to" has both of its ends in it, so an end that isn't to be in it is taken out by a second condition.
 function M.numbers(name, bounds)
 	--: is(name, String); is(bounds, Bounds)
+	--: returns(List(property.Condition))
 	local above, below = bounds.above, bounds.below
 	local out = { { is = "number from to", name = name, from = bounds.from or above, to = bounds.to or below } } --: is(out, List(property.Condition))
 	if above then out[#out + 1] = { is = "not", condition = { is = "number from to", name = name, from = above, to = above } } end
 	if below then out[#out + 1] = { is = "not", condition = { is = "number from to", name = name, from = below, to = below } } end
 	return out
 end
---: is_function(M.numbers, { String, Bounds }, { List(property.Condition) })
 
 -- A span of time ends with the first second after it, which "time from before" doesn't have in it: so the end of a span is its `before`, and what is beyond a span
 -- begins there.
 function M.times(name, bounds)
 	--: is(name, String); is(bounds, Bounds)
+	--: returns(List(property.Condition))
 	local out = { { is = "time from before", name = name, from_unix_seconds = bounds.from or bounds.above, before_unix_seconds = bounds.to or bounds.below } } --: is(out, List(property.Condition))
 	return out
 end
---: is_function(M.times, { String, Bounds }, { List(property.Condition) })
 
 local function number_of(text)
 	--: is(text, String)
+	--: returns(Optional(Number), Optional(Number))
 	local n = tonumber(text)
 	return n, n
 end
---: is_function(number_of, { String }, { Optional(Number), Optional(Number) })
 
 function M.conditions(kind, name, wanted)
 	--: is(kind, Kind); is(name, String); is(wanted, String)
+	--: returns(Optional(List(property.Condition)))
 	local out = {} --: is(out, List(property.Condition))
 	if kind.is == "number" then
 		local bounds = M.compared(wanted, number_of)
@@ -354,6 +358,5 @@ function M.conditions(kind, name, wanted)
 	else out[1] = { is = "text has", name = name, text = wanted } end
 	return out
 end
---: is_function(M.conditions, { Kind, String, String }, { Optional(List(property.Condition)) })
 
 return M

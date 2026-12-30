@@ -35,16 +35,17 @@ local function word_of(name)
 end
 local function key(name)
 	--: is(name, String)
+	--: returns(String, String)
 	if name:find("^[%a_][%w_]*$") and not RESERVED[name] then return name, "." .. name end
 	local own = "[" .. ("%q"):format(name):gsub("\\\n", "\\n"):gsub("[%z\1-\31\127]", "?") .. "]"
 	return own, own
 end
---: is_function(key, { String }, { String, String })
 
 function M.write(service, wanted, about)
 	--: is(service, services.Service)
 	--: is(wanted, Optional(List(String)))
 	--: is(about, String)
+	--: returns(String)
 	local names = service.names
 	local declared, functions, bodies = {}, {}, {}
 	--: is(declared, List(String)); is(functions, List(String)); is(bodies, List(String))
@@ -73,12 +74,13 @@ function M.write(service, wanted, about)
 		--: is(text, String)
 		--: is(writing, String)
 		--: is(reading, String)
-		functions[#functions + 1] = ("function M.write_%s(value)\n\t--: is(value, %s)\n%send\n--: is_function(M.write_%s, { %s }, { Json })\nfunction M.read_%s(value)\n\t--: is(value, Optional(Json))\n%send\n--: is_function(M.read_%s, { Optional(Json) }, { Optional(%s) })\n")
-			:format(name, text, writing, name, text, name, reading, name, text)
+		functions[#functions + 1] = ("function M.write_%s(value)\n\t--: is(value, %s)\n\t--: returns(Json)\n%send\nfunction M.read_%s(value)\n\t--: is(value, Optional(Json))\n\t--: returns(Optional(%s))\n%send\n")
+			:format(name, text, writing, name, text, reading)
 	end
 	-- One of several types that isn't null, or nil if there are more.
 	local function real_one(own)
 		--: is(own, types.Either)
+		--: returns(Optional(Type), Boolean)
 		local real, has_null = {}, false
 		--: is(real, List(Type))
 		for _, one in ipairs(own.types) do
@@ -87,7 +89,6 @@ function M.write(service, wanted, about)
 		end
 		return #real == 1 and real[1] or nil, has_null
 	end
-	--: is_function(real_one, { types.Either }, { Optional(Type), Boolean })
 	-- May be null, which is nil then.
 	local function can_be_null(type_)
 		--: is(type_, Type)
@@ -100,6 +101,7 @@ function M.write(service, wanted, about)
 	local function record(name, own)
 		--: is(name, String)
 		--: is(own, types.Record)
+		--: returns()
 		local parts, writes, reads, gives = {}, { "\tlocal fields = {}\n\t--: is(fields, schema.Fields)\n" }, { "\tlocal fields = schema.fields(value)\n\tif not fields then return nil end\n" }, {}
 		--: is(parts, List(String)); is(writes, List(String)); is(reads, List(String)); is(gives, List(String))
 		for i, field in ipairs(own.fields) do
@@ -117,10 +119,10 @@ function M.write(service, wanted, about)
 		declared[#declared + 1] = "--: " .. name .. " = { " .. table.concat(parts, ", ") .. " }"
 		put(name, name, table.concat(writes), table.concat(reads))
 	end
-	--: is_function(record, { String, types.Record }, {})
 
 	local function list_of(one)
 		--: is(one, Known)
+		--: returns(Known)
 		local text = "List(" .. one.text .. ")"
 		local before = by_text[text]
 		if before then return before end
@@ -131,9 +133,9 @@ function M.write(service, wanted, about)
 			("\tlocal items, own = schema.items(value), {}\n\t--: is(own, %s)\n\tif not items then return nil end\n\tfor i, each in ipairs(items) do\n\t\tlocal one = M.read_%s(each)\n\t\tif one == nil then return nil end\n\t\town[i] = one\n\tend\n\treturn own\n"):format(text, one.name))
 		return own
 	end
-	--: is_function(list_of, { Known }, { Known })
 	local function map_of(one)
 		--: is(one, Known)
+		--: returns(Known)
 		local text = "Map(String, " .. one.text .. ")"
 		local before = by_text[text]
 		if before then return before end
@@ -144,12 +146,12 @@ function M.write(service, wanted, about)
 			("\tlocal fields, own = schema.fields(value), {}\n\t--: is(own, %s)\n\tif not fields then return nil end\n\tfor name, each in pairs(fields) do\n\t\tlocal one = M.read_%s(each)\n\t\tif one == nil then return nil end\n\t\town[name] = one\n\tend\n\treturn own\n"):format(text, one.name))
 		return own
 	end
-	--: is_function(map_of, { Known }, { Known })
 
 	-- hint: what to call it if it has no name.
 	function known(type_, hint)
 		--: is(type_, Type)
 		--: is(hint, String)
+		--: returns(Known)
 		local called = type_.is == "named" and type_.name or nil
 		local before = called and by_name[called]
 		if before then return before end
@@ -183,7 +185,6 @@ function M.write(service, wanted, about)
 		if called then by_name[called] = result end
 		return result
 	end
-	--: is_function(known, { Type, String }, { Known })
 
 	local is_wanted = {}
 	--: is(is_wanted, Set(String))
@@ -226,8 +227,8 @@ function M.write(service, wanted, about)
 			declared[#declared + 1] = "--: " .. takes .. " = { " .. table.concat(parts, ", ") .. " }"
 			local gives = known(operation.gives, called .. "_gives")
 			local first = operation.about:match("^%s*([^\n]*)") or ""
-			bodies[#bodies + 1] = (first ~= "" and "-- " .. first:sub(1, 200):gsub("%s+$", "") .. "\n" or "") .. ("function M.%s(connection, arguments, done, hearing)\n\t--: is(connection, services.Connection)\n\t--: is(arguments, %s)\n\t--: is(done, Function({ Optional(%s), services.Outcome }, {}))\n\t--: is(hearing, Optional(Hearing))\n\tlocal own = {}\n\t--: is(own, services.Arguments)\n%s\treturn connection.call(%s, own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)\n\t\tif outcome.is == \"answer\" then done(M.read_%s(outcome.value), outcome) else done(nil, outcome) end\n\tend })\nend\n--: is_function(M.%s, { services.Connection, %s, Function({ Optional(%s), services.Outcome }, {}), Optional(Hearing) }, { services.Call })\n")
-				:format(called, takes, gives.text, table.concat(writes), ("%q"):format(operation.name), gives.name, called, takes, gives.text)
+			bodies[#bodies + 1] = (first ~= "" and "-- " .. first:sub(1, 200):gsub("%s+$", "") .. "\n" or "") .. ("function M.%s(connection, arguments, done, hearing)\n\t--: is(connection, services.Connection)\n\t--: is(arguments, %s)\n\t--: is(done, Function({ Optional(%s), services.Outcome }, {}))\n\t--: is(hearing, Optional(Hearing))\n\t--: returns(services.Call)\n\tlocal own = {}\n\t--: is(own, services.Arguments)\n%s\treturn connection.call(%s, own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)\n\t\tif outcome.is == \"answer\" then done(M.read_%s(outcome.value), outcome) else done(nil, outcome) end\n\tend })\nend\n")
+				:format(called, takes, gives.text, table.concat(writes), ("%q"):format(operation.name), gives.name)
 		end
 	end
 	return "-- " .. about .. " Made by lua/net/from_specifications/module.lua: don't change it here.\n" .. [[
@@ -248,40 +249,39 @@ function M.is_something(value)
 end
 function M.write_any(value)
 	--: is(value, Json)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_any, { Json }, { Json })
 function M.read_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Json))
 	return value
 end
---: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
 function M.write_text(value)
 	--: is(value, String)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_text, { String }, { Json })
 M.read_text = schema.text
 function M.write_number(value)
 	--: is(value, Number)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_number, { Number }, { Json })
 M.read_number = schema.number
 function M.write_boolean(value)
 	--: is(value, Boolean)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_boolean, { Boolean }, { Json })
 function M.read_boolean(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
 
 ]] .. table.concat(functions, "\n") .. "\n" .. table.concat(bodies, "\n") .. "\nreturn M\n"
 end
---: is_function(M.write, { services.Service, Optional(List(String)), String }, { String })
 
 return M

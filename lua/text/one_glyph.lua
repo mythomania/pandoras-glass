@@ -90,6 +90,8 @@ end
 
 local function glyf_reader(tables, count)
 	--: is(tables, Tables)
+	--: is(count, Number)
+	--: returns(Optional(Reader))
 	local glyf, loca, head, hhea, hmtx = tables.glyf, tables.loca, tables.head, tables.hhea, tables.hmtx
 	if not (glyf and loca and head and hhea and hmtx) then return nil end
 	local head_bytes, hhea_bytes = text(head, 0, 54), text(hhea, 0, 36)
@@ -177,7 +179,6 @@ local function glyf_reader(tables, count)
 		return true
 	end
 end
---: is_function(glyf_reader, { Tables, Number }, { Optional(Reader) })
 
 -- CFF and CFF2 ----------------------------------------------------------------
 
@@ -244,6 +245,8 @@ local function integer(value) return char(29) .. u32(value) end
 --: Index = { at = Number, count = Number, offset_size = Number, offsets = Number, data = Number, finish = Number }
 local function read_index(t, at, count_size)
 	--: is(t, Table)
+	--: is(at, Number); is(count_size, Number)
+	--: returns(Optional(Index))
 	local count = read(t, at, count_size)
 	if not count then return nil end
 	local offsets = at + count_size + 1
@@ -258,7 +261,6 @@ local function read_index(t, at, count_size)
 	if not last then return nil end
 	return { at = at, count = count, offset_size = size, offsets = offsets, data = data, finish = data + last }
 end
---: is_function(read_index, { Table, Number, Number }, { Optional(Index) })
 
 local function index_item(t, index, i)
 	--: is(t, Table)
@@ -278,6 +280,8 @@ end
 -- fd(gid) -> which font dictionary has the subroutines of a glyph.
 local function fd_select(t, at, count)
 	--: is(t, Table)
+	--: is(at, Number); is(count, Number)
+	--: returns(Optional(Function({ Number }, { Optional(Number) })))
 	local format = read(t, at, 1)
 	if format == 0 then
 		return function(gid) return read(t, at + 1 + gid, 1) end
@@ -296,7 +300,6 @@ local function fd_select(t, at, count)
 		return number(bytes, 3 * lo + 2, 1)
 	end
 end
---: is_function(fd_select, { Table, Number, Number }, { Optional(Function({ Number }, { Optional(Number) })) })
 
 -- The private dictionary that font dictionary `font` names, with its
 -- subroutines after it, as they are found from there.
@@ -332,6 +335,8 @@ local MOST_ROUTINES = 65536
 local function cff_reader(t, count, is_2)
 	--: is(t, Table)
 	--: is(is_2, Boolean)
+	--: is(count, Number)
+	--: returns(Optional(Reader))
 	local count_size = is_2 and 4 or 2
 	local header = read(t, 2, 1)
 	if not header or read(t, 0, 1) ~= (is_2 and 2 or 1) then return nil end
@@ -371,6 +376,8 @@ local function cff_reader(t, count, is_2)
 	if (array and not fonts) or (select and not fd) or (is_2 and not fonts) then return nil end
 
 	local function make_start(which)
+		--: is(which, Number)
+		--: returns(Optional(String))
 		local font = top
 		if fonts then
 			local bytes = index_item(t, fonts, which)
@@ -400,7 +407,6 @@ local function cff_reader(t, count, is_2)
 			index_of(integer(glyphs_at) .. char(CHARSTRINGS) .. integer(#private) .. integer(private_at) .. char(PRIVATE), 2),
 			no_strings, globals, private, routines })
 	end
-	--: is_function(make_start, { Number }, { Optional(String) })
 
 	local starts = {}
 	--: is(starts, Map(Number, String))
@@ -421,7 +427,6 @@ local function cff_reader(t, count, is_2)
 		return true
 	end
 end
---: is_function(cff_reader, { Table, Number, Boolean }, { Optional(Reader) })
 
 -- CBLC and CBDT ----------------------------------------------------------------
 
@@ -431,6 +436,7 @@ local STRIKE = 48
 local function bitmap_reader(cblc, cbdt)
 	--: is(cblc, Table)
 	--: is(cbdt, Table)
+	--: returns(Optional(Reader))
 	local index = cblc:all()
 	local head = text(cbdt, 0, 4)
 	local strikes = index and number(index, 4, 4)
@@ -440,6 +446,8 @@ local function bitmap_reader(cblc, cbdt)
 	-- or nil when the strike doesn't have it.
 	--: Place = { format = Number, image = Number, at = Number, size = Number, metrics = String }
 	local function find(at, gid)
+		--: is(at, Number); is(gid, Number)
+		--: returns(Optional(Place), Optional(Boolean))
 		local array, count = number(index, at, 4) or 0, number(index, at + 8, 4) or 0
 		for i = 0, count - 1 do
 			local first, last = number(index, array + 8 * i, 2), number(index, array + 8 * i + 2, 2)
@@ -465,7 +473,6 @@ local function bitmap_reader(cblc, cbdt)
 		end
 		return nil
 	end
-	--: is_function(find, { Number, Number }, { Optional(Place), Optional(Boolean) })
 
 	return function(gid, out)
 		--: is(out, Bytes)
@@ -495,12 +502,12 @@ local function bitmap_reader(cblc, cbdt)
 		return true
 	end
 end
---: is_function(bitmap_reader, { Table, Table }, { Optional(Reader) })
 
 -- A face ------------------------------------------------------------------------
 
 local function one_glyph(tables)
 	--: is(tables, Tables)
+	--: returns(Optional(Function({ Number }, { Optional(Bytes) })))
 	local count = tables.maxp and read(tables.maxp, 4, 2)
 	local version = tables.maxp and text(tables.maxp, 0, 4)
 	if not count or not version then return nil end
@@ -543,6 +550,5 @@ local function one_glyph(tables)
 		return out
 	end
 end
---: is_function(one_glyph, { Tables }, { Optional(Function({ Number }, { Optional(Bytes) })) })
 
 return one_glyph

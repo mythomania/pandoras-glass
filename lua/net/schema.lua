@@ -24,26 +24,26 @@ local M = {}
 
 function M.fields(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Fields))
 	if type(value) == "table" and value.is == "object" then return value.fields end
 	return nil
 end
---: is_function(M.fields, { Optional(Json) }, { Optional(Fields) })
 function M.items(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Json)))
 	if type(value) == "table" and value.is == "list" then return value.items end
 	return nil
 end
---: is_function(M.items, { Optional(Json) }, { Optional(List(Json)) })
 function M.text(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(String))
 	return type(value) == "string" and value or nil
 end
---: is_function(M.text, { Optional(Json) }, { Optional(String) })
 function M.number(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Number))
 	return type(value) == "number" and value or nil
 end
---: is_function(M.number, { Optional(Json) }, { Optional(Number) })
 local NONE = {}
 --: is(NONE, Fields)
 local fields_of, items_of, text_of, number_of = M.fields, M.items, M.text, M.number
@@ -51,17 +51,18 @@ local fields_of, items_of, text_of, number_of = M.fields, M.items, M.text, M.num
 -- In the order of their names, so that a description always gives the same.
 function M.sorted(fields)
 	--: is(fields, Fields)
+	--: returns(List(String))
 	local names = {}
 	--: is(names, List(String))
 	for name in pairs(fields) do names[#names + 1] = name end
 	table.sort(names)
 	return names
 end
---: is_function(M.sorted, { Fields }, { List(String) })
 
 function M.at(document, pointer)
 	--: is(document, Json)
 	--: is(pointer, String)
+	--: returns(Optional(Json))
 	local value = document
 	for part in pointer:gsub("^#", ""):gmatch("/([^/]*)") do
 		--: is(part, String)
@@ -76,15 +77,14 @@ function M.at(document, pointer)
 	end
 	return value
 end
---: is_function(M.at, { Json, String }, { Optional(Json) })
 
 -- As the text had them, if that is known (json.read_in_order).
 local function in_order(value)
 	--: is(value, Optional(Json))
+	--: returns(List(String))
 	if type(value) ~= "table" or value.is ~= "object" then return {} end
 	return value.order or M.sorted(value.fields)
 end
---: is_function(in_order, { Optional(Json) }, { List(String) })
 
 -- What a Type doesn't have. Whoever checks by it alone finds less than there may be wrong.
 local UNCHECKED = { "if", "not", "contains", "multipleOf", "uniqueItems", "pattern", "propertyNames", "dependencies", "dependentRequired", "dependentSchemas", "minProperties", "maxProperties" }
@@ -103,8 +103,11 @@ function M.reader(document, gaps, among)
 	--: is(waiting, List(String))
 	local R = { names = names }
 
-	local function gap(place, what) gaps[#gaps + 1] = { place = place, what = what } end
-	--: is_function(gap, { String, String }, {})
+	local function gap(place, what)
+		--: is(place, String); is(what, String)
+		--: returns()
+		gaps[#gaps + 1] = { place = place, what = what }
+	end
 
 	-- The name for what a reference leads to. Two that end alike get their whole path.
 	local given = {}
@@ -126,6 +129,7 @@ function M.reader(document, gaps, among)
 	--: is(resources, Map(String, Json)); is(anchors, Map(String, Json)); is(base_of, Map(Json, String)); is(found_at, Map(String, Json))
 	local function inside(base, text)
 		--: is(base, String); is(text, String)
+		--: returns(String, String)
 		local from = addresses.read(base)
 		local to = from and addresses.inside(from, text) or addresses.read(text)
 		if not to then return base, text:match("#(.*)$") or "" end
@@ -133,9 +137,9 @@ function M.reader(document, gaps, among)
 		to.fragment = nil
 		return addresses.write(to), fragment
 	end
-	--: is_function(inside, { String, String }, { String, String })
 	local function index(value, base)
 		--: is(value, Json); is(base, String)
+		--: returns()
 		if type(value) ~= "table" then return end
 		if value.is == "list" then
 			for _, one in ipairs(value.items) do index(one, base) end
@@ -156,7 +160,6 @@ function M.reader(document, gaps, among)
 		base_of[value] = base
 		for name, one in pairs(own) do if not VALUES[name] then index(one, base) end end
 	end
-	--: is_function(index, { Json, String }, {})
 	if among then
 		resources[among.address] = document
 		index(document, among.address)
@@ -164,6 +167,7 @@ function M.reader(document, gaps, among)
 	-- The name for what a reference in value leads to, or nil and where that would be.
 	local function lead(value, reference, all)
 		--: is(value, Json); is(reference, String); is(all, Among)
+		--: returns(Optional(String), Optional(String))
 		local at, fragment = inside(base_of[value] or all.address, reference)
 		local whole = resources[at]
 		if whole == nil then
@@ -179,13 +183,13 @@ function M.reader(document, gaps, among)
 		found_at[pointer] = there
 		return name_of(pointer), nil
 	end
-	--: is_function(lead, { Json, String, Among }, { Optional(String), Optional(String) })
 
 	local read
 
 	local function choices_of(value, place)
 		--: is(value, Fields)
 		--: is(place, String)
+		--: returns(Optional(Type))
 		local list = items_of(value.enum)
 		if value.const ~= nil then list = { value.const or false } end
 		if not list then return nil end
@@ -212,7 +216,6 @@ function M.reader(document, gaps, among)
 		end
 		return { is = "either", types = others }
 	end
-	--: is_function(choices_of, { Fields, String }, { Optional(Type) })
 
 	local function limit(value, name, exclusive, is_whole, step)
 		--: is(value, Fields)
@@ -220,17 +223,18 @@ function M.reader(document, gaps, among)
 		--: is(exclusive, String)
 		--: is(is_whole, Boolean)
 		--: is(step, Number)
+		--: returns(Optional(Number))
 		-- A limit that isn't allowed itself can only be said exactly for whole numbers. For others it stays, as the service says it anyway.
 		local own, other = number_of(value[name]), value[exclusive]
 		if type(other) == "number" then return is_whole and other + step or other end
 		if own and other == true and is_whole then return own + step end
 		return own
 	end
-	--: is_function(limit, { Fields, String, String, Boolean, Number }, { Optional(Number) })
 
 	local function read_record(value, place)
 		--: is(value, Fields)
 		--: is(place, String)
+		--: returns(Type)
 		local required, own = {}, {}
 		--: is(required, Set(String)); is(own, List(Field))
 		for _, one in ipairs(items_of(value.required) or {}) do
@@ -292,12 +296,12 @@ function M.reader(document, gaps, among)
 		end
 		return { is = "record", fields = own, others = rest }
 	end
-	--: is_function(read_record, { Fields, String }, { Type })
 
 	local function read_plain(value, kind, place)
 		--: is(value, Fields)
 		--: is(kind, String)
 		--: is(place, String)
+		--: returns(Type)
 		local format = text_of(value.format)
 		if kind == "string" then
 			-- "byte" is Base64 in OpenAPI 2.0 and 3.0, contentEncoding in 3.1. It stays a text, as it is one on its way.
@@ -328,21 +332,21 @@ function M.reader(document, gaps, among)
 		gap(place, "an unknown type: " .. kind)
 		return types.anything("an unknown type: " .. kind)
 	end
-	--: is_function(read_plain, { Fields, String, String }, { Type })
 
 	local function guess(value)
 		--: is(value, Fields)
+		--: returns(Optional(String))
 		if value.properties ~= nil or value.additionalProperties ~= nil or value.required ~= nil or value.patternProperties ~= nil then return "object" end
 		if value.items ~= nil or value.prefixItems ~= nil then return "array" end
 		if value.pattern ~= nil or value.minLength ~= nil or value.maxLength ~= nil then return "string" end
 		if value.minimum ~= nil or value.maximum ~= nil then return "number" end
 		return nil
 	end
-	--: is_function(guess, { Fields }, { Optional(String) })
 
 	function read(given_value, place)
 		--: is(given_value, Json)
 		--: is(place, String)
+		--: returns(Type)
 		if type(given_value) == "boolean" then return types.anything(given_value and "anything" or "nothing fits") end
 		local value = fields_of(given_value)
 		if not value then
@@ -433,7 +437,6 @@ function M.reader(document, gaps, among)
 		end
 		return result
 	end
-	--: is_function(read, { Json, String }, { Type })
 	R.type = read
 
 	function R.finish()
@@ -448,6 +451,7 @@ function M.reader(document, gaps, among)
 
 	function R.follow(value)
 		--: is(value, Json)
+		--: returns(Optional(Json))
 		for _ = 1, 16 do
 			local own = fields_of(value)
 			local reference = own and text_of(own["$ref"])
@@ -459,7 +463,6 @@ function M.reader(document, gaps, among)
 		end
 		return nil
 	end
-	--: is_function(R.follow, { Json }, { Optional(Json) })
 
 	return R
 end

@@ -30,6 +30,7 @@ end
 
 local function playing_of(all)
 	--: is(all, player_made.Properties)
+	--: returns(players.Playing)
 	local about, artists = all.Metadata or {}, {}
 	--: is(artists, List(String))
 	local function text(key)
@@ -47,7 +48,6 @@ local function playing_of(all)
 	return { is_now = PHASES[all.PlaybackStatus or ""] or "stopped", title = text("xesam:title"), artist_names = artists, album = text("xesam:album"), address = text("xesam:url"),
 		length_seconds = seconds(length and values.as_whole(length)), at_seconds = seconds(all.Position), volume = all.Volume }
 end
---: is_function(playing_of, { player_made.Properties }, { players.Playing })
 
 return function(tools, bus)
 	--: is(tools, results.Tools)
@@ -56,8 +56,10 @@ return function(tools, bus)
 		--: is(object, services.Object)
 		--: is(name, String)
 		--: is(can, player_made.Properties)
+		--: returns(players.Player)
 		local function find(told)
 			--: is(told, results.Told(players.Playing))
+			--: returns(results.Running)
 			local steps = results.steps()
 			local stopping = { stop = function() end }
 			-- All at once: `follow` tells them, and that is the first thing it does.
@@ -71,15 +73,15 @@ return function(tools, bus)
 			end, told, function(all) told(results.done(playing_of(all))) end)
 			return steps.running
 		end
-		--: is_function(find, { results.Told(players.Playing) }, { results.Running })
 		local function simple(call)
 			--: is(call, Function({ services.Object, services.Options, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
+			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 			return function(told) return bus_outcomes.tell_done(function(done) return call(object, OPTIONS, done) end, told) end
 		end
-		--: is_function(simple, { Function({ services.Object, services.Options, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}) }, { Function({}, {}) }) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 		local function jump_to(at_seconds, told)
 			--: is(at_seconds, Number)
 			--: is(told, results.Told(results.Nothing))
+			--: returns(results.Running)
 			local steps = results.steps()
 			bus_outcomes.ask(steps, false, function(done) return player_made.read.Metadata(object, OPTIONS, done) end, told, function(about)
 				local track, length = values.get(about, "mpris:trackid"), values.get(about, "mpris:length")
@@ -91,16 +93,16 @@ return function(tools, bus)
 			end)
 			return steps.running
 		end
-		--: is_function(jump_to, { Number, results.Told(results.Nothing) }, { results.Running })
 		local function change_volume(volume, told)
 			--: is(volume, Number)
 			--: is(told, results.Told(results.Nothing))
+			--: returns(results.Running)
 			if volume < 0 or volume > 1 then return results.later(tools, told, results.failed("a volume is from 0 to 1")) end
 			return bus_outcomes.tell_done(function(done) return player_made.write.Volume(object, volume, OPTIONS, done) end, told)
 		end
-		--: is_function(change_volume, { Number, results.Told(results.Nothing) }, { results.Running })
 		local function play(told)
 			--: is(told, results.Told(results.Nothing))
+			--: returns(results.Running)
 			local steps = results.steps()
 			-- Play does nothing then, and says nothing.
 			bus_outcomes.ask(steps, false, function(done) return player_made.read.CanPlay(object, OPTIONS, done) end, told, function(can_play)
@@ -109,9 +111,9 @@ return function(tools, bus)
 			end)
 			return steps.running
 		end
-		--: is_function(play, { results.Told(results.Nothing) }, { results.Running })
 		local function follow(follower)
 			--: is(follower, results.Follower(players.Playing))
+			--: returns(results.Running)
 			local steady, is_first = results.steady(follower), true
 			local own = player_made.follow(object, OPTIONS, function(all, problem)
 				if not all then return steady.interrupted(problem and problem.text or "it no longer exists") end
@@ -125,11 +127,9 @@ return function(tools, bus)
 				stop_jumps()
 			end }
 		end
-		--: is_function(follow, { results.Follower(players.Playing) }, { results.Running })
 		return { name = name, find_playing = find, play = play, pause = simple(player_made.call.Pause), stop = simple(player_made.call.Stop), skip = can.CanGoNext ~= false and simple(player_made.call.Next) or nil,
 			skip_back = can.CanGoPrevious ~= false and simple(player_made.call.Previous) or nil, jump_to = can.CanSeek ~= false and jump_to or nil, change_volume = can.Volume and change_volume or nil, follow = follow }
 	end
-	--: is_function(player_of, { services.Object, String, player_made.Properties }, { players.Player })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(players.Player)))
@@ -149,6 +149,7 @@ return function(tools, bus)
 			--: is(found, List(services.Object)); is(all, List(players.Player))
 			for _, one in ipairs(names) do if one.is_there and one.name:sub(1, #PREFIX) == PREFIX then found[#found + 1] = bus.service(one.name).object(PATH) end end
 			local function next_one()
+				--: returns()
 				local object = table.remove(found, 1)
 				if not object then
 					is_over = true
@@ -168,7 +169,6 @@ return function(tools, bus)
 					stopping.stop = own.stop
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 		end)
 		return steps.running

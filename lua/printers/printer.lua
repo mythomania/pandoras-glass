@@ -33,6 +33,7 @@ local M = {}
 function M.problem_of_pdf(pdf, choices)
 	--: is(pdf, Pdf)
 	--: is(choices, Choices)
+	--: returns(Optional(String))
 	-- Some viewers take a header that comes later, but not every printer does (ISO 32000-1, 7.5.2 and its annex H).
 	if pdf.content:sub(1, 5) ~= "%PDF-" then return "this isn't a PDF" end
 	local copies, sides, paper, tray, pages = pdf.copies or 1, pdf.sides, pdf.paper, pdf.tray, pdf.pages
@@ -63,17 +64,16 @@ function M.problem_of_pdf(pdf, choices)
 	end
 	return nil
 end
---: is_function(M.problem_of_pdf, { Pdf, Choices }, { Optional(String) })
 
 -- At most that many bytes, without a part of a character at its end.
 function M.shortened(title, most)
 	--: is(title, String)
 	--: is(most, Number)
+	--: returns(String)
 	if #title <= most then return title end
 	local last = most
 	while last > 0 and (title:byte(last + 1) or 0) >= 128 and (title:byte(last + 1) or 0) < 192 do last = last - 1 end
 	return title:sub(1, last)
 end
---: is_function(M.shortened, { String, Number }, { String })
 
 return M

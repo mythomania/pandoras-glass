@@ -35,6 +35,7 @@ local function parts(need, gap, first, last, from, to, tracks)
 	--: is(from, Map(Number, Number))
 	--: is(to, Map(Number, Number))
 	--: is(tracks, List(Track))
+	--: returns(Map(Number, Number))
 	local left, open, more = need - (last - first) * gap, 0, {}
 	--: is(more, Map(Number, Number))
 	for i = first, last do
@@ -68,13 +69,13 @@ local function parts(need, gap, first, last, from, to, tracks)
 	end
 	return more
 end
---: is_function(parts, { Number, Number, Number, Number, Map(Number, Number), Map(Number, Number), List(Track) }, { Map(Number, Number) })
 
 -- The minimum size of each track, and the size up to which it grows.
 local function sized(tracks, gap, needs)
 	--: is(tracks, List(Track))
 	--: is(gap, Number)
 	--: is(needs, List(Need))
+	--: returns(Map(Number, Number), Map(Number, Number))
 	local base, limit, longest = {}, {}, 1
 	--: is(base, Map(Number, Number))
 	--: is(limit, Map(Number, Number))
@@ -159,7 +160,6 @@ local function sized(tracks, gap, needs)
 	end
 	return base, limit
 end
---: is_function(sized, { List(Track), Number, List(Need) }, { Map(Number, Number), Map(Number, Number) })
 
 return function(o)
 	--: is(o, Places)
@@ -186,13 +186,14 @@ return function(o)
 	local function span_of(kids, i)
 		--: is(kids, types.Kids)
 		--: is(i, Number)
+		--: returns(Span)
 		local name = kids.names[i] or ""
 		return spans[name] or error("the arrangement has no place for " .. name, 0)
 	end
-	--: is_function(span_of, { types.Kids, Number }, { Span })
 
 	local function needs(kids)
 		--: is(kids, types.Kids)
+		--: returns(List(Need))
 		local list = {}
 		--: is(list, List(Need))
 		for i = 1, kids.count do
@@ -212,13 +213,13 @@ return function(o)
 		end
 		return list
 	end
-	--: is_function(needs, { types.Kids }, { List(Need) })
 
 	-- The widths of the columns. room: the width without gaps.
 	local function widths(least, most, room)
 		--: is(least, Map(Number, Number))
 		--: is(most, Map(Number, Number))
 		--: is(room, Number)
+		--: returns(Map(Number, Number))
 		local left, open = room, true
 		for c = 1, count do left = left - (least[c] or 0) end
 		while left > 1e-9 and open do
@@ -253,7 +254,6 @@ return function(o)
 		end
 		return least
 	end
-	--: is_function(widths, { Map(Number, Number), Map(Number, Number), Number }, { Map(Number, Number) })
 
 	local arrangement = {
 		widths = function(kids)

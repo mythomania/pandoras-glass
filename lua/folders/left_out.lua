@@ -31,6 +31,7 @@ local MOST_RULES = 2 ^ 20
 
 local function rules_in(steps, folder, name, told)
 	--: is(steps, results.Steps); is(folder, folders.Folder); is(name, String); is(told, Function({ Optional(ignoring.Rules), String }, {}))
+	--: returns()
 	steps.now(folder.find_one(name, function(found)
 		local entry = found.is == "done" and found.value or nil
 		if not entry or entry.is ~= "file" or (entry.file.size_bytes or 0) > MOST_RULES then return told(nil, "") end
@@ -40,13 +41,14 @@ local function rules_in(steps, folder, name, told)
 		end))
 	end))
 end
---: is_function(rules_in, { results.Steps, folders.Folder, String, Function({ Optional(ignoring.Rules), String }, {}) }, {})
 
 function M.above(folder_at, path, told)
 	--: is(folder_at, FolderAt); is(path, String); is(told, Levels)
+	--: returns(results.Running)
 	local steps, levels = results.steps(), {} --: is(levels, List(Level))
 	local function look(at, above)
 		--: is(at, String); is(above, String)
+		--: returns()
 		local folder = folder_at(at == "" and "/" or at)
 		steps.now(folder.find_one(".git", function(found)
 			local is_top = found.is == "done" and found.value ~= nil
@@ -67,14 +69,13 @@ function M.above(folder_at, path, told)
 			end)
 		end))
 	end
-	--: is_function(look, { String, String }, {})
 	look(path == "/" and "" or path, "")
 	return steps.running
 end
---: is_function(M.above, { FolderAt, String, Levels }, { results.Running })
 
 function M.inside(folder, from, levels, told)
 	--: is(folder, folders.Folder); is(from, String); is(levels, List(Level)); is(told, Levels)
+	--: returns(results.Running)
 	local steps = results.steps()
 	rules_in(steps, folder, ".gitignore", function(rules, text)
 		if not rules then return told(levels) end
@@ -85,16 +86,16 @@ function M.inside(folder, from, levels, told)
 	end)
 	return steps.running
 end
---: is_function(M.inside, { folders.Folder, String, List(Level), Levels }, { results.Running })
 
 function M.is_hidden(entry)
 	--: is(entry, folders.Entry)
+	--: returns(Boolean)
 	return entry.name:sub(1, 1) == "." or entry.is_hidden == true
 end
---: is_function(M.is_hidden, { folders.Entry }, { Boolean })
 
 function M.is_ignored(levels, name, is_folder)
 	--: is(levels, List(Level)); is(name, String); is(is_folder, Boolean)
+	--: returns(Boolean)
 	for i = #levels, 1, -1 do
 		local level = levels[i]
 		local says = level and ignoring.says(level.rules, level.above .. name:sub(#level.from + 1), is_folder)
@@ -102,12 +103,12 @@ function M.is_ignored(levels, name, is_folder)
 	end
 	return false
 end
---: is_function(M.is_ignored, { List(Level), String, Boolean }, { Boolean })
 
 --: Told = results.Told(results.Part(folders.Entry))
 
 function M.noted(o)
 	--: is(o, ToNote)
+	--: returns(Noted)
 	local reasons = weak_map() --: is(reasons, Map(folders.Entry, String))
 	-- By folder, as `from`. Asking for the entry at a path goes through all folders on it.
 	local known = {} --: is(known, Map(String, List(Level)))
@@ -116,6 +117,7 @@ function M.noted(o)
 
 	local function entry_of(one, from, levels)
 		--: is(one, folders.Entry); is(from, String); is(levels, List(Level))
+		--: returns(folders.Entry)
 		local name, is_folder, reason, again = from .. one.name, one.is == "folder", "", wrapped
 		if M.is_hidden(one) then reason = "hidden" end
 		if M.is_ignored(levels, name, is_folder) then reason = reason .. "ignored" end
@@ -127,10 +129,10 @@ function M.noted(o)
 		if reason ~= "" then reasons[out] = reason end
 		return out
 	end
-	--: is_function(entry_of, { folders.Entry, String, List(Level) }, { folders.Entry })
 	wrapped = function(folder, from, levels)
 		local function with_levels(steps, next_)
 			--: is(steps, results.Steps); is(next_, Levels)
+			--: returns()
 			local now = known[from]
 			if now then return next_(now) end
 			local function inside(outer)
@@ -143,9 +145,9 @@ function M.noted(o)
 			--: is(inside, Levels)
 			if from == "" then steps.now(M.above(o.folder_at, o.path, inside)) else inside(levels) end
 		end
-		--: is_function(with_levels, { results.Steps, Levels }, {})
 		local function hear(told, now)
 			--: is(told, Told); is(now, List(Level))
+			--: returns(Told)
 			return function(listed)
 				--: is(listed, results.Result(results.Part(folders.Entry)))
 				if listed.is ~= "done" then return told(listed) end
@@ -156,7 +158,6 @@ function M.noted(o)
 				told(results.part(out, list_more, listed.value.losses))
 			end
 		end
-		--: is_function(hear, { Told, List(Level) }, { Told })
 		return { follow_changes = folder.follow_changes, list = function(told)
 			local steps = results.steps()
 			with_levels(steps, function(now) steps.now(folder.list(hear(told, now))) end)
@@ -181,14 +182,15 @@ function M.noted(o)
 		return table.concat(own, "\0")
 	end }
 end
---: is_function(M.noted, { ToNote }, { Noted })
 
 function M.without(tools, folder_at, path)
 	--: is(tools, results.Tools); is(folder_at, FolderAt); is(path, String)
+	--: returns(folders.Folder, Rules)
 	local own = M.noted({ tools = tools, folder_at = folder_at, path = path, private = {} })
 	local wrapped = nil --: is(wrapped, Optional(Function({ folders.Folder }, { folders.Folder })))
 	local function hear(told)
 		--: is(told, Told)
+		--: returns(Told)
 		return function(listed)
 			--: is(listed, results.Result(results.Part(folders.Entry)))
 			if listed.is ~= "done" then return told(listed) end
@@ -200,10 +202,8 @@ function M.without(tools, folder_at, path)
 			told(results.part(out, more and function(told_more) return more(hear(told_more)) end or nil, listed.value.losses))
 		end
 	end
-	--: is_function(hear, { Told }, { Told })
 	wrapped = function(folder) return { list = function(told) return folder.list(hear(told)) end, find_one = folder.find_one } end
 	return wrapped(own.folder), own.rules
 end
---: is_function(M.without, { results.Tools, FolderAt, String }, { folders.Folder, Rules })
 
 return M

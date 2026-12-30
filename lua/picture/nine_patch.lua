@@ -8,15 +8,17 @@ local M = {}
 
 function M.is_named(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return name:find("%.9%.[pP][nN][gG]$") ~= nil
 end
---: is_function(M.is_named, { String }, { Boolean })
 
 function M.insets(is_mark, w, h)
 	--: is(is_mark, Function({ Number, Number }, { Boolean })); is(w, Number); is(h, Number)
+	--: returns(Optional(List(Number)))
 	if w < 3 or h < 3 then return nil end
 	local function along(size, is_marked)
 		--: is(size, Number); is(is_marked, Function({ Number }, { Boolean }))
+		--: returns(Optional(Number), Number)
 		local first, last = nil, nil --: is(first, Optional(Number)); is(last, Optional(Number))
 		for i = 1, size - 2 do
 			if is_marked(i) then
@@ -27,12 +29,10 @@ function M.insets(is_mark, w, h)
 		if not first or not last then return nil, 0 end
 		return first - 1, size - 2 - last
 	end
-	--: is_function(along, { Number, Function({ Number }, { Boolean }) }, { Optional(Number), Number })
 	local left, right = along(w, function(i) return is_mark(i, 0) end)
 	local top, bottom = along(h, function(i) return is_mark(0, i) end)
 	if not left or not top then return nil end
 	return { top, right, bottom, left }
 end
---: is_function(M.insets, { Function({ Number, Number }, { Boolean }), Number, Number }, { Optional(List(Number)) })
 
 return M

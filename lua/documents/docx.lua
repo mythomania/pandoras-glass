@@ -58,10 +58,10 @@ local NONE = {} --: is(NONE, schema.Fields)
 local child, children = tags.child, tags.children
 local function value_of(element, name)
 	--: is(element, Optional(Element)); is(name, String)
+	--: returns(Optional(String))
 	local own = element and child(element, name)
 	return own and tags.attribute(own, "val")
 end
---: is_function(value_of, { Optional(Element), String }, { Optional(String) })
 local function is_on(element, name)
 	--: is(element, Optional(Element)); is(name, String)
 	local own = element and child(element, name)
@@ -90,6 +90,7 @@ end
 
 local function read(parts)
 	--: is(parts, List(String))
+	--: returns(Optional(Reading), Optional(String))
 	local reading = source.reading()
 	local trees = {}
 	--: is(trees, List(Element))
@@ -98,8 +99,11 @@ local function read(parts)
 		if not tree then return nil, why end
 		trees[number] = children(tree, nil)[1] or tree
 	end
-	local function part(number) return trees[number] or error("a part is missing", 0) end
-	--: is_function(part, { Number }, { Element })
+	local function part(number)
+		--: is(number, Number)
+		--: returns(Element)
+		return trees[number] or error("a part is missing", 0)
+	end
 
 	local styles, links, bullets = {}, {}, {}
 	--: is(styles, Map(String, Style)); is(links, Map(String, String)); is(bullets, Map(String, Map(String, Level)))
@@ -119,6 +123,7 @@ local function read(parts)
 	-- What a style has by itself or from those that it's based on.
 	local function from_styles(id, get)
 		--: is(id, Optional(String)); is(get, Function({ Style }, { Optional(T) }))
+		--: returns(Optional(T))
 		local count = 0
 		while id and count < 20 do
 			local own = styles[id]
@@ -129,7 +134,6 @@ local function read(parts)
 		end
 		return nil
 	end
-	--: is_function(from_styles, { Optional(String), Function({ Style }, { Optional(T) }) }, { Optional(T) })
 	for _, one in ipairs(children(part(LINKS), nil)) do links[tags.attribute(one, "Id") or ""] = tags.attribute(one, "Target") end
 	do
 		local abstract = {}
@@ -174,6 +178,7 @@ local function read(parts)
 	--: Paragraph = { block = Block, list = Optional(String), level = Number, is_quote = Boolean }
 	local function paragraph(number, element)
 		--: is(number, Number); is(element, Element)
+		--: returns(Paragraph)
 		local text, own = parts[number] or "", source.texts(number, reading.marks)
 		local properties = child(element, "pPr")
 		local style = value_of(properties, "pStyle") or usual
@@ -189,8 +194,11 @@ local function read(parts)
 			local code = field.code:match("^%s*(.-)%s*$") or ""
 			local kind, rest = code:match("^(%S*)%s*(.*)$")
 			rest = rest or ""
-			local function mark(one) own.mark(one, field.from, field.inner_from, from, to) end
-			--: is_function(mark, { Mark }, {})
+			local function mark(one)
+				--: is(one, Mark)
+				--: returns()
+				own.mark(one, field.from, field.inner_from, from, to)
+			end
 			local from_byte, to_byte = field.from_byte, own.length()
 			if kind == "HYPERLINK" then
 				local anchor = rest:match('\\l%s+"([^"]*)"')
@@ -297,6 +305,7 @@ local function read(parts)
 					--: is(said, Optional(String))
 					local function look(inner)
 						--: is(inner, Element)
+						--: returns()
 						for _, other in ipairs(children(inner, nil)) do
 							if other.name == "blip" or other.name == "imagedata" then address = links[tags.attribute(other, "embed") or tags.attribute(other, "id") or tags.attribute(other, "link") or ""] or address end
 							if other.name == "docPr" then said = said or tags.attribute(other, "descr") end
@@ -304,7 +313,6 @@ local function read(parts)
 							look(other)
 						end
 					end
-					--: is_function(look, { Element }, {})
 					look(one)
 					if is_rule then is_line = true
 					elseif address == "" then own.mark({ is = "unknown", from_byte = from_byte, to_byte = from_byte, what = one.name }, element_.from, element_.to, element_.to, element_.to)
@@ -321,8 +329,11 @@ local function read(parts)
 			local go = content
 			for _, one in ipairs(children(inside, nil)) do
 				local from_byte = own.length()
-				local function mark(what) own.mark(what, one.from, one.inner_from, one.inner_to, one.to) end
-				--: is_function(mark, { Mark }, {})
+				local function mark(what)
+					--: is(what, Mark)
+					--: returns()
+					own.mark(what, one.from, one.inner_from, one.inner_to, one.to)
+				end
 				if one.name == "r" then run(one)
 				elseif one.name == "hyperlink" then
 					local anchor, address = tags.attribute(one, "anchor"), links[tags.attribute(one, "id") or ""] or ""
@@ -407,7 +418,6 @@ local function read(parts)
 		local is_quote = style_name == "block text" or style_name == "quote" or style_name == "intense quote" or style_name == "quotations" or style_name == "block quotation"
 		return { block = block, list = list, level = list_level or 0, is_quote = is_quote }
 	end
-	--: is_function(paragraph, { Number, Element }, { Paragraph })
 
 	blocks_in = function(number, element, out)
 		--: is(number, Number); is(element, Element); is(out, List(Block))
@@ -418,6 +428,7 @@ local function read(parts)
 		local quote = nil --: is(quote, Optional(Number))
 		local function one_by_one(inside)
 			--: is(inside, Element)
+			--: returns()
 			for _, one in ipairs(children(inside, nil)) do
 				local at = { part = number, from_source = one.from, to_source = one.to, before = "" }
 				--: is(at, source.BlockPlace)
@@ -477,6 +488,7 @@ local function read(parts)
 					--: is(covering, Map(Number, documents.Cell))
 					local function rows_in(table_)
 						--: is(table_, Element)
+						--: returns()
 						for _, row in ipairs(children(table_, nil)) do
 							if row.name == "tr" then
 								local cells, is_heading, column = {}, is_on(child(row, "trPr"), "tblHeader"), 0
@@ -506,7 +518,6 @@ local function read(parts)
 							elseif row.name == "sdt" or row.name == "sdtContent" then rows_in(row) end
 						end
 					end
-					--: is_function(rows_in, { Element }, {})
 					rows_in(one)
 					local block = { is = "table", rows = rows }
 					--: is(block, Block)
@@ -519,7 +530,6 @@ local function read(parts)
 				elseif one.name == "altChunk" then out[#out + 1] = { is = "unknown", what = "an embedded document" } end
 			end
 		end
-		--: is_function(one_by_one, { Element }, {})
 		one_by_one(element)
 	end
 	local body = child(part(BODY), "body")
@@ -529,7 +539,6 @@ local function read(parts)
 	if go then go(BODY, body, reading.blocks) end
 	return reading, nil
 end
---: is_function(read, { List(String) }, { Optional(Reading), Optional(String) })
 
 -- Writing
 
@@ -541,15 +550,19 @@ end
 -- The inside of a <w:t>, which it leaves for line breaks and tabs.
 local function in_text(text, name)
 	--: is(text, String); is(name, String)
+	--: returns(String)
 	return (plain(text):gsub("[\n\t]", function(one) return "</w:" .. name .. "><w:" .. (one == "\n" and "br" or "tab") .. "/><w:" .. name .. ' xml:space="preserve">' end))
 end
---: is_function(in_text, { String, String }, { String })
-local function in_run(text) return '<w:t xml:space="preserve">' .. in_text(text, "t") .. "</w:t>" end
---: is_function(in_run, { String }, { String })
+local function in_run(text)
+	--: is(text, String)
+	--: returns(String)
+	return '<w:t xml:space="preserve">' .. in_text(text, "t") .. "</w:t>"
+end
 
 -- The properties of a run with one more look, or without one.
 local function properties_with(old, look, is_wanted)
 	--: is(old, String); is(look, String); is(is_wanted, Boolean)
+	--: returns(String)
 	local tree = old ~= "" and tags.read(old, false, false) or nil
 	local element = tree and children(tree, nil)[1]
 	local list, gone = {}, " " .. (SAYS[look] or "") .. " "
@@ -564,12 +577,12 @@ local function properties_with(old, look, is_wanted)
 	for i, one in ipairs(list) do texts[i] = one.text end
 	return #texts > 0 and "<w:rPr>" .. table.concat(texts) .. "</w:rPr>" or ""
 end
---: is_function(properties_with, { String, String, Boolean }, { String })
 
 --: Range = { part = Number, from = Number, to = Number, how = String, properties = String }
 -- The parts of the source that a passage comes from, one for each stretch of a run; nil if something in it can't be split.
 local function ranges_of(parts, place, from_byte, to_byte)
 	--: is(parts, List(String)); is(place, source.TextPlace); is(from_byte, Number); is(to_byte, Number)
+	--: returns(Optional(List(Range)))
 	local ranges, last_run = {}, ""
 	--: is(ranges, List(Range))
 	for _, piece in ipairs(source.covered(place, from_byte, to_byte)) do
@@ -582,12 +595,17 @@ local function ranges_of(parts, place, from_byte, to_byte)
 	end
 	return ranges
 end
---: is_function(ranges_of, { List(String), source.TextPlace, Number, Number }, { Optional(List(Range)) })
 -- What ends the run at a place in it, and what begins it again.
-local function ends(range) return range.how == "element" and "</w:r>" or "</w:" .. range.how .. "></w:r>" end
---: is_function(ends, { Range }, { String })
-local function begins(range, properties) return "<w:r>" .. properties .. (range.how == "element" and "" or "<w:" .. range.how .. ' xml:space="preserve">') end
---: is_function(begins, { Range, String }, { String })
+local function ends(range)
+	--: is(range, Range)
+	--: returns(String)
+	return range.how == "element" and "</w:r>" or "</w:" .. range.how .. "></w:r>"
+end
+local function begins(range, properties)
+	--: is(range, Range); is(properties, String)
+	--: returns(String)
+	return "<w:r>" .. properties .. (range.how == "element" and "" or "<w:" .. range.how .. ' xml:space="preserve">')
+end
 
 local function free_number(parts, pattern)
 	--: is(parts, List(String)); is(pattern, String)
@@ -603,6 +621,7 @@ end
 -- Puts something around a passage that can hold runs. opening, closing: around it. is_deleted: whether its text is written as one that is deleted
 local function wrapped(parts, place, from_byte, to_byte, opening, closing, is_deleted, last_closing)
 	--: is(parts, List(String)); is(place, source.TextPlace); is(from_byte, Number); is(to_byte, Number); is(opening, String); is(closing, String); is(is_deleted, Boolean); is(last_closing, String)
+	--: returns(Optional(List(Edit)), Optional(String))
 	local ranges, edits = ranges_of(parts, place, from_byte, to_byte), {}
 	--: is(edits, List(Edit))
 	if not ranges or #ranges == 0 then return nil, "a part of this is calculated, or isn't text" end
@@ -615,11 +634,11 @@ local function wrapped(parts, place, from_byte, to_byte, opening, closing, is_de
 	end
 	return edits, nil
 end
---: is_function(wrapped, { List(String), source.TextPlace, Number, Number, String, String, Boolean, String }, { Optional(List(Edit)), Optional(String) })
 
 -- Puts runs or the like at a place in a text.
 local function put_at(parts, place, at_byte, text)
 	--: is(parts, List(String)); is(place, source.TextPlace); is(at_byte, Number); is(text, String)
+	--: returns(Optional(List(Edit)), Optional(String))
 	local at, piece = source.where(place, at_byte)
 	if not at or not piece then
 		local empty_at = place.empty_at
@@ -632,10 +651,10 @@ local function put_at(parts, place, at_byte, text)
 	--: is(range, Range)
 	return { { part = piece.part, from_source = at, to_source = at, text = ends(range) .. text .. begins(range, range.properties), kind = "run" } }, nil
 end
---: is_function(put_at, { List(String), source.TextPlace, Number, String }, { Optional(List(Edit)), Optional(String) })
 
 local function style_named(parts, name)
 	--: is(parts, List(String)); is(name, String)
+	--: returns(Optional(String))
 	local tree = tags.read(parts[STYLES] or "", false, false)
 	local top = tree and children(tree, nil)[1]
 	for _, one in ipairs(top and children(top, "style") or {}) do
@@ -643,10 +662,10 @@ local function style_named(parts, name)
 	end
 	return nil
 end
---: is_function(style_named, { List(String), String }, { Optional(String) })
 
 local function runs_of(block)
 	--: is(block, TextBlock)
+	--: returns(Optional(String), Optional(String))
 	local cuts, seen = {}, {}
 	--: is(cuts, List(Number)); is(seen, Set(Number))
 	local function cut(at)
@@ -680,10 +699,10 @@ local function runs_of(block)
 	end
 	return table.concat(out), nil
 end
---: is_function(runs_of, { TextBlock }, { Optional(String), Optional(String) })
 
 local function blocks_written(parts, blocks, properties)
 	--: is(parts, List(String)); is(blocks, List(Block)); is(properties, String)
+	--: returns(Optional(String), Optional(String))
 	local out = {}
 	--: is(out, List(String))
 	for _, block in ipairs(blocks) do
@@ -745,7 +764,6 @@ local function blocks_written(parts, blocks, properties)
 	end
 	return table.concat(out), nil
 end
---: is_function(blocks_written, { List(String), List(Block), String }, { Optional(String), Optional(String) })
 
 -- What says that a part is there, if it wasn't.
 local function introduced(parts, number, edits)
@@ -759,6 +777,7 @@ local function introduced(parts, number, edits)
 end
 
 local function language_of()
+	--: returns(source.Language)
 	local held = {}
 	--: is(held, List(List(String)))
 	local own = { read = function(parts)
@@ -850,8 +869,11 @@ local function language_of()
 		return blocks_written(held[1] or {}, blocks, "")
 	end, suggest = function(parts, _, place, new, suggestion)
 		local who, number = person(suggestion.by, suggestion.at_unix_seconds), free_number(parts, 'w:id="(%d+)"')
-		local function inserted(properties) return new.text ~= "" and '<w:ins w:id="' .. number + 1 .. '"' .. who .. "><w:r>" .. properties .. in_run(new.text) .. "</w:r></w:ins>" or "" end
-		--: is_function(inserted, { String }, { String })
+		local function inserted(properties)
+			--: is(properties, String)
+			--: returns(String)
+			return new.text ~= "" and '<w:ins w:id="' .. number + 1 .. '"' .. who .. "><w:r>" .. properties .. in_run(new.text) .. "</w:r></w:ins>" or ""
+		end
 		if new.from_byte == new.to_byte then
 			local _, piece = source.where(place, new.from_byte)
 			local from, to = (piece and piece.run or ""):match("^%a+:(%d+):(%d+)$")
@@ -884,10 +906,10 @@ local function language_of()
 	--: is(own, source.Language)
 	return own
 end
---: is_function(language_of, {}, { source.Language })
 
 function M.reader(tools)
 	--: is(tools, zips.Tools)
+	--: returns(documents.Reader)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original)
 		--: is(told, results.Told(results.WithLosses(documents.Document)))
@@ -911,6 +933,7 @@ function M.reader(tools)
 					if not got then return told(results.failed("it isn't a readable Word document: " .. (ok and ok.why or reading or ""))) end
 					local function packing(of)
 						--: is(of, archives.Archive)
+						--: returns(source.Pack)
 						return function(new_parts, changed, heard)
 							--: is(new_parts, List(String)); is(changed, Set(Number)); is(heard, results.Told(String))
 							local files = {}
@@ -922,7 +945,6 @@ function M.reader(tools)
 							return of.write(files, heard)
 						end
 					end
-					--: is_function(packing, { archives.Archive }, { source.Pack })
 					local own_pack = packing(archive)
 					told(results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, parts = parts, reading = got, pack = own_pack, is_text = false, finish = function(document, its)
 						document.leads_to = source.leads_to(its, source.place_here)
@@ -934,6 +956,7 @@ function M.reader(tools)
 				end
 				local function read_next(number)
 					--: is(number, Number)
+					--: returns()
 					if number > TYPES then return finish() end
 					local path = paths[number]
 					local usual = EMPTY[number] or "<none></none>"
@@ -956,7 +979,6 @@ function M.reader(tools)
 						read_next(number + 1)
 					end))
 				end
-				--: is_function(read_next, { Number }, {})
 				-- What belongs to it is known first.
 				paths[BODY], paths[LINKS], paths[ABOUT] = document_path, folder .. "_rels/" .. (document_path:match("[^/]*$") or "") .. ".rels", "docProps/core.xml"
 				if not archive.files[paths[LINKS] or ""] then return read_next(BODY) end
@@ -984,6 +1006,5 @@ function M.reader(tools)
 		return steps.running
 	end }
 end
---: is_function(M.reader, { zips.Tools }, { documents.Reader })
 
 return M

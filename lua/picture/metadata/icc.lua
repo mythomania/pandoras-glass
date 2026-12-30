@@ -13,6 +13,7 @@ local MOST_TAGS, ENGLISH = 200, "en"
 
 function M.name(s)
 	--: is(s, String)
+	--: returns(Optional(String))
 	local number, part = bytes.number, bytes.part
 	local name = attempt(function()
 		for i = 0, math.min(MOST_TAGS, number(s, 129, 4, false)) - 1 do
@@ -36,16 +37,16 @@ function M.name(s)
 	end)
 	return name
 end
---: is_function(M.name, { String }, { Optional(String) })
 
 function M.space(s)
 	--: is(s, String)
+	--: returns(String)
 	return (s:sub(17, 20):gsub("%s+$", ""))
 end
---: is_function(M.space, { String }, { String })
 
 function M.chunk(profile)
 	--: is(profile, String)
+	--: returns(png_file.Chunk)
 	local a, b, parts = 1, 0, {} --: is(parts, List(String))
 	for i = 1, #profile do
 		a = (a + (profile:byte(i) or 0)) % 65521
@@ -57,6 +58,5 @@ function M.chunk(profile)
 	end
 	return { kind = "iCCP", data = "ICC profile\0\0\120\1" .. table.concat(parts) .. bytes.write(b, 2, false) .. bytes.write(a, 2, false) }
 end
---: is_function(M.chunk, { String }, { png_file.Chunk })
 
 return M

@@ -41,14 +41,15 @@ local DEEPEST = 100
 function M.at(formula, seconds)
 	--: is(formula, Formula)
 	--: is(seconds, Number)
+	--: returns(Formula)
 	if type(formula) == "number" then return formula end
 	local function all(list)
 		--: is(list, List(Formula))
+		--: returns(List(Formula))
 		local out = {} --: is(out, List(Formula))
 		for i, one in ipairs(list) do out[i] = M.at(one, seconds) end
 		return out
 	end
-	--: is_function(all, { List(Formula) }, { List(Formula) })
 	if formula.is == "moving" then return values.at(formula, seconds)
 	elseif formula.is == "seconds" then return seconds
 	elseif formula.is == "color of" or formula.is == "x px" or formula.is == "y px" then return formula
@@ -62,11 +63,11 @@ function M.at(formula, seconds)
 	elseif formula.is == "sine" then return { is = "sine", of_radians = M.at(formula.of_radians, seconds) }
 	else return { is = "if less", a = M.at(formula.a, seconds), b = M.at(formula.b, seconds), then_ = M.at(formula.then_, seconds), otherwise = M.at(formula.otherwise, seconds) } end
 end
---: is_function(M.at, { Formula, Number }, { Formula })
 
 -- The formulas directly in one.
 function M.parts_of(formula)
 	--: is(formula, Formula)
+	--: returns(List(Formula))
 	local none = {} --: is(none, List(Formula))
 	if type(formula) == "number" then return none end
 	if formula.is == "sum" or formula.is == "product" or formula.is == "least" or formula.is == "greatest" then return formula.of
@@ -76,12 +77,12 @@ function M.parts_of(formula)
 	elseif formula.is == "if less" then return { formula.a, formula.b, formula.then_, formula.otherwise }
 	else return none end
 end
---: is_function(M.parts_of, { Formula }, { List(Formula) })
 
 function M.problem_of(formula, pictures, depth)
 	--: is(formula, Formula)
 	--: is(pictures, Number)
 	--: is(depth, Optional(Number))
+	--: returns(Optional(String))
 	local deep = (depth or 0) + 1
 	if deep > DEEPEST then return "the formula is too deep" end
 	if type(formula) == "number" then return values.problem_of(formula) end
@@ -94,10 +95,10 @@ function M.problem_of(formula, pictures, depth)
 	end
 	return nil
 end
---: is_function(M.problem_of, { Formula, Number, Optional(Number) }, { Optional(String) })
 
 function M.compiled(formula)
 	--: is(formula, Formula)
+	--: returns(Function({ Number, Number, Colors }, { Number }))
 	if type(formula) == "number" then
 		local number = formula
 		return function() return number end
@@ -138,7 +139,6 @@ function M.compiled(formula)
 	end elseif formula.is == "sine" then return function(x, y, colors) return math.sin(a(x, y, colors)) end
 	else return function(x, y, colors) return a(x, y, colors) < b(x, y, colors) and c(x, y, colors) or d(x, y, colors) end end
 end
---: is_function(M.compiled, { Formula }, { Function({ Number, Number, Colors }, { Number }) })
 
 
 return M

@@ -46,13 +46,14 @@ local huge, max, min = math.huge, math.max, math.min
 --: Now = { step = Function({ Optional(String), Number }, { Optional(String), Number }), between = Function({ String, String }, { List(String) }), all = Function({}, { List(String) }), next = Function({ String, Optional(String), Boolean }, { Optional(String), Number }), among = Function({ List(String) }, { List(String) }) }
 local function answers_of(source)
 	--: is(source, controls.Source)
+	--: returns(Now)
 	-- 0 is before the first item.
 	local function place(key)
 		--: is(key, Optional(String))
+		--: returns(Number)
 		if not key then return 0 end
 		return (source.index_of(key)) or 0
 	end
-	--: is_function(place, { Optional(String) }, { Number })
 	local function from_to(a, b)
 		--: is(a, Number)
 		--: is(b, Number)
@@ -103,7 +104,6 @@ local function answers_of(source)
 	--: is(now, Now)
 	return now
 end
---: is_function(answers_of, { controls.Source }, { Now })
 M.answers = answers_of
 
 local Asking = {}
@@ -162,6 +162,7 @@ local function go_on(self, work)
 end
 
 function Asking:answer()
+	--: returns()
 	if self.is_answering then return end
 	self.is_answering = true
 	local ok, why = attempt(function()
@@ -187,7 +188,6 @@ function Asking:answer()
 		error(why or "a question failed", 0)
 	end
 end
---: is_function(Asking.answer, { Asking }, {})
 
 local function is_idle(self)
 	--: is(self, Asking)
@@ -203,6 +203,7 @@ end
 
 function Asking:asked(answers)
 	--: is(answers, Answers)
+	--: returns(Asked)
 	local asked = {
 		step = function(from, by, f)
 			ask(self, function(answer)
@@ -246,10 +247,10 @@ function Asking:asked(answers)
 	--: is(asked, Asked)
 	return asked
 end
---: is_function(Asking.asked, { Asking, Answers }, { Asked })
 
 function Asking:of(source)
 	--: is(source, controls.Source)
+	--: returns(Asked)
 	local now = answers_of(source)
 	local answers = {
 		step = function(from, by, f)
@@ -267,7 +268,6 @@ function Asking:of(source)
 	--: is(answers, Answers)
 	return self:asked(answers)
 end
---: is_function(Asking.of, { Asking, controls.Source }, { Asked })
 
 M.Asking = Asking
 

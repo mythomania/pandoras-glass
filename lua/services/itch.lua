@@ -21,59 +21,60 @@ function M.is_something(value)
 end
 function M.write_any(value)
 	--: is(value, Json)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_any, { Json }, { Json })
 function M.read_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Json))
 	return value
 end
---: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
 function M.write_text(value)
 	--: is(value, String)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_text, { String }, { Json })
 M.read_text = schema.text
 function M.write_number(value)
 	--: is(value, Number)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_number, { Number }, { Json })
 M.read_number = schema.number
 function M.write_boolean(value)
 	--: is(value, Boolean)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_boolean, { Boolean }, { Json })
 function M.read_boolean(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
 
 function M.write_Game_sale(value)
 	--: is(value, Game_sale)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.rate
 	if v1 ~= nil then fields.rate = M.write_number(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Game_sale, { Game_sale }, { Json })
 function M.read_Game_sale(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Game_sale))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.rate)
 	if v1 == nil and M.is_something(fields.rate) then return nil end
 	return { rate = v1 }
 end
---: is_function(M.read_Game_sale, { Optional(Json) }, { Optional(Game_sale) })
 
 function M.write_Game_user(value)
 	--: is(value, Game_user)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.display_name
@@ -82,9 +83,9 @@ function M.write_Game_user(value)
 	if v2 ~= nil then fields.username = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Game_user, { Game_user }, { Json })
 function M.read_Game_user(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Game_user))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.display_name)
@@ -93,10 +94,10 @@ function M.read_Game_user(value)
 	if v2 == nil and M.is_something(fields.username) then return nil end
 	return { display_name = v1, username = v2 }
 end
---: is_function(M.read_Game_user, { Optional(Json) }, { Optional(Game_user) })
 
 function M.write_Game(value)
 	--: is(value, Game)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.can_be_bought
@@ -120,9 +121,9 @@ function M.write_Game(value)
 	if v11 ~= nil then fields.user = M.write_Game_user(v11) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Game, { Game }, { Json })
 function M.read_Game(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Game))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_boolean(fields.can_be_bought)
@@ -149,36 +150,36 @@ function M.read_Game(value)
 	if v11 == nil and M.is_something(fields.user) then return nil end
 	return { can_be_bought = v1, classification = v2, cover_url = v3, id = v4, min_price = v5, published_at = v6, sale = v7, short_text = v8, title = v9, url = v10, user = v11 }
 end
---: is_function(M.read_Game, { Optional(Json) }, { Optional(Game) })
 
 function M.write_GetGame_gives(value)
 	--: is(value, GetGame_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.game = M.write_Game(value.game)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_GetGame_gives, { GetGame_gives }, { Json })
 function M.read_GetGame_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(GetGame_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Game(fields.game)
 	if v1 == nil then return nil end
 	return { game = v1 }
 end
---: is_function(M.read_GetGame_gives, { Optional(Json) }, { Optional(GetGame_gives) })
 
 function M.write_List_of_Game(value)
 	--: is(value, List(Game))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Game(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Game, { List(Game) }, { Json })
 function M.read_List_of_Game(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Game)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Game))
 	if not items then return nil end
@@ -189,10 +190,10 @@ function M.read_List_of_Game(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Game, { Optional(Json) }, { Optional(List(Game)) })
 
 function M.write_SearchGames_gives(value)
 	--: is(value, SearchGames_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.games = M.write_List_of_Game(value.games)
@@ -202,9 +203,9 @@ function M.write_SearchGames_gives(value)
 	if v3 ~= nil then fields.per_page = M.write_number(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SearchGames_gives, { SearchGames_gives }, { Json })
 function M.read_SearchGames_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SearchGames_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_Game(fields.games)
@@ -215,13 +216,13 @@ function M.read_SearchGames_gives(value)
 	if v3 == nil and M.is_something(fields.per_page) then return nil end
 	return { games = v1, page = v2, per_page = v3 }
 end
---: is_function(M.read_SearchGames_gives, { Optional(Json) }, { Optional(SearchGames_gives) })
 
 function M.getGame(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetGame_takes)
 	--: is(done, Function({ Optional(GetGame_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.id = M.write_number(arguments.id)
@@ -229,13 +230,13 @@ function M.getGame(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_GetGame_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.getGame, { services.Connection, GetGame_takes, Function({ Optional(GetGame_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.searchGames(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SearchGames_takes)
 	--: is(done, Function({ Optional(SearchGames_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.query = M.write_text(arguments.query)
@@ -245,6 +246,5 @@ function M.searchGames(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_SearchGames_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.searchGames, { services.Connection, SearchGames_takes, Function({ Optional(SearchGames_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

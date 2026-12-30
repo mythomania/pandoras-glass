@@ -18,6 +18,7 @@ local LATER = { creator_notes = true, system_prompt = true, post_history_instruc
 
 function M.counted(count, one, several)
 	--: is(count, Number); is(one, String); is(several, String)
+	--: returns(String)
 	local digits = ("%d"):format(count)
 	while true do
 		local grouped, found = digits:gsub("^(%d+)(%d%d%d)", "%1,%2")
@@ -26,36 +27,36 @@ function M.counted(count, one, several)
 	end
 	return digits .. " " .. (count == 1 and one or several)
 end
---: is_function(M.counted, { Number, String, String }, { String })
 
 function M.summary(label, text)
 	--: is(label, String); is(text, String)
+	--: returns(String)
 	return chat_markdown.escaped(label) .. " · " .. M.counted(cards.words(text), "word", "words")
 end
---: is_function(M.summary, { String, String }, { String })
 
 function M.front(card)
 	--: is(card, cards.Card)
+	--: returns(String)
 	return chat_markdown.front({ names = { "title", "char", "user" }, by_name = { title = card.name, char = card.nickname or card.name, user = M.USER } })
 end
---: is_function(M.front, { cards.Card }, { String })
 
 function M.front_for(char)
 	--: is(char, String)
+	--: returns(String)
 	return chat_markdown.front({ names = { "title", "char", "user" }, by_name = { title = char, char = char, user = M.USER } })
 end
---: is_function(M.front_for, { String }, { String })
 
 -- Bytes: about what a row of a window holds.
 local LINE = 80
 function M.is_long(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	return #text > LINE or text:find("\n", 1, true) ~= nil
 end
---: is_function(M.is_long, { String }, { Boolean })
 
 function M.examples(text)
 	--: is(text, String)
+	--: returns(String, Number)
 	local exchanges, said = cards.exchanges(text), {} --: is(said, List(String))
 	for i, messages in ipairs(exchanges) do
 		-- Not "---", which makes a heading of the line before it.
@@ -68,17 +69,17 @@ function M.examples(text)
 	end
 	return table.concat(said, "\n\n"), #exchanges
 end
---: is_function(M.examples, { String }, { String, Number })
 
 function M.markdown(card)
 	--: is(card, cards.Card)
+	--: returns(String)
 	local out = { M.front(card), "# " .. chat_markdown.escaped(card.name ~= "" and card.name or "Character card") } --: is(out, List(String))
 	local facts = {} --: is(facts, List(String))
 	local function add_fact(label, value)
 		--: is(label, String); is(value, Optional(String))
+		--: returns()
 		if value and value ~= "" then facts[#facts + 1] = label .. ": " .. chat_markdown.escaped(value) end
 	end
-	--: is_function(add_fact, { String, Optional(String) }, {})
 	add_fact("Nickname", card.nickname)
 	add_fact("Creator", card.creator)
 	add_fact("Character version", card.character_version)
@@ -87,9 +88,9 @@ function M.markdown(card)
 	out[#out + 1] = table.concat(facts, "\n")
 	local function add_greetings(label, greetings)
 		--: is(label, String); is(greetings, List(String))
+		--: returns()
 		for i, one in ipairs(greetings) do out[#out + 1] = chat_markdown.folded(M.summary(label .. " " .. i, one), one) end
 	end
-	--: is_function(add_greetings, { String, List(String) }, {})
 	for _, one in ipairs(card.texts) do
 		if not LATER[one.id] then out[#out + 1] = chat_markdown.folded(M.summary(one.label, one.text), one.text) end
 	end
@@ -102,6 +103,5 @@ function M.markdown(card)
 	end
 	return table.concat(out, "\n\n") .. "\n"
 end
---: is_function(M.markdown, { cards.Card }, { String })
 
 return M

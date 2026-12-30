@@ -97,13 +97,15 @@ local function add_names(c, imports, helpers)
 	end
 end
 
--- What the file says of the types of its fields and methods, behind them: is_function(M.f, ...)
+-- What the file says of the types of its fields and methods, at the top of a function or behind them: is(M.f, ...)
 local function add_stated(c)
 	local source = c.facts.source
 	local by_target = {}
 	for _, node in ipairs(c.facts.chunk.body) do
 		if node.type == "FunctionDecl" or node.type == "Assign" and #node.targets == 1 then
 			by_target[tree.text(source, node.target or node.targets[1])] = node
+			local func = node.func or #node.values == 1 and node.values[1]
+			node.stated = func and c.facts.signed(func) or nil
 		end
 	end
 	for _, node in ipairs(c.facts.chunk.body) do

@@ -37,6 +37,7 @@ local PIECE = 2 ^ 20
 
 function M.before(files, state, log)
 	--: is(files, on_disk.Files); is(state, String); is(log, Function({ String }, {}))
+	--: returns()
 	if files.kind(state .. "/" .. M.NAME) then return end
 	local names = {} --: is(names, List(String))
 	for i, name in ipairs(M.OLD) do names[i] = name end
@@ -63,22 +64,21 @@ function M.before(files, state, log)
 		if why then log("Can't keep a copy of " .. from .. " as it was: " .. why) end
 	end
 end
---: is_function(M.before, { on_disk.Files, String, Function({ String }, {}) }, {})
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Kept)
 	local sys, path = o.sys, o.state .. "/" .. M.NAME
 	local function follow(folder, name, hear)
 		--: is(folder, String); is(name, String); is(hear, following.Hear)
+		--: returns(Function({}, {}))
 		return o.follow(disk.folder_at(o.reach, folder), name, hear, nil)
 	end
-	--: is_function(follow, { String, String, following.Hear }, { Function({}, {}) })
 	local own = kept_on_disk.new({ status = sys.files.status, volume = sys.files.volume, list = sys.files.list, read = function() return o.saving.read(path) end, write = function(text)
 		o.saving.replace(path, text, function(ok, why) if not ok then o.log("Can't save " .. path .. ": " .. (why or "")) end end)
 	end, random = sys.random, follow = follow, is_in_trash = o.is_in_trash, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, log = o.log })
 	local made = { on_disk = own, keeping = keeping.new({ keeping.on_disk(own, disk.path_of, function(at) return disk.at_of(o.reach, at) end) }) } --: is(made, Kept)
 	return made
 end
---: is_function(M.new, { Options }, { Kept })
 
 return M

@@ -15,6 +15,7 @@ local M = {}
 -- What is shown of it: the first format, or the text, if the first one is only for programs or there is nothing else.
 local function shown(copy)
 	--: is(copy, Copy)
+	--: returns(shelves.Format)
 	local first, text = copy.formats[1], copy.text
 	local as_text = nil --: is(as_text, Optional(shelves.Format))
 	for _, one in ipairs(copy.formats) do if one.type == formats.TEXT then as_text = one end end
@@ -22,10 +23,10 @@ local function shown(copy)
 	local all = text or ""
 	return as_text or { type = formats.TEXT, size = #all, read = function(at, count) return all:sub(at + 1, at + count), nil end }
 end
---: is_function(shown, { Copy }, { shelves.Format })
 
 function M.file(copy, tools)
 	--: is(copy, Copy); is(tools, results.Tools)
+	--: returns(files.File)
 	local format, version = shown(copy), copy.id .. " " .. ("%.0f"):format(copy.copied)
 	local file = { size_bytes = format.size, changed_at_unix_seconds = copy.copied, version = version, is_program = false, unpacks_before_bytes = nil, loses_if_changed = {},
 		is_same_as = function(other) return other.version ~= nil and other.version == version end, read = function() error("it's set below") end, read_part = function(range, told)
@@ -36,18 +37,19 @@ function M.file(copy, tools)
 	file.read = function(told) return files.read_whole(file, told) end
 	return file
 end
---: is_function(M.file, { Copy, results.Tools }, { files.File })
 
 function M.folder(history, tools)
 	--: is(history, histories.History); is(tools, results.Tools)
+	--: returns(folders.Folder)
 	local function entry_of(copy)
 		--: is(copy, Copy)
+		--: returns(folders.PlacedFile)
 		return { is = "file", told_by = copy.id .. " " .. ("%.0f"):format(copy.copied), name = copy.name, file = M.file(copy, tools), is_same_place = function(other) return other.name == copy.name end }
 	end
-	--: is_function(entry_of, { Copy }, { folders.PlacedFile })
 	-- told once, and never before this has returned.
 	local function answer(ask, told)
 		--: is(ask, Function({ results.Told(T) }, {})); is(told, results.Told(T))
+		--: returns(results.Running)
 		local is_over = false
 		local function once(result)
 			--: is(result, results.Result(T))
@@ -59,7 +61,6 @@ function M.folder(history, tools)
 		ask(once)
 		return { stop = function() once({ is = "stopped" }) end }
 	end
-	--: is_function(answer, { Function({ results.Told(T) }, {}), results.Told(T) }, { results.Running })
 	return { list = function(told)
 		return answer(function(tell)
 			history.find("", function(all)
@@ -85,6 +86,5 @@ function M.folder(history, tools)
 		end }
 	end }
 end
---: is_function(M.folder, { histories.History, results.Tools }, { folders.Folder })
 
 return M

@@ -38,6 +38,7 @@ end
 -- The name that begins at a place, and what comes after it; nil if none does.
 local function name_at(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Optional(String), Number)
 	local out, i = {}, at
 	--: is(out, List(String))
 	while true do
@@ -52,7 +53,6 @@ local function name_at(text, at)
 	if i == at then return nil, at end
 	return table.concat(out), i
 end
---: is_function(name_at, { String, Number }, { Optional(String), Number })
 
 local function starts_name(text, at)
 	--: is(text, String); is(at, Number)
@@ -63,6 +63,7 @@ local SPACES = "^[ \t\r\n\f]+()"
 
 function M.words(text, from)
 	--: is(text, String); is(from, Number)
+	--: returns(List(Word))
 	local words, i, size = {}, 1, #text
 	--: is(words, List(Word))
 	local function add(kind, said, after, number, unit, is_whole)
@@ -151,7 +152,6 @@ function M.words(text, from)
 	end
 	return words
 end
---: is_function(M.words, { String, Number }, { List(Word) })
 
 local CLOSES = { ["("] = ")", ["function"] = ")", ["["] = "]", ["{"] = "}" }
 --: is(CLOSES, Map(String, String))
@@ -176,6 +176,7 @@ end
 
 local function part(words, first, last)
 	--: is(words, List(Word)); is(first, Number); is(last, Number)
+	--: returns(List(Word))
 	local out = {}
 	--: is(out, List(Word))
 	for i = first, last do
@@ -184,17 +185,17 @@ local function part(words, first, last)
 	end
 	return out
 end
---: is_function(part, { List(Word), Number, Number }, { List(Word) })
 
 function M.group(words, at)
 	--: is(words, List(Word)); is(at, Number)
+	--: returns(List(Word), Number)
 	local ends = closing(words, at)
 	return part(words, at + 1, ends - 1), ends + 1
 end
---: is_function(M.group, { List(Word), Number }, { List(Word), Number })
 
 function M.trimmed(words)
 	--: is(words, List(Word))
+	--: returns(List(Word))
 	local first, last = 1, #words
 	local function is_space(i)
 		local word = words[i]
@@ -205,10 +206,10 @@ function M.trimmed(words)
 	if first == 1 and last == #words then return words end
 	return part(words, first, last)
 end
---: is_function(M.trimmed, { List(Word) }, { List(Word) })
 
 function M.split(words, sign)
 	--: is(words, List(Word)); is(sign, String)
+	--: returns(List(List(Word)))
 	local all, from, i = {}, 1, 1
 	--: is(all, List(List(Word)))
 	while i <= #words do
@@ -224,10 +225,10 @@ function M.split(words, sign)
 	all[#all + 1] = M.trimmed(part(words, from, #words))
 	return all
 end
---: is_function(M.split, { List(Word), String }, { List(List(Word)) })
 
 function M.written(words)
 	--: is(words, List(Word))
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for i, word in ipairs(words) do
@@ -237,11 +238,11 @@ function M.written(words)
 	end
 	return table.concat(out)
 end
---: is_function(M.written, { List(Word) }, { String })
 
 -- One declaration out of the words between two ";", or nil if it isn't one (Syntax 3, 5.4.4).
 local function declaration(words)
 	--: is(words, List(Word))
+	--: returns(Optional(Declaration))
 	words = M.trimmed(words)
 	local first = words[1]
 	if not first or first.kind ~= "ident" then return nil end
@@ -265,11 +266,11 @@ local function declaration(words)
 	if name:sub(1, 2) ~= "--" then name = name:lower() end
 	return { name = name, words = value, is_important = is_important, from = first.from, to = (words[#words] or first).to }
 end
---: is_function(declaration, { List(Word) }, { Optional(Declaration) })
 
 -- What is in the braces of a rule: declarations, and rules within it.
 local function block(words)
 	--: is(words, List(Word))
+	--: returns(List(Declaration), List(Rule))
 	local declarations, rules, i = {}, {}, 1
 	--: is(declarations, List(Declaration)); is(rules, List(Rule))
 	while i <= #words do
@@ -308,14 +309,13 @@ local function block(words)
 	end
 	return declarations, rules
 end
---: is_function(block, { List(Word) }, { List(Declaration), List(Rule) })
 
 function M.declarations(text, from)
 	--: is(text, String); is(from, Number)
+	--: returns(List(Declaration))
 	local declarations = block(M.words(text, from))
 	return declarations
 end
---: is_function(M.declarations, { String, Number }, { List(Declaration) })
 
 -- At rules whose block has rules in it, and not declarations.
 local HAS_RULES = { media = true, supports = true, layer = true, container = true, scope = true, ["starting-style"] = true, document = true, ["-moz-document"] = true }
@@ -323,6 +323,7 @@ local HAS_RULES = { media = true, supports = true, layer = true, container = tru
 
 local function rules_of(words, is_outermost)
 	--: is(words, List(Word)); is(is_outermost, Boolean)
+	--: returns(List(Rule))
 	local rules, i = {}, 1
 	--: is(rules, List(Rule))
 	while i <= #words do
@@ -360,12 +361,11 @@ local function rules_of(words, is_outermost)
 	end
 	return rules
 end
---: is_function(rules_of, { List(Word), Boolean }, { List(Rule) })
 
 function M.sheet(text, from)
 	--: is(text, String); is(from, Number)
+	--: returns(Sheet)
 	return { rules = rules_of(M.words(text, from), true), text = text, from = from }
 end
---: is_function(M.sheet, { String, Number }, { Sheet })
 
 return M

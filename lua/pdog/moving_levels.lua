@@ -51,27 +51,28 @@ M.NAMES = { smooth = "smooth spectrum", spectrum = "spectrum bars", oscilloscope
 -- The kind for the settings sound.visualization and sound.spectrum_shape, and back.
 function M.kind_of(visualization, shape)
 	--: is(visualization, String); is(shape, String)
+	--: returns(String)
 	return visualization == "spectrum" and shape == "smooth" and "smooth" or visualization
 end
---: is_function(M.kind_of, { String, String }, { String })
 function M.settings_of(kind)
 	--: is(kind, String)
+	--: returns(String, Optional(String))
 	if kind == "smooth" then return "spectrum", "smooth" end
 	return kind, kind == "spectrum" and "bars" or nil
 end
---: is_function(M.settings_of, { String }, { String, Optional(String) })
 
 -- The kind after this one, for something that goes through them.
 function M.next_kind(kind)
 	--: is(kind, String)
+	--: returns(String)
 	local after = "smooth"
 	for i, one in ipairs(M.KINDS) do if one == kind then after = M.KINDS[i % #M.KINDS + 1] or after end end
 	return after
 end
---: is_function(M.next_kind, { String }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Moving)
 	local falling, moving, is_ticking, made_ms, goes_on, pace = sound_bars.falling(), {}, false, nil, false, FRAME --: is(moving, List(Number)); is(made_ms, Optional(Number))
 	local function make()
 		local display, time = o.display(), o.now_ms()
@@ -131,6 +132,5 @@ function M.new(o)
 	end } --: is(own, Moving)
 	return own
 end
---: is_function(M.new, { Options }, { Moving })
 
 return M

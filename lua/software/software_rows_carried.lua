@@ -17,9 +17,11 @@ local Listing_at = weak.create() --: is(Listing_at, weak.Weak(software_rows.List
 
 function M.Row(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(software_rows.Row))
 	local function write(value, way)
 		--: is(value, software_rows.Row)
 		--: is(way, String)
+		--: returns(String)
 		local at = Row_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -27,9 +29,9 @@ function M.Row(side)
 		Row_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { software_rows.Row, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(software_rows.Row)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -44,41 +46,43 @@ function M.Row(side)
 		Row_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { software_rows.Row })
 	local function key(value)
 		--: is(value, software_rows.Row)
+		--: returns(Optional(String))
 		return value.key
 	end
-	--: is_function(key, { software_rows.Row }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Row, { carried.Side }, { carried.Carried(software_rows.Row) })
 
 function M.Changes(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(software_rows.Changes))
 	local function write(value, way)
 		--: is(value, software_rows.Changes)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("rows", carried.list(M.Row(side), side).write(value.rows, way .. "/rows")), carried.field("gone", carried.list(carried.text, side).write(value.gone, way .. "/gone")) }) .. "}"
 	end
-	--: is_function(write, { software_rows.Changes, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(software_rows.Changes)
 		local f = values.fields(value)
 		return { rows = carried.list(M.Row(side), side).read(f.rows), gone = carried.list(carried.text, side).read(f.gone) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { software_rows.Changes })
-	local function key() return nil end
-	--: is_function(key, { software_rows.Changes }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Changes, { carried.Side }, { carried.Carried(software_rows.Changes) })
 
 function M.Listing(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(software_rows.Listing))
 	local function write(value, way)
 		--: is(value, software_rows.Listing)
 		--: is(way, String)
+		--: returns(String)
 		local at = Listing_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -99,9 +103,9 @@ function M.Listing(side)
 		Listing_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { software_rows.Listing, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(software_rows.Listing)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -117,11 +121,11 @@ function M.Listing(side)
 		Listing_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { software_rows.Listing })
-	local function key() return nil end
-	--: is_function(key, { software_rows.Listing }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Listing, { carried.Side }, { carried.Carried(software_rows.Listing) })
 
 return M

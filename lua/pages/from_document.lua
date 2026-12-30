@@ -66,12 +66,13 @@ end
 
 local function new(name, attributes)
 	--: is(name, String); is(attributes, Optional(Map(String, String)))
+	--: returns(Element)
 	return tree.element(name, attributes or {}, -1)
 end
---: is_function(new, { String, Optional(Map(String, String)) }, { Element })
 
 function M.page(document, options)
 	--: is(document, documents.Document); is(options, Options)
+	--: returns(tree.Page, Map(Element, Block))
 	local sources, notes, names = {}, {}, {}
 	--: is(names, Set(String))
 	--: is(sources, Map(Element, Block)); is(notes, List(documents.Note))
@@ -81,6 +82,7 @@ function M.page(document, options)
 
 	local function unique(plain)
 		--: is(plain, String)
+		--: returns(String)
 		local name, count = plain, 0
 		while names[name] do
 			count = count + 1
@@ -89,7 +91,6 @@ function M.page(document, options)
 		names[name] = true
 		return name
 	end
-	--: is_function(unique, { String }, { String })
 	-- What links call a heading that has no name of its own: as GitHub and most others have it, so that a list of contents works.
 	local function named(text)
 		--: is(text, String)
@@ -99,6 +100,7 @@ function M.page(document, options)
 	-- What links call a block that they lead to.
 	local function id_of(block)
 		--: is(block, documents.TextBlock)
+		--: returns(String)
 		local id = ids[block]
 		if id then return id end
 		local new_id = "place"
@@ -109,11 +111,11 @@ function M.page(document, options)
 		ids[block] = new_id
 		return new_id
 	end
-	--: is_function(id_of, { documents.TextBlock }, { String })
 
 	-- What a mark puts around its text, or instead of it; nil: nothing.
 	local function around(mark, text)
 		--: is(mark, Mark); is(text, String)
+		--: returns(Element, Boolean)
 		if mark.is == "look" then return mark.look == "spoken" and new("span", { class = "spoken" }) or new(LOOKS[mark.look] or "span"), false
 		-- data-written: what copying gives instead of the text in it (pages.viewing, page/pdog/drawing_documents.js).
 		elseif mark.is == "substituted" then return new("span", { class = "substituted", title = mark.written, ["data-written"] = mark.written }), false
@@ -170,7 +172,6 @@ function M.page(document, options)
 		elseif mark.is == "embedded" then return new("span", { class = "said", title = mark.address }), false
 		else return new("span", { class = "said", title = mark.what }), false end
 	end
-	--: is_function(around, { Mark, String }, { Element, Boolean })
 
 	-- A text with its marks. They can cross each other; elements can't, so one that does is there more than once.
 	local function add_text(into, text, marks)
@@ -178,13 +179,13 @@ function M.page(document, options)
 		-- A line break in the text of a paragraph is one that is to be seen.
 		local function add(to, some)
 			--: is(to, Element); is(some, String)
+			--: returns()
 			if into.name == "code" then return tree.add(to, tree.text(some)) end
 			for line, ends in some:gmatch("([^\n]*)(\n?)") do
 				if line ~= "" then tree.add(to, tree.text(line)) end
 				if ends ~= "" then tree.add(to, new("br")) end
 			end
 		end
-		--: is_function(add, { Element, String }, {})
 		local cuts, seen = {}, {}
 		--: is(cuts, List(Number)); is(seen, Set(Number))
 		local function cut(at)
@@ -259,6 +260,7 @@ function M.page(document, options)
 		end
 		local function walk(one, depth)
 			--: is(one, syntax.Node); is(depth, Number)
+			--: returns()
 			if one.what == "text" or one.what == "number" or one.what == "comment" then put(one.from_byte, one.to_byte, "s-" .. one.what) return end
 			if one.what == "function" or one.what == "type" then
 				local name = one.name and one.name
@@ -268,13 +270,13 @@ function M.page(document, options)
 			-- As deep as somebody writes by hand.
 			if depth < 200 then for _, inner in ipairs(one.nodes) do walk(inner, depth + 1) end end
 		end
-		--: is_function(walk, { syntax.Node, Number }, {})
 		walk(node, 0)
 		if at < #text then tree.add(into, tree.text(text:sub(at + 1))) end
 	end
 
 	local function add_block(into, block)
 		--: is(into, Element); is(block, Block)
+		--: returns()
 		local own = nil
 		--: is(own, Optional(Element))
 		if block.is == "paragraph" then
@@ -353,7 +355,6 @@ function M.page(document, options)
 		sources[own] = block
 		tree.add(into, own)
 	end
-	--: is_function(add_block, { Element, Block }, {})
 	function add_blocks(into, blocks)
 		--: is(into, Element); is(blocks, List(Block))
 		for _, block in ipairs(blocks) do add_block(into, block) end
@@ -392,6 +393,5 @@ function M.page(document, options)
 	--: is(page, tree.Page)
 	return page, sources
 end
---: is_function(M.page, { documents.Document, Options }, { tree.Page, Map(Element, Block) })
 
 return M

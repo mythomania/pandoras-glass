@@ -16,6 +16,7 @@ local LABELS = { ["function"] = "Function", method = "Method", constructor = "Co
 
 function M.languages(all)
 	--: is(all, List(languages.Language))
+	--: returns(List(languages.Language))
 	local out = {} --: is(out, List(languages.Language))
 	for _, one in ipairs(all) do
 		local grammar = one.grammar
@@ -27,19 +28,19 @@ function M.languages(all)
 	end
 	return out
 end
---: is_function(M.languages, { List(languages.Language) }, { List(languages.Language) })
 
 function M.read(colorer, name, text, bytes, told)
 	--: is(colorer, colorers.Colorer); is(name, String); is(text, String); is(bytes, Number); is(told, Function({ List(colorers.Mark) }, {}))
+	--: returns(Optional(Function({}, {})))
 	local colored = colorer.open(name, function(most) return bytes <= most and text or nil end, nil)
 	if not colored then return nil end
 	local is_over = false
 	local function stop()
+		--: returns()
 		if is_over then return end
 		is_over = true
 		colored.close()
 	end
-	--: is_function(stop, {}, {})
 	colored.ask(0, bytes, function(marks)
 		--: is(marks, List(colorers.Mark))
 		if is_over then return end
@@ -48,12 +49,11 @@ function M.read(colorer, name, text, bytes, told)
 	end)
 	return stop
 end
---: is_function(M.read, { colorers.Colorer, String, String, Number, Function({ List(colorers.Mark) }, {}) }, { Optional(Function({}, {})) })
 
 function M.label(name)
 	--: is(name, String)
+	--: returns(String)
 	return LABELS[name] or name
 end
---: is_function(M.label, { String }, { String })
 
 return M

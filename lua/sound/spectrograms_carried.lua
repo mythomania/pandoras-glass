@@ -14,29 +14,34 @@ local Spectrograms_of = weak.create() --: is(Spectrograms_of, weak.Weak(carried.
 local Spectrograms_at = weak.create() --: is(Spectrograms_at, weak.Weak(spectrograms.Spectrograms, String))
 
 function M.Look(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(spectrograms.Look))
 	local function write(value, way)
 		--: is(value, spectrograms.Look)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")), carried.field("seconds", carried.number.write(value.seconds, way .. "/seconds")), carried.field("rate", carried.number.write(value.rate, way .. "/rate")), carried.field("scale", carried.text.write(value.scale, way .. "/scale")) }) .. "}"
 	end
-	--: is_function(write, { spectrograms.Look, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(spectrograms.Look)
 		local f = values.fields(value)
 		return { width = carried.number.read(f.width), height = carried.number.read(f.height), seconds = carried.number.read(f.seconds), rate = carried.number.read(f.rate), scale = carried.text.read(f.scale) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { spectrograms.Look })
-	local function key() return nil end
-	--: is_function(key, { spectrograms.Look }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Look, { carried.Side }, { carried.Carried(spectrograms.Look) })
 
 function M.Spectrograms(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(spectrograms.Spectrograms))
 	local function write(value, way)
 		--: is(value, spectrograms.Spectrograms)
 		--: is(way, String)
+		--: returns(String)
 		local at = Spectrograms_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -54,9 +59,9 @@ function M.Spectrograms(side)
 		Spectrograms_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { spectrograms.Spectrograms, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(spectrograms.Spectrograms)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -70,11 +75,11 @@ function M.Spectrograms(side)
 		Spectrograms_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { spectrograms.Spectrograms })
-	local function key() return nil end
-	--: is_function(key, { spectrograms.Spectrograms }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Spectrograms, { carried.Side }, { carried.Carried(spectrograms.Spectrograms) })
 
 return M

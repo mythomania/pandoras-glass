@@ -47,43 +47,43 @@ local reading = {}
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.aDqvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(Number, values.Variant))
 	local map = wire.map(from, calls.reading.q, values.read_variant)
 	--: is(map, Map(Number, values.Variant))
 	return map
 end
---: is_function(reading.aDqvE, { wire.Reader }, { Map(Number, values.Variant) })
 
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, values.Variant))
 	local map = wire.map(from, calls.reading.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
---: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
 
 function reading.aDyvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(Number, values.Variant))
 	local map = wire.map(from, calls.reading.y, values.read_variant)
 	--: is(map, Map(Number, values.Variant))
 	return map
 end
---: is_function(reading.aDyvE, { wire.Reader }, { Map(Number, values.Variant) })
 
 function reading.aDoaDsvEE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, Map(String, values.Variant)))
 	local map = wire.map(from, calls.reading.o, reading.aDsvE)
 	--: is(map, Map(String, Map(String, values.Variant)))
 	return map
 end
---: is_function(reading.aDoaDsvEE, { wire.Reader }, { Map(String, Map(String, values.Variant)) })
 
 function call.Disconnect(object, options, done)
 	--: is(object, services.Object)
@@ -515,6 +515,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -552,7 +553,6 @@ local function read_onto(old, from)
 		Sets = calls.newer(all.Sets, old.Sets)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

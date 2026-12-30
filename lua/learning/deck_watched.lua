@@ -45,14 +45,14 @@ end
 
 local function document_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(document_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(document_watcher, { Watcher }, { document_watched.Watcher })
 local function document_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(document_watched.Visitor)
 	return { Document = visitor.Document, Reader = visitor.Reader, Writer = visitor.Writer }
 end
---: is_function(document_visitor, { Visitor }, { document_watched.Visitor })
 local function kind_document_Block(watcher)
 	--: is(watcher, Watcher)
 	return document_watched.kinds.Block(document_watcher(watcher))
@@ -60,26 +60,26 @@ end
 
 local function board_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(board_watched.Watcher)
 	return { keeps_content = watcher.keeps_content }
 end
---: is_function(board_watcher, { Watcher }, { board_watched.Watcher })
 
 local function days_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(days_watched.Watcher)
 	return {  }
 end
---: is_function(days_watcher, { Watcher }, { days_watched.Watcher })
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
@@ -91,25 +91,25 @@ end
 
 local function task_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(task_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(task_watcher, { Watcher }, { task_watched.Watcher })
 local function task_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(task_watched.Visitor)
 	return { Task = visitor.Task, TaskList = visitor.TaskList, TaskAccount = visitor.TaskAccount }
 end
---: is_function(task_visitor, { Visitor }, { task_watched.Visitor })
 
 local function notebook_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(notebook_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(notebook_watcher, { Watcher }, { notebook_watched.Watcher })
 local function notebook_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(notebook_watched.Visitor)
 	return { Document = visitor.Document, Reader = visitor.Reader, Writer = visitor.Writer, UnreadText = visitor.UnreadText, Task = visitor.Task, TaskList = visitor.TaskList, TaskAccount = visitor.TaskAccount, AttachedFile = visitor.AttachedFile, Note = visitor.Note, ToNote = visitor.ToNote, Changed = visitor.Changed, Notebook = visitor.Notebook }
 end
---: is_function(notebook_visitor, { Visitor }, { notebook_watched.Visitor })
 local function walk_notebook_Page(value, visitor)
 	--: is(value, notebook_watched.Page)
 	--: is(visitor, Visitor)
@@ -121,9 +121,10 @@ local function kind_notebook_Page(watcher)
 end
 
 function kinds.Grade(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(deck.Grade, deck.Grade))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Grade, { Watcher }, { watching.Kind(deck.Grade, deck.Grade) })
 function texts.Grade(value)
 	--: is(value, deck.Grade)
 	return watching.quoted(value)
@@ -131,15 +132,15 @@ end
 
 function kinds.NewText(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(deck.NewText, NewText))
 	local function note(value)
 		--: is(value, deck.NewText)
+		--: returns(NewText)
 		local own = { question = watching.list(kind_document_Block(watcher)).note(value.question), answer = watching.list(kind_document_Block(watcher)).note(value.answer) } --: is(own, NewText)
 		return own
 	end
-	--: is_function(note, { deck.NewText }, { NewText })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewText, { Watcher }, { watching.Kind(deck.NewText, NewText) })
 function texts.NewText(value)
 	--: is(value, NewText)
 	return watching.fields("NewText", watching.field("question", watching.list_text(document_watched.texts.Block)(value.question)) .. watching.field("answer", watching.list_text(document_watched.texts.Block)(value.answer)))
@@ -147,20 +148,22 @@ end
 
 function kinds.Card(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(deck.Card, Card))
 	local function note(value)
 		--: is(value, deck.Card)
+		--: returns(Card)
 		local own = { question = watching.list(kind_document_Block(watcher)).note(value.question), answer = watching.list(kind_document_Block(watcher)).note(value.answer), properties = watching.list(kind_property_Property(watcher)).note(value.properties), comes_back_at_unix_seconds = value.comes_back_at_unix_seconds, is_due = value.is_due, is_same_as = value.is_same_as, grade = value.grade, change = value.change, remove = value.remove, read_note = value.read_note } --: is(own, Card)
 		if keeps(watcher, "Cited.after") and keeps(watcher, "Cited.before") and keeps(watcher, "Cited.key") and keeps(watcher, "Code.text") and keeps(watcher, "Comment.by") and keeps(watcher, "Comment.text") and keeps(watcher, "Deletion.by") and keeps(watcher, "Embedded.address") and keeps(watcher, "Formula.source") and keeps(watcher, "Group.what") and keeps(watcher, "Heading.text") and keeps(watcher, "Insertion.by") and keeps(watcher, "Link.address") and keeps(watcher, "Link.title") and keeps(watcher, "Paragraph.text") and keeps(watcher, "Picture.address") and keeps(watcher, "Picture.title") and keeps(watcher, "Substituted.written") and keeps(watcher, "Tag.name") and keeps(watcher, "Text.text") and keeps(watcher, "Unknown.what") and keeps(watcher, "UnknownMark.what") then Card_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { deck.Card }, { Card })
 	local function unwrap(value)
 		--: is(value, deck.Card)
+		--: returns(deck.Card)
 		return Card_originals[value] or value
 	end
-	--: is_function(unwrap, { deck.Card }, { deck.Card })
 	local function wrap(value)
 		--: is(value, deck.Card)
+		--: returns(deck.Card)
 		local own_grade = value.grade
 		local own_change = value.change
 		local own_remove = value.remove
@@ -201,10 +204,8 @@ function kinds.Card(watcher)
 		Card_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { deck.Card }, { deck.Card })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Card, { Watcher }, { watching.Kind(deck.Card, Card) })
 function texts.Card(value)
 	--: is(value, Card)
 	return watching.fields("Card", watching.field("question", watching.list_text(document_watched.texts.Block)(value.question)) .. watching.field("answer", watching.list_text(document_watched.texts.Block)(value.answer)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)) .. watching.field("comes_back_at_unix_seconds", watching.optional_text(watching.number_text)(value.comes_back_at_unix_seconds)) .. watching.field("is_due", watching.boolean_text(value.is_due)))
@@ -218,15 +219,15 @@ end
 
 function kinds.NewCard(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(deck.NewCard, NewCard))
 	local function note(value)
 		--: is(value, deck.NewCard)
+		--: returns(NewCard)
 		local own = { question = watching.list(kind_document_Block(watcher)).note(value.question), answer = watching.list(kind_document_Block(watcher)).note(value.answer), properties = watching.list(kind_property_Property(watcher)).note(value.properties) } --: is(own, NewCard)
 		return own
 	end
-	--: is_function(note, { deck.NewCard }, { NewCard })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewCard, { Watcher }, { watching.Kind(deck.NewCard, NewCard) })
 function texts.NewCard(value)
 	--: is(value, NewCard)
 	return watching.fields("NewCard", watching.field("question", watching.list_text(document_watched.texts.Block)(value.question)) .. watching.field("answer", watching.list_text(document_watched.texts.Block)(value.answer)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
@@ -234,13 +235,15 @@ end
 
 function kinds.Deck(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(deck.Deck, deck.Deck))
 	local function unwrap(value)
 		--: is(value, deck.Deck)
+		--: returns(deck.Deck)
 		return Deck_originals[value] or value
 	end
-	--: is_function(unwrap, { deck.Deck }, { deck.Deck })
 	local function wrap(value)
 		--: is(value, deck.Deck)
+		--: returns(deck.Deck)
 		local own_find = value.find
 		local own_list_due = value.list_due
 		local own_add_card = value.add_card
@@ -271,10 +274,8 @@ function kinds.Deck(watcher)
 		Deck_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { deck.Deck }, { deck.Deck })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Deck, { Watcher }, { watching.Kind(deck.Deck, deck.Deck) })
 function texts.Deck(value)
 	--: is(value, deck.Deck)
 	return watching.fields("Deck", watching.field("name", watching.quoted(value.name)))
@@ -289,22 +290,22 @@ end
 function M.Card(value, watcher)
 	--: is(value, deck.Card)
 	--: is(watcher, Watcher)
+	--: returns(deck.Card)
 	return kinds.Card(watcher).wrap(value)
 end
---: is_function(M.Card, { deck.Card, Watcher }, { deck.Card })
 
 function M.Deck(value, watcher)
 	--: is(value, deck.Deck)
 	--: is(watcher, Watcher)
+	--: returns(deck.Deck)
 	return kinds.Deck(watcher).wrap(value)
 end
---: is_function(M.Deck, { deck.Deck, Watcher }, { deck.Deck })
 
 function M.whole_Card(value)
 	--: is(value, Card)
+	--: returns(Optional(deck.Card))
 	return Card_whole[value]
 end
---: is_function(M.whole_Card, { Card }, { Optional(deck.Card) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -398,6 +399,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "document.Document.change" then
 		return document_watched.to_text(call)
 	elseif call.does == "document.Document.suggest" then
@@ -478,7 +480,6 @@ function M.to_text(call)
 		return texts.Deck(call.on) .. ": add_card(" .. texts.NewCard(call.given) .. ")" .. watching.result_text(texts.Card)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

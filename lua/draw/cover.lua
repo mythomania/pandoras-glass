@@ -55,6 +55,7 @@ end
 -- than the side (Backgrounds 3, 4.5).
 function M.fitting(b)
 	--: is(b, Box)
+	--: returns(Radii)
 	local c = b.corners or {}
 	local w, h = b.x1 - b.x0, b.y1 - b.y0
 	-- A corner with a width or height of 0 is sharp.
@@ -64,7 +65,6 @@ function M.fitting(b)
 	local f = min(1, w / max(tlx + trx, 1e-9), w / max(blx + brx, 1e-9), h / max(tly + bly, 1e-9), h / max(try + bry, 1e-9))
 	return { tlx = tlx * f, tly = tly * f, trx = trx * f, try = try * f, brx = brx * f, bry = bry * f, blx = blx * f, bly = bly * f }
 end
---: is_function(M.fitting, { Box }, { Radii })
 
 -- Boxes ---------------------------------------------------------------------------
 
@@ -352,6 +352,8 @@ end
 
 -- The part of [lo, hi] in which 0 <= from + t * step <= to.
 local function between(lo, hi, from, step, to)
+	--: is(lo, Number); is(hi, Number); is(from, Number); is(step, Number); is(to, Number)
+	--: returns(Number, Number)
 	if step == 0 then
 		if from < 0 or from > to then return huge, -huge end
 		return lo, hi
@@ -359,7 +361,6 @@ local function between(lo, hi, from, step, to)
 	local p, q = -from / step, (to - from) / step
 	return max(lo, min(p, q)), min(hi, max(p, q))
 end
---: is_function(between, { Number, Number, Number, Number, Number }, { Number, Number })
 M.between = between
 
 function BentRows:row(y, out, x0, x1)

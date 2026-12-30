@@ -35,6 +35,7 @@ function M.look(steps, properties, unread, conditions, fail, next_)
 	--: is(conditions, List(property.Condition))
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Boolean, Optional(results.Loss) }, {}))
+	--: returns()
 	local fits, first = property.fits(properties, conditions, unread)
 	if not first then return next_(fits == true, nil) end
 	local open = first
@@ -49,11 +50,11 @@ function M.look(steps, properties, unread, conditions, fail, next_)
 		return M.look(steps, now, left, conditions, fail, next_)
 	end))
 end
---: is_function(M.look, { results.Steps, List(property.Property), Optional(List(property.UnreadText)), List(property.Condition), Function({ results.Trouble }, {}), Function({ Boolean, Optional(results.Loss) }, {}) }, {})
 
 function M.by_asking(list, ask_for)
 	--: is(list, Function({ results.Told(results.Part(T)) }, { Running }))
 	--: is(ask_for, Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}))
+	--: returns(Findable(T))
 	return { find = function(conditions, told)
 		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(T)))
@@ -61,6 +62,7 @@ function M.by_asking(list, ask_for)
 			--: is(steps, results.Steps)
 			--: is(ask, Function({ results.Told(results.Part(T)) }, { Running }))
 			--: is(tell, results.Told(results.Part(T)))
+			--: returns()
 			steps.now(ask(function(part)
 				if part.is ~= "done" then return tell(part) end
 				local some, losses, more, at = {}, {}, part.value.list_more, 0
@@ -68,6 +70,7 @@ function M.by_asking(list, ask_for)
 				for i, one in ipairs(part.value.losses) do losses[i] = one end
 				-- Uses tail calls, because a part can have any number of things.
 				local function next_one()
+					--: returns()
 					if steps.is_stopped() then return tell({ is = "stopped" }) end
 					at = at + 1
 					local thing = part.value.items[at]
@@ -82,11 +85,11 @@ function M.by_asking(list, ask_for)
 					end
 					local function fail(result)
 						--: is(result, results.Trouble)
+						--: returns()
 						if result.is ~= "failed" then return tell(result) end
 						losses[#losses + 1] = { what = "an item's properties", content = nil, why = result.why }
 						return next_one()
 					end
-					--: is_function(fail, { results.Trouble }, {})
 					return ask_for(steps, thing, fail, function(properties, unread)
 						return M.look(steps, properties, unread, conditions, tell, function(fits, loss)
 							if fits then some[#some + 1] = thing end
@@ -95,36 +98,35 @@ function M.by_asking(list, ask_for)
 						end)
 					end)
 				end
-				--: is_function(next_one, {}, {})
 				next_one()
 			end))
 		end
-		--: is_function(go_on, { results.Steps, Function({ results.Told(results.Part(T)) }, { Running }), results.Told(results.Part(T)) }, {})
 		local steps = results.steps()
 		go_on(steps, list, told)
 		return steps.running
 	end }
 end
---: is_function(M.by_asking, { Function({ results.Told(results.Part(T)) }, { Running }), Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}) }, { Findable(T) })
 
 function M.at_hand(properties_of)
 	--: is(properties_of, Function({ T }, { List(property.Property) }))
+	--: returns(Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}))
 	return function(_, thing, _, next_) return next_(properties_of(thing), nil) end
 end
---: is_function(M.at_hand, { Function({ T }, { List(property.Property) }) }, { Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}) })
 
 function M.by_looking(list, properties_of)
 	--: is(list, Function({ results.Told(results.Part(T)) }, { Running }))
 	--: is(properties_of, Function({ T }, { List(property.Property) }))
+	--: returns(Findable(T))
 	return M.by_asking(list, M.at_hand(properties_of))
 end
---: is_function(M.by_looking, { Function({ results.Told(results.Part(T)) }, { Running }), Function({ T }, { List(property.Property) }) }, { Findable(T) })
 
 function M.changed(findable, change)
 	--: is(findable, Findable(T))
 	--: is(change, Function({ T }, { U }))
+	--: returns(Findable(U))
 	local function hear(told)
 		--: is(told, results.Told(results.Part(U)))
+		--: returns(results.Told(results.Part(T)))
 		return function(part)
 			--: is(part, results.Result(results.Part(T)))
 			if part.is ~= "done" then return told(part) end
@@ -134,14 +136,13 @@ function M.changed(findable, change)
 			told(results.part(all, more and function(told_more) return more(hear(told_more)) end or nil, part.value.losses))
 		end
 	end
-	--: is_function(hear, { results.Told(results.Part(U)) }, { results.Told(results.Part(T)) })
 	return { find = function(conditions, told) return findable.find(conditions, hear(told)) end }
 end
---: is_function(M.changed, { Findable(T), Function({ T }, { U }) }, { Findable(U) })
 
 function M.all(tools, sources)
 	--: is(tools, results.Tools)
 	--: is(sources, List(Source(T)))
+	--: returns(Findable(Arrival(T)))
 	return { find = function(conditions, told)
 		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(Arrival(T))))
@@ -154,6 +155,7 @@ function M.all(tools, sources)
 			--: is(i, Number)
 			--: is(source, Source(T))
 			--: is(how, Function({ results.Told(results.Part(T)) }, { Running }))
+			--: returns()
 			count_asked = count_asked + 1
 			more[i] = nil
 			asked[i] = how(function(part)
@@ -176,7 +178,6 @@ function M.all(tools, sources)
 				tell_later()
 			end)
 		end
-		--: is_function(ask, { Number, Source(T), Function({ results.Told(results.Part(T)) }, { Running }) }, {})
 		local function stop()
 			listener = nil
 			for _, running in pairs(asked) do running.stop() end
@@ -196,11 +197,11 @@ function M.all(tools, sources)
 			local is_all = count_asked == 0 and next(more) == nil
 			local function list_more(told_more)
 				--: is(told_more, results.Told(results.Part(Arrival(T))))
+				--: returns(Running)
 				listener = told_more
 				tell_later()
 				return { stop = stop }
 			end
-			--: is_function(list_more, { results.Told(results.Part(Arrival(T))) }, { Running })
 			hear(results.part(some, not is_all and list_more or nil, lost))
 		end
 		tell_later = function() tools.wake(tell, tools.now_ms()) end
@@ -209,6 +210,5 @@ function M.all(tools, sources)
 		return { stop = stop }
 	end }
 end
---: is_function(M.all, { results.Tools, List(Source(T)) }, { Findable(Arrival(T)) })
 
 return M

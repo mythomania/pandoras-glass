@@ -19,10 +19,10 @@ local M = {}
 
 function M.written(state)
 	--: is(state, PowerState)
+	--: returns(String)
 	local all = { tostring(state.is_plugged_in) } --: is(all, List(String))
 	for _, one in ipairs(state.batteries) do all[#all + 1] = ("%s %.3f %s %d"):format(one.name, one.charge, one.now, math.floor((one.seconds_left or 0) / 60)) end
 	return table.concat(all, "; ")
 end
---: is_function(M.written, { PowerState }, { String })
 
 return M

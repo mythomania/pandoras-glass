@@ -26,9 +26,9 @@ return function(outside)
 	local disk, own_folders = files.on_disk(), require("linux.own_places")
 	local function folders_of(getenv)
 		--: is(getenv, Function({ String }, { Optional(String) }))
+		--: returns(Function({ OwnFolder }, { String }))
 		return own_folders(c, memory, files, getenv, nil).folder_of_all
 	end
-	--: is_function(folders_of, { Function({ String }, { Optional(String) }) }, { Function({ OwnFolder }, { String }) })
 	local folder_of = folders_of(outside.getenv)
 
 	-- Two starts at once do this one after the other. Released when this process ends.
@@ -37,8 +37,11 @@ return function(outside)
 	local fd = lock and lock.fd
 	if fd then c.flock(fd, c.LOCK_EX) end
 
-	local function tell(text) outside.write(text .. "\n") end
-	--: is_function(tell, { String }, {})
+	local function tell(text)
+		--: is(text, String)
+		--: returns()
+		outside.write(text .. "\n")
+	end
 	local to_move = {} --: is(to_move, List(FolderMove))
 	for _, which in ipairs(ALL) do
 		local before, now = paths.join(folder_of(which), earlier_name.EARLIER), paths.join(folder_of(which), earlier_name.NAME)
@@ -54,6 +57,7 @@ return function(outside)
 	-- Whether a process is the app itself, not a program that it was started for (start=MODULE), and uses one of these folders.
 	local function uses_them(number)
 		--: is(number, String)
+		--: returns(Boolean)
 		local words, is_app = {}, false --: is(words, List(String))
 		for one in (disk.read_file("/proc/" .. number .. "/cmdline") or ""):gmatch("([^%z]*)%z") do words[#words + 1] = one end
 		for i, one in ipairs(words) do
@@ -68,7 +72,6 @@ return function(outside)
 		for _, one in ipairs(to_move) do if theirs(one.folder_kind) == folder_of(one.folder_kind) then return true end end
 		return false
 	end
-	--: is_function(uses_them, { String }, { Boolean })
 	for _, one in ipairs(disk.list("/proc") or {}) do if one.name:find("^%d+$") and uses_them(one.name) then return true end end
 	for _, one in ipairs(to_move) do
 		if one.folder_kind == "state" or one.folder_kind == "data" then

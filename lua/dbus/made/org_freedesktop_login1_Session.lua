@@ -53,29 +53,29 @@ local reading = {}
 
 function reading.SuoE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_uo)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:o() }
 	--: is(struct, Struct_uo)
 	return struct
 end
---: is_function(reading.SuoE, { wire.Reader }, { Struct_uo })
 
 function reading.SsoE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_so)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:o() }
 	--: is(struct, Struct_so)
 	return struct
 end
---: is_function(reading.SsoE, { wire.Reader }, { Struct_so })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function call.Terminate(object, options, done)
 	--: is(object, services.Object)
@@ -667,6 +667,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -707,7 +708,6 @@ local function read_onto(old, from)
 		LockedHint = calls.newer(all.LockedHint, old.LockedHint)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

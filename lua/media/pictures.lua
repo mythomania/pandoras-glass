@@ -82,6 +82,7 @@ local M = {}
 function M.turned_frame(frame, degrees)
 	--: is(frame, Frame)
 	--: is(degrees, Number)
+	--: returns(Frame)
 	local quarters = degrees / 90
 	local cos, sin = math.abs(math.cos(math.rad(degrees))), math.abs(math.sin(math.rad(degrees)))
 	-- Without what sine and cosine are off by.
@@ -89,11 +90,11 @@ function M.turned_frame(frame, degrees)
 	local width, height = frame.width_px * cos + frame.height_px * sin, frame.width_px * sin + frame.height_px * cos
 	return { left_px = frame.left_px + (frame.width_px - width) / 2, top_px = frame.top_px + (frame.height_px - height) / 2, width_px = width, height_px = height }
 end
---: is_function(M.turned_frame, { Frame, Number }, { Frame })
 
 function M.frame_at(picture, at)
 	--: is(picture, Picture)
 	--: is(at, Number)
+	--: returns(Optional(Frame))
 	if picture.is == "given" then return { left_px = 0, top_px = 0, width_px = picture.source.width_px, height_px = picture.source.height_px }
 	elseif picture.is == "color" or picture.is == "gradient" or picture.is == "noise" or picture.is == "text" then return nil
 	elseif picture.is == "SVG" then return { left_px = 0, top_px = 0, width_px = picture.width_px, height_px = picture.height_px }
@@ -123,26 +124,41 @@ function M.frame_at(picture, at)
 	elseif picture.is == "turned" then return M.turned_frame(frame, values.at(picture.degrees_clockwise, at))
 	else return frame end
 end
---: is_function(M.frame_at, { Picture, Number }, { Optional(Frame) })
 function M.frame_of(picture)
 	--: is(picture, Picture)
+	--: returns(Optional(Frame))
 	return M.frame_at(picture, 0)
 end
---: is_function(M.frame_of, { Picture }, { Optional(Frame) })
 
-local function color_of(picture, channel) return { is = "color of", picture = picture, channel = channel } end
---: is_function(color_of, { Number, formulas.Channel }, { Formula })
-local function sum(list) return { is = "sum", of = list } end
---: is_function(sum, { List(Formula) }, { Formula })
-local function product(list) return { is = "product", of = list } end
---: is_function(product, { List(Formula) }, { Formula })
-local function difference(a, b) return { is = "difference", a = a, b = b } end
---: is_function(difference, { Formula, Formula }, { Formula })
-local function quotient(a, b) return { is = "quotient", a = a, b = b } end
---: is_function(quotient, { Formula, Formula }, { Formula })
+local function color_of(picture, channel)
+	--: is(picture, Number); is(channel, formulas.Channel)
+	--: returns(Formula)
+	return { is = "color of", picture = picture, channel = channel }
+end
+local function sum(list)
+	--: is(list, List(Formula))
+	--: returns(Formula)
+	return { is = "sum", of = list }
+end
+local function product(list)
+	--: is(list, List(Formula))
+	--: returns(Formula)
+	return { is = "product", of = list }
+end
+local function difference(a, b)
+	--: is(a, Formula); is(b, Formula)
+	--: returns(Formula)
+	return { is = "difference", a = a, b = b }
+end
+local function quotient(a, b)
+	--: is(a, Formula); is(b, Formula)
+	--: returns(Formula)
+	return { is = "quotient", a = a, b = b }
+end
 
 local function gradient(picture)
 	--: is(picture, Gradient)
+	--: returns(Picture)
 	local x, y = { is = "x px" }, { is = "y px" } --: is(x, Formula)
 	--: is(y, Formula)
 	local right, down = difference(picture.to_x_px, picture.from_x_px), difference(picture.to_y_px, picture.from_y_px)
@@ -156,6 +172,7 @@ local function gradient(picture)
 	-- Between two stops, colors times opacity are mixed, as everywhere.
 	local function channel(of)
 		--: is(of, Function({ images.Color }, { Number }))
+		--: returns(Formula)
 		local first = picture.stops[1]
 		local all = first and of(first.color) or 0 --: is(all, Formula)
 		for i = 2, #picture.stops do
@@ -167,60 +184,59 @@ local function gradient(picture)
 		end
 		return all
 	end
-	--: is_function(channel, { Function({ images.Color }, { Number }) }, { Formula })
 	local function one(of)
 		--: is(of, Function({ images.Color }, { Number }))
+		--: returns(Formula)
 		return quotient(channel(function(color) return (mixing == "sRGB" and of(color) or images.light(of(color))) * color.opacity end), channel(function(color) return color.opacity end))
 	end
-	--: is_function(one, { Function({ images.Color }, { Number }) }, { Formula })
 	local none = {} --: is(none, List(Picture))
 	return { is = "calculated", pictures = none, red = one(function(color) return color.red end), green = one(function(color) return color.green end), blue = one(function(color) return color.blue end), opacity = channel(function(color) return color.opacity end), mixing = mixing }
 end
---: is_function(gradient, { Gradient }, { Picture })
 
 local function recolored(picture)
 	--: is(picture, Recolored)
+	--: returns(Picture)
 	local s = picture.saturation
 	local function brought(channel)
 		--: is(channel, formulas.Channel)
+		--: returns(Formula)
 		return sum({ product({ difference(product({ color_of(1, channel), picture.brightness }), 0.5), picture.contrast }), 0.5 })
 	end
-	--: is_function(brought, { formulas.Channel }, { Formula })
 	-- Filter Effects Level 1, saturate(): gray by these weights, and the difference to it times s.
 	local gray = sum({ product({ 0.213, brought("red") }), product({ 0.715, brought("green") }), product({ 0.072, brought("blue") }) })
 	local function one(channel)
 		--: is(channel, formulas.Channel)
+		--: returns(Formula)
 		return sum({ gray, product({ s, difference(brought(channel), gray) }) })
 	end
-	--: is_function(one, { formulas.Channel }, { Formula })
 	return { is = "calculated", pictures = { picture.picture }, red = one("red"), green = one("green"), blue = one("blue"), opacity = nil, mixing = picture.mixing }
 end
---: is_function(recolored, { Recolored }, { Picture })
 
 function M.simplified(picture)
 	--: is(picture, Picture)
+	--: returns(Picture)
 	if picture.is == "gradient" then return gradient(picture)
 	elseif picture.is == "recolored" then return recolored(picture)
 	elseif picture.is == "sharpened" then
 		local amount = picture.amount
 		local function one(channel)
 			--: is(channel, formulas.Channel)
+			--: returns(Formula)
 			return sum({ color_of(1, channel), product({ amount, difference(color_of(1, channel), color_of(2, channel)) }) })
 		end
-		--: is_function(one, { formulas.Channel }, { Formula })
 		local blurred = { is = "blurred", picture = picture.picture, standard_deviation_px = picture.standard_deviation_px, edges = nil, mixing = picture.mixing } --: is(blurred, Picture)
 		return { is = "calculated", pictures = { picture.picture, blurred }, red = one("red"), green = one("green"), blue = one("blue"), opacity = nil, mixing = picture.mixing }
 	elseif picture.is == "faded" then
 		return { is = "calculated", pictures = { picture.picture }, red = color_of(1, "red"), green = color_of(1, "green"), blue = color_of(1, "blue"), opacity = product({ color_of(1, "opacity"), picture.opacity }), mixing = "sRGB" }
 	else return picture end
 end
---: is_function(M.simplified, { Picture }, { Picture })
 
 function M.crossfaded(first, first_seconds, second, fade_seconds)
 	--: is(first, Picture)
 	--: is(first_seconds, Number)
 	--: is(second, Picture)
 	--: is(fade_seconds, Number)
+	--: returns(Picture)
 	local alone = first_seconds - fade_seconds
 	local rest = { is = "in time", picture = first, from_seconds = alone, speed = 1 } --: is(rest, Picture)
 	return { is = "sequence", parts = {
@@ -228,31 +244,35 @@ function M.crossfaded(first, first_seconds, second, fade_seconds)
 		{ seconds = nil, picture = { is = "mixed", from = rest, to = second, mask = nil, mixing = nil,
 			share = { is = "moving", points = { { at_seconds = 0, value = 0, to_next = "straight" }, { at_seconds = fade_seconds, value = 1, to_next = "straight" } } } } } } }
 end
---: is_function(M.crossfaded, { Picture, Number, Picture, Number }, { Picture })
 
 function M.changed_only(picture, changed, mask, from_seconds, to_seconds)
 	--: is(picture, Picture)
 	--: is(changed, Picture)
 	--: is(mask, Optional(Picture))
+	--: is(from_seconds, Number); is(to_seconds, Number)
+	--: returns(Picture)
 	return { is = "mixed", from = picture, to = changed, share = values.only(from_seconds, to_seconds), mask = mask, mixing = nil }
 end
---: is_function(M.changed_only, { Picture, Picture, Optional(Picture), Number, Number }, { Picture })
 
 local function first_problem(list)
 	--: is(list, List(Value))
+	--: returns(Optional(String))
 	for _, one in ipairs(list) do
 		local problem = values.problem_of(one)
 		if problem then return problem end
 	end
 	return nil
 end
---: is_function(first_problem, { List(Value) }, { Optional(String) })
-local function is_length(number) return number > 0 and number < 2 ^ 20 end
---: is_function(is_length, { Number }, { Boolean })
+local function is_length(number)
+	--: is(number, Number)
+	--: returns(Boolean)
+	return number > 0 and number < 2 ^ 20
+end
 
 -- Only of the operation itself, not of what is in it.
 local function own_problem(picture)
 	--: is(picture, Picture)
+	--: returns(Optional(String))
 	if picture.is == "gradient" then
 		local last = -1
 		for _, stop in ipairs(picture.stops) do
@@ -285,10 +305,10 @@ local function own_problem(picture)
 		return nil
 	else return nil end
 end
---: is_function(own_problem, { Picture }, { Optional(String) })
 
 function M.inside(picture)
 	--: is(picture, Picture)
+	--: returns(List(Picture))
 	local list = {} --: is(list, List(Picture))
 	if picture.is == "given" or picture.is == "color" or picture.is == "gradient" or picture.is == "noise" or picture.is == "text" or picture.is == "SVG" then return list
 	elseif picture.is == "laid" then return { picture.below, picture.above }
@@ -301,10 +321,10 @@ function M.inside(picture)
 	else return { picture.picture } end
 	return list
 end
---: is_function(M.inside, { Picture }, { List(Picture) })
 
 function M.problem_of(picture)
 	--: is(picture, Picture)
+	--: returns(Optional(String))
 	local problem = own_problem(picture)
 	if problem then return problem end
 	for _, one in ipairs(M.inside(picture)) do
@@ -313,6 +333,5 @@ function M.problem_of(picture)
 	end
 	return nil
 end
---: is_function(M.problem_of, { Picture }, { Optional(String) })
 
 return M

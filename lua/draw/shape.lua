@@ -41,33 +41,35 @@ local function round(v) return floor(v + 0.5) end
 M.times, M.inverse, M.around = affines.times, affines.inverse, affines.around
 
 function M.place(ox, oy, scale)
+	--: is(ox, Number); is(oy, Number); is(scale, Number)
+	--: returns(Place)
 	local place = { by = { a = scale, b = 0, c = 0, d = scale, e = ox * scale, f = oy * scale }, snap = { ox = ox, oy = oy, scale = scale } }
 	--: is(place, Place)
 	return place
 end
---: is_function(M.place, { Number, Number, Number }, { Place })
 
 -- Boxes -----------------------------------------------------------------------------------
 
 local function box_of(shape)
 	--: is(shape, Solid)
+	--: returns(covers.Box)
 	local x, y, w, h = shape.x, shape.y, shape.w, shape.h
 	if not (x and y and w and h) then error("a shape needs x, y, w and h, or a path", 0) end
 	local r, corners = shape.round or 0, shape.corners
 	return { x0 = x, y0 = y, x1 = x + w, y1 = y + h, corners = corners or r > 0 and { r, r, r, r, r, r, r, r } or nil }
 end
---: is_function(box_of, { Solid }, { covers.Box })
 
 -- The box inside a border with these widths; nil if it's empty.
 local function inner_of(b, top, right, bottom, left)
 	--: is(b, covers.Box)
+	--: is(top, Number); is(right, Number); is(bottom, Number); is(left, Number)
+	--: returns(Optional(covers.Box))
 	local x0, y0, x1, y1 = b.x0 + left, b.y0 + top, b.x1 - right, b.y1 - bottom
 	if x0 >= x1 or y0 >= y1 then return nil end
 	local r = covers.fitting(b)
 	return { x0 = x0, y0 = y0, x1 = x1, y1 = y1, corners = { r.tlx - left, r.tly - top, r.trx - right, r.try - top, r.brx - right,
 		r.bry - bottom, r.blx - left, r.bly - bottom } }
 end
---: is_function(inner_of, { covers.Box, Number, Number, Number, Number }, { Optional(covers.Box) })
 
 local function widths(border)
 	--: is(border, OneOf(Number, List(Number)))
@@ -103,6 +105,8 @@ end
 -- them for paddings and the spread of shadows (Backgrounds 3, 4.2 and 6.1.1): sharp corners stay sharp.
 function M.inset(shape, by)
 	--: is(shape, Solid)
+	--: is(by, Number)
+	--: returns(Solid)
 	local b = box_of(shape)
 	local r = covers.fitting(b)
 	local corners = { r.tlx, r.tly, r.trx, r.try, r.brx, r.bry, r.blx, r.bly }
@@ -113,13 +117,13 @@ function M.inset(shape, by)
 	end
 	return { x = b.x0 + by, y = b.y0 + by, w = b.x1 - b.x0 - 2 * by, h = b.y1 - b.y0 - 2 * by, corners = corners, blur = shape.blur }
 end
---: is_function(M.inset, { Solid, Number }, { Solid })
 
 -- A quarter of an ellipse as a cubic curve.
 local K = 0.5522847498
 
 local function outline_of(b)
 	--: is(b, covers.Box)
+	--: returns(Contour)
 	local r, x0, y0, x1, y1 = covers.fitting(b), b.x0, b.y0, b.x1, b.y1
 	local c = {}
 	--: is(c, Contour)
@@ -143,7 +147,6 @@ local function outline_of(b)
 	end
 	return c
 end
---: is_function(outline_of, { covers.Box }, { Contour })
 
 -- Coverage ------------------------------------------------------------------------------------
 
@@ -153,10 +156,11 @@ function M.outline(on, contours, by, x0, y0, x1, y1)
 	--: is(on, Painter)
 	--: is(contours, List(Contour))
 	--: is(by, Affine)
+	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: returns(covers.Source)
 	local a, b, c, d = M.around(by, x0, y0, x1, y1)
 	return on.cover:outline(contours, by, max(0, floor(a)), max(on.y0, floor(b)), min(on.w, ceil(c)), min(on.y1, ceil(d)))
 end
---: is_function(M.outline, { Painter, List(Contour), Affine, Number, Number, Number, Number }, { covers.Source })
 
 local function straight(by)
 	--: is(by, Affine)
@@ -167,6 +171,7 @@ end
 local function placed(b, place)
 	--: is(b, covers.Box)
 	--: is(place, Place)
+	--: returns(covers.Box)
 	local by, snap, corners = place.by, place.snap, b.corners
 	local scaled = nil
 	if corners then
@@ -181,7 +186,6 @@ local function placed(b, place)
 	end
 	return { x0 = by.a * b.x0 + by.e, y0 = by.d * b.y0 + by.f, x1 = by.a * b.x1 + by.e, y1 = by.d * b.y1 + by.f, corners = scaled }
 end
---: is_function(placed, { covers.Box, Place }, { covers.Box })
 
 local function within(a, b)
 	--: is(a, covers.Box)
@@ -195,6 +199,7 @@ local function simple(on, shape, place)
 	--: is(on, Painter)
 	--: is(shape, Solid)
 	--: is(place, Place)
+	--: returns(Optional(covers.Source), Optional(covers.Box))
 	local by, path = place.by, shape.path
 	if path then
 		local x0, y0, x1, y1 = M.bounds(shape)
@@ -227,13 +232,13 @@ local function simple(on, shape, place)
 	return on.cover:bent(soft, floor(x0), floor(y0), ceil(x1), ceil(y1), { a = back.a * k, b = back.b * k, c = back.c * k, d = back.d * k,
 		e = (back.e - gx) * k, f = (back.f - gy) * k }, ceil((b.x1 - b.x0 + 2 * reach) * k), ceil((b.y1 - b.y0 + 2 * reach) * k)), nil
 end
---: is_function(simple, { Painter, Solid, Place }, { Optional(covers.Source), Optional(covers.Box) })
 
 -- The coverage of a shape drawn at place; nil if it's empty.
 function M.source(on, shape, place)
 	--: is(on, Painter)
 	--: is(shape, Shape)
 	--: is(place, Place)
+	--: returns(Optional(covers.Source))
 	local source, box = simple(on, shape, place)
 	if not source then return nil end
 	local border, hole = shape.border, shape.hole
@@ -261,12 +266,12 @@ function M.source(on, shape, place)
 	end
 	return source
 end
---: is_function(M.source, { Painter, Shape, Place }, { Optional(covers.Source) })
 
 -- The paint as drawn at place, and the map from device pixels to its coordinates; nil if nothing of it is visible.
 local function put(paint, place)
 	--: is(paint, paints.Paint)
 	--: is(place, Place)
+	--: returns(Optional(paints.Paint), Optional(Affine))
 	local snap = place.snap
 	if paint.kind == "steps" and snap then
 		local k, x, y = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale)
@@ -302,13 +307,13 @@ local function put(paint, place)
 	if not back then return nil, nil end
 	return paint, back
 end
---: is_function(put, { paints.Paint, Place }, { Optional(paints.Paint), Optional(Affine) })
 
 function M.draw(on, shape, paint, place)
 	--: is(on, Painter)
 	--: is(shape, Shape)
 	--: is(paint, OneOf(Number, paints.Paint))
 	--: is(place, Place)
+	--: returns()
 	if type(paint) == "number" then
 		if rshift(paint, 24) == 0 then return end
 		local source = M.source(on, shape, place)
@@ -318,6 +323,5 @@ function M.draw(on, shape, paint, place)
 		if source and there and by then on:paint(source, there, by) end
 	end
 end
---: is_function(M.draw, { Painter, Shape, OneOf(Number, paints.Paint), Place }, {})
 
 return M

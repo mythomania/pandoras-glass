@@ -38,6 +38,7 @@ return function(options)
 	local function value_of(thing, name)
 		--: is(thing, stores.Thing)
 		--: is(name, String)
+		--: returns(Optional(property.Property))
 		local kind = fields[name]
 		if kind == "text" then
 			local text = thing.text(name)
@@ -52,9 +53,9 @@ return function(options)
 		if kind == "time" then return { is = "time", name = name, unix_seconds = number } end
 		return { is = "number", name = name, number = number }
 	end
-	--: is_function(value_of, { stores.Thing, String }, { Optional(property.Property) })
 	local function properties_of(thing)
 		--: is(thing, stores.Thing)
+		--: returns(List(property.Property))
 		local properties = {} --: is(properties, List(property.Property))
 		for _, tag in ipairs(thing.links(tag_field)) do
 			local title = tag.text("title")
@@ -66,10 +67,10 @@ return function(options)
 		end
 		return properties
 	end
-	--: is_function(properties_of, { stores.Thing }, { List(property.Property) })
 	-- What a field has to say for a property that is no tag, or nil and why it can't.
 	local function plain_of(this_property)
 		--: is(this_property, property.Property)
+		--: returns(Optional(stores.Plain), Optional(String))
 		local kind = fields[this_property.name]
 		if not kind then return nil, "files there can't have the property " .. this_property.name end
 		if this_property.is ~= kind then return nil, this_property.name .. " is a " .. kind .. " there, not a " .. this_property.is end
@@ -78,10 +79,10 @@ return function(options)
 		elseif this_property.is == "time" then return this_property.unix_seconds
 		else return this_property.is_so end
 	end
-	--: is_function(plain_of, { property.Property }, { Optional(stores.Plain), Optional(String) })
 	-- Why files can't have it, or nil.
 	local function problem_of(this_property)
 		--: is(this_property, property.Property)
+		--: returns(Optional(String))
 		if this_property.name ~= TAG then
 			local _, why = plain_of(this_property)
 			return why
@@ -89,11 +90,11 @@ return function(options)
 		if this_property.is ~= "text" or this_property.text == "" then return "a tag has to be a non-empty text" end
 		return nil
 	end
-	--: is_function(problem_of, { property.Property }, { Optional(String) })
 	-- Within a change.
 	local function put(thing, this_property)
 		--: is(thing, stores.Thing)
 		--: is(this_property, property.Property)
+		--: returns()
 		if this_property.name == TAG then
 			if this_property.is ~= "text" then return end
 			local tag = store.named(options.tag_kind .. " " .. this_property.text)
@@ -105,13 +106,12 @@ return function(options)
 			thing.add(tag_field, tag, "")
 		else thing.set(this_property.name, (plain_of(this_property))) end
 	end
-	--: is_function(put, { stores.Thing, property.Property }, {})
 	local function take_tags(thing, does_go)
 		--: is(thing, stores.Thing)
 		--: is(does_go, Function({ Optional(String) }, { Boolean }))
+		--: returns()
 		for _, tag in ipairs(thing.links(tag_field)) do if does_go(tag.text("title")) then thing.take(tag_field, tag) end end
 	end
-	--: is_function(take_tags, { stores.Thing, Function({ Optional(String) }, { Boolean }) }, {})
 
 	-- write: writes, or says why it can't. It runs when nobody else writes, perhaps again from its beginning. next_(): once it's stored
 	local function change(words, write, fail, next_)
@@ -119,6 +119,7 @@ return function(options)
 		--: is(write, Function({}, { Optional(String) }))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local problem, is_over = nil, false
 		--: is(problem, Optional(String))
 		local function ended(why)
@@ -133,11 +134,11 @@ return function(options)
 		--: is(ended, stores.Ended)
 		if store.change({ words }, function() problem = write() end, ended) then ended(nil) end
 	end
-	--: is_function(change, { String, Function({}, { Optional(String) }), Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	-- make(content): what is done with it once it's all there
 	local function receiving(make)
 		--: is(make, Function({ stores.Content, results.Told(files.File) }, {}))
+		--: returns(Function({ results.Told(files.Writing) }, { Running }))
 		return function(told)
 			local coming, why = store.receive()
 			if not coming then return results.later(tools, told, results.failed(why or "it can't be saved in the store")) end
@@ -156,22 +157,23 @@ return function(options)
 			return results.later(tools, told, results.done(writing))
 		end
 	end
-	--: is_function(receiving, { Function({ stores.Content, results.Told(files.File) }, {}) }, { Function({ results.Told(files.Writing) }, { Running }) })
 
 	function M.file(id, content)
 		--: is(id, String)
 		--: is(content, stores.Content)
+		--: returns(files.File)
 		local GONE, CHANGED = "it no longer exists", "it has changed since it was loaded"
 		local function there()
+			--: returns(Optional(stores.Thing))
 			local thing = store.thing(id)
 			if not thing or thing.is_gone() then return nil end
 			return thing
 		end
-		--: is_function(there, {}, { Optional(stores.Thing) })
 		local function changing(words, write, told)
 			--: is(words, String)
 			--: is(write, Function({ stores.Thing }, { Optional(String) }))
 			--: is(told, results.Told(Nothing))
+			--: returns(Running)
 			change(words, function()
 				local thing = there()
 				if not thing then return GONE end
@@ -179,11 +181,11 @@ return function(options)
 			end, told, function() told(results.nothing) end)
 			return { stop = function() end }
 		end
-		--: is_function(changing, { String, Function({ stores.Thing }, { Optional(String) }), results.Told(Nothing) }, { Running })
 		local function add(this_property, is_only, told)
 			--: is(this_property, property.Property)
 			--: is(is_only, Boolean)
 			--: is(told, results.Told(Nothing))
+			--: returns(Running)
 			local why = problem_of(this_property)
 			if why then return results.later(tools, told, results.failed(why)) end
 			return changing("set " .. this_property.name, function(thing)
@@ -194,7 +196,6 @@ return function(options)
 				return nil
 			end, told)
 		end
-		--: is_function(add, { property.Property, Boolean, results.Told(Nothing) }, { Running })
 		-- Only if it's still the content that this File is of.
 		local begin = receiving(function(now, told)
 			change("changed the content", function()
@@ -243,7 +244,6 @@ return function(options)
 		known[own] = id
 		return own
 	end
-	--: is_function(M.file, { String, stores.Content }, { files.File })
 
 	-- Tells those from the i-th on that are still files.
 	local function tell(ids, i, conditions, told)
@@ -251,6 +251,7 @@ return function(options)
 		--: is(i, Number)
 		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(files.File)))
+		--: returns(Running)
 		local found, last = {}, math.min(i + MOST - 1, #ids)
 		--: is(found, List(files.File))
 		for at = i, last do
@@ -263,10 +264,10 @@ return function(options)
 		end
 		return results.later(tools, told, results.part(found, last < #ids and function(more) return tell(ids, last + 1, conditions, more) end or nil))
 	end
-	--: is_function(tell, { List(String), Number, List(property.Condition), results.Told(results.Part(files.File)) }, { Running })
 
 	local function adding(properties)
 		--: is(properties, List(property.Property))
+		--: returns(Optional(Function({ results.Told(files.Writing) }, { Running })), Optional(String))
 		local seen = {} --: is(seen, Set(String))
 		for _, one in ipairs(properties) do
 			local why = problem_of(one)
@@ -286,15 +287,16 @@ return function(options)
 			end, told, function() told(results.done(M.file(id, content))) end)
 		end)
 	end
-	--: is_function(adding, { List(property.Property) }, { Optional(Function({ results.Told(files.Writing) }, { Running })), Optional(String) })
 
 	-- The ids that several queries find, each once.
 	local function ids_of(steps, queries, stopped, next_)
 		--: is(steps, results.Steps); is(queries, List(stores.Query)); is(stopped, Function({ results.Trouble }, {})); is(next_, Function({ List(String) }, {}))
+		--: returns()
 		local lists = {}
 		--: is(lists, List(things_found.Result))
 		for i, query in ipairs(queries) do lists[i] = store.find(query) end
 		local function look()
+			--: returns()
 			if steps.is_stopped() then return stopped({ is = "stopped" }) end
 			for _, list in ipairs(lists) do if not list.is_done() then return tools.wake(look, tools.now_ms() + AGAIN_MS) end end
 			local all, seen, first = {}, {}, lists[1]
@@ -305,12 +307,12 @@ return function(options)
 			end
 			next_(all)
 		end
-		--: is_function(look, {}, {})
 		tools.wake(look, tools.now_ms())
 	end
-	--: is_function(ids_of, { results.Steps, List(stores.Query), Function({ results.Trouble }, {}), Function({ List(String) }, {}) }, {})
 
 	local function find(conditions, told)
+		--: is(conditions, List(property.Condition)); is(told, results.Told(results.Part(files.File)))
+		--: returns(Running)
 		local steps, asked, of_tag = results.steps(), {}, nil
 		--: is(asked, List(property.Condition)); is(of_tag, Optional(OneOf(property.TextHas, property.TextIs)))
 		-- The store is asked for no fewer than fit, and what it tells is looked at. It has the tags as things of their own, and takes a number for a time as well, so "not" would leave some out.
@@ -322,6 +324,7 @@ return function(options)
 		end
 		local function query_with(more, tag)
 			--: is(more, Optional(property.Condition)); is(tag, Optional(String))
+			--: returns(stores.Query)
 			local all, links = {}, {}
 			--: is(all, List(property.Condition)); is(links, Map(String, OneOf(String, List(String))))
 			for i, one in ipairs(asked) do all[i] = one end
@@ -329,9 +332,11 @@ return function(options)
 			if tag then links[tag_field] = tag end
 			return { kind = options.kind, conditions = all, links = links }
 		end
-		--: is_function(query_with, { Optional(property.Condition), Optional(String) }, { stores.Query })
-		local function go_on(queries) ids_of(steps, queries, told, function(ids) steps.now(tell(ids, 1, conditions, told)) end) end
-		--: is_function(go_on, { List(stores.Query) }, {})
+		local function go_on(queries)
+			--: is(queries, List(stores.Query))
+			--: returns()
+			ids_of(steps, queries, told, function(ids) steps.now(tell(ids, 1, conditions, told)) end)
+		end
 		local wanted = of_tag
 		if not wanted then
 			go_on({ query_with(nil, nil) })
@@ -350,7 +355,6 @@ return function(options)
 		end)
 		return steps.running
 	end
-	--: is_function(find, { List(property.Condition), results.Told(results.Part(files.File)) }, { Running })
 	local own = { find = find, add_file = function(file, told)
 		local begin, why = adding(file.properties)
 		if not begin then return results.later(tools, told, results.failed(why or "")) end

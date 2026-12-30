@@ -84,6 +84,7 @@ end
 
 local function size_of(type)
 	--: is(type, Type)
+	--: returns(Number)
 	local target = resolve(type)
 	local record = target.record
 	if target.kind == "array" then
@@ -94,7 +95,6 @@ local function size_of(type)
 	end
 	return target.size
 end
---: is_function(size_of, { Type }, { Number })
 
 local function parts_of(path)
 	--: is(path, String)
@@ -108,6 +108,7 @@ end
 
 function fields.inner(record, path)
 	--: is(record, Record); is(path, String)
+	--: returns(Optional(Found))
 	local own, offset, found = record, 0, nil
 	--: is(own, Optional(Record)); is(found, Optional(Found))
 	for _, name in ipairs(parts_of(path)) do
@@ -133,7 +134,6 @@ function fields.inner(record, path)
 	end
 	return found
 end
---: is_function(fields.inner, { Record, String }, { Optional(Found) })
 
 local function walk(start, parts, about, is_address)
 	--: is(start, Record); is(parts, List(String)); is(about, About); is(is_address, Boolean)
@@ -182,6 +182,7 @@ local function walk(start, parts, about, is_address)
 		-- Adds the conditions under which this is valid. Returns an error if they can't be checked.
 		local function add_conditions(list)
 			--: is(list, List(Only))
+			--: returns(Optional(String))
 			for _, only in ipairs(list) do
 				local base = bases[only.level]
 				local decides = base and fields.inner(base.record, only.path)
@@ -199,7 +200,6 @@ local function walk(start, parts, about, is_address)
 			end
 			return nil
 		end
-		--: is_function(add_conditions, { List(Only) }, { Optional(String) })
 		local said = about(levels)
 		local trouble = add_conditions(said.only)
 		if trouble then
@@ -332,6 +332,7 @@ end
 
 function fields.find(record, path, about, is_address)
 	--: is(record, Record); is(path, String); is(about, About); is(is_address, Boolean)
+	--: returns(Optional(Field), Optional(String))
 	local parts = parts_of(path)
 	local found, why = walk(record, parts, about, is_address)
 	local last = (parts[#parts] or ""):match("^set_(.+)$")
@@ -349,7 +350,6 @@ function fields.find(record, path, about, is_address)
 	end
 	return found, why
 end
---: is_function(fields.find, { Record, String, About, Boolean }, { Optional(Field), Optional(String) })
 
 function fields.names(record, about, is_left_out)
 	--: is(record, Record); is(about, About); is(is_left_out, Map(Record, String))

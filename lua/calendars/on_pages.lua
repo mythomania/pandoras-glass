@@ -9,18 +9,19 @@ local times = require("services.times")
 
 local function day_of(text)
 	--: is(text, String)
+	--: returns(Optional(days.Day))
 	local year, month, day = text:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")
 	if not year or not month or not day then return nil end
 	local own = { year = tonumber(year) or 0, month = tonumber(month) or 0, day = tonumber(day) or 0 } --: is(own, days.Day)
 	if own.month < 1 or own.month > 12 or own.day < 1 or own.day > days.in_month(own.year, own.month) then return nil end
 	return own
 end
---: is_function(day_of, { String }, { Optional(days.Day) })
 
 -- ISO 8601: a time says how far its clock is from UTC, or nothing, and then it's by the clocks there.
 local function when_of(from_text, to_text)
 	--: is(from_text, String)
 	--: is(to_text, String)
+	--: returns(Optional(calendars.When))
 	local first, last = day_of(from_text), day_of(to_text)
 	if not first or not last then return nil end
 	if not from_text:find("T") then
@@ -29,32 +30,33 @@ local function when_of(from_text, to_text)
 	end
 	local function clock_of(text, day)
 		--: is(text, String); is(day, days.Day)
+		--: returns(Number)
 		local hour, minute = text:match("T(%d%d):?(%d%d)")
 		return days.clock(day, tonumber(hour or "") or 0, tonumber(minute or "") or 0, 0)
 	end
-	--: is_function(clock_of, { String, days.Day }, { Number })
 	-- With seconds and a colon, as RFC 3339 wants it.
 	local function seconds_of(text)
 		--: is(text, String)
+		--: returns(Optional(Number))
 		local head, zone = text:match("^(.-T%d%d:%d%d[%d:.]*)([Z+-].*)$")
 		if not head or not zone then return nil end
 		if not head:find("T%d%d:%d%d:%d%d") then head = head .. ":00" end
 		return times.seconds(head .. zone:gsub("^([+-]%d%d):?(%d%d)$", "%1:%2"))
 	end
-	--: is_function(seconds_of, { String }, { Optional(Number) })
 	local from, to = seconds_of(from_text), seconds_of(to_text)
 	if from then return { is = "times", from_unix_seconds = from, to_unix_seconds = math.max(from, to or from), zone_name = nil } end
 	local clock = clock_of(from_text, first)
 	return { is = "wall clock", from_clock = clock, to_clock = to_text:find("T") and math.max(clock, clock_of(to_text, last)) or clock }
 end
---: is_function(when_of, { String, String }, { Optional(calendars.When) })
 
 local function on_pages(page)
 	--: is(page, pages.Page)
+	--: returns(List(calendars.NewEvent))
 	local all = {}
 	--: is(all, List(calendars.NewEvent))
 	local function look(fact)
 		--: is(fact, facts.Fact)
+		--: returns()
 		local is_event = false
 		for _, one in ipairs(fact.kinds) do if one:find("Event$") or one == "Festival" then is_event = true end end
 		local from, title = facts.text(fact, "startDate"), facts.text(fact, "name")
@@ -74,10 +76,8 @@ local function on_pages(page)
 		end
 		for _, one in ipairs(fact.properties) do if one.is == "thing" then look(one.thing) else continue end end
 	end
-	--: is_function(look, { facts.Fact }, {})
 	for _, one in ipairs(page.facts) do look(one) end
 	return all
 end
---: is_function(on_pages, { pages.Page }, { List(calendars.NewEvent) })
 
 return on_pages

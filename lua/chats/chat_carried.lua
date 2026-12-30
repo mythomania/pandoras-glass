@@ -19,29 +19,34 @@ local Chat_of = weak.create() --: is(Chat_of, weak.Weak(carried.Entry, chat.Chat
 local Chat_at = weak.create() --: is(Chat_at, weak.Weak(chat.Chat, String))
 
 function M.Quoted(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(chat.Quoted))
 	local function write(value, way)
 		--: is(value, chat.Quoted)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("sender_name", carried.optional(carried.text).write(value.sender_name, way .. "/sender_name")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")) }) .. "}"
 	end
-	--: is_function(write, { chat.Quoted, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.Quoted)
 		local f = values.fields(value)
 		return { sender_name = carried.optional(carried.text).read(f.sender_name), text = carried.optional(carried.content).read(f.text) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.Quoted })
-	local function key() return nil end
-	--: is_function(key, { chat.Quoted }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Quoted, { carried.Side }, { carried.Carried(chat.Quoted) })
 
 function M.SentFile(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(chat.SentFile))
 	local function write(value, way)
 		--: is(value, chat.SentFile)
 		--: is(way, String)
+		--: returns(String)
 		local at = SentFile_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -53,9 +58,9 @@ function M.SentFile(side)
 		SentFile_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { chat.SentFile, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.SentFile)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -71,37 +76,42 @@ function M.SentFile(side)
 		SentFile_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.SentFile })
-	local function key() return nil end
-	--: is_function(key, { chat.SentFile }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.SentFile, { carried.Side }, { carried.Carried(chat.SentFile) })
 
 function M.NewFile(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(chat.NewFile))
 	local function write(value, way)
 		--: is(value, chat.NewFile)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("content_type", carried.text.write(value.content_type, way .. "/content_type")), carried.field("content", carried.content.write(value.content, way .. "/content")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")) }) .. "}"
 	end
-	--: is_function(write, { chat.NewFile, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.NewFile)
 		local f = values.fields(value)
 		return { name = carried.text.read(f.name), content_type = carried.text.read(f.content_type), content = carried.content.read(f.content), text = carried.optional(carried.content).read(f.text) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.NewFile })
-	local function key() return nil end
-	--: is_function(key, { chat.NewFile }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NewFile, { carried.Side }, { carried.Carried(chat.NewFile) })
 
 function M.Reaction(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(chat.Reaction))
 	local function write(value, way)
 		--: is(value, chat.Reaction)
 		--: is(way, String)
+		--: returns(String)
 		local at = Reaction_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -115,9 +125,9 @@ function M.Reaction(side)
 		Reaction_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { chat.Reaction, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.Reaction)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -134,18 +144,20 @@ function M.Reaction(side)
 		Reaction_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.Reaction })
-	local function key() return nil end
-	--: is_function(key, { chat.Reaction }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Reaction, { carried.Side }, { carried.Carried(chat.Reaction) })
 
 function M.Message(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(chat.Message))
 	local function write(value, way)
 		--: is(value, chat.Message)
 		--: is(way, String)
+		--: returns(String)
 		local at = Message_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -180,9 +192,9 @@ function M.Message(side)
 		Message_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { chat.Message, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.Message)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -207,130 +219,140 @@ function M.Message(side)
 		Message_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.Message })
 	local function key(value)
 		--: is(value, chat.Message)
+		--: returns(Optional(String))
 		return value.key
 	end
-	--: is_function(key, { chat.Message }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Message, { carried.Side }, { carried.Carried(chat.Message) })
 
 function M.Said(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(chat.Said))
 	local function write(value, way)
 		--: is(value, chat.Said)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("is", "\"said\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
 	end
-	--: is_function(write, { chat.Said, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.Said)
 		local f = values.fields(value)
 		return { is = "said", message = M.Message(side).read(f.message) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.Said })
-	local function key() return nil end
-	--: is_function(key, { chat.Said }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Said, { carried.Side }, { carried.Carried(chat.Said) })
 
 function M.Edited(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(chat.Edited))
 	local function write(value, way)
 		--: is(value, chat.Edited)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("is", "\"edited\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
 	end
-	--: is_function(write, { chat.Edited, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.Edited)
 		local f = values.fields(value)
 		return { is = "edited", message = M.Message(side).read(f.message) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.Edited })
-	local function key() return nil end
-	--: is_function(key, { chat.Edited }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Edited, { carried.Side }, { carried.Carried(chat.Edited) })
 
 function M.Removed(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(chat.Removed))
 	local function write(value, way)
 		--: is(value, chat.Removed)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("is", "\"removed\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
 	end
-	--: is_function(write, { chat.Removed, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.Removed)
 		local f = values.fields(value)
 		return { is = "removed", message = M.Message(side).read(f.message) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.Removed })
-	local function key() return nil end
-	--: is_function(key, { chat.Removed }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Removed, { carried.Side }, { carried.Carried(chat.Removed) })
 
 function M.Reacted(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(chat.Reacted))
 	local function write(value, way)
 		--: is(value, chat.Reacted)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("is", "\"reacted\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")), carried.field("reaction", M.Reaction(side).write(value.reaction, way .. "/reaction")) }) .. "}"
 	end
-	--: is_function(write, { chat.Reacted, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.Reacted)
 		local f = values.fields(value)
 		return { is = "reacted", message = M.Message(side).read(f.message), reaction = M.Reaction(side).read(f.reaction) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.Reacted })
-	local function key() return nil end
-	--: is_function(key, { chat.Reacted }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Reacted, { carried.Side }, { carried.Carried(chat.Reacted) })
 
 function M.TakenBack(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(chat.TakenBack))
 	local function write(value, way)
 		--: is(value, chat.TakenBack)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("is", "\"reaction taken back\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")), carried.field("reaction", M.Reaction(side).write(value.reaction, way .. "/reaction")) }) .. "}"
 	end
-	--: is_function(write, { chat.TakenBack, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.TakenBack)
 		local f = values.fields(value)
 		return { is = "reaction taken back", message = M.Message(side).read(f.message), reaction = M.Reaction(side).read(f.reaction) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.TakenBack })
-	local function key() return nil end
-	--: is_function(key, { chat.TakenBack }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.TakenBack, { carried.Side }, { carried.Carried(chat.TakenBack) })
 
 function M.Happening(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(chat.Happening))
 	local function write(value, way)
 		--: is(value, chat.Happening)
 		--: is(way, String)
+		--: returns(String)
 		if value.is == "said" then return M.Said(side).write(value, way) end
 		if value.is == "edited" then return M.Edited(side).write(value, way) end
 		if value.is == "removed" then return M.Removed(side).write(value, way) end
 		if value.is == "reacted" then return M.Reacted(side).write(value, way) end
 		return M.TakenBack(side).write(value, way)
 	end
-	--: is_function(write, { chat.Happening, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.Happening)
 		local which = values.text(values.fields(value).is)
 		if which == "said" then return M.Said(side).read(value) end
 		if which == "edited" then return M.Edited(side).read(value) end
@@ -339,44 +361,47 @@ function M.Happening(side)
 		if which == "reaction taken back" then return M.TakenBack(side).read(value) end
 		return values.wrong("Happening")
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.Happening })
 	local function key(value)
 		--: is(value, chat.Happening)
+		--: returns(Optional(String))
 		if value.is == "said" then return M.Said(side).key(value) end
 		if value.is == "edited" then return M.Edited(side).key(value) end
 		if value.is == "removed" then return M.Removed(side).key(value) end
 		if value.is == "reacted" then return M.Reacted(side).key(value) end
 		return M.TakenBack(side).key(value)
 	end
-	--: is_function(key, { chat.Happening }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Happening, { carried.Side }, { carried.Carried(chat.Happening) })
 
 function M.Person(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(chat.Person))
 	local function write(value, way)
 		--: is(value, chat.Person)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("shown_name", carried.optional(carried.text).write(value.shown_name, way .. "/shown_name")), carried.field("is_me", carried.boolean.write(value.is_me, way .. "/is_me")) }) .. "}"
 	end
-	--: is_function(write, { chat.Person, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.Person)
 		local f = values.fields(value)
 		return { name = carried.text.read(f.name), shown_name = carried.optional(carried.text).read(f.shown_name), is_me = carried.boolean.read(f.is_me) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.Person })
-	local function key() return nil end
-	--: is_function(key, { chat.Person }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Person, { carried.Side }, { carried.Carried(chat.Person) })
 
 function M.Chat(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(chat.Chat))
 	local function write(value, way)
 		--: is(value, chat.Chat)
 		--: is(way, String)
+		--: returns(String)
 		local at = Chat_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -415,9 +440,9 @@ function M.Chat(side)
 		Chat_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { chat.Chat, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.Chat)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -437,31 +462,33 @@ function M.Chat(side)
 		Chat_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.Chat })
-	local function key() return nil end
-	--: is_function(key, { chat.Chat }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Chat, { carried.Side }, { carried.Carried(chat.Chat) })
 
 function M.Several(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(chat.Several))
 	local function write(value, way)
 		--: is(value, chat.Several)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("sent", carried.list(M.Message(side), side).write(value.sent, way .. "/sent")), carried.field("unclear", carried.optional(carried.text).write(value.unclear, way .. "/unclear")), carried.field("not_sent", carried.list(carried.text, side).write(value.not_sent, way .. "/not_sent")), carried.field("why", carried.optional(carried.text).write(value.why, way .. "/why")) }) .. "}"
 	end
-	--: is_function(write, { chat.Several, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(chat.Several)
 		local f = values.fields(value)
 		return { sent = carried.list(M.Message(side), side).read(f.sent), unclear = carried.optional(carried.text).read(f.unclear), not_sent = carried.list(carried.text, side).read(f.not_sent), why = carried.optional(carried.text).read(f.why) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { chat.Several })
-	local function key() return nil end
-	--: is_function(key, { chat.Several }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Several, { carried.Side }, { carried.Carried(chat.Several) })
 
 return M

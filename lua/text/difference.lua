@@ -42,6 +42,7 @@ local WINDOW = 65536
 -- Where the shortest way from one end to the other crosses its middle, or nil if it has more than MOST steps on each side.
 local function middle(a, b, span)
 	--: is(a, Ids); is(b, Ids); is(span, Span)
+	--: returns(Optional(Number), Optional(Number), Optional(Number), Optional(Number))
 	local n, m = span.a_end - span.a, span.b_end - span.b
 	local a0, b0, delta = span.a - 1, span.b - 1, n - m
 	local is_odd = delta % 2 ~= 0
@@ -68,11 +69,11 @@ local function middle(a, b, span)
 	end
 	return nil, nil, nil, nil
 end
---: is_function(middle, { Ids, Ids, Span }, { Optional(Number), Optional(Number), Optional(Number), Optional(Number) })
 
 -- The lines that occur once on both sides, as many as are in the same order there: pairs of indices.
 local function anchors(a, b, span)
 	--: is(a, Ids); is(b, Ids); is(span, Span)
+	--: returns(List(Link))
 	local count_a, count_b, place = {}, {}, {}
 	--: is(count_a, Map(Number, Number)); is(count_b, Map(Number, Number)); is(place, Map(Number, Number))
 	for i = span.a, span.a_end - 1 do local id = a[i] or 0 count_a[id] = (count_a[id] or 0) + 1 end
@@ -100,11 +101,11 @@ local function anchors(a, b, span)
 	end
 	return out
 end
---: is_function(anchors, { Ids, Ids, Span }, { List(Link) })
 
 -- Takes one span off the stack and puts those on it that it splits into, the first one last. told(a, a_end, b, b_end): these differ.
 local function split(a, b, stack, told)
 	--: is(a, Ids); is(b, Ids); is(stack, List(Span)); is(told, Function({ Number, Number, Number, Number }, {}))
+	--: returns(Number)
 	local span = table.remove(stack)
 	if not span then return 0 end
 	local size = span.a_end - span.a + span.b_end - span.b
@@ -132,26 +133,26 @@ local function split(a, b, stack, told)
 	stack[#stack + 1] = { a = span.a, a_end = span.a + x, b = span.b, b_end = span.b + y, depth = DEEPEST }
 	return size * 2
 end
---: is_function(split, { Ids, Ids, List(Span), Function({ Number, Number, Number, Number }, {}) }, { Number })
 
 -- Lines ----------------------------------------------------------------------------------------
 
 local function key_of(line, how)
 	--: is(line, String); is(how, How)
+	--: returns(String)
 	if not how.ignores_space then return line end
 	return (line:gsub("%s+", ""))
 end
---: is_function(key_of, { String, How }, { String })
 
 local function side_of(content, from, finish)
 	--: is(content, pieces.Pieces); is(from, Number); is(finish, Number)
+	--: returns(Side)
 	return { content = content, at = from, finish = finish, rest = "", ids = {}, starts = { from } }
 end
---: is_function(side_of, { pieces.Pieces, Number, Number }, { Side })
 
 -- Reads some more lines; how many, 0 at the end.
 local function read(side, known, how)
 	--: is(side, Side); is(known, Known); is(how, How)
+	--: returns(Number)
 	if side.at >= side.finish then return 0 end
 	local upto = min(side.finish, side.at + WINDOW)
 	local text, base = side.rest .. pieces.between(side.content, side.at, upto), side.at - #side.rest
@@ -177,7 +178,6 @@ local function read(side, known, how)
 	-- A long line counts for as many as it could be.
 	return count + floor((upto - base) / 64) + 1
 end
---: is_function(read, { Side, Known, How }, { Number })
 
 local Work = {}
 Work.__index = Work
@@ -196,6 +196,7 @@ end
 
 function Work:step(lines)
 	--: is(lines, Number)
+	--: returns(Boolean)
 	local done, before, after = 0, self.before, self.after
 	while done < lines do
 		local stack = self.stack
@@ -227,11 +228,11 @@ function Work:step(lines)
 	local stack = self.stack
 	return stack ~= nil and #stack == 0
 end
---: is_function(Work.step, { Work, Number }, { Boolean })
 
 -- The start of the line with the byte before `at`, and the end of the line with `at`.
 local function around(content, at)
 	--: is(content, pieces.Pieces); is(at, Number)
+	--: returns(Number, Number)
 	local from = at
 	local first = at > 0 and at - 1 or 0
 	local function start_of(place)
@@ -254,10 +255,10 @@ local function around(content, at)
 	end
 	return from, content.bytes
 end
---: is_function(around, { pieces.Pieces, Number }, { Number, Number })
 
 function M.replaced(regions, before, after, from, to, length, how, most)
 	--: is(most, Optional(Number)); is(regions, List(Region)); is(before, pieces.Pieces); is(after, pieces.Pieces); is(from, Number); is(to, Number); is(length, Number); is(how, How)
+	--: returns(List(Region), Boolean)
 	local by = length - (to - from)
 	-- What is compared again, in `after` as it is now: the lines with the edit, the line before, and each region that touches them.
 	local first = around(after, from)
@@ -288,13 +289,13 @@ function M.replaced(regions, before, after, from, to, length, how, most)
 	for _, one in ipairs(tail) do head[#head + 1] = one end
 	return head, is_whole
 end
---: is_function(M.replaced, { List(Region), pieces.Pieces, pieces.Pieces, Number, Number, Number, How, Optional(Number) }, { List(Region), Boolean })
 
 -- Words ----------------------------------------------------------------------------------------
 
 -- Words, runs of whitespace, and single letters of everything else.
 local function words_of(text, known)
 	--: is(text, String); is(known, Known)
+	--: returns(Ids, List(Number))
 	local ids, starts, at = {}, { 0 }, 1 --: is(ids, Ids); is(starts, List(Number))
 	while at <= #text do
 		local word = text:match("^[%w_\195-\223\128-\191]+", at) or text:match("^[ \t]+", at) or text:match("^[%z\1-\127\194-\244][\128-\191]*", at) or text:sub(at, at)
@@ -308,10 +309,10 @@ local function words_of(text, known)
 	end
 	return ids, starts
 end
---: is_function(words_of, { String, Known }, { Ids, List(Number) })
 
 function M.words(before, after)
 	--: is(before, String); is(after, String)
+	--: returns(Optional(List(Range)), Optional(List(Range)))
 	if before == "" or after == "" or #before + #after > M.MOST_WORDS then return nil, nil end
 	local known = { count = 0, ids = {} } --: is(known, Known)
 	local a, starts_a = words_of(before, known)
@@ -334,6 +335,5 @@ function M.words(before, after)
 	if 1 - differs / max(#before, #after) < LEAST_SAME then return nil, nil end
 	return removed, added
 end
---: is_function(M.words, { String, String }, { Optional(List(Range)), Optional(List(Range)) })
 
 return M

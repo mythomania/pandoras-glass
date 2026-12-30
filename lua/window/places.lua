@@ -34,27 +34,27 @@ M.ORDINARY = { is = "ordinary" } --: is(M.ORDINARY, Ordinary)
 
 function M.kept_edge(pinned)
 	--: is(pinned, Pinned)
+	--: returns(Optional(String))
 	local e = pinned.edges
 	local is_across, is_down = e.left == e.right, e.top == e.bottom
 	if is_across and not is_down then return e.top and "top" or "bottom" end
 	if is_down and not is_across then return e.left and "left" or "right" end
 	return nil
 end
---: is_function(M.kept_edge, { Pinned }, { Optional(String) })
 
 function M.screen(where)
 	--: is(where, Where)
+	--: returns(Optional(String))
 	if where.is == "ordinary" then return nil end
 	return where.screen
 end
---: is_function(M.screen, { Where }, { Optional(String) })
 
 function M.problem(where)
 	--: is(where, Where)
+	--: returns(Optional(String))
 	if where.is == "ordinary" then return nil end
 	if where.room.is == "keeps free" and not M.kept_edge(where) then return "room can only be kept free at one edge of the screen" end
 	return nil
 end
---: is_function(M.problem, { Where }, { Optional(String) })
 
 return M

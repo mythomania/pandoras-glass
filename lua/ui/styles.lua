@@ -257,6 +257,7 @@ local ELEMENTS = { page = "body", top = "header", heading = "h1", text = "p", pi
 --: Has = { menus = Boolean, checks = Boolean, lines = Boolean, planes = Boolean, ranges = Boolean }
 local function elements_of(has)
 	--: is(has, Has)
+	--: returns(Map(String, String))
 	local out = {}
 	--: is(out, Map(String, String))
 	for kind, element in pairs(ELEMENTS) do out[kind] = element end
@@ -266,7 +267,6 @@ local function elements_of(has)
 	if has.lines then out.field = ":is(" .. (out.field or "") .. ", textarea)" end
 	return out
 end
---: is_function(elements_of, { Has }, { Map(String, String) })
 
 -- What is in things of these kinds beside what the program puts there, for arrangements.
 local IN_BUTTON = { picture = "img", text = "span", mark = "&::after" }
@@ -294,13 +294,13 @@ local AROUND = { plane = true, group = true, table = true, cell = true, dialog =
 -- What each word of a look is about. Two that are about the same can't both hold.
 local function about(w)
 	--: is(w, looks.When)
+	--: returns(Map(String, Boolean))
 	return { lay = w.lay ~= nil, across = (w.across or w.before or w.after) ~= nil, down = (w.down or w.top or w.bottom) ~= nil,
 		least_w = w.least_w ~= nil, most_w = w.most_w ~= nil, least_h = w.least_h ~= nil, most_h = w.most_h ~= nil, size = w.size ~= nil,
 		weight = w.weight ~= nil, color = w.color ~= nil, halo = w.halo ~= nil, selected = (w.selected or w.selected_line) ~= nil, align = w.align ~= nil, fill = w.fill ~= nil, line = w.line ~= nil,
 		round = w.round ~= nil, ring = w.ring ~= nil, behind = w.behind ~= nil, front = w.front ~= nil, shadows = w.shadows ~= nil,
 		solid = w.solid ~= nil, turned = w.turned ~= nil, scaled = w.scaled ~= nil, blend = w.blend ~= nil, cut = w.cut ~= nil }
 end
---: is_function(about, { looks.When }, { Map(String, Boolean) })
 
 local function clash(a, b)
 	--: is(a, looks.When)
@@ -318,6 +318,7 @@ end
 
 local function condition_of(w)
 	--: is(w, looks.When)
+	--: returns(Condition)
 	local count = 0
 	for _, one in ipairs({ w.hovered or false, w.pressed or false, w.chosen or false, w.active or false, w.open or false, w.off or false, w.state ~= nil }) do
 		if one and not w.within then count = count + 1 end
@@ -325,7 +326,6 @@ local function condition_of(w)
 
 	return { when = w, weak = false, selectors = count }
 end
---: is_function(condition_of, { looks.When }, { Condition })
 
 -- In CSS the one with more selectors wins, in a look the later one. So where a later one would lose, the earlier one is made
 -- weak; which can be the reason for another.
@@ -426,6 +426,7 @@ end
 -- The names in the picture of an arrangement, each once.
 local function places_of(lay)
 	--: is(lay, Optional(lays.Lay))
+	--: returns(List(String))
 	local names, seen = {}, {}
 	--: is(names, List(String))
 	--: is(seen, Map(String, Boolean))
@@ -438,28 +439,28 @@ local function places_of(lay)
 	end
 	return names
 end
---: is_function(places_of, { Optional(lays.Lay) }, { List(String) })
 
 -- What lies over a place, with the name of that place.
 local function over_in(lay)
 	--: is(lay, Optional(lays.Lay))
+	--: returns(Map(String, String))
 	return lay and lay.kind == "places" and lay.over or {}
 end
---: is_function(over_in, { Optional(lays.Lay) }, { Map(String, String) })
 
 local function is_share(size)
 	--: is(size, Optional(types.Size))
+	--: returns(Boolean)
 	if size and size.kind == "share" then return true else return false end
 end
---: is_function(is_share, { Optional(types.Size) }, { Boolean })
 local function is_fit(size)
 	--: is(size, Optional(types.Size))
+	--: returns(Boolean)
 	if size and size.kind == "fit" then return true else return false end
 end
---: is_function(is_fit, { Optional(types.Size) }, { Boolean })
 -- Those in a column that is as wide as what is in it, between two that share the rest.
 local function fitted_in(lay)
 	--: is(lay, lays.Lay)
+	--: returns(List(String))
 	local out = {}
 	--: is(out, List(String))
 	if lay.kind ~= "places" then return out end
@@ -470,12 +471,12 @@ local function fitted_in(lay)
 	end
 	return out
 end
---: is_function(fitted_in, { lays.Lay }, { List(String) })
 
 -- Those that cover several columns of which one is a share. Browsers don't agree on whether the room around what is in them
 -- counts for the columns, unless their least width is said.
 local function wide_in(lay)
 	--: is(lay, Optional(lays.Lay))
+	--: returns(List(String))
 	local out = {}
 	--: is(out, List(String))
 	if not lay or lay.kind ~= "places" then return out end
@@ -495,7 +496,6 @@ local function wide_in(lay)
 	end
 	return out
 end
---: is_function(wide_in, { Optional(lays.Lay) }, { List(String) })
 
 -- What another arrangement of the same things may have said and this one doesn't, which would stay as it is.
 local USUAL = { gap = "0", ["align-items"] = "normal", ["grid-template"] = "none", ["grid-template-columns"] = "none" }
@@ -511,6 +511,7 @@ local function arranged(on, lay, name, base)
 	--: is(lay, lays.Lay)
 	--: is(name, String)
 	--: is(base, Optional(lays.Lay))
+	--: returns(List(String))
 	local own, has, said_before, out, all = lays.of(lay).css(), {}, {}, {}, on.lays[name] or {}
 	--: is(has, Map(String, Boolean))
 	--: is(said_before, Map(String, Boolean))
@@ -538,37 +539,40 @@ local function arranged(on, lay, name, base)
 	end
 	return out
 end
---: is_function(arranged, { Sheet, lays.Lay, String, Optional(lays.Lay) }, { List(String) })
 
-local function inset(text) return (text:gsub("^([^\n]+)", "\t%1"):gsub("\n([^\n]+)", "\n\t%1")) end
---: is_function(inset, { String }, { String })
+local function inset(text)
+	--: is(text, String)
+	--: returns(String)
+	return (text:gsub("^([^\n]+)", "\t%1"):gsub("\n([^\n]+)", "\n\t%1"))
+end
 
 local function block(selector, declarations, blocks)
 	--: is(selector, String)
 	--: is(declarations, List(String))
 	--: is(blocks, List(String))
+	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
 	if #declarations > 0 then parts[1] = "\t" .. table.concat(declarations, ";\n\t") .. ";" end
 	for _, one in ipairs(blocks) do parts[#parts + 1] = inset(one) end
 	return selector .. " {\n" .. table.concat(parts, "\n\n") .. "\n}"
 end
---: is_function(block, { String, List(String), List(String) }, { String })
 
 local function stops_of(on, stops)
 	--: is(on, Sheet)
 	--: is(stops, List(looks.Stop))
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for i, stop in ipairs(stops) do out[i] = color(on, stop.color) .. " " .. percent(stop.at) end
 	return table.concat(out, ", ")
 end
---: is_function(stops_of, { Sheet, List(looks.Stop) }, { String })
 
 -- A layer, as image, position, size and repeat.
 local function layer_of(on, layer)
 	--: is(on, Sheet)
 	--: is(layer, looks.Layer)
+	--: returns(String, String, String, String)
 	if layer.kind == "linear" then
 		return ("%slinear-gradient(%sdeg, %s)"):format(layer.repeats and "repeating-" or "", plain_number(layer.angle), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
 	elseif layer.kind == "radial" then
@@ -579,25 +583,24 @@ local function layer_of(on, layer)
 	elseif looks.is_frame(layer) then error("a picture in nine parts is not a background", 0)
 	else return filling_css.filled_with(on.pictures, layer) end
 end
---: is_function(layer_of, { Sheet, looks.Layer }, { String, String, String, String })
 
 -- How many layers a rule has behind it, at most.
 local function most_layers(rule)
 	--: is(rule, Optional(looks.Rule))
+	--: returns(Number)
 	if not rule then return 0 end
 	local most = #(rule.behind or {})
 	for _, w in ipairs(rule.when or {}) do most = math.max(most, #(w.behind or {})) end
 	return most
 end
---: is_function(most_layers, { Optional(looks.Rule) }, { Number })
 
 local function times(text, count)
 	--: is(text, String); is(count, Number)
+	--: returns(String)
 	local out = ""
 	for _ = 1, count do out = out .. text end
 	return out
 end
---: is_function(times, { String, Number }, { String })
 
 -- The image of no layer, its position, size and repeat.
 local NOTHING = { "none", "0 0", "auto", "repeat" }
@@ -608,6 +611,7 @@ local function layers_of(on, layers, kind, out)
 	--: is(layers, List(looks.Layer))
 	--: is(kind, String)
 	--: is(out, List(String))
+	--: returns()
 	local images, places, sizes, repeats, framed = {}, {}, {}, {}, false
 	--: is(images, List(String))
 	--: is(places, List(String))
@@ -645,11 +649,11 @@ local function layers_of(on, layers, kind, out)
 		out[#out + 1] = "background-attachment: scroll" .. (on.under and times(", scroll", #images - 1) .. times(", fixed", on.page_layers) or "")
 	end
 end
---: is_function(layers_of, { Sheet, List(looks.Layer), String, List(String) }, {})
 
 local function shadows_of(on, shadows)
 	--: is(on, Sheet)
 	--: is(shadows, List(looks.Shadow))
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for i = #shadows, 1, -1 do
@@ -660,10 +664,10 @@ local function shadows_of(on, shadows)
 	end
 	return #out > 0 and table.concat(out, ", ") or "none"
 end
---: is_function(shadows_of, { Sheet, List(looks.Shadow) }, { String })
 
 local function cut_of(cut)
 	--: is(cut, looks.Cut)
+	--: returns(String)
 	if cut.kind == "round" then return ("inset(0 round %s)"):format(rem(cut.round))
 	elseif cut.kind == "ellipse" then return "ellipse(50% 50%)" end
 	local out = {}
@@ -671,13 +675,13 @@ local function cut_of(cut)
 	for i, p in ipairs(cut.points) do out[i] = percent(p[1]) .. " " .. percent(p[2]) end
 	return "polygon(" .. table.concat(out, ", ") .. ")"
 end
---: is_function(cut_of, { looks.Cut }, { String })
 
 -- The room at the sides. The arrow of what opens a list stands in it.
 local function room_of(w, kind, out)
 	--: is(w, looks.When)
 	--: is(kind, String)
 	--: is(out, List(String))
+	--: returns()
 	-- What is in a box that can be ticked fills it.
 	if kind == "box" then return end
 	-- The width that the page's text gives would count with the room around the picture, and stay when it gets higher.
@@ -698,7 +702,6 @@ local function room_of(w, kind, out)
 	if w.top then out[#out + 1] = "padding-block-start: " .. rem(w.top) end
 	if w.bottom then out[#out + 1] = "padding-block-end: " .. rem(w.bottom) end
 end
---: is_function(room_of, { looks.When, String, List(String) }, {})
 
 -- Declarations, and blocks for what is inside. first: whether it is the rule itself, not a condition; name: of the rule.
 local function said(on, w, name, kind, first)
@@ -707,6 +710,7 @@ local function said(on, w, name, kind, first)
 	--: is(name, String)
 	--: is(kind, String)
 	--: is(first, Boolean)
+	--: returns(List(String), List(String))
 	local out, blocks, lay = {}, {}, w.lay
 	--: is(out, List(String))
 	--: is(blocks, List(String))
@@ -843,7 +847,6 @@ local function said(on, w, name, kind, first)
 	end
 	return out, blocks
 end
---: is_function(said, { Sheet, looks.When, String, String, Boolean }, { List(String), List(String) })
 
 
 local function written(on, name, kind, conditions)
@@ -851,6 +854,7 @@ local function written(on, name, kind, conditions)
 	--: is(name, String)
 	--: is(kind, String)
 	--: is(conditions, List(Condition))
+	--: returns(Optional(String))
 	local rule = on.look[name] or {}
 	--: is(rule, looks.Rule)
 	local declarations, blocks = said(on, looks.words(rule), name, kind, true)
@@ -877,7 +881,6 @@ local function written(on, name, kind, conditions)
 	if #declarations + #blocks == 0 then return nil end
 	return block(selector_of(on, name), declarations, blocks)
 end
---: is_function(written, { Sheet, String, String, List(Condition) }, { Optional(String) })
 
 -- Of how many rows of a table what is in them is looked at, for rules that nothing else has: any row can hold other things.
 local ROWS = 100
@@ -886,6 +889,7 @@ local ROWS = 100
 --: Use = { name = String, kinds = List(String) }
 local function uses_of(page)
 	--: is(page, things.Page)
+	--: returns(List(Use), Has)
 	local has = { menus = false, checks = false, lines = false, planes = false, ranges = false }
 	--: is(has, Has)
 	local uses, by = {}, {}
@@ -909,6 +913,7 @@ local function uses_of(page)
 	end
 	local function walk(el)
 		--: is(el, things.Thing)
+		--: returns()
 		local spread = el.kind == "one_of" and things.is_spread(el, page.look)
 		use(el.look, spread and "choices" or el.kind)
 		if el.kind == "group" then
@@ -940,7 +945,6 @@ local function uses_of(page)
 		elseif el.kind == "field" then has.lines = has.lines or el.field.on.multiline
 		else has.checks = has.checks or spread or el.kind == "check" end
 	end
-	--: is_function(walk, { things.Thing }, {})
 	for _, el in ipairs(page.top) do walk(el) end
 	walk(page.main)
 	local side = page.side
@@ -951,7 +955,6 @@ local function uses_of(page)
 	end
 	return uses, has
 end
---: is_function(uses_of, { things.Page }, { List(Use), Has })
 
 local function says_ring(rule)
 	--: is(rule, Optional(looks.Rule))
@@ -968,6 +971,7 @@ end
 local function with_focus(look, uses)
 	--: is(look, looks.Sheet)
 	--: is(uses, List(Use))
+	--: returns(looks.Sheet)
 	local out = {}
 	--: is(out, looks.Sheet)
 	for name, rule in pairs(look) do out[name] = rule end
@@ -977,6 +981,7 @@ local function with_focus(look, uses)
 		--: is(rule, looks.Rule)
 		--: is(usual, Optional(looks.Shown))
 		--: is(ring, Optional(looks.Color))
+		--: returns()
 		local new = looks.over(rule, nil)
 		new.name = name
 		if usual then
@@ -988,7 +993,6 @@ local function with_focus(look, uses)
 		elseif not new.ring then new.ring = ring or looks.NONE end
 		out[name] = new
 	end
-	--: is_function(other, { String, looks.Rule, Optional(looks.Shown), Optional(looks.Color) }, {})
 	for kind in pairs(looks.TAKES) do
 		local rule = look[kind]
 		if rule then
@@ -1011,7 +1015,6 @@ local function with_focus(look, uses)
 	end
 	return out
 end
---: is_function(with_focus, { looks.Sheet, List(Use) }, { looks.Sheet })
 
 local function has_frame(layers)
 	--: is(layers, Optional(List(looks.Layer)))
@@ -1058,6 +1061,7 @@ function M.css(page, pictures, within)
 	--: is(page, things.Page)
 	--: is(pictures, Optional(Pictures))
 	--: is(within, Optional(String))
+	--: returns(String)
 	local uses, has = uses_of(page)
 	local sheet, used = looks.sheet(page.look), {}
 	--: is(used, Map(String, Boolean))
@@ -1196,6 +1200,5 @@ function M.css(page, pictures, within)
 	if within then return block(":where(" .. within .. ")", {}, rules) .. "\n" end
 	return table.concat(rules, "\n\n") .. "\n"
 end
---: is_function(M.css, { things.Page, Optional(Pictures), Optional(String) }, { String })
 
 return M

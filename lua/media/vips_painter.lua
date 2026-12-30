@@ -38,96 +38,119 @@ local MOST_OFF = 4 / 65535
 local function add(plan, make)
 	--: is(plan, Plan)
 	--: is(make, Make)
+	--: returns(Number)
 	plan.makes[#plan.makes + 1] = make
 	return #plan.makes
 end
---: is_function(add, { Plan, Make }, { Number })
 local function operate(plan, name, from, settings)
 	--: is(plan, Plan)
 	--: is(name, String)
 	--: is(from, Map(String, Number))
 	--: is(settings, Map(String, Value))
+	--: returns(Number)
 	return add(plan, { is = "operation", name = name, settings = settings, from = from, all = nil })
 end
---: is_function(operate, { Plan, String, Map(String, Number), Map(String, Value) }, { Number })
 local function numbers(...)
+	--: is(..., Number)
+	--: returns(values.Items)
 	local items = {} --: is(items, List(Value))
 	for i, one in ipairs({ ... }) do items[i] = one end
 	return { kind = "items", items = items }
 end
---: is_function(numbers, { Rest(Number) }, { values.Items })
-local function linear(plan, image, factor, more) return operate(plan, "linear", { ["in"] = image }, { a = numbers(factor), b = numbers(more) }) end
---: is_function(linear, { Plan, Number, Number, Number }, { Number })
-local function channel(plan, image, number) return operate(plan, "extract_band", { ["in"] = image }, { band = number }) end
---: is_function(channel, { Plan, Number, Number }, { Number })
-local function joined(plan, all) return add(plan, { is = "operation", name = "bandjoin", settings = {}, from = {}, all = all }) end
---: is_function(joined, { Plan, List(Number) }, { Number })
+local function linear(plan, image, factor, more)
+	--: is(plan, Plan); is(image, Number); is(factor, Number); is(more, Number)
+	--: returns(Number)
+	return operate(plan, "linear", { ["in"] = image }, { a = numbers(factor), b = numbers(more) })
+end
+local function channel(plan, image, number)
+	--: is(plan, Plan); is(image, Number); is(number, Number)
+	--: returns(Number)
+	return operate(plan, "extract_band", { ["in"] = image }, { band = number })
+end
+local function joined(plan, all)
+	--: is(plan, Plan); is(all, List(Number))
+	--: returns(Number)
+	return add(plan, { is = "operation", name = "bandjoin", settings = {}, from = {}, all = all })
+end
 local function if_less(plan, image, limit, yes, no)
 	--: is(plan, Plan)
+	--: is(image, Number); is(limit, Number); is(yes, Number); is(no, Number)
+	--: returns(Number)
 	return operate(plan, "ifthenelse", { cond = operate(plan, "relational_const", { ["in"] = image }, { relational = "less", c = numbers(limit) }), in1 = yes, in2 = no }, {})
 end
---: is_function(if_less, { Plan, Number, Number, Number, Number }, { Number })
-local function power(plan, image, exponent) return operate(plan, "math2_const", { ["in"] = image }, { math2 = "pow", c = numbers(exponent) }) end
---: is_function(power, { Plan, Number, Number }, { Number })
+local function power(plan, image, exponent)
+	--: is(plan, Plan); is(image, Number); is(exponent, Number)
+	--: returns(Number)
+	return operate(plan, "math2_const", { ["in"] = image }, { math2 = "pow", c = numbers(exponent) })
+end
 local function between(plan, image, least, most)
 	--: is(plan, Plan)
+	--: is(image, Number); is(least, Number); is(most, Number)
+	--: returns(Number)
 	local low = if_less(plan, image, least, linear(plan, image, 0, least), image)
 	return if_less(plan, low, most, low, linear(plan, low, 0, most))
 end
---: is_function(between, { Plan, Number, Number, Number }, { Number })
-local function lit(plan, image) return if_less(plan, image, 0.04045, linear(plan, image, 1 / 12.92, 0), power(plan, linear(plan, image, 1 / 1.055, 0.055 / 1.055), 2.4)) end
---: is_function(lit, { Plan, Number }, { Number })
+local function lit(plan, image)
+	--: is(plan, Plan); is(image, Number)
+	--: returns(Number)
+	return if_less(plan, image, 0.04045, linear(plan, image, 1 / 12.92, 0), power(plan, linear(plan, image, 1 / 1.055, 0.055 / 1.055), 2.4))
+end
 local function stored(plan, image)
 	--: is(plan, Plan)
+	--: is(image, Number)
+	--: returns(Number)
 	local cut = between(plan, image, 0, 1)
 	return if_less(plan, cut, 0.0031308, linear(plan, cut, 12.92, 0), linear(plan, power(plan, cut, 1 / 2.4), 1.055, -0.055))
 end
---: is_function(stored, { Plan, Number }, { Number })
 
 -- An image from 0 to 1 -> its colors and its opacity.
 local function parts(plan, image, mixing)
 	--: is(plan, Plan)
 	--: is(image, images.Image)
 	--: is(mixing, pictures.Mixing)
+	--: returns(Number, Number)
 	local all = linear(plan, add(plan, { is = "given", image = image }), 1 / 65535, 0)
 	local colors = operate(plan, "extract_band", { ["in"] = all }, { band = 0, n = 3 })
 	return mixing == "light" and lit(plan, colors) or colors, channel(plan, all, 3)
 end
---: is_function(parts, { Plan, images.Image, pictures.Mixing }, { Number, Number })
 -- Colors times opacity, as they can be added up.
 local function opened(plan, image, mixing)
 	--: is(plan, Plan)
 	--: is(image, images.Image)
 	--: is(mixing, pictures.Mixing)
+	--: returns(Number)
 	local colors, opacity = parts(plan, image, mixing)
 	return joined(plan, { operate(plan, "multiply", { left = colors, right = opacity }, {}), opacity })
 end
---: is_function(opened, { Plan, images.Image, pictures.Mixing }, { Number })
 -- Whole numbers of 16 bits again. Casting cuts off what is after the point.
 local function finished(plan, colors, opacity, mixing)
 	--: is(plan, Plan)
 	--: is(colors, Number)
 	--: is(opacity, Number)
 	--: is(mixing, pictures.Mixing)
+	--: returns(Number)
 	local whole = joined(plan, { mixing == "light" and stored(plan, colors) or between(plan, colors, 0, 1), between(plan, opacity, 0, 1) })
 	return operate(plan, "cast", { ["in"] = linear(plan, whole, 65535, 0.5) }, { format = "ushort" })
 end
---: is_function(finished, { Plan, Number, Number, pictures.Mixing }, { Number })
 local function closed(plan, image, mixing)
 	--: is(plan, Plan)
 	--: is(image, Number)
 	--: is(mixing, pictures.Mixing)
+	--: returns(Number)
 	local opacity = channel(plan, image, 3)
 	local safe = if_less(plan, opacity, 1e-7, linear(plan, opacity, 0, 1), opacity)
 	return finished(plan, operate(plan, "divide", { left = operate(plan, "extract_band", { ["in"] = image }, { band = 0, n = 3 }), right = safe }, {}), opacity, mixing)
 end
---: is_function(closed, { Plan, Number, pictures.Mixing }, { Number })
-local function cropped(plan, image, x, y, width, height) return operate(plan, "extract_area", { input = image }, { left = x, top = y, width = width, height = height }) end
---: is_function(cropped, { Plan, Number, Number, Number, Number, Number }, { Number })
+local function cropped(plan, image, x, y, width, height)
+	--: is(plan, Plan); is(image, Number); is(x, Number); is(y, Number); is(width, Number); is(height, Number)
+	--: returns(Number)
+	return operate(plan, "extract_area", { input = image }, { left = x, top = y, width = width, height = height })
+end
 
 local function calculated(plan, step)
 	--: is(plan, Plan)
 	--: is(step, painting.CalculatedStep)
+	--: returns(Number)
 	local all, frame = {}, step.frame
 	--: is(all, List(Map(String, Number)))
 	for i, image in ipairs(step.images) do
@@ -137,24 +160,34 @@ local function calculated(plan, step)
 	local places = operate(plan, "xyz", {}, { width = frame.width_px, height = frame.height_px })
 	local x = linear(plan, channel(plan, places, 0), 1 / step.px_per_unit, (frame.left_px + 0.5) / step.px_per_unit)
 	local y = linear(plan, channel(plan, places, 1), 1 / step.px_per_unit, (frame.top_px + 0.5) / step.px_per_unit)
-	local function constant(value) return linear(plan, x, 0, value) end
-	--: is_function(constant, { Number }, { Number })
-	local function both(name, a, b) return operate(plan, name, { left = a, right = b }, {}) end
-	--: is_function(both, { String, Number, Number }, { Number })
-	local function where_less(a, b, yes, no) return operate(plan, "ifthenelse", { cond = operate(plan, "relational", { left = a, right = b }, { relational = "less" }), in1 = yes, in2 = no }, {}) end
-	--: is_function(where_less, { Number, Number, Number, Number }, { Number })
+	local function constant(value)
+		--: is(value, Number)
+		--: returns(Number)
+		return linear(plan, x, 0, value)
+	end
+	local function both(name, a, b)
+		--: is(name, String); is(a, Number); is(b, Number)
+		--: returns(Number)
+		return operate(plan, name, { left = a, right = b }, {})
+	end
+	local function where_less(a, b, yes, no)
+		--: is(a, Number); is(b, Number); is(yes, Number); is(no, Number)
+		--: returns(Number)
+		return operate(plan, "ifthenelse", { cond = operate(plan, "relational", { left = a, right = b }, { relational = "less" }), in1 = yes, in2 = no }, {})
+	end
 	local function made(formula)
 		--: is(formula, formulas.Formula)
+		--: returns(Number)
 		if type(formula) == "number" then return constant(formula) end
 		local function joined_by(list, none, join)
 			--: is(list, List(formulas.Formula))
 			--: is(none, Number)
 			--: is(join, Function({ Number, Number }, { Number }))
+			--: returns(Number)
 			local all = list[1] and made(list[1]) or constant(none)
 			for i = 2, #list do all = join(all, made(list[i] or 0)) end
 			return all
 		end
-		--: is_function(joined_by, { List(formulas.Formula), Number, Function({ Number, Number }, { Number }) }, { Number })
 		if formula.is == "color of" then
 			local own = all[formula.picture]
 			return own and own[formula.channel] or constant(0)
@@ -176,10 +209,8 @@ local function calculated(plan, step)
 		-- What changes with time has been put in before.
 		else return constant(0) end
 	end
-	--: is_function(made, { formulas.Formula }, { Number })
 	return finished(plan, joined(plan, { made(step.red), made(step.green), made(step.blue) }), made(step.opacity), step.mixing)
 end
---: is_function(calculated, { Plan, painting.CalculatedStep }, { Number })
 
 -- Each new pixel is the old ones around M * its place, bilinear, and nothing beyond the edges. a to d turn an old place into a new one, right and down come on top.
 local function affine(plan, image, frame, matrix, right, down)
@@ -189,16 +220,20 @@ local function affine(plan, image, frame, matrix, right, down)
 	--: is(matrix, values.Items)
 	--: is(right, Number)
 	--: is(down, Number)
+	--: returns(Number)
 	return operate(plan, "affine", { ["in"] = image, interpolate = add(plan, { is = "bilinear" }) },
 		{ matrix = matrix, oarea = numbers(0, 0, frame.width_px, frame.height_px), odx = right, ody = down, extend = "background", premultiplied = true })
 end
---: is_function(affine, { Plan, Number, images.Frame, values.Items, Number, Number }, { Number })
 
-local function is_in_steps(from, to) return to >= from or from * 32 % to == 0 end
---: is_function(is_in_steps, { Number, Number }, { Boolean })
+local function is_in_steps(from, to)
+	--: is(from, Number); is(to, Number)
+	--: returns(Boolean)
+	return to >= from or from * 32 % to == 0
+end
 
 local function why_not(step)
 	--: is(step, painting.Step)
+	--: returns(Optional(String))
 	if step.is == "text" then return "libvips looks for fonts where the system has them, and can't be given one" end
 	local own, new = step.is == "resized" and step.image.frame or step.frame, step.frame
 	if step.is == "resized" and step.kernel == "lanczos3" and (new.width_px > own.width_px or new.height_px > own.height_px) then return "libvips can't enlarge with lanczos3" end
@@ -207,11 +242,11 @@ local function why_not(step)
 	if step.frame.width_px * step.frame.height_px > MOST_PIXELS then return "this is more than libvips can answer at once" end
 	return nil
 end
---: is_function(why_not, { painting.Step }, { Optional(String) })
 
 local function plan_of(memory, step)
 	--: is(memory, memories.Memory)
 	--: is(step, painting.Step)
+	--: returns(Plan)
 	local plan, frame = { makes = {} }, step.frame
 	--: is(plan, Plan)
 	if step.is == "calculated" then calculated(plan, step)
@@ -251,7 +286,6 @@ local function plan_of(memory, step)
 	else error("libvips doesn't paint this", 0) end
 	return plan
 end
---: is_function(plan_of, { memories.Memory, painting.Step }, { Plan })
 
 return function(tools, memory, library)
 	--: is(tools, results.Tools)
@@ -264,42 +298,44 @@ return function(tools, memory, library)
 		--: is(stopping, Stopping)
 		--: is(tell, Function({ String }, {}))
 		--: is(done, Function({ Value }, {}))
+		--: returns()
 		local things = {} --: is(things, List(Value))
 		local function ask(name, list, go_on)
 			--: is(name, String)
 			--: is(list, List(Value))
 			--: is(go_on, Function({ Value }, {}))
+			--: returns()
 			stopping.number = library:call(name, list, function(answers, trouble)
 				if stopping.is_stopped then return tell("stopped") end
 				if trouble then return tell("libvips: " .. trouble.text) end
 				go_on(answers and answers[1] or values.NONE)
 			end)
 		end
-		--: is_function(ask, { String, List(Value), Function({ Value }, {}) }, {})
 		local function run(name, sets, go_on)
 			--: is(name, String)
 			--: is(sets, List(Setting))
 			--: is(go_on, Function({ Value }, {}))
+			--: returns()
 			ask("Vips.Operation.new", { name }, function(operation)
 				local function set(i)
 					--: is(i, Number)
+					--: returns()
 					local one = sets[i]
 					if one then return ask("(set)", { operation, one.name, one.value }, function() set(i + 1) end) end
 					ask("Vips.cache_operation_build", { operation }, function(built) ask("(get)", { built, "out" }, go_on) end)
 				end
-				--: is_function(set, { Number }, {})
 				set(1)
 			end)
 		end
-		--: is_function(run, { String, List(Setting), Function({ Value }, {}) }, {})
 		local function next_one()
+			--: returns()
 			local make = plan.makes[#things + 1]
 			local function made(thing)
 				--: is(thing, Value)
+				--: returns()
 				things[#things + 1] = thing
 				next_one()
 			end
-			--: is_function(made, { Value }, {})
 			if not make then return done(things[#things] or values.NONE) end
 			if make.is == "given" then ask("Vips.Image.new_from_memory", { images.text(make.image), make.image.frame.width_px, make.image.frame.height_px, 4, "ushort" }, made)
 			elseif make.is == "mask" then
@@ -309,11 +345,15 @@ return function(tools, memory, library)
 				ask("Vips.Image.new_from_memory", { bytes:bytes():text(0, count * 8), count, 1, 1, "double" }, made)
 			elseif make.is == "bilinear" then ask("Vips.Interpolate.new", { "bilinear" }, made)
 			elseif make.is == "drawn" then
-				local function drawn(scale, go_on) run("svgload_buffer", { { name = "buffer", value = make.content }, { name = "scale", value = scale } }, go_on) end
-				--: is_function(drawn, { Number, Function({ Value }, {}) }, {})
+				local function drawn(scale, go_on)
+					--: is(scale, Number); is(go_on, Function({ Value }, {}))
+					--: returns()
+					run("svgload_buffer", { { name = "buffer", value = make.content }, { name = "scale", value = scale } }, go_on)
+				end
 				local function measured(image, go_on)
 					--: is(image, Value)
 					--: is(go_on, Function({ Number, Number }, {}))
+					--: returns()
 					ask("Vips.Image.get_width", { image }, function(width)
 						ask("Vips.Image.get_height", { image }, function(height)
 							if type(width) ~= "number" or type(height) ~= "number" then return tell("libvips doesn't say how large this SVG is") end
@@ -321,7 +361,6 @@ return function(tools, memory, library)
 						end)
 					end)
 				end
-				--: is_function(measured, { Value, Function({ Number, Number }, {}) }, {})
 				drawn(1, function(small)
 					measured(small, function(width, height)
 						drawn(max(make.width_px / width, make.height_px / height), function(large)
@@ -345,17 +384,18 @@ return function(tools, memory, library)
 				run(make.name, sets, made)
 			end
 		end
-		--: is_function(next_one, {}, {})
 		next_one()
 	end
-	--: is_function(carry_out, { Plan, Stopping, Function({ String }, {}), Function({ Value }, {}) }, {})
 
 	return { name = "libvips", most_off = MOST_OFF, why_not = why_not, paint = function(step, told)
 		local refused = why_not(step)
 		if refused then return results.later(tools, told, results.failed(refused)) end
 		local stopping = { is_stopped = false, number = 0 } --: is(stopping, Stopping)
-		local function tell(why) if stopping.is_stopped then told({ is = "stopped" }) else told(results.failed(why)) end end
-		--: is_function(tell, { String }, {})
+		local function tell(why)
+			--: is(why, String)
+			--: returns()
+			if stopping.is_stopped then told({ is = "stopped" }) else told(results.failed(why)) end
+		end
 		carry_out(plan_of(memory, step), stopping, tell, function(last)
 			stopping.number = library:call("Vips.Image.write_to_memory", { last }, function(answers, trouble)
 				if stopping.is_stopped then return told({ is = "stopped" }) end

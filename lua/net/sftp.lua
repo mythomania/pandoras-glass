@@ -39,6 +39,7 @@ local EFFECTS = { open = "each", close = "once", read = "none", write = "once", 
 
 function M.service(text)
 	--: is(text, String)
+	--: returns(Read)
 	local description = packets.read(text)
 	local numbers = description.numbers
 	-- The fields of a file, for which the draft has no name but where it uses them: the ones with "flags" first.
@@ -146,7 +147,6 @@ function M.service(text)
 	add("list", "All that is in a directory.", { path }, entries, "none", true)
 	return { about = { name = "SFTP", about = "", operations = operations, names = names, gaps = {} }, description = description, others = others, answers = answers }
 end
---: is_function(M.service, { String }, { Read })
 
 --: Reply = { is = String, values = packets.Values }
 --: Then = Function({ Optional(services.Outcome), Json }, {})
@@ -158,6 +158,7 @@ local function open(tools, reach, read)
 	--: is(tools, Tools)
 	--: is(reach, streams.Reach)
 	--: is(read, Read)
+	--: returns(Function({ Opened, Function({ String }, {}) }, { Function({}, {}) }))
 	local description, others = read.description, read.others
 	local numbers, kinds, codes = description.numbers, {}, {}
 	--: is(kinds, Map(Number, String)); is(codes, Map(Number, String))
@@ -195,6 +196,7 @@ local function open(tools, reach, read)
 			--: is(name, String)
 			--: is(values, packets.Values)
 			--: is(next_, Then)
+			--: returns()
 			local fields = description.packets[MARK .. name:upper()]
 			if is_over or not fields then return next_({ is = "not now", why = "the session has ended", after_ms = nil }, NULL) end
 			last = last % 2 ^ 31 + 1
@@ -218,7 +220,6 @@ local function open(tools, reach, read)
 			send(name:upper(), packets.write(fields.all, own, others) .. (type(more) == "string" and more or ""))
 			tools.wake(give_up, tools.now_ms() + SILENT_MS)
 		end
-		--: is_function(ask, { String, packets.Values, Then }, {})
 		local function heard(kind, body)
 			--: is(kind, String)
 			--: is(body, String)
@@ -274,7 +275,6 @@ local function open(tools, reach, read)
 		end
 	end
 end
---: is_function(open, { Tools, streams.Reach, Read }, { Function({ Opened, Function({ String }, {}) }, { Function({}, {}) }) })
 
 --: Job = { session = Session, arguments = services.Arguments, hearing = services.Hearing, ended = Function({ services.Outcome }, {}), is_over = Function({}, { Boolean }) }
 -- Whether it's only the end of what is read.
@@ -308,6 +308,7 @@ local function get(job)
 			--: is(offset, Number)
 			--: is(before, String)
 			--: is(wanted, Number)
+			--: returns()
 			session.ask("read", { handle = handle, offset = offset, len = wanted - #before }, function(failure, data)
 				if is_done then return end
 				if job.is_over() then return finish({ is = "stopped", was_sent = true }) end
@@ -330,7 +331,6 @@ local function get(job)
 				more()
 			end)
 		end
-		--: is_function(fill, { Number, Number, String, Number }, {})
 		function more()
 			while not stop_at and count - told + 1 < AT_ONCE do
 				count = count + 1
@@ -400,6 +400,7 @@ local function list(job)
 			job.ended(outcome)
 		end
 		local function step()
+			--: returns()
 			session.ask("readdir", { handle = handle }, function(failure, entries)
 				if job.is_over() then return finish({ is = "stopped", was_sent = true }) end
 				if is_end(failure) then return finish({ is = "answer", value = { is = "list", items = all }, notes = {} }) end
@@ -414,7 +415,6 @@ local function list(job)
 				step()
 			end)
 		end
-		--: is_function(step, {}, {})
 		step()
 	end)
 end
@@ -436,6 +436,7 @@ function M.connect(tools, reach, read)
 	--: is(tools, Tools)
 	--: is(reach, streams.Reach)
 	--: is(read, Read)
+	--: returns(services.Connection)
 	local kept = keeping.keep(tools, open(tools, reach, read))
 	return { about = read.about, call = function(name, arguments, hearing)
 		local is_over, was_sent = false, false
@@ -462,6 +463,5 @@ function M.connect(tools, reach, read)
 		return { stop = function() ended({ is = "stopped", was_sent = was_sent }) end }
 	end, close = function() kept.close(function(session) session.close() end) end }
 end
---: is_function(M.connect, { Tools, streams.Reach, Read }, { services.Connection })
 
 return M

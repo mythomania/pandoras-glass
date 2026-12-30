@@ -23,18 +23,20 @@ local Player_originals = weak_map() --: is(Player_originals, Map(player.Player, 
 local Players_originals = weak_map() --: is(Players_originals, Map(player.Players, player.Players))
 
 function kinds.Phase(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(player.Phase, player.Phase))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Phase, { Watcher }, { watching.Kind(player.Phase, player.Phase) })
 function texts.Phase(value)
 	--: is(value, player.Phase)
 	return watching.quoted(value)
 end
 
 function kinds.Playing(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(player.Playing, player.Playing))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Playing, { Watcher }, { watching.Kind(player.Playing, player.Playing) })
 function texts.Playing(value)
 	--: is(value, player.Playing)
 	return watching.fields("Playing", watching.field("is_now", texts.Phase(value.is_now)) .. watching.field("title", watching.optional_text(watching.quoted)(value.title)) .. watching.field("artist_names", watching.list_text(watching.quoted)(value.artist_names)) .. watching.field("album", watching.optional_text(watching.quoted)(value.album)) .. watching.field("address", watching.optional_text(watching.quoted)(value.address)) .. watching.field("length_seconds", watching.optional_text(watching.number_text)(value.length_seconds)) .. watching.field("at_seconds", watching.optional_text(watching.number_text)(value.at_seconds)) .. watching.field("volume", watching.optional_text(watching.number_text)(value.volume)))
@@ -42,13 +44,15 @@ end
 
 function kinds.Player(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(player.Player, player.Player))
 	local function unwrap(value)
 		--: is(value, player.Player)
+		--: returns(player.Player)
 		return Player_originals[value] or value
 	end
-	--: is_function(unwrap, { player.Player }, { player.Player })
 	local function wrap(value)
 		--: is(value, player.Player)
+		--: returns(player.Player)
 		local own_find_playing = value.find_playing
 		local own_play = value.play
 		local own_pause = value.pause
@@ -109,10 +113,8 @@ function kinds.Player(watcher)
 		Player_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { player.Player }, { player.Player })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Player, { Watcher }, { watching.Kind(player.Player, player.Player) })
 function texts.Player(value)
 	--: is(value, player.Player)
 	return watching.fields("Player", watching.field("name", watching.quoted(value.name)))
@@ -126,13 +128,15 @@ end
 
 function kinds.Players(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(player.Players, player.Players))
 	local function unwrap(value)
 		--: is(value, player.Players)
+		--: returns(player.Players)
 		return Players_originals[value] or value
 	end
-	--: is_function(unwrap, { player.Players }, { player.Players })
 	local function wrap(value)
 		--: is(value, player.Players)
+		--: returns(player.Players)
 		local own_list = value.list
 		local kept = {} --: is(kept, List(player.Players))
 		local function on() return kept[1] or value end
@@ -146,10 +150,8 @@ function kinds.Players(watcher)
 		Players_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { player.Players }, { player.Players })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Players, { Watcher }, { watching.Kind(player.Players, player.Players) })
 function texts.Players(_)
 	--: is(_, player.Players)
 	return "Players"
@@ -164,16 +166,16 @@ end
 function M.Player(value, watcher)
 	--: is(value, player.Player)
 	--: is(watcher, Watcher)
+	--: returns(player.Player)
 	return kinds.Player(watcher).wrap(value)
 end
---: is_function(M.Player, { player.Player, Watcher }, { player.Player })
 
 function M.Players(value, watcher)
 	--: is(value, player.Players)
 	--: is(watcher, Watcher)
+	--: returns(player.Players)
 	return kinds.Players(watcher).wrap(value)
 end
---: is_function(M.Players, { player.Players, Watcher }, { player.Players })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -204,6 +206,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "player.Player.find_playing" then
 		return texts.Player(call.on) .. ": find_playing()" .. watching.result_text(texts.Playing)(call.result)
 	elseif call.does == "player.Player.play" then
@@ -226,7 +229,6 @@ function M.to_text(call)
 		return texts.Players(call.on) .. ": list()" .. watching.result_text(watching.list_text(texts.Player))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

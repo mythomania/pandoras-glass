@@ -337,6 +337,8 @@ State.__index = State
 
 function M.parse(text, opts)
 	--: is(opts, Options)
+	--: is(text, String)
+	--: returns(Optional(Table), Optional(String))
 	local ctx = { home = opts.home, source = opts.source, read = opts.read, locale = resolve_locale(opts.source, opts.locale) }
 	--: is(ctx, Options)
 	local root = {}
@@ -344,7 +346,6 @@ function M.parse(text, opts)
 	if err then return nil, err end
 	return { root = root }
 end
---: is_function(M.parse, { String, Options }, { Optional(Table), Optional(String) })
 
 -- Dead keys without a Compose sequence ----------------------------------
 -- As GTK's GtkIMContextSimple (gtk_check_algorithmically,

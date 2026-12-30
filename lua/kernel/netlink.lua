@@ -47,14 +47,14 @@ local function word(node, key)
 end
 function M.fields_of(value)
 	--: is(value, Value)
+	--: returns(Optional(Map(String, Value)))
 	if type(value) == "table" and value.kind == "fields" then return value.fields else return nil end
 end
---: is_function(M.fields_of, { Value }, { Optional(Map(String, Value)) })
 function M.items_of(value)
 	--: is(value, Value)
+	--: returns(Optional(List(Value)))
 	if type(value) == "table" and value.kind == "items" then return value.items else return nil end
 end
---: is_function(M.items_of, { Value }, { Optional(List(Value)) })
 local fields_of, items_of = M.fields_of, M.items_of
 
 local function number_in(node, key)
@@ -75,6 +75,7 @@ local function pack(number, size, is_big)
 end
 local function unpack_(bytes, at, size, is_big, is_signed)
 	--: is(bytes, String); is(at, Number); is(size, Number); is(is_big, Boolean); is(is_signed, Boolean)
+	--: returns(Value)
 	local high, low = 0, 0
 	for index = 1, size do
 		local from = is_big and index or size + 1 - index
@@ -91,7 +92,6 @@ local function unpack_(bytes, at, size, is_big, is_signed)
 	end
 	return high * HALF + low
 end
---: is_function(unpack_, { String, Number, Number, Boolean, Boolean }, { Value })
 
 -- Addresses, as people write them ----------------------------------------------------------------------------------
 
@@ -171,6 +171,7 @@ end
 
 local function named(self, node, value)
 	--: is(self, Family); is(node, Node); is(value, Value)
+	--: returns(Value)
 	local enum = word(node, "enum")
 	if enum == "" or type(value) ~= "number" then return value end
 	local by_number, _, is_flags = entries_of(self, enum)
@@ -188,10 +189,10 @@ local function named(self, node, value)
 	--: is(out, values.Items)
 	return out
 end
---: is_function(named, { Family, Node, Value }, { Value })
 
 local function numbered(self, node, value)
 	--: is(self, Family); is(node, Node); is(value, Value)
+	--: returns(Optional(Number))
 	if type(value) == "number" then return value end
 	if type(value) == "boolean" then return value and 1 or 0 end
 	local enum = word(node, "enum")
@@ -211,12 +212,12 @@ local function numbered(self, node, value)
 	end
 	return nil
 end
---: is_function(numbered, { Family, Node, Value }, { Optional(Number) })
 
 -- Structs ----------------------------------------------------------------------------------------------------------
 
 local function size_of(self, name)
 	--: is(self, Family); is(name, String)
+	--: returns(Number)
 	local sum = 0
 	local members = self.definitions[name] and self.definitions[name].fields.members
 	for _, member in ipairs(members and members.items or {}) do
@@ -225,10 +226,10 @@ local function size_of(self, name)
 	end
 	return sum
 end
---: is_function(size_of, { Family, String }, { Number })
 
 local function read_struct(self, name, bytes)
 	--: is(self, Family); is(name, String); is(bytes, String)
+	--: returns(Fields)
 	local fields, at = {}, 1
 	--: is(fields, Map(String, Value))
 	local members = self.definitions[name] and self.definitions[name].fields.members
@@ -256,10 +257,10 @@ local function read_struct(self, name, bytes)
 	--: is(out, Fields)
 	return out
 end
---: is_function(read_struct, { Family, String, String }, { Fields })
 
 local function write_struct(self, name, fields)
 	--: is(self, Family); is(name, String); is(fields, Map(String, Value))
+	--: returns(String)
 	local out = {}
 	local members = self.definitions[name] and self.definitions[name].fields.members
 	for _, member in ipairs(members and members.items or {}) do
@@ -278,7 +279,6 @@ local function write_struct(self, name, fields)
 	end
 	return table.concat(out)
 end
---: is_function(write_struct, { Family, String, Map(String, Value) }, { String })
 
 -- Attributes -------------------------------------------------------------------------------------------------------
 
@@ -299,6 +299,7 @@ local read_set
 -- outer: what was read around it, where the kind of a sub-message is said.
 local function read_value(self, node, type_, bytes, outer)
 	--: is(self, Family); is(node, Node); is(type_, String); is(bytes, String); is(outer, List(Map(String, Value)))
+	--: returns(Value)
 	local size = SIZES[type_]
 	if type_ == "uint" or type_ == "sint" then size = #bytes >= 8 and 8 or 4 end
 	if size then return named(self, node, unpack_(bytes, 1, math.min(size, #bytes), word(node, "byte-order") == "big-endian", type_:find("^s") ~= nil)) end
@@ -351,10 +352,10 @@ local function read_value(self, node, type_, bytes, outer)
 	end
 	return shown(bytes, word(node, "display-hint"))
 end
---: is_function(read_value, { Family, Node, String, String, List(Map(String, Value)) }, { Value })
 
 function read_set(self, name, bytes, outer)
 	--: is(self, Family); is(name, String); is(bytes, String); is(outer, List(Map(String, Value)))
+	--: returns(Fields)
 	local fields, lists, set = {}, {}, self.sets[name]
 	--: is(fields, Map(String, Value)); is(lists, Map(String, values.Items))
 	local around = {}
@@ -379,7 +380,6 @@ function read_set(self, name, bytes, outer)
 	--: is(out, Fields)
 	return out
 end
---: is_function(read_set, { Family, String, String, List(Map(String, Value)) }, { Fields })
 
 local function attribute_bytes(number, bytes)
 	--: is(number, Number); is(bytes, String)
@@ -389,6 +389,7 @@ end
 local write_set
 local function write_value(self, node, type_, value, outer)
 	--: is(self, Family); is(node, Node); is(type_, String); is(value, Value); is(outer, Map(String, Value))
+	--: returns(Optional(String), Optional(String))
 	local size = SIZES[type_]
 	local name = word(node, "name")
 	if type_ == "uint" or type_ == "sint" then
@@ -439,11 +440,11 @@ local function write_value(self, node, type_, value, outer)
 	if type_ == "binary" and type(value) == "string" then return hidden(value, word(node, "display-hint")) end
 	return nil, name .. ": this can't be a " .. type_
 end
---: is_function(write_value, { Family, Node, String, Value, Map(String, Value) }, { Optional(String), Optional(String) })
 
 -- What isn't an attribute is left to whoever asked, who may have it in the header.
 function write_set(self, name, fields, outer)
 	--: is(self, Family); is(name, String); is(fields, Map(String, Value)); is(outer, Map(String, Value))
+	--: returns(Optional(String), Optional(String))
 	local out, set = {}, self.sets[name]
 	local names = {}
 	for one in pairs(fields) do names[#names + 1] = one end
@@ -465,12 +466,12 @@ function write_set(self, name, fields, outer)
 	end
 	return table.concat(out)
 end
---: is_function(write_set, { Family, String, Map(String, Value), Map(String, Value) }, { Optional(String), Optional(String) })
 
 -- Messages ---------------------------------------------------------------------------------------------------------
 
 function Family:ask(name, how, fields, number, kind)
 	--: is(self, Family); is(name, String); is(how, String); is(fields, Map(String, Value)); is(number, Number); is(kind, Number)
+	--: returns(Optional(String), Optional(String))
 	local operation = self.operations[name]
 	if not operation then return nil, self.name .. " has no " .. name end
 	local dump = how == "all"
@@ -492,10 +493,10 @@ function Family:ask(name, how, fields, number, kind)
 	return pack(16 + #body, 4, false) .. pack(self.is_generic and kind or operation.request, 2, false) .. pack(REQUEST + (dump and DUMP or ACK) + (how == "new" and CREATE or 0), 2, false)
 		.. pack(number, 4, false) .. pack(0, 4, false) .. body
 end
---: is_function(Family.ask, { Family, String, String, Map(String, Value), Number, Number }, { Optional(String), Optional(String) })
 
 function Family:answer(type_, bytes, is_notice)
 	--: is(self, Family); is(type_, Number); is(bytes, String); is(is_notice, Boolean)
+	--: returns(Optional(String), OneOf(String, Fields))
 	local command, from = type_, 1
 	if self.is_generic then command, from = bytes:byte(1) or 0, 5 end
 	-- A deletion is told like the wish for one, which has no answer.
@@ -509,7 +510,6 @@ function Family:answer(type_, bytes, is_notice)
 	end
 	return operation.name, own
 end
---: is_function(Family.answer, { Family, Number, String, Boolean }, { Optional(String), OneOf(String, Fields) })
 
 function M.split(bytes)
 	--: is(bytes, String)
@@ -610,6 +610,7 @@ end
 
 function M.netlink(text)
 	--: is(text, String)
+	--: returns(Optional(Family), Optional(String))
 	local node, why = yaml(text)
 	if not node then return nil, why end
 	local protocol = word(node, "protocol")
@@ -624,6 +625,5 @@ function M.netlink(text)
 	for _, one in ipairs(groups and groups.items or {}) do self.groups[word(one, "name")] = number_in(one, "value") or 0 end
 	return self
 end
---: is_function(M.netlink, { String }, { Optional(Family), Optional(String) })
 
 return M

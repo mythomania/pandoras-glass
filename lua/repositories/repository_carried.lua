@@ -33,29 +33,34 @@ local Repository_of = weak.create() --: is(Repository_of, weak.Weak(carried.Entr
 local Repository_at = weak.create() --: is(Repository_at, weak.Weak(repository.Repository, String))
 
 function M.Line(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(repository.Line))
 	local function write(value, way)
 		--: is(value, repository.Line)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("author_name", carried.text.write(value.author_name, way .. "/author_name")), carried.field("saved_at_unix_seconds", carried.number.write(value.saved_at_unix_seconds, way .. "/saved_at_unix_seconds")), carried.field("description", carried.content.write(value.description, way .. "/description")) }) .. "}"
 	end
-	--: is_function(write, { repository.Line, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Line)
 		local f = values.fields(value)
 		return { text = carried.content.read(f.text), author_name = carried.text.read(f.author_name), saved_at_unix_seconds = carried.number.read(f.saved_at_unix_seconds), description = carried.content.read(f.description) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Line })
-	local function key() return nil end
-	--: is_function(key, { repository.Line }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Line, { carried.Side }, { carried.Carried(repository.Line) })
 
 function M.FileThen(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.FileThen))
 	local function write(value, way)
 		--: is(value, repository.FileThen)
 		--: is(way, String)
+		--: returns(String)
 		local at = FileThen_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -73,9 +78,9 @@ function M.FileThen(side)
 		FileThen_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { repository.FileThen, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.FileThen)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -91,44 +96,44 @@ function M.FileThen(side)
 		FileThen_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.FileThen })
 	local function key(value)
 		--: is(value, repository.FileThen)
+		--: returns(Optional(String))
 		return value.path
 	end
-	--: is_function(key, { repository.FileThen }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.FileThen, { carried.Side }, { carried.Carried(repository.FileThen) })
 
 function M.Change(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.Change))
 	local function write(value, way)
 		--: is(value, repository.Change)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("path", carried.text.write(value.path, way .. "/path")), carried.field("before", carried.optional(M.FileThen(side)).write(value.before, way .. "/before")), carried.field("after", carried.optional(M.FileThen(side)).write(value.after, way .. "/after")) }) .. "}"
 	end
-	--: is_function(write, { repository.Change, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Change)
 		local f = values.fields(value)
 		return { path = carried.text.read(f.path), before = carried.optional(M.FileThen(side)).read(f.before), after = carried.optional(M.FileThen(side)).read(f.after) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Change })
 	local function key(value)
 		--: is(value, repository.Change)
+		--: returns(Optional(String))
 		return value.path
 	end
-	--: is_function(key, { repository.Change }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Change, { carried.Side }, { carried.Carried(repository.Change) })
 
 function M.Version(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.Version))
 	local function write(value, way)
 		--: is(value, repository.Version)
 		--: is(way, String)
+		--: returns(String)
 		local at = Version_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -157,9 +162,9 @@ function M.Version(side)
 		Version_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { repository.Version, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Version)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -180,21 +185,21 @@ function M.Version(side)
 		Version_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Version })
 	local function key(value)
 		--: is(value, repository.Version)
+		--: returns(Optional(String))
 		return value.key
 	end
-	--: is_function(key, { repository.Version }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Version, { carried.Side }, { carried.Carried(repository.Version) })
 
 function M.NamedVersion(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.NamedVersion))
 	local function write(value, way)
 		--: is(value, repository.NamedVersion)
 		--: is(way, String)
+		--: returns(String)
 		local at = NamedVersion_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -206,9 +211,9 @@ function M.NamedVersion(side)
 		NamedVersion_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { repository.NamedVersion, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.NamedVersion)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -223,81 +228,87 @@ function M.NamedVersion(side)
 		NamedVersion_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.NamedVersion })
 	local function key(value)
 		--: is(value, repository.NamedVersion)
+		--: returns(Optional(String))
 		return value.name
 	end
-	--: is_function(key, { repository.NamedVersion }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NamedVersion, { carried.Side }, { carried.Carried(repository.NamedVersion) })
 
 function M.SomeToSave(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.SomeToSave))
 	local function write(value, way)
 		--: is(value, repository.SomeToSave)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("description", carried.content.write(value.description, way .. "/description")), carried.field("changes", carried.list(M.Change(side), side).write(value.changes, way .. "/changes")) }) .. "}"
 	end
-	--: is_function(write, { repository.SomeToSave, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.SomeToSave)
 		local f = values.fields(value)
 		return { description = carried.content.read(f.description), changes = carried.list(M.Change(side), side).read(f.changes) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.SomeToSave })
-	local function key() return nil end
-	--: is_function(key, { repository.SomeToSave }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.SomeToSave, { carried.Side }, { carried.Carried(repository.SomeToSave) })
 
 function M.PartToSave(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.PartToSave))
 	local function write(value, way)
 		--: is(value, repository.PartToSave)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("change", M.Change(side).write(value.change, way .. "/change")), carried.field("content", carried.optional(carried.content).write(value.content, way .. "/content")) }) .. "}"
 	end
-	--: is_function(write, { repository.PartToSave, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.PartToSave)
 		local f = values.fields(value)
 		return { change = M.Change(side).read(f.change), content = carried.optional(carried.content).read(f.content) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.PartToSave })
-	local function key() return nil end
-	--: is_function(key, { repository.PartToSave }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.PartToSave, { carried.Side }, { carried.Carried(repository.PartToSave) })
 
 function M.PartsToSave(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.PartsToSave))
 	local function write(value, way)
 		--: is(value, repository.PartsToSave)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("description", carried.content.write(value.description, way .. "/description")), carried.field("parts", carried.list(M.PartToSave(side), side).write(value.parts, way .. "/parts")) }) .. "}"
 	end
-	--: is_function(write, { repository.PartsToSave, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.PartsToSave)
 		local f = values.fields(value)
 		return { description = carried.content.read(f.description), parts = carried.list(M.PartToSave(side), side).read(f.parts) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.PartsToSave })
-	local function key() return nil end
-	--: is_function(key, { repository.PartsToSave }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.PartsToSave, { carried.Side }, { carried.Carried(repository.PartsToSave) })
 
 function M.Conflict(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.Conflict))
 	local function write(value, way)
 		--: is(value, repository.Conflict)
 		--: is(way, String)
+		--: returns(String)
 		local at = Conflict_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -314,9 +325,9 @@ function M.Conflict(side)
 		Conflict_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { repository.Conflict, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Conflict)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -334,21 +345,21 @@ function M.Conflict(side)
 		Conflict_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Conflict })
 	local function key(value)
 		--: is(value, repository.Conflict)
+		--: returns(Optional(String))
 		return value.path
 	end
-	--: is_function(key, { repository.Conflict }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Conflict, { carried.Side }, { carried.Carried(repository.Conflict) })
 
 function M.Conflicted(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.Conflicted))
 	local function write(value, way)
 		--: is(value, repository.Conflicted)
 		--: is(way, String)
+		--: returns(String)
 		local at = Conflicted_at.get(value)
 		if at then return carried.reference(at, { carried.field("is", "\"conflicted\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -367,9 +378,9 @@ function M.Conflicted(side)
 		Conflicted_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { repository.Conflicted, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Conflicted)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -386,85 +397,93 @@ function M.Conflicted(side)
 		Conflicted_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Conflicted })
-	local function key() return nil end
-	--: is_function(key, { repository.Conflicted }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Conflicted, { carried.Side }, { carried.Carried(repository.Conflicted) })
 
 function M.MergedVersion(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.MergedVersion))
 	local function write(value, way)
 		--: is(value, repository.MergedVersion)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("is", "\"merged\""), carried.field("version", M.Version(side).write(value.version, way .. "/version")) }) .. "}"
 	end
-	--: is_function(write, { repository.MergedVersion, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.MergedVersion)
 		local f = values.fields(value)
 		return { is = "merged", version = M.Version(side).read(f.version) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.MergedVersion })
-	local function key() return nil end
-	--: is_function(key, { repository.MergedVersion }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.MergedVersion, { carried.Side }, { carried.Carried(repository.MergedVersion) })
 
 function M.NothingNew(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(repository.NothingNew))
 	local function write(_, _)
+		--: is(_, repository.NothingNew); is(_, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("is", "\"nothing new\"") }) .. "}"
 	end
-	--: is_function(write, { repository.NothingNew, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.NothingNew)
 		values.fields(value)
 		return { is = "nothing new" }
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.NothingNew })
-	local function key() return nil end
-	--: is_function(key, { repository.NothingNew }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NothingNew, { carried.Side }, { carried.Carried(repository.NothingNew) })
 
 function M.Merged(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.Merged))
 	local function write(value, way)
 		--: is(value, repository.Merged)
 		--: is(way, String)
+		--: returns(String)
 		if value.is == "merged" then return M.MergedVersion(side).write(value, way) end
 		if value.is == "nothing new" then return M.NothingNew(side).write(value, way) end
 		return M.Conflicted(side).write(value, way)
 	end
-	--: is_function(write, { repository.Merged, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Merged)
 		local which = values.text(values.fields(value).is)
 		if which == "merged" then return M.MergedVersion(side).read(value) end
 		if which == "nothing new" then return M.NothingNew(side).read(value) end
 		if which == "conflicted" then return M.Conflicted(side).read(value) end
 		return values.wrong("Merged")
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Merged })
 	local function key(value)
 		--: is(value, repository.Merged)
+		--: returns(Optional(String))
 		if value.is == "merged" then return M.MergedVersion(side).key(value) end
 		if value.is == "nothing new" then return M.NothingNew(side).key(value) end
 		return M.Conflicted(side).key(value)
 	end
-	--: is_function(key, { repository.Merged }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Merged, { carried.Side }, { carried.Carried(repository.Merged) })
 
 function M.Branch(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.Branch))
 	local function write(value, way)
 		--: is(value, repository.Branch)
 		--: is(way, String)
+		--: returns(String)
 		local at = Branch_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -493,9 +512,9 @@ function M.Branch(side)
 		Branch_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { repository.Branch, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Branch)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -514,21 +533,21 @@ function M.Branch(side)
 		Branch_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Branch })
 	local function key(value)
 		--: is(value, repository.Branch)
+		--: returns(Optional(String))
 		return value.name
 	end
-	--: is_function(key, { repository.Branch }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Branch, { carried.Side }, { carried.Carried(repository.Branch) })
 
 function M.Branches(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.Branches))
 	local function write(value, way)
 		--: is(value, repository.Branches)
 		--: is(way, String)
+		--: returns(String)
 		local at = Branches_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -545,9 +564,9 @@ function M.Branches(side)
 		Branches_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { repository.Branches, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Branches)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -561,35 +580,41 @@ function M.Branches(side)
 		Branches_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Branches })
-	local function key() return nil end
-	--: is_function(key, { repository.Branches }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Branches, { carried.Side }, { carried.Carried(repository.Branches) })
 
 function M.GotAll(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(repository.GotAll))
 	local function write(_, _)
+		--: is(_, repository.GotAll); is(_, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("is", "\"done\"") }) .. "}"
 	end
-	--: is_function(write, { repository.GotAll, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.GotAll)
 		values.fields(value)
 		return { is = "done" }
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.GotAll })
-	local function key() return nil end
-	--: is_function(key, { repository.GotAll }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.GotAll, { carried.Side }, { carried.Carried(repository.GotAll) })
 
 function M.NeedsLogin(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.NeedsLogin))
 	local function write(value, way)
 		--: is(value, repository.NeedsLogin)
 		--: is(way, String)
+		--: returns(String)
 		local at = NeedsLogin_at.get(value)
 		if at then return carried.reference(at, { carried.field("is", "\"needs login\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -602,9 +627,9 @@ function M.NeedsLogin(side)
 		NeedsLogin_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { repository.NeedsLogin, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.NeedsLogin)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -619,45 +644,47 @@ function M.NeedsLogin(side)
 		NeedsLogin_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.NeedsLogin })
-	local function key() return nil end
-	--: is_function(key, { repository.NeedsLogin }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NeedsLogin, { carried.Side }, { carried.Carried(repository.NeedsLogin) })
 
 function M.Got(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.Got))
 	local function write(value, way)
 		--: is(value, repository.Got)
 		--: is(way, String)
+		--: returns(String)
 		if value.is == "done" then return M.GotAll(side).write(value, way) end
 		return M.NeedsLogin(side).write(value, way)
 	end
-	--: is_function(write, { repository.Got, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Got)
 		local which = values.text(values.fields(value).is)
 		if which == "done" then return M.GotAll(side).read(value) end
 		if which == "needs login" then return M.NeedsLogin(side).read(value) end
 		return values.wrong("Got")
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Got })
 	local function key(value)
 		--: is(value, repository.Got)
+		--: returns(Optional(String))
 		if value.is == "done" then return M.GotAll(side).key(value) end
 		return M.NeedsLogin(side).key(value)
 	end
-	--: is_function(key, { repository.Got }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Got, { carried.Side }, { carried.Carried(repository.Got) })
 
 function M.Source(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.Source))
 	local function write(value, way)
 		--: is(value, repository.Source)
 		--: is(way, String)
+		--: returns(String)
 		local at = Source_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -679,9 +706,9 @@ function M.Source(side)
 		Source_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { repository.Source, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Source)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -699,40 +726,43 @@ function M.Source(side)
 		Source_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Source })
 	local function key(value)
 		--: is(value, repository.Source)
+		--: returns(Optional(String))
 		return value.name
 	end
-	--: is_function(key, { repository.Source }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Source, { carried.Side }, { carried.Carried(repository.Source) })
 
 function M.NewSource(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(repository.NewSource))
 	local function write(value, way)
 		--: is(value, repository.NewSource)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("address", carried.text.write(value.address, way .. "/address")) }) .. "}"
 	end
-	--: is_function(write, { repository.NewSource, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.NewSource)
 		local f = values.fields(value)
 		return { name = carried.text.read(f.name), address = carried.text.read(f.address) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.NewSource })
-	local function key() return nil end
-	--: is_function(key, { repository.NewSource }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NewSource, { carried.Side }, { carried.Carried(repository.NewSource) })
 
 function M.Sources(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.Sources))
 	local function write(value, way)
 		--: is(value, repository.Sources)
 		--: is(way, String)
+		--: returns(String)
 		local at = Sources_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -751,9 +781,9 @@ function M.Sources(side)
 		Sources_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { repository.Sources, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Sources)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -768,18 +798,20 @@ function M.Sources(side)
 		Sources_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Sources })
-	local function key() return nil end
-	--: is_function(key, { repository.Sources }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Sources, { carried.Side }, { carried.Carried(repository.Sources) })
 
 function M.Repository(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(repository.Repository))
 	local function write(value, way)
 		--: is(value, repository.Repository)
 		--: is(way, String)
+		--: returns(String)
 		local at = Repository_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -834,9 +866,9 @@ function M.Repository(side)
 		Repository_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { repository.Repository, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(repository.Repository)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -861,11 +893,11 @@ function M.Repository(side)
 		Repository_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { repository.Repository })
-	local function key() return nil end
-	--: is_function(key, { repository.Repository }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Repository, { carried.Side }, { carried.Carried(repository.Repository) })
 
 return M

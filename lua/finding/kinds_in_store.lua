@@ -30,24 +30,24 @@ return function(o)
 	local things, read = {}, {} --: is(things, Map(String, stores.Thing)); is(read, Map(String, property_kind.Kind))
 	local function thing_of(name)
 		--: is(name, String)
+		--: returns(stores.Thing)
 		local own = things[name] or store.named(KIND .. "\0" .. name)
 		things[name] = own
 		return own
 	end
-	--: is_function(thing_of, { String }, { stores.Thing })
 	local function text_of(name)
 		--: is(name, String)
+		--: returns(Optional(String))
 		local text = thing_of(name).text("type")
 		return text ~= "" and text or nil
 	end
-	--: is_function(text_of, { String }, { Optional(String) })
 	local function names()
+		--: returns(List(String))
 		local out = {} --: is(out, List(String))
 		for name in (all.text("names") or ""):gmatch("[^\n]+") do if text_of(name) then out[#out + 1] = name end end
 		table.sort(out)
 		return out
 	end
-	--: is_function(names, {}, { List(String) })
 	local own = { of = function(name)
 		local text = text_of(name)
 		if not text then return nil end

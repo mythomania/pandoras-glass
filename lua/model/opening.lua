@@ -44,6 +44,7 @@ local PIECE = 4 * 1024 * 1024
 -- An image's colors as they were before they were multiplied with alpha, in a memory of its own.
 local function plain(memory, image)
 	--: is(memory, memories.Memory); is(image, raster.Image)
+	--: returns(raster.Image)
 	local count = image.w * image.h
 	local out = memory.UInt32s(count)
 	local bytes = out:bytes()
@@ -56,22 +57,22 @@ local function plain(memory, image)
 	end
 	return { px = out, w = image.w, h = image.h }
 end
---: is_function(plain, { memories.Memory, raster.Image }, { raster.Image })
 
 -- The angle from the bottom to the top of what a camera of the file sees, and half of the height that an orthographic
 -- one shows (0 for one with perspective, which gets the free camera's angle for when it's let go of). nil for one that
 -- can't be stood at.
 local function field_of(camera)
 	--: is(camera, scenes.Camera)
+	--: returns(Optional(Number), Number)
 	if camera.kind == "perspective" then return camera.vertical_field_of_view, 0 end
 	local half = camera.half_height
 	if half > 0 and half < math.huge then return cameras.FIELD, half end
 	return nil, 0
 end
---: is_function(field_of, { scenes.Camera }, { Optional(Number), Number })
 
 local function cameras_of(scene)
 	--: is(scene, scenes.Scene)
+	--: returns(List(cameras.Standing))
 	local out = {} --: is(out, List(cameras.Standing))
 	if #scene.cameras == 0 then return out end
 	local matrices = scenes.calculate_world_matrices(scene)
@@ -86,13 +87,13 @@ local function cameras_of(scene)
 	end
 	return out
 end
---: is_function(cameras_of, { scenes.Scene }, { List(cameras.Standing) })
 
 return function(o)
 	--: is(o, Options)
 	-- Fills `into` with what the model's file has from byte `at`, in pieces, between which everything else gets its turn.
 	local function read(model, at, into, is_closed, done)
 		--: is(model, Model); is(at, Number); is(into, memories.Bytes); is(is_closed, Function({}, { Boolean })); is(done, Function({ Optional(String) }, {}))
+		--: returns()
 		local from, size = 0, into:size()
 		local function go_on()
 			if is_closed() then return done("it was closed") end
@@ -104,10 +105,10 @@ return function(o)
 		end
 		go_on()
 	end
-	--: is_function(read, { Model, Number, memories.Bytes, Function({}, { Boolean }), Function({ Optional(String) }, {}) }, {})
 	-- What a drawer takes of this model, which was read from `file`. is_closed(): nobody wants it anymore.
 	local function source_of(model, file, is_alone, is_closed)
 		--: is(model, Model); is(file, File); is(is_alone, Boolean); is(is_closed, Function({}, { Boolean }))
+		--: returns(drawing.Source)
 		local scene = model.scene
 		local source = { fill = function(index, into, done)
 			local buffer = scene.buffers[index]
@@ -128,9 +129,9 @@ return function(o)
 			local buffer = image and image.buffer and scene.buffers[image.buffer]
 			local function decoded(got, wide, high)
 				--: is(got, Optional(raster.Image)); is(wide, Optional(Number)); is(high, Optional(Number))
+				--: returns()
 				done(got and not is_closed() and plain(o.memory, got) or nil, wide, high)
 			end
-			--: is_function(decoded, { Optional(raster.Image), Optional(Number), Optional(Number) }, {})
 			if not image then return done(nil) end
 			local names = image.file
 			if names then
@@ -164,10 +165,10 @@ return function(o)
 		--: is(source, drawing.Source)
 		return source
 	end
-	--: is_function(source_of, { Model, File, Boolean, Function({}, { Boolean }) }, { drawing.Source })
 
 	local function open(file, is_alone, done)
 		--: is(file, File); is(is_alone, Boolean); is(done, Function({ Optional(Opened), Optional(String) }, {}))
+		--: returns()
 		file.read(function(model, why)
 			if not model then return done(nil, why) end
 			local showing, is_closed = nil, false --: is(showing, Optional(drawing.Shown))
@@ -191,9 +192,9 @@ return function(o)
 			done(opened, nil)
 		end)
 	end
-	--: is_function(open, { File, Boolean, Function({ Optional(Opened), Optional(String) }, {}) }, {})
 	local function small(file, side, is_alone, how, done)
 		--: is(file, File); is(side, Number); is(is_alone, Boolean); is(how, cameras.How); is(done, Function({ Optional(raster.Image) }, {}))
+		--: returns()
 		file.read(function(model)
 			if not model then return done(nil) end
 			local bytes, is_done = 0, false
@@ -226,7 +227,6 @@ return function(o)
 			end)
 		end)
 	end
-	--: is_function(small, { File, Number, Boolean, cameras.How, Function({ Optional(raster.Image) }, {}) }, {})
 	local own = { open = open, small = small } --: is(own, Opening)
 	return own
 end

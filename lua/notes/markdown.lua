@@ -63,6 +63,7 @@ M.wikilink = { first = "[!", read = read_wikilink } --: is(M.wikilink, SpanRule)
 
 function M.highlight(sign)
 	--: is(sign, String)
+	--: returns(SpanRule)
 	return { first = sign:sub(1, 1), read = function(text, at, run)
 		if text:sub(at, at + #sign - 1) ~= sign or text:find("^%s", at + #sign) or text:sub(at + #sign, at + #sign) == sign:sub(1, 1) then return nil end
 		local ends = text:find(sign, at + #sign + 1, true)
@@ -71,7 +72,6 @@ function M.highlight(sign)
 		return ends + #sign
 	end }
 end
---: is_function(M.highlight, { String }, { SpanRule })
 
 M.comment = { first = "%", read = function(text, at, run)
 	local inner, ends = text:match("^%%%%(.-)%%%%()", at)
@@ -82,6 +82,7 @@ end } --: is(M.comment, SpanRule)
 
 function M.tag(take)
 	--: is(take, Function({ String, Number }, { Optional(String), Optional(Number) }))
+	--: returns(SpanRule)
 	return { first = "#", read = function(text, at, run)
 		if at > 1 and not text:find("^[%s(]", at - 1) then return nil end
 		local name, ends = take(text, at + 1)
@@ -92,7 +93,6 @@ function M.tag(take)
 		return ends
 	end }
 end
---: is_function(M.tag, { Function({ String, Number }, { Optional(String), Optional(Number) }) }, { SpanRule })
 
 M.block_name = { first = " \n^", read = function(text, at, run)
 	local ends = text:match("^[ \n]*%^[%w%-]+[ \t]*()$", at) or text:match("^ *%^[%w%-]+[ \t]*()\n", at)
@@ -102,8 +102,10 @@ M.block_name = { first = " \n^", read = function(text, at, run)
 	return ends
 end } --: is(M.block_name, SpanRule)
 
-local function never() return false end
---: is_function(never, { markdown.Line }, { Boolean })
+local function never()
+	--: returns(Boolean)
+	return false
+end
 M.comment_block = { read = function(lines, number)
 	local line = lines[number]
 	if not line or not line.text:find("^%%%%") or line.text:find("%%%%", 3) then return nil end
@@ -136,6 +138,7 @@ M.around = around
 
 function M.parts(blocks, spans, own_signs, has_front)
 	--: is(blocks, List(BlockRule)); is(spans, List(SpanRule)); is(own_signs, markdown.Own); is(has_front, Boolean)
+	--: returns(markdown.Parts)
 	local own = { blocks = {}, spans = {}, own = own_signs, is_front_certain = has_front } --: is(own, markdown.Parts)
 	for _, one in ipairs(blocks) do own.blocks[#own.blocks + 1] = one end
 	for _, one in ipairs(markdown.usual.blocks) do own.blocks[#own.blocks + 1] = one end
@@ -143,19 +146,19 @@ function M.parts(blocks, spans, own_signs, has_front)
 	for _, one in ipairs(markdown.usual.spans) do own.spans[#own.spans + 1] = one end
 	return own
 end
---: is_function(M.parts, { List(BlockRule), List(SpanRule), markdown.Own, Boolean }, { markdown.Parts })
 
 function M.open(tools, content, parts)
 	--: is(tools, results.Tools); is(content, String); is(parts, markdown.Parts)
+	--: returns(Optional(documents.Document), Optional(source.Reading), Optional(String))
 	local language = markdown.language(parts)
 	local reading, why = language.read({ content })
 	if not reading then return nil, nil, why end
 	return source.document(tools, markdown.FORMAT, language, { content = content, parts = { content }, reading = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), reading, nil
 end
---: is_function(M.open, { results.Tools, String, markdown.Parts }, { Optional(documents.Document), Optional(source.Reading), Optional(String) })
 
 function M.links(document, reading)
 	--: is(document, documents.Document); is(reading, source.Reading)
+	--: returns(List(keepings.RawLink))
 	local all = {}
 	--: is(all, List(keepings.RawLink))
 	for _, block in ipairs(documents.texts(document.blocks)) do
@@ -171,10 +174,10 @@ function M.links(document, reading)
 	end
 	return all
 end
---: is_function(M.links, { documents.Document, source.Reading }, { List(keepings.RawLink) })
 
 function M.tags(document)
 	--: is(document, documents.Document)
+	--: returns(List(String))
 	local all, known = {}, {}
 	--: is(all, List(String)); is(known, Set(String))
 	for _, block in ipairs(documents.texts(document.blocks)) do
@@ -185,30 +188,30 @@ function M.tags(document)
 	end
 	return all
 end
---: is_function(M.tags, { documents.Document }, { List(String) })
 
 -- Those that are said before the text, and those in it that aren't there yet.
 function M.with_tags(properties, document)
 	--: is(properties, List(property.Property)); is(document, documents.Document)
+	--: returns(List(property.Property))
 	local known = {}
 	--: is(known, Set(String))
 	for _, one in ipairs(property.texts(properties, property.names.tag)) do known[one] = true end
 	for _, one in ipairs(M.tags(document)) do if not known[one] then properties[#properties + 1] = property.tag(one) end end
 	return properties
 end
---: is_function(M.with_tags, { List(property.Property), documents.Document }, { List(property.Property) })
 
 function M.line(content, at)
 	--: is(content, String); is(at, Number)
+	--: returns(Number, Number)
 	local from = at
 	while from > 0 and content:sub(from, from) ~= "\n" do from = from - 1 end
 	local ends = content:find("\r?\n", at + 1) or #content + 1
 	return from, ends - 1
 end
---: is_function(M.line, { String, Number }, { Number, Number })
 
 function M.parse(written)
 	--: is(written, String)
+	--: returns(Optional(Form))
 	local is_embedded = written:sub(1, 1) == "!"
 	local rest = is_embedded and written:sub(2) or written
 	local inner = rest:match("^%[%[(.*)%]%]$")
@@ -223,60 +226,61 @@ function M.parse(written)
 	if not text or not address or not tail then return nil end
 	return { is_embedded = is_embedded, is_wiki = false, target = address:match("^[^#]*") or "", part = address:match("#(.*)$"), text = text, tail = tail }
 end
---: is_function(M.parse, { String }, { Optional(Form) })
 
 function M.decoded(address)
 	--: is(address, String)
+	--: returns(String)
 	return (address:gsub("%%(%x%x)", function(digits)
 		--: is(digits, String)
 		return string.char(tonumber(digits, 16) or 0)
 	end))
 end
---: is_function(M.decoded, { String }, { String })
 function M.encoded(address)
 	--: is(address, String)
+	--: returns(String)
 	return (address:gsub("[%c %%()<>\"\\%[%]?|^`{}]", function(sign)
 		--: is(sign, String)
 		return ("%%%02X"):format(sign:byte() or 0)
 	end))
 end
---: is_function(M.encoded, { String }, { String })
 
 -- An address that isn't one of a note, as what is between the brackets of a link.
 function M.outside(address)
 	--: is(address, String)
+	--: returns(String)
 	return (address:gsub("[%s()<>\\]", function(sign)
 		--: is(sign, String)
 		return ("%%%02X"):format(sign:byte() or 0)
 	end))
 end
---: is_function(M.outside, { String }, { String })
 -- What a line of Markdown says.
 function M.said(line, parts)
 	--: is(line, String); is(parts, markdown.Parts)
+	--: returns(String)
 	local reading = markdown.language(parts).read({ line })
 	local first = reading and documents.texts(reading.blocks)[1]
 	return first and first.text or line
 end
---: is_function(M.said, { String, markdown.Parts }, { String })
 
 -- As it's written for a form.
 function M.written(form)
 	--: is(form, Form)
+	--: returns(String)
 	local part = form.part and "#" .. form.part or ""
 	local sign = form.is_embedded and "!" or ""
 	if form.is_wiki then return sign .. "[[" .. form.target .. part .. (form.text and (form.tail ~= "" and form.tail or "|") .. form.text or "") .. "]]" end
 	return sign .. "[" .. (form.text or "") .. "](" .. form.target .. part .. form.tail .. ")"
 end
---: is_function(M.written, { Form }, { String })
 
 function M.tasks(document, reading, content)
 	--: is(document, documents.Document); is(reading, source.Reading); is(content, String)
+	--: returns(List(Box))
 	local all = {}
 	--: is(all, List(Box))
 	local look
 	local function look_in(block)
 		--: is(block, documents.Block)
+		--: returns()
 		if block.is == "list" then
 			for _, item in ipairs(block.items) do
 				local first = item.blocks[1]
@@ -293,17 +297,19 @@ function M.tasks(document, reading, content)
 			end
 		else look(documents.inner(block)) end
 	end
-	--: is_function(look_in, { documents.Block }, {})
-	look = function(blocks) for _, block in ipairs(blocks) do look_in(block) end end
-	--: is_function(look, { List(documents.Block) }, {})
+	look = function(blocks)
+		--: is(blocks, List(documents.Block))
+		--: returns()
+		for _, block in ipairs(blocks) do look_in(block) end
+	end
 	look(document.blocks)
 	return all
 end
---: is_function(M.tasks, { documents.Document, source.Reading, String }, { List(Box) })
 
 -- What somebody typed, so that it's a text and nothing else. Lines stay lines, and an empty one ends a paragraph.
 function M.blocks_typed(text)
 	--: is(text, String)
+	--: returns(List(documents.Block))
 	local blocks = {}
 	--: is(blocks, List(documents.Block))
 	for part in (text:gsub("\r\n?", "\n"):gsub("\n[ \t]*\n%s*", "\0") .. "\0"):gmatch("(.-)%z") do
@@ -312,31 +318,32 @@ function M.blocks_typed(text)
 	end
 	return blocks
 end
---: is_function(M.blocks_typed, { String }, { List(documents.Block) })
 function M.typed(text, own)
 	--: is(text, String); is(own, markdown.Own)
+	--: returns(String)
 	return markdown.written(M.blocks_typed(text), function() end, 1, own)
 end
---: is_function(M.typed, { String, markdown.Own }, { String })
 
 -- Behind all that is there, as a paragraph of its own.
 function M.appended(content, text)
 	--: is(content, String); is(text, String)
+	--: returns(String)
 	local break_ = content:match("\r?\n") or "\n"
 	text = text:gsub("\n", break_)
 	if content == "" then return text .. break_ end
 	local gap = content:find("\n\r?\n$") and "" or content:find("\n$") and break_ or break_ .. break_
 	return content .. gap .. text .. break_
 end
---: is_function(M.appended, { String, String }, { String })
 
 -- By their names, with the blocks that these are of. One that stands alone is that of what is before it, and one below a quote, without its sign, is that of the quote.
 function M.block_names(content, document, reading)
 	--: is(content, String); is(document, documents.Document); is(reading, source.Reading)
+	--: returns(Map(String, documents.Block))
 	local names, previous = {}, nil
 	--: is(names, Map(String, documents.Block)); is(previous, Optional(documents.Block))
 	local function look(blocks, quote)
 		--: is(blocks, List(documents.Block)); is(quote, Optional(documents.Block))
+		--: returns()
 		for _, block in ipairs(blocks) do
 			local own = documents.text_block(block)
 			if own then
@@ -363,15 +370,14 @@ function M.block_names(content, document, reading)
 			if not own or own.text ~= "" then previous = block end
 		end
 	end
-	--: is_function(look, { List(documents.Block), Optional(documents.Block) }, {})
 	look(document.blocks, nil)
 	return names
 end
---: is_function(M.block_names, { String, documents.Document, source.Reading }, { Map(String, documents.Block) })
 
 -- The name that a link has for a block, and the content in which it has it.
 function M.name_block(content, read_, block)
 	--: is(content, String); is(read_, keepings.Read); is(block, documents.Block)
+	--: returns(Optional(String), Optional(String), Optional(String))
 	local names_there = M.block_names(content, read_.document, read_.reading)
 	for name, one in pairs(names_there) do if one == block then return name, content, nil end end
 	local at = read_.reading.blocks_at[block]
@@ -390,6 +396,5 @@ function M.name_block(content, read_, block)
 	local break_ = content:find("\r\n", 1, true) and "\r\n" or "\n"
 	return name, content:sub(1, at.to_source) .. break_ .. break_ .. at.before .. "^" .. name .. content:sub(at.to_source + 1), nil
 end
---: is_function(M.name_block, { String, keepings.Read, documents.Block }, { Optional(String), Optional(String), Optional(String) })
 
 return M

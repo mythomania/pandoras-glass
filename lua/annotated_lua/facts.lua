@@ -9,8 +9,9 @@
 --   function_type(func) -> the type of a Function, with params and results
 --   wanted(table) -> the type that the place of a Table wants of it, or nil
 --   held(id) -> a list of the types that a local has at some time, but for a parameter only of those assigned to it
---   stated(id) -> the type that `is` or `is_function` gives a local, or nil. One that comes after an assignment doesn't
---     count, as it isn't about what the local had before
+--   stated(id) -> the type that `is`, `is_function` or the top of its function gives a local, or nil. One that comes after an assignment
+--     doesn't count, as it isn't about what the local had before
+--   signed(func) -> the type that the top of a Function says that it has, or nil if that isn't all of it or if the function gets its type from its place
 --   class(id) -> the type of the instances of a class, or nil
 --   declared(name) -> the type that this file declares or the class that it makes under a name, or nil
 --   type_names() -> the names of the types that other files can write
@@ -22,7 +23,7 @@ return {
 	-- What walk.lua keeps, by the node or local that it is about
 	new = function()
 		return { types = {}, results = {}, functions = {}, wanted = {}, held = {}, tables = {}, modules = {},
-			says = {}, demanded = {} }
+			says = {}, signed = {}, demanded = {} }
 	end,
 
 	read = function(file, chunk, names, found)
@@ -49,8 +50,9 @@ return {
 			held = function(id) return kept.held[id] or {} end,
 			stated = function(id)
 				if not stated then read_says() end
-				return stated[id]
+				return stated[id] or kept.signed[id]
 			end,
+			signed = function(func) return kept.signed[func] end,
 			class = function(id) return kept.tables[id] and kept.tables[id].instances end,
 			declared = function(name) return file.type_named(name) end,
 			type_names = function() return file.type_names() end,

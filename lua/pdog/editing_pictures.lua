@@ -40,20 +40,24 @@ local MOST_BY = 512
 --: Rendered = { bytes = String, is_png = Boolean, format = Optional(String), said = Optional(String), from = String }
 --: Options = { tools = results.Tools, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.Without, made = Made, originals = Originals, pixels = Function({ List(boards.Item), pictures.Part, Number }, { memories.UInt32s }) }
 
-function M.made() return { count = 0, all = {}, order = {} } end
---: is_function(M.made, {}, { Made })
+function M.made()
+	--: returns(Made)
+	return { count = 0, all = {}, order = {} }
+end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(edits.PictureEdits)
 	local made, cropping, tools = o.made, o.cropping, o.tools
 	local function new_id()
+		--: returns(String)
 		made.count = made.count + 1
 		return ("%d"):format(made.count)
 	end
-	--: is_function(new_id, {}, { String })
 	-- Has the bytes in the memory, and lets go of the oldest others.
 	local function hold(one, bytes)
 		--: is(one, Content); is(bytes, String)
+		--: returns()
 		one.bytes = bytes
 		local order, sum = made.order, 0
 		for i = #order, 1, -1 do if order[i] == one then table.remove(order, i) end end
@@ -67,13 +71,13 @@ function M.new(o)
 			end
 		end
 	end
-	--: is_function(hold, { Content, String }, {})
 	local GONE = results.failed("The app on the computer was restarted: this edit is lost. Originals of saved images are in the trash.")
 	local PNG = "\137PNG\r\n\26\n"
 
 	-- Calls run with the open picture and its content, unless it's stopped before. run has to close it.
 	local function open(file, enlarged, steps, fail, run)
 		--: is(file, files.File); is(enlarged, Optional(Number)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(run, Function({ pictures.Picture, String }, {}))
+		--: returns()
 		steps.now(file.read(function(got)
 			if got.is ~= "done" then return fail(got) end
 			local bytes = got.value
@@ -88,10 +92,10 @@ function M.new(o)
 			steps.now({ stop = function() request:cancel() end })
 		end))
 	end
-	--: is_function(open, { files.File, Optional(Number), results.Steps, Function({ results.Trouble }, {}), Function({ pictures.Picture, String }, {}) }, {})
 
 	local function look(file, told)
 		--: is(file, files.File); is(told, results.Told(edits.Look))
+		--: returns(Running)
 		local steps = results.steps()
 		open(file, nil, steps, function(result) told(result) end, function(picture, bytes)
 			local jpeg = cropping.look(bytes)
@@ -101,16 +105,19 @@ function M.new(o)
 		end)
 		return steps.running
 	end
-	--: is_function(look, { files.File, results.Told(edits.Look) }, { Running })
 
 	-- What is drawn over it, or nil, and why it can't be: it comes from another device.
 	local function over_of(shapes, by)
 		--: is(shapes, Optional(List(boards.Item))); is(by, Number)
+		--: returns(Optional(crop_files.Over), Optional(String))
 		if not shapes or #shapes == 0 then return nil, nil end
 		local points, letters = 0, 0
 		-- False for what isn't a number, too.
-		local function is_near(value) return value >= -MOST_FAR and value <= MOST_FAR end
-		--: is_function(is_near, { Number }, { Boolean })
+		local function is_near(value)
+			--: is(value, Number)
+			--: returns(Boolean)
+			return value >= -MOST_FAR and value <= MOST_FAR
+		end
 		for _, one in ipairs(shapes) do
 			local what, place, look = one.what, one.place, one.look
 			local is_good = is_near(place.x) and is_near(place.y) and is_near(place.width) and is_near(place.height) and place.width >= 0 and place.height >= 0 and is_near(place.turned_radians)
@@ -131,11 +138,11 @@ function M.new(o)
 		if #shapes > MOST_SHAPES or points > MOST_POINTS or letters > MOST_LETTERS then return nil, "The drawing is too large." end
 		return function(area) return o.pixels(shapes, area, by) end, nil
 	end
-	--: is_function(over_of, { Optional(List(boards.Item)), Number }, { Optional(crop_files.Over), Optional(String) })
 
 	-- file: what to read; it can be a later version of wanted.file.
 	local function render(wanted, file, told)
 		--: is(wanted, edits.Wanted); is(file, files.File); is(told, results.Told(Rendered))
+		--: returns(Running)
 		local steps, part = results.steps(), wanted.part
 		local by = wanted.enlarged_by or 1
 		if not (by >= 1 and by <= MOST_BY) then return results.later(tools, told, results.failed("The image can't have this size.")) end
@@ -177,9 +184,9 @@ function M.new(o)
 		end)
 		return steps.running
 	end
-	--: is_function(render, { edits.Wanted, files.File, results.Told(Rendered) }, { Running })
 	local function make(wanted, told)
 		--: is(wanted, edits.Wanted); is(told, results.Told(edits.Made))
+		--: returns(Running)
 		return render(wanted, wanted.file, function(result)
 			if result.is ~= "done" then return told(result) end
 			local new = result.value
@@ -190,10 +197,10 @@ function M.new(o)
 			told(results.done(out))
 		end)
 	end
-	--: is_function(make, { edits.Wanted, results.Told(edits.Made) }, { Running })
 	-- file: what it can be made from again.
 	local function bytes_of(one, file, told)
 		--: is(one, Content); is(file, Optional(files.File)); is(told, results.Told(String))
+		--: returns(Running)
 		local bytes, trashed, wanted = one.bytes, one.trashed, one.wanted
 		if bytes then return results.later(tools, told, results.done(bytes)) end
 		if trashed then
@@ -211,7 +218,6 @@ function M.new(o)
 			told(results.done(result.value.bytes))
 		end)
 	end
-	--: is_function(bytes_of, { Content, Optional(files.File), results.Told(String) }, { Running })
 
 	local own = { look = look, make = make, read = function(id, told)
 		local one = made.all[id]
@@ -251,6 +257,5 @@ function M.new(o)
 	end } --: is(own, edits.PictureEdits)
 	return own
 end
---: is_function(M.new, { Options }, { edits.PictureEdits })
 
 return M

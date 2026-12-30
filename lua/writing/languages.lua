@@ -24,14 +24,15 @@ local M = {}
 
 local function words(text)
 	--: is(text, Optional(String))
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for word in (text or ""):gmatch("%S+") do out[#out + 1] = word end
 	return out
 end
---: is_function(words, { Optional(String) }, { List(String) })
 
 function M.shipped(directory, libraries, ending)
 	--: is(directory, String); is(libraries, String); is(ending, String)
+	--: returns(List(Language))
 	local out = {} --: is(out, List(Language))
 	for i, said in ipairs(shipped.all) do
 		local name = said.name
@@ -44,7 +45,6 @@ function M.shipped(directory, libraries, ending)
 	end
 	return out
 end
---: is_function(M.shipped, { String, String, String }, { List(Language) })
 
 local function has(list, wanted)
 	--: is(list, List(String)); is(wanted, String)
@@ -54,6 +54,7 @@ end
 
 local function by_name(list, name)
 	--: is(list, List(Language)); is(name, String)
+	--: returns(Optional(Language), Optional(String))
 	for _, one in ipairs(list) do if has(one.files, name) then return one, name:match("^(.+)%.[^.]*$") end end
 	-- The longest ending that somebody knows: "d.ts" before "ts".
 	local before, after = name:match("^([^.]*)%.(.*)$")
@@ -65,10 +66,10 @@ local function by_name(list, name)
 	end
 	return nil, nil
 end
---: is_function(by_name, { List(Language), String }, { Optional(Language), Optional(String) })
 
 function M.of(list, name, text)
 	--: is(list, List(Language)); is(name, String); is(text, String)
+	--: returns(Optional(Language), Optional(Language))
 	local language, rest = by_name(list, name:match("[^/]*$") or name)
 	if language then return language, language.is_template and rest and by_name(list, rest) or nil end
 	local line = text:match("^#!([^\n]*)")
@@ -83,15 +84,14 @@ function M.of(list, name, text)
 	end
 	return nil, nil
 end
---: is_function(M.of, { List(Language), String, String }, { Optional(Language), Optional(Language) })
 
 function M.called(list, name)
 	--: is(list, List(Language)); is(name, String)
+	--: returns(Optional(Language))
 	name = texts.fold(name)
 	for _, one in ipairs(list) do if one.name == name then return one end end
 	for _, one in ipairs(list) do if has(one.also, name) then return one end end
 	return nil
 end
---: is_function(M.called, { List(Language), String }, { Optional(Language) })
 
 return M

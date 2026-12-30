@@ -34,6 +34,7 @@ end
 
 function M.numbers(text)
 	--: is(text, String)
+	--: returns(List(Number))
 	local out, at = {}, 1 --: is(out, List(Number))
 	while true do
 		local number, after = text:match("^[%s,]*([+-]?%d*%.?%d*)()", at)
@@ -47,7 +48,6 @@ function M.numbers(text)
 	end
 	return out
 end
---: is_function(M.numbers, { String }, { List(Number) })
 
 -- SVG 2, B.2.4 and B.2.5.
 local function arc(out, x1, y1, rx, ry, turn, is_large, sweeps, x2, y2)
@@ -87,6 +87,7 @@ local ARGUMENTS = { m = 2, l = 2, h = 1, v = 1, c = 6, s = 4, q = 4, t = 2, a = 
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Path)
 	local out, at = {}, 1 --: is(out, Path)
 	local x, y, start_x, start_y = 0, 0, 0, 0
 	-- Where the last curve came from, for one that goes on smoothly.
@@ -171,7 +172,6 @@ function M.read(text)
 	end
 	return out
 end
---: is_function(M.read, { String }, { Path })
 
 function M.ellipse(x, y, rx, ry)
 	--: is(x, Number); is(y, Number); is(rx, Number); is(ry, Number)
@@ -242,12 +242,19 @@ end
 
 function M.box(path)
 	--: is(path, Path)
+	--: returns(Optional(Number), Optional(Number), Optional(Number), Optional(Number))
 	if #path == 0 then return nil end
 	local x0, y0, x1, y1, x, y = math.huge, math.huge, -math.huge, -math.huge, 0, 0
-	local function take_x(value) x0, x1 = min(x0, value), max(x1, value) end
-	--: is_function(take_x, { Number }, {})
-	local function take_y(value) y0, y1 = min(y0, value), max(y1, value) end
-	--: is_function(take_y, { Number }, {})
+	local function take_x(value)
+		--: is(value, Number)
+		--: returns()
+		x0, x1 = min(x0, value), max(x1, value)
+	end
+	local function take_y(value)
+		--: is(value, Number)
+		--: returns()
+		y0, y1 = min(y0, value), max(y1, value)
+	end
 	local at = 1
 	while at <= #path do
 		local kind = path[at] or CLOSE
@@ -267,10 +274,10 @@ function M.box(path)
 	end
 	return x0, y0, x1, y1
 end
---: is_function(M.box, { Path }, { Optional(Number), Optional(Number), Optional(Number), Optional(Number) })
 
 function M.moved(path, by)
 	--: is(path, Path); is(by, Affine)
+	--: returns(Path)
 	local out, at, a, b, c, d, e, f = {}, 1, by.a, by.b, by.c, by.d, by.e, by.f --: is(out, Path)
 	while at <= #path do
 		local kind = path[at] or CLOSE
@@ -284,31 +291,31 @@ function M.moved(path, by)
 	end
 	return out
 end
---: is_function(M.moved, { Path, Affine }, { Path })
 
 function M.inverse(by)
 	--: is(by, Affine)
+	--: returns(Optional(Affine))
 	local a, b, c, d = by.a, by.b, by.c, by.d
 	local det = a * d - b * c
 	if not (abs(det) > 1e-12 * (abs(a * d) + abs(b * c))) then return nil end
 	return { a = d / det, b = -b / det, c = -c / det, d = a / det, e = (c * by.f - d * by.e) / det, f = (b * by.e - a * by.f) / det }
 end
---: is_function(M.inverse, { Affine }, { Optional(Affine) })
 
 -- The pieces of one curve at most.
 local MOST_PIECES = 200
 
 function M.flattened(path, by, tolerance)
 	--: is(path, Path); is(by, Affine); is(tolerance, Number)
+	--: returns(List(Line))
 	local out, one = {}, nil --: is(out, List(Line)); is(one, Optional(Line))
 	local a, b, c, d, e, f = by.a, by.b, by.c, by.d, by.e, by.f
 	local x, y, start_x, start_y, at = 0, 0, 0, 0, 1
 	local function begin()
+		--: returns(Line)
 		local new = { points = { x, y }, is_corner = { true }, is_closed = false } --: is(new, Line)
 		one, out[#out + 1] = new, new
 		return new
 	end
-	--: is_function(begin, {}, { Line })
 	while at <= #path do
 		local kind = path[at] or CLOSE
 		local count = COUNTS[kind] or 0
@@ -348,6 +355,5 @@ function M.flattened(path, by, tolerance)
 	end
 	return out
 end
---: is_function(M.flattened, { Path, Affine, Number }, { List(Line) })
 
 return M

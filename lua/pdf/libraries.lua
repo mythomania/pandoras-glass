@@ -46,6 +46,7 @@ local BLOCK = 512
 
 function M.find(o)
 	--: is(o, Options)
+	--: returns(Optional(Library))
 	local build = BUILDS[o.platform]
 	if not build or not o.folder then return nil end
 	local own = build
@@ -58,29 +59,29 @@ function M.find(o)
 			return there and there.size == own.size and "pdfium=" .. path or nil
 		end }
 end
---: is_function(M.find, { Options }, { Optional(Library) })
 
 local function eight(number)
 	--: is(number, Number)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i = 1, 8 do out[i], number = string.char(number % 256), math.floor(number / 256) end
 	return table.concat(out)
 end
---: is_function(eight, { Number }, { String })
 
 -- The library as it's kept.
 function M.shortened(build, content)
 	--: is(build, Build); is(content, String)
+	--: returns(String)
 	local keep = build.keep
 	if not keep then return content end
 	-- In the header of ELF64, e_shoff has the 8 bytes from 40 on.
 	return content:sub(1, 40) .. eight(keep) .. content:sub(49, keep) .. content:sub(build.sections + 1, build.sections + build.sections_size)
 end
---: is_function(M.shortened, { Build, String }, { String })
 
 -- take(bytes): the next ones of a tar archive (POSIX ustar). wanted(path): whether file(path, content) is to be called for this one.
 local function untar(wanted, file)
 	--: is(wanted, Function({ String }, { Boolean })); is(file, Function({ String, String }, {}))
+	--: returns(Function({ String }, {}))
 	local rest, member = "", nil --: is(member, Optional(Member))
 	return function(bytes)
 		--: is(bytes, String)
@@ -111,10 +112,10 @@ local function untar(wanted, file)
 		end
 	end
 end
---: is_function(untar, { Function({ String }, { Boolean }), Function({ String, String }, {}) }, { Function({ String }, {}) })
 
 function M.fetch(o, told)
 	--: is(o, Fetching); is(told, results.Told(String))
+	--: returns(results.Running)
 	local library, steps = o.library, results.steps()
 	local build = library.build
 	steps.now(o.visitor.fetch(library.address, build.bytes, function(got)
@@ -122,11 +123,13 @@ function M.fetch(o, told)
 		local content, sum = got.value.content, hash.sha256_in_pieces()
 		local found, texts = nil, {} --: is(found, Optional(String)); is(texts, List({ path = String, content = String }))
 		local function save()
+			--: returns()
 			local whole = found
 			if not whole or #whole ~= build.size then return told(results.failed("The download is incomplete.")) end
 			local index = 0
 			-- The library comes last, as with it everything is there.
 			local function next_one()
+				--: returns()
 				index = index + 1
 				if steps.is_stopped() then return told({ is = "stopped" }) end
 				local text, path = texts[index], library.folder .. "/" .. build.file
@@ -136,11 +139,10 @@ function M.fetch(o, told)
 					told(results.done("pdfium=" .. path))
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 		end
-		--: is_function(save, {}, {})
 		local function unpack_()
+			--: returns()
 			if hash.hex(sum.finish()) ~= build.sha256 then return told(results.failed("The PDFium download has the wrong checksum.")) end
 			local decoder = inflates(o.tools.memory).decoder()
 			local take = untar(function(path) return path == build.member or path:find("^licenses/[%w_.-]+$") ~= nil or path == "LICENSE" end, function(path, one)
@@ -155,7 +157,6 @@ function M.fetch(o, told)
 				save()
 			end)
 		end
-		--: is_function(unpack_, {}, {})
 		unpacked.slowly(o.tools, steps, content, function(piece)
 			sum.add(piece)
 			return nil
@@ -166,6 +167,5 @@ function M.fetch(o, told)
 	end))
 	return steps.running
 end
---: is_function(M.fetch, { Fetching, results.Told(String) }, { results.Running })
 
 return M

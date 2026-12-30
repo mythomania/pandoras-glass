@@ -9,6 +9,7 @@ local M = {}
 
 function M.about(file)
 	--: is(file, files.File)
+	--: returns(Function({ watched.Call }, { Boolean }))
 	return function(call)
 		if call.does == "folder.Folder.list" or call.does == "folder.Subfolder.list" then return false end
 		local is_about = false
@@ -16,6 +17,5 @@ function M.about(file)
 		return is_about
 	end
 end
---: is_function(M.about, { files.File }, { Function({ watched.Call }, { Boolean }) })
 
 return M

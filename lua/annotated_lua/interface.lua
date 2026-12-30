@@ -35,6 +35,7 @@
 -- flat. If a set of units that has all its edges has the same streams in two states of the repository, it has the same
 -- objects in both, with the same contents: the names say which object is which, also where two units lead to one.
 local in_order = require("annotated_lua.in_order")
+local readonly = require("annotated_lua.readonly")
 
 local EMPTY = {}
 
@@ -54,20 +55,21 @@ local FIELDS = {
 	shown = { { "label", "value" }, { "name", "value" }, { "node", "node" }, { "found_in", "of" }, { "is_list", "value" } },
 	entry = { { "tag", "value" }, { "is_method", "value" }, { "is_fixed", "value" }, { "get", "type" }, { "set", "type" },
 		{ "call", "type" }, { "value", "type" }, { "stated", "type" }, { "own", "type" }, { "set_at", "site" },
-		{ "captures", "site" } },
+		{ "captures", "site" }, { "self_label", "label" } },
 	-- A table that instances are made of, of a class that can still get fields.
 	made = { { "file", "file" }, { "node", "node" }, { "fields", "keys" } },
 
 	var = { { "level", "value" }, { "is_wrong", "value" }, { "lower", "bounds" }, { "upper", "bounds" }, { "packs", "packs" },
 		{ "items", "types by key" }, { "ends", "ends" }, { "closed", "value" }, { "file", "file" }, { "of", "of" },
-		{ "found_in", "of" }, { "origin", "site" }, { "is_settled", "value" } },
+		{ "found_in", "of" }, { "origin", "site" }, { "is_settled", "value" }, { "lower_if", "labels" }, { "upper_if", "labels" } },
+	changed = { { "readonly_by", "label" } },
 	["function"] = { { "params", "pack" }, { "results", "pack" }, { "site", "site" }, { "made_for", "type" },
 		{ "is_argument", "value" }, { "is_library", "value" }, { "facts", "values" }, { "forms", "forms" },
 		{ "name", "value" }, { "declared", "value" }, { "file", "file" },
 		{ "constructor", "type" }, { "args", "pack" }, { "parents", "types" }, { "direct", "site" },
 		{ "sites", "sites" }, { "is_counted", "value" }, { "first", "type" } },
 	union = { { "members", "types" }, { "name", "value" }, { "of", "value" }, { "base", "type" }, { "file", "file" },
-		{ "constructor", "type" }, { "args", "pack" } },
+		{ "constructor", "type" }, { "args", "pack" }, { "viewed", "type" }, { "readonly_by", "label" } },
 	table = { { "level", "value" }, { "open", "value" }, { "closed", "value" }, { "fields", "entries" }, { "index", "index" },
 		{ "shape", "value" }, { "is_map", "value" }, { "declared", "value" }, { "name", "value" }, { "label", "value" },
 		{ "file", "file" }, { "node", "node" }, { "order", "list" }, { "completed", "completed" }, { "may_lack", "value" },
@@ -383,6 +385,9 @@ return function(state, types, library, hashes)
 			return site.node ~= nil
 		end
 		function ref(object, kind)
+			if object and (object.view_of or object.viewed) and not readonly.settled(object.readonly_by) then
+				object = object.view_of or object.viewed
+			end
 			if not object then
 				return 0
 			elseif ids[object] then
@@ -428,6 +433,9 @@ return function(state, types, library, hashes)
 			kind = object.kind
 			if kind == "literal" then
 				add_special(0, "literal", id, object.value)
+				return id
+			elseif object.view_of then
+				add_special(1, "view", id, readonly.settled(object.readonly_by), ref(object.view_of, "type"))
 				return id
 			elseif kind == "table" and object.args then
 				local constructor, args = ref(object.constructor, "type"), {}
@@ -504,9 +512,12 @@ return function(state, types, library, hashes)
 			put_ref(value.rest, "type")
 			put(value.sure or false)
 			put((value.is_stated and 1 or 0) + (value.is_partial and 2 or 0) + (value.is_exact and 4 or 0)
-				+ (value.is_never and 8 or 0) + (value.present and 16 or 0) + (value.are_together and 32 or 0))
+				+ (value.is_never and 8 or 0) + (value.present and 16 or 0) + (value.are_together and 32 or 0) + (value.lines and 64 or 0))
 			if value.present then
 				write.pack(value.present)
+			end
+			if value.lines then
+				write_list(value.lines, write.pack)
 			end
 		end
 		function write.bounds(value, object, key)
@@ -534,6 +545,15 @@ return function(state, types, library, hashes)
 		end
 		function write.values(value)
 			write_map(value, put)
+		end
+		-- A label only means something in the run that made it.
+		function write.label(value) put(readonly.settled(value) or false) end
+		function write.labels(value)
+			local settled = {}
+			for key, label in pairs(value) do
+				settled[key] = readonly.settled(label)
+			end
+			write_map(settled, put)
 		end
 		-- Those of a library function, which are always the same list.
 		function write.forms(value)
@@ -764,6 +784,9 @@ return function(state, types, library, hashes)
 					args[index] = object()
 				end
 				own[id] = types.applied(object(), args)
+			elseif what == "view" then
+				local label = get()
+				own[id] = types.make_view(object(), label)
 			elseif what == "constructor" then
 				own[id] = own[id] or {}
 				types.begin_constructor(own[id], get(), get(), get())
@@ -795,7 +818,7 @@ return function(state, types, library, hashes)
 		for _, kind in ipairs({ "type", "node", "site", "of", "entry", "forms", "whole" }) do
 			read[kind] = object
 		end
-		read.value, read.file = get, get
+		read.value, read.file, read.label = get, get, get
 		function read.types()
 			return read_list(object)
 		end
@@ -808,7 +831,8 @@ return function(state, types, library, hashes)
 			local flags = get()
 			result.is_stated, result.is_partial = flags % 2 >= 1 or nil, flags % 4 >= 2 or nil
 			result.is_exact, result.is_never = flags % 8 >= 4 or nil, flags % 16 >= 8 or nil
-			result.present, result.are_together = flags % 32 >= 16 and read.pack() or nil, flags >= 32 or nil
+			result.present, result.are_together = flags % 32 >= 16 and read.pack() or nil, flags % 64 >= 32 or nil
+			result.lines = flags >= 64 and read_list(read.pack) or nil
 			return result
 		end
 		function read.bounds(into, key)
@@ -836,7 +860,7 @@ return function(state, types, library, hashes)
 		function read.sites()
 			return read_map(object)
 		end
-		read.keys, read.entries, read.later = read.values, read.sites, read.sites
+		read.keys, read.labels, read.entries, read.later = read.values, read.values, read.sites, read.sites
 		function read.index()
 			return { key = object(), value = object() }
 		end

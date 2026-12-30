@@ -24,6 +24,7 @@ local RULES = {
 
 local function why(reason)
 	--: is(reason, fonts.Reason)
+	--: returns(String)
 	if reason.by == "none" then return "No installed font has this character." end
 	if reason.by == "own" then return ("Chosen by your settings: font %d in your order."):format(reason.n) end
 	if reason.by == "program" then return "It's included with this app." end
@@ -32,7 +33,6 @@ local function why(reason)
 	local rule = #rules > 1 and rules[#rules] == "style" and rules[#rules - 1] or rules[#rules]
 	return "Chosen by the system's order. " .. (rule and RULES[rule] or "The characters before it use the same font.")
 end
---: is_function(why, { fonts.Reason }, { String })
 
 return function(o)
 	--: is(o, Options)

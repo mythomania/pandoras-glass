@@ -28,11 +28,13 @@ local FILES, ON_SHELF = "text/uri-list", "application/x-pdog-shelf"
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Drops)
 	-- from: the folder that all of them are in, nil if there are several.
 	local usual, from, can_move_own = "move", nil, true --: is(usual, String); is(can_move_own, Boolean); is(from, Optional(String))
 
 	local function asked(given)
 		--: is(given, selections.Given)
+		--: returns(Optional(String))
 		local keys = given.keys
 		local held = keys and keys()
 		if not held then return nil end
@@ -42,10 +44,10 @@ function M.new(o)
 		if held.alt then names[#names + 1] = "alt" end
 		return o.keys[table.concat(names, "+")]
 	end
-	--: is_function(asked, { selections.Given }, { Optional(String) })
 
 	local function verb(given, folder)
 		--: is(given, selections.Given); is(folder, Optional(Thing))
+		--: returns(Optional(String))
 		if not folder then return nil end
 		local holds = o.holds
 		if holds and holds(folder.at) then return "put" end
@@ -59,7 +61,6 @@ function M.new(o)
 		if wanted == "move" and not (given.types[FILES] and can_move and can_move()) then wanted = nil end
 		return wanted or "copy"
 	end
-	--: is_function(verb, { selections.Given, Optional(Thing) }, { Optional(String) })
 
 	return { carry = function(things, does, can_move)
 		usual, from, can_move_own = does, nil, can_move
@@ -80,6 +81,5 @@ function M.new(o)
 		return (SAID[does] or "") .. " “" .. folder.name .. "”"
 	end }
 end
---: is_function(M.new, { Options }, { Drops })
 
 return M

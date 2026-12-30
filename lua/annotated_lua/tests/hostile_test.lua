@@ -143,7 +143,7 @@ local CASES = {
 	end, "passes" },
 	{ "a type that a function wraps again and again", 100, function(n)
 		return "--: function Pair(A, B) return { a = A, b = B } end\n"
-			.. "local function pair(a, b) return { a = a, b = b } end --: is_function(pair, { A, B }, { Pair(A, B) })\nlocal x0 = 1\n"
+			.. "local function pair(a, b)\n\t--: is(a, A); is(b, B)\n\t--: returns(Pair(A, B))\n\treturn { a = a, b = b }\nend\nlocal x0 = 1\n"
 			.. lines(1, n, "local x$ = pair(x$-1, x$-1)") .. "return x" .. n .. "\n"
 	end, "passes" },
 	{ "pairs of pairs", 14, function(n)

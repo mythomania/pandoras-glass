@@ -9,8 +9,8 @@ local M = {}
 function M.both(call, told)
 	--: is(call, Function({ results.Told(T) }, { results.Running }))
 	--: is(told, Function({ results.Result(T), Boolean }, {}))
+	--: returns(results.Running)
 	return call(function(result) told(result, false) end)
 end
---: is_function(M.both, { Function({ results.Told(T) }, { results.Running }), Function({ results.Result(T), Boolean }, {}) }, { results.Running })
 
 return M

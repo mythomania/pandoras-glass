@@ -28,62 +28,62 @@ local reading = {}
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.StsuuE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_tsuu)
 	from:struct()
 	local struct = { item1 = from:t(), item2 = from:s(), item3 = from:u(), item4 = from:u() }
 	--: is(struct, Struct_tsuu)
 	return struct
 end
---: is_function(reading.StsuuE, { wire.Reader }, { Struct_tsuu })
 
 function reading.aStsuuE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_tsuu))
 	local list = wire.items(from, 8, reading.StsuuE)
 	--: is(list, List(Struct_tsuu))
 	return list
 end
---: is_function(reading.aStsuuE, { wire.Reader }, { List(Struct_tsuu) })
 
 function reading.StsaStsuuEE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_tsaStsuuE)
 	from:struct()
 	local struct = { item1 = from:t(), item2 = from:s(), item3 = reading.aStsuuE(from) }
 	--: is(struct, Struct_tsaStsuuE)
 	return struct
 end
---: is_function(reading.StsaStsuuEE, { wire.Reader }, { Struct_tsaStsuuE })
 
 function reading.aStsaStsuuEE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_tsaStsuuE))
 	local list = wire.items(from, 8, reading.StsaStsuuEE)
 	--: is(list, List(Struct_tsaStsuuE))
 	return list
 end
---: is_function(reading.aStsaStsuuEE, { wire.Reader }, { List(Struct_tsaStsuuE) })
 
 function reading.StststststE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_tstststst)
 	from:struct()
 	local struct = { item1 = from:t(), item2 = from:s(), item3 = from:t(), item4 = from:s(), item5 = from:t(), item6 = from:s(), item7 = from:t(), item8 = from:s(), item9 = from:t() }
 	--: is(struct, Struct_tstststst)
 	return struct
 end
---: is_function(reading.StststststE, { wire.Reader }, { Struct_tstststst })
 
 function reading.aStststststE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_tstststst))
 	local list = wire.items(from, 8, reading.StststststE)
 	--: is(list, List(Struct_tstststst))
 	return list
 end
---: is_function(reading.aStststststE, { wire.Reader }, { List(Struct_tstststst) })
 
 function call.GetAllPorts(object, options, done)
 	--: is(object, services.Object)

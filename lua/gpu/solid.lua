@@ -64,25 +64,31 @@ M.ON_CARD, M.ON_PROCESSOR = 50, 1e12
 -- count: of vertices. pixels: at most so many fragments are calculated for all triangles together.
 function M.cost(costs, count, pixels)
 	--: is(costs, Costs); is(count, Number); is(pixels, Number)
+	--: returns(Number)
 	return pixels * costs.fragment + count * costs.vertex + costs.draw
 end
---: is_function(M.cost, { Costs, Number, Number }, { Number })
 -- The most fragments of `count` vertices in a scissor rectangle of w x h. At the edges of a triangle, whole blocks of 2x2 are calculated.
-function M.most_pixels(count, w, h) return count / 3 * (w + 2) * (h + 2) end
---: is_function(M.most_pixels, { Number, Number, Number }, { Number })
+function M.most_pixels(count, w, h)
+	--: is(count, Number); is(w, Number); is(h, Number)
+	--: returns(Number)
+	return count / 3 * (w + 2) * (h + 2)
+end
 -- The same for `count` vertices whose triangles have these areas and perimeters on the screen, in sum (pixels). The blocks that a triangle
 -- touches lie within 2 sqrt(2) of it, the diagonal of a block, so they cover at most area + 2 sqrt(2) perimeter + 8 pi. Twice the perimeter is for the edges that clipping adds.
-function M.pixels_of(count, area, perimeter) return area + 4 * math.sqrt(2) * perimeter + count / 3 * 8 * math.pi end
---: is_function(M.pixels_of, { Number, Number, Number }, { Number })
+function M.pixels_of(count, area, perimeter)
+	--: is(count, Number); is(area, Number); is(perimeter, Number)
+	--: returns(Number)
+	return area + 4 * math.sqrt(2) * perimeter + count / 3 * 8 * math.pi
+end
 -- At most so many pixels in each direction become one in a "shrink" step.
 M.MOST_SHRINK = 3
 -- What a "shrink" step that writes w x h pixels costs at most, each the mean of `by` x `by`. The measured fragment reads four texels outside of
 -- the cache, and is lit and blended besides.
 function M.shrink_cost(costs, by, w, h)
 	--: is(costs, Costs); is(by, Number); is(w, Number); is(h, Number)
+	--: returns(Number)
 	return M.cost(costs, 3, M.most_pixels(3, w, h) * math.max(1, by * by / 4))
 end
---: is_function(M.shrink_cost, { Costs, Number, Number, Number }, { Number })
 -- What the vertex stage hands on: place in the scene, normal, uv, color, and the word of the draw's table.
 M.between = { 3, 3, 2, 4, 0 }
 --: is(M.between, List(Number))
@@ -93,8 +99,11 @@ M.built_ins = { [17] = true }
 -- The same as GLSL.
 function M.glsl()
 	local lines = {}
-	local function number(name, value) return ("const uint %s = %du;"):format(name:upper(), value) end
-	--: is_function(number, { String, Number }, { String })
+	local function number(name, value)
+		--: is(name, String); is(value, Number)
+		--: returns(String)
+		return ("const uint %s = %du;"):format(name:upper(), value)
+	end
 	for index, name in ipairs(M.draw) do lines[#lines + 1] = number("draw_" .. name, index - 1) end
 	lines[#lines + 1] = number("most_shrink", M.MOST_SHRINK)
 	local named = {}

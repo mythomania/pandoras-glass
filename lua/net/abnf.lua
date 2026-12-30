@@ -59,14 +59,14 @@ WSP = SP / HTAB
 local function literal(text, is_exact)
 	--: is(text, String)
 	--: is(is_exact, Boolean)
+	--: returns(Node)
 	return { is = "text", text = text, is_exact = is_exact }
 end
---: is_function(literal, { String, Boolean }, { Node })
 local function rule(name)
 	--: is(name, String)
+	--: returns(Node)
 	return { is = "rule", name = name:lower() }
 end
---: is_function(rule, { String }, { Node })
 local function are_rules(nodes)
 	--: is(nodes, List(Node))
 	for _, one in ipairs(nodes) do
@@ -77,6 +77,7 @@ local function are_rules(nodes)
 end
 local function row(nodes)
 	--: is(nodes, List(Node))
+	--: returns(Node)
 	if #nodes == 1 then return nodes[1] or error() end
 	-- (["+" / "-"] "FLAGS") SP flag-list: brackets around a part of a row change nothing.
 	local flat = {}
@@ -86,24 +87,24 @@ local function row(nodes)
 	end
 	return { is = "row", nodes = flat }
 end
---: is_function(row, { List(Node) }, { Node })
 local function one_of(nodes)
 	--: is(nodes, List(Node))
+	--: returns(Node)
 	if #nodes == 1 then return nodes[1] or error() end
 	return { is = "one of", nodes = nodes }
 end
---: is_function(one_of, { List(Node) }, { Node })
 local function again(node, least, most)
 	--: is(node, Node)
 	--: is(least, Number)
 	--: is(most, Number)
+	--: returns(Node)
 	return { is = "again", node = node, least = least, most = most }
 end
---: is_function(again, { Node, Number, Number }, { Node })
 
 -- "<any CHAR except "(" and SP>", which specifications like to write where they could have a rule.
 local function prose(text)
 	--: is(text, String)
+	--: returns(Node)
 	local wanted, others = text:match("^[Aa]ny ([%w-]+) except (.*)$")
 	if not wanted then wanted, others = text:match("^[Aa]ny ([%w-]+)$"), "" end
 	if not wanted then return { is = "prose", text = text } end
@@ -120,11 +121,11 @@ local function prose(text)
 	end
 	return { is = "but", node = rule(wanted), others = list }
 end
---: is_function(prose, { String }, { Node })
 
 -- One definition, from after its "=".
 local function parse(text)
 	--: is(text, String)
+	--: returns(Node)
 	local at = 1
 	local function skip()
 		while true do
@@ -137,6 +138,7 @@ local function parse(text)
 	local alternatives
 
 	local function element()
+		--: returns(Node)
 		skip()
 		local c = text:sub(at, at)
 		local name, stop = text:match("^([%a][%w_-]*)()", at)
@@ -184,9 +186,9 @@ local function parse(text)
 		end
 		error("'" .. text:sub(at, at + 10):gsub("%c.*", "") .. "' isn't known", 0)
 	end
-	--: is_function(element, {}, { Node })
 
 	local function repetition()
+		--: returns(Node)
 		skip()
 		local least, mark, most, stop = text:match("^(%d*)([%*#])(%d*)()", at)
 		if mark then
@@ -207,9 +209,9 @@ local function parse(text)
 		end
 		return element()
 	end
-	--: is_function(repetition, {}, { Node })
 
 	function alternatives()
+		--: returns(Node)
 		local all, own = {}, {}
 		--: is(all, List(Node)); is(own, List(Node))
 		while true do
@@ -225,16 +227,15 @@ local function parse(text)
 			else own[#own + 1] = repetition() end
 		end
 	end
-	--: is_function(alternatives, {}, { Node })
 	local result = alternatives()
 	skip()
 	if at <= #text then error("more than one group ends", 0) end
 	return result
 end
---: is_function(parse, { String }, { Node })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Grammar, List(String))
 	local rules, called, order, problems = {}, {}, {}, {}
 	--: is(rules, Map(String, Node)); is(called, Map(String, String)); is(order, List(String)); is(problems, List(String))
 	local name, body, is_more = nil, {}, false
@@ -269,11 +270,11 @@ function M.read(text)
 	finish()
 	return { rules = rules, called = called, order = order }, problems
 end
---: is_function(M.read, { String }, { Grammar, List(String) })
 
 local function each_rule(node, f)
 	--: is(node, Node)
 	--: is(f, Function({ String }, {}))
+	--: returns()
 	if node.is == "rule" then f(node.name)
 	elseif node.is == "row" or node.is == "one of" then for _, one in ipairs(node.nodes) do each_rule(one, f) end
 	elseif node.is == "again" then each_rule(node.node, f)
@@ -282,12 +283,12 @@ local function each_rule(node, f)
 		for _, one in ipairs(node.others) do each_rule(one, f) end
 	else return end
 end
---: is_function(each_rule, { Node, Function({ String }, {}) }, {})
 
 -- The rules that are used in a rule, in the order in which they are written.
 function M.used(grammar, name)
 	--: is(grammar, Grammar)
 	--: is(name, String)
+	--: returns(List(String))
 	local list, node = {}, grammar.rules[name:lower()]
 	--: is(list, List(String))
 	if node then
@@ -298,7 +299,6 @@ function M.used(grammar, name)
 	end
 	return list
 end
---: is_function(M.used, { Grammar, String }, { List(String) })
 
 function M.missing(grammar)
 	--: is(grammar, Grammar)
@@ -330,6 +330,7 @@ local YES, NOTHING = { is = "boolean" }, {}
 function M.speaker(grammar, options)
 	--: is(grammar, Grammar)
 	--: is(options, Options)
+	--: returns(Speaker)
 	local rules, values, whole, nameless = grammar.rules, options.values, options.whole, options.words or "word"
 
 	-- Of a node that is always exactly one byte: which ones. Long runs of them are then one step.
@@ -339,6 +340,7 @@ function M.speaker(grammar, options)
 	local bytes_of
 	function bytes_of(node)
 		--: is(node, Node)
+		--: returns(Optional(Bytes))
 		if node.is == "text" then
 			if #node.text ~= 1 then return nil end
 			local set = { [node.text:byte() or 0] = true }
@@ -385,7 +387,6 @@ function M.speaker(grammar, options)
 		end
 		return nil
 	end
-	--: is_function(bytes_of, { Node }, { Optional(Bytes) })
 
 	-- Matching goes on with what comes after, so that another way is tried if that doesn't fit: the order of ABNF means nothing.
 	--: Then = Function({ Number, Tree }, { Boolean })
@@ -397,6 +398,7 @@ function M.speaker(grammar, options)
 
 	local function make(node)
 		--: is(node, Node)
+		--: returns(Matcher)
 		local set = bytes_of(node)
 		if set then
 			return function(text, at, next_)
@@ -433,6 +435,7 @@ function M.speaker(grammar, options)
 				local function go(i, from)
 					--: is(i, Number)
 					--: is(from, Number)
+					--: returns(Boolean)
 					local part = parts[i]
 					if not part then
 						local inner = {}
@@ -447,7 +450,6 @@ function M.speaker(grammar, options)
 						return go(i + 1, to)
 					end)
 				end
-				--: is_function(go, { Number, Number }, { Boolean })
 				return go(1, at)
 			end
 		elseif node.is == "one of" then
@@ -499,6 +501,7 @@ function M.speaker(grammar, options)
 				local function go(count, from)
 					--: is(count, Number)
 					--: is(from, Number)
+					--: returns(Boolean)
 					if count < most then
 						local is_right = part(text, from, function(to, tree)
 							--: is(to, Number)
@@ -515,7 +518,6 @@ function M.speaker(grammar, options)
 					for j = 1, count do inner[j] = trees[j] end
 					return next_(from, { from = at, to = from, index = 1, inner = inner })
 				end
-				--: is_function(go, { Number, Number }, { Boolean })
 				return go(0, at)
 			end
 		elseif node.is == "rule" then
@@ -553,16 +555,15 @@ function M.speaker(grammar, options)
 		end
 		return function() return false end
 	end
-	--: is_function(make, { Node }, { Matcher })
 	function matcher_of(node)
 		--: is(node, Node)
+		--: returns(Matcher)
 		local known = matchers[node]
 		if known then return known end
 		local made = make(node)
 		matchers[node] = made
 		return made
 	end
-	--: is_function(matcher_of, { Node }, { Matcher })
 
 	-- Whether there is anything in it to tell apart: "token", or "parts".
 	local parts_of_rule = {}
@@ -570,6 +571,7 @@ function M.speaker(grammar, options)
 	local has_parts
 	function has_parts(node)
 		--: is(node, Node)
+		--: returns(Boolean)
 		if node.is == "text" then return node.text:find("[%s()]") ~= nil
 		elseif node.is == "row" or node.is == "one of" then
 			for _, one in ipairs(node.nodes) do if has_parts(one) then return true end end
@@ -589,11 +591,11 @@ function M.speaker(grammar, options)
 		end
 		return false
 	end
-	--: is_function(has_parts, { Node }, { Boolean })
 
 	-- A blank, or a mark such as "(": it says nothing by itself.
 	local function is_silent(node)
 		--: is(node, Node)
+		--: returns(Boolean)
 		if node.is == "text" then return not node.text:find("%w")
 		elseif node.is == "rule" then
 			if BLANK[node.name] or node.name == "dquote" then return true end
@@ -610,21 +612,20 @@ function M.speaker(grammar, options)
 		end
 		return false
 	end
-	--: is_function(is_silent, { Node }, { Boolean })
 	local function word_of(node)
 		--: is(node, Node)
+		--: returns(Optional(String))
 		if node.is == "text" and node.text:find("%a[%w.-]*%w") then return (node.text:gsub("^[%s(]+", ""):gsub("[%s(]+$", "")) end
 		return nil
 	end
-	--: is_function(word_of, { Node }, { Optional(String) })
 	local function are_words(node)
 		--: is(node, Node)
+		--: returns(Boolean)
 		if node.is == "text" then return word_of(node) ~= nil end
 		if node.is ~= "one of" then return false end
 		for _, one in ipairs(node.nodes) do if not are_words(one) then return false end end
 		return true
 	end
-	--: is_function(are_words, { Node }, { Boolean })
 
 	-- What a node adds to the record it's in. from_rule: its name is that of a rule, or nothing's.
 	--: Part = { name = String, type = Type, is_many = Boolean, is_optional = Boolean, from_rule = Boolean }
@@ -645,20 +646,21 @@ function M.speaker(grammar, options)
 	end
 	local function type_of_part(one)
 		--: is(one, Part)
+		--: returns(Type)
 		if one.is_many then return { is = "list", of = one.type } end
 		return one.type
 	end
-	--: is_function(type_of_part, { Part }, { Type })
 	-- One field that has a rule's name is itself.
 	local function lone(parts)
 		--: is(parts, List(Part))
+		--: returns(Optional(Part))
 		local first = parts[1]
 		if #parts == 1 and first and first.from_rule and (first.is_many or not first.is_optional) then return first end
 		return nil
 	end
-	--: is_function(lone, { List(Part) }, { Optional(Part) })
 	local function record_of(parts)
 		--: is(parts, List(Part))
+		--: returns(Type)
 		local only = lone(parts)
 		if only then return type_of_part(only) end
 		local fields = {}
@@ -666,11 +668,11 @@ function M.speaker(grammar, options)
 		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, type = type_of_part(one), is_required = not one.is_optional } end
 		return { is = "record", fields = fields, others = nil }
 	end
-	--: is_function(record_of, { List(Part) }, { Type })
 
 	-- Where in a row the word is that names the rest of it, and what comes after it.
 	local function naming(node)
 		--: is(node, Node)
+		--: returns(Optional(String), Optional(Number), Optional(List(Node)))
 		if node.is ~= "row" then return nil end
 		for i, one in ipairs(node.nodes) do
 			local word = word_of(one)
@@ -686,16 +688,17 @@ function M.speaker(grammar, options)
 		end
 		return nil
 	end
-	--: is_function(naming, { Node }, { Optional(String), Optional(Number), Optional(List(Node)) })
 
 	-- What stands for one of several: each is itself.
 	local function type_of_choice(nodes)
 		--: is(nodes, List(Node))
+		--: returns(Type)
 		local list, texts, seen = {}, {}, {}
 		--: is(list, List(Type)); is(texts, List(String)); is(seen, Set(String))
 		local is_text, is_open = false, false
 		local function put(own)
 			--: is(own, Type)
+			--: returns()
 			if own.is == "either" then for _, one in ipairs(own.types) do put(one) end return end
 			if own.is == "text" then
 				is_text = true
@@ -709,7 +712,6 @@ function M.speaker(grammar, options)
 				list[#list + 1] = own
 			end
 		end
-		--: is_function(put, { Type }, {})
 		for _, one in ipairs(nodes) do
 			local word = word_of(one)
 			if word then put({ is = "text", choices = { word } })
@@ -720,10 +722,10 @@ function M.speaker(grammar, options)
 		if #list == 1 then return list[1] or types.anything("") end
 		return { is = "either", types = list }
 	end
-	--: is_function(type_of_choice, { List(Node) }, { Type })
 
 	function parts_of(node)
 		--: is(node, Node)
+		--: returns(List(Part))
 		local list = {}
 		--: is(list, List(Part))
 		if is_silent(node) then return list end
@@ -769,10 +771,10 @@ function M.speaker(grammar, options)
 		list[1] = { name = nameless, type = { is = "text" }, is_many = false, is_optional = false, from_rule = true }
 		return list
 	end
-	--: is_function(parts_of, { Node }, { List(Part) })
 
 	local function is_number(node)
 		--: is(node, Node)
+		--: returns(Boolean)
 		local inner = node
 		if node.is == "row" then
 			for _, one in ipairs(node.nodes) do if not is_number(one) then return false end end
@@ -790,12 +792,12 @@ function M.speaker(grammar, options)
 		for i in pairs(set) do if i < 48 or i > 57 then return false end end
 		return true
 	end
-	--: is_function(is_number, { Node }, { Boolean })
 	-- "one of" isn't a number by this, as with dates, where 07 isn't 7.
 	local kinds = {}
 	--: is(kinds, Map(String, OneOf("number", "text", "choice", "parts", "kind")))
 	local function kind_of(name)
 		--: is(name, String)
+		--: returns(OneOf("number", "text", "choice", "parts", "kind"))
 		local known = kinds[name]
 		if known then return known end
 		local body = rules[name]
@@ -810,10 +812,10 @@ function M.speaker(grammar, options)
 		kinds[name] = kind
 		return kind
 	end
-	--: is_function(kind_of, { String }, { OneOf("number", "text", "choice", "parts", "kind") })
 
 	function type_of_rule(name)
 		--: is(name, String)
+		--: returns(Type)
 		local kind, body, value = kind_of(name), rules[name], values[name]
 		if value then return value.type end
 		if kind == "text" or not body then return { is = "text" } end
@@ -825,7 +827,6 @@ function M.speaker(grammar, options)
 		end
 		return { is = "named", name = called }
 	end
-	--: is_function(type_of_rule, { String }, { Type })
 
 	-- Reading: the same way as the types, with what was found.
 	local value_of_rule, value_of_choice
@@ -845,6 +846,7 @@ function M.speaker(grammar, options)
 	--: is(shapes, Map(Node, Shape))
 	local function shape_of(node)
 		--: is(node, Node)
+		--: returns(Shape)
 		local known = shapes[node]
 		if known then return known end
 		local parts, many = parts_of(node), {}
@@ -855,13 +857,13 @@ function M.speaker(grammar, options)
 		shapes[node] = made
 		return made
 	end
-	--: is_function(shape_of, { Node }, { Shape })
 	-- The node for what comes after a word, one for each row, so that its shape is only made once.
 	local rests = {}
 	--: is(rests, Map(Node, Node))
 	local function rest_of(node, nodes)
 		--: is(node, Node)
 		--: is(nodes, List(Node))
+		--: returns(Node)
 		local known = rests[node]
 		if known then return known end
 		local made = { is = "row", nodes = nodes }
@@ -869,13 +871,13 @@ function M.speaker(grammar, options)
 		rests[node] = made
 		return made
 	end
-	--: is_function(rest_of, { Node, List(Node) }, { Node })
 
 	local collect
 	local function value_of(node, trees, text)
 		--: is(node, Node)
 		--: is(trees, Tree)
 		--: is(text, String)
+		--: returns(Json)
 		local shape = shape_of(node)
 		local found = { fields = {}, lists = {} }
 		--: is(found, Found)
@@ -889,7 +891,6 @@ function M.speaker(grammar, options)
 		end
 		return { is = "object", fields = found.fields }
 	end
-	--: is_function(value_of, { Node, Tree, String }, { Json })
 
 	function collect(node, tree, text, found, many)
 		--: is(node, Node)
@@ -897,6 +898,7 @@ function M.speaker(grammar, options)
 		--: is(text, String)
 		--: is(found, Found)
 		--: is(many, Set(String))
+		--: returns()
 		if is_silent(node) then return end
 		if node.is == "rule" then put(found, many, grammar.called[node.name] or node.name, value_of_rule(node.name, tree, text))
 		elseif node.is == "text" then
@@ -925,12 +927,12 @@ function M.speaker(grammar, options)
 			put(found, many, nameless, value_of_choice(node.nodes, tree, text))
 		else put(found, many, nameless, text:sub(tree.from, tree.to - 1)) end
 	end
-	--: is_function(collect, { Node, Tree, String, Found, Set(String) }, {})
 
 	function value_of_choice(nodes, tree, text)
 		--: is(nodes, List(Node))
 		--: is(tree, Tree)
 		--: is(text, String)
+		--: returns(Json)
 		local one, own = nodes[tree.index], tree.inner[1]
 		if not one or not own then return text:sub(tree.from, tree.to - 1) end
 		local word = word_of(one)
@@ -938,12 +940,12 @@ function M.speaker(grammar, options)
 		if not has_parts(one) and one.is ~= "rule" then return text:sub(own.from, own.to - 1) end
 		return value_of(one, own, text)
 	end
-	--: is_function(value_of_choice, { List(Node), Tree, String }, { Json })
 
 	function value_of_rule(name, tree, text)
 		--: is(name, String)
 		--: is(tree, Tree)
 		--: is(text, String)
+		--: returns(Json)
 		local kind, body, value = kind_of(name), rules[name], values[name]
 		local own = text:sub(tree.from, tree.to - 1)
 		if value then return value.read(own) end
@@ -953,11 +955,11 @@ function M.speaker(grammar, options)
 		if kind == "choice" and body.is == "one of" then return value_of_choice(body.nodes, inner, text) end
 		return value_of(body, inner, text)
 	end
-	--: is_function(value_of_rule, { String, Tree, String }, { Json })
 
 	local function read(name, text)
 		--: is(name, String)
 		--: is(text, String)
+		--: returns(Optional(Json), Optional(Number))
 		local key = name:lower()
 		local result = nil
 		--: is(result, Optional(Tree))
@@ -974,7 +976,6 @@ function M.speaker(grammar, options)
 		if not found then return nil, furthest end
 		return value_of_rule(key, found, text), nil
 	end
-	--: is_function(read, { String, String }, { Optional(Json), Optional(Number) })
 
 	-- Writing: a cursor over the fields of a record; each is used up as it is written.
 	--: Cursor = { fields = Map(String, Json), used = Map(String, Number), left = Number }
@@ -983,15 +984,16 @@ function M.speaker(grammar, options)
 	local function fits(node, text)
 		--: is(node, Node)
 		--: is(text, String)
+		--: returns(Boolean)
 		return matcher_of(node)(text, 1, function(to)
 			--: is(to, Number)
 			return to == #text + 1
 		end)
 	end
-	--: is_function(fits, { Node, String }, { Boolean })
 	local function cursor_of(node, value)
 		--: is(node, Node)
 		--: is(value, Json)
+		--: returns(Optional(Cursor))
 		local shape = shape_of(node)
 		local only = shape.only
 		local fields = only and { [only.name] = value } or schema.fields(value)
@@ -1005,11 +1007,11 @@ function M.speaker(grammar, options)
 		end
 		return { fields = fields, used = used, left = left }
 	end
-	--: is_function(cursor_of, { Node, Json }, { Optional(Cursor) })
 	local function next_of(cursor, many, name)
 		--: is(cursor, Cursor)
 		--: is(many, Set(String))
 		--: is(name, String)
+		--: returns(Optional(Json))
 		local value, n = cursor.fields[name], (cursor.used[name] or 0) + 1
 		if value == nil or value == false then return nil end
 		local items = many[name] and schema.items(value)
@@ -1022,32 +1024,32 @@ function M.speaker(grammar, options)
 		end
 		return own
 	end
-	--: is_function(next_of, { Cursor, Set(String), String }, { Optional(Json) })
 	local function copy(cursor)
 		--: is(cursor, Cursor)
+		--: returns(Cursor)
 		local used = {}
 		--: is(used, Map(String, Number))
 		for name, n in pairs(cursor.used) do used[name] = n end
 		return { fields = cursor.fields, used = used, left = cursor.left }
 	end
-	--: is_function(copy, { Cursor }, { Cursor })
 
 	local function write_value(node, value)
 		--: is(node, Node)
 		--: is(value, Json)
+		--: returns(Optional(String))
 		local cursor = cursor_of(node, value)
 		if not cursor then return nil end
 		local text, after = put_out(node, cursor, shape_of(node).many)
 		if not text or not after or after.left > 0 then return nil end
 		return text
 	end
-	--: is_function(write_value, { Node, Json }, { Optional(String) })
 
 	-- The text, and the cursor after it.
 	function put_out(node, cursor, many)
 		--: is(node, Node)
 		--: is(cursor, Cursor)
 		--: is(many, Set(String))
+		--: returns(Optional(String), Optional(Cursor))
 		if is_silent(node) then
 			if node.is == "text" then return node.text, cursor end
 			if node.is == "rule" then
@@ -1135,11 +1137,11 @@ function M.speaker(grammar, options)
 		if type(value) ~= "string" or not fits(node, value) then return nil, nil end
 		return value, after
 	end
-	--: is_function(put_out, { Node, Cursor, Set(String) }, { Optional(String), Optional(Cursor) })
 
 	function write_choice(nodes, value)
 		--: is(nodes, List(Node))
 		--: is(value, Json)
+		--: returns(Optional(String))
 		for _, one in ipairs(nodes) do
 			local word = word_of(one)
 			local text = nil
@@ -1153,7 +1155,6 @@ function M.speaker(grammar, options)
 		end
 		return nil
 	end
-	--: is_function(write_choice, { List(Node), Json }, { Optional(String) })
 
 	-- For each rule the values that it's being written for right now. Asked for the same value again inside of that, it could go on forever: search-key
 	-- can be a "(" search-key ")".
@@ -1163,6 +1164,7 @@ function M.speaker(grammar, options)
 	function write_rule(name, value)
 		--: is(name, String)
 		--: is(value, Json)
+		--: returns(Optional(String))
 		if not under_way[name] then under_way[name] = {} end
 		local own = under_way[name]
 		if own[value] then return nil end
@@ -1171,10 +1173,10 @@ function M.speaker(grammar, options)
 		own[value] = nil
 		return text
 	end
-	--: is_function(write_rule, { String, Json }, { Optional(String) })
 	function write_once(name, value)
 		--: is(name, String)
 		--: is(value, Json)
+		--: returns(Optional(String))
 		local kind, body, known = kind_of(name), rules[name], values[name]
 		if known then return known.write(value) end
 		if not body then return nil end
@@ -1186,19 +1188,19 @@ function M.speaker(grammar, options)
 		if kind == "choice" and body.is == "one of" then return write_choice(body.nodes, value) end
 		return write_value(body, value)
 	end
-	--: is_function(write_once, { String, Json }, { Optional(String) })
 
 	local function write(name, value)
 		--: is(name, String)
 		--: is(value, Json)
+		--: returns(Optional(String), Optional(String))
 		local text = write_rule(name:lower(), value)
 		if not text then return nil, name .. " has no way to say this" end
 		return text, nil
 	end
-	--: is_function(write, { String, Json }, { Optional(String), Optional(String) })
 
 	local function arguments(name)
 		--: is(name, String)
+		--: returns(Optional(Arguments))
 		local body = rules[name:lower()]
 		if not body then return nil end
 		local word = word_of(body)
@@ -1211,13 +1213,11 @@ function M.speaker(grammar, options)
 		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, type = type_of_part(one), is_required = not one.is_optional } end
 		return { word = called, fields = fields, only = only and only.name }
 	end
-	--: is_function(arguments, { String }, { Optional(Arguments) })
 
 	return { read = read, write = write, arguments = arguments, names = names, type = function(name)
 		--: is(name, String)
 		return type_of_rule(name:lower())
 	end }
 end
---: is_function(M.speaker, { Grammar, Options }, { Speaker })
 
 return M

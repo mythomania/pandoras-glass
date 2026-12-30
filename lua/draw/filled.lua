@@ -22,6 +22,7 @@ local PART, LEAST = 1 / 4, 8
 -- Extends thin runs along one direction, rows (step 1) or columns.
 local function widen(from, to, count, along, length, step)
 	--: is(from, Bytes); is(to, Bytes); is(count, Number); is(along, Number); is(length, Number); is(step, Number)
+	--: returns()
 	for row = 0, count - 1 do
 		local first, at = row * along, 0
 		while at < length do
@@ -34,21 +35,21 @@ local function widen(from, to, count, along, length, step)
 		end
 	end
 end
---: is_function(widen, { Bytes, Bytes, Number, Number, Number, Number }, {})
 
 -- cell: grid size, in entries of `cells`. nil: more than `most` rectangles.
 local function rects_of(cells, w, h, cell, most)
 	--: is(cells, Bytes); is(w, Number); is(h, Number); is(cell, Number); is(most, Number)
+	--: returns(Optional(List(Rect)))
 	local out, above = {}, {} --: is(out, List(Rect)); is(above, Map(Number, Rect))
 	local across = ceil(w / cell)
 	local function is_filled(column, top)
 		--: is(column, Number); is(top, Number)
+		--: returns(Boolean)
 		for y = top, min(h, top + cell) - 1 do
 			for x = column * cell, min(w, (column + 1) * cell) - 1 do if cells:get(y * w + x) ~= 0 then return true end end
 		end
 		return false
 	end
-	--: is_function(is_filled, { Number, Number }, { Boolean })
 	for top = 0, h - 1, cell do
 		local here, column = {}, 0 --: is(here, Map(Number, Rect))
 		while column < across do
@@ -70,10 +71,10 @@ local function rects_of(cells, w, h, cell, most)
 	end
 	return out
 end
---: is_function(rects_of, { Bytes, Number, Number, Number, Number }, { Optional(List(Rect)) })
 
 local function filled(surface, scale, most)
 	--: is(surface, Drawn); is(scale, Number); is(most, Number)
+	--: returns(Optional(List(Rect)))
 	local px, stride = surface.px, surface.stride
 	local strongest = 0
 	for y = 0, surface.h - 1 do
@@ -108,6 +109,5 @@ local function filled(surface, scale, most)
 		cell = cell * 2
 	end
 end
---: is_function(filled, { Drawn, Number, Number }, { Optional(List(Rect)) })
 
 return filled

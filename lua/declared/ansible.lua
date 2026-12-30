@@ -27,18 +27,18 @@ local whole_run = require("programs.whole_run")
 local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(schema.Fields)
 	return schema.fields(value) or NONE
 end
---: is_function(fields_of, { Optional(json.Json) }, { schema.Fields })
 
 -- One side of a diff: a text, or what a file is like.
 local function side(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Optional(String))
 	if value == nil or type(value) == "table" and value.is == "null" then return nil end
 	if type(value) == "string" then return value ~= "" and value or nil end
 	return json.write(value)
 end
---: is_function(side, { Optional(json.Json) }, { Optional(String) })
 
 return function(options)
 	--: is(options, Options)
@@ -64,6 +64,7 @@ return function(options)
 		--: is(found, Found)
 		--: is(where, String)
 		--: is(result, schema.Fields)
+		--: returns()
 		local message = schema.text(result.msg) or ""
 		-- What modules say in check mode: "Command would have run if not in check mode", "remote module (x) does not support check mode"
 		if result.skipped == true then
@@ -98,13 +99,13 @@ return function(options)
 		found.changes[#found.changes + 1] = { is = kind, what = what, from = not is_new and #before > 0 and table.concat(before, "\n") or nil, to = not is_gone and #after > 0 and table.concat(after, "\n") or nil, waits_for_restart = false }
 		if is_gone then found.losses[#found.losses + 1] = { what = what, why = "it's deleted" } end
 	end
-	--: is_function(add_one, { Found, String, schema.Fields }, {})
 
 	local function run(steps, is_check, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(is_check, Boolean)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Found }, {}))
+		--: returns()
 		local call = {} --: is(call, List(ansible_made.OfAnsiblePlaybook))
 		for i, one in ipairs(general) do call[i] = one end
 		if is_check then call[#call + 1] = ansible.check() end
@@ -147,7 +148,6 @@ return function(options)
 			next_(found)
 		end)
 	end
-	--: is_function(run, { results.Steps, Boolean, Function({ results.Trouble }, {}), Function({ Found }, {}) }, {})
 
 	local all = { list_earlier = nil, plan = function(told)
 		--: is(told, results.Told(plans.Plan))

@@ -32,8 +32,11 @@ M.HALF = 12
 local SHARES = 128
 M.SHARES = SHARES
 
-local function sinc(x) return x == 0 and 1 or sin(pi * x) / (pi * x) end
---: is_function(sinc, { Number }, { Number })
+local function sinc(x)
+	--: is(x, Number)
+	--: returns(Number)
+	return x == 0 and 1 or sin(pi * x) / (pi * x)
+end
 
 -- If two pixels are equally far away, the later one. Also takes a single pixel when shrinking.
 local nearest = { reach = 0.5, weight = function(x, ratio) return x * ratio > -0.5 and x * ratio <= 0.5 and 1 or 0 end }
@@ -73,6 +76,7 @@ local known = weak_map() --: is(known, Map(Kernel, List(Known)))
 -- The rounding error goes to the largest weight, so that a plain color stays exactly as it is.
 local function shares_of(memory, weights, count)
 	--: is(memory, memories.Memory); is(weights, memories.Floats); is(count, Number)
+	--: returns(Optional(memories.Int32s))
 	local shares = memory.Int32s(PHASES * count)
 	for phase = 0, PHASES - 1 do
 		local left, most = SHARES, 0
@@ -88,12 +92,12 @@ local function shares_of(memory, weights, count)
 	end
 	return shares
 end
---: is_function(shares_of, { memories.Memory, memories.Floats, Number }, { Optional(memories.Int32s) })
 
 function M.taps(memory, scaling, ratio)
 	--: is(memory, memories.Memory)
 	--: is(scaling, Scaling)
 	--: is(ratio, Number)
+	--: returns(Taps)
 	local is_smaller = ratio > 1 + 1e-6 and not scaling.narrow
 	local kernel, stretch = is_smaller and scaling.smaller or scaling.larger, is_smaller and ratio or 1
 	local list = known[kernel] or {}
@@ -116,6 +120,5 @@ function M.taps(memory, scaling, ratio)
 	known[kernel] = list
 	return taps
 end
---: is_function(M.taps, { memories.Memory, Scaling, Number }, { Taps })
 
 return M

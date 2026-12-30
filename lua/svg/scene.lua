@@ -58,42 +58,43 @@ M.key, M.unkey = texts.key, texts.unkey
 
 local function joined(a, b)
 	--: is(a, Optional(Box)); is(b, Optional(Box))
+	--: returns(Optional(Box))
 	if not a or not b then return a or b end
 	return { x0 = min(a.x0, b.x0), y0 = min(a.y0, b.y0), x1 = max(a.x1, b.x1), y1 = max(a.y1, b.y1) }
 end
---: is_function(joined, { Optional(Box), Optional(Box) }, { Optional(Box) })
 
 local function mapped(by, box)
 	--: is(by, Affine); is(box, Optional(Box))
+	--: returns(Optional(Box))
 	if not box then return nil end
 	local x0, y0, x1, y1 = affine.around(by, box.x0, box.y0, box.x1, box.y1)
 	return { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 end
---: is_function(mapped, { Affine, Optional(Box) }, { Optional(Box) })
 M.mapped = mapped
 
 local function elements_of(element)
 	--: is(element, Element)
+	--: returns(List(Element))
 	local out = {} --: is(out, List(Element))
 	for _, node in ipairs(element.nodes) do
 		if node.is == "element" then out[#out + 1] = node else end
 	end
 	return out
 end
---: is_function(elements_of, { Element }, { List(Element) })
 
 local function view_of(element)
 	--: is(element, Element)
+	--: returns(Optional(View))
 	local n = paths.numbers(element.attributes.viewBox or "")
 	local x, y, w, h = n[1], n[2], n[3], n[4]
 	if not x or not y or not w or not h or not (w > 0 and h > 0) then return nil end
 	return { x = x, y = y, w = w, h = h, keep = element.attributes.preserveAspectRatio or "" }
 end
---: is_function(view_of, { Element }, { Optional(View) })
 
 -- What takes a viewBox into w by h. The second: whether something of it can be outside.
 local function fitted(view, w, h)
 	--: is(view, View); is(w, Number); is(h, Number)
+	--: returns(Affine, Boolean)
 	local sx, sy, keep = w / view.w, h / view.h, view.keep:gsub("^%s*defer%s+", "")
 	if keep:find("^%s*none") then return { a = sx, b = 0, c = 0, d = sy, e = -view.x * sx, f = -view.y * sy }, false end
 	local is_slice = keep:find("slice", 1, true) ~= nil
@@ -102,7 +103,6 @@ local function fitted(view, w, h)
 	local y = keep:find("YMin", 1, true) and 0 or keep:find("YMax", 1, true) and 1 or 0.5
 	return { a = by, b = 0, c = 0, d = by, e = (w - view.w * by) * x - view.x * by, f = (h - view.h * by) * y - view.y * by }, true
 end
---: is_function(fitted, { View, Number, Number }, { Affine, Boolean })
 M.fitted = fitted
 
 local SHAPES = { path = true, rect = true, circle = true, ellipse = true, line = true, polyline = true, polygon = true } --: is(SHAPES, Set(String))
@@ -112,6 +112,7 @@ local MOVES = { animate = true, animateTransform = true, animateMotion = true, s
 --: Corner = { x = Number, y = Number, from_x = Number, from_y = Number, to_x = Number, to_y = Number }
 local function corners_of(path)
 	--: is(path, Path)
+	--: returns(List(Corner))
 	local all, at, x, y, start = {}, 1, 0, 0, 1 --: is(all, List(Corner))
 	local function add(px, py, dx, dy, ex, ey)
 		--: is(px, Number); is(py, Number); is(dx, Number); is(dy, Number); is(ex, Number); is(ey, Number)
@@ -150,10 +151,10 @@ local function corners_of(path)
 	end
 	return all
 end
---: is_function(corners_of, { Path }, { List(Corner) })
 
 function M.read(root, shaped, images)
 	--: is(root, Element); is(shaped, Map(String, texts.Shaped)); is(images, Map(String, Size))
+	--: returns(Scene)
 	local sheets, by_id, lacking, lacks = style.sheets(root), {}, {}, {} --: is(by_id, Map(String, Element)); is(lacking, Set(String)); is(lacks, List(String))
 	local wanted_texts, wanted_pictures, has_asked, count = {}, {}, {}, 0 --: is(wanted_texts, List(String)); is(wanted_pictures, List(String)); is(has_asked, Set(String))
 	local styles = {} --: is(styles, Map(Element, Style))
@@ -178,6 +179,7 @@ function M.read(root, shaped, images)
 	-- As it's in the file, for what is only referred to.
 	local function style_of(element)
 		--: is(element, Element)
+		--: returns(Style)
 		local own = styles[element]
 		if own then return own end
 		local parent = element.parent
@@ -185,18 +187,17 @@ function M.read(root, shaped, images)
 		styles[element] = own
 		return own
 	end
-	--: is_function(style_of, { Element }, { Style })
 	local function referred(text)
 		--: is(text, Optional(String))
+		--: returns(Optional(Element))
 		local id = (text or ""):match("^%s*url%(%s*[\"']?#([^\"')]+)[\"']?%s*%)") or (text or ""):match("^%s*#(.+)$")
 		return id and by_id[id] or nil
 	end
-	--: is_function(referred, { Optional(String) }, { Optional(Element) })
 	local function font_px(own)
 		--: is(own, Style)
+		--: returns(Number)
 		return tonumber(own["font-size"]) or 16
 	end
-	--: is_function(font_px, { Style }, { Number })
 
 	-- view: how large 100 % is.
 	--: Around = { view = Size, fill = Optional(Paint), stroke = Optional(Paint), is_clip = Boolean }
@@ -208,27 +209,28 @@ function M.read(root, shaped, images)
 
 	local function around_of(view, fill, stroke, is_clip)
 		--: is(view, Size); is(fill, Optional(Paint)); is(stroke, Optional(Paint)); is(is_clip, Boolean)
+		--: returns(Around)
 		return { view = view, fill = fill, stroke = stroke, is_clip = is_clip }
 	end
-	--: is_function(around_of, { Size, Optional(Paint), Optional(Paint), Boolean }, { Around })
 	local function painted(r, g, b, a, gradient, pattern)
 		--: is(r, Number); is(g, Number); is(b, Number); is(a, Number); is(gradient, Optional(Gradient)); is(pattern, Optional(Pattern))
+		--: returns(Paint)
 		return { r = r, g = g, b = b, a = a, gradient = gradient, pattern = pattern }
 	end
-	--: is_function(painted, { Number, Number, Number, Number, Optional(Gradient), Optional(Pattern) }, { Paint })
 
 	local function inside(element, read)
 		--: is(element, Element); is(read, Function({}, {}))
+		--: returns()
 		if reading[element] or depth >= DEEPEST then return end
 		reading[element], depth = true, depth + 1
 		read()
 		reading[element], depth = nil, depth - 1
 	end
-	--: is_function(inside, { Element, Function({}, {}) }, {})
 
 	-- Gradients and patterns take what they don't say from the one that they refer to.
 	local function chain(element)
 		--: is(element, Element)
+		--: returns(List(Element))
 		local all, one = {}, element --: is(all, List(Element)); is(one, Optional(Element))
 		while one and #all < 16 do
 			all[#all + 1] = one
@@ -236,17 +238,17 @@ function M.read(root, shaped, images)
 		end
 		return all
 	end
-	--: is_function(chain, { Element }, { List(Element) })
 	local function said(all, name)
 		--: is(all, List(Element)); is(name, String)
+		--: returns(Optional(String))
 		for _, one in ipairs(all) do if one.attributes[name] then return one.attributes[name] end end
 		return nil
 	end
-	--: is_function(said, { List(Element), String }, { Optional(String) })
 
 	local gradients = {} --: is(gradients, Map(Element, Gradient))
 	local function gradient_of(element, around)
 		--: is(element, Element); is(around, Around)
+		--: returns(Gradient)
 		local all, stops = chain(element), {} --: is(stops, List(Stop))
 		local known = gradients[element]
 		if known then return known end
@@ -268,9 +270,9 @@ function M.read(root, shaped, images)
 		local px = font_px(style_of(element))
 		local function length(name, usual, base)
 			--: is(name, String); is(usual, String); is(base, Number)
+			--: returns(Number)
 			return style.length(said(all, name) or usual, base, px) or 0
 		end
-		--: is_function(length, { String, String, Number }, { Number })
 		local out = { is_radial = is_radial, is_box = is_box, transform = style.transform(said(all, "gradientTransform") or style_of(element).transform), spread = said(all, "spreadMethod") or "pad", stops = stops, x1 = 0, y1 = 0, x2 = 0, y2 = 0, r = 0, fx = 0, fy = 0, fr = 0 } --: is(out, Gradient)
 		if is_radial then
 			out.x2, out.y2, out.r = length("cx", "50%", w), length("cy", "50%", h), length("r", "50%", sqrt((w * w + h * h) / 2))
@@ -279,11 +281,11 @@ function M.read(root, shaped, images)
 		if is_box or not (said(all, "x1") or said(all, "cx") or "0"):find("%%") then gradients[element] = out end
 		return out
 	end
-	--: is_function(gradient_of, { Element, Around }, { Gradient })
 
 	local patterns = {} --: is(patterns, Map(Element, Pattern))
 	local function pattern_of(element, around)
 		--: is(element, Element); is(around, Around)
+		--: returns(Optional(Pattern))
 		local known = patterns[element]
 		if known then return known end
 		local all, with = chain(element), nil --: is(with, Optional(Element))
@@ -305,10 +307,10 @@ function M.read(root, shaped, images)
 		patterns[element] = out
 		return out
 	end
-	--: is_function(pattern_of, { Element, Around }, { Optional(Pattern) })
 
 	function paint_of(text, own, alpha, around)
 		--: is(text, Optional(String)); is(own, Style); is(alpha, Number); is(around, Around)
+		--: returns(Optional(Paint))
 		if not text or text == "none" or alpha <= 0 then return nil end
 		if text == "context-fill" or text == "context-stroke" then
 			local other = around.stroke
@@ -334,11 +336,11 @@ function M.read(root, shaped, images)
 		if not r or not g or not b or not a or a * alpha <= 0 then return nil end
 		return painted(r, g, b, a * alpha, nil, nil)
 	end
-	--: is_function(paint_of, { Optional(String), Style, Number, Around }, { Optional(Paint) })
 
 	local clips = {} --: is(clips, Map(Element, Clip))
 	function clip_of(text, around)
 		--: is(text, Optional(String)); is(around, Around)
+		--: returns(Optional(Clip))
 		if not text or text == "none" then return nil end
 		local element = referred(text)
 		if not element or element.name ~= "clipPath" then return nil end
@@ -354,11 +356,11 @@ function M.read(root, shaped, images)
 		end)
 		return out
 	end
-	--: is_function(clip_of, { Optional(String), Around }, { Optional(Clip) })
 
 	local masks = {} --: is(masks, Map(Element, Mask))
 	function mask_of(text, around)
 		--: is(text, Optional(String)); is(around, Around)
+		--: returns(Optional(Mask))
 		if not text or text == "none" then return nil end
 		local element = referred(text)
 		if not element or element.name ~= "mask" then return nil end
@@ -377,17 +379,17 @@ function M.read(root, shaped, images)
 		end)
 		return out
 	end
-	--: is_function(mask_of, { Optional(String), Around }, { Optional(Mask) })
 
 	-- CSS's functions as the steps that they stand for (Filter Effects, 6.1).
 	local function primitive(name, attributes, own)
 		--: is(name, String); is(attributes, Map(String, String)); is(own, Style)
+		--: returns(Primitive)
 		local out = { name = name, attributes = attributes, style = own, parts = {} } --: is(out, Primitive)
 		return out
 	end
-	--: is_function(primitive, { String, Map(String, String), Style }, { Primitive })
 	local function filters_of(text, own, around)
 		--: is(text, Optional(String)); is(own, Style); is(around, Around)
+		--: returns(List(Filter))
 		local out = {} --: is(out, List(Filter))
 		if not text or text == "none" then return out end
 		local px = font_px(own)
@@ -449,16 +451,16 @@ function M.read(root, shaped, images)
 		end
 		return out
 	end
-	--: is_function(filters_of, { Optional(String), Style, Around }, { List(Filter) })
 
 	local function length_of(element, own, name, base, usual)
 		--: is(element, Element); is(own, Style); is(name, String); is(base, Number); is(usual, Number)
+		--: returns(Number)
 		return style.length(own[name] or element.attributes[name], base, font_px(own)) or usual
 	end
-	--: is_function(length_of, { Element, Style, String, Number, Number }, { Number })
 
 	local function path_of(element, own, view)
 		--: is(element, Element); is(own, Style); is(view, Size)
+		--: returns(Path)
 		local name, at = element.name, element.attributes
 		local w, h = view.w, view.h
 		local both = sqrt((w * w + h * h) / 2)
@@ -484,10 +486,10 @@ function M.read(root, shaped, images)
 		elseif name == "line" then return paths.lines({ length_of(element, own, "x1", w, 0), length_of(element, own, "y1", h, 0), length_of(element, own, "x2", w, 0), length_of(element, own, "y2", h, 0) }, false) end
 		return paths.lines(paths.numbers(at.points or ""), name == "polygon")
 	end
-	--: is_function(path_of, { Element, Style, Size }, { Path })
 
 	local function stroke_of(own, around)
 		--: is(own, Style); is(around, Around)
+		--: returns(Optional(Stroke))
 		if around.is_clip then return nil end
 		local paint = paint_of(own.stroke, own, max(0, min(1, style.number(own["stroke-opacity"], 1))), around)
 		if not paint then return nil end
@@ -507,19 +509,19 @@ function M.read(root, shaped, images)
 		return { paint = paint, width = width, cap = own["stroke-linecap"] or "butt", join = own["stroke-linejoin"] or "miter", limit = max(1, style.number(own["stroke-miterlimit"], 4)), dashes = dashes,
 			offset = style.length(own["stroke-dashoffset"], both, px) or 0, is_fixed = own["vector-effect"] == "non-scaling-stroke" }
 	end
-	--: is_function(stroke_of, { Style, Around }, { Optional(Stroke) })
 
 	local function is_stroke_first(own)
 		--: is(own, Style)
+		--: returns(Boolean)
 		local order = own["paint-order"] or "normal"
 		local fill, stroke = order:find("fill", 1, true), order:find("stroke", 1, true)
 		return stroke ~= nil and (not fill or stroke < fill)
 	end
-	--: is_function(is_stroke_first, { Style }, { Boolean })
 
 	-- box: what a paint in parts of the box means, if it isn't its own.
 	local function shape_of(path, own, around, box)
 		--: is(path, Path); is(own, Style); is(around, Around); is(box, Optional(Box))
+		--: returns(Optional(Shape))
 		local x0, y0, x1, y1 = paths.box(path)
 		if not x0 or not y0 or not x1 or not y1 or own.visibility == "hidden" or own.visibility == "collapse" then return nil end
 		local fill, stroke = nil, stroke_of(own, around) --: is(fill, Optional(Paint))
@@ -534,10 +536,10 @@ function M.read(root, shaped, images)
 			stroke = stroke, is_stroke_first = is_stroke_first(own) } --: is(out, Shape)
 		return out
 	end
-	--: is_function(shape_of, { Path, Style, Around, Optional(Box) }, { Optional(Shape) })
 
 	local function group_of(nodes, transform)
 		--: is(nodes, List(Node)); is(transform, Affine)
+		--: returns(Group)
 		local box, ink = nil, nil --: is(box, Optional(Box)); is(ink, Optional(Box))
 		for _, node in ipairs(nodes) do
 			if node.is == "group" then
@@ -548,7 +550,6 @@ function M.read(root, shaped, images)
 		local out = { is = "group", transform = transform, nodes = nodes, opacity = 1, blend = "normal", is_isolated = false, clip = nil, mask = nil, filters = {}, frame = nil, box = box, ink = ink } --: is(out, Group)
 		return out
 	end
-	--: is_function(group_of, { List(Node), Affine }, { Group })
 	local function add_group(out, group)
 		--: is(out, List(Node)); is(group, Group)
 		out[#out + 1] = group
@@ -568,6 +569,7 @@ function M.read(root, shaped, images)
 		end
 		local function put(marker, corner, is_start)
 			--: is(marker, Element); is(corner, Corner); is(is_start, Boolean)
+			--: returns()
 			inside(marker, function()
 				local its, at = style_of(marker), marker.attributes
 				local view, px = view_of(marker), font_px(its)
@@ -578,11 +580,11 @@ function M.read(root, shaped, images)
 				if orient:find("^auto") then
 					local function unit(x, y)
 						--: is(x, Number); is(y, Number)
+						--: returns(Number, Number)
 						local size = sqrt(x * x + y * y)
 						if size == 0 then return 0, 0 end
 						return x / size, y / size
 					end
-					--: is_function(unit, { Number, Number }, { Number, Number })
 					local ax, ay = unit(corner.from_x, corner.from_y)
 					local bx, by = unit(corner.to_x, corner.to_y)
 					local x, y = ax + bx, ay + by
@@ -605,7 +607,6 @@ function M.read(root, shaped, images)
 				add_group(out, group)
 			end)
 		end
-		--: is_function(put, { Element, Corner, Boolean }, {})
 		for i, corner in ipairs(corners) do
 			local marker = i == 1 and first or i == #corners and last or i > 1 and i < #corners and middle or nil
 			if i == 1 and not first or i == #corners and i > 1 and not last then marker = nil end
@@ -705,6 +706,7 @@ function M.read(root, shaped, images)
 	-- element in what is around it, whose style is `parent`.
 	function add_node(out, element, parent, around)
 		--: is(out, List(Node)); is(element, Element); is(parent, Style); is(around, Around)
+		--: returns()
 		local name = element.name
 		if not (SHAPES[name] or name == "g" or name == "use" or name == "svg" or name == "text" or name == "image" or name == "a" or name == "switch" or name == "foreignObject") then return end
 		if around.is_clip and (name == "g" or name == "svg" or name == "switch" or name == "foreignObject") then return end
@@ -787,26 +789,25 @@ function M.read(root, shaped, images)
 		group.ink = ink
 		add_group(out, group)
 	end
-	--: is_function(add_node, { List(Node), Element, Style, Around }, {})
 
 	function nodes_of(element, own, around)
 		--: is(element, Element); is(own, Style); is(around, Around)
+		--: returns(List(Node))
 		local out = {} --: is(out, List(Node))
 		for _, node in ipairs(elements_of(element)) do add_node(out, node, own, around) end
 		return out
 	end
-	--: is_function(nodes_of, { Element, Style, Around }, { List(Node) })
 
 	local own, at, view = style_of(root), root.attributes, view_of(root)
 	local px = font_px(own)
 	local function side(name)
 		--: is(name, String)
+		--: returns(Optional(Number))
 		local text = own[name] or at[name]
 		if not text or text:find("%%") then return nil end
 		local length = style.length(text, 0, px)
 		return length and length > 0 and length or nil
 	end
-	--: is_function(side, { String }, { Optional(Number) })
 	local w, h = side("width"), side("height")
 	if view then
 		w, h = w or h and h * view.w / view.h or view.w, h or w and w * view.h / view.w or view.h
@@ -823,6 +824,5 @@ function M.read(root, shaped, images)
 	group.opacity = opacity
 	return { width = width, height = height, group = group, texts = wanted_texts, pictures = wanted_pictures, lacks = lacks }
 end
---: is_function(M.read, { Element, Map(String, texts.Shaped), Map(String, Size) }, { Scene })
 
 return M

@@ -14,6 +14,7 @@ return function(text)
 	if trouble or not top then return nil, trouble and trouble.why or "nothing is in it" end
 	local function told(one)
 		--: is(one, tree.Node)
+		--: returns(Node)
 		local same = one.same
 		if same then return told(same) end
 		local node = { text = one.value, items = {}, fields = {}, order = {} } --: is(node, Node)
@@ -24,6 +25,5 @@ return function(text)
 		end
 		return node
 	end
-	--: is_function(told, { tree.Node }, { Node })
 	return told(top)
 end

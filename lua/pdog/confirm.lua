@@ -29,6 +29,7 @@ local WIDE, HIGH = 460, 290
 
 function M.open(o, asked)
 	--: is(o, Options); is(asked, Asked)
+	--: returns(Optional(String))
 	local opened, is_over = nil, false --: is(opened, Optional(ui_windows.Opened))
 	-- Once, however it ends: by a button, a key, or from outside.
 	local function over(is_agreed, run)
@@ -85,6 +86,5 @@ function M.open(o, asked)
 	opened = window
 	return nil
 end
---: is_function(M.open, { Options, Asked }, { Optional(String) })
 
 return M

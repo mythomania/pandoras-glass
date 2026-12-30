@@ -126,11 +126,13 @@ Tiled.__index = Tiled
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Service)
 	-- last: the time of the turn that had its slice. asking: each open spectrogram's way to ask its UI for a turn.
 	local steps, last, asking = {}, nil, {} --: is(steps, List(Step)); is(last, Optional(Number)); is(asking, List(Function({}, {})))
 	-- time: the one the UIs' timers run with in this turn -> whether something is left to do.
 	local function turn(time)
 		--: is(time, Number)
+		--: returns(Boolean)
 		if time ~= last then
 			last = time
 			local until_ = o.now_ms() + SLICE
@@ -142,17 +144,17 @@ function M.new(o)
 		end
 		return steps[1] ~= nil
 	end
-	--: is_function(turn, { Number }, { Boolean })
 	local function work(step)
 		--: is(step, Step)
+		--: returns()
 		steps[#steps + 1] = step
 		for _, ask in ipairs(asking) do ask() end
 	end
-	--: is_function(work, { Step }, {})
 	local reader = spectrogram.reader()
 
 	local function of(film, track, samples, clock)
 		--: is(film, films.Film); is(track, Number); is(samples, Number); is(clock, timers.Timers)
+		--: returns(Spectrogram)
 		local sound = film.sounds[track]
 		local rate, channels = sound and sound.rate or 44100, sound and sound.channels or 1
 		local columns, deep = max(1, ceil(samples / HOP)), 0
@@ -180,6 +182,7 @@ function M.new(o)
 		end
 		local function settle(job, strip, why)
 			--: is(job, Making); is(strip, Optional(spectrogram.Strip)); is(why, Optional(String))
+			--: returns()
 			if job.is_over then return end
 			job.is_over = true
 			local stop = job.stop
@@ -202,11 +205,11 @@ function M.new(o)
 			o.wake(rest, used_ms + RESTS)
 			if go_on then go_on() end
 		end
-		--: is_function(settle, { Making, Optional(spectrogram.Strip), Optional(String) }, {})
 		local measure = nil --: is(measure, Optional(Function({ Making }, { Step })))
 		-- Asks for the samples of the next spectra, while fewer than two pieces wait to be measured.
 		local function ask(job)
 			--: is(job, Making)
+			--: returns()
 			if job.is_over or job.stop or #job.pieces >= 2 or job.asked >= job.windows then return end
 			local stride, first, is_whole = job.stride, job.asked, job.strip.is_whole
 			local windows = min(job.windows - first, is_whole and floor(PIECE / stride) or 1)
@@ -231,7 +234,6 @@ function M.new(o)
 			end)
 			job.stop = function() request:cancel() end
 		end
-		--: is_function(ask, { Making }, {})
 		measure = function(job)
 			--: is(job, Making)
 			return function(until_)
@@ -318,6 +320,7 @@ function M.new(o)
 		local sources = {} --: is(sources, Map(String, larges.Source))
 		local function picture(scale, colors, peaks)
 			--: is(scale, String); is(colors, String); is(peaks, Optional(films.Peaks))
+			--: returns(larges.Source)
 			local key = scale .. " " .. colors .. (peaks and " " .. peaks.count .. " " .. peaks.per or "")
 			local known = sources[key]
 			if known then return known end
@@ -327,7 +330,6 @@ function M.new(o)
 			sources[key] = source
 			return source
 		end
-		--: is_function(picture, { String, String, Optional(films.Peaks) }, { larges.Source })
 		local own = { width = width, height = ROWS, per = per_column, rate = rate, picture = picture, close = function()
 			is_closed = true
 			local waiting_turn = timer
@@ -341,11 +343,9 @@ function M.new(o)
 		end } --: is(own, Spectrogram)
 		return own
 	end
-	--: is_function(of, { films.Film, Number, Number, timers.Timers }, { Spectrogram })
 	local service = { of = of } --: is(service, Service)
 	return service
 end
---: is_function(M.new, { Options }, { Service })
 
 function Tiled:read(wanted, shown)
 	--: is(wanted, pictures.Wanted); is(shown, pictures.Shown)

@@ -14,26 +14,27 @@ local M = {}
 
 local function opposite(answer)
 	--: is(answer, Answer)
+	--: returns(Answer)
 	if answer == "yes" then return "no" elseif answer == "no" then return "yes" end
 	return "maybe"
 end
---: is_function(opposite, { Answer }, { Answer })
 local function answer_of(is)
 	--: is(is, Boolean)
+	--: returns(Answer)
 	return is and "yes" or "no"
 end
---: is_function(answer_of, { Boolean }, { Answer })
 
 local function px(words, setting)
 	--: is(words, List(Word)); is(setting, Setting)
+	--: returns(Optional(Number))
 	local sum = values.length(words, { negative = true })
 	if not sum then return nil end
 	return values.at(sum, { font = setting.text_px, root = setting.text_px, w = setting.w, h = setting.h, zero = 0.5 }).px
 end
---: is_function(px, { List(Word), Setting }, { Optional(Number) })
 
 local function number(words)
 	--: is(words, List(Word))
+	--: returns(Optional(Number))
 	local first, second, third = words[1], words[2], words[3]
 	if not first or first.kind ~= "number" and first.kind ~= "dimension" then return nil end
 	if #words == 1 then
@@ -43,11 +44,11 @@ local function number(words)
 	if #words == 3 and second and second.kind == "/" and third and third.kind == "number" and third.number ~= 0 then return first.number / third.number end
 	return nil
 end
---: is_function(number, { List(Word) }, { Optional(Number) })
 
 -- What has a size, and what it is here. is_length: whether it's compared with a length, not a number.
 local function measure(name, setting)
 	--: is(name, String); is(setting, Setting)
+	--: returns(Optional(Number), Boolean)
 	if name == "width" then return setting.w, true end
 	if name == "height" then return setting.h, true end
 	if name == "device-width" then return setting.screen_w, true end
@@ -59,11 +60,11 @@ local function measure(name, setting)
 	if name == "monochrome" or name == "color-index" or name == "grid" then return 0, false end
 	return nil, false
 end
---: is_function(measure, { String, Setting }, { Optional(Number), Boolean })
 
 -- "min-width" -> "width", ">=".
 local function without_bound(name)
 	--: is(name, String)
+	--: returns(String, String)
 	for _, bound in ipairs({ "min", "max" }) do
 		local op = bound == "min" and ">=" or "<="
 		if name:sub(1, 4) == bound .. "-" then return name:sub(5), op end
@@ -71,7 +72,6 @@ local function without_bound(name)
 	end
 	return name, "="
 end
---: is_function(without_bound, { String }, { String, String })
 
 local WORDS = { ["prefers-reduced-motion"] = "no-preference", ["prefers-contrast"] = "no-preference", ["forced-colors"] = "none", ["inverted-colors"] = "none", hover = "hover", ["any-hover"] = "hover", pointer = "fine", ["any-pointer"] = "fine", scripting = "none", update = "fast",
 	["prefers-reduced-transparency"] = "no-preference", ["prefers-reduced-data"] = "no-preference", ["overflow-block"] = "scroll", ["overflow-inline"] = "scroll", ["display-mode"] = "browser", scan = "progressive" }
@@ -93,6 +93,7 @@ local TURNED = { ["<"] = ">", [">"] = "<", ["<="] = ">=", [">="] = "<=", ["="] =
 -- What stands in one pair of brackets. widths: gets those that it asks for.
 local function feature(words, setting, widths)
 	--: is(words, List(Word)); is(setting, Setting); is(widths, Optional(List(Number)))
+	--: returns(Answer)
 	words = css.trimmed(words)
 	local first = words[1]
 	if not first then return "maybe" end
@@ -122,6 +123,7 @@ local function feature(words, setting, widths)
 	if here then
 		local function value(i)
 			--: is(i, Number)
+			--: returns(Optional(Number))
 			local one = parts[i] or {}
 			local found = nil
 			--: is(found, Optional(Number))
@@ -129,7 +131,6 @@ local function feature(words, setting, widths)
 			if found and plain == "width" and widths then widths[#widths + 1] = found end
 			return found
 		end
-		--: is_function(value, { Number }, { Optional(Number) })
 		if #ops == 0 then return bound == "=" and answer_of(here ~= 0) or "no" end
 		if ops[1] == ":" then
 			local there = value(2)
@@ -153,13 +154,13 @@ local function feature(words, setting, widths)
 	if ops[1] ~= ":" or not wanted then return "no" end
 	return answer_of(own == wanted)
 end
---: is_function(feature, { List(Word), Setting, Optional(List(Number)) }, { Answer })
 
 local condition
 
 -- One thing in brackets, and what comes after it.
 local function in_brackets(words, at, setting, widths)
 	--: is(words, List(Word)); is(at, Number); is(setting, Setting); is(widths, Optional(List(Number)))
+	--: returns(Answer, Number)
 	local word = words[at]
 	if not word then return "maybe", at + 1 end
 	if word.kind ~= "(" then
@@ -175,10 +176,10 @@ local function in_brackets(words, at, setting, widths)
 	if first and (first.kind == "(" or first.kind == "function" or first.kind == "ident" and first.text:lower() == "not") then return condition(inside, setting, widths), after end
 	return feature(inside, setting, widths), after
 end
---: is_function(in_brackets, { List(Word), Number, Setting, Optional(List(Number)) }, { Answer, Number })
 
 function condition(words, setting, widths)
 	--: is(words, List(Word)); is(setting, Setting); is(widths, Optional(List(Number)))
+	--: returns(Answer)
 	local answer, i, op, is_not = nil, 1, "", false
 	--: is(answer, Optional(Answer))
 	while i <= #words do
@@ -200,10 +201,10 @@ function condition(words, setting, widths)
 	end
 	return answer or "maybe"
 end
---: is_function(condition, { List(Word), Setting, Optional(List(Number)) }, { Answer })
 
 local function matches(words, setting, widths)
 	--: is(words, List(Word)); is(setting, Setting); is(widths, Optional(List(Number)))
+	--: returns(Answer)
 	words = css.trimmed(words)
 	if #words == 0 then return "yes" end
 	local all = "no"
@@ -245,13 +246,12 @@ local function matches(words, setting, widths)
 	end
 	return all
 end
---: is_function(matches, { List(Word), Setting, Optional(List(Number)) }, { Answer })
 
 function M.matches(words, setting)
 	--: is(words, List(Word)); is(setting, Setting)
+	--: returns(Answer)
 	return matches(words, setting, nil)
 end
---: is_function(M.matches, { List(Word), Setting }, { Answer })
 
 function M.widths(words, setting, into)
 	--: is(words, List(Word)); is(setting, Setting); is(into, List(Number))

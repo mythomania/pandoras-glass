@@ -61,10 +61,16 @@ local SELECTED, FOUND, EDGE = 0x663584E4, 0x66F5C211, 0x30000000
 local View = {}
 View.__index = View
 
-local function key_of(page) return ("%d"):format(page) end
---: is_function(key_of, { Number }, { String })
-local function page_of(key) return tonumber(key) or 1 end
---: is_function(page_of, { String }, { Number })
+local function key_of(page)
+	--: is(page, Number)
+	--: returns(String)
+	return ("%d"):format(page)
+end
+local function page_of(key)
+	--: is(key, String)
+	--: returns(Number)
+	return tonumber(key) or 1
+end
 
 local searched
 
@@ -91,14 +97,15 @@ end
 
 local function place_of(self)
 	--: is(self, View)
+	--: returns(places.Place)
 	return self.options.kept:place("pdf")
 end
---: is_function(place_of, { View }, { places.Place })
 
 function View:refill() place_of(self).changes:wrote("") end
 
 local function page_drawn(self, page)
 	--: is(self, View); is(page, Number)
+	--: returns(Drawn)
 	local own = self.drawn[page]
 	if not own then
 		own = { layers = {}, wanted = nil, links = nil, is_bad = false, stamp = 0 } --: is(own, Drawn)
@@ -106,43 +113,42 @@ local function page_drawn(self, page)
 	end
 	return own
 end
---: is_function(page_drawn, { View, Number }, { Drawn })
 
 local function wrote_page(self, page)
 	--: is(self, View); is(page, Number)
+	--: returns()
 	local own = page_drawn(self, page)
 	own.stamp = own.stamp + 1
 	self.changes:wrote("page " .. key_of(page))
 end
---: is_function(wrote_page, { View, Number }, {})
 local function wrote_marks(self)
 	--: is(self, View)
+	--: returns()
 	self.marks = self.marks + 1
 	self.changes:wrote("marks")
 end
---: is_function(wrote_marks, { View }, {})
 
 -- Sizes ---------------------------------------------------------------------------------------------------------------------------
 
 -- Without a scale of its own, each page is as wide as the window, so that one wide drawing doesn't make the others small.
 local function scale_of(self, page)
 	--: is(self, View); is(page, Number)
+	--: returns(Number)
 	local scale = self.own_scale
 	if scale then return scale end
 	local w = self.document.size(page)
 	return max(LEAST_SCALE, min(MOST_SCALE, max(1, self.w - 2 * MARGIN) / w))
 end
---: is_function(scale_of, { View, Number }, { Number })
 -- That of the page that is read.
 function View:scale() return scale_of(self, self:page()) end
 
 local function size_of(self, page)
 	--: is(self, View); is(page, Number)
+	--: returns(Number, Number)
 	local w, h = self.document.size(page)
 	local scale = scale_of(self, page)
 	return max(1, floor(w * scale + 0.5)), max(1, floor(h * scale + 0.5))
 end
---: is_function(size_of, { View, Number }, { Number, Number })
 
 function View:page()
 	local place = place_of(self)
@@ -155,15 +161,16 @@ end
 
 local function move(self, page, offset, x)
 	--: is(self, View); is(page, Number); is(offset, Number); is(x, Optional(Number))
+	--: returns()
 	local place = place_of(self)
 	place:set({ key = key_of(page), index = page, offset = offset, x = x or place.x })
 	place.changes:wrote("")
 	self.changes:wrote("")
 end
---: is_function(move, { View, Number, Number, Optional(Number) }, {})
 
 local function zoom_at(self, by, x, y)
 	--: is(self, View); is(by, Number); is(x, Number); is(y, Number)
+	--: returns()
 	local best, spot = nil, nil --: is(best, Optional(Number)); is(spot, Optional(Spot))
 	for page, one in pairs(self.spots) do if not spot or max(one.y - y, y - one.y - one.h, 0) < max(spot.y - y, y - spot.y - spot.h, 0) then best, spot = page, one end end
 	local before = scale_of(self, best or self:page())
@@ -179,7 +186,6 @@ local function zoom_at(self, by, x, y)
 	local wide = max(self.w, widest)
 	move(self, best, top, max(self.w - wide, min(0, left - floor((wide - w) / 2))))
 end
---: is_function(zoom_at, { View, Number, Number, Number }, {})
 
 function View:zoom(by)
 	--: is(by, Optional(Number))
@@ -199,11 +205,11 @@ end
 -- Goes to a place that lies on it, below the edge by `lead`.
 local function show(self, page, y, lead)
 	--: is(self, View); is(page, Number); is(y, Number); is(lead, Number)
+	--: returns()
 	page = max(1, min(self.document.count, page))
 	local _, h = size_of(self, page)
 	move(self, page, lead - y * h, nil)
 end
---: is_function(show, { View, Number, Number, Number }, {})
 function View:go(page, y)
 	--: is(page, Number); is(y, Number)
 	show(self, page, y, MARGIN)
@@ -220,6 +226,7 @@ local pump
 -- Not while the page is drawn, and once for all that is seen.
 local function pump_later(self)
 	--: is(self, View)
+	--: returns()
 	if self.is_due or self.is_busy or self.is_closed then return end
 	self.is_due = true
 	self.options.kept:timers():after(0, function()
@@ -227,18 +234,18 @@ local function pump_later(self)
 		pump(self)
 	end)
 end
---: is_function(pump_later, { View }, {})
 
 local function used(self)
 	--: is(self, View)
+	--: returns(Number)
 	self.clock = self.clock + 1
 	return self.clock
 end
---: is_function(used, { View }, { Number })
 
 -- Lets go of what wasn't seen for the longest time.
 local function forget(self)
 	--: is(self, View)
+	--: returns()
 	local screen = self.options.screen()
 	local most, bytes, all = max(MOST_TILES, 4 * 4 * screen.w * screen.h * screen.density ^ 2), 0, {} --: is(all, List({ page = Number, layer = Layer, bytes = Number }))
 	for page, own in pairs(self.drawn) do
@@ -270,11 +277,11 @@ local function forget(self)
 		for i = 1, #pages - MOST_LETTERED do self.lettered[pages[i] or 0] = nil end
 	end
 end
---: is_function(forget, { View }, {})
 
 -- Calls done() once the letters of this page are there, or can't be.
 local function with_letters(self, page, done)
 	--: is(self, View); is(page, Number); is(done, Function({}, {}))
+	--: returns()
 	local own, asked = self.lettered[page], self.waiting[page]
 	if own then
 		own.used = used(self)
@@ -294,37 +301,37 @@ local function with_letters(self, page, done)
 		for _, one in ipairs(all) do one() end
 	end)
 end
---: is_function(with_letters, { View, Number, Function({}, {}) }, {})
 
 local function tile_box(layer, number)
 	--: is(layer, Layer); is(number, Number)
+	--: returns(Number, Number, Number, Number)
 	local across = ceil(layer.w / TILE)
 	local x, y = number % across * TILE, floor(number / across) * TILE
 	return x, y, min(TILE, layer.w - x), min(TILE, layer.h - y)
 end
---: is_function(tile_box, { Layer, Number }, { Number, Number, Number, Number })
 
 -- The next tile that is missing, from the top.
 local function missing(wanted)
 	--: is(wanted, Wanted)
+	--: returns(Optional(Number))
 	local layer = wanted.layer
 	local across = ceil(layer.w / TILE)
 	for row = wanted.top, wanted.bottom do for column = wanted.first, wanted.last do if not layer.tiles[row * across + column] then return row * across + column end end end
 	return nil
 end
---: is_function(missing, { Wanted }, { Optional(Number) })
 
 function pump(self)
 	--: is(self, View)
+	--: returns()
 	if self.is_busy or self.is_closed then return end
 	local pages = {} --: is(pages, List(Number))
 	for page, spot in pairs(self.spots) do if spot.y < self.h and spot.y + spot.h > 0 then pages[#pages + 1] = page end end
 	table.sort(pages)
 	local function finished()
+		--: returns()
 		self.is_busy = false
 		if not self.is_closed then pump_later(self) end
 	end
-	--: is_function(finished, {}, {})
 	for _, page in ipairs(pages) do
 		local own = page_drawn(self, page)
 		local wanted = own.wanted
@@ -368,31 +375,30 @@ function pump(self)
 		end
 	end
 end
---: is_function(pump, { View }, {})
 
 -- Selecting -----------------------------------------------------------------------------------------------------------------------
 
 local function is_before(a, b)
 	--: is(a, Point); is(b, Point)
+	--: returns(Boolean)
 	return a.page < b.page or a.page == b.page and a.letter < b.letter
 end
---: is_function(is_before, { Point, Point }, { Boolean })
 
 local function selection(self)
 	--: is(self, View)
+	--: returns(Optional(Point), Optional(Point))
 	local from, to = self.from, self.to
 	if not from or not to or from.page == to.page and from.letter == to.letter then return nil, nil end
 	if is_before(to, from) then return to, from end
 	return from, to
 end
---: is_function(selection, { View }, { Optional(Point), Optional(Point) })
 
 local function select(self, from, to)
 	--: is(self, View); is(from, Optional(Point)); is(to, Optional(Point))
+	--: returns()
 	self.from, self.to = from, to
 	wrote_marks(self)
 end
---: is_function(select, { View, Optional(Point), Optional(Point) }, {})
 
 function View:select_all()
 	-- Past all letters that a page can have.
@@ -402,15 +408,16 @@ end
 -- The letters of this page that are selected.
 local function selected_on(self, page, count)
 	--: is(self, View); is(page, Number); is(count, Number)
+	--: returns(Number, Number)
 	local from, to = selection(self)
 	if not from or not to or page < from.page or page > to.page then return 0, 0 end
 	return page == from.page and min(count, from.letter) or 0, page == to.page and min(count, to.letter) or count
 end
---: is_function(selected_on, { View, Number, Number }, { Number, Number })
 
 -- What is selected, if all of it is there already.
 local function selected(self)
 	--: is(self, View)
+	--: returns(Optional(String))
 	local from, to = selection(self)
 	local out = {} --: is(out, List(String))
 	if not from or not to then return nil end
@@ -422,10 +429,10 @@ local function selected(self)
 	end
 	return table.concat(out, "\n")
 end
---: is_function(selected, { View }, { Optional(String) })
 
 -- For the clipboard, which gets it once it's there: the pages in between may never have been seen.
 function View:offered()
+	--: returns(Optional(selections.Offered))
 	local from, to = selection(self)
 	if not from or not to then return nil end
 	local ready = selected(self)
@@ -435,10 +442,14 @@ function View:offered()
 		local out = {} --: is(out, List(String))
 		local function next_page(page)
 			--: is(page, Number)
+			--: returns()
 			if page > last.page then return give(table.concat(out, "\n")) end
 			-- Not one within the other for thousands of pages.
-			local function go_on(at) self.options.kept:timers():after(0, function() next_page(at) end) end
-			--: is_function(go_on, { Number }, {})
+			local function go_on(at)
+				--: is(at, Number)
+				--: returns()
+				self.options.kept:timers():after(0, function() next_page(at) end)
+			end
 			if (page > first.page or first.letter == 0) and (page < last.page or last.letter == huge) then
 				-- Whole pages, whose text is there without where each letter is, which is many times faster.
 				return self.document.words(page, function(more)
@@ -456,15 +467,14 @@ function View:offered()
 				go_on(page + 1)
 			end)
 		end
-		--: is_function(next_page, { Number }, {})
 		next_page(first.page)
 	end }
 end
---: is_function(View.offered, { View }, { Optional(selections.Offered) })
 
 -- The letter at a place of the view.
 local function point_at(self, x, y)
 	--: is(self, View); is(x, Number); is(y, Number)
+	--: returns(Optional(Point), Boolean)
 	local best, spot, nearest = nil, nil, huge --: is(best, Optional(Number)); is(spot, Optional(Spot))
 	for page, one in pairs(self.spots) do
 		local far = max(one.y - y, y - one.y - one.h, 0)
@@ -475,10 +485,10 @@ local function point_at(self, x, y)
 	local at, is_on = letters.at(own.letters, (x - spot.x) / spot.w, (y - spot.y) / spot.h, spot.w / spot.h)
 	return { page = best, letter = at }, is_on
 end
---: is_function(point_at, { View, Number, Number }, { Optional(Point), Boolean })
 
 local function drag(self, page, d)
 	--: is(self, View); is(page, Number); is(d, controls.Drag)
+	--: returns()
 	local timer = self.timer
 	if timer then
 		self.options.kept:timers():stop(timer)
@@ -513,17 +523,17 @@ local function drag(self, page, d)
 	end
 	if y < 0 or y > self.h then self.timer = self.options.kept:timers():after(STEP_MS, go_on) end
 end
---: is_function(drag, { View, Number, controls.Drag }, {})
 
 local function follow(self, link)
 	--: is(self, View); is(link, pdfs.Link)
+	--: returns()
 	if link.address then return self.options.follow(link.address) end
 	if link.target then self:follow_target(link.target) end
 end
---: is_function(follow, { View, pdfs.Link }, {})
 
 local function press(self, page, p)
 	--: is(self, View); is(page, Number); is(p, controls.Press)
+	--: returns()
 	local spot, own = self.spots[page], self.lettered[page]
 	if not spot or not own then return end
 	local at, is_on = point_at(self, spot.x + p.x, spot.y + p.y)
@@ -535,13 +545,13 @@ local function press(self, page, p)
 	if p.count > 2 then first, last = letters.line(own.letters, at.letter) end
 	select(self, { page = page, letter = first }, { page = page, letter = last })
 end
---: is_function(press, { View, Number, controls.Press }, {})
 
 -- What Ctrl+F does with it (ui.search) --------------------------------------------------------------------------------------------
 
 -- What was found on a page, by its letters.
 local function found_on(self, page)
 	--: is(self, View); is(page, Number)
+	--: returns(List(Range))
 	local own, out = self.lettered[page], {} --: is(out, List(Range))
 	if not own or self.wanted == "" then return out end
 	if not own.text then own.text, own.of = letters.searchable(own.letters) end
@@ -552,10 +562,10 @@ local function found_on(self, page)
 	end
 	return out
 end
---: is_function(found_on, { View, Number }, { List(Range) })
 
 local function show_match(self, match)
 	--: is(self, View); is(match, Match)
+	--: returns()
 	with_letters(self, match.page, function()
 		local all, own = found_on(self, match.page), self.lettered[match.page]
 		-- The text of all pages is another one than that of the letters, so one can have more than the other.
@@ -568,11 +578,11 @@ local function show_match(self, match)
 		show(self, match.page, top, self.h / 3)
 	end)
 end
---: is_function(show_match, { View, Match }, {})
 
 -- The selected one, by where it is among all.
 local function current(self)
 	--: is(self, View)
+	--: returns(Optional(Number))
 	local from, to = selection(self)
 	if not from or not to or from.page ~= to.page then return nil end
 	local nth = nil --: is(nth, Optional(Number))
@@ -581,29 +591,29 @@ local function current(self)
 	for i, match in ipairs(self.found) do if match.page == from.page and match.nth == nth then return i end end
 	return nil
 end
---: is_function(current, { View }, { Optional(Number) })
 
 -- The first one after a point: on its own page by the letters, if they are known.
 local function first_from(self, point)
 	--: is(self, View); is(point, Point)
+	--: returns(Optional(Number))
 	local nth = 1
 	for i, one in ipairs(found_on(self, point.page)) do if one.from < point.letter then nth = i + 1 end end
 	for i, match in ipairs(self.found) do if match.page > point.page or match.page == point.page and match.nth >= nth then return i end end
 	return nil
 end
---: is_function(first_from, { View, Point }, { Optional(Number) })
 
 local function here(self)
 	--: is(self, View)
+	--: returns(Point)
 	local from = selection(self)
 	return from or { page = self:page(), letter = 0 }
 end
---: is_function(here, { View }, { Point })
 
 local look
 
 local function look_later(self)
 	--: is(self, View)
+	--: returns()
 	if self.looking or self.is_closed then return end
 	self.looking = true
 	self.options.kept:timers():after(0, function()
@@ -611,11 +621,11 @@ local function look_later(self)
 		look(self)
 	end)
 end
---: is_function(look_later, { View }, {})
 
 -- Looks through some more pages, whose text is read as soon as somebody searches, and stays.
 function look(self)
 	--: is(self, View)
+	--: returns()
 	local count = self.document.count
 	if self.is_closed or self.wanted == "" or self.looked >= count then return end
 	local page = self.looked + 1
@@ -659,10 +669,10 @@ function look(self)
 	end
 	look_later(self)
 end
---: is_function(look, { View }, {})
 
 function searched(self)
 	--: is(self, View)
+	--: returns(searching.Searched)
 	return { find = function(text)
 		--: is(text, String)
 		-- While somebody types, each letter counts from where they were at the first.
@@ -691,13 +701,13 @@ function searched(self)
 		return { count = #self.found, at = at, is_done = self.wanted == "" or self.looked >= self.document.count, said = match and match.said or "" }
 	end }
 end
---: is_function(searched, { View }, { searching.Searched })
 
 -- Its elements --------------------------------------------------------------------------------------------------------------------
 
 -- The layer for this size, which is the last one then.
 local function layer_of(self, own, w, h)
 	--: is(self, View); is(own, Drawn); is(w, Number); is(h, Number)
+	--: returns(Layer)
 	for i, layer in ipairs(own.layers) do
 		if layer.w == w and layer.h == h then
 			table.remove(own.layers, i)
@@ -711,27 +721,30 @@ local function layer_of(self, own, w, h)
 	if #own.layers > 3 then table.remove(own.layers, 1) end
 	return new
 end
---: is_function(layer_of, { View, Drawn, Number, Number }, { Layer })
 
 local function draw_tiles(list, layer, w, h, seen)
 	--: is(list, lists.DisplayList); is(layer, Layer); is(w, Number); is(h, Number); is(seen, controls.Box)
+	--: returns()
 	for number, image in pairs(layer.tiles) do
 		local x, y, tile_w, tile_h = tile_box(layer, number)
 		local at_x, at_y, wide, high = x * w / layer.w, y * h / layer.h, tile_w * w / layer.w, tile_h * h / layer.h
 		if at_x < seen.x + seen.w and at_x + wide > seen.x and at_y < seen.y + seen.h and at_y + high > seen.y then list:image(image, at_x, at_y, wide, high, true) end
 	end
 end
---: is_function(draw_tiles, { lists.DisplayList, Layer, Number, Number, controls.Box }, {})
 
 local function draw_page(self, page, list, w, h, status)
 	--: is(self, View); is(page, Number); is(list, lists.DisplayList); is(w, Number); is(h, Number); is(status, elements.Status)
+	--: returns()
 	local all = { x = 0, y = 0, w = w, h = h } --: is(all, controls.Box)
 	local own, scale, seen = page_drawn(self, page), status.scale or 1, status.seen or all
 	list:fill(0, 0, w, h, 0xFFFFFFFF)
 	local layer = layer_of(self, own, max(1, floor(w * scale + 0.5)), max(1, floor(h * scale + 0.5)))
 	layer.used = used(self)
-	local function tile(at, most) return max(0, min(ceil(most / TILE) - 1, floor(at * scale / TILE))) end
-	--: is_function(tile, { Number, Number }, { Number })
+	local function tile(at, most)
+		--: is(at, Number); is(most, Number)
+		--: returns(Number)
+		return max(0, min(ceil(most / TILE) - 1, floor(at * scale / TILE)))
+	end
 	local wanted = { layer = layer, first = tile(seen.x, layer.w), last = tile(seen.x + seen.w, layer.w), top = tile(seen.y, layer.h), bottom = tile(seen.y + seen.h, layer.h) } --: is(wanted, Wanted)
 	own.wanted = wanted
 	if missing(wanted) then
@@ -743,22 +756,22 @@ local function draw_page(self, page, list, w, h, status)
 	if known then
 		local function mark(from, to, color)
 			--: is(from, Number); is(to, Number); is(color, Number)
+			--: returns()
 			for _, one in ipairs(to > from and letters.rects(known.letters, from, to) or {}) do list:fill(one.left * w, one.top * h, (one.right - one.left) * w, (one.bottom - one.top) * h, color) end
 		end
-		--: is_function(mark, { Number, Number, Number }, {})
 		for _, one in ipairs(found_on(self, page)) do mark(one.from, one.to, FOUND) end
 		local from, to = selected_on(self, page, #known.letters.codes)
 		mark(from, to, SELECTED)
 	end
 	list:shape({ x = 0, y = 0, w = w, h = h, round = 0, border = 1 }, EDGE)
 end
---: is_function(draw_page, { View, Number, lists.DisplayList, Number, Number, elements.Status }, {})
 
 local function ring(list, w, h, args, status) if status.focused and status.by_key then list:shape({ x = -2, y = -2, w = w + 4, h = h + 4, round = 3, border = 2 }, args[1] or 0xFF3584E4) end end
 --: is(ring, elements.Draw)
 
 local function item(self, key)
 	--: is(self, View); is(key, String)
+	--: returns(elements.Element)
 	local page = page_of(key)
 	local own = page_drawn(self, page)
 	self.changes:read("page " .. key)
@@ -809,7 +822,6 @@ local function item(self, key)
 	end
 	return { kind = "group", arrange = arranged, children = children, is = { role = "group", name = "Page " .. key, cursor = "text", press = function(p) press(self, page, p) end, drag = function(d) drag(self, page, d) end } }
 end
---: is_function(item, { View, String }, { elements.Element })
 
 -- A page in the middle of its row, with the space below it.
 local Row = {}
@@ -830,14 +842,15 @@ end
 --: extends(Row, elements.Child)
 local function row(child, spot)
 	--: is(child, elements.Child); is(spot, Spot)
+	--: returns(elements.Child)
 	return setmetatable({ child = child, spot = spot }, Row)
 end
---: is_function(row, { elements.Child, Spot }, { elements.Child })
 
 local COLUMN = arrange.grid(nil, 0, MARGIN, MARGIN - GAP)
 
 local function fill(self, items, room, index, offset)
 	--: is(self, View); is(items, elements.Items); is(room, elements.Room); is(index, Number); is(offset, Number)
+	--: returns(Number, Number)
 	self.w, self.h = room.w, room.h or 0
 	local spots = {} --: is(spots, Map(Number, Spot))
 	-- As wide as the pages near by: how wide the others are makes no difference here.
@@ -860,7 +873,6 @@ local function fill(self, items, room, index, offset)
 	self.spots = spots
 	return first, at
 end
---: is_function(fill, { View, elements.Items, elements.Room, Number, Number }, { Number, Number })
 
 function View:ask()
 	self.asks = true
@@ -870,6 +882,7 @@ end
 
 function View:element(key)
 	--: is(key, String)
+	--: returns(elements.Element)
 	local known = self.own
 	if known then return known end
 	local count = self.document.count
@@ -924,7 +937,6 @@ function View:element(key)
 	self.own = own
 	return own
 end
---: is_function(View.element, { View, String, Boolean }, { elements.Element })
 
 function View:close()
 	self.is_closed = true

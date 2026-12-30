@@ -13,6 +13,7 @@ local KINDS = { file = true, dir = true, link = true, other = true } --: is(KIND
 -- item: the inode number and the time of birth, which can be missing.
 local function parts_of(text)
 	--: is(text, String)
+	--: returns(Optional(Parts))
 	local kind, item = text:match("^(%a+) %d+ (%d+ .*)$")
 	if not kind or not item or not KINDS[kind] then return nil end
 	local content = "" --: is(content, String)
@@ -24,23 +25,22 @@ local function parts_of(text)
 	local parts = { kind = kind, item = item, content = content } --: is(parts, Parts)
 	return parts
 end
---: is_function(parts_of, { String }, { Optional(Parts) })
 
 function M.is_same_item(one, other)
 	--: is(one, String); is(other, String)
+	--: returns(Boolean)
 	if one == other then return true end
 	local a, b = parts_of(one), parts_of(other)
 	if not a or not b or a.kind ~= b.kind or a.item ~= b.item then return false end
 	return not a.item:match("^%d+ $") or a.content == b.content
 end
---: is_function(M.is_same_item, { String, String }, { Boolean })
 
 function M.is_of_file(text)
 	--: is(text, String)
+	--: returns(Optional(Boolean))
 	local parts = parts_of(text)
 	if not parts then return nil end
 	return parts.kind == "file"
 end
---: is_function(M.is_of_file, { String }, { Optional(Boolean) })
 
 return M

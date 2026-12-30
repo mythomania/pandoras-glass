@@ -33,12 +33,14 @@ Borrowed.__index = Borrowed
 
 local function searched(self)
 	--: is(self, Borrowed)
+	--: returns(searching.Searched)
 	local wanted = ""
 	local now, next_by, asked = nil, nil, nil
 	-- next_by: what is still to be asked; asked: the view that hasn't answered yet.
 	--: is(now, Optional(engines.Found)); is(next_by, Optional(Number)); is(asked, Optional(engines.View))
 	-- A search goes through the whole page, so there is only one at a time, and what was typed in between counts once.
 	local function ask()
+		--: returns()
 		local view, by = self.view, next_by
 		if not view or not by or asked == view then return end
 		next_by, asked = nil, view
@@ -54,7 +56,6 @@ local function searched(self)
 			self.changes:wrote("found")
 		end)
 	end
-	--: is_function(ask, {}, {})
 	return { find = function(text)
 		wanted, next_by, now = text, 0, nil
 		ask()
@@ -68,7 +69,6 @@ local function searched(self)
 		return { count = found.count, at = found.at > 0 and found.at or nil, is_done = true, said = found.said }
 	end }
 end
---: is_function(searched, { Borrowed }, { searching.Searched })
 
 function M.new(viewing, options)
 	--: is(viewing, viewings.Viewing); is(options, Options)
@@ -89,9 +89,9 @@ end
 
 local function size_of(self)
 	--: is(self, Borrowed)
+	--: returns(engines.Size)
 	return { w = math.max(1, math.floor(self.w)), h = math.max(1, math.floor(self.h)), scale = self.density, is_dark = self.dark }
 end
---: is_function(size_of, { Borrowed }, { engines.Size })
 
 -- What it says is asked for again when it may be something else.
 local function read(self, view)
@@ -108,11 +108,11 @@ local function read(self, view)
 			--: is(found, List(engines.Spoken))
 			local function add(one)
 				--: is(one, engines.Spoken)
+				--: returns()
 				local is_whole = #one.nodes == 0 or one.role == "link" or one.role == "heading" or one.role == "button"
 				if is_whole then if one.name ~= "" and one.box then found[#found + 1] = one end
 				else for _, inner in ipairs(one.nodes) do add(inner) end end
 			end
-			--: is_function(add, { engines.Spoken }, {})
 			add(result.value)
 			self.spoken = found
 			self.changes:wrote("")
@@ -218,12 +218,15 @@ local function nothing() end
 --: is(nothing, elements.Draw)
 
 local BEHIND = arrange.behind(0, 0)
-local function nobody() return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} } end
---: is_function(nobody, { String }, { elements.Element })
+local function nobody()
+	--: returns(elements.Element)
+	return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} }
+end
 local ONE = { count = function() return 1 end, key_at = function() return "all" end, index_of = function() return 1, true end, name = function() return "" end }
 --: is(ONE, controls.Source)
 
 function Borrowed:element()
+	--: returns(Optional(elements.Element))
 	self.changes:read("")
 	self.bar.changes:read("wanted")
 	local source = self.viewing:now()
@@ -315,7 +318,6 @@ function Borrowed:element()
 			return true
 		end } }
 end
---: is_function(Borrowed.element, { Borrowed }, { Optional(elements.Element) })
 
 M.Borrowed = Borrowed
 

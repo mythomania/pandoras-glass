@@ -13,6 +13,7 @@ local function turned_by(memory, image, degrees)
 	--: is(memory, memories.Memory)
 	--: is(image, images.Image)
 	--: is(degrees, Number)
+	--: returns(images.Image)
 	local quarters = math.floor(degrees / 90 + 0.5) % 4
 	if quarters == 0 then return image end
 	local width, height, old = image.frame.width_px, image.frame.height_px, image.values
@@ -28,7 +29,6 @@ local function turned_by(memory, image, degrees)
 	end
 	return out
 end
---: is_function(turned_by, { memories.Memory, images.Image, Number }, { images.Image })
 
 return function(memory, player, film, turned, numbers)
 	--: is(memory, memories.Memory)

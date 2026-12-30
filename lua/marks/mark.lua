@@ -33,6 +33,7 @@ local UNKNOWN = "this kind of thing isn't supported here"
 function M.one_of(tools, kinds)
 	--: is(tools, results.Tools)
 	--: is(kinds, List(Kind(T)))
+	--: returns(Kind(T))
 	return { name = "", note = function(thing)
 		--: is(thing, T)
 		local why = UNKNOWN
@@ -47,12 +48,12 @@ function M.one_of(tools, kinds)
 		return results.later(tools, told, results.failed(UNKNOWN))
 	end }
 end
---: is_function(M.one_of, { results.Tools, List(Kind(T)) }, { Kind(T) })
 
 function M.part_of(kind, take, give)
 	--: is(kind, Kind(U))
 	--: is(take, Function({ T }, { Optional(U) }))
 	--: is(give, Function({ U }, { T }))
+	--: returns(Kind(T))
 	return { name = kind.name, note = function(thing)
 		local own = take(thing)
 		if own == nil then return nil, UNKNOWN end
@@ -62,6 +63,5 @@ function M.part_of(kind, take, give)
 		return kind.find(note, function(result) if result.is == "done" then told(results.done(give(result.value))) else told(result) end end)
 	end }
 end
---: is_function(M.part_of, { Kind(U), Function({ T }, { Optional(U) }), Function({ U }, { T }) }, { Kind(T) })
 
 return M

@@ -58,11 +58,11 @@ end
 
 function M.colors(is_dark)
 	--: is(is_dark, Boolean)
+	--: returns(Colors)
 	local sixteen = { 0x000000, 0xCD0000, 0x00CD00, 0xCDCD00, 0x0000EE, 0xCD00CD, 0x00CDCD, 0xE5E5E5, 0x7F7F7F, 0xFF0000, 0x00FF00, 0xFFFF00, 0x5C5CFF, 0xFF00FF, 0x00FFFF, 0xFFFFFF }
 	--: is(sixteen, List(Number))
 	return { text = is_dark and 0xE5E5E5 or 0x000000, back = is_dark and 0x000000 or 0xFFFFFF, cursor = is_dark and 0xE5E5E5 or 0x000000, selection = is_dark and 0x335577 or 0xB4D5FE, found = is_dark and 0x665500 or 0xFFE680, sixteen = sixteen }
 end
---: is_function(M.colors, { Boolean }, { Colors })
 
 local function solid(rgb)
 	--: is(rgb, Number)
@@ -72,15 +72,16 @@ end
 local function back_of(colors, changed)
 	--: is(colors, Colors)
 	--: is(changed, ChangedColors)
+	--: returns(Number)
 	return solid(changed.back or colors.back)
 end
---: is_function(back_of, { Colors, ChangedColors }, { Number })
 M.back = back_of
 
 local function rgb_of(colors, changed, color)
 	--: is(colors, Colors)
 	--: is(changed, ChangedColors)
 	--: is(color, terminal.Color)
+	--: returns(Number)
 	if color.is == "exact" then return color.red * 65536 + color.green * 256 + color.blue end
 	local n = color.number
 	for _, one in ipairs(changed.palette) do if one.number == n then return one.red_green_blue end end
@@ -90,22 +91,22 @@ local function rgb_of(colors, changed, color)
 	n = n - 16
 	return level(floor(n / 36)) * 65536 + level(floor(n / 6) % 6) * 256 + level(n % 6)
 end
---: is_function(rgb_of, { Colors, ChangedColors, terminal.Color }, { Number })
 
 -- Of the letters, and behind them; nil: what is behind all.
 local function colors_of(self, changed, look)
 	--: is(self, Drawn)
 	--: is(changed, ChangedColors)
 	--: is(look, Look)
+	--: returns(Number, Optional(Number))
 	local text = look.text_color and rgb_of(self.colors, changed, look.text_color) or changed.text or self.colors.text
 	local back = look.back_color and rgb_of(self.colors, changed, look.back_color) or nil
 	if look.is_inverse then text, back = back or changed.back or self.colors.back, text end
 	return text, back
 end
---: is_function(colors_of, { Drawn, ChangedColors, Look }, { Number, Optional(Number) })
 
 local function add(self, pieces, text, place, cells, look, direction)
 	--: is(self, Drawn); is(pieces, List(Piece)); is(text, String); is(place, Number); is(cells, Number); is(look, Look); is(direction, String)
+	--: returns(Boolean)
 	local plain = self.style(look.is_bold and 700 or 400)
 	local style = { fonts = plain.fonts, size = plain.size, direction = direction, language = plain.language }
 	--: is(style, layouts.Wanted)
@@ -119,7 +120,6 @@ local function add(self, pieces, text, place, cells, look, direction)
 	pieces[#pieces + 1] = { layout = layout, place = place, cells = cells, by = by, shift = max(0, (wide - own * by) / 2), top = self.ascent - line.baseline, look = look }
 	return is_as_wide
 end
---: is_function(add, { Drawn, List(Piece), String, Number, Number, Look, String }, { Boolean })
 
 -- From left to right, by character unless all of them are as wide as a cell.
 local function add_all(self, pieces, all, text, place, cells)
@@ -137,6 +137,7 @@ end
 local function lay(self, row)
 	--: is(self, Drawn)
 	--: is(row, Row)
+	--: returns(Laid)
 	local all_laid = self.laid
 	local known = all_laid[row]
 	if known then return known end
@@ -199,26 +200,26 @@ local function lay(self, row)
 	laid.places, laid.columns = places, columns
 	return laid
 end
---: is_function(lay, { Drawn, Row }, { Laid })
 
 function Drawn:place_of(row, column)
 	--: is(row, Row)
 	--: is(column, Number)
+	--: returns(Number)
 	local places = lay(self, row).places
 	return places and places[column] or column
 end
---: is_function(Drawn.place_of, { Drawn, Row, Number }, { Number })
 
 function Drawn:column_at(row, place)
 	--: is(row, Row)
 	--: is(place, Number)
+	--: returns(Number)
 	local columns = lay(self, row).columns
 	return columns and columns[place] or place
 end
---: is_function(Drawn.column_at, { Drawn, Row, Number }, { Number })
 
 local function line_under(list, how, x, y, w, color)
 	--: is(list, display.DisplayList); is(how, terminal.Underline); is(x, Number); is(y, Number); is(w, Number); is(color, Number)
+	--: returns()
 	if how == "none" then return
 	elseif how == "single" then list:fill(x, y, w, 1, color)
 	elseif how == "double" then
@@ -234,7 +235,6 @@ local function line_under(list, how, x, y, w, color)
 		for at = 0, w - 1, long * 2 do list:fill(x + at, y, min(long, w - at), 1, color) end
 	end
 end
---: is_function(line_under, { display.DisplayList, terminal.Underline, Number, Number, Number, Number }, {})
 
 function Drawn:row(list, row, shown)
 	--: is(list, display.DisplayList)

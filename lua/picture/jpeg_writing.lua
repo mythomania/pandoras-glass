@@ -29,13 +29,16 @@ local TOGETHER = 2 ^ 18
 -- lengths, codes: by symbol.
 --: Codes = { counts = String, symbols = String, lengths = memories.Int32s, codes = memories.Int32s }
 
-local function two(n) return string.char(floor(n / 256), n % 256) end
---: is_function(two, { Number }, { String })
+local function two(n)
+	--: is(n, Number)
+	--: returns(String)
+	return string.char(floor(n / 256), n % 256)
+end
 local function segment(marker, data)
 	--: is(marker, Number); is(data, String)
+	--: returns(String)
 	return "\255" .. string.char(marker) .. two(#data + 2) .. data
 end
---: is_function(segment, { Number, String }, { String })
 
 return function(memory)
 	--: is(memory, memories.Memory)
@@ -43,6 +46,7 @@ return function(memory)
 	-- Annex K.2, for the symbols that occur. No code has only ones, as 256 is a symbol that is never written.
 	local function codes_of(counts)
 		--: is(counts, memories.Int32s)
+		--: returns(Codes)
 		local left, sizes, others, by_length = memory.Doubles(257), memory.Int32s(257), memory.Int32s(257), memory.Int32s(258)
 		for i = 0, 255 do left:set(i, counts:get(i)) end
 		left:set(256, 1)
@@ -74,8 +78,11 @@ return function(memory)
 			local size = sizes:get(i)
 			if size > 0 then by_length:set(size, by_length:get(size) + 1) end
 		end
-		local function add(length, n) by_length:set(length, by_length:get(length) + n) end
-		--: is_function(add, { Number, Number }, {})
+		local function add(length, n)
+			--: is(length, Number); is(n, Number)
+			--: returns()
+			by_length:set(length, by_length:get(length) + n)
+		end
 		for i = 257, 17, -1 do
 			while by_length:get(i) > 0 do
 				local j = i - 2
@@ -105,10 +112,10 @@ return function(memory)
 		end
 		return { counts = table.concat(said), symbols = table.concat(symbols), lengths = lengths, codes = codes }
 	end
-	--: is_function(codes_of, { memories.Int32s }, { Codes })
 
 	local function blocks(sink, bits)
 		--: is(sink, Sink); is(bits, Number)
+		--: returns(Add)
 		local last, most = memory.Int32s(4), bits + 3
 		-- Tables 0 and 1 are for brightness, 2 and 3 for colors.
 		local function value(which, zeros, v)
@@ -142,9 +149,9 @@ return function(memory)
 			if zeros > 0 then sink(which + 1, 0, 0, 0) end
 		end
 	end
-	--: is_function(blocks, { Sink, Number }, { Add })
 
 	local function recorder()
+		--: returns(Sink, Replay)
 		-- Each: the size (4 bits), the table (2), the symbol (8) and the value (16).
 		local parts, count, now = {}, TOGETHER, memory.Int32s(1) --: is(parts, List(memories.Int32s))
 		return function(which, symbol, value, size)
@@ -164,10 +171,10 @@ return function(memory)
 			end
 		end
 	end
-	--: is_function(recorder, {}, { Sink, Replay })
 
 	local function file(what, replay, pause)
 		--: is(what, What); is(replay, Replay); is(pause, Function({}, {}))
+		--: returns(String)
 		local components = what.components
 		local counts, codes = {}, {} --: is(counts, List(memories.Int32s)); is(codes, List(Codes))
 		for i = 1, 4 do counts[i] = memory.Int32s(256) end
@@ -215,10 +222,10 @@ return function(memory)
 		return "\255\216" .. what.density .. what.head .. what.colors .. table.concat(what.quantizers) .. segment(is_baseline and SOF0 or SOF1, frame) .. segment(DHT, tables)
 			.. segment(SOS, scan_head .. "\0\63\0") .. table.concat(out) .. "\255\217"
 	end
-	--: is_function(file, { What, Replay, Function({}, {}) }, { String })
 
 	local function kept(jpeg, has_adobe, has_profile)
 		--: is(jpeg, From); is(has_adobe, Boolean); is(has_profile, Boolean)
+		--: returns(String, String)
 		local s, density, colors = jpeg.bytes, "", ""
 		for _, one in ipairs(jpeg.segments) do
 			local marker, from, size = one.marker, one.from, one.to - one.from + 1
@@ -229,7 +236,6 @@ return function(memory)
 		end
 		return density, colors
 	end
-	--: is_function(kept, { From, Boolean, Boolean }, { String, String })
 
 	return { file = file, blocks = blocks, recorder = recorder, kept = kept, segment = segment }
 end

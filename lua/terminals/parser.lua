@@ -45,6 +45,7 @@ function M.new(heard)
 	local function step(b, char)
 		--: is(b, Number)
 		--: is(char, String)
+		--: returns()
 		if b == 27 then
 			state, held = "escape", ""
 		elseif b == 24 or b == 26 then
@@ -75,7 +76,6 @@ function M.new(heard)
 			if before and numbers and between and #held <= LONGEST_SEQUENCE then heard.sequence(before .. between .. char, numbers) end
 		end
 	end
-	--: is_function(step, { Number, String }, {})
 
 	return function(bytes)
 		--: is(bytes, String)

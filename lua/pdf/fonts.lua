@@ -17,6 +17,7 @@ return function()
 	local known, found = nil, {} --: is(known, Optional(layouts.Fonts)); is(found, List(pdfs.Font))
 	local function of(list)
 		--: is(list, layouts.Fonts)
+		--: returns(List(pdfs.Font))
 		if known == list then return found end
 		local out = {} --: is(out, List(pdfs.Font))
 		for _, one in ipairs(SAMPLES) do
@@ -27,6 +28,5 @@ return function()
 		known, found = list, out
 		return out
 	end
-	--: is_function(of, { layouts.Fonts }, { List(pdfs.Font) })
 	return of
 end

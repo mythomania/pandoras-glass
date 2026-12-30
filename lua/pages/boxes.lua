@@ -57,6 +57,7 @@ end
 -- CSS Counter Styles 3, 6: what a kind of numbers doesn't reach is written with digits.
 function M.number(value, bullet)
 	--: is(value, Number); is(bullet, String)
+	--: returns(String)
 	local digits = ("%d"):format(value)
 	if bullet == "decimal-leading-zero" then return math.abs(value) < 10 and (value < 0 and "-0" or "0") .. math.abs(value) or digits end
 	if value > 0 then
@@ -73,7 +74,6 @@ function M.number(value, bullet)
 	end
 	return digits
 end
---: is_function(M.number, { Number, String }, { String })
 
 local SYMBOLS = { disc = "disc", circle = "circle", square = "square", ["disclosure-open"] = "open", ["disclosure-closed"] = "closed" }
 --: is(SYMBOLS, Map(String, String))
@@ -83,6 +83,7 @@ local QUOTES = { de = "„“‚‘", fr = "««»»", es = "«»“”", it = "
 --: is(QUOTES, Map(String, String))
 local function quotes_of(language)
 	--: is(language, Optional(String))
+	--: returns(List(String))
 	local out = {}
 	--: is(out, List(String))
 	local all = QUOTES[language and language:lower():match("^%a+") or ""] or "“”‘’"
@@ -90,7 +91,6 @@ local function quotes_of(language)
 	for _, cp in ipairs((utf8.decode(all))) do out[#out + 1] = utf8.char(cp) end
 	return out
 end
---: is_function(quotes_of, { Optional(String) }, { List(String) })
 
 -- The tree --------------------------------------------------------------------------------------------------------------------
 
@@ -103,6 +103,7 @@ local LISTS = { ol = true, ul = true, menu = true, dir = true }
 
 function M.language(element)
 	--: is(element, Optional(Element))
+	--: returns(Optional(String))
 	local at = element
 	while at do
 		local own = at.attributes.lang or at.attributes["xml:lang"]
@@ -111,7 +112,6 @@ function M.language(element)
 	end
 	return nil
 end
---: is_function(M.language, { Optional(Element) }, { Optional(String) })
 
 local function count_of(text, most)
 	--: is(text, Optional(String)); is(most, Number)
@@ -122,6 +122,7 @@ end
 
 function M.of(page, styling, options)
 	--: is(page, tree.Page); is(styling, styles.Styling); is(options, Options)
+	--: returns(Tree)
 	local texts, quote_depth = {}, 0
 	--: is(texts, List(Text))
 	local counts = {}
@@ -132,6 +133,7 @@ function M.of(page, styling, options)
 	--: is(plains, Map(Style, Style))
 	local function plain(style, display)
 		--: is(style, Style); is(display, properties.Display)
+		--: returns(Style)
 		local own = plains[style]
 		if not own or own.display ~= display then
 			own = properties.inherited(style)
@@ -140,10 +142,10 @@ function M.of(page, styling, options)
 		end
 		return own
 	end
-	--: is_function(plain, { Style, properties.Display }, { Style })
 
 	local function number_of(element)
 		--: is(element, Element)
+		--: returns(Number)
 		local owner = element.parent
 		while owner and not LISTS[owner.name] do owner = owner.parent end
 		owner = owner or element.parent or element
@@ -167,10 +169,10 @@ function M.of(page, styling, options)
 		counts[owner] = value
 		return value
 	end
-	--: is_function(number_of, { Element }, { Number })
 
 	local function marker_of(element, style)
 		--: is(element, Element); is(style, Style)
+		--: returns(Optional(Marker))
 		local value = number_of(element)
 		if style.bullet == "none" then return nil end
 		local own = properties.inherited(style)
@@ -180,7 +182,6 @@ function M.of(page, styling, options)
 		if symbol then return { text = "", symbol = symbol, style = own } end
 		return { text = M.number(value, style.bullet) .. ". ", symbol = "", style = own }
 	end
-	--: is_function(marker_of, { Element, Style }, { Optional(Marker) })
 
 	-- Gathers what comes one after another in a box, and puts lines around what stands in lines.
 	--: Gathered = { all = List(Box), pieces = List(Piece), open = List(inline.OpenPiece), has_blocks = Boolean, style = Style, is_blank = Boolean, parts = Optional(List(Part)) }
@@ -189,9 +190,9 @@ function M.of(page, styling, options)
 
 	local function gathering(style)
 		--: is(style, Style)
+		--: returns(Gathered)
 		return { all = {}, pieces = {}, open = {}, has_blocks = false, style = style, is_blank = true, parts = nil }
 	end
-	--: is_function(gathering, { Style }, { Gathered })
 
 	local function has_edges(style)
 		--: is(style, Style)
@@ -205,13 +206,13 @@ function M.of(page, styling, options)
 
 	local function lines_box(style, pieces)
 		--: is(style, Style); is(pieces, List(Piece))
+		--: returns(Box, Lines)
 		local lines = { is = "lines", pieces = pieces, number = 0 }
 		--: is(lines, Lines)
 		local box = { style = style, element = nil, is_own = false, what = lines, marker = nil }
 		--: is(box, Box)
 		return box, lines
 	end
-	--: is_function(lines_box, { Style, List(Piece) }, { Box, Lines })
 
 	-- What stood in lines until now ends before a block.
 	local function end_lines(into)
@@ -272,6 +273,7 @@ function M.of(page, styling, options)
 	-- The boxes of what has been gathered, for a box of this style.
 	local function finished(into, style, element)
 		--: is(into, Gathered); is(style, Style); is(element, Optional(Element))
+		--: returns(Box)
 		end_parts(into)
 		if not into.has_blocks then
 			local pieces = into.pieces
@@ -289,7 +291,6 @@ function M.of(page, styling, options)
 		--: is(blocks, Blocks)
 		return { style = style, element = element, is_own = true, what = blocks, marker = nil }
 	end
-	--: is_function(finished, { Gathered, Style, Optional(Element) }, { Box })
 
 	local add_nodes, add_element, table_of
 
@@ -335,6 +336,7 @@ function M.of(page, styling, options)
 
 	local function box_of(element, style)
 		--: is(element, Element); is(style, Style)
+		--: returns(Box)
 		if style.display == "table" or style.display == "inline-table" then return table_of(element, style) end
 		local into = gathering(style)
 		local marker = style.display == "list-item" and marker_of(element, style) or nil
@@ -357,10 +359,10 @@ function M.of(page, styling, options)
 		box.marker = marker
 		return box
 	end
-	--: is_function(box_of, { Element, Style }, { Box })
 
 	local function replaced(element, style)
 		--: is(element, Element); is(style, Style)
+		--: returns(Optional(Box))
 		local name, own = element.name, element.attributes
 		local kind, label = nil, ""
 		--: is(kind, Optional(OneOf("picture", "formula", "check", "nothing")))
@@ -375,7 +377,6 @@ function M.of(page, styling, options)
 		--: is(what, Replaced)
 		return { style = style, element = element, is_own = true, what = what, marker = nil }
 	end
-	--: is_function(replaced, { Element, Style }, { Optional(Box) })
 
 	function add_element(into, element)
 		--: is(into, Gathered); is(element, Element)
@@ -447,6 +448,7 @@ function M.of(page, styling, options)
 	-- What stands in a part of a table, as parts: what isn't one itself is gathered in boxes.
 	local function parts_in(element, style)
 		--: is(element, Element); is(style, Style)
+		--: returns(List(Part))
 		local parts, loose = {}, gathering(plain(style, "block"))
 		--: is(parts, List(Part))
 		local function end_loose()
@@ -457,6 +459,7 @@ function M.of(page, styling, options)
 		end
 		local function add(around, own)
 			--: is(around, Element); is(own, Style)
+			--: returns()
 			for _, node in ipairs(around.nodes) do
 				if node.is == "text" then add_text(loose, node.text, own, around)
 				else
@@ -470,17 +473,16 @@ function M.of(page, styling, options)
 				end
 			end
 		end
-		--: is_function(add, { Element, Style }, {})
 		generated(loose, element, "before")
 		add(element, style)
 		generated(loose, element, "after")
 		end_loose()
 		return parts
 	end
-	--: is_function(parts_in, { Element, Style }, { List(Part) })
 
 	local function cell_of(part)
 		--: is(part, Part)
+		--: returns(Cell)
 		local element = part.element
 		local box = part.box or element and box_of(element, part.style)
 		if not box then error("a cell without anything", 0) end
@@ -489,10 +491,10 @@ function M.of(page, styling, options)
 		local rows = own.rowspan
 		return { box = box, columns = count_of(own.colspan, 1000), rows = rows and rows:match("^%s*0+%s*$") and 0 or count_of(rows, 65534) }
 	end
-	--: is_function(cell_of, { Part }, { Cell })
 
 	local function row_of(style, element, parts)
 		--: is(style, Style); is(element, Optional(Element)); is(parts, List(Part))
+		--: returns(Row)
 		local row = { style = style, element = element, cells = {} }
 		--: is(row, Row)
 		for _, part in ipairs(parts) do
@@ -507,10 +509,10 @@ function M.of(page, styling, options)
 		end
 		return row
 	end
-	--: is_function(row_of, { Style, Optional(Element), List(Part) }, { Row })
 
 	local function group_of(style, element, parts, what)
 		--: is(style, Style); is(element, Optional(Element)); is(parts, List(Part)); is(what, OneOf("table-header-group", "table-row-group", "table-footer-group"))
+		--: returns(Group)
 		local group = { style = style, element = element, rows = {}, what = what }
 		--: is(group, Group)
 		local cells = {}
@@ -529,10 +531,10 @@ function M.of(page, styling, options)
 		end_cells()
 		return group
 	end
-	--: is_function(group_of, { Style, Optional(Element), List(Part), OneOf("table-header-group", "table-row-group", "table-footer-group") }, { Group })
 
 	function make_table_around(style, element, parts)
 		--: is(style, Style); is(element, Optional(Element)); is(parts, List(Part))
+		--: returns(Box)
 		local made = { is = "table", captions = {}, columns = {}, groups = {} }
 		--: is(made, Table)
 		local rows, has_header, has_footer = {}, false, false
@@ -576,18 +578,18 @@ function M.of(page, styling, options)
 		made.groups = ordered
 		return { style = style, element = element, is_own = true, what = made, marker = nil }
 	end
-	--: is_function(make_table_around, { Style, Optional(Element), List(Part) }, { Box })
 
 	function table_of(element, style)
 		--: is(element, Element); is(style, Style)
+		--: returns(Box)
 		return make_table_around(style, element, parts_in(element, style))
 	end
-	--: is_function(table_of, { Element, Style }, { Box })
 
 	-- The texts in their order --------------------------------------------------------------------------------------------------
 
 	local function number_all(box)
 		--: is(box, Box)
+		--: returns()
 		local what = box.what
 		if what.is == "lines" then
 			texts[#texts + 1] = { box = box, lines = what }
@@ -601,12 +603,10 @@ function M.of(page, styling, options)
 			for _, group in ipairs(what.groups) do for _, row in ipairs(group.rows) do for _, cell in ipairs(row.cells) do number_all(cell.box) end end end
 		else return end
 	end
-	--: is_function(number_all, { Box }, {})
 
 	local root = box_of(page.root, styling.of(page.root).style)
 	number_all(root)
 	return { root = root, texts = texts }
 end
---: is_function(M.of, { tree.Page, styles.Styling, Options }, { Tree })
 
 return M

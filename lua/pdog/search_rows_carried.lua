@@ -15,52 +15,56 @@ local Listing_at = weak.create() --: is(Listing_at, weak.Weak(search_rows.Listin
 
 function M.Row(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(search_rows.Row))
 	local function write(value, way)
 		--: is(value, search_rows.Row)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("properties", carried.list(property_carried.Property(side), side).write(value.properties, way .. "/properties")) }) .. "}"
 	end
-	--: is_function(write, { search_rows.Row, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(search_rows.Row)
 		local f = values.fields(value)
 		return { key = carried.text.read(f.key), name = carried.text.read(f.name), properties = carried.list(property_carried.Property(side), side).read(f.properties) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { search_rows.Row })
 	local function key(value)
 		--: is(value, search_rows.Row)
+		--: returns(Optional(String))
 		return value.key
 	end
-	--: is_function(key, { search_rows.Row }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Row, { carried.Side }, { carried.Carried(search_rows.Row) })
 
 function M.Changes(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(search_rows.Changes))
 	local function write(value, way)
 		--: is(value, search_rows.Changes)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("rows", carried.list(M.Row(side), side).write(value.rows, way .. "/rows")), carried.field("gone", carried.list(carried.text, side).write(value.gone, way .. "/gone")) }) .. "}"
 	end
-	--: is_function(write, { search_rows.Changes, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(search_rows.Changes)
 		local f = values.fields(value)
 		return { rows = carried.list(M.Row(side), side).read(f.rows), gone = carried.list(carried.text, side).read(f.gone) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { search_rows.Changes })
-	local function key() return nil end
-	--: is_function(key, { search_rows.Changes }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Changes, { carried.Side }, { carried.Carried(search_rows.Changes) })
 
 function M.Listing(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(search_rows.Listing))
 	local function write(value, way)
 		--: is(value, search_rows.Listing)
 		--: is(way, String)
+		--: returns(String)
 		local at = Listing_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -81,9 +85,9 @@ function M.Listing(side)
 		Listing_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { search_rows.Listing, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(search_rows.Listing)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -99,11 +103,11 @@ function M.Listing(side)
 		Listing_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { search_rows.Listing })
-	local function key() return nil end
-	--: is_function(key, { search_rows.Listing }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Listing, { carried.Side }, { carried.Carried(search_rows.Listing) })
 
 return M

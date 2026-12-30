@@ -14,6 +14,7 @@ local KEYS = { "a", "b", "c", "d", "e" }
 -- All items are here; the answers come only when `come` is called, one at a time.
 --: Late = { asking = askings.Asking, asked = askings.Asked, come = Function({}, { Boolean }) }
 local function late()
+	--: returns(Late)
 	local source = {
 		count = function() return #KEYS end, key_at = function(i) return KEYS[i] end,
 		index_of = function(key)
@@ -50,9 +51,9 @@ local function late()
 		return one ~= nil
 	end }
 end
---: is_function(late, {}, { Late })
 
 function T.what_was_done_later_waits_for_the_answer()
+	--: returns()
 	local l, did = late(), {}
 	--: is(did, List(String))
 	l.asked.step(nil, 1, function(key) did[#did + 1] = "first " .. (key or "none") end)
@@ -66,9 +67,9 @@ function T.what_was_done_later_waits_for_the_answer()
 	eq(table.concat(did, ", "), "first a, turn, 5 keys") eq(l.asking:is_busy(), false)
 	eq(l.come(), false, "nothing was asked twice")
 end
---: is_function(T.what_was_done_later_waits_for_the_answer, {}, {})
 
 function T.what_an_answer_asks_comes_before_what_waited()
+	--: returns()
 	local l, did = late(), {}
 	--: is(did, List(String))
 	l.asked.step("a", 1, function(key)
@@ -79,9 +80,9 @@ function T.what_an_answer_asks_comes_before_what_waited()
 	while l.come() do end
 	eq(table.concat(did, ", "), "c, turn")
 end
---: is_function(T.what_an_answer_asks_comes_before_what_waited, {}, {})
 
 function T.what_comes_after_a_change_waits_for_its_end()
+	--: returns()
 	local l, did, ends = late(), {}, {}
 	--: is(did, List(String))
 	--: is(ends, List(Function({}, {})))
@@ -98,9 +99,9 @@ function T.what_comes_after_a_change_waits_for_its_end()
 	ended()
 	eq(table.concat(did, ", "), "sent, turn", "an end counts once")
 end
---: is_function(T.what_comes_after_a_change_waits_for_its_end, {}, {})
 
 function T.what_is_let_go_does_not_happen_and_nothing_hangs()
+	--: returns()
 	local l, did = late(), {}
 	--: is(did, List(String))
 	l.asked.step(nil, 1, function() did[#did + 1] = "answer" end)
@@ -117,6 +118,5 @@ function T.what_is_let_go_does_not_happen_and_nothing_hangs()
 	l.come()
 	eq(table.concat(did, ", "), "after, c")
 end
---: is_function(T.what_is_let_go_does_not_happen_and_nothing_hangs, {}, {})
 
 return T

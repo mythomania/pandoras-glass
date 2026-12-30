@@ -33,29 +33,29 @@ local writing = {}
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.SiayE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iay)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:ay() }
 	--: is(struct, Struct_iay)
 	return struct
 end
---: is_function(reading.SiayE, { wire.Reader }, { Struct_iay })
 
 function reading.SuuuuittayttttbttE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_uuuuittayttttbtt)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:u(), item3 = from:u(), item4 = from:u(), item5 = from:i(), item6 = from:t(), item7 = from:t(), item8 = from:ay(), item9 = from:t(), item10 = from:t(), item11 = from:t(), item12 = from:t(), item13 = from:b(), item14 = from:t(), item15 = from:t() }
 	--: is(struct, Struct_uuuuittayttttbtt)
 	return struct
 end
---: is_function(reading.SuuuuittayttttbttE, { wire.Reader }, { Struct_uuuuittayttttbtt })
 
 function writing.as(to, value)
 	--: is(to, wire.Writer)
@@ -226,6 +226,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -249,7 +250,6 @@ local function read_onto(old, from)
 		Frequency = calls.newer(all.Frequency, old.Frequency)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

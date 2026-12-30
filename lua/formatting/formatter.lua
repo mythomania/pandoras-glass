@@ -24,6 +24,7 @@ local ROUNDS = 8
 
 function M.new(tools, style)
 	--: is(tools, Tools); is(style, styles.Style)
+	--: returns(Optional(Formatter), List(styles.Fault))
 	local grammar, read = tools.reader.grammar, tools.reader.read
 	local faults = styles.faults(style, places.questions(grammar, spelling.CHOICES))
 	if #faults > 0 then return nil, faults end
@@ -33,6 +34,7 @@ function M.new(tools, style)
 	-- The edits in as many steps as it takes, the text that they make, or why there is none. first: what `source` is read as
 	local function format(source, first)
 		--: is(source, String); is(first, programs.Program)
+		--: returns(Optional(List(edits.Edit)), String)
 		local program = first
 		local all, text = {}, source --: is(all, List(edits.Edit))
 		for round = 1, ROUNDS + 1 do
@@ -53,10 +55,10 @@ function M.new(tools, style)
 		if not both or not new then return nil, "the edits of its gaps overlap" end
 		return both, new
 	end
-	--: is_function(format, { String, programs.Program }, { Optional(List(edits.Edit)), String })
 
 	local function difference(source, new, one, other)
 		--: is(source, String); is(new, String); is(one, programs.Program); is(other, programs.Program)
+		--: returns(Optional(String))
 		local found = comparing.difference(one, other, tokens)
 		if found then return found end
 		local code, trouble = tools.compile(source)
@@ -65,7 +67,6 @@ function M.new(tools, style)
 		if code ~= other_code then return "its bytecode would be another one" end
 		return nil
 	end
-	--: is_function(difference, { String, String, programs.Program, programs.Program }, { Optional(String) })
 
 	return { edits = function(source)
 		--: is(source, String)
@@ -82,6 +83,5 @@ function M.new(tools, style)
 		return all, new
 	end }, {}
 end
---: is_function(M.new, { Tools, styles.Style }, { Optional(Formatter), List(styles.Fault) })
 
 return M

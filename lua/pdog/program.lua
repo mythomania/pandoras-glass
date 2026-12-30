@@ -307,22 +307,26 @@ local LOADING_MS, AGAIN_MS = 600, 4000
 
 local function object(fields)
 	--: is(fields, Map(String, Json))
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Map(String, Json) }, { Json })
 
-local function name_of(path) return path:match("([^/]+)/*$") or path end
---: is_function(name_of, { String }, { String })
+local function name_of(path)
+	--: is(path, String)
+	--: returns(String)
+	return path:match("([^/]+)/*$") or path
+end
 
 -- Identifies a thing in the saved state.
 local function key_of(at)
 	--: is(at, String)
+	--: returns(String)
 	return disk.path_of(at) or at:match("^[^#]*") or at
 end
---: is_function(key_of, { String }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Program)
 	local reach, all, recent, is_due, is_ending, opening = o.reach, {}, {}, false, false, 0
 	--: is(all, List(Own)); is(recent, List(Recent)); is(opening, Number)
 	-- not_shown: things that couldn't be opened this time, for example because a disk isn't connected. They're kept for the next start.
@@ -349,30 +353,30 @@ function M.new(o)
 	-- Where a kept thing is by now, as its address, after a look at whether it's still where it was.
 	local function at_now(key)
 		--: is(key, String)
+		--: returns(String)
 		kept.look(key)
 		return kept.at(key)
 	end
-	--: is_function(at_now, { String }, { String })
 	local function kept_visits(was)
 		--: is(was, Optional(Json))
+		--: returns(visits.Visits)
 		return require("pdog.kept_places").visits(visits.new(was), kept)
 	end
-	--: is_function(kept_visits, { Optional(Json) }, { visits.Visits })
 	local function recent_path(one)
 		--: is(one, Recent)
+		--: returns(Optional(String))
 		return disk.path_of(kept.at(one.key))
 	end
-	--: is_function(recent_path, { Recent }, { Optional(String) })
 	-- A window's state as it's written, with the key of its thing where its address is. The state of a window that isn't open stays so, as its thing can be moved meanwhile.
 	local function with_at(state, at_of)
 		--: is(state, Json); is(at_of, Function({ String }, { String }))
+		--: returns(Json)
 		if type(state) ~= "table" or state.is ~= "object" or type(state.fields.at) ~= "string" then return state end
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, one in pairs(state.fields) do fields[name] = one end
 		fields.at = at_of(values.text(state.fields.at))
 		return { is = "object", fields = fields }
 	end
-	--: is_function(with_at, { Json, Function({ String }, { String }) }, { Json })
 	local saved = o.journal:load()
 	attempt(function()
 		if saved == nil then return true end
@@ -401,6 +405,7 @@ function M.new(o)
 		if f.chosen ~= nil then
 			local function uses_of(one)
 				--: is(one, Optional(Json))
+				--: returns(sources.Uses)
 				local c, uses = values.fields(one), {} --: is(uses, Map(String, sources.Use))
 				for id, use in pairs(values.fields(c.uses)) do
 					local u = values.fields(use)
@@ -408,7 +413,6 @@ function M.new(o)
 				end
 				return { clock = values.number(c.clock), uses = uses }
 			end
-			--: is_function(uses_of, { Optional(Json) }, { sources.Uses })
 			local c = values.fields(f.chosen)
 			-- A list, as the order says which text goes first once there are too many.
 			for _, one in ipairs(values.items(c.typed)) do
@@ -464,9 +468,9 @@ function M.new(o)
 		--: is(open, List(Json)); is(lines, List(Json)); is(use, Map(String, Json)); is(placed_in, Map(String, Json))
 		for i, one in ipairs(all) do open[i] = tab_state(one, one.out()) end
 		local function written_out()
+			--: returns()
 			for i, one in ipairs(open) do open[i] = with_at(one, kept.key) end
 		end
-		--: is_function(written_out, {}, {})
 		for one in pairs(insides) do
 			local key, is_elsewhere = key_of(one.thing.at), false
 			for _, other in ipairs(all) do is_elsewhere = is_elsewhere or one.is_shared() and other.is_shared() and key_of(other.thing.at) == key end
@@ -497,11 +501,11 @@ function M.new(o)
 
 		local function uses_out(own)
 			--: is(own, sources.Uses)
+			--: returns(Json)
 			local uses = {} --: is(uses, Map(String, Json))
 			for id, one in pairs(own.uses) do uses[id] = object({ weight = one.weight, at = one.at }) end
 			return object({ clock = own.clock, uses = object(uses) })
 		end
-		--: is_function(uses_out, { sources.Uses }, { Json })
 		local typed = {} --: is(typed, List(Json))
 		for _, text in ipairs(chosen_state.order) do
 			local own = chosen_state.typed[text]
@@ -571,18 +575,20 @@ function M.new(o)
 	-- The new path of something that was at `path`, after `from` was renamed to `to`; nil if it isn't affected.
 	local function after(path, from, to)
 		--: is(path, String); is(from, String); is(to, String)
+		--: returns(Optional(String))
 		if path == from then return to end
 		return path:sub(1, #from + 1) == from .. "/" and to .. path:sub(#from + 1) or nil
 	end
-	--: is_function(after, { String, String, String }, { Optional(String) })
 	local open_place = o.open_place
 	local here = files_here({ between = open_place and require("pdog.files_between")({ reach = reach, folder = o.folder, place = open_place }) or nil, copy = o.copy, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms, packing = o.packing })
 	-- Files for other programs with what things in an archive are, which have no path (docs/archives.md): each is unpacked once for the version of the archive that it's in.
 	local function files_of(things, told)
 		--: is(things, List(Thing)); is(told, Function({ Optional(List(String)) }, {}))
+		--: returns()
 		local paths = {} --: is(paths, List(String))
 		local function go_on(i)
 			--: is(i, Number)
+			--: returns()
 			local one = things[i]
 			if not one then return told(paths) end
 			local place = disk.inside_of(thing.place(one.at)) and o.given_place(hash.hex(hash.sha256(one.seen)):sub(1, 24))
@@ -599,10 +605,8 @@ function M.new(o)
 			end)
 			if not running then told(nil) end
 		end
-		--: is_function(go_on, { Number }, {})
 		go_on(1)
 	end
-	--: is_function(files_of, { List(Thing), Function({ Optional(List(String)) }, {}) }, {})
 	local tools = { now_ms = o.now_ms, wake = o.wake, unix_time = o.unix_time } --: is(tools, manys.Tools)
 	local many = { of = manys.of, whole = function(list, told) return manys.whole(list, tools, told) end } --: is(many, way.Manys)
 	local move_all = o.move_all
@@ -613,6 +617,7 @@ function M.new(o)
 	-- a thing by its key needs nothing here; this is for what shows a thing, and for what is kept by path because people write it so (the settings).
 	local function after_move(from_at, to_at)
 		--: is(from_at, String); is(to_at, String)
+		--: returns()
 		local from, to = disk.path_of(from_at), disk.path_of(to_at)
 		if not from or not to then return end
 		local elsewhere = {} --: is(elsewhere, List(Own))
@@ -628,12 +633,12 @@ function M.new(o)
 		o.shelf.moved(from, to, after)
 		local function moved_to(at)
 			--: is(at, String)
+			--: returns(Optional(String), Optional(String))
 			local path = disk.path_of(at)
 			local now = path and after(path, from, to)
 			if now then return now == to and to_at or disk.at_of(reach, now), name_of(now) end
 			return nil, nil
 		end
-		--: is_function(moved_to, { String }, { Optional(String), Optional(String) })
 		local trouble = o.look.changes.moved(function(path) return after(path, from, to) end)
 		if trouble then o.log("The settings of " .. from .. " can't be changed: " .. trouble) end
 		-- Only once everything that is kept by the address has the new one, as the new view asks for it there.
@@ -641,7 +646,6 @@ function M.new(o)
 		if show_again then for _, one in ipairs(elsewhere) do show_again(one, moved_to) end end
 		save()
 	end
-	--: is_function(after_move, { String, String }, {})
 	kept.follow(function(moves)
 		for _, one in ipairs(moves) do
 			local to = one.to
@@ -683,17 +687,18 @@ function M.new(o)
 	local program, is_starting = nil, true --: is(program, Optional(thing_windows.Program)); is(is_starting, Boolean)
 	local function notice(text, clicked)
 		--: is(text, String); is(clicked, Optional(Function({}, {})))
+		--: returns(Optional(Function({}, {})))
 		local close, why = notices.open({ seen = function() return o.look.seen(nil, nil) end, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, wake = o.wake, log = o.log }, text, clicked)
 		if why then o.log(why) end
 		return close
 	end
-	--: is_function(notice, { String, Optional(Function({}, {})) }, { Optional(Function({}, {})) })
 
 	-- For things that take long to open, such as remote files, or the first picture while a virus scanner checks the program. The message is shown in the front window, or in its own if there is none.
 	local slow, said_in, close_notice = {}, nil, nil --: is(slow, List(String)); is(said_in, Optional(Own)); is(close_notice, Optional(Function({}, {})))
 	-- How many questions are open (pdog.confirm). The notice in a window of its own would lie on one that the opening itself asks, such as for a password.
 	local open_questions = 0
 	local function tell_slow()
+		--: returns()
 		local first, front, close = slow[1], all[#all], close_notice
 		if close and (not first or front or open_questions > 0) then
 			close()
@@ -711,10 +716,10 @@ function M.new(o)
 			o.wake(tell_slow, o.now_ms() + AGAIN_MS)
 		elseif not close_notice and open_questions == 0 then close_notice = notice(text, nil) end
 	end
-	--: is_function(tell_slow, {}, {})
 	-- Returns a function to call once it's open or has failed.
 	local function loading(name)
 		--: is(name, String)
+		--: returns(Function({}, {}))
 		local is_over, is_slow = false, false
 		o.wake(function()
 			if is_over then return end
@@ -728,7 +733,6 @@ function M.new(o)
 			tell_slow()
 		end
 	end
-	--: is_function(loading, { String }, { Function({}, {}) })
 
 	-- as: the id of a Way with `asked`, or nil (see thing_window.open).
 	-- How many windows were opened so far, including those that are closed.
@@ -736,6 +740,7 @@ function M.new(o)
 	-- The desktop knows a new window only after a moment. If it decides the sizes itself, as for tiled windows, nothing is changed.
 	local function put_next_to(by, new)
 		--: is(by, Own); is(new, Own)
+		--: returns()
 		local tries = 0
 		local go = function() end --: is(go, Function({}, {}))
 		local function again()
@@ -761,18 +766,18 @@ function M.new(o)
 		end
 		go()
 	end
-	--: is_function(put_next_to, { Own, Own }, {})
 	local function through_of(saved)
 		--: is(saved, Json)
+		--: returns(Optional(String))
 		local path = attempt(function() return values.text(values.fields(saved).through) end)
 		return path
 	end
-	--: is_function(through_of, { Json }, { Optional(String) })
 	-- spot: where a new window should be. is_again: also if there's a window with it. Those of the last run are opened as they were, so with `before` it's the same.
 	-- Windows, by id, whose things were permanently deleted, so nothing may be kept of them.
 	local is_deleted = {} --: is(is_deleted, Map(Number, Boolean))
 	local function find_thing(at, name, told)
 		--: is(at, String); is(name, String); is(told, Function({ Optional(Thing), String }, {}))
+		--: returns()
 		reach.find(at, function(found)
 			if found.is ~= "done" then return told(nil, name .. ": " .. results.why(found)) end
 			local one = thing.read(o.types, found.value.type, found.value.value)
@@ -783,26 +788,27 @@ function M.new(o)
 			told(own, "")
 		end)
 	end
-	--: is_function(find_thing, { String, String, Function({ Optional(Thing), String }, {}) }, {})
 	-- The folder at a path of this computer, as a thing to be shown.
 	local function find_folder(path, say, opened)
 		--: is(path, String); is(say, Function({ String }, {})); is(opened, Function({ Thing }, {}))
+		--: returns()
 		find_thing(disk.at_of(reach, path), path:match("([^/]+)/*$") or path, function(place, why)
 			if not place then return say(why) end
 			opened(place)
 		end)
 	end
-	--: is_function(find_folder, { String, Function({ String }, {}), Function({ Thing }, {}) }, {})
 	-- A thing that stands for a place, such as a drive (disks.drive_rows), is opened as that place -> whether it's such a thing. Its open_place tells the path of the folder,
 	-- after making it reachable; one that is locked has unlock_place, which takes the passphrase that ask(label, got) gets from the person (nil: nobody can be asked here).
 	-- opened(place): the folder, to be shown; say(why): it couldn't be.
 	local function lead(one, ask, say, opened)
 		--: is(one, Thing); is(ask, Optional(Function({ String, Function({ String }, {}) }, {}))); is(say, Function({ String }, {})); is(opened, Function({ Thing }, {}))
+		--: returns(Boolean)
 		local can_open, can_unlock = one.can.open_place == true, one.can.unlock_place == true
 		if not can_open and not can_unlock then return false end
 		-- Without a version: what can be done with it is another thing after each step.
 		local at = thing.place(one.at)
 		local function open()
+			--: returns()
 			reach.call(at, "open_place", nil, function(result)
 				if result.is ~= "done" then return say(results.why(result)) end
 				local path = result.value.value
@@ -810,7 +816,6 @@ function M.new(o)
 				find_folder(path, say, opened)
 			end)
 		end
-		--: is_function(open, {}, {})
 		if can_open then
 			open()
 			return true
@@ -827,10 +832,10 @@ function M.new(o)
 		end)
 		return true
 	end
-	--: is_function(lead, { Thing, Optional(Function({ String, Function({ String }, {}) }, {})), Function({ String }, {}), Function({ Thing }, {}) }, { Boolean })
 	-- What was done in a view that is closed now. all: the windows without this one.
 	local function keep_closed(own, out, is_unsaved, is_wanted)
 		--: is(own, Own); is(out, Json); is(is_unsaved, Boolean); is(is_wanted, Boolean)
+		--: returns()
 		local key, is_elsewhere = key_of(own.thing.at), false
 		for _, one in ipairs(all) do is_elsewhere = is_elsewhere or one ~= own and one.is_shared() and key_of(one.thing.at) == key end
 		-- The next window of the file isn't for comparing.
@@ -844,18 +849,21 @@ function M.new(o)
 		-- What isn't saved is still in the other window.
 		elseif not is_elsewhere then done_in.closed(key, out, is_unsaved, is_wanted) end
 	end
-	--: is_function(keep_closed, { Own, Json, Boolean, Boolean }, {})
 	-- For a view that uses a thing without opening it (pdog.way).
-	local function key_inside(at) return key_of(o.target_of(o.shelf.real_at(at))) end
-	--: is_function(key_inside, { String }, { String })
+	local function key_inside(at)
+		--: is(at, String)
+		--: returns(String)
+		return key_of(o.target_of(o.shelf.real_at(at)))
+	end
 	local function kept_view(at)
 		--: is(at, String)
+		--: returns(Optional(Json))
 		local was = done_in.before(key_inside(at))
 		return type(was) == "table" and was.is == "object" and was.fields.view or nil
 	end
-	--: is_function(kept_view, { String }, { Optional(Json) })
 	local function keep_view(at, view)
 		--: is(at, String); is(view, Json)
+		--: returns()
 		local key = key_inside(at)
 		if done_in.is_unsaved(key) then return end
 		for _, one in ipairs(all) do if key_of(one.thing.at) == key then return end end
@@ -865,10 +873,10 @@ function M.new(o)
 		new.view = view
 		done_in.closed(key, object(new), false, true)
 	end
-	--: is_function(keep_view, { String, Json }, {})
 	-- It isn't one of `all`: it's restored with what it's in, if at all, and what counts windows doesn't count it.
 	local function open_inside(one, windows, told)
 		--: is(one, Thing); is(windows, presentations.Presentation); is(told, Function({ Optional(Own), String }, {}))
+		--: returns()
 		local at, now = o.target_of(o.shelf.real_at(one.at)), program
 		-- At the address that a window of the file has, the one by its path: a file on a board is reached through its vault, and a text is the same in two views only if they have the same address (pdog.open_text).
 		local path = disk.path_of(at)
@@ -888,7 +896,6 @@ function M.new(o)
 			end, left = nothing, restored = nothing, came_forward = nothing })
 		end)
 	end
-	--: is_function(open_inside, { Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})
 	-- The pdog.stepping of folders that have no window, or none any more. Required here, as this function is at LuaJIT's limit of 60 upvalues.
 	local places = require("pdog.folder_steps").places({ list = function(at, before, told) o.list(at, before, told) end, clock = o.clock, follow = o.follow, at_of = function(path) return disk.at_of(reach, path) end, seen = function(id, path) return o.look.seen(id, o.shown(path)) end })
 	-- into: the presentation that shows it, instead of a window of its own (Own.again_here)
@@ -897,6 +904,10 @@ function M.new(o)
 	--   otherwise it's shown in apart.into, or in a window of its own, and apart.opened(its window) is called. apart.saved is filled in here.
 	local function open_at(at, name, before, told, as, spot, is_again, into, onto, wanted)
 		--: is(wanted, Optional(thing_windows.Wanted))
+		--: is(at, String); is(name, String); is(before, Optional(Json)); is(told, Function({ Optional(Own), String }, {}))
+		--: is(as, Optional(String)); is(spot, Optional(presentations.Spot)); is(is_again, Optional(Boolean))
+		--: is(into, Optional(presentations.Presentation)); is(onto, Optional(Own))
+		--: returns()
 		local apart = wanted and wanted.apart
 		--: is(onto, Optional(Own))
 		--: is(into, Optional(presentations.Presentation))
@@ -944,6 +955,7 @@ function M.new(o)
 		end
 		-- Its state from the last run if it couldn't be opened at the start, or from when its window was closed, and whether it's the latter.
 		local function kept_state()
+			--: returns(Optional(Json), Boolean)
 			for _, one in ipairs(not_shown) do
 				local there = attempt(function() return values.text(values.fields(one).at) end)
 				if path and there and values.fields(one).as == as and values.fields(one).against == nil and disk.path_of(kept.at(there)) == path then return one, false end
@@ -952,7 +964,6 @@ function M.new(o)
 			local put_away = done_in.before(key_of(at))
 			return put_away, put_away ~= nil
 		end
-		--: is_function(kept_state, {}, { Optional(Json), Boolean })
 		local was, is_put_away = before, false --: is(was, Optional(Json)); is(is_put_away, Boolean)
 		if was == nil then was, is_put_away = kept_state() end
 		local own_was, own_put_away = nil, false --: is(own_was, Optional(Json)); is(own_put_away, Boolean)
@@ -961,6 +972,7 @@ function M.new(o)
 		local loaded = loading(name)
 		local function finish(own, why)
 			--: is(own, Optional(Own)); is(why, String)
+			--: returns()
 			opening = opening - 1
 			loaded()
 			if own then
@@ -983,7 +995,6 @@ function M.new(o)
 			else o.log(why) end
 			told(own, why)
 		end
-		--: is_function(finish, { Optional(Own), String }, {})
 		find_thing(at, name, function(one, why)
 			local now = program
 			if not one or not now then return finish(nil, why) end
@@ -992,7 +1003,6 @@ function M.new(o)
 			thing_windows.open(now, one, was, finish, as, spot, nil, into, asked)
 		end)
 	end
-	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean), Optional(presentations.Presentation), Optional(Own), Optional(thing_windows.Wanted) }, {})
 
 	local find_for_tab = function(own) end --: is(find_for_tab, Function({ Own }, {}))
 	-- Required here, as this function is at LuaJIT's limit of 60 upvalues.
@@ -1034,6 +1044,7 @@ function M.new(o)
 	-- Its state, but beside a window of the same size that has its place, so that both are seen.
 	local function in_free_place(state)
 		--: is(state, Json)
+		--: returns(Json)
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, one in pairs(values.fields(state)) do fields[name] = one end
 		local place = placed.read(fields.place)
@@ -1055,9 +1066,9 @@ function M.new(o)
 		fields.place = placed.out(place)
 		return object(fields)
 	end
-	--: is_function(in_free_place, { Json }, { Json })
 	local function reopen(entry)
 		--: is(entry, recently_closed.Entry)
+		--: returns()
 		closed.take(entry)
 		local at = at_now(entry.at)
 		local path = disk.path_of(at)
@@ -1082,18 +1093,18 @@ function M.new(o)
 			end, entry.as, nil, true, into)
 		end)
 	end
-	--: is_function(reopen, { recently_closed.Entry }, {})
 	local function reopen_last()
+		--: returns(Optional(recently_closed.Last))
 		local last = closed.all()[1]
 		if not last then return nil end
 		return { name = last.name, run = function() reopen(last) end }
 	end
-	--: is_function(reopen_last, {}, { Optional(recently_closed.Last) })
 
 	-- The shelf opens anew each time, so that it's on the workspace that the person is on, where they may be dragging something just now.
 	local reopening, shelf_token, shows_shelf = nil, nil, false --: is(reopening, Optional(Number)); is(shelf_token, Optional(String)); is(shows_shelf, Boolean)
 	local function show_shelf(token)
 		--: is(token, Optional(String))
+		--: returns()
 		shelf_token = token or shelf_token
 		for _, one in ipairs(all) do
 			if one.thing.at == shelves.PLACE then
@@ -1116,18 +1127,17 @@ function M.new(o)
 			elseif not own then o.log(why) end
 		end)
 	end
-	--: is_function(show_shelf, { Optional(String) }, {})
 
 	-- Pasting and dropping ------------------------------------------------------------------------------------------
 
 	-- Without a target folder: saves it in the folder for such things (own) and opens it in a window.
 	local function own_folder(told)
 		--: is(told, Function({ Optional(String), String }, {}))
+		--: returns()
 		local path, why = o.own()
 		if not path then return told(nil, why or "") end
 		told(disk.folder_at(reach, path), "")
 	end
-	--: is_function(own_folder, { Function({ Optional(String), String }, {}) }, {})
 	local pasted = pasting.new({ stays = o.shelf.stays, many = many, download = o.download, reach = reach, types = o.types, work = work, key = function(at)
 		at = o.shelf.real_at(at)
 		return disk.path_of(at) or at
@@ -1136,6 +1146,7 @@ function M.new(o)
 	local dropping_here = dropping.new({ keys = o.shipped.drops, can_link = true, holds = o.shelf.holds, trashes = function(at) return at == TRASH end })
 	local function small_of(path, told)
 		--: is(path, String); is(told, Function({ way.Small }, {}))
+		--: returns(Function({}, {}))
 		local at, ask = disk.at_of(reach, path), nothing --: is(ask, Function({}, {}))
 		local reader = changes.reader(function() o.wake(ask, o.now_ms()) end)
 		ask = function()
@@ -1148,13 +1159,15 @@ function M.new(o)
 			changes.forget(reader)
 		end
 	end
-	--: is_function(small_of, { String, Function({ way.Small }, {}) }, { Function({}, {}) })
 	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return o.settings.now().max_drag_preview_megabytes.value * 1000000 end, now_ms = o.now_ms, wake = o.wake })
 	-- is_read: called once `given` isn't needed any more.
 	-- spot: where what is opened should be.
 	local function take(given, folder, from, is_read, spot, into)
 		--: is(spot, Optional(presentations.Spot))
 		--: is(into, Optional(Own))
+		--: is(given, selections.Given); is(folder, Optional(Thing)); is(from, Optional(Own))
+		--: is(is_read, Optional(Function({}, {})))
+		--: returns()
 		if into and given.types[handed.OWN] then
 			return given.read(handed.OWN, function(text)
 				given.done()
@@ -1242,27 +1255,27 @@ function M.new(o)
 			end
 		end)
 	end
-	--: is_function(take, { selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})), Optional(presentations.Spot), Optional(Own) }, {})
 	take_tabs = function(given, onto) take(given, nil, onto, nil, nil, onto) end
 	put_out = function(text, own, spot) pasted.put(text, nil, own, spot, nil) end
 
 	local function takes(given)
 		--: is(given, selections.Given)
+		--: returns(Optional(String))
 		return given.types[handed.OWN] and handed.OWN or taking.type_of(given.types)
 	end
-	--: is_function(takes, { selections.Given }, { Optional(String) })
 	take_as = takes
 
 	-- Search ----------------------------------------------------------------------------------------------------------
 
 	local function small_in_finder(at)
 		--: is(at, String)
+		--: returns(Optional(palettes.Small))
 		local small = o.smalls.small_at(at)
 		return small and { picture = small.picture, text = small.text } or nil
 	end
-	--: is_function(small_in_finder, { String }, { Optional(palettes.Small) })
 	-- The folders to search: recently opened ones, and the one for pasted things. Folders inside another one of them are left out.
 	local function roots()
+		--: returns(List(looking.Root))
 		local paths, out = {}, {} --: is(paths, List(String)); is(out, List(looking.Root))
 		local own = o.own()
 		if own then paths[1] = own end
@@ -1277,18 +1290,18 @@ function M.new(o)
 		end
 		return out
 	end
-	--: is_function(roots, {}, { List(looking.Root) })
 	local look = o.find(roots)
 	local function short(path)
 		--: is(path, String)
+		--: returns(String)
 		return path:sub(1, #o.home + 1) == o.home .. "/" and "~" .. path:sub(#o.home + 1) or path
 	end
-	--: is_function(short, { String }, { String })
 	-- base: the folder that ./ and ../ go from; nil: the home folder.
 	local function complete(typed, told, base)
 		--: is(typed, String)
 		--: is(told, Function({ List(finders.Known) }, {}))
 		--: is(base, Optional(String))
+		--: returns()
 		-- A copied path often ends with a line break, which a field of one line has as a space: it's left out if nothing begins with the name that ends so.
 		local bare, tell = typed:match("^(.-)%s+$"), told
 		if bare then told = function(all) if #all > 0 then tell(all) else complete(bare, tell, base) end end end
@@ -1323,12 +1336,12 @@ function M.new(o)
 			-- What is hidden is only offered once its name is begun.
 		end, begins ~= "")
 	end
-	--: is_function(complete, { String, Function({ List(finders.Known) }, {}), Optional(String) }, {})
 
 	-- If all windows are on workspaces that aren't visible, the user is told, because otherwise the program would seem not to have started.
 	-- The compositor can say it again for each window, as after it was restarted: the new message replaces the last one.
 	local hidden_on, close_hidden = {}, nil --: is(hidden_on, Map(Number, String)); is(close_hidden, Optional(Function({}, {})))
 	local function tell_hidden()
+		--: returns()
 		if is_starting or is_ending or finder or #all == 0 then return end
 		local names, is_named = {}, {} --: is(names, List(String)); is(is_named, Set(String))
 		for _, one in ipairs(all) do
@@ -1345,7 +1358,6 @@ function M.new(o)
 				if front then front.go_to() end
 			end)
 	end
-	--: is_function(tell_hidden, {}, {})
 	local drop_surface = nil --: is(drop_surface, Optional(drop_surfaces.DropSurface))
 	local function follow_drops()
 		local surface = drop_surface
@@ -1409,6 +1421,7 @@ function M.new(o)
 	local FIND = { name = "find", what = "Search files and actions", preferred = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(FIND, global_keys.Wish)
 	local function follow_key(is_new)
 		--: is(is_new, Optional(String))
+		--: returns()
 		local anywhere, before = o.anywhere, key_running
 		key_running = nil
 		if before then before.stop() end
@@ -1445,14 +1458,13 @@ function M.new(o)
 			else hint() end
 		end })
 	end
-	--: is_function(follow_key, { Optional(String) }, {})
 	local function change(one)
 		--: is(one, declared.Change)
+		--: returns(Boolean)
 		local why = o.settings.change({ one })
 		if why then notice(why, nil) end
 		return why == nil
 	end
-	--: is_function(change, { declared.Change }, { Boolean })
 	key_setter = key_setting.new({ defaults = o.shipped.bindings, own = function() return o.settings.now().key_bindings.value end, bound = bound, name = function(id)
 		local person = o.shipped.people[id]
 		return person and person.label
@@ -1461,14 +1473,15 @@ function M.new(o)
 	local is_started, wants_key = false, nil --: is(wants_key, Optional(String))
 	local function set_key(is_on)
 		--: is(is_on, Boolean)
+		--: returns()
 		wants_key = is_on and FIND.name or nil
 		change(o.settings.now().desktop.global_search_shortcut.to(is_on))
 		wants_key = nil
 	end
-	--: is_function(set_key, { Boolean }, {})
 	-- Whether the desktop is asked for a key for this action.
 	local function set_shortcut(id, is_on)
 		--: is(id, String); is(is_on, Boolean)
+		--: returns()
 		local ids = {} --: is(ids, List(String))
 		for _, one in ipairs(shortcuts) do if one ~= id then ids[#ids + 1] = one end end
 		if is_on then ids[#ids + 1] = id end
@@ -1476,7 +1489,6 @@ function M.new(o)
 		change(o.settings.now().desktop.global_shortcuts.to(ids))
 		wants_key = nil
 	end
-	--: is_function(set_shortcut, { String, Boolean }, {})
 	o.settings.follow(function(settings)
 		local own = settings.desktop
 		local key, dropped, wanted = own.global_search_shortcut.value, own.accept_drops_on_desktop.value, own.global_shortcuts.value
@@ -1496,10 +1508,10 @@ function M.new(o)
 	local open_new = function(at, name, said) end --: is(open_new, Function({ String, String, Optional(String) }, {}))
 	local function is_draft(at)
 		--: is(at, String)
+		--: returns(Boolean)
 		local path = disk.path_of(at)
 		return path ~= nil and path:sub(1, #o.drafts_path + 1) == o.drafts_path .. "/"
 	end
-	--: is_function(is_draft, { String }, { Boolean })
 	-- What another program asks about, and what forgets a window's unsaved changes: both set below.
 	local forget_window = function(own) end --: is(forget_window, Function({ Own }, {}))
 	local open_for_ask = function(path, token, types) end --: is(open_for_ask, Function({ String, Optional(String), Boolean }, {}))
@@ -1519,23 +1531,24 @@ function M.new(o)
 	end, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake })
 	local function window_of(ask)
 		--: is(ask, asking.Ask)
+		--: returns(Optional(Own))
 		for _, one in ipairs(all) do if disk.path_of(one.thing.at) == ask.path then return one end end
 		return nil
 	end
-	--: is_function(window_of, { asking.Ask }, { Optional(Own) })
 	-- Brings the window of something that waits for the person; with "waits" for closing, there may be none.
 	local function go_to_ask(ask)
 		--: is(ask, asking.Ask)
+		--: returns()
 		local own = window_of(ask)
 		if not own then return open_for_ask(ask.path, nil, false) end
 		own.come_forward()
 		-- Hyprland and sway only mark it as urgent then.
 		own.go_to()
 	end
-	--: is_function(go_to_ask, { asking.Ask }, {})
 	-- What waits for the person (docs/asking.md), the oldest first, as rows of a list: those that the words fit, by the name, by who asks or by the question.
 	local function waiting_rows(typed)
 		--: is(typed, String)
+		--: returns(List(palettes.Item))
 		local out, now = {}, o.unix_time() --: is(out, List(palettes.Item))
 		for _, ask in ipairs(asked_now.list()) do
 			local says, question = asked_now.says(ask), ask.how.question
@@ -1550,7 +1563,6 @@ function M.new(o)
 		end
 		return out
 	end
-	--: is_function(waiting_rows, { String }, { List(palettes.Item) })
 	local show_waiting = function() end --: is(show_waiting, Function({}, {}))
 	local notifier = o.notifier
 	local ask_notices = notifier and require("pdog.ask_notices").new({ notifier = notifier, list = asked_now.list, says = asked_now.says, open = go_to_ask, now_ms = o.now_ms, wake = o.wake }) or nil
@@ -1602,17 +1614,18 @@ function M.new(o)
 	end
 	-- What can be done without any window, besides the source "program": id and what it does.
 	local function general_actions()
+		--: returns(List(General))
 		local out = {} --: is(out, List(General))
 		local function add(id, run)
 			--: is(id, String); is(run, Function({}, {}))
+			--: returns()
 			out[#out + 1] = { id = id, run = run }
 		end
-		--: is_function(add, { String, Function({}, {}) }, {})
 		local function say(text)
 			--: is(text, String)
+			--: returns()
 			notice(text, nil)
 		end
-		--: is_function(say, { String }, {})
 		local last = reopen_last()
 		if last then out[#out + 1] = { id = "reopen_closed", run = last.run, of = last.name } end
 		-- Asked for with a start, it opens after the windows of the last run, in front of them.
@@ -1626,12 +1639,13 @@ function M.new(o)
 		-- `show` and `ask` (docs/asking.md): about a path, about what the asker had on its standard input, or about something new. The last two are drafts.
 		local function ask_about(shows, given, token, asker, done)
 			--: is(shows, Boolean); is(given, Map(String, Json)); is(token, Optional(String)); is(asker, asking.Asker); is(done, Function({}, {}))
+			--: returns()
 			local function refuse(why)
 				--: is(why, String)
+				--: returns()
 				asker.finish(starts.EXIT.wrong, why)
 				done()
 			end
-			--: is_function(refuse, { String }, {})
 			local texts = {} --: is(texts, Map(String, String))
 			for name, value in pairs(given) do
 				local is_need = name == "thing" or name == "new" or name == "name" or name == "question" or not shows and (name == "returns" or name == "closing")
@@ -1646,6 +1660,7 @@ function M.new(o)
 			local how = { shows = shows, question = texts.question, returns = returns, closing = closing, is_new = false, writes_to = nil } --: is(how, asking.How)
 			local function begin(path, called)
 				--: is(path, String); is(called, String)
+				--: returns()
 				local ask, why = asked_now.begin(path, called, how, asker)
 				if not ask then return refuse(why or "") end
 				-- Whoever asks may have written the file anew since it was last open, as `git commit` does: where the cursor was then is nowhere now. So it opens as if for the first time,
@@ -1656,12 +1671,12 @@ function M.new(o)
 				open_for_ask(path, token, not shows)
 				done()
 			end
-			--: is_function(begin, { String, String }, {})
 			local path = texts.thing
 			if path and o.kind(path) then return begin(path, name_of(path)) end
 			if path and (shows or o.kind(path:match("^(.+)/[^/]+$") or "/") ~= "dir") then return refuse("“" .. path .. "” doesn't exist.") end
 			local function draft(called, content)
 				--: is(called, String); is(content, String)
+				--: returns()
 				local folder, trouble = o.drafts()
 				if not folder then return refuse(trouble or "Can't create the drafts folder.") end
 				-- The program doesn't end meanwhile, if this came as its last window closed.
@@ -1673,7 +1688,6 @@ function M.new(o)
 					begin(there, name_of(there))
 				end)
 			end
-			--: is_function(draft, { String, String }, {})
 			-- As an editor does with a path where nothing is: an empty text, which is only written there when it's accepted.
 			if path then
 				how.writes_to = path
@@ -1701,7 +1715,6 @@ function M.new(o)
 				begin(there, said)
 			end)
 		end
-		--: is_function(ask_about, { Boolean, Map(String, Json), Optional(String), asking.Asker, Function({}, {}) }, {})
 		out[#out + 1] = { id = "ask", run = nothing, asked = function(given, token, asker, done) ask_about(false, given, token, asker, done) end }
 		out[#out + 1] = { id = "show", run = nothing, asked = function(given, token, asker, done) ask_about(true, given, token, asker, done) end }
 		local indexes, with, look = o.indexes, o.open_with, o.look
@@ -1727,7 +1740,6 @@ function M.new(o)
 		add("quit", quit)
 		return out
 	end
-	--: is_function(general_actions, {}, { List(General) })
 	act = function(id, args, token, asker, done)
 		local finish = asker.finish
 		for _, one in ipairs(general_actions()) do
@@ -1765,6 +1777,8 @@ function M.new(o)
 	end
 	local function open_finder(from, wants, words, picked, list, selects)
 		--: is(from, Optional(Own)); is(wants, String); is(words, String); is(list, Optional(finders.Listed)); is(selects, Optional(Boolean))
+		--: is(picked, Function({ Optional(String) }, {}))
+		--: returns(Optional(finders.Finder))
 		local here = from and disk.path_of(from.thing.at)
 		local base = here and (o.kind(here) == "dir" and here or here:match("^(.+)/[^/]+$")) or nil --: is(base, Optional(String))
 		--: is(picked, Function({ Optional(String) }, {}))
@@ -1779,6 +1793,8 @@ function M.new(o)
 		-- among: the stepping through what was listed, for what was picked there; nil: a path was typed, and that names a folder.
 		local function open_found(at, name, among)
 			--: is(among, Optional(stepping.Stepping))
+			--: is(at, String); is(name, String)
+			--: returns()
 			local path = disk.path_of(at)
 			-- A folder is a place itself.
 			local steps = (not path or o.kind(path) ~= "dir") and (among or path and places.named(path)) or nil
@@ -1818,8 +1834,8 @@ function M.new(o)
 				if trouble ~= "" and from then from.say(trouble) end
 			end)
 		end
-		--: is_function(open_found, { String, String, Optional(stepping.Stepping) }, {})
 		local function steps_found()
+			--: returns(Optional(stepping.Stepping))
 			local now = mine
 			if not now then return nil end
 			local items, is_cut = now.listed()
@@ -1831,9 +1847,9 @@ function M.new(o)
 				return not path or o.kind(path) ~= nil
 			end, is_cut)
 		end
-		--: is_function(steps_found, {}, { Optional(stepping.Stepping) })
 		local function item_of(one, is_first)
 			--: is(one, finders.Known); is(is_first, Boolean)
+			--: returns(palettes.Item)
 			-- Two sources can know the same file by different addresses.
 			local key = disk.path_of(one.at) or one.at
 			found[key] = { at = one.at, name = one.name }
@@ -1842,15 +1858,14 @@ function M.new(o)
 				open_found(one.at, one.name, steps_found())
 			end }
 		end
-		--: is_function(item_of, { finders.Known, Boolean }, { palettes.Item })
 		-- Once the user has asked for contents, all searches until the palette closes include them.
 		local reads_all = false --: is(reads_all, Boolean)
 		local function always(id, ask)
 			--: is(id, String); is(ask, sources.Ask)
+			--: returns(sources.Source)
 			local said = o.shipped.sources[id]
 			return { id = id, label = said and said.label or id, scope = said and said.scope or {}, asked = "always", is_at_once = id ~= "files", open = function(_) return { ask = ask }, nil end }
 		end
-		--: is_function(always, { String, sources.Ask }, { sources.Source })
 		local searched = {} --: is(searched, List(sources.Source))
 		if not wants_folder then
 			searched[#searched + 1] = always("actions", function(typed, add, ended)
@@ -1940,10 +1955,10 @@ function M.new(o)
 				local out = {} --: is(out, List(sources.Entry))
 				local function offer(id, run)
 					--: is(id, String); is(run, Function({}, {}))
+					--: returns()
 					local person = o.shipped.people[id]
 					if person and (typed ~= "" or not from) and finders.begins(person.label .. " " .. (person.words or ""), typed) then out[#out + 1] = { item = { is_first = typed == "" or nil, is_destructive = person.shows_danger, key = "do " .. id, label = person.label, words = person.words, note = "", run = run }, fit = nil } end
 				end
-				--: is_function(offer, { String, Function({}, {}) }, {})
 				if o.anywhere then offer(has_key and "no_key_anywhere" or "key_anywhere", function() set_key(not has_key) end) end
 				-- A key from anywhere for each action that proposes one. The ids of these two are the action's with "_key", and "no_" before it.
 				if o.anywhere then
@@ -2037,11 +2052,11 @@ function M.new(o)
 		local lost = o.loses_changes() and thing_windows.LOSES or nil
 		local message = lost and introduced_by and lost .. "\n" .. introduced_by or lost or introduced_by
 		local function scopes()
+			--: returns(List(String))
 			local out, has = {}, {} --: is(out, List(String)); is(has, Set(String))
 			for _, source in ipairs(searched) do for _, word in ipairs(source.scope) do if not has[word] then out[#out + 1], has[word] = word, true end end end
 			return out
 		end
-		--: is_function(scopes, {}, { List(String) })
 		local conditions = not list and not wants_folder and o.conditions and o.conditions(scopes) or nil
 		local new, why = finders.open({ conditions = conditions, keys = key_setter and { shown = function(id) return bindings.shown(bound, id) end, listen = key_setter.listen } or nil, message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, reopen = reopen_last, picked = picked, sources = searched, chosen = chosen, wake = o.wake, selects = selects, complete = function(typed, told) complete(typed, told, base) end, open = function(at, name) open_found(at, name, nil) end, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
@@ -2058,7 +2073,6 @@ function M.new(o)
 		elseif introduced_by then introduced() end
 		return new
 	end
-	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}), Optional(finders.Listed), Optional(Boolean) }, { Optional(finders.Finder) })
 	show_waiting = function()
 		open_finder(nil, "all", "", function() end, { title = "Waiting for you", help = "Name, app or question", nothing = function(words) return words == "" and "No app is waiting for you" or "No results for “" .. words .. "”" end,
 			ask = function(words, add)
@@ -2078,6 +2092,7 @@ function M.new(o)
 
 	local function switch(from, is_same)
 		--: is(from, Own); is(is_same, Boolean)
+		--: returns(Optional(Function({}, {})))
 		local others, type_now = {}, from.way() --: is(others, List(Own))
 		-- `all` has the last used one at the end.
 		for i = #all, 1, -1 do
@@ -2098,24 +2113,23 @@ function M.new(o)
 			open_finder(from, "all", "", function() end, open_windows.listed(out, is_same and "Switch to another window of this type" or "Switch window", small_in_finder))
 		end
 	end
-	--: is_function(switch, { Own, Boolean }, { Optional(Function({}, {})) })
 
 	-- For a folder of the disk: its path in the search, selected, where a path is completed as it's typed and Enter goes there.
 	local function go_to_location(from)
 		--: is(from, Own)
+		--: returns(Optional(Function({}, {})))
 		local path = disk.path_of(from.thing.at)
 		if not path or o.kind(path) ~= "dir" then return nil end
 		return function() open_finder(from, "all", (short(path):gsub("/*$", "/")), function() end, nil, true) end
 	end
-	--: is_function(go_to_location, { Own }, { Optional(Function({}, {})) })
 	local function go_to_symbol(from)
 		--: is(from, Own)
+		--: returns(Optional(Function({}, {})))
 		local field = from.text()
 		local list = field and symbols.listed(field, function(place) field:show_place(place) end)
 		if not list then return nil end
 		return function() open_finder(from, "all", "", function() end, list) end
 	end
-	--: is_function(go_to_symbol, { Own }, { Optional(Function({}, {})) })
 
 	local function whole(list, told)
 		--: is(list, List(Thing)); is(told, Function({ List(Thing) }, {}))
@@ -2176,21 +2190,22 @@ function M.new(o)
 	-- The path on this computer's disk, or the address on another machine as people see it (folders.remote_address.shown).
 	local function where_of(at)
 		--: is(at, String)
+		--: returns(Optional(String))
 		local remote = o.remote
 		return disk.path_of(at) or remote and remote.shown(at) or nil
 	end
-	--: is_function(where_of, { String }, { Optional(String) })
 	-- The folders on other machines that something is being deleted from, by their addresses as people see them. deleting takes them for paths.
 	local far_folders = {} --: is(far_folders, Map(String, folders.Folder))
 	-- The things there are gone for good: their windows close, and their unsaved changes, undo steps and place in the index go with them.
 	local function gone(paths)
 		--: is(paths, List(String))
+		--: returns()
 		local function is_gone(path)
 			--: is(path, String)
+			--: returns(Boolean)
 			for _, one in ipairs(paths) do if is_below(path, one) then return true end end
 			return false
 		end
-		--: is_function(is_gone, { String }, { Boolean })
 		local open = {} --: is(open, List(Own))
 		for i, one in ipairs(all) do open[i] = one end
 		for _, one in ipairs(open) do
@@ -2214,7 +2229,6 @@ function M.new(o)
 		o.smalls.forget(paths)
 		save()
 	end
-	--: is_function(gone, { List(String) }, {})
 	deletes = deleting.new({ folder = function(path) return far_folders[path] or o.folder(path) end, trash = o.trash, file_system_of = o.file_system_of, confirm = confirm, shown = function(path) return short(o.shown(path)) end, count_unsaved = function(path)
 		local found, count = {}, 0 --: is(found, Set(String))
 		for _, key in ipairs(done_in.unsaved()) do if is_below(key, path) then found[key] = true end end
@@ -2231,14 +2245,15 @@ function M.new(o)
 	-- What somebody can do about the index of the folder at this path. say: beside the window that asks.
 	local function indexing_of(path, say)
 		--: is(path, String); is(say, Function({ String }, {}))
+		--: returns(Optional(way.Indexing))
 		if not indexes then return nil end
 		local folders = indexes.folders
 		local function open(pending)
 			--: is(pending, Optional(String))
+			--: returns()
 			local why = indexes.open(bound, pending)
 			if why then say(why) end
 		end
-		--: is_function(open, { Optional(String) }, {})
 		local own = { can_add = function() return folders.can_add(path) end, add = function()
 			local offer = folders.offer(path)
 			if not offer then return say("Can't index this folder.") end
@@ -2259,10 +2274,10 @@ function M.new(o)
 		end } --: is(own, way.Indexing)
 		return own
 	end
-	--: is_function(indexing_of, { String, Function({ String }, {}) }, { Optional(way.Indexing) })
 	-- What somebody means who searches in files while a file is open: the innermost folder around it that a window shows; or else the repository that it's in, or its own folder.
 	local function folder_around(path)
 		--: is(path, String)
+		--: returns(Optional(String))
 		local best, folder = nil, path:match("^(.+)/[^/]*$") --: is(best, Optional(String))
 		for _, one in ipairs(all) do
 			local own = one.folder()
@@ -2277,20 +2292,20 @@ function M.new(o)
 		end
 		return folder
 	end
-	--: is_function(folder_around, { String }, { Optional(String) })
 	-- Writes a new file and goes on with it in place of this window: with its place, view, texts and their undo steps. What is unsaved here is in the new file, so nothing of it stays with
 	-- the original. taken(is_taken): whether own.out() leaves that out. The steps of the window itself, such as a rename, are about the original and don't go along.
 	local function save_as(own, name, content, folder_at, taken, finished)
 		--: is(own, Own); is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
+		--: returns()
 		opening = opening + 1
 		local function failed(why)
 			--: is(why, String)
+			--: returns()
 			opening = opening - 1
 			taken(false)
 			own.say("Not saved: " .. why)
 			finished()
 		end
-		--: is_function(failed, { String }, {})
 		last_place = disk.path_of(folder_at) or last_place
 		work.add(name, content, folder_at, function(change, why, at)
 			if not change then return failed(why) end
@@ -2319,7 +2334,6 @@ function M.new(o)
 			end, nil, nil, true)
 		end)
 	end
-	--: is_function(save_as, { Own, String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})
 	local asking_folder = nil --: is(asking_folder, Optional(Own))
 	forget_window = function(own)
 		local key = key_of(own.thing.at)
@@ -2619,6 +2633,7 @@ function M.new(o)
 	-- What was asked for to be written into (docs/asking.md), until its window is there.
 	local typed_at = {} --: is(typed_at, Set(String))
 	local function open_asked()
+		--: returns()
 		local paths, token = to_open, by_token
 		to_open, by_token = {}, nil
 		for i, path in ipairs(paths) do
@@ -2641,7 +2656,6 @@ function M.new(o)
 			end)
 		end
 	end
-	--: is_function(open_asked, {}, {})
 	open_for_ask = function(path, token, types)
 		by_token = token or by_token
 		to_open[#to_open + 1] = path
@@ -2663,6 +2677,7 @@ function M.new(o)
 	-- A window of the last run, as a tab of the window that has the others of its window, if that is there by now.
 	local function open_kept(state, at, name, as, done)
 		--: is(state, Json); is(at, String); is(name, String); is(as, Optional(String)); is(done, Function({ Optional(Own) }, {}))
+		--: returns()
 		tab_groups.restoring(state, function(into)
 			open_at(at, name, state, function(own)
 				tab_groups.restored(state, own, into ~= nil)
@@ -2670,13 +2685,13 @@ function M.new(o)
 			end, as, nil, nil, into)
 		end)
 	end
-	--: is_function(open_kept, { Json, String, String, Optional(String), Function({ Optional(Own) }, {}) }, {})
 	return { start = function()
 		for i, one in ipairs(left) do waiting[i] = one end
 		introduction = not knows_copies and o.copies.introduction(bindings.shown(bound, "clipboard_history")) or nil
 		-- The last used window is opened last, so that it's in front again. Slow ones, such as remote files, don't delay the others.
 		local function go_on(i)
 			--: is(i, Number)
+			--: returns()
 			local one, is_on = left[i], false
 			if not one then
 				is_starting = false
@@ -2720,7 +2735,6 @@ function M.new(o)
 				next_one()
 			end
 		end
-		--: is_function(go_on, { Number }, {})
 		is_starting = true
 		go_on(1)
 		local words = finding
@@ -2752,15 +2766,15 @@ function M.new(o)
 	end, is_opening = function() return opening > 0 or acting > 0 end, open_list = function(list) return open_finder(nil, "all", "", function() end, list) end, open = function(at, name)
 		local function say(text)
 			--: is(text, String)
+			--: returns()
 			local own = all[#all]
 			if own then own.say(text) else notice(text, function() end) end
 		end
-		--: is_function(say, { String }, {})
 		local function open(to, called)
 			--: is(to, String); is(called, String)
+			--: returns()
 			open_at(to, called, nil, function(_, trouble) if trouble ~= "" then say(trouble) end end)
 		end
-		--: is_function(open, { String, String }, {})
 		-- A web address has no window here: it opens where links do. This is the one way to open what is at an address, so whoever is given one needs no way of its own.
 		if links.is_web(at) then
 			local open_link = o.open_link
@@ -2785,6 +2799,5 @@ function M.new(o)
 		keep(nothing)
 	end }
 end
---: is_function(M.new, { Options }, { Program })
 
 return M

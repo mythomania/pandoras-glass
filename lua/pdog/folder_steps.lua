@@ -46,29 +46,31 @@ local KIND = "folder"
 
 local function written(map)
 	--: is(map, Map(String, String))
+	--: returns(Json)
 	local fields = {} --: is(fields, Map(String, Json))
 	for key, one in pairs(map) do fields[key] = one end
 	return { is = "object", fields = fields }
 end
---: is_function(written, { Map(String, String) }, { Json })
 
 local function read(saved)
 	--: is(saved, Optional(Json))
+	--: returns(Map(String, String))
 	local out = {} --: is(out, Map(String, String))
 	local fields = type(saved) == "table" and saved.is == "object" and saved.fields or {}
 	for key, one in pairs(fields) do if type(one) == "string" then out[key] = one end end
 	return out
 end
---: is_function(read, { Optional(Json) }, { Map(String, String) })
 
 function M.new(o, how)
 	--: is(o, Options); is(how, How)
+	--: returns(stepping.Stepping)
 	-- all: what was listed last; nil: nothing yet, or the folder can't be listed.
 	local all, order, is_shown = nil, arranged.new(), false --: is(all, Optional(listed.Listed))
 	local supply = arranging.supply(listed.of({}), nil)
 	local hearers, stop_following = {}, nil --: is(hearers, List(Function({}, {}))); is(stop_following, Optional(Function({}, {})))
 	local function look(done)
 		--: is(done, Function({}, {}))
+		--: returns()
 		o.list(how.at, all, function(now)
 			all = now
 			local there = now or listed.of({})
@@ -79,14 +81,13 @@ function M.new(o, how)
 			for _, hear in ipairs(hearers) do hear() end
 		end)
 	end
-	--: is_function(look, { Function({}, {}) }, {})
 	local function known_at(index)
 		--: is(index, Number)
+		--: returns(Optional(stepping.Known))
 		local key = order.key_at(index)
 		local one = key and all and all.thing(key)
 		return one and { at = one.at, name = one.name } or nil
 	end
-	--: is_function(known_at, { Number }, { Optional(stepping.Known) })
 	local own = { step = function(from, by, told)
 		look(function()
 			local index, is_there = order.index_of(from.name)
@@ -117,20 +118,20 @@ function M.new(o, how)
 	end, out = function() return { is = "object", fields = { kind = KIND, at = how.at, sort = written(how.sort), filter = written(how.filter) } } end } --: is(own, stepping.Stepping)
 	return own
 end
---: is_function(M.new, { Options, How }, { stepping.Stepping })
 
 function M.read(o, saved)
 	--: is(o, Options); is(saved, Json)
+	--: returns(Optional(stepping.Stepping))
 	if type(saved) ~= "table" or saved.is ~= "object" then return nil end
 	local fields = saved.fields
 	local at = fields.at
 	if fields.kind ~= KIND or type(at) ~= "string" then return nil end
 	return M.new(o, { at = at, sort = read(fields.sort), filter = read(fields.filter) })
 end
---: is_function(M.read, { Options, Json }, { Optional(stepping.Stepping) })
 
 function M.places(o)
 	--: is(o, PlaceOptions)
+	--: returns(Places)
 	local kind = arranging.FOLDER
 	local own = { in_folder = function(at, sort, filter) return M.new(o, { at = at, sort = sort, filter = filter }) end, read = function(saved) return M.read(o, saved) end, named = function(path)
 		local folder = path:match("^(.+)/[^/]+/*$") or "/"
@@ -139,6 +140,5 @@ function M.places(o)
 	end } --: is(own, Places)
 	return own
 end
---: is_function(M.places, { PlaceOptions }, { Places })
 
 return M

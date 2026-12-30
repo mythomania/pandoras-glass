@@ -26,6 +26,7 @@ return function(workshop, memory)
 	-- Colors times opacity, and the opacities as a gray picture: with an opacity of its own, -blur would mix colors that can't be seen.
 	local function inputs(image)
 		--: is(image, images.Image)
+		--: returns(List(workshops.Input))
 		local count, values = image.frame.width_px * image.frame.height_px, image.values
 		local colors, opacities = memory.Bytes(max(1, count * 3)), memory.Bytes(max(1, count * 3))
 		for i = 0, count - 1 do
@@ -37,16 +38,16 @@ return function(workshop, memory)
 		end
 		return { { ending = "rgb", content = colors:text(0, count * 3) }, { ending = "rgb", content = opacities:text(0, count * 3) } }
 	end
-	--: is_function(inputs, { images.Image }, { List(workshops.Input) })
 	local function read(names, frame)
 		--: is(names, List(String))
 		--: is(frame, images.Frame)
+		--: returns(Arguments)
 		return { command.size(("%dx%d"):format(frame.width_px, frame.height_px)), command.depth("8"), command.raw("rgb:" .. (names[1] or "")), command.raw("rgb:" .. (names[2] or "")) }
 	end
-	--: is_function(read, { List(String), images.Frame }, { Arguments })
 	-- Both pictures come one after the other.
 	local function put_together(frame)
 		--: is(frame, images.Frame)
+		--: returns(Function({ String }, { Optional(images.Image) }))
 		return function(output)
 			--: is(output, String)
 			local count = frame.width_px * frame.height_px
@@ -60,10 +61,10 @@ return function(workshop, memory)
 			return image
 		end
 	end
-	--: is_function(put_together, { images.Frame }, { Function({ String }, { Optional(images.Image) }) })
 
 	local function why_not(step)
 		--: is(step, painting.Step)
+		--: returns(Optional(String))
 		if step.is == "text" then return "GraphicsMagick knows neither kerning nor ligatures" end
 		if step.is ~= "blurred" and step.is ~= "resized" then return "GraphicsMagick can only blur and resize as precisely as it's meant" end
 		if step.mixing == "light" then return "GraphicsMagick's 8 bits are too few to mix light" end
@@ -71,10 +72,10 @@ return function(workshop, memory)
 		if step.is == "blurred" and (step.standard_deviation_px > WIDEST or step.standard_deviation_px < 1) then return ("GraphicsMagick is too far off below 1 and above %d px"):format(WIDEST) end
 		return nil
 	end
-	--: is_function(why_not, { painting.Step }, { Optional(String) })
 
 	local function work_of(step)
 		--: is(step, painting.Step)
+		--: returns(Work)
 		local frame = step.frame
 		if step.is == "blurred" then
 			local deviation = step.standard_deviation_px
@@ -97,7 +98,6 @@ return function(workshop, memory)
 			end }
 		else error("GraphicsMagick doesn't paint this", 0) end
 	end
-	--: is_function(work_of, { painting.Step }, { Work })
 
 	-- Both of its passes round to 8 bits, and so does what goes in: 3 times half a step, and once more what the opacity is off.
 	return { name = "GraphicsMagick", most_off = 2 / 255, why_not = why_not, paint = function(step, told)

@@ -77,6 +77,7 @@ local function read_string(text, at, is_any)
 	--: is(is_any, Boolean)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(String, Number)
 	local parts, from = {}, at + 1
 	--: is(parts, List(String))
 	while true do
@@ -103,11 +104,11 @@ local function read_string(text, at, is_any)
 		end
 	end
 end
---: is_function(read_string, { String, Number, Boolean }, { String, Number })
 
 local function read_number(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Number, Number)
 	local _, stop = text:find("^%-?0", at)
 	if not stop then _, stop = text:find("^%-?[1-9]%d*", at) end
 	if not stop then error("not a value", 0) end
@@ -119,7 +120,6 @@ local function read_number(text, at)
 	if n == HUGE or n == -HUGE then error("a number that is too large", 0) end
 	return n == 0 and 0 or n, stop + 1
 end
---: is_function(read_number, { String, Number }, { Number, Number })
 
 -- pause: called between values, as in_pieces has it.
 --: How = { is_any = Boolean, keeps_order = Boolean, pause = Optional(Function({}, {})) }
@@ -132,6 +132,7 @@ local function read_list(text, at, depth, how)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(depth, Number)
+	--: returns(Items, Number)
 	local items = {}
 	--: is(items, List(Json))
 	at = skip(text, at + 1)
@@ -146,13 +147,13 @@ local function read_list(text, at, depth, how)
 		at = after + 1
 	end
 end
---: is_function(read_list, { String, Number, Number, How }, { Items, Number })
 
 local function read_object(text, at, depth, how)
 	--: is(how, How)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(depth, Number)
+	--: returns(Object, Number)
 	local fields = {}
 	--: is(fields, Map(String, Json))
 	local order = how.keeps_order and {} or nil --: is(order, Optional(List(String)))
@@ -175,7 +176,6 @@ local function read_object(text, at, depth, how)
 		at = after + 1
 	end
 end
---: is_function(read_object, { String, Number, Number, How }, { Object, Number })
 
 local WORDS = { { "true", true }, { "false", false }, { "null", { is = "null" } } }
 --: is(WORDS, List({ String, Json }))
@@ -185,6 +185,7 @@ function read_value(text, at, depth, how)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(depth, Number)
+	--: returns(Json, Number)
 	at = skip(text, at)
 	local first = byte(text, at)
 	if first == 34 then return read_string(text, at, how.is_any) end
@@ -200,12 +201,12 @@ function read_value(text, at, depth, how)
 	end
 	return read_number(text, at)
 end
---: is_function(read_value, { String, Number, Number, How }, { Json, Number })
 
 local function read(text, deepest, how)
 	--: is(text, String)
 	--: is(deepest, Optional(Number))
 	--: is(how, How)
+	--: returns(Optional(Json), Optional(String))
 	return attempt(function()
 		local value, after = read_value(text, 1, DEEPEST - (deepest or DEEPEST), how)
 		if skip(text, after) <= #text then error("more after the value", 0) end
@@ -213,14 +214,14 @@ local function read(text, deepest, how)
 		return value
 	end)
 end
---: is_function(read, { String, Optional(Number), How }, { Optional(Json), Optional(String) })
 function M.read(text, deepest, pause)
 	--: is(text, String); is(deepest, Optional(Number)); is(pause, Optional(Function({}, {})))
+	--: returns(Optional(Json), Optional(String))
 	return read(text, deepest, pause and { is_any = false, keeps_order = false, pause = pause } or USUAL)
 end
---: is_function(M.read, { String, Optional(Number), Optional(Function({}, {})) }, { Optional(Json), Optional(String) })
 function M.read_at(text, at, deepest)
 	--: is(text, String); is(at, Number); is(deepest, Optional(Number))
+	--: returns(Optional(Json), Number, Optional(String))
 	local after = at
 	local value, why = attempt(function()
 		local own, stop = read_value(text, at, DEEPEST - (deepest or DEEPEST), USUAL)
@@ -230,27 +231,30 @@ function M.read_at(text, at, deepest)
 	if value == nil then return nil, after, why end
 	return value, after, nil
 end
---: is_function(M.read_at, { String, Number, Optional(Number) }, { Optional(Json), Number, Optional(String) })
-function M.read_any(text) return read(text, nil, ANY) end
---: is_function(M.read_any, { String }, { Optional(Json), Optional(String) })
+function M.read_any(text)
+	--: is(text, String)
+	--: returns(Optional(Json), Optional(String))
+	return read(text, nil, ANY)
+end
 function M.read_in_order(text, deepest)
 	--: is(text, String); is(deepest, Optional(Number))
+	--: returns(Optional(Json), Optional(String))
 	return read(text, deepest, IN_ORDER)
 end
---: is_function(M.read_in_order, { String, Optional(Number) }, { Optional(Json), Optional(String) })
 
 local ESCAPED = { ['"'] = '\\"', ["\\"] = "\\\\" } --: is(ESCAPED, Map(String, String))
 for i = 0, 31 do ESCAPED[string.char(i)] = ("\\u%04x"):format(i) end
 
 function M.text(s)
 	--: is(s, String)
+	--: returns(String)
 	if not M.is_utf8(s) then error("a text that isn't valid UTF-8", 0) end
 	return '"' .. s:gsub('["\\%z\1-\31]', ESCAPED) .. '"'
 end
---: is_function(M.text, { String }, { String })
 
 function M.any_text(s)
 	--: is(s, String)
+	--: returns(String)
 	if M.is_utf8(s) then return M.text(s) end
 	local parts, i = {}, 1
 	--: is(parts, List(String))
@@ -271,7 +275,6 @@ function M.any_text(s)
 	end
 	return '"' .. table.concat(parts) .. '"'
 end
---: is_function(M.any_text, { String }, { String })
 
 function M.number(n)
 	--: is(n, Number)
@@ -285,6 +288,7 @@ end
 local function write(value, write_text)
 	--: is(value, Json)
 	--: is(write_text, Function({ String }, { String }))
+	--: returns(String)
 	if type(value) == "string" then return write_text(value) end
 	if type(value) == "number" then return M.number(value) end
 	if type(value) == "boolean" then return value and "true" or "false" end
@@ -305,10 +309,15 @@ local function write(value, write_text)
 	end
 	return "{" .. table.concat(parts, ",") .. "}"
 end
---: is_function(write, { Json, Function({ String }, { String }) }, { String })
-function M.write(value) return write(value, M.text) end
---: is_function(M.write, { Json }, { String })
-function M.write_any(value) return write(value, M.any_text) end
---: is_function(M.write_any, { Json }, { String })
+function M.write(value)
+	--: is(value, Json)
+	--: returns(String)
+	return write(value, M.text)
+end
+function M.write_any(value)
+	--: is(value, Json)
+	--: returns(String)
+	return write(value, M.any_text)
+end
 
 return M

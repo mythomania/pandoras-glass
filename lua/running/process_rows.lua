@@ -72,6 +72,7 @@ local DEEPEST = 64
 
 local function loaded(arguments)
 	--: is(arguments, String)
+	--: returns(Optional(String))
 	local parts = {} --: is(parts, List(String))
 	for one in arguments:gmatch("[^%z]+") do parts[#parts + 1] = one end
 	local loader = (parts[1] or ""):match("[^/]*$") or ""
@@ -86,20 +87,19 @@ local function loaded(arguments)
 	local program = ((called or parts[at] or ""):match("[^/]*$"))
 	return program ~= "" and program or nil
 end
---: is_function(loaded, { String }, { Optional(String) })
 
 local function number(name, value)
 	--: is(name, String); is(value, Number)
+	--: returns(property.OwnNumber)
 	local own = { is = "number", name = name, number = value } --: is(own, property.OwnNumber)
 	return own
 end
---: is_function(number, { String, Number }, { property.OwnNumber })
 local function text(name, value)
 	--: is(name, String); is(value, String)
+	--: returns(property.Text)
 	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
---: is_function(text, { String, String }, { property.Text })
 
 return function(options)
 	--: is(options, Options)
@@ -114,6 +114,7 @@ return function(options)
 
 	local function user_of(id)
 		--: is(id, Number)
+		--: returns(String)
 		local name = users[id]
 		if not name then
 			name = options.user_name(id) or tostring(id)
@@ -121,13 +122,13 @@ return function(options)
 		end
 		return name
 	end
-	--: is_function(user_of, { Number }, { String })
 
 	-- Reads that process and tells its row, if something of it is another than before.
 	local look_again = function(_) end --: is(look_again, Function({ Known }, {}))
 	local function acts(own, act)
 		--: is(own, Known)
 		--: is(act, Function({ running.RunningProgram, results.Told(results.Nothing) }, { Optional(results.Running) }))
+		--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(results.Nothing))
 			local program = options.program(own.pid, own.began)
@@ -138,10 +139,10 @@ return function(options)
 			return running_now or results.later(tools, told, results.failed(ENDED))
 		end
 	end
-	--: is_function(acts, { Known, Function({ running.RunningProgram, results.Told(results.Nothing) }, { Optional(results.Running) }) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 	local function row_of(own)
 		--: is(own, Known)
+		--: returns(rows.Row)
 		local all = { text(property.names.title, own.name), number("process_number", own.pid), text("state", own.state) } --: is(all, List(property.Property))
 		if own.command then all[#all + 1] = text("command", own.command) end
 		if own.parent > 0 then
@@ -167,11 +168,11 @@ return function(options)
 		own.row = row
 		return row
 	end
-	--: is_function(row_of, { Known }, { rows.Row })
 
 	-- What a process is called, and its command or nil, from the name that the kernel has for it.
 	local function name_process(pid, kernel_name)
 		--: is(pid, Number); is(kernel_name, String)
+		--: returns(String, Optional(String))
 		local arguments = read_file(("/proc/%d/cmdline"):format(pid)) or ""
 		-- The kernel keeps 15 bytes of the name of the file that was executed, which the first argument usually has whole. A name that is no beginning of that one is
 		-- what the process called itself (prctl(2), PR_SET_NAME), and says more than its arguments do.
@@ -181,11 +182,11 @@ return function(options)
 		local command = arguments:gsub("%z$", ""):gsub("%z", " ")
 		return name, command ~= "" and command or nil
 	end
-	--: is_function(name_process, { Number, String }, { String, Optional(String) })
 
 	-- Whether it's there, and whether something of it is another than the time before.
 	local function look(pid, now_ms)
 		--: is(pid, Number); is(now_ms, Number)
+		--: returns(Boolean, Boolean)
 		local stat = read_file(("/proc/%d/stat"):format(pid))
 		local state, parent, user_ticks, system_ticks, began = (stat or ""):match(STAT)
 		local says = type(state) == "string" and STATES[state] or nil
@@ -239,11 +240,11 @@ return function(options)
 		if is_new then known[pid], by_key[own.key] = own, own end
 		return true, is_other
 	end
-	--: is_function(look, { Number, Number }, { Boolean, Boolean })
 
 	-- In parts, as each row is written for who follows from afar.
 	local function tell(changes)
 		--: is(changes, rows.Changes)
+		--: returns()
 		if #changes.rows == 0 and #changes.gone == 0 then return end
 		local at = 1
 		local go_on = function() end
@@ -256,7 +257,6 @@ return function(options)
 		end
 		go_on()
 	end
-	--: is_function(tell, { rows.Changes }, {})
 	look_again = function(own)
 		if known[own.pid] ~= own or #followers == 0 then return end
 		local is_there, is_other = look(own.pid, tools.now_ms())
@@ -267,6 +267,7 @@ return function(options)
 	local again = function() end
 	-- One pass, others having their turn between its parts.
 	local function pass()
+		--: returns()
 		if is_looking then return end
 		is_looking = true
 		passes = passes + 1
@@ -329,7 +330,6 @@ return function(options)
 		end
 		tools.wake(go_on, tools.now_ms())
 	end
-	--: is_function(pass, {}, {})
 	again = function()
 		tools.wake(pass, nil)
 		if #followers > 0 then tools.wake(pass, tools.now_ms() + math.max(100, options.interval_ms())) end
@@ -338,12 +338,12 @@ return function(options)
 	-- done() once what is known is no older than a time of looking.
 	local function fresh(done)
 		--: is(done, Function({}, {}))
+		--: returns()
 		local last = last_ms
 		if not is_looking and last and tools.now_ms() - last <= math.max(100, options.interval_ms()) then return tools.wake(done, tools.now_ms()) end
 		waiting[#waiting + 1] = done
 		pass()
 	end
-	--: is_function(fresh, { Function({}, {}) }, {})
 
 	local listed = { list = function(told)
 		--: is(told, results.Told(results.Part(rows.Row)))
@@ -355,13 +355,13 @@ return function(options)
 			for _, own in pairs(known) do all[#all + 1] = own.row or row_of(own) end
 			local function part(from)
 				--: is(from, Number)
+				--: returns(results.Done(results.Part(rows.Row)))
 				local items = {} --: is(items, List(rows.Row))
 				for i = from, math.min(from + PART - 1, #all) do items[#items + 1] = all[i] end
 				local more = nil --: is(more, Optional(Function({ results.Told(results.Part(rows.Row)) }, { results.Running })))
 				if from + PART <= #all then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
 				return results.part(items, more, {})
 			end
-			--: is_function(part, { Number }, { results.Done(results.Part(rows.Row)) })
 			told(part(1))
 		end)
 		return { stop = function()

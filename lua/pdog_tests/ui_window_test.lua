@@ -34,6 +34,8 @@ local function plain(list, w, h) list:fill(0, 0, w, h, 0xffdddddd) end
 -- 34 px high, with a button at its end.
 local down, across = arrange.column(0, { 0, 1 }), arrange.row(0, { 1 })
 local function frame(program, close)
+	--: is(program, elements.Element); is(close, Function({}, {}))
+	--: returns(elements.Element)
 	return { kind = "group", arrange = down, children = {
 		{ kind = "group", arrange = across, is = { role = "title bar" }, children = {
 			{ kind = "drawing", draw = plain, args = {}, w = 0, h = 34 },
@@ -43,9 +45,9 @@ local function frame(program, close)
 		program,
 	} }
 end
---: is_function(frame, { elements.Element, Function({}, {}) }, { elements.Element })
 
 function T.a_title_bar_where_the_compositor_draws_none()
+	--: returns()
 	local comp = support.compositor.new({ globals = { wl_seat = 8 } })
 	local pressed, paused = 0, 0
 	local button = { kind = "drawing", key = "b", draw = box, args = {}, w = 0, h = 0,
@@ -54,20 +56,20 @@ function T.a_title_bar_where_the_compositor_draws_none()
 	local function point(x, y)
 		--: is(x, Number)
 		--: is(y, Number)
+		--: returns()
 		comp:event(comp:id("wl_pointer"), 2, u32(0) .. u32(x * 256) .. u32(y * 256))
 		comp:event(comp:id("wl_pointer"), 5, "")
 	end
-	--: is_function(point, { Number, Number }, {})
 	local function press(x, y)
 		--: is(x, Number)
 		--: is(y, Number)
+		--: returns()
 		point(x, y)
 		for down = 1, 0, -1 do
 			comp:event(comp:id("wl_pointer"), 3, u32(42) .. u32(0) .. u32(0x110) .. u32(down))
 			comp:event(comp:id("wl_pointer"), 5, "")
 		end
 	end
-	--: is_function(press, { Number, Number }, {})
 	local steps = {
 		function() comp:event(comp:id("wl_seat"), 0, u32(1)) end,
 		function() comp:event(comp:id("wl_pointer"), 0, u32(7) .. u32(comp.surface) .. u32(0) .. u32(0)) end,
@@ -88,6 +90,7 @@ function T.a_title_bar_where_the_compositor_draws_none()
 	--: is(steps, List(Function({}, {})))
 	local at = 0
 	comp.waiting = function()
+		--: returns(Boolean)
 		comp:frame()
 		comp:release()
 		at = at + 1
@@ -95,7 +98,6 @@ function T.a_title_bar_where_the_compositor_draws_none()
 		step()
 		return true
 	end
-	--: is_function(comp.waiting, {}, { Boolean })
 	local system = { now_ms = function() return comp.now end,
 		open_window = function() return comp:open({ width = 300, height = 200 }), nil end }
 	--: is(system, shows.System)
@@ -106,7 +108,6 @@ function T.a_title_bar_where_the_compositor_draws_none()
 	shown:run()
 	assert(ok and pressed == 1 and paused == 0 and closed == 1 and at == #steps)
 end
---: is_function(T.a_title_bar_where_the_compositor_draws_none, {}, {})
 
 local KEYMAP = [=[
 xkb_keymap {
@@ -123,6 +124,7 @@ xkb_keymap {
 ]=]
 
 function T.a_wheel_with_ctrl_and_shift()
+	--: returns()
 	local comp = support.compositor.new({ globals = { wl_seat = 8 } })
 	local kept, picture = keeping.new(nil), { px = support.memory.UInt32s(1), w = 1, h = 1 }
 	--: is(picture, paints.Image)
@@ -132,21 +134,25 @@ function T.a_wheel_with_ctrl_and_shift()
 	local function wheel(axis, steps)
 		--: is(axis, Number)
 		--: is(steps, Number)
+		--: returns()
 		comp:event(comp:id("wl_pointer"), 9, u32(axis) .. u32(steps * 120))
 		comp:event(comp:id("wl_pointer"), 4, u32(0) .. u32(axis) .. u32(steps * 15 * 256))
 		comp:event(comp:id("wl_pointer"), 5, "")
 	end
-	--: is_function(wheel, { Number, Number }, {})
 	local function hold(mask)
 		--: is(mask, Number)
+		--: returns()
 		comp:event(comp:id("wl_keyboard"), 4, u32(5) .. u32(mask) .. u32(0) .. u32(0) .. u32(0))
 	end
-	--: is_function(hold, { Number }, {})
 	local before, place = 0, kept:place("/map/all")
-	local function x() return place:out().x or 0 end
-	--: is_function(x, {}, { Number })
-	local function y() return place:out().offset end
-	--: is_function(y, {}, { Number })
+	local function x()
+		--: returns(Number)
+		return place:out().x or 0
+	end
+	local function y()
+		--: returns(Number)
+		return place:out().offset
+	end
 	local was_x, was_y = 0, 0
 	local steps = {
 		function() comp:event(comp:id("wl_seat"), 0, u32(3)) end,
@@ -185,6 +191,7 @@ function T.a_wheel_with_ctrl_and_shift()
 	--: is(steps, List(Function({}, {})))
 	local at = 0
 	comp.waiting = function()
+		--: returns(Boolean)
 		-- As long as something is still to be drawn.
 		comp.now = comp.now + 1000
 		comp:frame()
@@ -194,7 +201,6 @@ function T.a_wheel_with_ctrl_and_shift()
 		step()
 		return true
 	end
-	--: is_function(comp.waiting, {}, { Boolean })
 	local person = persons.new(support.style(16).fonts, 1, false)
 	local system = { now_ms = function() return comp.now end, open_window = function()
 		return comp:open({ width = 300, height = 800, read_keymap = function(text) return keyboards.from_text(text, function() return nil end) end }), nil
@@ -206,13 +212,14 @@ function T.a_wheel_with_ctrl_and_shift()
 	all:run()
 	assert(at == #steps)
 end
---: is_function(T.a_wheel_with_ctrl_and_shift, {}, {})
 
 -- In a window somebody has the focus from the start: who asks for it, else who had it the last time, else the first of what the page is about.
 function T.who_has_the_focus_when_a_window_opens()
+	--: returns()
 	local function focus(prepare, opens)
 		--: is(prepare, Function({ keeping.Kept, planes.Plane }, {}))
 		--: is(opens, Boolean)
+		--: returns(String)
 		local kept = keeping.new(nil)
 		local plane, list, clock = kept:plane("map"), plane_page.list(kept), { now = 0 }
 		--: is(clock, trials.Clock)
@@ -226,26 +233,25 @@ function T.who_has_the_focus_when_a_window_opens()
 			root = shown.new({ person = person, kept = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
 		return t.ui.hub.focus or "nobody"
 	end
-	--: is_function(focus, { Function({ keeping.Kept, planes.Plane }, {}), Boolean }, { String })
-	local function nothing() end
-	--: is_function(nothing, {}, {})
+	local function nothing()
+		--: returns()
+	end
 	assert(focus(nothing, true) == "/map/all", focus(nothing, true))
 	assert(focus(nothing, false) == "nobody", "a browser gives it to nobody")
 	local function before(kept)
 		--: is(kept, keeping.Kept)
+		--: returns()
 		kept:set_focus("/actions/whole", false)
 	end
-	--: is_function(before, { keeping.Kept }, {})
 	assert(focus(before, true) == "/actions/whole", "as it was")
 	local function asks(kept, plane)
 		--: is(kept, keeping.Kept)
 		--: is(plane, planes.Plane)
+		--: returns()
 		before(kept)
 		plane:ask()
 	end
-	--: is_function(asks, { keeping.Kept, planes.Plane }, {})
 	assert(focus(asks, true) == "/map/all", "who asks")
 end
---: is_function(T.who_has_the_focus_when_a_window_opens, {}, {})
 
 return T

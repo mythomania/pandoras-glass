@@ -16,6 +16,7 @@ local M = {}
 -- A File that is only in memory. holder: has its content after each change.
 local function held(tools, holder)
 	--: is(tools, zips.Tools); is(holder, Holder)
+	--: returns(files.File)
 	local content = holder.content
 	return { is_same_as = function() return true end, size_bytes = #content, changed_at_unix_seconds = nil, is_program = nil, loses_if_changed = {}, read = function(told) return results.later(tools, told, results.done(content)) end, read_part = function(range, told)
 		return results.later(tools, told, results.done(content:sub(range.from_byte + 1, range.from_byte + range.count_bytes)))
@@ -24,10 +25,10 @@ local function held(tools, holder)
 		return results.later(tools, told, results.done(held(tools, holder)))
 	end }
 end
---: is_function(held, { zips.Tools, Holder }, { files.File })
 
 local function open_folder(tools, file, told)
 	--: is(tools, zips.Tools); is(file, files.File); is(told, results.Told(folders.Folder))
+	--: returns(results.Running)
 	return zips(tools).look_inside(file, function(looked)
 		if looked.is ~= "done" then return told(looked) end
 		local inside = looked.value
@@ -35,19 +36,21 @@ local function open_folder(tools, file, told)
 		told(results.done(inside.folder))
 	end)
 end
---: is_function(open_folder, { zips.Tools, files.File, results.Told(folders.Folder) }, { results.Running })
 
 function M.open_file(tools, original, told)
 	--: is(tools, zips.Tools); is(original, files.File); is(told, results.Told(Archive))
+	--: returns(results.Running)
 	local steps, found = results.steps(), {}
 	--: is(found, Map(String, files.File))
 	local function look(folder, before, next_)
 		--: is(folder, folders.Folder); is(before, String); is(next_, Function({}, {}))
+		--: returns()
 		steps.now(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return told(listed) end
 			local left = listed.value
 			local function go_on()
+				--: returns()
 				local entry = table.remove(left)
 				if not entry then return next_() end
 				if entry.is == "folder" then return look(entry, before .. entry.name .. "/", go_on)
@@ -55,11 +58,9 @@ function M.open_file(tools, original, told)
 				else return go_on() end
 				go_on()
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end))
 	end
-	--: is_function(look, { folders.Folder, String, Function({}, {}) }, {})
 	steps.now(open_folder(tools, original, function(opened)
 	if opened.is ~= "done" then return told(opened) end
 	look(opened.value, "", function()
@@ -78,6 +79,7 @@ function M.open_file(tools, original, told)
 			--: is(own, Optional(folders.Folder)); is(go_on, Optional(Function({}, {})))
 			local function put(folder, names, text)
 				--: is(folder, folders.Folder); is(names, List(String)); is(text, String)
+				--: returns()
 				local name = table.remove(names, 1) or ""
 				writing.now(results.list_all(folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
@@ -113,7 +115,6 @@ function M.open_file(tools, original, told)
 					end))
 				end))
 			end
-			--: is_function(put, { folders.Folder, List(String), String }, {})
 			go_on = function()
 				if writing.is_stopped() then return heard({ is = "stopped" }) end
 				local path = table.remove(left)
@@ -140,8 +141,10 @@ function M.open_file(tools, original, told)
 	end))
 	return steps.running
 end
---: is_function(M.open_file, { zips.Tools, files.File, results.Told(Archive) }, { results.Running })
-function M.open(tools, content, told) return M.open_file(tools, held(tools, { content = content }), told) end
---: is_function(M.open, { zips.Tools, String, results.Told(Archive) }, { results.Running })
+function M.open(tools, content, told)
+	--: is(tools, zips.Tools); is(content, String); is(told, results.Told(Archive))
+	--: returns(results.Running)
+	return M.open_file(tools, held(tools, { content = content }), told)
+end
 
 return M

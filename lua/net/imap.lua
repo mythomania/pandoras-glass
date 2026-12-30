@@ -42,17 +42,17 @@ local LEFT_OUT = { idle = true, starttls = true, authenticate = true, uid = true
 local function literal_end(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Optional(Number))
 	local count, stop = text:match("^{(%d+)%+?}\r\n()", at)
 	if not count or not stop then return nil end
 	local to = stop + (tonumber(count) or 0)
 	return to <= #text + 1 and to or nil
 end
---: is_function(literal_end, { String, Number }, { Optional(Number) })
 local function literal(value)
 	--: is(value, Json)
+	--: returns(Optional(String))
 	return type(value) == "string" and "{" .. #value .. "}\r\n" .. value or nil
 end
---: is_function(literal, { Json }, { Optional(String) })
 local function after_count(text)
 	--: is(text, String)
 	return (text:gsub("^{%d+%+?}\r\n", "", 1))
@@ -87,6 +87,7 @@ local WHOLE = { ["date-time"] = true, ["sequence-set"] = true, ["uid-set"] = tru
 
 function M.speaker(text)
 	--: is(text, String)
+	--: returns(Speech)
 	local grammar, problems = abnf.read(text)
 	local gaps = {}
 	--: is(gaps, List(schema.Gap))
@@ -109,6 +110,7 @@ function M.speaker(text)
 	end
 	local function add_words(nodes)
 		--: is(nodes, List(abnf.Node))
+		--: returns()
 		for _, one in ipairs(nodes) do
 			if one.is == "text" then add(one.text:lower(), "", {})
 			elseif one.is == "one of" then add_words(one.nodes)
@@ -121,7 +123,6 @@ function M.speaker(text)
 			else gaps[#gaps + 1] = { place = "command", what = "one that isn't a word or a rule" } end
 		end
 	end
-	--: is_function(add_words, { List(abnf.Node) }, {})
 	for _, group in ipairs({ "command-any", "command-nonauth", "command-auth", "command-select" }) do
 		local node = grammar.rules[group]
 		if node then add_words({ node }) end
@@ -137,13 +138,13 @@ function M.speaker(text)
 	end
 	return { speaker = speaker, about = { name = "IMAP", about = "", operations = operations, names = speaker.names, gaps = gaps }, rules = rules, words = words, only = only }
 end
---: is_function(M.speaker, { String }, { Speech })
 
 -- The command without its tag.
 function M.command(speech, name, arguments)
 	--: is(speech, Speech)
 	--: is(name, String)
 	--: is(arguments, services.Arguments)
+	--: returns(Optional(String), Optional(String))
 	local rule = speech.rules[name] or error("there is no " .. name, 0)
 	if rule == "" then return name:upper(), nil end
 	local only, word = speech.only[name], speech.words[name] or ""
@@ -153,7 +154,6 @@ function M.command(speech, name, arguments)
 	local text, why = speech.speaker.write(rule, { is = "object", fields = { [word] = inner } })
 	return text and (name:find("^uid ") and "UID " or "") .. text, why
 end
---: is_function(M.command, { Speech, String, services.Arguments }, { Optional(String), Optional(String) })
 
 --: Command = { text = String, ended = Function({ services.Outcome }, {}), hear = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})), is_idle = Boolean }
 --: Session = { send = Function({ Command }, {}), rest = Function({}, {}), close = Function({}, {}) }
@@ -386,6 +386,7 @@ function M.connect(tools, reach, speech, keys)
 	--: is(reach, streams.Reach)
 	--: is(speech, Speech)
 	--: is(keys, Optional(Keys))
+	--: returns(services.Connection)
 	local followers = 0
 	local tell = function() end
 	--: is(tell, Function({ services.Happening }, {}))
@@ -447,6 +448,5 @@ function M.connect(tools, reach, speech, keys)
 		close = function() kept.close(function(session) session.close() end) end,
 	}
 end
---: is_function(M.connect, { Tools, streams.Reach, Speech, Optional(Keys) }, { services.Connection })
 
 return M

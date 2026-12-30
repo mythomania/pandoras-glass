@@ -45,25 +45,27 @@ local MOST_MS = 6
 
 local function shape_of(kind, box, round, border)
 	--: is(kind, String); is(box, Box); is(round, Number); is(border, Optional(Number))
+	--: returns(shapes.Shape)
 	local across, down = box.w / 2, box.h / 2
 	return { x = box.x, y = box.y, w = box.w, h = box.h, round = kind ~= "ellipse" and round or nil, corners = kind == "ellipse" and { across, down, across, down, across, down, across, down } or nil, border = border }
 end
---: is_function(shape_of, { String, Box, Number, Optional(Number) }, { shapes.Shape })
 
 function M.new(font, now_ms)
 	--: is(font, Function({ Number }, { layouts.Wanted })); is(now_ms, Function({}, { Number }))
+	--: returns(Drawn)
 	local known = weak_map() --: is(known, Map(Item, Kept))
 	local by_what = weak_map() --: is(by_what, Map(boards.What, Kept))
 	local function laid(words, width)
 		--: is(words, painting.Words); is(width, Number)
+		--: returns(layouts.Layout)
 		local style = font(words.size)
 		local layout = layouts.new(words.text, { fonts = style.fonts, size = words.size, align = words.align })
 		if words.is_wrapped then layout:set_width(width) end
 		return layout
 	end
-	--: is_function(laid, { painting.Words, Number }, { layouts.Layout })
 	local function pen_on(list, halo)
 		--: is(list, display.DisplayList); is(halo, Optional(display.Halo))
+		--: returns(painting.Pen)
 		return { shape = function(kind, box, round, color) list:shape(shape_of(kind, box, round, nil), color) end,
 			border = function(kind, box, round, wide, color) list:shape(shape_of(kind, box, round, wide), color) end,
 			polygon = function(points, color)
@@ -94,12 +96,12 @@ function M.new(font, now_ms)
 				list:group(own, { map = { is_across and -1 or 1, 0, 0, is_down and -1 or 1, is_across and 2 * box.x + box.w or 0, is_down and 2 * box.y + box.h or 0 } })
 			end }
 	end
-	--: is_function(pen_on, { display.DisplayList, Optional(display.Halo) }, { painting.Pen })
 
 	-- What was left out: from `at` on it isn't made yet.
 	local left, at, how, how_scale = {}, 1, nil, 1 --: is(left, List(Item)); is(how, Optional(Look))
 	local function made(item, look, scale)
 		--: is(item, Item); is(look, Look); is(scale, Number)
+		--: returns(Optional(Kept), Boolean, Optional(Function({}, { Kept })))
 		local there, image, why = painting.needs(item, look.sources)
 		local is_far, before = painting.is_far(item, scale), known[item]
 		if not before then
@@ -116,7 +118,6 @@ function M.new(font, now_ms)
 			return new
 		end
 	end
-	--: is_function(made, { Item, Look, Number }, { Optional(Kept), Boolean, Optional(Function({}, { Kept })) })
 
 	return { measure = function(text, size)
 		local layout = laid({ text = text, size = size, align = "left", is_wrapped = false, is_middle = false, is_cut = false, is_bare = true }, 0)
@@ -137,10 +138,10 @@ function M.new(font, now_ms)
 		-- run: those that are moved and follow each other, which get one map together instead of one each.
 		local ids, run = moved and moved.ids, nil --: is(run, Optional(display.DisplayList))
 		local function end_run()
+			--: returns()
 			if run and moved then all:group(run, { map = { 1, 0, 0, 1, moved.dx, moved.dy } }) end
 			run = nil
 		end
-		--: is_function(end_run, {}, {})
 		left, at, how, how_scale = {}, 1, look, scale
 		if look.back then all:shape({ x = area.x, y = area.y, w = area.w, h = area.h }, look.back) end
 		for _, item in ipairs(painting.visible(board, area, scale, moved)) do
@@ -165,6 +166,5 @@ function M.new(font, now_ms)
 		return is_whole
 	end }
 end
---: is_function(M.new, { Function({ Number }, { layouts.Wanted }), Function({}, { Number }) }, { Drawn })
 
 return M

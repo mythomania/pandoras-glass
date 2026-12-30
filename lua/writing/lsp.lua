@@ -61,14 +61,14 @@ local NOTHING = {} --: is(NOTHING, Fields)
 local NULL = { is = "null" } --: is(NULL, Json)
 local function object(fields)
 	--: is(fields, Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Fields }, { Json })
 local function list(items)
 	--: is(items, List(Json))
+	--: returns(Json)
 	return { is = "list", items = items }
 end
---: is_function(list, { List(Json) }, { Json })
 
 local escaped, plain_uri = lsp_texts.escaped, lsp_texts.plain
 
@@ -76,50 +76,54 @@ local escaped, plain_uri = lsp_texts.escaped, lsp_texts.plain
 local lined, lines_known = nil, {} --: is(lined, Optional(String)); is(lines_known, List(Number))
 local function lines_of(text)
 	--: is(text, String)
+	--: returns(List(Number))
 	if text ~= lined then lined, lines_known = text, lsp_texts.lines(text) end
 	return lines_known
 end
---: is_function(lines_of, { String }, { List(Number) })
 local function cut(text)
 	--: is(text, String)
+	--: returns(String)
 	return #text > LONGEST_SEEN and text:sub(1, LONGEST_SEEN):gsub("[\192-\255][\128-\191]*$", "") or text
 end
---: is_function(cut, { String }, { String })
 local function seen_at(content, from_byte, to_byte)
 	--: is(content, String); is(from_byte, Number); is(to_byte, Number)
+	--: returns(helpers.SeenPlace)
 	local lines = lines_of(content)
 	local line = lsp_texts.position_of(content, lines, from_byte, true)
 	local starts = lines[line + 1] or 1
 	return { line_number = line + 1, line_text = cut(content:match("^[^\r\n]*", starts) or ""), name_text = cut(content:sub(from_byte + 1, to_byte)) }
 end
---: is_function(seen_at, { String, Number, Number }, { helpers.SeenPlace })
 
 local function position_of(text, byte, is_utf8)
 	--: is(text, String); is(byte, Number); is(is_utf8, Boolean)
+	--: returns(Json)
 	local line, character = lsp_texts.position_of(text, lines_of(text), byte, is_utf8)
 	return object({ line = line, character = character })
 end
---: is_function(position_of, { String, Number, Boolean }, { Json })
 local function byte_of(text, position, is_utf8)
 	--: is(text, String); is(position, Optional(Json)); is(is_utf8, Boolean)
+	--: returns(Number)
 	local own = fields_of(position) or NOTHING
 	return lsp_texts.byte_of(text, lines_of(text), number_of(own.line) or 0, number_of(own.character) or 0, is_utf8)
 end
---: is_function(byte_of, { String, Optional(Json), Boolean }, { Number })
 
 function M.helper(options)
 	--: is(options, Options)
+	--: returns(helpers.Helper)
 	local tools, server_name = options.tools, options.server_name or "The language server"
 	local before = "file://" .. escaped((options.place.path:gsub("/$", ""))) .. "/"
-	local function uri_of(name) return before .. escaped(name) end
-	--: is_function(uri_of, { String }, { String })
+	local function uri_of(name)
+		--: is(name, String)
+		--: returns(String)
+		return before .. escaped(name)
+	end
 	-- nil for what isn't in the folder, such as the libraries of a language.
 	local function name_of(uri)
 		--: is(uri, String)
+		--: returns(Optional(String))
 		local whole, start = plain_uri(uri), plain_uri(before)
 		return whole:sub(1, #start) == start and whole:sub(#start + 1) or nil
 	end
-	--: is_function(name_of, { String }, { Optional(String) })
 
 	local session, opening, stop_opening, is_closed = nil, nil, nil, false
 	--: is(session, Optional(Session)); is(opening, Optional(List(Opened))); is(stop_opening, Optional(Function({}, {})))
@@ -132,6 +136,7 @@ function M.helper(options)
 	end
 	local function forget(own)
 		--: is(own, Session)
+		--: returns()
 		local unfollow = own.unfollow
 		own.unfollow = nil
 		if unfollow then unfollow() end
@@ -141,37 +146,37 @@ function M.helper(options)
 			if look then look() end
 		end
 	end
-	--: is_function(forget, { Session }, {})
 	local function lost(why)
 		--: is(why, String)
+		--: returns()
 		local own, waiting = session, opening
 		session, opening = nil, nil
 		if own then forget(own) end
 		for _, one in ipairs(waiting or {}) do one(nil, why) end
 	end
-	--: is_function(lost, { String }, {})
 	local function ended_itself(why)
 		--: is(why, String)
+		--: returns()
 		local had_texts = session ~= nil
 		ends[#ends + 1] = tools.now_ms()
 		if #ends > MOST_ENDS then table.remove(ends, 1) end
 		lost(why)
 		if had_texts then find_more() end
 	end
-	--: is_function(ended_itself, { String }, {})
 	-- Nobody has a text open, so it isn't needed.
 	local function end_unused(own)
 		--: is(own, Session)
+		--: returns()
 		if session ~= own or next(own.texts) ~= nil then return end
 		session = nil
 		forget(own)
 		own.stop()
 	end
-	--: is_function(end_unused, { Session }, {})
 
 	-- Starts a server. heard(method, params): it said something by itself. ended(why): once, unless it was stopped. ready(server, what it can do)
 	local function launch(heard, ended, ready)
 		--: is(heard, Function({ String, Fields }, {})); is(ended, Function({ String }, {})); is(ready, Function({ Server, Fields }, {}))
+		--: returns(Function({}, {}))
 		local program, given, is_over = options.program, {}, false
 		--: is(given, List(places_of.Place))
 		for _, one in ipairs(options.call.places) do given[#given + 1] = one end
@@ -181,6 +186,7 @@ function M.helper(options)
 		--: is(peer, Optional(rpc.Peer)); is(stop, Optional(Function({}, {})))
 		local function finish(why)
 			--: is(why, Optional(String))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			local own_peer, own_stop = peer, stop
@@ -188,7 +194,6 @@ function M.helper(options)
 			if own_peer then own_peer.fail() end
 			if why then ended(why) end
 		end
-		--: is_function(finish, { Optional(String) }, {})
 		local function broken() finish(server_name .. " sent something invalid") end
 		local push = lsp_texts.framed(function(message)
 			local own_peer = peer
@@ -248,15 +253,15 @@ function M.helper(options)
 		tools.wake(function() if not has_begun then finish(server_name .. " doesn't respond") end end, tools.now_ms() + options.patience_ms)
 		return function() finish(nil) end
 	end
-	--: is_function(launch, { Function({ String, Fields }, {}), Function({ String }, {}), Function({ Server, Fields }, {}) }, { Function({}, {}) })
 
 	local function opened_in(peer, text, version)
 		--: is(peer, rpc.Peer); is(text, Text); is(version, Number)
+		--: returns()
 		peer.note("textDocument/didOpen", { textDocument = object({ uri = text.uri, languageId = text.language, version = version, text = text.content }) })
 	end
-	--: is_function(opened_in, { rpc.Peer, Text, Number }, {})
 	local function accept(text, version, problems)
 		--: is(text, Text); is(version, Number); is(problems, List(Json))
+		--: returns()
 		if text.version ~= version then return end
 		local was_known = text.problems ~= nil
 		text.problems = problems
@@ -265,19 +270,19 @@ function M.helper(options)
 		for _, one in ipairs(all) do one(problems) end
 		if was_known then find_more() end
 	end
-	--: is_function(accept, { Text, Number, List(Json) }, {})
 	-- Asks a server that has never seen another version of this text.
 	local function look_at(own, text)
 		--: is(own, Session); is(text, Text)
+		--: returns()
 		if text.look then return end
 		local version, stop = text.version, nil
 		--: is(stop, Optional(Function({}, {})))
 		local function finish()
+			--: returns()
 			local own_stop = stop
 			stop, text.look = nil, nil
 			if own_stop then own_stop() end
 		end
-		--: is_function(finish, {}, {})
 		stop = launch(function(method, params)
 			--: is(method, String); is(params, Fields)
 			if not stop or method ~= "textDocument/publishDiagnostics" or plain_uri(text_of(params.uri) or "") ~= plain_uri(text.uri) then return end
@@ -290,11 +295,11 @@ function M.helper(options)
 		text.look = finish
 		tools.wake(function() if text.look == finish then finish() end end, tools.now_ms() + options.patience_ms)
 	end
-	--: is_function(look_at, { Session, Text }, {})
 
 	-- Others changed files of the folder.
 	local function files_changed(own, changed)
 		--: is(own, Session); is(changed, Optional(List(commands.Change)))
+		--: returns()
 		if session ~= own then return end
 		if not changed then
 			-- Nothing in the protocol says that, but one that starts anew reads everything.
@@ -312,11 +317,11 @@ function M.helper(options)
 		else for _, text in pairs(own.texts) do own.peer.note("textDocument/didSave", { textDocument = object({ uri = text.uri }) }) end end
 		find_more()
 	end
-	--: is_function(files_changed, { Session, Optional(List(commands.Change)) }, {})
 
 	-- Gives how to wait no longer.
 	local function connect(done)
 		--: is(done, Opened)
+		--: returns(Function({}, {}))
 		if session then
 			done(session, "")
 			return function() end
@@ -364,14 +369,16 @@ function M.helper(options)
 		end)
 		return leave
 	end
-	--: is_function(connect, { Opened }, { Function({}, {}) })
 
 	-- As helper.lua has it: the text has to be opened again.
-	local function no_server() return { is = "not now", why = server_name .. " ended", again_in_ms = nil } end
-	--: is_function(no_server, {}, { results.NotNow })
+	local function no_server()
+		--: returns(results.NotNow)
+		return { is = "not now", why = server_name .. " ended", again_in_ms = nil }
+	end
 	-- What is asked, as a Running. A server that ended is asked nothing any more, and nobody else is.
 	local function ask(own, method, params, told, next_)
 		--: is(own, Session); is(method, String); is(params, Fields); is(told, results.Told(T)); is(next_, Function({ Json }, {}))
+		--: returns(results.Running)
 		local is_over, id = false, nil
 		--: is(id, Optional(Number))
 		if session ~= own then return results.later(tools, told, no_server()) end
@@ -405,11 +412,11 @@ function M.helper(options)
 			tools.wake(function() told({ is = "stopped" }) end, tools.now_ms())
 		end }
 	end
-	--: is_function(ask, { Session, String, Fields, results.Told(T), Function({ Json }, {}) }, { results.Running })
 
 	-- The content of files that places are in: what is open, or what is in the folder.
 	local function read_files(own, uris, steps, fail, next_)
 		--: is(own, Session); is(uris, List(String)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Map(String, String) }, {}))
+		--: returns()
 		local contents, left, seen = {}, {}, {}
 		--: is(contents, Map(String, String)); is(left, List(String)); is(seen, Set(String))
 		for _, uri in ipairs(uris) do
@@ -418,6 +425,7 @@ function M.helper(options)
 			seen[uri] = true
 		end
 		local function go()
+			--: returns()
 			local uri = table.remove(left)
 			if not uri then return next_(contents) end
 			local names = {}
@@ -425,6 +433,7 @@ function M.helper(options)
 			for name in (name_of(uri) or ""):gmatch("[^/]+") do names[#names + 1] = name end
 			local function find(at, i)
 				--: is(at, folders.Folder); is(i, Number)
+				--: returns()
 				steps.now(folders.find(at, names[i] or "", function(found)
 					if found.is ~= "done" then return fail(found) end
 					local entry = found.value
@@ -437,17 +446,15 @@ function M.helper(options)
 					end))
 				end))
 			end
-			--: is_function(find, { folders.Folder, Number }, {})
 			find(options.folder, 1)
 		end
-		--: is_function(go, {}, {})
 		go()
 	end
-	--: is_function(read_files, { Session, List(String), results.Steps, Function({ results.Trouble }, {}), Function({ Map(String, String) }, {}) }, {})
 
 	-- count: own.count_changes when it was asked. The places are only right for the texts as they were then.
 	local function changes_of(own, spots, count, steps, fail, next_)
 		--: is(own, Session); is(spots, List(Spot)); is(count, Number); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(helpers.TextChange), Map(String, String) }, {}))
+		--: returns()
 		local uris, is_other = {}, own.count_changes ~= count
 		--: is(uris, List(String))
 		for i, one in ipairs(spots) do
@@ -474,21 +481,21 @@ function M.helper(options)
 			next_(changes, by_name)
 		end)
 	end
-	--: is_function(changes_of, { Session, List(Spot), Number, results.Steps, Function({ results.Trouble }, {}), Function({ List(helpers.TextChange), Map(String, String) }, {}) }, {})
 
 	-- All texts of a WorkspaceEdit; nil if it also makes, renames or removes files.
 	local function spots_of(value)
 		--: is(value, Optional(Json))
+		--: returns(Optional(List(Spot)))
 		local edit, spots = fields_of(value) or NOTHING, {}
 		--: is(spots, List(Spot))
 		local function add(uri, version, edits)
 			--: is(uri, String); is(version, Optional(Number)); is(edits, Optional(Json))
+			--: returns()
 			for _, one in ipairs(items_of(edits) or {}) do
 				local own = fields_of(one) or NOTHING
 				spots[#spots + 1] = { uri = uri, version = version, range = own.range or NULL, text = text_of(own.newText) or "" }
 			end
 		end
-		--: is_function(add, { String, Optional(Number), Optional(Json) }, {})
 		local changes, listed = fields_of(edit.changes) or NOTHING, items_of(edit.documentChanges)
 		if listed then
 			for _, one in ipairs(listed) do
@@ -500,11 +507,11 @@ function M.helper(options)
 		else for _, uri in ipairs(schema.sorted(changes)) do add(uri, nil, changes[uri]) end end
 		return spots
 	end
-	--: is_function(spots_of, { Optional(Json) }, { Optional(List(Spot)) })
 
 	-- What is said about something, in all the ways in which it's written.
 	local function said_in(value)
 		--: is(value, Optional(Json))
+		--: returns(String)
 		local text, own, many = text_of(value), fields_of(value), items_of(value)
 		if text then return text end
 		if own then
@@ -519,11 +526,11 @@ function M.helper(options)
 		end
 		return table.concat(all, "\n\n")
 	end
-	--: is_function(said_in, { Optional(Json) }, { String })
 
 	-- From now on, the text has this content.
 	local function put(own, text, new)
 		--: is(own, Session); is(text, Text); is(new, String)
+		--: returns()
 		text.content, text.version, text.problems = new, text.version + 1, nil
 		local waiting, look = text.waiting, text.look
 		text.waiting, own.versions[plain_uri(text.uri)], own.count_changes = {}, text.version, own.count_changes + 1
@@ -531,9 +538,9 @@ function M.helper(options)
 		own.peer.note("textDocument/didChange", { textDocument = object({ uri = text.uri, version = text.version }), contentChanges = list({ object({ text = new }) }) })
 		for _, one in ipairs(waiting) do one({}) end
 	end
-	--: is_function(put, { Session, Text, String }, {})
 	local function release(own, text, hold)
 		--: is(own, Session); is(text, Text); is(hold, TextHold)
+		--: returns()
 		local key = plain_uri(text.uri)
 		if not hold.at_version or session ~= own or own.texts[key] ~= text then return end
 		hold.at_version, text.count_holds = nil, text.count_holds - 1
@@ -545,23 +552,26 @@ function M.helper(options)
 		own.peer.note("textDocument/didClose", { textDocument = object({ uri = text.uri }) })
 		end_unused(own)
 	end
-	--: is_function(release, { Session, Text, TextHold }, {})
 
 	local function text_of_session(own, name, text, hold)
 		--: is(own, Session); is(name, String); is(text, Text); is(hold, TextHold)
+		--: returns(helpers.OpenText)
 		local uri, content, version = text.uri, text.content, text.version
 		hold.at_version = version
 		local document = object({ uri = uri })
-		local function is_current() return session == own and own.texts[plain_uri(uri)] == text and text.version == version end
-		--: is_function(is_current, {}, { Boolean })
+		local function is_current()
+			--: returns(Boolean)
+			return session == own and own.texts[plain_uri(uri)] == text and text.version == version
+		end
 		local function trouble()
+			--: returns(results.Trouble)
 			if session ~= own then return no_server() end
 			return results.failed("this text was changed or closed since")
 		end
-		--: is_function(trouble, {}, { results.Trouble })
 		-- As ask, but an answer that comes after this text has changed is one about another. next(the answer, own.count_changes when it was asked)
 		local function ask_now(method, params, told, next_)
 			--: is(method, String); is(params, Fields); is(told, results.Told(T)); is(next_, Function({ Json, Number }, {}))
+			--: returns(results.Running)
 			if not is_current() then return results.later(tools, told, trouble()) end
 			local count = own.count_changes
 			return ask(own, method, params, told, function(answer)
@@ -569,14 +579,20 @@ function M.helper(options)
 				next_(answer, count)
 			end)
 		end
-		--: is_function(ask_now, { String, Fields, results.Told(T), Function({ Json, Number }, {}) }, { results.Running })
-		local function where(at_byte) return object({ uri = uri }), position_of(content, at_byte, own.is_utf8) end
-		--: is_function(where, { Number }, { Json, Json })
-		local function has(what) return own.can[what] ~= nil and own.can[what] ~= false and not (type(own.can[what]) == "table" and fields_of(own.can[what]) == nil) end
-		--: is_function(has, { String }, { Boolean })
+		local function where(at_byte)
+			--: is(at_byte, Number)
+			--: returns(Json, Json)
+			return object({ uri = uri }), position_of(content, at_byte, own.is_utf8)
+		end
+		local function has(what)
+			--: is(what, String)
+			--: returns(Boolean)
+			return own.can[what] ~= nil and own.can[what] ~= false and not (type(own.can[what]) == "table" and fields_of(own.can[what]) == nil)
+		end
 
 		local function places(method, more)
 			--: is(method, String); is(more, Fields)
+			--: returns(Function({ Number, results.Told(List(helpers.TextPlace)) }, { results.Running }))
 			return function(at_byte, told)
 				--: is(at_byte, Number); is(told, results.Told(List(helpers.TextPlace)))
 				local steps = results.steps()
@@ -612,10 +628,10 @@ function M.helper(options)
 				return steps.running
 			end
 		end
-		--: is_function(places, { String, Fields }, { Function({ Number, results.Told(List(helpers.TextPlace)) }, { results.Running }) })
 
 		local function problem_of(value)
 			--: is(value, Json)
+			--: returns(helpers.Problem)
 			local said = fields_of(value) or NOTHING
 			local range = fields_of(said.range) or NOTHING
 			local severity = number_of(said.severity) or 1
@@ -631,6 +647,7 @@ function M.helper(options)
 					--: is(all, List(helpers.Fix))
 					local function go(i)
 						--: is(i, Number)
+						--: returns()
 						local one = left[i]
 						if one == nil then return told(results.done(all)) end
 						local action = fields_of(one) or NOTHING
@@ -642,7 +659,6 @@ function M.helper(options)
 							go(i + 1)
 						end)
 					end
-					--: is_function(go, { Number }, {})
 					go(1)
 				end))
 				return steps.running
@@ -650,20 +666,20 @@ function M.helper(options)
 			--: is(problem, helpers.Problem)
 			return problem
 		end
-		--: is_function(problem_of, { Json }, { helpers.Problem })
 
 		local function list_problems(told)
 			--: is(told, results.Told(List(helpers.Problem)))
+			--: returns(results.Running)
 			if not is_current() then return results.later(tools, told, trouble()) end
 			local function tell(problems)
 				--: is(problems, List(Json))
+				--: returns()
 				local all = {}
 				--: is(all, List(helpers.Problem))
 				for i, one in ipairs(problems) do all[i] = problem_of(one) end
 				table.sort(all, function(a, b) if a.from_byte ~= b.from_byte then return a.from_byte < b.from_byte end return a.to_byte < b.to_byte end)
 				told(results.done(all))
 			end
-			--: is_function(tell, { List(Json) }, {})
 			if has("diagnosticProvider") then return ask_now("textDocument/diagnostic", { textDocument = document }, told, function(result) tell(items_of((fields_of(result) or NOTHING).items) or {}) end) end
 			local is_over = false
 			local function finish(result)
@@ -695,7 +711,6 @@ function M.helper(options)
 			end
 			return { stop = function() tools.wake(function() finish({ is = "stopped" }) end, tools.now_ms()) end }
 		end
-		--: is_function(list_problems, { results.Told(List(helpers.Problem)) }, { results.Running })
 
 		local result = { name = name, content = content, list_problems = list_problems, change = function(new, told)
 			--: is(new, String); is(told, results.Told(helpers.OpenText))
@@ -760,7 +775,6 @@ function M.helper(options)
 		--: is(result, helpers.OpenText)
 		return result
 	end
-	--: is_function(text_of_session, { Session, String, Text, TextHold }, { helpers.OpenText })
 
 	return { open = function(new, told)
 		--: is(new, helpers.NewText); is(told, results.Told(helpers.OpenText))
@@ -770,11 +784,11 @@ function M.helper(options)
 		--: is(leave, Optional(Function({}, {})))
 		local function finish(result)
 			--: is(result, results.Result(helpers.OpenText))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			told(result)
 		end
-		--: is_function(finish, { results.Result(helpers.OpenText) }, {})
 		tools.wake(function()
 			if is_over then return end
 			leave = connect(function(own, why)
@@ -814,6 +828,5 @@ function M.helper(options)
 		return results.later(tools, told, results.nothing)
 	end }
 end
---: is_function(M.helper, { Options }, { helpers.Helper })
 
 return M

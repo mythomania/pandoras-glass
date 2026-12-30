@@ -18,6 +18,7 @@ M.text = selections.text
 
 function M.file(o)
 	--: is(o, File)
+	--: returns(selections.Offered)
 	local types, by_type, known, waiting = { "text/uri-list", "x-special/gnome-copied-files" }, {}, nil, nil
 	--: is(types, List(String))
 	--: is(by_type, Map(String, Function({ Function({ Optional(String), Optional(String) }, {}) }, {})))
@@ -65,6 +66,5 @@ function M.file(o)
 		end)
 	end }
 end
---: is_function(M.file, { File }, { selections.Offered })
 
 return M

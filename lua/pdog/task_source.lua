@@ -18,6 +18,7 @@ local MOST_NOTES, MOST = 30, 20
 
 local function new(o)
 	--: is(o, Options)
+	--: returns(sources.Source)
 	return { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
 		return { ask = function(words, add, ended)
 			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
@@ -31,20 +32,20 @@ local function new(o)
 			local notes_read, count, reading, is_over, is_stopped, is_told, stops = 0, 0, 0, false, false, false, {}
 			--: is(stops, List(results.Running))
 			local function maybe_end()
+				--: returns()
 				if not is_over or reading > 0 or is_stopped or is_told then return end
 				is_told = true
 				ended(nil)
 			end
-			--: is_function(maybe_end, {}, {})
 			-- With as many as are listed, nothing more is looked for: the work is for what is shown, not for all that is there.
 			local function enough()
+				--: returns()
 				local looked = stops[1]
 				if is_over or not looked or notes_read < MOST_NOTES and count < MOST then return end
 				looked.stop()
 				is_over = true
 				maybe_end()
 			end
-			--: is_function(enough, {}, {})
 			local looked = o.look(words, function(found)
 				if is_stopped then return end
 				local notes = notes_source.notes(folders, o.path_of, found, MOST_NOTES - notes_read)
@@ -93,6 +94,5 @@ local function new(o)
 		end }, nil
 	end }
 end
---: is_function(new, { Options }, { sources.Source })
 
 return new

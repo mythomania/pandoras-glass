@@ -46,6 +46,7 @@ local LIVE_WIDE, LIVE_HIGH = 96, 64
 -- The names on the way to it. None can lead out of the vault.
 local function names_of(path)
 	--: is(path, String)
+	--: returns(Optional(List(String)))
 	local out = {} --: is(out, List(String))
 	for one in path:gmatch("[^/]+") do
 		if one == ".." then return nil end
@@ -53,23 +54,24 @@ local function names_of(path)
 	end
 	return #out > 0 and out or nil
 end
---: is_function(names_of, { String }, { Optional(List(String)) })
 
 function M.new(around, above, told)
 	--: is(around, way.Around); is(above, Function({ String }, { Optional(String) })); is(told, Function({}, {}))
+	--: returns(BoardFiles)
 	local reach, all, is_closed = around.reach, {}, false --: is(all, Map(String, One))
 	-- root: the vault. up: how many folders it's above that of the board. waiting: who wants to know it.
 	local root, up, waiting = nil, 0, {} --: is(root, Optional(String)); is(waiting, List(Function({ String }, {}))); is(up, Number)
 	local is_vault = false
 	local function found_root(at, count, has_vault)
 		--: is(at, String); is(count, Number); is(has_vault, Boolean)
+		--: returns()
 		root, up, is_vault = at, count, has_vault
 		for _, one in ipairs(waiting) do one(at) end
 		waiting = {}
 	end
-	--: is_function(found_root, { String, Number, Boolean }, {})
 	local function look_above(folder, count, first)
 		--: is(folder, String); is(count, Number); is(first, String)
+		--: returns()
 		reach.find(thing.in_folder(reach, folder, M.VAULT), function(there)
 			--: is(there, results.Result(reaching.Found))
 			if is_closed then return end
@@ -79,16 +81,15 @@ function M.new(around, above, told)
 			look_above(outer, count + 1, first)
 		end)
 	end
-	--: is_function(look_above, { String, Number, String }, {})
 	local function with_root(hear)
 		--: is(hear, Function({ String }, {}))
+		--: returns()
 		if root then return hear(root) end
 		waiting[#waiting + 1] = hear
 		if #waiting > 1 then return end
 		local own = above(around.at())
 		if own then look_above(own, 0, own) end
 	end
-	--: is_function(with_root, { Function({ String }, {}) }, {})
 
 	local function put(one, new)
 		--: is(one, One); is(new, painting.There)
@@ -97,18 +98,20 @@ function M.new(around, above, told)
 	end
 	local function find(path, one)
 		--: is(path, String); is(one, One)
+		--: returns()
 		local name, names = one.there.name, names_of(path)
 		local function fail(why)
 			--: is(why, String)
+			--: returns()
 			one.thing = nil
 			put(one, { name = name, image = nil, text = nil, why = why })
 		end
-		--: is_function(fail, { String }, {})
 		if not names then return fail("Can't open this path: " .. path) end
 		with_root(function(at)
 			for _, each in ipairs(names) do at = thing.in_folder(reach, at, each) end
 			local is_followed = false
 			local function look()
+				--: returns()
 				reach.find(at, function(there)
 					--: is(there, results.Result(reaching.Found))
 					if is_closed then return end
@@ -124,23 +127,22 @@ function M.new(around, above, told)
 					if one.there.why then put(one, { name = name, image = nil, text = nil, why = nil }) else told() end
 				end)
 			end
-			--: is_function(look, {}, {})
 			look()
 		end)
 	end
-	--: is_function(find, { String, One }, {})
 
 	-- lives: by the id of the item. shown: the paths of those whose live view is in the window now.
 	local lives, shown = {}, {} --: is(lives, Map(String, Live)); is(shown, Set(String))
 	local function let_go(live)
 		--: is(live, Live)
+		--: returns()
 		local nest = live.nest
 		live.nest, live.is_failed = nil, true
 		if nest then nest.close() end
 	end
-	--: is_function(let_go, { Live }, {})
 	local function begin(id, live, own)
 		--: is(id, String); is(live, Live); is(own, thing.Thing)
+		--: returns()
 		local nest = around.nest
 		if is_closed or lives[id] ~= live or not nest then return end
 		live.nest = nest(own, function(is_open)
@@ -152,7 +154,6 @@ function M.new(around, above, told)
 		if live.is_failed then let_go(live) end
 		told()
 	end
-	--: is_function(begin, { String, Live, thing.Thing }, {})
 
 	return { held = function(wanted, scale)
 		local out, still, now = {}, {}, {} --: is(out, List(planes.Held)); is(still, Set(String)); is(now, Set(String))
@@ -246,6 +247,5 @@ function M.new(around, above, told)
 		lives = {}
 	end }
 end
---: is_function(M.new, { way.Around, Function({ String }, { Optional(String) }), Function({}, {}) }, { BoardFiles })
 
 return M

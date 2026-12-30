@@ -42,6 +42,7 @@ local function lock(c, architecture, limits)
 	--: is(c, libc.Library)
 	--: is(architecture, String)
 	--: is(limits, Limits)
+	--: returns(Optional(Boolean), Optional(String))
 
 	-- Everything these need comes from the caller: a descriptor it has open, or
 	-- memory. None of them can open anything.
@@ -179,6 +180,5 @@ local function lock(c, architecture, limits)
 	if not ok then return nil, why("this system has no filters for system calls (seccomp)", reason) end
 	return helps
 end
---: is_function(lock, { libc.Library, String, Limits }, { Optional(Boolean), Optional(String) })
 
 return lock

@@ -21,12 +21,12 @@ local LEAST = UNIT
 
 function M.size_text(bytes)
 	--: is(bytes, Number)
+	--: returns(String)
 	local units, at = { "bytes", "kB", "MB", "GB", "TB", "PB" }, 1
 	while bytes >= 1000 and at < #units do bytes, at = bytes / 1000, at + 1 end
 	local unit = units[at] or ""
 	return bytes % 1 == 0 and ("%d %s"):format(bytes, unit) or ("%.1f %s"):format(bytes, unit)
 end
---: is_function(M.size_text, { Number }, { String })
 
 local function describe(label, format, size_bytes)
 	--: is(label, Optional(String))
@@ -40,6 +40,7 @@ function M.of(size_bytes, parts, is_divided, wanted)
 	--: is(parts, List(Part))
 	--: is(is_divided, Boolean)
 	--: is(wanted, List(disks.Wanted))
+	--: returns(Optional(Division), Optional(String))
 	local last_place, pieces, goes, stays = math.floor(size_bytes / UNIT) * UNIT - UNIT, {}, {}, {}
 	--: is(pieces, List(Piece)); is(goes, List(Part)); is(stays, Map(Number, Boolean))
 	-- For each wanted one the part that it keeps, if any.
@@ -91,11 +92,11 @@ function M.of(size_bytes, parts, is_divided, wanted)
 	end
 	return { pieces = pieces, goes = goes, makes_table = at == 0 }
 end
---: is_function(M.of, { Number, List(Part), Boolean, List(disks.Wanted) }, { Optional(Division), Optional(String) })
 
 function M.plan_parts(division, name)
 	--: is(division, Division)
 	--: is(name, String)
+	--: returns(List(plans.Change), List(plans.Lost))
 	local changes, losses = {}, {}
 	--: is(changes, List(plans.Change)); is(losses, List(plans.Lost))
 	for _, part in ipairs(division.goes) do
@@ -109,6 +110,5 @@ function M.plan_parts(division, name)
 	end
 	return changes, losses
 end
---: is_function(M.plan_parts, { Division, String }, { List(plans.Change), List(plans.Lost) })
 
 return M

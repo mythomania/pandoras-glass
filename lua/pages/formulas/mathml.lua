@@ -30,6 +30,7 @@ local UNITS = { px = 1, pt = 4 / 3, pc = 16, ["in"] = 96, cm = 96 / 2.54, mm = 9
 
 local function length_of(text)
 	--: is(text, String)
+	--: returns(Optional(Length))
 	local number, unit = text:lower():match("^%s*([+-]?%d*%.?%d+)([%a%%]*)%s*$")
 	local value = number and tonumber(number)
 	if not value or not unit then return nil end
@@ -38,15 +39,14 @@ local function length_of(text)
 	if pixels then return { value = value * pixels, unit = "px" } end
 	return value == 0 and unit == "" and { value = 0, unit = "px" } or nil
 end
---: is_function(length_of, { String }, { Optional(Length) })
 M.length = length_of
 
 function M.pixels(length, em, ex, whole)
 	--: is(length, Length); is(em, Number); is(ex, Number); is(whole, Number)
+	--: returns(Number)
 	local unit = length.unit
 	return length.value * (unit == "em" and em or unit == "ex" and ex or unit == "%" and whole / 100 or 1)
 end
---: is_function(M.pixels, { Length, Number, Number, Number }, { Number })
 
 -- CSS Color 4, 6.1: those of HTML 4.
 local COLORS = { black = 0x000000, silver = 0xC0C0C0, gray = 0x808080, white = 0xFFFFFF, maroon = 0x800000, red = 0xFF0000, purple = 0x800080, fuchsia = 0xFF00FF, green = 0x008000, lime = 0x00FF00,
@@ -55,23 +55,23 @@ local COLORS = { black = 0x000000, silver = 0xC0C0C0, gray = 0x808080, white = 0
 
 local function color_of(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	local word = text:lower():match("^%s*(.-)%s*$") or ""
 	local digits = word:match("^#(%x+)$") or ""
 	if #digits == 3 then digits = digits:gsub(".", "%0%0") end
 	local value = #digits == 6 and tonumber(digits, 16) or COLORS[word]
 	return value and 0xFF000000 + value
 end
---: is_function(color_of, { String }, { Optional(Number) })
 M.color = color_of
 
 local function words(text)
 	--: is(text, String)
+	--: returns(Set(String))
 	local out = {}
 	--: is(out, Set(String))
 	for one in text:gmatch("%S+") do out[one] = true end
 	return out
 end
---: is_function(words, { String }, { Set(String) })
 
 local BOOLEANS, FORMS, DISPLAYS, SIDES = words("true false"), words("prefix infix postfix"), words("block inline"), words("left center right")
 local VARIANTS = words("normal bold italic bold-italic double-struck bold-fraktur script bold-script fraktur sans-serif bold-sans-serif sans-serif-italic sans-serif-bold-italic monospace")
@@ -105,6 +105,7 @@ local KINDS = {
 --: Attributes = Map(String, String)
 local function attributes(text)
 	--: is(text, String)
+	--: returns(Attributes)
 	local out = {}
 	--: is(out, Attributes)
 	for kind, names in text:gmatch("(%a+): ([^;]+)") do
@@ -112,7 +113,6 @@ local function attributes(text)
 	end
 	return out
 end
---: is_function(attributes, { String }, { Attributes })
 
 local EVERY = attributes("boolean: displaystyle; level: scriptlevel; percentage: mathsize; color: mathcolor mathbackground; direction: dir; nothing: id class xmlns title lang tabindex nonce intent arg xref " ..
 	"style xml:lang xml:space")
@@ -144,24 +144,25 @@ function M.is_known(name)
 end
 function M.is_token(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return TOKENS[name] or false
 end
---: is_function(M.is_token, { String }, { Boolean })
 
 function M.is_shown(parent, index)
 	--: is(parent, String); is(index, Number)
+	--: returns(Boolean)
 	return index == 1 or parent ~= "semantics" and parent ~= "maction"
 end
---: is_function(M.is_shown, { String, Number }, { Boolean })
 
 local function trimmed(text)
 	--: is(text, String)
+	--: returns(String)
 	return text:lower():match("^%s*(.-)%s*$") or ""
 end
---: is_function(trimmed, { String }, { String })
 
 function M.value(element, name)
 	--: is(element, Element); is(name, String)
+	--: returns(Optional(String))
 	local text, own = element.attributes[name], ELEMENTS[element.name]
 	local kind = own and own[name] or EVERY[name]
 	if not kind then
@@ -172,31 +173,30 @@ function M.value(element, name)
 	local value = text and trimmed(text)
 	return value and is_right and is_right(value) and value or nil
 end
---: is_function(M.value, { Element, String }, { Optional(String) })
 
 function M.is_true(element, name)
 	--: is(element, Element); is(name, String)
+	--: returns(Optional(Boolean))
 	local value = M.value(element, name)
 	if value == nil then return nil end
 	return value == "true"
 end
---: is_function(M.is_true, { Element, String }, { Optional(Boolean) })
 
 local ALIGNED = { left = "left", right = "right", center = "center", ["-webkit-left"] = "left", ["-webkit-right"] = "right", ["-webkit-center"] = "center" }
 --: is(ALIGNED, Map(String, String))
 
 local function is_border(value)
 	--: is(value, String)
+	--: returns(Boolean)
 	if value == "none" or value == "0" then return true end
 	local width, line, color = value:match("^(%S+)%s+(%a+)%s*(.*)$")
 	return width ~= nil and length_of(width) ~= nil and line == "solid" and (color == "" or color == "currentcolor" or color_of(color or "") ~= nil)
 end
---: is_function(is_border, { String }, { Boolean })
 local function is_length(value)
 	--: is(value, String)
+	--: returns(Boolean)
 	return length_of(value) ~= nil
 end
---: is_function(is_length, { String }, { Boolean })
 
 --: Properties = Map(String, Function({ String }, { Boolean }))
 local CELL = { ["text-align"] = function(value) return ALIGNED[value] ~= nil end, padding = function(value) return value:find("%S") ~= nil and not value:gsub("%S+", function(one)
@@ -214,6 +214,7 @@ local LETTERS = { ["font-weight"] = function(value) return value == "bold" or va
 -- take(property, value, is known) for each declaration.
 local function declarations(element, take)
 	--: is(element, Element); is(take, Function({ String, String, Boolean }, {}))
+	--: returns()
 	local style = element.attributes.style
 	if not style then return end
 	local known = element.name == "mtd" and CELL or TOKENS[element.name] and LETTERS or element.name == "mspace" and SPACE or nil
@@ -226,10 +227,10 @@ local function declarations(element, take)
 		elseif one:find("%S") then take(one, "", false) end
 	end
 end
---: is_function(declarations, { Element, Function({ String, String, Boolean }, {}) }, {})
 
 function M.style(element)
 	--: is(element, Element)
+	--: returns(Map(String, String))
 	local out = {}
 	--: is(out, Map(String, String))
 	declarations(element, function(name, value, is_right)
@@ -247,10 +248,10 @@ function M.style(element)
 	end)
 	return out
 end
---: is_function(M.style, { Element }, { Map(String, String) })
 
 function M.outside(element)
 	--: is(element, Element)
+	--: returns(List(Outside))
 	local out = {}
 	--: is(out, List(Outside))
 	local function say(what, one)
@@ -260,6 +261,7 @@ function M.outside(element)
 	local look
 	function look(one, deep)
 		--: is(one, Element); is(deep, Number)
+		--: returns()
 		local own = one.kind == "math" and ELEMENTS[one.name] or nil
 		if not own then
 			say("<" .. one.name .. "> in a formula", one)
@@ -293,18 +295,18 @@ function M.outside(element)
 			end
 		end
 	end
-	--: is_function(look, { Element, Number }, {})
 	look(element, 1)
 	return out
 end
---: is_function(M.outside, { Element }, { List(Outside) })
 
 function M.read(source)
 	--: is(source, String)
+	--: returns(Optional(Element), Optional(String))
 	local root, why = tags.read(source, true, true)
 	if not root then return nil, why end
 	local function made(tag)
 		--: is(tag, Tag)
+		--: returns(Element)
 		local element = trees.element(tag.name, tag.attributes, -1, "math")
 		for _, node in ipairs(tag.nodes) do
 			if node.is == "text" then
@@ -316,9 +318,9 @@ function M.read(source)
 		end
 		return element
 	end
-	--: is_function(made, { Tag }, { Element })
 	local function find(tag)
 		--: is(tag, Tag)
+		--: returns(Optional(Tag))
 		for _, node in ipairs(tag.nodes) do
 			if node.is == "element" then
 				local one = node.name == "math" and node or find(node)
@@ -327,11 +329,9 @@ function M.read(source)
 		end
 		return nil
 	end
-	--: is_function(find, { Tag }, { Optional(Tag) })
 	local math = find(root)
 	if not math then return nil, "no <math> element" end
 	return made(math)
 end
---: is_function(M.read, { String }, { Optional(Element), Optional(String) })
 
 return M

@@ -9,11 +9,15 @@ local M = {}
 
 --: Dialogs = { dialog = color_choosers.Dialog, pick_color = Optional(color_choosers.Pick) }
 
-local function shorter(color) return looks.hex(255 * 2 ^ 24 + color % 2 ^ 24) end
---: is_function(shorter, { Number }, { String })
+local function shorter(color)
+	--: is(color, Number)
+	--: returns(String)
+	return looks.hex(255 * 2 ^ 24 + color % 2 ^ 24)
+end
 
 function M.new(browser)
 	--: is(browser, browsers.Window)
+	--: returns(Dialogs)
 	local document, eye_dropper = browser.document, browser.EyeDropper
 	local last = nil --: is(last, Optional(browsers.Element))
 	return { dialog = function(now, trying, got)
@@ -56,6 +60,5 @@ function M.new(browser)
 		end, function() end)
 	end or nil }
 end
---: is_function(M.new, { browsers.Window }, { Dialogs })
 
 return M

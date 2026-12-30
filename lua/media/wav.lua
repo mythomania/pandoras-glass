@@ -30,6 +30,7 @@ local SECONDS, PIECE = 5, 2 ^ 22
 local function number(value, bytes)
 	--: is(value, Number)
 	--: is(bytes, Number)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i = 1, bytes do
 		out[i] = string.char(value % 256)
@@ -37,23 +38,26 @@ local function number(value, bytes)
 	end
 	return table.concat(out)
 end
---: is_function(number, { Number, Number }, { String })
 local function read_number(text, at, bytes)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(bytes, Number)
+	--: returns(Number)
 	local value = 0
 	for i = bytes - 1, 0, -1 do value = value * 256 + (text:byte(at + i) or 0) end
 	return value
 end
---: is_function(read_number, { String, Number, Number }, { Number })
-local function chunk(name, content) return name .. number(#content, 4) .. content .. (#content % 2 == 1 and "\0" or "") end
---: is_function(chunk, { String, String }, { String })
+local function chunk(name, content)
+	--: is(name, String); is(content, String)
+	--: returns(String)
+	return name .. number(#content, 4) .. content .. (#content % 2 == 1 and "\0" or "")
+end
 -- All before the samples. size: of these.
 local function head(form, about, size)
 	--: is(form, String)
 	--: is(about, films.About)
 	--: is(size, Number)
+	--: returns(String)
 	local info = {} --: is(info, List(String))
 	for name, id in pairs(INFO) do
 		local value = about[name]
@@ -63,13 +67,16 @@ local function head(form, about, size)
 	local before = chunk("fmt ", form) .. (#info > 0 and chunk("LIST", "INFO" .. table.concat(info)) or "")
 	return "RIFF" .. number(4 + #before + 8 + size + size % 2, 4) .. "WAVE" .. before .. "data" .. number(size, 4)
 end
---: is_function(head, { String, films.About, Number }, { String })
 -- "WAVE_FORMAT_IEEE_FLOAT" is 3.
-local function form_of(channels, rate) return number(3, 2) .. number(channels, 2) .. number(rate, 4) .. number(rate * channels * 4, 4) .. number(channels * 4, 2) .. number(32, 2) .. number(0, 2) end
---: is_function(form_of, { Number, Number }, { String })
+local function form_of(channels, rate)
+	--: is(channels, Number); is(rate, Number)
+	--: returns(String)
+	return number(3, 2) .. number(channels, 2) .. number(rate, 4) .. number(rate * channels * 4, 4) .. number(channels * 4, 2) .. number(32, 2) .. number(0, 2)
+end
 
 function M.saver(options)
 	--: is(options, Options)
+	--: returns(saving.FilmSaver)
 	local tools, formats = options.tools, { WAV }
 	--: is(formats, List(saving.FilmFormat))
 	return { name = "our own WAV", formats = formats, save = function(how, told)
@@ -112,11 +119,11 @@ function M.saver(options)
 		end, follow_progress = steps.running.follow_progress }
 	end }
 end
---: is_function(M.saver, { Options }, { saving.FilmSaver })
 
 function M.recorder(tools, memory)
 	--: is(tools, results.Tools)
 	--: is(memory, memories.Memory)
+	--: returns(recording.Recorder)
 	return { name = "our own WAV", has_pictures = false, record = function(wanted, told)
 		return recording.record(tools, memory, wanted, { ending = "wav", has_pictures = false, begin = function(piece)
 			local parts, size, sounding = {}, 0, piece.sounding
@@ -143,19 +150,18 @@ function M.recorder(tools, memory)
 		end }, told)
 	end }
 end
---: is_function(M.recorder, { results.Tools, memories.Memory }, { recording.Recorder })
 
 local function files_size(steps, file, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(file, files.File)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Number }, {}))
+	--: returns()
 	steps.now(files.find_size(file, function(found)
 		if found.is ~= "done" then return fail(found) end
 		next_(found.value)
 	end))
 end
---: is_function(files_size, { results.Steps, files.File, Function({ results.Trouble }, {}), Function({ Number }, {}) }, {})
 
 -- Looks through the chunks until the samples begin.
 local function find(steps, file, fail, next_)
@@ -163,9 +169,11 @@ local function find(steps, file, fail, next_)
 	--: is(file, files.File)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Found }, {}))
+	--: returns()
 	local at, form = 12, nil
 	--: is(form, Optional(String))
 	local function go_on()
+		--: returns()
 		if steps.is_stopped() then return fail({ is = "stopped" }) end
 		steps.now(file.read_part({ from_byte = at, count_bytes = 4096 }, function(part)
 			if part.is ~= "done" then return fail(part) end
@@ -187,14 +195,12 @@ local function find(steps, file, fail, next_)
 			go_on()
 		end))
 	end
-	--: is_function(go_on, {}, {})
 	steps.now(file.read_part({ from_byte = 0, count_bytes = 12 }, function(part)
 		if part.is ~= "done" then return fail(part) end
 		if part.value:sub(1, 4) ~= "RIFF" or part.value:sub(9, 12) ~= "WAVE" then return fail(results.failed("this is no WAV file")) end
 		go_on()
 	end))
 end
---: is_function(find, { results.Steps, files.File, Function({ results.Trouble }, {}), Function({ Found }, {}) }, {})
 
 --: Range = { file = files.File, from = Number, count = Number }
 local function copy(form, ranges, to, told)
@@ -202,6 +208,7 @@ local function copy(form, ranges, to, told)
 	--: is(ranges, List(Range))
 	--: is(to, saving.NewFile)
 	--: is(told, results.Told(files.File))
+	--: returns(results.Running)
 	local size, done, i, at, is_begun, steps = 0, 0, 1, 0, false, results.steps_with_progress()
 	for _, one in ipairs(ranges) do size = size + one.count end
 	if size > 2 ^ 32 - 2 ^ 16 then size = -1 end
@@ -234,10 +241,10 @@ local function copy(form, ranges, to, told)
 		steps.running.stop()
 	end, follow_progress = steps.running.follow_progress }
 end
---: is_function(copy, { String, List(Range), saving.NewFile, results.Told(files.File) }, { results.Running })
 
 function M.cutter(tools)
 	--: is(tools, results.Tools)
+	--: returns(saving.FilmCutter)
 	local formats = { WAV.name } --: is(formats, List(String))
 	local nothing = {} --: is(nothing, List(results.Loss))
 	return { name = "our own WAV", formats = formats, cut = function(wanted, told)
@@ -260,6 +267,7 @@ function M.cutter(tools)
 		--: is(ranges, List(Range))
 		--: is(form, Optional(String))
 		local function go_on()
+			--: returns()
 			local file, known = wanted.files[#ranges + 1], form
 			if file then
 				return find(steps, file, told, function(found)
@@ -274,12 +282,10 @@ function M.cutter(tools)
 				told(results.with_losses(result.value, nothing))
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		if #wanted.files == 0 then return results.later(tools, told, results.failed("there's nothing to join")) end
 		go_on()
 		return steps.running
 	end }
 end
---: is_function(M.cutter, { results.Tools }, { saving.FilmCutter })
 
 return M

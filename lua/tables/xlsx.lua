@@ -47,24 +47,25 @@ local ELSEWHERE = "shared formula"
 
 local function column_of(reference)
 	--: is(reference, String)
+	--: returns(Number)
 	local column = 0
 	for i = 1, #reference do column = column * 26 + (reference:byte(i) or 64) - 64 end
 	return column
 end
---: is_function(column_of, { String }, { Number })
 
 -- 18.17.4.1: Excel counts a 29th of February 1900, which there never was.
 local function moment_of(serial, starts_1904)
 	--: is(serial, Number); is(starts_1904, Boolean)
+	--: returns(Value)
 	local seconds = math.floor(serial * DAY + 0.5)
 	local days, rest = math.floor(seconds / DAY), seconds % DAY
 	local first = starts_1904 and tables.days_of(1904, 1, 1) or tables.days_of(1899, 12, 30) + (days < 60 and 1 or 0)
 	local year, month, day = tables.date_of(first + days)
 	return { is = "moment", text = ("%04d-%02d-%02dT%02d:%02d:%02d"):format(year, month, day, math.floor(rest / 3600), math.floor(rest / 60) % 60, rest % 60) }
 end
---: is_function(moment_of, { Number, Boolean }, { Value })
 local function serial_of(text, starts_1904)
 	--: is(text, String); is(starts_1904, Boolean)
+	--: returns(Optional(Number))
 	local year, month, day, hour, minute, second = text:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d):(%d%d)$")
 	if not year then return nil end
 	local days = tables.days_of(tonumber(year) or 0, tonumber(month) or 0, tonumber(day) or 0) - (starts_1904 and tables.days_of(1904, 1, 1) or tables.days_of(1899, 12, 30))
@@ -72,17 +73,17 @@ local function serial_of(text, starts_1904)
 	if days < 0 then return nil end
 	return days + ((tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0)) / DAY
 end
---: is_function(serial_of, { String, Boolean }, { Optional(Number) })
 
 local function top_of(text)
 	--: is(text, String)
+	--: returns(Optional(Element))
 	local tree = tags.read(text, false, false)
 	return tree and tags.children(tree, nil)[1]
 end
---: is_function(top_of, { String }, { Optional(Element) })
 -- 22.9.2.19: signs that XML can't have are written as "_x000D_".
 local function plain(text)
 	--: is(text, String)
+	--: returns(String)
 	text = tags.said(text, false)
 	if not text:find("_x", 1, true) then return text end
 	return (text:gsub("_x(%x%x%x%x)_", function(code)
@@ -91,10 +92,10 @@ local function plain(text)
 		return tags.said("&#x" .. code .. ";", false)
 	end))
 end
---: is_function(plain, { String }, { String })
 -- The letters of a text with several looks, without how it's spoken.
 local function said(text)
 	--: is(text, String)
+	--: returns(String)
 	local only = text:match("^%s*<t[^>]*>([^<]*)</t>%s*$")
 	if only then return plain(only) end
 	local out = {}
@@ -105,30 +106,30 @@ local function said(text)
 	end
 	return table.concat(out)
 end
---: is_function(said, { String }, { String })
 
 -- A text with tags as Excel writes it: without a prefix before the names, comments and CDATA. Only then rows and cells are found by looking for their tags, which is many times as fast as a tree.
 local function simple(text)
 	--: is(text, String)
+	--: returns(String)
 	if text:find("<!", 1, true) then
 		text = text:gsub("<!%-%-.-%-%->", ""):gsub("<!%[CDATA%[(.-)%]%]>", function(inner) return type(inner) == "string" and tags.escaped(inner) or nil end)
 	end
 	if text:find("<%w+:") then text = text:gsub("<%w+:", "<"):gsub("</%w+:", "</") end
 	return text
 end
---: is_function(simple, { String }, { String })
 -- The same text, byte for byte, with nothing where comments are; nil if it isn't simple even then.
 local function without_comments(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	if text:find("<!", 1, true) then text = text:gsub("<!%-%-.-%-%->", function(one) return type(one) == "string" and (" "):rep(#one) or nil end) end
 	if text:find("<!", 1, true) or not text:find("<worksheet[%s>]") then return nil end
 	return text
 end
---: is_function(without_comments, { String }, { Optional(String) })
 
 -- The next row of a text of which all tags are simple. nil: there is none, or it isn't whole.
 local function next_line(text, at, last)
 	--: is(text, String); is(at, Number); is(last, Number)
+	--: returns(Optional(Line))
 	local from, tag_end, inner = text:find("<row([%s/>][^>]*)", at)
 	if not from or not tag_end or type(inner) ~= "string" then return nil end
 	-- "<row>": its end is what was found.
@@ -144,17 +145,17 @@ local function next_line(text, at, last)
 	end
 	return { from = from, inner = tag_to + 1, to = to, number = tonumber(inner:match('%sr=["\'](%d+)') or "") or last + 1, is_single = is_single, is_hidden = inner:find('%shidden=["\'][1t]') ~= nil, points = tonumber(inner:match('%sht=["\']([%d%.]+)') or ""), is_high_fixed = inner:find('%scustomHeight=["\'][1t]') ~= nil }
 end
---: is_function(next_line, { String, Number, Number }, { Optional(Line) })
 
 local function is_for_moments(book, look)
 	--: is(book, Book); is(look, Number)
+	--: returns(Boolean)
 	local own = book.looks[look]
 	return own ~= nil and own.is_moment
 end
---: is_function(is_for_moments, { Book, Number }, { Boolean })
 
 local function cells_of(book, text, line)
 	--: is(book, Book); is(text, String); is(line, Line)
+	--: returns(List(Cell))
 	local cells, at, last, shared = {}, line.inner, 0, book.shared
 	--: is(cells, List(Cell))
 	while not line.is_single do
@@ -202,11 +203,11 @@ local function cells_of(book, text, line)
 	end
 	return cells
 end
---: is_function(cells_of, { Book, String, Line }, { List(Cell) })
 
 local PLAIN = {} --: is(PLAIN, tables.Look)
 local function look_of(book, cell)
 	--: is(book, Book); is(cell, Cell)
+	--: returns(tables.Look)
 	local own = book.looks[cell.look]
 	if not own then return PLAIN end
 	local code, seen = own.code, own.seen
@@ -216,11 +217,11 @@ local function look_of(book, cell)
 	local text, ink = number_format.write(code or "", value)
 	return { text = text, format = code, fill = seen.fill, ink = ink or seen.ink, is_bold = seen.is_bold, is_slanted = seen.is_slanted, align = seen.align, upright = seen.upright, is_wrapped = seen.is_wrapped }
 end
---: is_function(look_of, { Book, Cell }, { tables.Look })
 
 -- usual: how high rows are of which nothing is said, in points
 local function row_of(book, cells, line, usual)
 	--: is(book, Book); is(cells, List(Cell)); is(line, Line); is(usual, Number)
+	--: returns(tables.Row)
 	local values, looks, last, has_looks = {}, {}, 0, false
 	--: is(values, List(Value)); is(looks, List(tables.Look))
 	for _, one in ipairs(cells) do
@@ -238,7 +239,6 @@ local function row_of(book, cells, line, usual)
 	end
 	return { key = ("%d"):format(line.number), number = line.number, values = values, looks = has_looks and looks or nil, is_hidden = line.is_hidden or nil, high = line.points and math.max(0.1, line.points / usual), is_high_fixed = line.is_high_fixed or nil }
 end
---: is_function(row_of, { Book, List(Cell), Line, Number }, { tables.Row })
 
 -- 18.8.27: colors by number, of which the first eight are there twice.
 local INDEXED = "000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 800000 008000 000080 808000 800080 008080 C0C0C0 808080 9999FF 993366 FFFFCC CCFFFF 660066 FF8080 0066CC CCCCFF " ..
@@ -247,6 +247,7 @@ local INDEXED = "000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 000000 
 -- themes: the colors of the file, from 0 on
 local function color_of(element, themes)
 	--: is(element, Optional(Element)); is(themes, Map(Number, Number))
+	--: returns(Optional(Number))
 	if not element then return nil end
 	local rgb, theme, index = tags.attribute(element, "rgb"), tonumber(tags.attribute(element, "theme") or ""), tonumber(tags.attribute(element, "indexed") or "")
 	local color = rgb and tonumber(rgb:sub(-6), 16) or theme and themes[theme] or index and tonumber(INDEXED:sub(index * 7 + 1, index * 7 + 6), 16) or nil
@@ -261,19 +262,19 @@ local function color_of(element, themes)
 	end
 	return out
 end
---: is_function(color_of, { Optional(Element), Map(Number, Number) }, { Optional(Number) })
 
 local function is_on(element, name)
 	--: is(element, Element); is(name, String)
+	--: returns(Boolean)
 	local own = tags.child(element, name)
 	if not own then return false end
 	local value = tags.attribute(own, "val")
 	return value ~= "0" and value ~= "false"
 end
---: is_function(is_on, { Element, String }, { Boolean })
 
 local function read_looks(book, styles, theme)
 	--: is(book, Book); is(styles, Element); is(theme, Optional(Element))
+	--: returns()
 	local themes, codes = {}, {}
 	--: is(themes, Map(Number, Number)); is(codes, Map(String, String))
 	local parts = theme and tags.child(theme, "themeElements")
@@ -286,10 +287,10 @@ local function read_looks(book, styles, theme)
 	end
 	local function all(name, each)
 		--: is(name, String); is(each, String)
+		--: returns(List(Element))
 		local list = tags.child(styles, name)
 		return list and tags.children(list, each) or {}
 	end
-	--: is_function(all, { String, String }, { List(Element) })
 	for _, one in ipairs(all("numFmts", "numFmt")) do codes[tags.attribute(one, "numFmtId") or ""] = tags.attribute(one, "formatCode") end
 	local fonts, fills = all("fonts", "font"), all("fills", "fill")
 	for i, one in ipairs(all("cellXfs", "xf")) do
@@ -310,11 +311,11 @@ local function read_looks(book, styles, theme)
 		book.looks[i - 1] = { code = code, is_moment = code ~= nil and number_format.is_moment(code), seen = seen }
 	end
 end
---: is_function(read_looks, { Book, Element, Optional(Element) }, {})
 
 -- The texts that cells share, as far as they were asked for.
 local function share(tools, file)
 	--: is(tools, results.Tools); is(file, Optional(files.File))
+	--: returns(Shared)
 	local shared, left, at = nil, "", 0
 	--: is(shared, Optional(Shared))
 	local ensure = walked.reader(tools, function(next_)
@@ -362,7 +363,6 @@ local function share(tools, file)
 	shared = made
 	return made
 end
---: is_function(share, { results.Tools, Optional(files.File) }, { Shared })
 
 local function path_from(folder, target)
 	--: is(folder, String); is(target, String)
@@ -372,6 +372,7 @@ end
 
 local function open(options, steps, fail, next_)
 	--: is(options, Options); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Book }, {}))
+	--: returns()
 	steps.now(options.look(function(found)
 		if found.is ~= "done" then return fail(found) end
 		local file = found.value
@@ -382,6 +383,7 @@ local function open(options, steps, fail, next_)
 			--: is(parts, Map(String, String))
 			local function read(path, go_on)
 				--: is(path, String); is(go_on, Function({ Optional(Element) }, {}))
+				--: returns()
 				if not archive.files[path] then return go_on(nil) end
 				steps.now(archive.read(path, function(text)
 					if text.is ~= "done" then return fail(text) end
@@ -389,7 +391,6 @@ local function open(options, steps, fail, next_)
 					go_on(top_of(text.value))
 				end))
 			end
-			--: is_function(read, { String, Function({ Optional(Element) }, {}) }, {})
 			read("_rels/.rels", function(links)
 				local main = nil
 				--: is(main, Optional(String))
@@ -435,7 +436,6 @@ local function open(options, steps, fail, next_)
 		end))
 	end))
 end
---: is_function(open, { Options, results.Steps, Function({ results.Trouble }, {}), Function({ Book }, {}) }, {})
 
 -- A sheet as far as it was read. pieces: its text, each from the beginning of a row to the end of one. at: where the first row of each block is, or the next one after that: which piece, and which byte. last: the number of the last row that was found,
 -- count: of the last one with something in it. before, after: what stands before the rows and behind them
@@ -443,6 +443,7 @@ end
 --: Held = { pieces = List(String), marks = List(Mark), last = Number, count = Number, before = String, after = String, is_whole = Boolean, trouble = Optional(results.Trouble), ensure = walked.Ensure }
 local function hold(tools, file)
 	--: is(tools, results.Tools); is(file, files.File)
+	--: returns(Held)
 	local held, left, at, is_begun, is_behind = nil, "", 0, false, false
 	--: is(held, Optional(Held))
 	local ensure = walked.reader(tools, function(next_)
@@ -507,11 +508,11 @@ local function hold(tools, file)
 	held = made
 	return made
 end
---: is_function(hold, { results.Tools, files.File }, { Held })
 
 -- The rows from one number to another, or nil if there is nothing in any from the first on.
 local function read_between(tools, book, held, first, last, told)
 	--: is(tools, results.Tools); is(book, Book); is(held, Held); is(first, Number); is(last, Number); is(told, results.Told(Optional(List(tables.Row))))
+	--: returns(results.Running)
 	tools.wake(function()
 		held.ensure(function() return held.count >= last end, function()
 			local trouble = held.trouble
@@ -521,6 +522,7 @@ local function read_between(tools, book, held, first, last, told)
 			local usual = math.max(1, tonumber(held.before:match('<sheetFormatPr[^>]-%sdefaultRowHeight="([%d%.]+)"') or "") or 15)
 			local function make(is_again)
 				--: is(is_again, Boolean)
+				--: returns()
 				local rows, most, mark = {}, 0, held.marks[math.floor((first - 1) / BLOCK) + 1]
 				--: is(rows, List(tables.Row))
 				local piece, at, next_number = mark and mark.piece or 1, mark and mark.at or 1, first
@@ -553,19 +555,18 @@ local function read_between(tools, book, held, first, last, told)
 				for number = next_number, math.min(last, held.count) do rows[#rows + 1] = { key = ("%d"):format(number), number = number, values = {} } end
 				told(results.done(rows))
 			end
-			--: is_function(make, { Boolean }, {})
 			make(false)
 		end)
 	end, tools.now_ms())
 	return results.steps().running
 end
---: is_function(read_between, { results.Tools, Book, Held, Number, Number, results.Told(Optional(List(tables.Row))) }, { results.Running })
 
 -- What a sheet has besides, by the names of its parts (18.3.1.99).
 local LEFT_OUT = { { "conditionalFormatting", "conditional formatting" }, { "drawing", "images and charts" }, { "legacyDrawing", "cell notes" }, { "dataValidation", "data validation" }, { "sheetProtection", "sheet protection" }, { "hyperlink", "links" }, { "autoFilter", "a filter" } }
 --: is(LEFT_OUT, List(List(String)))
 local function shape_of(held)
 	--: is(held, Held)
+	--: returns(tables.Shape)
 	local shape = { widths = {}, rows_in_sight = 0, columns_in_sight = 0, hidden = {} } --: is(shape, tables.Shape)
 	for one in held.before:gmatch("<col%s[^>]*>") do
 		if type(one) == "string" then
@@ -581,9 +582,9 @@ local function shape_of(held)
 	if pane and pane:find('%sstate="frozen') then shape.columns_in_sight, shape.rows_in_sight = tonumber(pane:match('%sxSplit="(%d+)') or "") or 0, tonumber(pane:match('%sySplit="(%d+)') or "") or 0 end
 	return shape
 end
---: is_function(shape_of, { Held }, { tables.Shape })
 local function extras_of(held)
 	--: is(held, Held)
+	--: returns(tables.Extras)
 	local extras = { merged = {}, left_out = {} } --: is(extras, tables.Extras)
 	for one in held.after:gmatch('<mergeCell%s+ref="([%u%d:]+)"') do
 		if type(one) == "string" then
@@ -594,11 +595,11 @@ local function extras_of(held)
 	for _, one in ipairs(LEFT_OUT) do if held.after:find("<" .. (one[1] or "") .. "[%s/>]") then extras.left_out[#extras.left_out + 1] = one[2] or "" end end
 	return extras
 end
---: is_function(extras_of, { Held }, { tables.Extras })
 
 -- Whether the first row has names: a text in each column, none twice, and something else than texts below them, or another look.
 local function has_names_at_first(rows, count)
 	--: is(rows, List(tables.Row)); is(count, Number)
+	--: returns(Boolean)
 	local first, is_there, are_others = rows[1], {}, false
 	--: is(is_there, Set(String))
 	if not first or #rows < 2 or #first.values < count or count == 0 then return false end
@@ -616,10 +617,10 @@ local function has_names_at_first(rows, count)
 	local top, below = first.looks and first.looks[1], second and second.looks and second.looks[1]
 	return are_others or top ~= nil and (top.is_bold == true and not (below and below.is_bold) or top.fill ~= nil and not (below and below.fill == top.fill))
 end
---: is_function(has_names_at_first, { List(tables.Row), Number }, { Boolean })
 
 local function table_of(tools, book, sheet, held, first_rows, has_names)
 	--: is(tools, results.Tools); is(book, Book); is(sheet, Sheet); is(held, Held); is(first_rows, List(tables.Row)); is(has_names, Optional(Boolean))
+	--: returns(tables.Table)
 	-- What the file says of its size is only a hint, but all that's known without reading every row.
 	local count, names, heading = column_of(held.before:match('<dimension%s+ref="[^":]*:?(%u*)%d*"') or ""), {}, first_rows[1]
 	--: is(names, List(String))
@@ -673,11 +674,11 @@ local function table_of(tools, book, sheet, held, first_rows, has_names)
 	end, read_column_as = nil } --: is(result, tables.Table)
 	return result
 end
---: is_function(table_of, { results.Tools, Book, Sheet, Held, List(tables.Row), Optional(Boolean) }, { tables.Table })
 
 -- look: the number of the cell's look, "" for none
 local function cell_written(book, column, number, look, value)
 	--: is(book, Book); is(column, Number); is(number, Number); is(look, String); is(value, Value)
+	--: returns(Optional(String), Optional(String))
 	local start = '<c r="' .. tables.letters(column) .. number .. '"' .. (look ~= "" and ' s="' .. look .. '"' or "")
 	if type(value) == "string" then return start .. ' t="inlineStr"><is><t xml:space="preserve">' .. tags.escaped((value:gsub("_(x%x%x%x%x_)", "_x005F_%1"):gsub("[%z\1-\8\11-\31]", function(sign) return ("_x%04X_"):format(sign:byte() or 0) end))) .. "</t></is></c>", nil
 	elseif type(value) == "number" then return start .. "><v>" .. ("%.17g"):format(value) .. "</v></c>", nil
@@ -712,7 +713,6 @@ local function cell_written(book, column, number, look, value)
 		return start .. "><v>" .. ("%.17g"):format(serial) .. "</v></c>", nil
 	else return nil, "a cell can't hold this" end
 end
---: is_function(cell_written, { Book, Number, Number, String, Value }, { Optional(String), Optional(String) })
 
 -- What a workbook without looks gets. The first two fills have to be these.
 local NO_LOOKS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders>'
@@ -721,6 +721,7 @@ local NO_LOOKS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styl
 -- The part with the looks, with the new ones.
 local function styles_with(book)
 	--: is(book, Book)
+	--: returns(String)
 	local formats, count = {}, 0 --: is(formats, List(Number))
 	for format in pairs(book.new_looks) do formats[#formats + 1] = format end
 	table.sort(formats, function(a, b) return (book.new_looks[a] or 0) < (book.new_looks[b] or 0) end)
@@ -731,10 +732,10 @@ local function styles_with(book)
 		return table.concat(new) .. "</" .. prefix .. "cellXfs>"
 	end, 1))
 end
---: is_function(styles_with, { Book }, { String })
 
 local function add_looks(book, texts, steps, fail, next_)
 	--: is(book, Book); is(texts, Map(String, String)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
+	--: returns()
 	if not next(book.new_looks) then return next_() end
 	if book.parts[book.styles] then
 		texts[book.styles] = styles_with(book)
@@ -753,13 +754,14 @@ local function add_looks(book, texts, steps, fail, next_)
 		next_()
 	end))
 end
---: is_function(add_looks, { Book, Map(String, String), results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 -- Takes away the results of all formulas, and lets the next program calculate them. gone: cells that are no formula any more, as "B2", by the number of their sheet
 local function forget_results(book, texts, gone, steps, fail, next_)
 	--: is(book, Book); is(texts, Map(String, String)); is(gone, Map(Number, Set(String))); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
+	--: returns()
 	local has_formula = false
 	local function finish()
+		--: returns()
 		if not has_formula and not next(gone) then return next_() end
 		local path = book.parts.main or ""
 		local text = book.parts[path] or ""
@@ -784,20 +786,20 @@ local function forget_results(book, texts, gone, steps, fail, next_)
 			next_()
 		end))
 	end
-	--: is_function(finish, {}, {})
 	local function go(i)
 		--: is(i, Number)
+		--: returns()
 		local sheet = book.sheets[i]
 		if not sheet then return finish() end
 		local function strip(text)
 			--: is(text, String)
+			--: returns()
 			-- A result stands right after its formula.
 			local new = text:gsub("(</[%w_]*:?f>%s*)<[%w_]*:?v>[^<]*</[%w_]*:?v>", "%1"):gsub("(<[%w_]*:?f%s[^>]*/>%s*)<[%w_]*:?v>[^<]*</[%w_]*:?v>", "%1")
 			has_formula = has_formula or text:find("<[%w_]*:?f[%s/>]") ~= nil
 			if new ~= text then texts[sheet.path] = new end
 			go(i + 1)
 		end
-		--: is_function(strip, { String }, {})
 		local known = texts[sheet.path]
 		if known then return strip(known) end
 		steps.now(book.archive.read(sheet.path, function(read)
@@ -805,10 +807,8 @@ local function forget_results(book, texts, gone, steps, fail, next_)
 			strip(read.value)
 		end))
 	end
-	--: is_function(go, { Number }, {})
 	go(1)
 end
---: is_function(forget_results, { Book, Map(String, String), Map(Number, Set(String)), results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 -- What is to be done with a row, by its number.
 --: Work = { was = List(tables.CellChange), new = Map(Number, Value) }
@@ -817,19 +817,20 @@ local OLD = "a row has changed since it was loaded"
 -- The text of a sheet with these changes. next_(text, cells that are no formula any more, as "B2", the numbers of the new rows)
 local function change_sheet(tools, steps, book, sheet, text, changes, fail, next_)
 	--: is(tools, results.Tools); is(steps, results.Steps); is(book, Book); is(sheet, Sheet); is(text, String); is(changes, tables.Changes); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ String, Set(String), List(String) }, {}))
+	--: returns()
 	if #changes.removed > 0 then return fail(results.failed("rows of a sheet can't be deleted here")) end
 	-- With another name for its elements, what is written here would be something else.
 	local work, wanted, gone, added = {}, {}, {}, {}
 	--: is(work, Map(Number, Work)); is(wanted, List(Number)); is(gone, Set(String)); is(added, List(String))
 	local function of(number)
 		--: is(number, Number)
+		--: returns(Work)
 		local own = work[number]
 		if own then return own end
 		local new = { was = {}, new = {} } --: is(new, Work)
 		work[number], wanted[#wanted + 1] = new, number
 		return new
 	end
-	--: is_function(of, { Number }, { Work })
 	for _, row in ipairs(changes.changed) do
 		local own = of(tonumber(row.key) or 0)
 		for _, cell in ipairs(row.cells) do
@@ -856,23 +857,24 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 	--: is(out, List(String)); is(problem, Optional(String))
 	local function written(number, column, look, value)
 		--: is(number, Number); is(column, Number); is(look, String); is(value, Value)
+		--: returns(String)
 		local cell, why = cell_written(book, column, number, look, value)
 		if not cell then problem = problem or why end
 		return cell or ""
 	end
-	--: is_function(written, { Number, Number, String, Value }, { String })
 	-- Cells have to be in the order of their columns.
 	local function columns_in(own)
 		--: is(own, Work)
+		--: returns(List(Number))
 		local columns = {}
 		--: is(columns, List(Number))
 		for column in pairs(own.new) do columns[#columns + 1] = column end
 		table.sort(columns)
 		return columns
 	end
-	--: is_function(columns_in, { Work }, { List(Number) })
 	local function put_new(number, own)
 		--: is(number, Number); is(own, Work)
+		--: returns()
 		for _, cell in ipairs(own.was) do if tables.kind(cell.was) ~= "nothing" then problem = problem or OLD end end
 		out[#out + 1] = ('<row r="%d">'):format(number)
 		for _, column in ipairs(columns_in(own)) do
@@ -881,9 +883,9 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 		end
 		out[#out + 1] = "</row>"
 	end
-	--: is_function(put_new, { Number, Work }, {})
 	local function put(line, own)
 		--: is(line, Line); is(own, Work)
+		--: returns()
 		local cells, by_column, columns, next_column = cells_of(book, seen, line), {}, columns_in(own), 1
 		--: is(by_column, Map(Number, Cell))
 		for _, one in ipairs(cells) do by_column[one.column] = one end
@@ -898,6 +900,7 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 		local from = line.inner
 		local function put_before(limit)
 			--: is(limit, Number)
+			--: returns()
 			while (columns[next_column] or limit) < limit do
 				local column = columns[next_column] or 0
 				local value = own.new[column]
@@ -905,7 +908,6 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 				next_column = next_column + 1
 			end
 		end
-		--: is_function(put_before, { Number }, {})
 		for _, cell in ipairs(cells) do
 			if cell.column >= (columns[next_column] or math.huge) then
 				out[#out + 1] = text:sub(from, cell.from - 1)
@@ -932,11 +934,11 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 		out[#out + 1] = line.is_single and "</row>" or text:sub(from, line.to)
 		copied = line.to + 1
 	end
-	--: is_function(put, { Line, Work }, {})
 
 	-- Goes through all rows: once for how many there are, if some are to come behind them, and once to write.
 	local function go_through(each, done)
 		--: is(each, Function({ Line }, {})); is(done, Function({}, {}))
+		--: returns()
 		at, last = rows_from, 0
 		walked.in_slices(tools, steps, function(i)
 			for _ = 1, 200 do
@@ -951,8 +953,8 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 			done()
 		end)
 	end
-	--: is_function(go_through, { Function({ Line }, {}), Function({}, {}) }, {})
 	local function write()
+		--: returns()
 		for i, row in ipairs(changes.added) do
 			local number = last_filled + i
 			local own = of(number)
@@ -964,6 +966,7 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 		local next_wanted = 1
 		local function put_up_to(limit, before)
 			--: is(limit, Number); is(before, Number)
+			--: returns()
 			while (wanted[next_wanted] or limit) < limit do
 				local number = wanted[next_wanted] or 0
 				local own = work[number]
@@ -973,7 +976,6 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 				next_wanted = next_wanted + 1
 			end
 		end
-		--: is_function(put_up_to, { Number, Number }, {})
 		go_through(function(line)
 			if (wanted[next_wanted] or math.huge) > line.number then return end
 			put_up_to(line.number, line.from)
@@ -990,7 +992,6 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 			next_(table.concat(out), gone, added)
 		end)
 	end
-	--: is_function(write, {}, {})
 	if #changes.added == 0 then return write() end
 	local next_cell = 0
 	go_through(function(line)
@@ -998,22 +999,23 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 		if next_cell < line.to then last_filled = line.number end
 	end, write)
 end
---: is_function(change_sheet, { results.Tools, results.Steps, Book, Sheet, String, tables.Changes, Function({ results.Trouble }, {}), Function({ String, Set(String), List(String) }, {}) }, {})
 
 function M.tables(options)
 	--: is(options, Options)
+	--: returns(tables.Tables)
 	local tools = options.tools
 	local function sheet_of(book, name)
 		--: is(book, Book); is(name, String)
+		--: returns(Optional(Sheet))
 		for _, one in ipairs(book.sheets) do if one.name == name then return one end end
 		return nil
 	end
-	--: is_function(sheet_of, { Book, String }, { Optional(Sheet) })
 	-- The same for all tables that are opened after it was listed, so that each needn't open the file again. As it was then.
 	local known = nil
 	--: is(known, Optional(Book))
 	local function book_of(steps, fail, next_)
 		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Book }, {}))
+		--: returns()
 		local own = known
 		if own then return next_(own) end
 		open(options, steps, fail, function(book)
@@ -1021,7 +1023,6 @@ function M.tables(options)
 			next_(book)
 		end)
 	end
-	--: is_function(book_of, { results.Steps, Function({ results.Trouble }, {}), Function({ Book }, {}) }, {})
 
 	return { list = function(told)
 		--: is(told, results.Told(tables.Listing))
@@ -1060,6 +1061,7 @@ function M.tables(options)
 			known = nil
 			local function go(i)
 				--: is(i, Number)
+				--: returns()
 				local changes = all[i]
 				if not changes then
 					return add_looks(book, texts, steps, told, function()
@@ -1085,7 +1087,6 @@ function M.tables(options)
 					end)
 				end))
 			end
-			--: is_function(go, { Number }, {})
 			shared.ensure(function() return false end, function()
 				local trouble = shared.trouble
 				if trouble then return told(trouble) end
@@ -1099,10 +1100,12 @@ function M.tables(options)
 		local steps, count = results.steps(), 0
 		local function ask(is_again)
 			--: is(is_again, Boolean)
+			--: returns()
 			book_of(steps, told, function(book)
 				count = 0
 				local function go(i)
 					--: is(i, Number)
+					--: returns()
 					local sheet = book.sheets[i]
 					if not sheet then
 						local losses = {}
@@ -1122,15 +1125,12 @@ function M.tables(options)
 						go(i + 1)
 					end))
 				end
-				--: is_function(go, { Number }, {})
 				go(1)
 			end)
 		end
-		--: is_function(ask, { Boolean }, {})
 		tools.wake(function() ask(false) end, tools.now_ms())
 		return steps.running
 	end, add_table = nil }
 end
---: is_function(M.tables, { Options }, { tables.Tables })
 
 return M

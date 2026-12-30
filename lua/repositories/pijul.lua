@@ -53,10 +53,10 @@ local function id_of(state, channel)
 end
 local function parts_of(id)
 	--: is(id, String)
+	--: returns(String, String)
 	local state, channel = id:match("^(%S*) (.*)$")
 	return state or "", channel or ""
 end
---: is_function(parts_of, { String }, { String, String })
 
 return function(options)
 	--: is(options, Options)
@@ -164,11 +164,13 @@ return function(options)
 			--: is(folder_there, folders.Folder)
 			--: is(prefix, String)
 			--: is(done, Function({}, {}))
+			--: returns()
 			steps.now(results.list_all(folder_there.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.is ~= "done" then return fail(listed) end
 				local at = 0
 				local function go_on()
+					--: returns()
 					at = at + 1
 					local entry = listed.value[at]
 					if not entry then return done() end
@@ -185,11 +187,9 @@ return function(options)
 					else return fail(results.failed(path .. " in the version isn't a file")) end
 					go_on()
 				end
-				--: is_function(go_on, {}, {})
 				go_on()
 			end))
 		end
-		--: is_function(walk, { folders.Folder, String, Function({}, {}) }, {})
 		steps.now(options.gzip.look_inside(file, function(unpacked)
 			if unpacked.is ~= "done" then return fail(unpacked) end
 			local content = unpacked.value
@@ -235,6 +235,7 @@ return function(options)
 	local function compare(before, after)
 		--: is(before, Files)
 		--: is(after, Files)
+		--: returns(List(String))
 		local paths = {}
 		--: is(paths, List(String))
 		for path, one in pairs(before) do
@@ -245,7 +246,6 @@ return function(options)
 		table.sort(paths)
 		return paths
 	end
-	--: is_function(compare, { Files, Files }, { List(String) })
 	-- Makes the files at these paths as they are in `files`, or takes them away.
 	local function put(steps, paths, files, fail, next_)
 		--: is(steps, Steps)
@@ -260,11 +260,11 @@ return function(options)
 			return a < b
 		end)
 		local function go_on()
+			--: returns()
 			local path = table.remove(paths, 1)
 			if not path then return next_() end
 			files_of.set(steps, folder, path, files[path] and files[path].content, fail, go_on)
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end
 
@@ -281,6 +281,7 @@ return function(options)
 					--: is(all, List(keeping.Differing)); is(left, List(Status))
 					for i, one in ipairs(status.changes) do left[#status.changes + 1 - i] = one end
 					local function go_on()
+						--: returns()
 						local one = table.remove(left)
 						if not one then return next_(all) end
 						if one.what == "modified" then
@@ -294,7 +295,6 @@ return function(options)
 							go_on()
 						end)
 					end
-					--: is_function(go_on, {}, {})
 					go_on()
 				end
 				for _, one in ipairs(status.changes) do
@@ -343,6 +343,7 @@ return function(options)
 			table.sort(left)
 			-- A file can also have such lines on purpose.
 			local function go_on()
+				--: returns()
 				local path = table.remove(left)
 				if not path then return next_(all) end
 				look(steps, pijul.credit.call({ pijul.credit.output_format("json"), pijul.credit.raw("--"), pijul.credit.raw(path) }), fail, function(output)
@@ -356,7 +357,6 @@ return function(options)
 					go_on()
 				end)
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end)
 	end
@@ -408,11 +408,11 @@ return function(options)
 	local function take(channel, more)
 		--: is(channel, String)
 		--: is(more, List(String))
+		--: returns(words.Call)
 		local all = { pijul.pull.all(), pijul.pull.no_notify(), pijul.pull.raw("--from-channel=" .. channel) }
 		for _, one in ipairs(more) do all[#all + 1] = pijul.pull.raw(one) end
 		return pijul.pull.call(all)
 	end
-	--: is_function(take, { String, List(String) }, { words.Call })
 	-- next_(what is in that channel of this repository, but not in the current one)
 	local function only_in(steps, channel, fail, next_)
 		--: is(steps, Steps)
@@ -637,6 +637,7 @@ return function(options)
 					left[#left + 1] = { name = name, newest = nil, is_current = mark == "*", is_own = is_own }
 				end
 				local function go_on()
+					--: returns()
 					local one = table.remove(left, 1)
 					if not one then return next_(all) end
 					read_log(steps, one.name, 1, fail, function(log)
@@ -644,7 +645,6 @@ return function(options)
 						go_on()
 					end)
 				end
-				--: is_function(go_on, {}, {})
 				go_on()
 			end) end)
 		end, add = function(steps, name, fail, next_) run(steps, pijul.fork.call({ pijul.fork.text(name) }), fail, next_) end,

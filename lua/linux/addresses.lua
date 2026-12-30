@@ -6,10 +6,10 @@ local bit = require("bit")
 
 local function number_of(address)
 	--: is(address, String)
+	--: returns(Number)
 	local a, b, c, d = address:match("^(%d+)%.(%d+)%.(%d+)%.(%d+)$")
 	return bit.tobit((tonumber(a) or 0) + (tonumber(b) or 0) * 2 ^ 8 + (tonumber(c) or 0) * 2 ^ 16 + (tonumber(d) or 0) * 2 ^ 24)
 end
---: is_function(number_of, { String }, { Number })
 
 --: Network = { interface = String, number = Number, mask = Number }
 

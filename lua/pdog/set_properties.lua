@@ -99,36 +99,37 @@ local MOST_FOUND = 20
 -- As people read one: "to read", "for: the harbor project".
 function M.said(one)
 	--: is(one, property.Property)
+	--: returns(String)
 	if one.is == "text" and one.name == TAG then return one.text end
 	return one.name .. ": " .. property_kind.said(one)
 end
---: is_function(M.said, { property.Property }, { String })
 
 -- The property that a name and a value mean, and whether a thing can have several of that name.
 function M.meant(name, value)
 	--: is(name, String); is(value, String)
+	--: returns(property.Property, Boolean)
 	if value == "" then return property.tag(name), true end
 	return { is = "text", name = name, text = value }, name == TAG
 end
---: is_function(M.meant, { String, String }, { property.Property, Boolean })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(SetProperties)
 	local kept, kinds = o.kept, o.kinds
 	local hearers = {} --: is(hearers, Map(Function({ Optional(List(String)) }, {}), Boolean))
 	local function changed(keys)
 		--: is(keys, Optional(List(String)))
+		--: returns()
 		local all = {} --: is(all, List(Function({ Optional(List(String)) }, {})))
 		for hear in pairs(hearers) do all[#all + 1] = hear end
 		for _, hear in ipairs(all) do hear(keys) end
 	end
-	--: is_function(changed, { Optional(List(String)) }, {})
 	local function key_of(at)
 		--: is(at, String)
+		--: returns(String)
 		local path = o.path_of(at)
 		return path and o.at_of(path) or at
 	end
-	--: is_function(key_of, { String }, { String })
 
 	kept.follow(changed)
 	kept.list_all(function(all)
@@ -142,16 +143,18 @@ function M.new(o)
 	end)
 	local function kind_of(name)
 		--: is(name, String)
+		--: returns(Optional(property_kind.Kind))
 		return kinds and kinds.of(name) or nil
 	end
-	--: is_function(kind_of, { String }, { Optional(property_kind.Kind) })
 
 	-- The file is looked up for each call: a change of its attributes makes it another version, which the one that was found before isn't.
 	local function own_of(path)
 		--: is(path, String)
+		--: returns(settable.Settable)
 		local place, name = path:match("^(.*)/([^/]+)/*$")
 		local function with_file(told, run)
 			--: is(told, Function({ results.Trouble }, {})); is(run, Function({ folders.PlacedFile }, { Running }))
+			--: returns(Running)
 			local running = { stop = function() end } --: is(running, Running)
 			if not place or not name then
 				told(results.failed(NO_FILE))
@@ -165,9 +168,9 @@ function M.new(o)
 			end)
 			return { stop = function() running.stop() end }
 		end
-		--: is_function(with_file, { Function({ results.Trouble }, {}), Function({ folders.PlacedFile }, { Running }) }, { Running })
 		local function changing(how)
 			--: is(how, String)
+			--: returns(settable.Change)
 			local function change(this_property, told)
 				--: is(this_property, property.Property); is(told, results.Told(Nothing))
 				return with_file(function(trouble) told(trouble) end, function(entry)
@@ -183,7 +186,6 @@ function M.new(o)
 			--: is(change, settable.Change)
 			return change
 		end
-		--: is_function(changing, { String }, { settable.Change })
 		local own = { list = function(told)
 			return with_file(function(trouble) told(trouble) end, function(entry)
 				local list = entry.file.list_properties
@@ -196,68 +198,69 @@ function M.new(o)
 		end, set = changing("set"), add_another = changing("add another"), remove = changing("remove") } --: is(own, settable.Settable)
 		return own
 	end
-	--: is_function(own_of, { String }, { settable.Settable })
 
 	local function of(one)
 		--: is(one, Thing)
+		--: returns(settable.Settable)
 		local path, beside = o.path_of(one.at), kept.of(key_of(one.at))
 		if not path then return beside end
 		return settable.either(settable_as_text(own_of(path), kind_of), beside)
 	end
-	--: is_function(of, { Thing }, { settable.Settable })
 
 	local function called(things)
 		--: is(things, List(Thing))
+		--: returns(String)
 		local first = things[1]
 		return #things == 1 and first and "“" .. first.name .. "”" or #things .. " items"
 	end
-	--: is_function(called, { List(Thing) }, { String })
 
 	-- Does the steps one after the other, each: first what it takes, then what it puts; or the other way round and from the last to the first, to take a step back.
 	local function walk(steps, is_back, ended)
 		--: is(steps, List(Step)); is(is_back, Boolean); is(ended, Function({ Optional(String) }, {}))
+		--: returns()
 		-- Also of those whose own storage changed, which the store doesn't tell of, and of those that were changed before one failed.
 		local function hear(why)
 			--: is(why, Optional(String))
+			--: returns()
 			local keys = {} --: is(keys, List(String))
 			for i, step in ipairs(steps) do keys[i] = step.key end
 			changed(keys)
 			ended(why)
 		end
-		--: is_function(hear, { Optional(String) }, {})
 		local function go_on(i)
 			--: is(i, Number)
+			--: returns()
 			local step = steps[is_back and #steps + 1 - i or i]
 			if not step then return hear(nil) end
 			local gone, come = is_back and step.put or step.taken, is_back and step.taken or step.put
 			local function put(j)
 				--: is(j, Number)
+				--: returns()
 				local one = come[j]
 				if not one then return go_on(i + 1) end
 				step.on.add_another(one, function(done) if done.is == "done" then put(j + 1) else hear(results.why(done)) end end)
 			end
-			--: is_function(put, { Number }, {})
 			local function take(j)
 				--: is(j, Number)
+				--: returns()
 				local one = gone[j]
 				if not one then return put(1) end
 				step.on.remove(one, function(done) if done.is == "done" then take(j + 1) else hear(results.why(done)) end end)
 			end
-			--: is_function(take, { Number }, {})
 			take(1)
 		end
-		--: is_function(go_on, { Number }, {})
 		go_on(1)
 	end
-	--: is_function(walk, { List(Step), Boolean, Function({ Optional(String) }, {}) }, {})
 
 	-- plan(now) -> what a thing with these properties loses and gets. text: what the step is called, for Undo.
 	local function run(things, text, plan, told, finish)
 		--: is(things, List(Thing)); is(text, String); is(told, doing.Done); is(finish, Function({}, {}))
 		--: is(plan, Function({ List(property.Property) }, { List(property.Property), List(property.Property) }))
+		--: returns()
 		local steps = {} --: is(steps, List(Step))
 		local function read(i)
 			--: is(i, Number)
+			--: returns()
 			local one = things[i]
 			if not one then
 				return walk(steps, false, function(why)
@@ -276,22 +279,21 @@ function M.new(o)
 				read(i + 1)
 			end)
 		end
-		--: is_function(read, { Number }, {})
 		read(1)
 	end
-	--: is_function(run, { List(Thing), String, Function({ List(property.Property) }, { List(property.Property), List(property.Property) }), doing.Done, Function({}, {}) }, {})
 
 	local function as_typed(words)
 		--: is(words, String)
+		--: returns(List(invoking.Choice))
 		local text = words:match("^%s*(.-)%s*$") or ""
 		local out = {} --: is(out, List(invoking.Choice))
 		if text ~= "" then out[1] = { value = text, label = text } end
 		return out
 	end
-	--: is_function(as_typed, { String }, { List(invoking.Choice) })
 
 	local function actions_of(things, told)
 		--: is(things, List(Thing)); is(told, doing.Done)
+		--: returns(List(invoking.Action))
 		local out = {} --: is(out, List(invoking.Action))
 		if #things == 0 then return out end
 		local names, values, is_name, is_value = {}, { { value = "", label = "No value" } }, {}, {}
@@ -354,11 +356,11 @@ function M.new(o)
 		if kinds then out[3] = property_kinds.action(kinds, names, told, function() changed(nil) end) end
 		return out
 	end
-	--: is_function(actions_of, { List(Thing), doing.Done }, { List(invoking.Action) })
 
 	-- Files on a disk are found by their own properties where files are searched (pdog.looking). What the store keeps isn't on any file, so it's asked here.
 	local function source(id, label, scope, open)
 		--: is(id, String); is(label, String); is(scope, List(String)); is(open, Function({ String, String }, {}))
+		--: returns(sources.Source)
 		local found = { id = id, label = label, scope = scope, asked = "always", open = function(_)
 			return { ask = function(words, add, ended)
 				--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
@@ -394,6 +396,7 @@ function M.new(o)
 					end
 					local function name_from(i)
 						--: is(i, Number)
+						--: returns()
 						local one, find = unnamed[i], o.find
 						if is_stopped then return end
 						if not one or not find then
@@ -406,7 +409,6 @@ function M.new(o)
 							name_from(i + 1)
 						end)
 					end
-					--: is_function(name_from, { Number }, {})
 					name_from(1)
 				end)
 				return { stop = function() is_stopped = true end }
@@ -414,14 +416,15 @@ function M.new(o)
 		end } --: is(found, sources.Source)
 		return found
 	end
-	--: is_function(source, { String, String, List(String), Function({ String, String }, {}) }, { sources.Source })
 
 	local function find_kept(words, told, among)
 		--: is(words, String); is(told, Function({ List(Kept) }, {})); is(among, Optional(List(String)))
+		--: returns()
 		local conditions = typed_search(words, kind_of)
 		if #conditions == 0 then return told({}) end
 		local function fitting(all)
 			--: is(all, List(settable_in_store.Held))
+			--: returns()
 			local out = {} --: is(out, List(Kept))
 			for _, held in ipairs(all) do
 				local at = held.key
@@ -435,7 +438,6 @@ function M.new(o)
 			end
 			told(out)
 		end
-		--: is_function(fitting, { List(settable_in_store.Held) }, {})
 		if not among then return kept.list_all(fitting) end
 		local some = {} --: is(some, List(settable_in_store.Held))
 		for _, key in ipairs(among) do
@@ -444,9 +446,9 @@ function M.new(o)
 		end
 		fitting(some)
 	end
-	--: is_function(find_kept, { String, Function({ List(Kept) }, {}), Optional(List(String)) }, {})
 
 	local function names()
+		--: returns(List(String))
 		local out, has = kinds and kinds.names() or {}, {} --: is(has, Set(String))
 		for _, name in ipairs(out) do has[name] = true end
 		for _, one in ipairs(kept.recent()) do if not has[one.name] then out[#out + 1], has[one.name] = one.name, true end end
@@ -454,13 +456,11 @@ function M.new(o)
 		table.sort(out)
 		return out
 	end
-	--: is_function(names, {}, { List(String) })
 	local own = { of = of, key_of = key_of, actions_of = actions_of, source = source, find_kept = find_kept, kind_of = kind_of, names = names, follow = function(hear)
 		hearers[hear] = true
 		return function() hearers[hear] = nil end
 	end, suggest = function(knows_metadata, scopes) return typed_conditions.new({ names = names, kind_of = kind_of, recent = kept.recent, today = o.today, knows_metadata = knows_metadata, scopes = scopes }) end } --: is(own, SetProperties)
 	return own
 end
---: is_function(M.new, { Options }, { SetProperties })
 
 return M

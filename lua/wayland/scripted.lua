@@ -19,15 +19,19 @@ local M = {}
 
 local function box_of(value)
 	--: is(value, Optional(Json))
+	--: returns(placed.Box)
 	local f = values.fields(value)
 	return { x = values.number(f.x), y = values.number(f.y), w = values.number(f.w), h = values.number(f.h) }
 end
---: is_function(box_of, { Optional(Json) }, { placed.Box })
-local function text_or_nil(value) return type(value) == "string" and value or nil end
---: is_function(text_or_nil, { Optional(Json) }, { Optional(String) })
+local function text_or_nil(value)
+	--: is(value, Optional(Json))
+	--: returns(Optional(String))
+	return type(value) == "string" and value or nil
+end
 
 local function seen_of(answer)
 	--: is(answer, Json)
+	--: returns(Seen)
 	local f = values.fields(answer)
 	local out = { screens = {}, on = nil, visible = {}, windows = {} } --: is(out, Seen)
 	for _, each in ipairs(values.items(f.screens)) do
@@ -43,13 +47,14 @@ local function seen_of(answer)
 	end
 	return out
 end
---: is_function(seen_of, { Json }, { Seen })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(placing.Desktop)
 	local complained = {} --: is(complained, Set(String))
 	local function ask(what, more, told)
 		--: is(what, String); is(more, Map(String, Json)); is(told, Function({ Optional(Json) }, {}))
+		--: returns()
 		more["do"] = what
 		o.ask(json.write({ is = "object", fields = more }), function(answer, why)
 			--: is(answer, Optional(String)); is(why, Optional(String))
@@ -63,12 +68,12 @@ function M.new(o)
 			told(not problem and read or nil)
 		end)
 	end
-	--: is_function(ask, { String, Map(String, Json), Function({ Optional(Json) }, {}) }, {})
 
 	-- What "hide" answered, until "show" took it back.
 	local hidden = nil --: is(hidden, Optional(Json))
 	local function set_hidden(so, done)
 		--: is(so, Boolean); is(done, Function({ Boolean }, {}))
+		--: returns()
 		local before = hidden
 		if so == (before ~= nil) then return done(true) end
 		if before then
@@ -85,7 +90,6 @@ function M.new(o)
 			done(hidden ~= nil)
 		end)
 	end
-	--: is_function(set_hidden, { Boolean, Function({ Boolean }, {}) }, {})
 
 	return { name = o.name, keeps_press = o.keeps_press, popups_above = o.popups_above, popups_over_windows = o.popups_over_windows, set_hidden = set_hidden, look = function(told)
 		ask("look", {}, function(answer)
@@ -101,6 +105,5 @@ function M.new(o)
 		ask("front", {}, function(answer) told(text_or_nil(values.fields(answer).program)) end)
 	end or nil }
 end
---: is_function(M.new, { Options }, { placing.Desktop })
 
 return M

@@ -26,6 +26,7 @@ local x11 = require("x11.clipboard")
 return function(o)
 	--: is(o, Options)
 	local function through_wayland()
+		--: returns(Optional(system_clipboard.SystemClipboard))
 		local conn = o.connect()
 		if not conn then return nil end
 		conn:await()
@@ -57,9 +58,9 @@ return function(o)
 		end
 		return found
 	end
-	--: is_function(through_wayland, {}, { Optional(system_clipboard.SystemClipboard) })
 	local function cookie(display)
 		--: is(display, String)
+		--: returns(String)
 		local places, directory, home = { o.getenv("XAUTHORITY") }, o.getenv("XDG_RUNTIME_DIR"), o.getenv("HOME") --: is(places, List(String))
 		-- Programs that the systemd of the session started may not have the variable.
 		if directory then
@@ -72,8 +73,8 @@ return function(o)
 		end
 		return ""
 	end
-	--: is_function(cookie, { String }, { String })
 	local function through_x11()
+		--: returns(Optional(system_clipboard.SystemClipboard))
 		-- Another computer's display wouldn't be the clipboard of this one.
 		local display = (o.getenv("DISPLAY") or ""):match("^:(%d+)")
 		local socket = display and o.connect_to("/tmp/.X11-unix/X" .. display)
@@ -81,12 +82,11 @@ return function(o)
 		if not display or not fd then return nil end
 		return x11.new({ stream = streams(o.c, o.memory, o.socket)(fd), cookie = cookie(display), wake = o.wake, now_ms = o.now_ms, log = o.log })
 	end
-	--: is_function(through_x11, {}, { Optional(system_clipboard.SystemClipboard) })
 	local function open(can_start_x11)
 		--: is(can_start_x11, Boolean)
+		--: returns(Optional(system_clipboard.SystemClipboard))
 		return through_wayland() or can_start_x11 and through_x11() or nil
 	end
-	--: is_function(open, { Boolean }, { Optional(system_clipboard.SystemClipboard) })
 	local own = { open = open, name_of = program_names({ getenv = o.getenv, read_file = o.read_file }) } --: is(own, system_clipboard.Clipboards)
 	return own
 end

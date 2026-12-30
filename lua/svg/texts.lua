@@ -28,31 +28,31 @@ local BETWEEN = "\31"
 
 function M.key(families, weight, is_italic, language, text)
 	--: is(families, String); is(weight, Number); is(is_italic, Boolean); is(language, String); is(text, String)
+	--: returns(String)
 	return table.concat({ families, ("%d"):format(weight), is_italic and "1" or "0", language, text }, BETWEEN)
 end
---: is_function(M.key, { String, Number, Boolean, String, String }, { String })
 
 function M.unkey(key)
 	--: is(key, String)
+	--: returns(String, Number, Boolean, String, String)
 	local families, weight, italic, language, text = key:match("^([^\31]*)\31(%d+)\31([01])\31([^\31]*)\31(.*)$")
 	return families or "", tonumber(weight) or 400, italic == "1", language or "", text or ""
 end
---: is_function(M.unkey, { String }, { String, Number, Boolean, String, String })
 
 local function key_of(own, language, text)
 	--: is(own, Style); is(language, String); is(text, String)
+	--: returns(String)
 	local weight, slant = own["font-weight"] or "400", own["font-style"] or "normal"
 	local heavy = weight == "bold" and 700 or weight == "bolder" and 700 or weight == "lighter" and 300 or tonumber(weight) or 400
 	return M.key(((own["font-family"] or "sans-serif"):gsub("%c", " ")), max(1, min(1000, heavy)), slant:find("^italic") ~= nil or slant:find("^oblique") ~= nil, (language:gsub("%c", "")), (text:gsub("%c", " ")))
 end
---: is_function(key_of, { Style, String, String }, { String })
 
 local function box_of(path)
 	--: is(path, Path)
+	--: returns(Box)
 	local x0, y0, x1, y1 = paths.box(path)
 	return { x0 = x0 or 0, y0 = y0 or 0, x1 = x1 or 0, y1 = y1 or 0 }
 end
---: is_function(box_of, { Path }, { Box })
 
 local function append(to, path)
 	--: is(to, Path); is(path, Path)
@@ -65,21 +65,23 @@ end
 
 function M.placed(element, own, place)
 	--: is(element, Element); is(own, Style); is(place, Place)
+	--: returns(List(Piece))
 	local runs, count = {}, 0 --: is(runs, List(Run))
 	-- What an element says for its characters: lists from its first one on.
 	--: Lists = { first = Number, x = List(Number), y = List(Number), dx = List(Number), dy = List(Number), rotate = List(Number) }
 	local open, ends_in_space = {}, true --: is(open, List(Lists))
 	local function lengths(text, base, px)
 		--: is(text, Optional(String)); is(base, Number); is(px, Number)
+		--: returns(List(Number))
 		local all = {} --: is(all, List(Number))
 		for one in (text or ""):gmatch("[^%s,]+") do all[#all + 1] = style.length(one, base, px) or 0 end
 		return all
 	end
-	--: is_function(lengths, { Optional(String), Number, Number }, { List(Number) })
 	local go
 	local depth = 0
 	function go(at, its, along, from)
 		--: is(at, Element); is(its, Style); is(along, Optional(Path)); is(from, Optional(Number))
+		--: returns()
 		if its.display == "none" then return end
 		depth = depth + 1
 		if depth > 60 then error("its elements are too deep in one another", 0) end
@@ -136,7 +138,6 @@ function M.placed(element, own, place)
 		open[#open] = nil
 		depth = depth - 1
 	end
-	--: is_function(go, { Element, Style, Optional(Path), Optional(Number) }, {})
 	go(element, own, nil, nil)
 	local last = runs[#runs]
 	if last and element.attributes["xml:space"] ~= "preserve" and not (last.style["white-space"] or ""):find("^pre") then last.text = last.text:gsub(" $", "") end
@@ -265,7 +266,6 @@ function M.placed(element, own, place)
 	end
 	return out
 end
---: is_function(M.placed, { Element, Style, Place }, { List(Piece) })
 
 local BLOCKS = { div = true, p = true, li = true, ul = true, ol = true, table = true, tr = true, h1 = true, h2 = true, h3 = true, h4 = true, h5 = true, h6 = true, body = true, section = true, pre = true, blockquote = true } --: is(BLOCKS, Set(String))
 local BOLD = { b = true, strong = true, h1 = true, h2 = true, h3 = true, h4 = true, h5 = true, h6 = true, th = true } --: is(BOLD, Set(String))
@@ -273,10 +273,12 @@ local BOLD = { b = true, strong = true, h1 = true, h2 = true, h3 = true, h4 = tr
 function M.boxed(element, own, left, top, w, h, place)
 	--: is(element, Element); is(own, Style); is(left, Number); is(top, Number); is(w, Number); is(h, Number); is(place, Place)
 	--: Paragraph = { text = String, style = Style }
+	--: returns(List(Piece))
 	local paragraphs, current, is_middle, is_centered = {}, nil, false, false --: is(paragraphs, List(Paragraph)); is(current, Optional(Paragraph))
 	local go
 	function go(at, its, depth)
 		--: is(at, Element); is(its, Style); is(depth, Number)
+		--: returns()
 		if depth > 60 or its.display == "none" then return end
 		local written = at.attributes.style or ""
 		if written:find("align%-items:[^;]*center") or written:find("vertical%-align:%s*middle") then is_middle = true end
@@ -300,7 +302,6 @@ function M.boxed(element, own, left, top, w, h, place)
 		end
 		if BLOCKS[at.name] then current = nil end
 	end
-	--: is_function(go, { Element, Style, Number }, {})
 	go(element, own, 0)
 	local pieces, y = {}, 0 --: is(pieces, List(Piece))
 	for _, one in ipairs(paragraphs) do
@@ -353,6 +354,5 @@ function M.boxed(element, own, left, top, w, h, place)
 	end
 	return pieces
 end
---: is_function(M.boxed, { Element, Style, Number, Number, Number, Number, Place }, { List(Piece) })
 
 return M

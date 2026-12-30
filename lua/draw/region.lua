@@ -18,9 +18,10 @@ local function touches(a, b)
 end
 
 local function union(a, b)
+	--: is(a, Rect); is(b, Rect)
+	--: returns(Rect)
 	return { min(a[1], b[1]), min(a[2], b[2]), max(a[3], b[3]), max(a[4], b[4]) }
 end
---: is_function(union, { Rect, Rect }, { Rect })
 
 local function area(r)
 	--: is(r, Rect)

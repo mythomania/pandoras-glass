@@ -41,36 +41,36 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 
 local function file_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(file_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(file_watcher, { Watcher }, { file_watched.Watcher })
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(file_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
 end
---: is_function(file_visitor, { Visitor }, { file_watched.Visitor })
 
 local function folder_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(folder_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(folder_watcher, { Watcher }, { folder_watched.Watcher })
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(folder_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, Other = visitor.Other, InAnother = visitor.InAnother }
 end
---: is_function(folder_visitor, { Visitor }, { folder_watched.Visitor })
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
 	--: is(visitor, Visitor)
@@ -83,14 +83,14 @@ end
 
 local function plan_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(plan_watched.Watcher)
 	return { began = watcher.began }
 end
---: is_function(plan_watcher, { Watcher }, { plan_watched.Watcher })
 local function plan_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(plan_watched.Visitor)
 	return { Plan = visitor.Plan, Earlier = visitor.Earlier }
 end
---: is_function(plan_visitor, { Visitor }, { plan_watched.Visitor })
 local function walk_plan_Plan(value, visitor)
 	--: is(value, plan.Plan)
 	--: is(visitor, Visitor)
@@ -102,9 +102,10 @@ local function kind_plan_Plan(watcher)
 end
 
 function kinds.Space(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(disk.Space, disk.Space))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Space, { Watcher }, { watching.Kind(disk.Space, disk.Space) })
 function texts.Space(value)
 	--: is(value, disk.Space)
 	return watching.fields("Space", watching.field("total_bytes", watching.number_text(value.total_bytes)) .. watching.field("free_bytes", watching.number_text(value.free_bytes)))
@@ -112,23 +113,23 @@ end
 
 function kinds.IsOpen(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(disk.IsOpen, disk.IsOpen))
 	local function unwrap(value)
 		--: is(value, disk.IsOpen)
+		--: returns(disk.IsOpen)
 		return { is = "open", folder = kind_folder_Folder(watcher).unwrap(value.folder), place = value.place }
 	end
-	--: is_function(unwrap, { disk.IsOpen }, { disk.IsOpen })
 	local function wrap(value)
 		--: is(value, disk.IsOpen)
+		--: returns(disk.IsOpen)
 		return {
 			is = "open",
 			folder = kind_folder_Folder(watcher).wrap(value.folder),
 			place = value.place,
 		}
 	end
-	--: is_function(wrap, { disk.IsOpen }, { disk.IsOpen })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.IsOpen, { Watcher }, { watching.Kind(disk.IsOpen, disk.IsOpen) })
 function texts.IsOpen(value)
 	--: is(value, disk.IsOpen)
 	return watching.fields("IsOpen", watching.field("folder", folder_watched.texts.Folder(value.folder)) .. watching.field("place", watching.optional_text(watching.quoted)(value.place)))
@@ -141,13 +142,15 @@ end
 
 function kinds.NeedsPassword(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(disk.NeedsPassword, disk.NeedsPassword))
 	local function unwrap(value)
 		--: is(value, disk.NeedsPassword)
+		--: returns(disk.NeedsPassword)
 		return NeedsPassword_originals[value] or value
 	end
-	--: is_function(unwrap, { disk.NeedsPassword }, { disk.NeedsPassword })
 	local function wrap(value)
 		--: is(value, disk.NeedsPassword)
+		--: returns(disk.NeedsPassword)
 		local own_go_on = value.go_on
 		local kept = {} --: is(kept, List(disk.NeedsPassword))
 		local function on() return kept[1] or value end
@@ -166,10 +169,8 @@ function kinds.NeedsPassword(watcher)
 		NeedsPassword_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { disk.NeedsPassword }, { disk.NeedsPassword })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.NeedsPassword, { Watcher }, { watching.Kind(disk.NeedsPassword, disk.NeedsPassword) })
 function texts.NeedsPassword(value)
 	--: is(value, disk.NeedsPassword)
 	return watching.fields("NeedsPassword", watching.field("is_first", watching.boolean_text(value.is_first)))
@@ -183,6 +184,7 @@ end
 
 function kinds.Opened(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(disk.Opened, disk.Opened))
 	local function unwrap(value)
 		--: is(value, disk.Opened)
 		if value.is == "open" then return kinds.IsOpen(watcher).unwrap(value)
@@ -195,7 +197,6 @@ function kinds.Opened(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Opened, { Watcher }, { watching.Kind(disk.Opened, disk.Opened) })
 function texts.Opened(value)
 	--: is(value, disk.Opened)
 		if value.is == "open" then return texts.IsOpen(value)
@@ -210,13 +211,15 @@ end
 
 function kinds.Volume(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(disk.Volume, disk.Volume))
 	local function unwrap(value)
 		--: is(value, disk.Volume)
+		--: returns(disk.Volume)
 		return Volume_originals[value] or value
 	end
-	--: is_function(unwrap, { disk.Volume }, { disk.Volume })
 	local function wrap(value)
 		--: is(value, disk.Volume)
+		--: returns(disk.Volume)
 		local own_find_space = value.find_space
 		local own_open = value.open
 		local own_close = value.close
@@ -248,10 +251,8 @@ function kinds.Volume(watcher)
 		Volume_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { disk.Volume }, { disk.Volume })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Volume, { Watcher }, { watching.Kind(disk.Volume, disk.Volume) })
 function texts.Volume(value)
 	--: is(value, disk.Volume)
 	return watching.fields("Volume", watching.field("id", watching.quoted(value.id)) .. watching.field("label", watching.optional_text(watching.quoted)(value.label)) .. watching.field("format", watching.optional_text(watching.quoted)(value.format)) .. watching.field("is_encrypted", watching.boolean_text(value.is_encrypted)) .. watching.field("is_locked", watching.boolean_text(value.is_locked)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)) .. watching.field("place", watching.optional_text(watching.quoted)(value.place)) .. watching.field("folder", watching.optional_text(folder_watched.texts.Folder)(value.folder)))
@@ -266,13 +267,15 @@ end
 
 function kinds.Wanted(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(disk.Wanted, disk.Wanted))
 	local function unwrap(value)
 		--: is(value, disk.Wanted)
+		--: returns(disk.Wanted)
 		return { size_bytes = value.size_bytes, label = value.label, format = value.format, keeps = watching.optional(kinds.Volume(watcher)).unwrap(value.keeps) }
 	end
-	--: is_function(unwrap, { disk.Wanted }, { disk.Wanted })
 	local function wrap(value)
 		--: is(value, disk.Wanted)
+		--: returns(disk.Wanted)
 		return {
 			size_bytes = value.size_bytes,
 			label = value.label,
@@ -280,10 +283,8 @@ function kinds.Wanted(watcher)
 			keeps = watching.optional(kinds.Volume(watcher)).wrap(value.keeps),
 		}
 	end
-	--: is_function(wrap, { disk.Wanted }, { disk.Wanted })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Wanted, { Watcher }, { watching.Kind(disk.Wanted, disk.Wanted) })
 function texts.Wanted(value)
 	--: is(value, disk.Wanted)
 	return watching.fields("Wanted", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("label", watching.optional_text(watching.quoted)(value.label)) .. watching.field("format", watching.optional_text(watching.quoted)(value.format)) .. watching.field("keeps", watching.optional_text(texts.Volume)(value.keeps)))
@@ -295,9 +296,10 @@ function walks.Wanted(value, visitor)
 end
 
 function kinds.Kind(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(disk.Kind, disk.Kind))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Kind, { Watcher }, { watching.Kind(disk.Kind, disk.Kind) })
 function texts.Kind(value)
 	--: is(value, disk.Kind)
 	return watching.quoted(value)
@@ -305,13 +307,15 @@ end
 
 function kinds.Disk(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(disk.Disk, disk.Disk))
 	local function unwrap(value)
 		--: is(value, disk.Disk)
+		--: returns(disk.Disk)
 		return Disk_originals[value] or value
 	end
-	--: is_function(unwrap, { disk.Disk }, { disk.Disk })
 	local function wrap(value)
 		--: is(value, disk.Disk)
+		--: returns(disk.Disk)
 		local own_plan_division = value.plan_division
 		local own_take_out = value.take_out
 		local kept = {} --: is(kept, List(disk.Disk))
@@ -339,10 +343,8 @@ function kinds.Disk(watcher)
 		Disk_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { disk.Disk }, { disk.Disk })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Disk, { Watcher }, { watching.Kind(disk.Disk, disk.Disk) })
 function texts.Disk(value)
 	--: is(value, disk.Disk)
 	return watching.fields("Disk", watching.field("id", watching.quoted(value.id)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("kind", texts.Kind(value.kind)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)) .. watching.field("is_removable", watching.boolean_text(value.is_removable)) .. watching.field("volumes", watching.list_text(texts.Volume)(value.volumes)))
@@ -357,13 +359,15 @@ end
 
 function kinds.Disks(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(disk.Disks, disk.Disks))
 	local function unwrap(value)
 		--: is(value, disk.Disks)
+		--: returns(disk.Disks)
 		return Disks_originals[value] or value
 	end
-	--: is_function(unwrap, { disk.Disks }, { disk.Disks })
 	local function wrap(value)
 		--: is(value, disk.Disks)
+		--: returns(disk.Disks)
 		local own_list = value.list
 		local own_follow = value.follow
 		local own_add_image = value.add_image
@@ -390,10 +394,8 @@ function kinds.Disks(watcher)
 		Disks_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { disk.Disks }, { disk.Disks })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Disks, { Watcher }, { watching.Kind(disk.Disks, disk.Disks) })
 function texts.Disks(_)
 	--: is(_, disk.Disks)
 	return "Disks"
@@ -408,30 +410,30 @@ end
 function M.NeedsPassword(value, watcher)
 	--: is(value, disk.NeedsPassword)
 	--: is(watcher, Watcher)
+	--: returns(disk.NeedsPassword)
 	return kinds.NeedsPassword(watcher).wrap(value)
 end
---: is_function(M.NeedsPassword, { disk.NeedsPassword, Watcher }, { disk.NeedsPassword })
 
 function M.Volume(value, watcher)
 	--: is(value, disk.Volume)
 	--: is(watcher, Watcher)
+	--: returns(disk.Volume)
 	return kinds.Volume(watcher).wrap(value)
 end
---: is_function(M.Volume, { disk.Volume, Watcher }, { disk.Volume })
 
 function M.Disk(value, watcher)
 	--: is(value, disk.Disk)
 	--: is(watcher, Watcher)
+	--: returns(disk.Disk)
 	return kinds.Disk(watcher).wrap(value)
 end
---: is_function(M.Disk, { disk.Disk, Watcher }, { disk.Disk })
 
 function M.Disks(value, watcher)
 	--: is(value, disk.Disks)
 	--: is(watcher, Watcher)
+	--: returns(disk.Disks)
 	return kinds.Disks(watcher).wrap(value)
 end
---: is_function(M.Disks, { disk.Disks, Watcher }, { disk.Disks })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -563,6 +565,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "file.Writing.write" then
@@ -681,7 +684,6 @@ function M.to_text(call)
 		return texts.Disks(call.on) .. ": add_image(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.quoted)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

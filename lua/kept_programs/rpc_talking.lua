@@ -38,37 +38,45 @@ local fields_of, text_of, number_of = schema.fields, schema.text, schema.number
 
 local function written(fields)
 	--: is(fields, Fields)
+	--: returns(String)
 	fields.jsonrpc = "2.0"
 	return json.write({ is = "object", fields = fields })
 end
---: is_function(written, { Fields }, { String })
 
 function M.request(number, name, params)
 	--: is(params, Fields)
+	--: is(number, Number); is(name, String)
+	--: returns(String)
 	return written({ id = number, method = name, params = { is = "object", fields = params } })
 end
---: is_function(M.request, { Number, String, Fields }, { String })
 function M.note(name, params)
 	--: is(params, Fields)
+	--: is(name, String)
+	--: returns(String)
 	return written({ method = name, params = { is = "object", fields = params } })
 end
---: is_function(M.note, { String, Fields }, { String })
-function M.reply(key, result) return written({ id = json.read(key) or NULL, result = result }) end
---: is_function(M.reply, { String, Json }, { String })
+function M.reply(key, result)
+	--: is(key, String); is(result, Json)
+	--: returns(String)
+	return written({ id = json.read(key) or NULL, result = result })
+end
 function M.refusal(key, code, why)
 	--: is(code, Number); is(why, String)
+	--: is(key, String)
+	--: returns(String)
 	local failure = { is = "object", fields = { code = code, message = why } } --: is(failure, Json)
 	return written({ id = json.read(key) or NULL, error = failure })
 end
---: is_function(M.refusal, { String, Number, String }, { String })
 
 function M.new(tools, random, program, uses)
 	--: is(tools, results.Tools); is(random, Function({ Number }, { String })); is(program, kept_programs.KeptProgram); is(uses, RpcUses)
+	--: returns(RpcTalk)
 	local said, questions, here = {}, {}, {}
 	--: is(said, Map(Number, SaidRequest)); is(questions, Set(String)); is(here, Map(Number, AskedHere))
 
 	local function heard_message(message)
 		--: is(message, KeptMessage)
+		--: returns()
 		local fields = fields_of((json.read(message.message_text, DEEPEST)))
 		if not fields then return uses.heard_broken(message) end
 		local name, id, params = text_of(fields.method), fields.id, fields_of(fields.params) or {}
@@ -103,7 +111,6 @@ function M.new(tools, random, program, uses)
 		uses.heard_answer(request, value, failure, message)
 		if own then own.answer_to(value, failure) end
 	end
-	--: is_function(heard_message, { KeptMessage }, {})
 
 	local talk = talking.new(tools, random, program, { heard_message = heard_message, next_due = uses.next_due, heard_those_before = uses.heard_those_before, waits_in_vain = uses.waits_in_vain, has_ended = uses.has_ended })
 	local own = { program_talk = talk, is_question_open = function(key) return questions[key] == true end, ask_program = function(make, told, answered)
@@ -124,6 +131,5 @@ function M.new(tools, random, program, uses)
 	end } --: is(own, RpcTalk)
 	return own
 end
---: is_function(M.new, { results.Tools, Function({ Number }, { String }), kept_programs.KeptProgram, RpcUses }, { RpcTalk })
 
 return M

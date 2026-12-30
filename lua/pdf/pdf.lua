@@ -64,11 +64,13 @@ local WRONG = "the reader process sent invalid data"
 
 function M.reader(o)
 	--: is(o, Options)
+	--: returns(Reader)
 	local memory = o.memory
 
 	-- first: whether it's opened for the first time. told: once it is open, with the count of its pages
 	local function begin(path, password, fonts, told)
 		--: is(path, String); is(password, Optional(String)); is(fonts, List(Font)); is(told, Function({ Optional(Started), Number, Optional(String), Boolean }, {}))
+		--: returns()
 		local library = o.library()
 		if not library then return told(nil, 0, "PDFium isn't available", false) end
 		local file, why = o.files.open(path)
@@ -112,10 +114,10 @@ function M.reader(o)
 			told(nil, 0, count == NO_PDF and "it isn't a PDF file, or it's damaged" or "it's damaged, or its encryption isn't supported", count == PASSWORD)
 		end)
 	end
-	--: is_function(begin, { String, Optional(String), List(Font), Function({ Optional(Started), Number, Optional(String), Boolean }, {}) }, {})
 
 	local function document(path, password, fonts, first, count)
 		--: is(path, String); is(password, Optional(String)); is(fonts, List(Font)); is(first, Started); is(count, Number)
+		--: returns(Document)
 		-- turn: how many processes there were. bad: the pages that ended one of them, which aren't asked for again.
 		local running, turn, is_closed, is_busy, is_starting = first, 1, false, false, false
 		local bad, questions, hear = {}, {}, function() end --: is(bad, Map(Number, String)); is(questions, List(Question))
@@ -123,26 +125,27 @@ function M.reader(o)
 
 		local function fetch(at, into)
 			--: is(at, Number); is(into, memories.Bytes)
+			--: returns()
 			if not running.process:read(at, into) then error("it has less than it says", 0) end
 		end
-		--: is_function(fetch, { Number, memories.Bytes }, {})
 		local function numbers_of(size)
 			--: is(size, Number)
+			--: returns(memories.Doubles)
 			local out = memory.Doubles(math.max(1, size))
 			if size > 0 then fetch(0, out:part(0, size):bytes()) end
 			return out
 		end
-		--: is_function(numbers_of, { Number }, { memories.Doubles })
 		local function text_of(at, size)
 			--: is(at, Number); is(size, Number)
+			--: returns(String)
 			if size == 0 then return "" end
 			local room = memory.Bytes(size)
 			fetch(at, room)
 			return room:text(0, size)
 		end
-		--: is_function(text_of, { Number, Number }, { String })
 
 		local function next_one()
+			--: returns()
 			local question = questions[1]
 			if not question or is_closed or is_busy or is_starting then return end
 			table.remove(questions, 1)
@@ -195,18 +198,18 @@ function M.reader(o)
 				next_one()
 			end)
 		end
-		--: is_function(next_one, {}, {})
 		local function ask(question)
 			--: is(question, Question)
+			--: returns()
 			questions[#questions + 1] = question
 			-- Never while the one who asks is still at it.
 			if #questions == 1 then o.wake(next_one, o.now_ms()) end
 		end
-		--: is_function(ask, { Question }, {})
 
 		-- The first `known` sizes, two numbers each.
 		local sizes, known = {}, 0 --: is(sizes, List(Number))
 		local function ask_sizes()
+			--: returns()
 			ask({ numbers = { known }, text = "sizes", most_ms = PAGE_MS, page = nil, turn = nil, answered = function(answer)
 				local more = answer and answer[1] or 0
 				if more < 1 or known + more > count then return end
@@ -220,25 +223,28 @@ function M.reader(o)
 				if known < count then ask_sizes() end
 			end })
 		end
-		--: is_function(ask_sizes, {}, {})
 		ask_sizes()
 
 		local function on_page(page, word, more, told, take)
 			--: is(page, Number); is(word, String); is(more, List(Number)); is(told, Function({ String }, {})); is(take, Function({ List(Number) }, {}))
+			--: returns()
 			local numbers = { page - 1 } --: is(numbers, List(Number))
 			for _, one in ipairs(more) do numbers[#numbers + 1] = one end
 			ask({ numbers = numbers, text = word, most_ms = PAGE_MS, page = page, turn = nil, answered = function(answer, why)
 				if answer then take(answer) else told(why or WRONG) end
 			end })
 		end
-		--: is_function(on_page, { Number, String, List(Number), Function({ String }, {}), Function({ List(Number) }, {}) }, {})
 
-		local function target_of(number) return number >= 0 and { number = number, turn = turn } or nil end
-		--: is_function(target_of, { Number }, { Optional(Target) })
+		local function target_of(number)
+			--: is(number, Number)
+			--: returns(Optional(Target))
+			return number >= 0 and { number = number, turn = turn } or nil
+		end
 
 		-- Takes the texts one after the other whose sizes are the numbers at `size_at` of each entry of `wide` numbers.
 		local function entries_of(answer, most, wide, size_at, add)
 			--: is(answer, List(Number)); is(most, Number); is(wide, Number); is(size_at, Number); is(add, Function({ memories.Doubles, Number, String }, {}))
+			--: returns()
 			local how_many, text_size = answer[1] or -1, answer[2] or -1
 			if how_many < 0 or how_many > most or text_size < 0 or text_size > MOST_TEXT then error(WRONG, 0) end
 			local all = numbers_of(how_many * wide)
@@ -252,9 +258,11 @@ function M.reader(o)
 				at = at + size
 			end
 		end
-		--: is_function(entries_of, { List(Number), Number, Number, Number, Function({ memories.Doubles, Number, String }, {}) }, {})
-		local function part(value) return value >= 0 and value <= 1 and value or value > 1 and 1 or 0 end
-		--: is_function(part, { Number }, { Number })
+		local function part(value)
+			--: is(value, Number)
+			--: returns(Number)
+			return value >= 0 and value <= 1 and value or value > 1 and 1 or 0
+		end
 
 		local no_letters = { codes = {}, is_soft = {}, boxes = memory.Doubles(1) } --: is(no_letters, Letters)
 		local own = { count = count, no_letters = no_letters, size = function(page)
@@ -327,7 +335,6 @@ function M.reader(o)
 		--: is(own, Document)
 		return own
 	end
-	--: is_function(document, { String, Optional(String), List(Font), Started, Number }, { Document })
 
 	local reader = { open = function(path, password, fonts, told)
 		begin(path, password, fonts, function(started, count, why, needs_password)
@@ -338,6 +345,5 @@ function M.reader(o)
 	--: is(reader, Reader)
 	return reader
 end
---: is_function(M.reader, { Options }, { Reader })
 
 return M

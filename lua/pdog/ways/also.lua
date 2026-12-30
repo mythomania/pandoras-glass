@@ -47,49 +47,53 @@ local M = {}
 
 function M.text(text, kind, first)
 	--: is(text, way.Way); is(kind, Optional(Function({ way.Around }, { Optional(Kind) }))); is(first, Optional(Function({ way.Around }, { Boolean })))
+	--: returns(Other)
 	local own = { as = "text", action = "as_text", open = text.open, offers = function(_, begins, hear) hear(text_files.recognized(begins, "", way.BEGINS) ~= nil) end, shares = true,
 		blocked = "Save or discard the changes first.", cant = "This file can't be shown as text.", first = first, kind = kind } --: is(own, Other)
 	return own
 end
---: is_function(M.text, { way.Way, Optional(Function({ way.Around }, { Optional(Kind) })), Optional(Function({ way.Around }, { Boolean })) }, { Other })
 
 -- What the view of an Other that doesn't share saved, for it to open with; also.new keeps it under `as`.
 -- Such a view also takes around.kept:under(as): with the window's names it would be given the text field of
 -- the views that show the file itself, and with it their unsaved text.
 function M.saved_of(around, as)
 	--: is(around, way.Around); is(as, String)
+	--: returns(Optional(json.Json))
 	local saved = around.saved
 	return type(saved) == "table" and saved.is == "object" and saved.fields[as] or nil
 end
---: is_function(M.saved_of, { way.Around, String }, { Optional(json.Json) })
 
 function M.new(inner, o)
 	--: is(inner, way.Way); is(o, Options)
+	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		local function made(first, offered)
 			--: is(first, way.View); is(offered, List(Other))
+			--: returns()
 			-- opened: the other views that were shown, by `as`. shown: the Other whose view is seen; nil: that of `inner`.
 			local opened, now, noted, is_closed, is_opening = {}, first, changes.new(), false, false --: is(opened, Map(String, way.View)); is(now, way.View)
 			local shown, went_back = nil, false --: is(shown, Optional(Other))
 			local function all()
+				--: returns(List(way.View))
 				local out = { first } --: is(out, List(way.View))
 				for _, one in ipairs(offered) do out[#out + 1] = opened[one.as] end
 				return out
 			end
-			--: is_function(all, {}, { List(way.View) })
 			local function unsaved_of(one)
 				--: is(one, Optional(way.View))
+				--: returns(Boolean)
 				local own = one and one.unsaved
 				return own ~= nil and own()
 			end
-			--: is_function(unsaved_of, { Optional(way.View) }, { Boolean })
 			local show = nil --: is(show, Optional(Function({ Optional(Other), Function({}, {}) }, {})))
 			-- How large the window was when each was left, and how large it had asked to be, so that it's as large again after going back.
 			local left = {} --: is(left, Map(String, { w = Number, h = Number, wide = Number, high = Number }))
 			local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
-			local function key() return shown and shown.as or "first" end
-			--: is_function(key, {}, { String })
+			local function key()
+				--: returns(String)
+				return shown and shown.as or "first"
+			end
 			-- A view with an own text or table exchanges its tools itself when it goes from one to the other.
 			local take_tools = function() end --: is(take_tools, Function({}, {}))
 			-- What draws the window takes `large`, `pictures` and `documents` once. Everything else is read from the view when it's needed.
@@ -122,10 +126,10 @@ function M.new(inner, o)
 				local rest = all()
 				local function next_(i)
 					--: is(i, Number)
+					--: returns()
 					local one = rest[i]
 					if one then one.close(function() next_(i + 1) end) else done() end
 				end
-				--: is_function(next_, { Number }, {})
 				next_(1)
 			end, closing = function()
 				for _, one in ipairs(all()) do
@@ -140,10 +144,10 @@ function M.new(inner, o)
 				local fields = {} --: is(fields, Map(String, json.Json))
 				local function add(one)
 					--: is(one, way.View)
+					--: returns()
 					local out = one.out()
 					if type(out) == "table" and out.is == "object" then for name, value in pairs(out.fields) do fields[name] = value end else end
 				end
-				--: is_function(add, { way.View }, {})
 				add(first)
 				for _, one in ipairs(offered) do
 					local own = opened[one.as]
@@ -179,6 +183,7 @@ function M.new(inner, o)
 				end
 				local function add(id, other)
 					--: is(id, String); is(other, Optional(Other))
+					--: returns()
 					-- A view's own action of that name comes first, as "Show as text" of a document.
 					if has[id] then return end
 					has[id] = true
@@ -188,7 +193,6 @@ function M.new(inner, o)
 						if go then go(other, context.finish) else context.finish() end
 					end }
 				end
-				--: is_function(add, { String, Optional(Other) }, {})
 				if shown then add(o.back, nil) end
 				for _, one in ipairs(offered) do if one ~= shown then add(one.action, one) end end
 				return out
@@ -254,6 +258,7 @@ function M.new(inner, o)
 			-- done(): it's shown, or it's said why it isn't.
 			local function show_other(other, done)
 				--: is(other, Optional(Other)); is(done, Function({}, {}))
+				--: returns()
 				local shares = other and other.shares or shown and shown.shares
 				if shares and unsaved_of(now) then
 					around.say(other and other.blocked or shown and shown.blocked or "")
@@ -285,7 +290,6 @@ function M.new(inner, o)
 					done()
 				end)
 			end
-			--: is_function(show_other, { Optional(Other), Function({}, {}) }, {})
 			show = show_other
 			put(first)
 			local saved = around.saved
@@ -306,7 +310,6 @@ function M.new(inner, o)
 			end
 			told(view)
 		end
-		--: is_function(made, { way.View, List(Other) }, {})
 		inner.open(around, function(view)
 			if not view then return told(nil) end
 			around.begins(function(begins)
@@ -314,6 +317,7 @@ function M.new(inner, o)
 				local offered = {} --: is(offered, List(Other))
 				local function ask(i)
 					--: is(i, Number)
+					--: returns()
 					local one = o.others[i]
 					if not one then
 						if #offered > 0 then made(view, offered) else told(view) end
@@ -324,7 +328,6 @@ function M.new(inner, o)
 						ask(i + 1)
 					end)
 				end
-				--: is_function(ask, { Number }, {})
 				ask(1)
 			end)
 		end)
@@ -332,6 +335,5 @@ function M.new(inner, o)
 	local own = { id = inner.id, shows = inner.shows, open = open, small = inner.small, keeps_small = inner.keeps_small, asked = inner.asked } --: is(own, way.Way)
 	return own
 end
---: is_function(M.new, { way.Way, Options }, { way.Way })
 
 return M

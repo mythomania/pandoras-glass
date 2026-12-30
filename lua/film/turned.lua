@@ -10,6 +10,7 @@ local SIDE = 32
 
 local function turned(room, image, degrees)
 	--: is(room, Function({ Number }, { memories.UInt32s })); is(image, raster.Image); is(degrees, Number)
+	--: returns(raster.Image)
 	local px, w, h, out = image.px, image.w, image.h, room(image.w * image.h)
 	-- Where the first pixel goes, and how far apart those are that were next to each other in a row and in a column.
 	local first, across, down = h - 1, h, -1
@@ -25,6 +26,5 @@ local function turned(room, image, degrees)
 	if degrees == 180 then return { px = out, w = w, h = h } end
 	return { px = out, w = h, h = w }
 end
---: is_function(turned, { Function({ Number }, { memories.UInt32s }), raster.Image, Number }, { raster.Image })
 
 return turned

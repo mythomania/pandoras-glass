@@ -14,10 +14,10 @@ local M = {}
 -- The number of each token by its name.
 function M.numbers(grammar)
 	--: is(grammar, Grammar)
+	--: returns(Map(String, Number))
 	local out = {} --: is(out, Map(String, Number))
 	for number, name in ipairs(grammar.tokens) do out[name] = number end
 	return out
 end
---: is_function(M.numbers, { Grammar }, { Map(String, Number) })
 
 return M

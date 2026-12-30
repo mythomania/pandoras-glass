@@ -23,15 +23,15 @@ local M = {}
 
 function M.read(source)
 	--: is(source, String)
+	--: returns(tree.Page, Map(tree.Element, tree.Element))
 	return build.page(source)
 end
---: is_function(M.read, { String }, { tree.Page, Map(tree.Element, tree.Element) })
 
 function M.piece(source, context)
 	--: is(source, String); is(context, tree.Element)
+	--: returns(tree.Element, Map(tree.Element, tree.Element))
 	return build.piece(source, context)
 end
---: is_function(M.piece, { String, tree.Element }, { tree.Element, Map(tree.Element, tree.Element) })
 
 -- Charsets: https://encoding.spec.whatwg.org/
 
@@ -40,15 +40,16 @@ local REPLACEMENT = "\239\191\189"
 -- The lead bytes of UTF-8: how many bytes follow, and between which the first of them is.
 local function lead_of(byte)
 	--: is(byte, Number)
+	--: returns(Number, Number, Number)
 	if byte >= 0xC2 and byte <= 0xDF then return 1, 0x80, 0xBF end
 	if byte >= 0xE0 and byte <= 0xEF then return 2, byte == 0xE0 and 0xA0 or 0x80, byte == 0xED and 0x9F or 0xBF end
 	if byte >= 0xF0 and byte <= 0xF4 then return 3, byte == 0xF0 and 0x90 or 0x80, byte == 0xF4 and 0x8F or 0xBF end
 	return 0, 0, 0
 end
---: is_function(lead_of, { Number }, { Number, Number, Number })
 
 local function from_utf8(bytes)
 	--: is(bytes, String)
+	--: returns(String)
 	local at = bytes:find("[\128-\255]")
 	if not at then return bytes end
 	local out, from = {}, 1
@@ -72,10 +73,10 @@ local function from_utf8(bytes)
 	out[#out + 1] = bytes:sub(from)
 	return table.concat(out)
 end
---: is_function(from_utf8, { String }, { String })
 
 local function from_utf16(bytes, is_big)
 	--: is(bytes, String); is(is_big, Boolean)
+	--: returns(String)
 	local out, first = {}, nil
 	--: is(out, List(String)); is(first, Optional(Number))
 	for i = 1, #bytes - 1, 2 do
@@ -95,10 +96,10 @@ local function from_utf16(bytes, is_big)
 	if first or #bytes % 2 == 1 then out[#out + 1] = REPLACEMENT end
 	return table.concat(out)
 end
---: is_function(from_utf16, { String, Boolean }, { String })
 
 local function from_single(bytes, letters)
 	--: is(bytes, String); is(letters, String)
+	--: returns(String)
 	local of, byte = {}, 128
 	--: is(of, Map(String, String))
 	for letter in letters:gmatch("[^\128-\191][\128-\191]*") do
@@ -107,19 +108,19 @@ local function from_single(bytes, letters)
 	end
 	return (bytes:gsub("[\128-\255]", of))
 end
---: is_function(from_single, { String, String }, { String })
 
 local TWO_BYTES = { shift_jis = true, ["euc-jp"] = true, gb18030 = true, big5 = true, ["euc-kr"] = true } --: is(TWO_BYTES, Set(String))
 
 local function charset_of(label)
 	--: is(label, String)
+	--: returns(Optional(String))
 	return charsets.labels[(label:gsub("^[\t\n\f\r ]+", ""):gsub("[\t\n\f\r ]+$", "")):lower()]
 end
---: is_function(charset_of, { String }, { Optional(String) })
 
 -- The charset in a "text/html; charset=…": https://html.spec.whatwg.org/multipage/urls-and-fetching.html#extracting-character-encodings-from-meta-elements
 local function charset_in(content)
 	--: is(content, String)
+	--: returns(Optional(String))
 	local at = 1
 	local small = content:lower()
 	while true do
@@ -134,11 +135,11 @@ local function charset_in(content)
 		at = finish + 1
 	end
 end
---: is_function(charset_in, { String }, { Optional(String) })
 
 -- What the page says itself in its first 1024 bytes, as a label: https://html.spec.whatwg.org/multipage/parsing.html#prescan-a-byte-stream-to-determine-its-encoding
 local function label_in(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(String))
 	local start = bytes:sub(1, 1024)
 	if start:sub(1, 6) == "<\0?\0x\0" then return "utf-16le" elseif start:sub(1, 6) == "\0<\0?\0x" then return "utf-16be" end
 	local all = tokens.new(start)
@@ -153,10 +154,10 @@ local function label_in(bytes)
 		end
 	end
 end
---: is_function(label_in, { String }, { Optional(String) })
 
 function M.decoded(bytes, said)
 	--: is(bytes, String); is(said, Optional(String))
+	--: returns(Optional(String), Optional(String))
 	if bytes:sub(1, 3) == "\239\187\191" then return from_utf8(bytes:sub(4)) end
 	if bytes:sub(1, 2) == "\255\254" then return from_utf16(bytes:sub(3), false) end
 	if bytes:sub(1, 2) == "\254\255" then return from_utf16(bytes:sub(3), true) end
@@ -179,7 +180,6 @@ function M.decoded(bytes, said)
 	if charset and TWO_BYTES[charset] then return (encodings.decoded(bytes, charset):gsub("\239[\158\159][\128-\191]", REPLACEMENT)) end
 	return nil, "The character encoding " .. (charset or "") .. " isn't supported."
 end
---: is_function(M.decoded, { String, Optional(String) }, { Optional(String), Optional(String) })
 
 -- Writing: https://html.spec.whatwg.org/multipage/parsing.html#serialising-html-fragments
 
@@ -195,12 +195,13 @@ local ESCAPES = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quo
 
 local function escaped(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("[&<>]", ESCAPES):gsub("\194\160", "&nbsp;"))
 end
---: is_function(escaped, { String }, { String })
 
 function M.written(element)
 	--: is(element, tree.Element)
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	-- What is still to be written, the next one last: a node, or the end of an element.
@@ -234,7 +235,6 @@ function M.written(element)
 	end
 	return table.concat(out)
 end
---: is_function(M.written, { tree.Element }, { String })
 
 -- Elements that go with all that is in them. SVG's <set> and <animate> can give an element another address or an "onclick" after it was looked at.
 local LOUD = { script = true, base = true, link = true, object = true, embed = true, applet = true, iframe = true, frame = true, portal = true, fencedframe = true,
@@ -251,10 +251,10 @@ local DROPPED = { srcdoc = true, ping = true, manifest = true, autofocus = true,
 -- Whether an address runs what it says. Browsers leave out what no address has in it (https://url.spec.whatwg.org/#concept-basic-url-parser).
 local function runs(address)
 	--: is(address, String)
+	--: returns(Boolean)
 	local scheme = address:gsub("[%z\1-\32\127]", ""):lower():match("^([%w+.-]+):")
 	return scheme == "javascript" or scheme == "vbscript" or scheme == "livescript"
 end
---: is_function(runs, { String }, { Boolean })
 
 local function quieted_attributes(element)
 	--: is(element, tree.Element)
@@ -271,6 +271,7 @@ end
 
 local function is_loud(element)
 	--: is(element, tree.Element)
+	--: returns(Boolean)
 	local name = element.name:lower()
 	name = name:match("[^:]*$") or name
 	if name ~= "meta" then return LOUD[name] == true end
@@ -279,7 +280,6 @@ local function is_loud(element)
 	element.attributes = { charset = "utf-8" }
 	return false
 end
---: is_function(is_loud, { tree.Element }, { Boolean })
 
 -- What is in a <style> is written as it is, so that nothing in it may look like a tag: in another place than it was, it could be one. "\3c " is "<" in CSS.
 local function quieted_style(element)
@@ -291,6 +291,7 @@ end
 
 function M.quieted(page)
 	--: is(page, tree.Page)
+	--: returns(tree.Page)
 	local todo = { page.root }
 	--: is(todo, List(tree.Element))
 	while #todo > 0 do
@@ -303,12 +304,12 @@ function M.quieted(page)
 		--: is(waiting, List(tree.Node))
 		local function wait(nodes)
 			--: is(nodes, List(tree.Node))
+			--: returns()
 			for i = #nodes, 1, -1 do
 				local node = nodes[i]
 				if node then waiting[#waiting + 1] = node end
 			end
 		end
-		--: is_function(wait, { List(tree.Node) }, {})
 		wait(element.nodes)
 		while #waiting > 0 do
 			local node = table.remove(waiting)
@@ -331,7 +332,6 @@ function M.quieted(page)
 	end
 	return page
 end
---: is_function(M.quieted, { tree.Page }, { tree.Page })
 
 M.reader, M.text, M.each = rough.reader, rough.text, rough.each
 

@@ -18,10 +18,12 @@ function M.newest_first(folder, pattern, deepest, told)
 	--: is(pattern, String)
 	--: is(deepest, Number)
 	--: is(told, results.Told(results.WithLosses(List(Found))))
+	--: returns(results.Running)
 	local steps, all, left, losses = results.steps(), {}, { { folder = folder, depth = 0, name = "" } }, {}
 	--: is(all, List(Found)); is(left, List({ folder = folders.Folder, depth = Number, name = String })); is(losses, List(results.Loss))
 	local next_one
 	function next_one()
+		--: returns()
 		local at = table.remove(left)
 		if not at then
 			table.sort(all, function(a, b)
@@ -48,20 +50,20 @@ function M.newest_first(folder, pattern, deepest, told)
 			next_one()
 		end))
 	end
-	--: is_function(next_one, {}, {})
 	next_one()
 	return steps.running
 end
---: is_function(M.newest_first, { folders.Folder, String, Number, results.Told(results.WithLosses(List(Found))) }, { results.Running })
 
 function M.find_one(folder, name, deepest, told)
 	--: is(folder, folders.Folder)
 	--: is(name, String)
 	--: is(deepest, Number)
 	--: is(told, results.Told(Optional(Found)))
+	--: returns(results.Running)
 	local steps, left = results.steps(), { { folder = folder, depth = 0 } }
 	--: is(left, List({ folder = folders.Folder, depth = Number }))
 	local function next_one()
+		--: returns()
 		local at = table.remove(left)
 		if not at then return told(results.done(nil)) end
 		steps.now(at.folder.find_one(name, function(found)
@@ -80,11 +82,9 @@ function M.find_one(folder, name, deepest, told)
 			end))
 		end))
 	end
-	--: is_function(next_one, {}, {})
 	next_one()
 	return steps.running
 end
---: is_function(M.find_one, { folders.Folder, String, Number, results.Told(Optional(Found)) }, { results.Running })
 
 function M.parts(all, count, lost, make, told)
 	--: is(all, List(Found))
@@ -92,14 +92,17 @@ function M.parts(all, count, lost, make, told)
 	--: is(count, Number)
 	--: is(make, Function({ Found, results.Told(Made(N)) }, { results.Running }))
 	--: is(told, results.Told(results.Part(N)))
+	--: returns(results.Running)
 	local function from(first, tell)
 		--: is(first, Number)
 		--: is(tell, results.Told(results.Part(N)))
+		--: returns(results.Running)
 		local steps, made, losses = results.steps(), {}, {}
 		--: is(made, List(N)); is(losses, List(results.Loss))
 		if first == 1 then for _, loss in ipairs(lost) do losses[#losses + 1] = loss end end
 		local function go(i)
 			--: is(i, Number)
+			--: returns()
 			local one = all[i]
 			if one == nil or i >= first + count then
 				local more = nil --: is(more, Optional(Function({ results.Told(results.Part(N)) }, { results.Running })))
@@ -116,13 +119,10 @@ function M.parts(all, count, lost, make, told)
 				else tell(result) end
 			end))
 		end
-		--: is_function(go, { Number }, {})
 		go(first)
 		return steps.running
 	end
-	--: is_function(from, { Number, results.Told(results.Part(N)) }, { results.Running })
 	return from(1, told)
 end
---: is_function(M.parts, { List(Found), Number, List(results.Loss), Function({ Found, results.Told(Made(N)) }, { results.Running }), results.Told(results.Part(N)) }, { results.Running })
 
 return M

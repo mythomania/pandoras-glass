@@ -14,13 +14,14 @@
 --   constructor(name, params, is_table), param(name, level); not_nil(param): it, once it was tested for nil
 --   finish(constructor, body) -> false if it contains itself with parameters that grow, and what it contains
 --   apply(constructor, args) -> the type
---   uses(constructor) -> { out?, in? }[]: for each parameter, whether values of it come out of the type or go into it
+--   uses(constructor) -> { out?, in?, way... }[]: for each parameter, whether values of it come out of the type or go into it, and in which ways, see there
 --   with_params(type, params): with others in place of its params, { [param] = type }. wrong(): after an error
 --   add_parent(constructor, parent, path) -> as finish. parent_at(type, index) -> that of `Signal(Number)`
 --   For interface.lua: applied(constructor, args): apply, for a table. begin_constructor(into, name, file, is_table): makes
 --     that one of the table. lead(param, goes): see note
 local deep = require("annotated_lua.deep")
 local in_order = require("annotated_lua.in_order")
+local readonly = require("annotated_lua.readonly")
 
 -- How many types one can be made of, all in all.
 local MOST_PARTS = 1000
@@ -80,7 +81,7 @@ return function(state, types)
 		end
 		local fields = {}
 		for name, entry in in_order(type.constructor.body.fields) do
-			local one = { tag = entry.tag, is_method = entry.is_method }
+			local one = { tag = entry.tag, is_method = entry.is_method, self_label = entry.self_label }
 			one.get = substitute(entry.get, type.constructor, type.args)
 			one.set = entry.set and one.get
 			fields[name] = one
@@ -284,86 +285,123 @@ return function(state, types)
 		return use == nil, use
 	end
 
+	-- For each parameter, all ways in which values of it come out of the type or go into it, each once:
+	--   { is_in?, is_data?, is_set?, by?, only_if? }
+	--   is_in: they go in. is_data: they are reached without calling a function, so that they are readonly if the whole is. A T that a function gives is what it always is.
+	--   by: a label that they are readonly by. is_set: only if the whole can be changed. only_if: only if this label gets changeable
 	function types.uses(constructor)
 		if constructor.uses then
 			return constructor.uses
 		end
 		-- All that it is made of, as they can be made of each other.
-		local all, found = { constructor }, { [constructor] = {} }
-		for _, one in ipairs(all) do
-			if not one.body then
-				-- It is still being read, so nothing is compared yet.
-				local either = {}
-				for index = 1, #constructor.params do
-					either[index] = { out = true, ["in"] = true }
-				end
-				return either
+		local all, found, has_changed = {}, {}, false
+		local function add_way(uses, is_in, is_data, is_set, by, only_if)
+			local id = (is_in and "i" or "") .. (is_data and "d" or "") .. (is_set and "s" or "") .. "/" .. (by or "") .. "/" .. (only_if or "")
+			if not uses.known[id] then
+				uses.known[id], has_changed = true, true
+				uses[#uses + 1] = { is_in = is_in, is_data = is_data, is_set = is_set, by = by, only_if = only_if }
 			end
-			-- One that isn't used, as in `function Id(T) return { number = Number } end`, only tells types apart. It is as if it
-			-- came out.
-			local is_used = {}
-			each_field(one, function(type)
-				params_in(type, function(param)
-					is_used[param] = true
-				end)
-			end)
-			for index, param in ipairs(one.params) do
-				found[one][index] = { out = not is_used[param] or nil }
-			end
-			each_field(one, function(type)
-				each_use(type, function(use)
-					if not found[use.constructor] then
-						found[use.constructor] = {}
-						all[#all + 1] = use.constructor
-					end
-				end)
-			end)
 		end
-		local has_changed
+		local function uses_of(one)
+			if one.uses then
+				return one.uses
+			elseif not found[one] then
+				found[one], all[#all + 1] = {}, one
+				for index = 1, #one.params do
+					found[one][index] = { known = {} }
+				end
+			end
+			return found[one]
+		end
 		local function look(one)
-			local seen, walk = { [true] = {}, [false] = {} }, nil
-			local place = {}
+			local seen, place, walk = {}, {}, nil
 			for index, param in ipairs(one.params) do
 				place[param] = found[one][index]
 			end
-			walk = deep(function(type, is_in)
-				if seen[is_in][type] then
+			walk = deep(function(type, is_in, is_data, is_set, by, only_if)
+				local id = (is_in and "i" or "") .. (is_data and "d" or "") .. (is_set and "s" or "") .. "/" .. (by or "") .. "/" .. (only_if or "")
+				seen[id] = seen[id] or {}
+				if only_if == readonly.ALWAYS or seen[id][type] then
 					return
 				end
-				seen[is_in][type] = true
-				local way = is_in and "in" or "out"
-				if place[type] and not place[type][way] then
-					place[type][way], has_changed = true, true
-				end
-				for index, uses in ipairs(found[type.constructor] or {}) do
-					if uses.out then
-						walk(type.args[index], is_in)
+				seen[id][type] = true
+				if place[type] then
+					add_way(place[type], is_in, is_data, is_set, by, only_if)
+				elseif type.view_of or type.viewed then
+					walk(type.view_of or type.viewed, is_in, is_data, is_set, readonly.join(by, not readonly.is_changeable(type.readonly_by) and type.readonly_by or nil), only_if)
+				elseif type.args then
+					for index, uses in ipairs(uses_of(type.constructor)) do
+						-- It grows while it is read, if this is a part of itself.
+						for position = 1, #uses do
+							local way = uses[position]
+							walk(type.args[index], is_in ~= way.is_in, is_data and way.is_data, is_set or is_data and way.is_set, readonly.join(way.is_data and by or nil, way.by),
+								readonly.join(only_if, readonly.join(way.only_if, way.is_set and by or nil)))
+						end
 					end
-					if uses["in"] then
-						walk(type.args[index], not is_in)
-					end
-				end
-				if not type.args then
+				elseif type.kind == "table" then
 					types.each_part(type, function(part, flips)
-						walk(part, is_in ~= flips)
+						if flips then
+							walk(part, not is_in, false, is_set or is_data, nil, readonly.join(only_if, by))
+						else
+							walk(part, is_in, is_data, is_set, by, only_if)
+						end
+					end)
+				elseif type.kind == "function" then
+					types.each_part(type, function(part, flips)
+						walk(part, is_in ~= flips, false, is_set, nil, only_if)
+					end)
+				else
+					types.each_part(type, function(part, flips)
+						walk(part, is_in ~= flips, is_data, is_set, by, only_if)
 					end)
 				end
 			end)
-			each_field(one, walk)
+			if not one.is_table then
+				return walk(one.body, false, true, false, nil, nil)
+			end
+			for _, entry in in_order(one.body.fields) do
+				walk(entry.get, false, true, false, nil, nil)
+				if entry.set then
+					walk(entry.set, true, false, true, nil, nil)
+				end
+			end
 		end
+		uses_of(constructor)
 		repeat
 			has_changed = false
 			-- What the others are made of comes later in the list.
-			for index = #all, 1, -1 do
+			local index = 1
+			while all[index] do
+				if not all[index].body then
+					-- It is still being read, so nothing is compared yet.
+					local either = {}
+					for position = 1, #constructor.params do
+						either[position] = { { is_in = false, is_data = true }, { is_in = true }, out = true, ["in"] = true }
+					end
+					return either
+				end
 				look(all[index])
+				index = index + 1
+			end
+			for position = #all, 1, -1 do
+				look(all[position])
 			end
 		until not has_changed
-		for one, all_uses in pairs(found) do
-			-- One that is only handed around in a circle isn't used either.
-			for _, uses in ipairs(all_uses) do
-				uses.out = uses.out or not uses["in"]
+		for _, one in ipairs(all) do
+			for _, uses in ipairs(found[one]) do
+				if #uses == 0 then
+					-- One that isn't used, as in `function Id(T) return { number = Number } end`, or that is only handed around in a circle, only tells types apart. It is as if it
+					-- came out.
+					uses[1] = { is_in = false, is_data = true }
+				end
+				uses.known = nil
+				-- What comes out first: an error is about that, if both are wrong.
+				table.sort(uses, function(first, second) return not first.is_in and second.is_in end)
+				for _, way in ipairs(uses) do
+					uses[way.is_in and "in" or "out"] = true
+				end
 			end
-			one.uses = all_uses
+			one.uses = found[one]
 		end
 		return constructor.uses
 	end

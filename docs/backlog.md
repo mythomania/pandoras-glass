@@ -153,6 +153,19 @@ might as well think carefully about it".
 - **When this happens, do that:** notifications and sounds for whatever a person chooses; custom actions, such as the user's script for file pages
   (keys for a random item, the next numbered file, copying the path, opening an address made from the name); automation, also over many files,
   such as renaming: "i'm not a fan of string formatting" as the general form for that.
+- **Ideas from December 30,** none of them designed. Quotes are the user's, the rest is the assistant's:
+  - **Controls from a signature:** "design automation", which "should internally be just another projection of the api"; "buttons to do arbitrary things", "drop areas to do arbitrary things",
+    "multiple drop areas for multiple inputs; and multi select for list inputs". A drop area for each parameter. "ok example of real world usecases":
+    <https://www.xda-developers.com/used-coding-agent-build-tiny-windows-utilities-kept-installing-entire-apps/>, where an agent made a PDF tool, a view of what takes up space, and a converter for many pictures.
+  - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29.
+  - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs, with Firefox, Chromium, VS Code and our own windows behind it, and "Firefox tabs sync, chromium, vscode etc state sync".
+    Running extensions made for those in ours: "TEMPTING".
+  - **Btrfs on Windows:** "filesystem 'drivers'", and "we'd need to be able to install winbtrfs too".
+  - **OSD and widgets,** as in the user's Quickshell configuration. Both show a value, and differ in when they are seen. What was wrong there: "no direct manip", and that one can't make a clock of one's own by changing its fields.
+  - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal". A miss can't be taken back, so letters are only shown where it's known that the field isn't for a password.
+  - **Sounds for keys,** as in Mechvibes, whose packs "we should recognize just like vsixs": a folder or ZIP with a `config.json`, in two formats. Each key can have a sound of its own, which gives passwords away
+    as well. Mechvibes' own packs are CC BY 4.0. Shipping one or two: "maybe yeah".
+  - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
 - **Notifications and the tray.** Not known: the app's own, or also showing those of other programs. The app itself "shouldn't it have a tray item": yes.
   The D-Bus types for it and its menu are there, unused.
 - **One process from login to logout,** started by the system, whether or not there are windows. The Nix package is there (`package.nix`); the start at
@@ -276,6 +289,26 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     About 3,300 are of `Json`, which is one type for everything: calendar and contact files, among others, are read, changed in place and written.
     The trial's own rules cause about 1,900 in our code: a local that begins with a table that is written out and later gets another one; a
     result that is `Mutable` as a whole because what it brings is; and a list in a new table, which its maker can't fill without a word.
+  - Built on December 30, switched off (types.md, "Readonly"): one pass finds what is missing, `find_mutable.lua`. On that day's code the trial's rules needed 38,256 `Mutable`,
+    23,181 of them in our own code; now it's 18,068 and 12,708. Not built: writing them in, and the generators. Taking out single writes hardly helps: most places have several causes.
+  - Settled with the user on December 30: `Mutable` is there so that one can tell, without reading the code, whether something that is handed over can be changed. So every signature says it, also of
+    functions that only their own file uses. "if external functions need to change it it kinda needs to be mutable": then the place it comes from says it, too, a local as well. What only
+    the function that made it changes needs no word. Filling a table is making it: after that `List(String)` isn't changed, which may be "about eventually immutable".
+  - The signature comes before writing `Mutable` in. It stands at the top of the function: "the first list is supposed to be the signature", which is `is(out, List(String)); is(one, Condition)`.
+    That was settled on December 19, in an earlier project of the user's, where it replaced `params` and `returns`. The results are to be said there, too (December 30).
+    On December 19 they came from the body and nothing was written ("does it matter"); now they are "for validation": the body is checked against them.
+    The user's form for a function that returns in several ways is a line for each: `returns(Song, Nil)` and `returns(Nil, String)`, "as long as they're compatible with each other".
+    That is "probably": as many values on each line, and the values tell which line it was. So once `song` is checked, the checker knows what `why` is. `Nil` is "clearly a type"; it doesn't exist yet.
+    Open: whether failures are returned like this, too, instead of as a `OneOf`. The user: "idk about having DUs but i guess this specifically is a decently standard pattern in lua".
+  - An error is never a string ("why would errors ever be strings"), and neither is what tells errors apart. That is a plain field; by the metatable is "so hacky". What's in the field is
+    declared once and referred to; the assistant's idea: an empty table, as each is equal only to itself. Our code has four names for the field today, about 8,200 `is = "..."`, 1,700 `kind`,
+    440 `type` and 20 `tag`. The assistant's conclusion from the next point: `discriminator`, first said by the user as a joke, then taken: "i dont have any better ideas".
+  - What names are for, December 30: that whoever reads the code, mostly an LLM, gets it right from the words alone and doesn't have to guess or go and look. "the names have to be *correct*,
+    forcing ambiguity due to a reader not knowing makes no sense". So things that mean something different have different names, and things that mean the same have the same one. How common, how long or
+    how much used elsewhere a word is doesn't count.
+  - `type` alone is ambiguous, also in code, and a definition in the docs doesn't change that for whoever reads the name. So the name says which: `c_type` for the field of a C struct, `lua_type`,
+    `media_type`, and `data_type` for one of a type system in general ("sounds about right"). What isn't one of those gets the name of what it is: `"ext4"`, the `type` of a mounted disk today, is the
+    format of its file system. Where a format of others says `type`, as a browser does for a dropped file, that stays where it's read. Renaming waits for the vocabulary.
   - `Mutable` is only a name for now, as a refactoring can change it.
   - A table is filled, then put somewhere, and "only changed before": after that it isn't changed through the old name, whatever it was put into; if
     that can be changed, then through that. "that's linearity": putting a list somewhere uses it up, at most once; an open file is used up exactly
@@ -298,6 +331,10 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   - "faux refinement types forbidding casts that dont go through the single blessed constructor": a `Share` is "whatever share_of checks", and
     nothing else makes one. The assistant's: `--: Share = made_by(share_of)`, where `share_of` is an ordinary function that returns the value or
     nil and looks only at what it's given. For lists this needs immutable first. Where there is nothing to check, as with `Moment`, anyone can make one.
+  - December 30: "we should use newtypes liberally", with lints for "avoiding bare string/number". "`SongName: Name`": a `SongName` is a `Name`, an `AlbumName` too, and neither is the other.
+    `FileName` is one as well, but doesn't promise that a folder takes it, as that "depends on fs": the folder says so when saving.
+    The assistant's, not confirmed: giving a type a name makes it a type of its own, `SongName = Name` (the checker refuses that today), and `extends(SongName, Name)` makes it count as one.
+    Without that line, as for `Moment = Number`, it's only stored as one. That would be the two kinds above.
   - Operators have signatures, for example `is_operator(Moment, "-", Moment, Duration)`. One without a signature is a type error, so there
     is no `Moment + Moment` and no `-Moment`. An operator or a function can have several signatures if one body fits all of them; it can't
     do something different for each, as the types are gone at runtime.
@@ -312,7 +349,12 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   what counts is whether code has to know which kind it has at all ("possibly...").
 - **What is there from the start is declared like anything else.** "built into checker is very worrying"; what the checker does itself "can be
   intrinsics/builtins". One file in our notation with `String`, `List`, `is`, `tostring`, `math`, so that hover and "go to definition" find them. In the
-  way: there is no `Nil`, `OneOf` takes no `T`, and nothing can say that an argument is a type (`is`, `is_function`, `extends`).
+  way: `OneOf` takes no `T`, and nothing can say that an argument is a type (`is`, `is_function`, `extends`).
+  - December 30, the assistant's order: after the signatures, before the newtypes. The library's types are texts in a table today (`lua/annotated_lua/library.lua`). `io`, `os` and `ffi` stay out of
+    what our files see, as ours is sandboxed; their types go in a file that only the one file gets that may use them.
+  - "pcall is fine no? error not fine": `attempt` goes, as it was only there because the checker couldn't say what `pcall` returns. Now it can: `returns(True, T)` and `returns(False, LuaErrorMessage)`,
+    where `LuaErrorMessage = String` is a newtype ("neat"). Without `error`, `pcall` only catches Lua's own errors. Failures of ours are returned, and whoever called deals with them right there.
+    Missing: a way to say several kinds of results for what has no body, such as `pcall` and `io.open`.
 
 ## Not planned yet
 

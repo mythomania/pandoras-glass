@@ -17,6 +17,8 @@ CONTROLS["\t"], CONTROLS["\n"], CONTROLS["\r"] = "\\t", "\\n", "\\r"
 local SINGLE = "'.', '%A' or '[^...]' without '*' or '+' behind it, which is one byte in Lua and one letter in JavaScript"
 
 local function regular(pattern, use)
+	--: is(pattern, String); is(use, PatternUse)
+	--: returns(Optional(String), OneOf(String, Number))
 	if pattern:find("[\128-\255][*+?-]") then
 		return nil, "a '*', '+', '-' or '?' after a non-ASCII character"
 	end
@@ -30,10 +32,11 @@ local function regular(pattern, use)
 
 	-- A class such as %a: what it matches, and whether that is anything but some ASCII characters.
 	local function class(letter)
+		--: is(letter, String)
+		--: returns(Optional(String), Boolean)
 		local set = CLASSES[letter:lower()]
 		return set, letter:find("%u") ~= nil
 	end
-	--: is_function(class, { String }, { Optional(String), Boolean })
 
 	while at <= #pattern do
 		local char = pattern:sub(at, at)
@@ -122,5 +125,4 @@ local function regular(pattern, use)
 	local text = table.concat(parts):gsub("%c", CONTROLS)
 	return text, captures
 end
---: is_function(regular, { String, PatternUse }, { Optional(String), OneOf(String, Number) })
 return regular

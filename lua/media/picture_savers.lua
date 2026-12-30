@@ -25,14 +25,18 @@ local WEBP = { name = "WebP", ending = "webp", bits = 8, has_opacity = true, can
 local AVIF = { name = "AVIF", ending = "avif", bits = 8, has_opacity = true, can_be_exact = false, can_be_smaller = true } --: is(AVIF, saving.PictureFormat)
 local TIFF = { name = "TIFF", ending = "tiff", bits = 16, has_opacity = true, can_be_exact = true, can_be_smaller = false } --: is(TIFF, saving.PictureFormat)
 
-local function written(memory, image, format) return format.bits == 8 and images.text_of_8_bits(memory, image) or images.text(image) end
---: is_function(written, { memories.Memory, Image, saving.PictureFormat }, { String })
+local function written(memory, image, format)
+	--: is(memory, memories.Memory); is(image, Image); is(format, saving.PictureFormat)
+	--: returns(String)
+	return format.bits == 8 and images.text_of_8_bits(memory, image) or images.text(image)
+end
 
 local function saver(tools, memory, finder, program)
 	--: is(tools, results.Tools)
 	--: is(memory, memories.Memory)
 	--: is(finder, finding.PictureFinder)
 	--: is(program, Program)
+	--: returns(saving.PictureSaver)
 	return { name = program.name, formats = program.formats, save = function(how, told)
 		--: is(how, saving.PictureToSave)
 		local image, format, quality, is_known = how.image, how.format, how.quality, false
@@ -75,15 +79,17 @@ local function saver(tools, memory, finder, program)
 		return steps.running
 	end }
 end
---: is_function(saver, { results.Tools, memories.Memory, finding.PictureFinder, Program }, { saving.PictureSaver })
 
-local function none() return {} end
---: is_function(none, {}, { Set(String) })
+local function none()
+	--: returns(Set(String))
+	return {}
+end
 
 function M.with_imagemagick(workshop, memory, finder)
 	--: is(workshop, workshops.Workshop)
 	--: is(memory, memories.Memory)
 	--: is(finder, finding.PictureFinder)
+	--: returns(saving.PictureSaver)
 	local command = magick.itself
 	--: Arguments = List(magick.OfMagick)
 	-- PNG's own keywords, of its specification's 11.3.3.2, begin with a capital letter.
@@ -105,8 +111,11 @@ function M.with_imagemagick(workshop, memory, finder)
 		return workshops.work(workshop, inputs, function(bench)
 			local format, name = how.format, bench.name(how.format.ending)
 			local list = { command.size(("%dx%d"):format(image.frame.width_px, image.frame.height_px)), command.depth(("%d"):format(bits)), command.endian("LSB"), command.raw("rgba:" .. (bench.names[1] or "")), command.set("colorspace", "sRGB") } --: is(list, Arguments)
-			local function add_profile(from) for _, one in ipairs({ command.raw("-profile"), command.raw(from) }) do list[#list + 1] = one end end
-			--: is_function(add_profile, { String }, {})
+			local function add_profile(from)
+				--: is(from, String)
+				--: returns()
+				for _, one in ipairs({ command.raw("-profile"), command.raw(from) }) do list[#list + 1] = one end
+			end
 			if profile then
 				add_profile(bench.names[3] or "")
 				add_profile(bench.names[4] or "")
@@ -136,12 +145,12 @@ function M.with_imagemagick(workshop, memory, finder)
 	end } --: is(program, Program)
 	return saver(workshop.tools, memory, finder, program)
 end
---: is_function(M.with_imagemagick, { workshops.Workshop, memories.Memory, finding.PictureFinder }, { saving.PictureSaver })
 
 function M.with_ffmpeg(workshop, memory, finder)
 	--: is(workshop, workshops.Workshop)
 	--: is(memory, memories.Memory)
 	--: is(finder, finding.PictureFinder)
+	--: returns(saving.PictureSaver)
 	local command = ffmpeg.itself
 	--: Options = List(ffmpeg.OfFfmpeg)
 	local program = { name = "FFmpeg", formats = { PNG, WEBP, JPEG }, kept = none, encode = function(image, how, percent, told)
@@ -168,6 +177,5 @@ function M.with_ffmpeg(workshop, memory, finder)
 	end } --: is(program, Program)
 	return saver(workshop.tools, memory, finder, program)
 end
---: is_function(M.with_ffmpeg, { workshops.Workshop, memories.Memory, finding.PictureFinder }, { saving.PictureSaver })
 
 return M

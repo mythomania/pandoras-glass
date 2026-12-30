@@ -45,15 +45,17 @@ local M = {}
 
 local function counted(count)
 	--: is(count, Number)
+	--: returns(String)
 	return count == 1 and "1 bookmark" or count .. " bookmarks"
 end
---: is_function(counted, { Number }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(BookmarkImport)
 
 	local function bring(id, said, bookmarks, told, finish)
 		--: is(id, String); is(said, String); is(bookmarks, List(sources.Bookmark)); is(told, doing.Done); is(finish, Function({}, {}))
+		--: returns()
 		o.importing.run(id, said, bookmarks, function(done)
 			if done.is ~= "done" then
 				told(nil, "Can't import bookmarks from " .. said .. ": " .. results.why(done))
@@ -71,12 +73,13 @@ function M.new(o)
 			finish()
 		end)
 	end
-	--: is_function(bring, { String, String, List(sources.Bookmark), doing.Done, Function({}, {}) }, {})
 
 	local function of_browser(browser, told)
 		--: is(browser, Browser); is(told, doing.Done)
+		--: returns(invoking.Action)
 		local function choices(words)
 			--: is(words, String)
+			--: returns(List(invoking.Choice))
 			local out = {} --: is(out, List(invoking.Choice))
 			local all = browser.profiles()
 			for _, one in ipairs(all) do
@@ -86,7 +89,6 @@ function M.new(o)
 			if #all == 0 then out[1] = { value = "", label = "No profiles with bookmarks", note = "Looked in " .. browser.looked_in } end
 			return out
 		end
-		--: is_function(choices, { String }, { List(invoking.Choice) })
 		local action = { id = "import_bookmarks_" .. browser.id, needs = { { name = "profile", wants = "browser profile", label = "Profile to read", choices = {}, typed = choices } }, run = function(given, context)
 			local reads = given.profile
 			local profile = nil --: is(profile, Optional(Profile))
@@ -104,10 +106,10 @@ function M.new(o)
 		end } --: is(action, invoking.Action)
 		return action
 	end
-	--: is_function(of_browser, { Browser, doing.Done }, { invoking.Action })
 
 	local function actions_of(things, told)
 		--: is(things, List(Thing)); is(told, doing.Done)
+		--: returns(List(invoking.Action))
 		local out = {} --: is(out, List(invoking.Action))
 		for _, browser in ipairs(o.browsers) do out[#out + 1] = of_browser(browser, told) end
 		local only = things[1]
@@ -127,11 +129,9 @@ function M.new(o)
 		end
 		return out
 	end
-	--: is_function(actions_of, { List(Thing), doing.Done }, { List(invoking.Action) })
 
 	local own = { actions_of = actions_of } --: is(own, BookmarkImport)
 	return own
 end
---: is_function(M.new, { Options }, { BookmarkImport })
 
 return M

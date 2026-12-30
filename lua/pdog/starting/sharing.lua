@@ -78,14 +78,18 @@ return function(o)
 	local histories, made_pictures, open_models = {}, {}, {}
 	--: is(histories, Map(String, shared_folder.History)); is(made_pictures, Map(String, editing_pictures.Made)); is(open_models, Map(String, drawing_models.All))
 	local model_writer, font_line = nil, nil --: is(model_writer, Optional(written_of.Written)); is(font_line, Optional(serving_fonts.Line))
-	local function open_picture(from, told) return sys.open_picture(from, told, nil) end
-	--: is_function(open_picture, { sources.From, pictures.Opened }, { pictures.Request })
+	local function open_picture(from, told)
+		--: is(from, sources.From); is(told, pictures.Opened)
+		--: returns(pictures.Request)
+		return sys.open_picture(from, told, nil)
+	end
 	local function new_written()
 		local jpeg, png = jpeg_file(sys.memory), png_file(sys.memory)
 		return written_of.new({ tools = tools, write_jpeg = function(image, pause) return jpeg(image, pause) end, write_png = function(image, pause) return png(image, pause) end })
 	end
 	local function begin_shared(now, gives, device, is_private)
 		--: is(now, sharings.Settings); is(gives, String); is(device, String); is(is_private, Boolean)
+		--: returns(Optional(web_page.Beginning), Optional(String))
 		local history = histories[device] or shared_folder.history()
 		histories[device] = history
 		local change = nil --: is(change, Optional(shared_folder.Change))
@@ -98,9 +102,9 @@ return function(o)
 		made_pictures[device] = made
 		local function notebooks_in(outer, label, is_single)
 			--: is(outer, String); is(label, String); is(is_single, Boolean)
+			--: returns(web_page.Notebooks)
 			return function() return shared_notebooks.of(notebook_folders(), outer, label, is_single) end
 		end
-		--: is_function(notebooks_in, { String, String, Boolean }, { web_page.Notebooks })
 		local function edits_of(shared)
 			--: is(shared, shared_folder.Shared)
 			local originals = shared.originals
@@ -154,7 +158,6 @@ return function(o)
 		end
 		return nil, (name or "The shared item") .. " no longer exists."
 	end
-	--: is_function(begin_shared, { sharings.Settings, String, String, Boolean }, { Optional(web_page.Beginning), Optional(String) })
 	-- By where the sources are, as several versions can be installed.
 	local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(source) or source)):sub(1, 16) .. ".js"
 	local function prepare(told)

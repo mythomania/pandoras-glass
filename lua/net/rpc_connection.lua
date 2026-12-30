@@ -25,12 +25,14 @@ function M.connect(tools, reach, about, options)
 	--: is(reach, streams.Reach)
 	--: is(about, services.Service)
 	--: is(options, Options)
+	--: returns(services.Connection)
 	local link, peer, is_ready, waiting, cancel = nil, nil, false, {}, nil
 	--: is(link, Optional(streams.Link)); is(peer, Optional(rpc.Peer)); is(waiting, Map(Number, Function({ Optional(rpc.Peer), String }, {}))); is(cancel, Optional(Function({}, {})))
 	local count, is_closed = 0, false
 
 	local function lose(why)
 		--: is(why, String)
+		--: returns()
 		local own, gone, some = link, peer, waiting
 		link, peer, is_ready, waiting, cancel = nil, nil, false, {}, nil
 		if own then own:close() end
@@ -38,8 +40,8 @@ function M.connect(tools, reach, about, options)
 		for _, one in pairs(some) do one(nil, why) end
 		if own then options.lost(why) end
 	end
-	--: is_function(lose, { String }, {})
 	local function open()
+		--: returns()
 		if link or cancel then return end
 		cancel = reach.open(function(stream, why)
 			cancel = nil
@@ -71,19 +73,18 @@ function M.connect(tools, reach, about, options)
 			end)
 		end)
 	end
-	--: is_function(open, {}, {})
 	return { about = about, call = function(name, arguments, hearing)
 		local id, is_over, was_sent, asked = count + 1, false, false, nil
 		--: is(asked, Optional(Number))
 		count = id
 		local function ended(outcome)
 			--: is(outcome, services.Outcome)
+			--: returns()
 			if is_over then return end
 			is_over = true
 			waiting[id] = nil
 			hearing.ended(outcome)
 		end
-		--: is_function(ended, { services.Outcome }, {})
 		local problems = services.checked(about, name, arguments)
 		if problems or is_closed then
 			tools.wake(function() ended(problems and { is = "wrong", problems = problems } or { is = "not now", why = "the connection was closed" }) end, tools.now_ms())
@@ -91,6 +92,7 @@ function M.connect(tools, reach, about, options)
 			local function send(own, why)
 				--: is(own, Optional(rpc.Peer))
 				--: is(why, String)
+				--: returns()
 				if is_over then return end
 				if not own then return ended({ is = "not now", why = why }) end
 				was_sent = true
@@ -100,7 +102,6 @@ function M.connect(tools, reach, about, options)
 					else ended({ is = "unclear", why = "the connection broke off" }) end
 				end)
 			end
-			--: is_function(send, { Optional(rpc.Peer), String }, {})
 			local own = peer
 			if own and is_ready then send(own, "") else
 				waiting[id] = send
@@ -119,6 +120,5 @@ function M.connect(tools, reach, about, options)
 		lose("the connection was closed")
 	end }
 end
---: is_function(M.connect, { Tools, streams.Reach, services.Service, Options }, { services.Connection })
 
 return M

@@ -25,6 +25,7 @@ local NAMES = { mime_type = "format", encrypted_disk = "encrypted", removable_di
 
 local function condition_of(said, value)
 	--: is(said, String); is(value, Json)
+	--: returns(property.Condition)
 	local name = NAMES[said] or said
 	if name == said and (said == "format" or said == "encrypted" or said == "removable") then error("a rule can't depend on “" .. said .. "”", 0) end
 	if type(value) == "table" and value.is == "list" then
@@ -37,11 +38,11 @@ local function condition_of(said, value)
 	if name == "hour" and type(value) == "number" then return { is = "number from to", name = name, from = value, to = value } end
 	error((TEXTS[name] or FLAGS[name] or name == "hour") and "“" .. said .. "” can't have this value" or "a rule can't depend on “" .. said .. "”", 0)
 end
---: is_function(condition_of, { String, Json }, { property.Condition })
 M.condition_of = condition_of
 
 local function rule_of(value)
 	--: is(value, Json)
+	--: returns(Rule)
 	local f, when, names = values.fields(value), {}, {}
 	--: is(when, List(property.Condition)); is(names, List(String))
 	local conditions = f.when and values.fields(f.when) or {}
@@ -56,18 +57,17 @@ local function rule_of(value)
 	if not remember then error("“remember” has to be “no”, “until the program ends” or “on disk”", 0) end
 	return { when = when, remember = remember, days = type(days) == "number" and days or nil, said = value }
 end
---: is_function(rule_of, { Json }, { Rule })
 
 local function field(name, type_, about)
 	--: is(name, String); is(type_, types.Type); is(about, Optional(String))
+	--: returns(types.Field)
 	return { name = name, type = type_, is_required = false, about = about }
 end
---: is_function(field, { String, types.Type, Optional(String) }, { types.Field })
 local function either_list(one)
 	--: is(one, types.Type)
+	--: returns(types.Type)
 	return { is = "either", types = { one, { is = "list", of = one } } }
 end
---: is_function(either_list, { types.Type }, { types.Type })
 local TEXT, SWITCH = { is = "text" }, { is = "boolean" } --: is(TEXT, types.Type); is(SWITCH, types.Type)
 M.KIND = { type = { is = "record", fields = {
 	field("when", { is = "record", fields = {

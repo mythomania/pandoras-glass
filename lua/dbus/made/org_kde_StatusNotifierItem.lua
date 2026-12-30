@@ -31,29 +31,29 @@ local reading = {}
 
 function reading.SiiayE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iiay)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:i(), item3 = from:ay() }
 	--: is(struct, Struct_iiay)
 	return struct
 end
---: is_function(reading.SiiayE, { wire.Reader }, { Struct_iiay })
 
 function reading.aSiiayE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_iiay))
 	local list = wire.items(from, 8, reading.SiiayE)
 	--: is(list, List(Struct_iiay))
 	return list
 end
---: is_function(reading.aSiiayE, { wire.Reader }, { List(Struct_iiay) })
 
 function reading.SsaSiiayEssE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_saSiiayEss)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = reading.aSiiayE(from), item3 = from:s(), item4 = from:s() }
 	--: is(struct, Struct_saSiiayEss)
 	return struct
 end
---: is_function(reading.SsaSiiayEssE, { wire.Reader }, { Struct_saSiiayEss })
 
 function call.Activate(object, item1, item2, options, done)
 	--: is(object, services.Object)
@@ -267,6 +267,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -288,7 +289,6 @@ local function read_onto(old, from)
 		Menu = calls.newer(all.Menu, old.Menu)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

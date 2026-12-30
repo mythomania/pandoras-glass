@@ -9,12 +9,13 @@ local types = require("net.types")
 
 local function object(fields)
 	--: is(fields, Map(String, Json))
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Map(String, Json) }, { Json })
 
 local function of(type_)
 	--: is(type_, Type)
+	--: returns(Map(String, Json))
 	local out = {} --: is(out, Map(String, Json))
 	if type_.is == "text" then
 		out.type, out.pattern, out.minLength, out.maxLength = "string", type_.pattern, type_.least, type_.most
@@ -49,7 +50,6 @@ local function of(type_)
 	end
 	return out
 end
---: is_function(of, { Type }, { Map(String, Json) })
 
 return function(type_, title)
 	--: is(type_, Type); is(title, String)

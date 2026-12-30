@@ -10,8 +10,10 @@ local DEEPEST = 50
 
 local function vdf(text)
 	--: is(text, String)
+	--: returns(Optional(Block))
 	local at = 1
 	local function token()
+		--: returns(Optional(String), Optional(String))
 		while true do
 			at = text:match("^%s*()", at) or at
 			if text:sub(at, at + 1) ~= "//" then break end
@@ -44,9 +46,9 @@ local function vdf(text)
 		at = stop
 		return "text", word
 	end
-	--: is_function(token, {}, { Optional(String), Optional(String) })
 	local function block(depth)
 		--: is(depth, Number)
+		--: returns(Optional(Block))
 		local own = { texts = {}, blocks = {}, order = {} } --: is(own, Block)
 		while true do
 			local kind, key = token()
@@ -64,9 +66,7 @@ local function vdf(text)
 			own.order[#own.order + 1] = small
 		end
 	end
-	--: is_function(block, { Number }, { Optional(Block) })
 	return block(0)
 end
---: is_function(vdf, { String }, { Optional(Block) })
 
 return { read = vdf }

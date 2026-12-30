@@ -36,12 +36,14 @@ local ENDINGS = { ".png", ".svg" } --: is(ENDINGS, List(String))
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Icons)
 	-- By the path of a theme's folder: its folders of sizes, the best first.
 	local sizes = {} --: is(sizes, Map(String, List(String)))
 	local found, entry_of = {}, {} --: is(found, Map(String, String)); is(entry_of, Map(String, Map(String, String)))
 
 	local function sizes_in(theme)
 		--: is(theme, String)
+		--: returns(List(String))
 		local known = sizes[theme]
 		if known then return known end
 		local all, rank = {}, {} --: is(all, List(String)); is(rank, Map(String, Number))
@@ -55,9 +57,9 @@ function M.new(o)
 		sizes[theme] = all
 		return all
 	end
-	--: is_function(sizes_in, { String }, { List(String) })
 	local function entry(id)
 		--: is(id, String)
+		--: returns(Map(String, String))
 		local known = entry_of[id]
 		if known then return known end
 		local keys = {} --: is(keys, Map(String, String))
@@ -74,9 +76,9 @@ function M.new(o)
 		entry_of[id] = keys
 		return keys
 	end
-	--: is_function(entry, { String }, { Map(String, String) })
 	local function file_of(name)
 		--: is(name, String)
+		--: returns(Optional(String))
 		if name:sub(1, 1) == "/" then return o.kind(name) == "file" and name or nil end
 		if name == "" or name:find("/", 1, true) then return nil end
 		for _, folder in ipairs(o.data_folders) do
@@ -96,7 +98,6 @@ function M.new(o)
 		end
 		return nil
 	end
-	--: is_function(file_of, { String }, { Optional(String) })
 
 	local own = { find = function(names)
 		local sign = (names.icon or "") .. "\n" .. table.concat(names.ids, "\n")
@@ -125,6 +126,5 @@ function M.new(o)
 	end } --: is(own, Icons)
 	return own
 end
---: is_function(M.new, { Options }, { Icons })
 
 return M

@@ -22,8 +22,11 @@ local STEP, STEPS, QUIET, BELOW, SHIFT = 4800, 4, -70, 10, -0.691
 -- Wang and others: K1, K2, and the window.
 local C1, C2, DEVIATION, REACH = 0.01 ^ 2, 0.03 ^ 2, 1.5, 5
 
-local function loudness(power) return SHIFT + 10 * math.log(power) / math.log(10) end
---: is_function(loudness, { Number }, { Number })
+local function loudness(power)
+	--: is(power, Number)
+	--: returns(Number)
+	return SHIFT + 10 * math.log(power) / math.log(10)
+end
 
 return function(tools, memory)
 	--: is(tools, results.Tools)
@@ -32,6 +35,7 @@ return function(tools, memory)
 	local function find_silence(wanted, told)
 		--: is(wanted, finding.SilenceSearch)
 		--: is(told, results.Told(List(finding.Silence)))
+		--: returns(results.Running)
 		local source = wanted.source
 		if not source.seconds then return results.later(tools, told, results.failed("its duration is unknown")) end
 		local found, since, last = {}, 0, 0
@@ -58,11 +62,11 @@ return function(tools, memory)
 			told(results.done(found))
 		end)
 	end
-	--: is_function(find_silence, { finding.SilenceSearch, results.Told(List(finding.Silence)) }, { results.Running })
 
 	local function measure_loudness(source, told)
 		--: is(source, sounds.SoundSource)
 		--: is(told, results.Told(finding.Loudness))
+		--: returns(results.Running)
 		local problem = finding.problem_of_loudness(source)
 		if problem then return results.later(tools, told, results.failed(problem)) end
 		-- For each channel, what two filters one after the other remember, and the power of each 100 ms, of all channels together.
@@ -95,22 +99,22 @@ return function(tools, memory)
 			end
 			local function mean_above(least)
 				--: is(least, Number)
+				--: returns(Optional(Number))
 				local all, count = 0, 0
 				for _, power in ipairs(blocks) do if power > 0 and loudness(power) > least then all, count = all + power, count + 1 end end
 				return count > 0 and all / count or nil
 			end
-			--: is_function(mean_above, { Number }, { Optional(Number) })
 			local first = mean_above(QUIET)
 			local second = first and mean_above(max(QUIET, loudness(first) - BELOW)) or nil
 			local measured = { integrated_lufs = second and loudness(second) or nil, largest = largest } --: is(measured, finding.Loudness)
 			told(results.done(measured))
 		end)
 	end
-	--: is_function(measure_loudness, { sounds.SoundSource, results.Told(finding.Loudness) }, { results.Running })
 
 	local function find_inside(wanted, told)
 		--: is(wanted, finding.BorderSearch)
 		--: is(told, results.Told(finding.Inside))
+		--: returns(results.Running)
 		local image = wanted.image
 		return slices.run(tools, function(pause)
 			local width, height, all = image.frame.width_px, image.frame.height_px, image.values
@@ -134,11 +138,11 @@ return function(tools, memory)
 			return inside
 		end, told)
 	end
-	--: is_function(find_inside, { finding.BorderSearch, results.Told(finding.Inside) }, { results.Running })
 
 	local function measure_similarity(pair, told)
 		--: is(pair, finding.Pair)
 		--: is(told, results.Told(Number))
+		--: returns(results.Running)
 		local one, other = pair.one, pair.other
 		return slices.run(tools, function(pause)
 			if one.frame.width_px ~= other.frame.width_px or one.frame.height_px ~= other.frame.height_px then error("these images have different sizes", 0) end
@@ -156,6 +160,7 @@ return function(tools, memory)
 			local function blur(from, to)
 				--: is(from, memories.Doubles)
 				--: is(to, memories.Doubles)
+				--: returns()
 				for y = 0, height - 1 do
 					local row = y * width
 					for x = 0, width - 1 do
@@ -174,16 +179,15 @@ return function(tools, memory)
 					if y % 16 == 0 then pause() end
 				end
 			end
-			--: is_function(blur, { memories.Doubles, memories.Doubles }, {})
 			local mean_a, mean_b, both, square_a, square_b = memory.Doubles(count), memory.Doubles(count), memory.Doubles(count), memory.Doubles(count), memory.Doubles(count)
 			local function blur_product(p, q, to)
 				--: is(p, memories.Doubles)
 				--: is(q, memories.Doubles)
 				--: is(to, memories.Doubles)
+				--: returns()
 				for i = 0, count - 1 do product:set(i, p:get(i) * q:get(i)) end
 				blur(product, to)
 			end
-			--: is_function(blur_product, { memories.Doubles, memories.Doubles, memories.Doubles }, {})
 			local least = 1
 			for channel = 0, 3 do
 				images.channel(one, channel, a)
@@ -203,11 +207,11 @@ return function(tools, memory)
 			return least
 		end, told)
 	end
-	--: is_function(measure_similarity, { finding.Pair, results.Told(Number) }, { results.Running })
 
 	local function find_scene_changes(wanted, told)
 		--: is(wanted, finding.SceneSearch)
 		--: is(told, results.Told(List(finding.SceneChange)))
+		--: returns(results.Running)
 		local source = wanted.source
 		local seconds, found, steps, number, before, difference = source.seconds, {}, results.steps_with_progress(), 0, nil, nil
 		--: is(found, List(finding.SceneChange))
@@ -216,6 +220,7 @@ return function(tools, memory)
 		if not seconds then return results.later(tools, told, results.failed("its duration is unknown")) end
 		local total, count = math.ceil(seconds * wanted.pictures_per_second - 1e-6), source.width_px * source.height_px
 		local function go_on()
+			--: returns()
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			if number >= total then return told(results.done(found)) end
 			local at = number / wanted.pictures_per_second
@@ -235,12 +240,10 @@ return function(tools, memory)
 				go_on()
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		if total == 0 then return results.later(tools, told, results.done(found)) end
 		go_on()
 		return steps.running
 	end
-	--: is_function(find_scene_changes, { finding.SceneSearch, results.Told(List(finding.SceneChange)) }, { results.Running })
 
 	return { sounds = { name = "our own", most_off_seconds = 1e-6, most_off_decibels = 1e-3, find_silence = find_silence, measure_loudness = measure_loudness }, pictures = { name = "our own", most_off = 1e-6, find_inside = find_inside, measure_similarity = measure_similarity },
 		scenes = { name = "our own", most_off = 1e-5, find_scene_changes = find_scene_changes } }

@@ -29,10 +29,15 @@ local M = {}
 -- The names of one font, as text.font_names takes them from a face.
 local Named = {}
 Named.__index = Named
-function Named:names() return self.all end
---: is_function(Named.names, { Named }, { List(font_names.Name) })
-function Named:meta(_) return nil end
---: is_function(Named.meta, { Named, String }, { Optional(String) })
+function Named:names()
+	--: returns(List(font_names.Name))
+	return self.all
+end
+function Named:meta(_)
+	--: is(_, String)
+	--: returns(Optional(String))
+	return nil
+end
 --: extends(Named, font_names.Face)
 
 -- A font's table directory fits in this at up to 250 tables; a name table is read up to MOST_NAMES (bytes).
@@ -43,30 +48,31 @@ local WANTED = { [1] = true, [2] = true, [16] = true, [17] = true, [21] = true }
 
 local function u16(s, o)
 	--: is(s, String); is(o, Number)
+	--: returns(Optional(Number))
 	local high, low = s:byte(o + 1), s:byte(o + 2)
 	return high and low and high * 256 + low or nil
 end
---: is_function(u16, { String, Number }, { Optional(Number) })
 local function u32(s, o)
 	--: is(s, String); is(o, Number)
+	--: returns(Optional(Number))
 	local high, low = u16(s, o), u16(s, o + 2)
 	return high and low and high * 65536 + low or nil
 end
---: is_function(u32, { String, Number }, { Optional(Number) })
 
 local function utf8_of(code)
 	--: is(code, Number)
+	--: returns(String)
 	local floor, char = math.floor, string.char
 	if code < 0x80 then return char(code) end
 	if code < 0x800 then return char(0xC0 + floor(code / 64), 0x80 + code % 64) end
 	if code < 0x10000 then return char(0xE0 + floor(code / 4096), 0x80 + floor(code / 64) % 64, 0x80 + code % 64) end
 	return char(0xF0 + floor(code / 262144), 0x80 + floor(code / 4096) % 64, 0x80 + floor(code / 64) % 64, 0x80 + code % 64)
 end
---: is_function(utf8_of, { Number }, { String })
 
 -- UTF-16, big-endian; nil: it isn't.
 local function from_utf16(s)
 	--: is(s, String)
+	--: returns(Optional(String))
 	local out, i = {}, 0 --: is(out, List(String))
 	while i + 2 <= #s do
 		local unit = u16(s, i) or 0
@@ -81,10 +87,10 @@ local function from_utf16(s)
 	end
 	return table.concat(out)
 end
---: is_function(from_utf16, { String }, { Optional(String) })
 
 function M.names(bytes)
 	--: is(bytes, String)
+	--: returns(List(font_names.Name))
 	local out, count, texts_at = {}, u16(bytes, 2), u16(bytes, 4) --: is(out, List(font_names.Name))
 	if not count or not texts_at then return out end
 	for i = 0, count - 1 do
@@ -105,11 +111,11 @@ function M.names(bytes)
 	end
 	return out
 end
---: is_function(M.names, { String }, { List(font_names.Name) })
 
 -- Where the name table of the font is whose table directory begins at `from` in `head`; entry: the size of an entry, and where in it the offset is and the sizes are.
 local function place_in(head, from, count, entry, at_in, packed_in, size_in)
 	--: is(head, String); is(from, Number); is(count, Number); is(entry, Number); is(at_in, Number); is(packed_in, Optional(Number)); is(size_in, Number)
+	--: returns(Optional(Place))
 	for i = 0, count - 1 do
 		local one = from + i * entry
 		if head:sub(one + 1, one + 4) == "name" then
@@ -121,10 +127,10 @@ local function place_in(head, from, count, entry, at_in, packed_in, size_in)
 	end
 	return nil
 end
---: is_function(place_in, { String, Number, Number, Number, Number, Optional(Number), Number }, { Optional(Place) })
 
 function M.find_by(o, others)
 	--: is(o, Tools); is(others, file_finding.ReadProperties)
+	--: returns(file_finding.ReadProperties)
 	local inflater = inflate(o.memory)
 	local function read(file, name, told)
 		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
@@ -134,15 +140,16 @@ function M.find_by(o, others)
 		-- Without them, the file can still be found by its name.
 		local function part(from, count, next_)
 			--: is(from, Number); is(count, Number); is(next_, Function({ String }, {}))
+			--: returns()
 			steps.now(file.read_part({ from_byte = from, count_bytes = count }, function(got)
 				if got.is == "failed" then return told(nothing) end
 				if got.is ~= "done" then return told(got) end
 				next_(got.value)
 			end))
 		end
-		--: is_function(part, { Number, Number, Function({ String }, {}) }, {})
 		local function tell(place)
 			--: is(place, Optional(Place))
+			--: returns()
 			if not place or (place.packed or place.size) > MOST_NAMES then return told(nothing) end
 			part(place.at, place.packed or place.size, function(bytes)
 				local whole = place.packed and inflater.decompress(bytes) or bytes
@@ -155,12 +162,11 @@ function M.find_by(o, others)
 				told(results.done(#out > 0 and out or nil))
 			end)
 		end
-		--: is_function(tell, { Optional(Place) }, {})
 		local function tell_font(head, from)
 			--: is(head, String); is(from, Number)
+			--: returns()
 			tell(place_in(head, from + 12, u16(head, from + 4) or 0, 16, 8, nil, 12))
 		end
-		--: is_function(tell_font, { String, Number }, {})
 		part(0, HEAD, function(head)
 			local tag = head:sub(1, 4)
 			if tag == "\0\1\0\0" or tag == "OTTO" or tag == "true" then return tell_font(head, 0) end
@@ -176,6 +182,5 @@ function M.find_by(o, others)
 	local own = { version = others.version .. ", fonts 1", read = read } --: is(own, file_finding.ReadProperties)
 	return own
 end
---: is_function(M.find_by, { Tools, file_finding.ReadProperties }, { file_finding.ReadProperties })
 
 return M

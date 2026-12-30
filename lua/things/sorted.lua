@@ -83,6 +83,7 @@ end
 local function file(self, key)
 	--: is(self, Sorted)
 	--: is(key, String)
+	--: returns(Optional(String), Optional(String))
 	local before, words = self.filed[key], self.words(key)
 	local after = words and texts.fold(words)
 	self.filed[key] = after
@@ -93,7 +94,6 @@ local function file(self, key)
 	end
 	return before, after
 end
---: is_function(file, { Sorted, String }, { Optional(String), Optional(String) })
 
 -- Whether its list has to be kept up to date by itself: all need no list of their own.
 local function is_own(self, search)
@@ -127,6 +127,7 @@ local function filter(self, wanted, among)
 	--: is(self, Sorted)
 	--: is(wanted, String)
 	--: is(among, List(String))
+	--: returns(List(String))
 	local shown, filed = {}, self.filed
 	--: is(shown, List(String))
 	for _, key in ipairs(among) do
@@ -134,7 +135,6 @@ local function filter(self, wanted, among)
 	end
 	return shown
 end
---: is_function(filter, { Sorted, String, List(String) }, { List(String) })
 
 -- Takes keys out and puts those that there are back in, all in one go.
 local function move_many(self, keys)
@@ -221,6 +221,7 @@ end
 local function search_for(self, text)
 	--: is(self, Sorted)
 	--: is(text, String)
+	--: returns(Search)
 	self.changes:read("order")
 	catch_up(self)
 	local wanted = texts.fold(text)
@@ -251,7 +252,6 @@ local function search_for(self, text)
 	self.searches[wanted] = fresh
 	return fresh
 end
---: is_function(search_for, { Sorted, String }, { Search })
 
 function Sorted:count(text)
 	--: is(text, String)

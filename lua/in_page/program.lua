@@ -89,35 +89,39 @@ local TYPES = described.with({}, { folder_types, file_types })
 
 local function field_of(value, name)
 	--: is(value, Optional(Json))
+	--: is(name, String)
+	--: returns(Optional(Json))
 	if type(value) == "table" and value.is == "object" then return value.fields[name] end
 	return nil
 end
---: is_function(field_of, { Optional(Json), String }, { Optional(Json) })
 local function text_in(value, name)
+	--: is(value, Optional(Json)); is(name, String)
+	--: returns(Optional(String))
 	local one = field_of(value, name)
 	return type(one) == "string" and one or nil
 end
---: is_function(text_in, { Optional(Json), String }, { Optional(String) })
 local function texts_in(value, name)
+	--: is(value, Optional(Json)); is(name, String)
+	--: returns(List(String))
 	local all, out = field_of(value, name), {} --: is(out, List(String))
 	if type(all) ~= "table" or all.is ~= "list" then return out end
 	for _, one in ipairs(all.items) do if type(one) == "string" then out[#out + 1] = one end end
 	return out
 end
---: is_function(texts_in, { Optional(Json), String }, { List(String) })
 
 local function first_of(browser)
 	--: is(browser, browsers.Window)
+	--: returns(First)
 	local node = browser.document.querySelector('head > script[type="application/json"]')
 	local said = json.read(node and node.textContent or "{}")
 	return { look = text_in(said, "look"), begins = text_in(said, "begins") or SHARED, name = text_in(said, "name") or "", can_change = field_of(said, "can_change") == true, can_arrange = field_of(said, "can_arrange") == true,
 		has_models = field_of(said, "has_models") == true }
 end
---: is_function(first_of, { browsers.Window }, { First })
 
 -- Each function has one time; another one replaces it, and none takes it away.
 local function waking(browser)
 	--: is(browser, browsers.Window)
+	--: returns(Function({ Function({}, {}), Optional(Number) }, {}))
 	local timers = {} --: is(timers, Map(Function({}, {}), browsers.Timer))
 	return function(act, time)
 		--: is(act, Function({}, {}))
@@ -130,11 +134,11 @@ local function waking(browser)
 		end, time - browser.performance.now())
 	end
 end
---: is_function(waking, { browsers.Window }, { Function({ Function({}, {}), Optional(Number) }, {}) })
 
 -- As words.of in lua/pdog/words.lua, in the browser's language.
 local function writing(browser)
 	--: is(browser, browsers.Window)
+	--: returns(arranging.Written)
 	local bytes, units = {}, { "byte", "kilobyte", "megabyte", "gigabyte", "terabyte" } --: is(bytes, List(browsers.Format))
 	for i, unit in ipairs(units) do
 		bytes[i] = browser.Intl.NumberFormat.new(nil, { style = "unit", unit = unit, unitDisplay = i == 1 and "long" or "short", maximumFractionDigits = i == 1 and 0 or 1 })
@@ -152,10 +156,12 @@ local function writing(browser)
 		return unit and unit.format(value / 1000 ^ (step - 1))
 	end
 end
---: is_function(writing, { browsers.Window }, { arranging.Written })
 
-local function two(number) return (number < 10 and "0" or "") .. number end
---: is_function(two, { Number }, { String })
+local function two(number)
+	--: is(number, Number)
+	--: returns(String)
+	return (number < 10 and "0" or "") .. number
+end
 
 return function(browser, parts)
 	--: is(browser, browsers.Window); is(parts, Parts)
@@ -179,6 +185,7 @@ return function(browser, parts)
 	-- Where the address leads that is written in the thing at `from`. What begins at the root does so at what is shared.
 	local function linked(from, address)
 		--: is(from, String); is(address, String)
+		--: returns(Optional(String))
 		local names, is_rooted = links.names(address)
 		local at = is_rooted and first.begins or thing.place_of(from) --: is(at, Optional(String))
 		for _, one in ipairs(names or {}) do
@@ -187,13 +194,12 @@ return function(browser, parts)
 		end
 		return names and at or nil
 	end
-	--: is_function(linked, { String, String }, { Optional(String) })
 	local file_kind = file_carried.File(side)
 	local function file_of(part)
 		--: is(part, Thing)
+		--: returns(files.File)
 		return file_kind.read({ is = "object", fields = part.value })
 	end
-	--: is_function(file_of, { Thing }, { files.File })
 
 	-- Look ---------------------------------------------------------------------------------------------------------------
 
@@ -238,10 +244,10 @@ return function(browser, parts)
 		return "?" .. browser.encodeURI(at)
 	end
 	local function wanted()
+		--: returns(String)
 		local at = location.search:match("^%?(.+)$")
 		return at and browser.decodeURIComponent(at) or first.begins
 	end
-	--: is_function(wanted, {}, { String })
 
 	-- Windows ------------------------------------------------------------------------------------------------------------
 
@@ -252,24 +258,24 @@ return function(browser, parts)
 	-- What that window shows: of its tabs, the one in front.
 	local function find_window(id)
 		--: is(id, Optional(String))
+		--: returns(Optional(Own))
 		local found = nil --: is(found, Optional(Own))
 		for _, one in ipairs(windows) do if one.id == id and (not found or one.own.is_shown_tab()) then found = one.own end end
 		return found
 	end
-	--: is_function(find_window, { Optional(String) }, { Optional(Own) })
 	-- as: the Way that was asked for (way.Way.asked), as "Show as card" does; nil: the window of the thing itself.
 	local function window_at(at, as)
 		--: is(at, String); is(as, Optional(String))
+		--: returns(Optional(Open))
 		for _, one in ipairs(windows) do if one.own.thing.at == at and one.own.as == as then return one end end
 		return nil
 	end
-	--: is_function(window_at, { String, Optional(String) }, { Optional(Open) })
 	local function id_of(own)
 		--: is(own, Own)
+		--: returns(Optional(String))
 		for _, one in ipairs(windows) do if one.own == own then return one.id end end
 		return nil
 	end
-	--: is_function(id_of, { Own }, { Optional(String) })
 
 	-- What each had, with those that are gone, by the address of the thing; and these addresses, the first one first.
 	local kept, order = {}, {} --: is(kept, Map(String, Json)); is(order, List(String))
@@ -284,8 +290,10 @@ return function(browser, parts)
 			order[#order + 1] = at
 		end
 	end
-	local function unix_time() return browser.Date.new().getTime() / 1000 end
-	--: is_function(unix_time, {}, { Number })
+	local function unix_time()
+		--: returns(Number)
+		return browser.Date.new().getTime() / 1000
+	end
 	-- Of each it has only the address: what the window was like is in `kept`.
 	-- is_passing: those that close to save memory, without the person. is_replaced: those whose changes are in the file that is shown instead now (save_as).
 	local closed = { list = recently_closed.new({ saved = field_of(before, "closed"), unix_time = unix_time }), is_passing = {}, last = function() return nil end, is_replaced = {} } --: is(closed, { is_replaced = Set(Own), list = recently_closed.Closed, is_passing = Set(Own), last = Function({}, { Optional(recently_closed.Last) }) })
@@ -297,6 +305,7 @@ return function(browser, parts)
 	local is_told = false
 	local function keep(own)
 		--: is(own, Own)
+		--: returns()
 		-- What is kept belongs to the window of the thing itself.
 		if own.as then return end
 		local at, out, typed, moves = own.thing.at, own.out(), typed_in[own], moves_now
@@ -318,7 +327,6 @@ return function(browser, parts)
 		is_told = true
 		own.say("This browser can't keep unsaved changes. Save them before you close the page.")
 	end
-	--: is_function(keep, { Own }, {})
 	local function save()
 		local open_now, all = {}, {} --: is(open_now, List(Json)); is(all, List(Json))
 		for _, one in ipairs(windows) do
@@ -333,6 +341,7 @@ return function(browser, parts)
 	-- A window has closed. -> whether what it showed is let go
 	local function ended(own)
 		--: is(own, Own)
+		--: returns(Boolean)
 		if not closed.is_replaced[own] then keep(own) end
 		closed.is_replaced[own] = nil
 		local moves = moves_now
@@ -356,15 +365,14 @@ return function(browser, parts)
 		save()
 		return true
 	end
-	--: is_function(ended, { Own }, { Boolean })
 
 	local function name_of(at)
 		--: is(at, String)
+		--: returns(String)
 		local there = window_at(at, nil)
 		local _, name = thing.place_of(at)
 		return there and there.own.thing.name or name or first.name
 	end
-	--: is_function(name_of, { String }, { String })
 	local function is_removed(at)
 		--: is(at, String)
 		return texts.starts(at, REMOVED .. "/")
@@ -372,6 +380,7 @@ return function(browser, parts)
 	-- The folders that it's in, the outermost first.
 	local function above(at)
 		--: is(at, String)
+		--: returns(List(Above))
 		local out = {} --: is(out, List(Above))
 		if is_removed(at) then return out end
 		local place = thing.place_of(at)
@@ -381,7 +390,6 @@ return function(browser, parts)
 		end
 		return out
 	end
-	--: is_function(above, { String }, { List(Above) })
 
 	local open_at = nil --: is(open_at, Optional(Function({ String, Optional(String), Optional(Function({ Optional(Own), String }, {})), Number, Optional(How) }, {})))
 	-- Has the window of what is at that address in front, and makes it if there is none.
@@ -428,10 +436,10 @@ return function(browser, parts)
 		looked = function() return "" end, follow_look = function() return function() end end })
 	local function small_of(at)
 		--: is(at, String)
+		--: returns(Optional(palettes.Small))
 		local small = smalls.small_at(at)
 		return small and { picture = small.picture, text = small.text }
 	end
-	--: is_function(small_of, { String }, { Optional(palettes.Small) })
 
 	-- Files --------------------------------------------------------------------------------------------------------------
 
@@ -447,11 +455,11 @@ return function(browser, parts)
 		-- The new address of something that was at `at`.
 		local function after(at)
 			--: is(at, String)
+			--: returns(Optional(String))
 			if at == from then return to end
 			local rest = texts.after(at, from .. "/")
 			return rest and to .. "/" .. rest
 		end
-		--: is_function(after, { String }, { Optional(String) })
 		local new_order = {} --: is(new_order, List(String))
 		for _, at in ipairs(order) do
 			local now, out = after(at), kept[at]
@@ -492,12 +500,13 @@ return function(browser, parts)
 	local uploads = uploading.new({ browser = browser, bytes = parts.bytes, reach = reach, doing = work, now_ms = now_ms })
 	local drops = dropping.new({ keys = shipped.drops, can_link = false })
 	local function stamp()
+		--: returns(String)
 		local now = browser.Date.new()
 		return now.getFullYear() .. "-" .. two(now.getMonth() + 1) .. "-" .. two(now.getDate()) .. " " .. two(now.getHours()) .. "." .. two(now.getMinutes()) .. "." .. two(now.getSeconds())
 	end
-	--: is_function(stamp, {}, { String })
 	local function take(given, to, from)
 		--: is(given, selections.Given); is(to, Optional(Thing)); is(from, Optional(Own))
+		--: returns()
 		-- Beside a file whose window it is.
 		local folder_at = to and to.seen
 		local does = drops.verb(given, to)
@@ -513,35 +522,35 @@ return function(browser, parts)
 			end)
 		end
 	end
-	--: is_function(take, { selections.Given, Optional(Thing), Optional(Own) }, {})
 
 	-- Search -------------------------------------------------------------------------------------------------------------
 
 	local function known(at)
 		--: is(at, String)
+		--: returns(search.Found)
 		local there, names = window_at(at), {} --: is(names, List(String))
 		for _, one in ipairs(above(at)) do names[#names + 1] = one.name end
 		return { at = at, name = name_of(at), is_folder = at == SHARED or there ~= nil and there.own.folder() ~= nil, note = table.concat(names, " / ") }
 	end
-	--: is_function(known, { String }, { search.Found })
 	-- Opens the thing there as it was before a reload, or when it was closed: as a tab of the window that it was one of, if that is there. done(): after that.
 	local open_kept = nil --: is(open_kept, Optional(Function({ String, Function({}, {}) }, {})))
 	local function reopen(entry)
 		--: is(entry, recently_closed.Entry)
+		--: returns()
 		closed.list.take(entry)
 		if open_kept and not entry.as then open_kept(entry.at, function() end) elseif open_at then open_at(entry.at, entry.as, nil, 0, { is_back = true }) end
 	end
-	--: is_function(reopen, { recently_closed.Entry }, {})
 	-- As pdog.program has it.
 	local function save_as(own, name, content, folder_at, taken, finished)
 		--: is(own, Own); is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
+		--: returns()
 		local function failed(why)
 			--: is(why, String)
+			--: returns()
 			taken(false)
 			own.say("Not saved: " .. why)
 			finished()
 		end
-		--: is_function(failed, { String }, {})
 		work.add(name, content, folder_at, function(change, why, at)
 			local go_on = open_at
 			if not change or not go_on then return failed(why) end
@@ -562,7 +571,6 @@ return function(browser, parts)
 			end, 0)
 		end)
 	end
-	--: is_function(save_as, { Own, String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})
 	closed.last = function()
 		local last = closed.list.all()[1]
 		if not last then return nil end
@@ -586,6 +594,7 @@ return function(browser, parts)
 	-- The functions of a thing without those that change something: a page has one window for each file, which alone keeps what is typed.
 	local function only_read(value)
 		--: is(value, Json)
+		--: returns(Json)
 		if type(value) ~= "table" or value.is ~= "object" then return value end
 		local out = {} --: is(out, Map(String, Json))
 		for name, one in pairs(value.fields) do
@@ -597,10 +606,10 @@ return function(browser, parts)
 		end
 		return { is = "object", fields = out }
 	end
-	--: is_function(only_read, { Json }, { Json })
 	local for_inside = nil --: is(for_inside, Optional(thing_windows.Program))
 	local function open_inside(one, place, told)
 		--: is(one, Thing); is(place, presentations.Presentation); is(told, Function({ Optional(Own), String }, {}))
+		--: returns()
 		reach.find(one.at, function(found)
 			local now = for_inside
 			if found.is ~= "done" then return told(nil, results.why(found)) end
@@ -611,7 +620,6 @@ return function(browser, parts)
 				{ is_read_only = true, windows = place, gone = function() return true end, left = function() end, restored = function() end, came_forward = function() end })
 		end)
 	end
-	--: is_function(open_inside, { Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})
 
 	-- What windows can ask for -------------------------------------------------------------------------------------------
 
@@ -713,6 +721,7 @@ return function(browser, parts)
 	-- Where a link leads, or nil if that isn't in what is shared: the computer doesn't say it then.
 	local function target_of(at, leads_to)
 		--: is(at, String); is(leads_to, String)
+		--: returns(Optional(String))
 		local to = thing.place_of(at)
 		if leads_to == "" then return nil end
 		for part in leads_to:gmatch("[^/]+") do
@@ -721,7 +730,6 @@ return function(browser, parts)
 		end
 		return to
 	end
-	--: is_function(target_of, { String, String }, { Optional(String) })
 	open_at = function(at, as, told, links, how)
 		local into, from, wanted_as = how and how.into, how and how.from, how and how.wanted
 		local apart = wanted_as and wanted_as.apart

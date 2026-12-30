@@ -10,6 +10,7 @@
 local function errors(before, kinds)
 	--: is(before, String)
 	--: is(kinds, Map(String, String))
+	--: returns(Notes)
 	local all = {}
 	--: is(all, Map(String, String))
 	for kind, names in pairs(kinds) do
@@ -17,7 +18,6 @@ local function errors(before, kinds)
 	end
 	return { errors = all }
 end
---: is_function(errors, { String, Map(String, String) }, { Notes })
 
 local NOTES = {
 	["org.bluez"] = errors("org.bluez.Error.", {

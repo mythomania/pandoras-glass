@@ -13,6 +13,7 @@ local MOST, MOST_TABLES = 2 ^ 28, 4096
 
 function M.read(bytes, inflater)
 	--: is(bytes, memories.View); is(inflater, inflate.inflate)
+	--: returns(Optional(String), Optional(String))
 	local number = font_file.number
 	local count = number(bytes, 12, 2)
 	if not count or count == 0 or count > MOST_TABLES then return nil, "it's damaged" end
@@ -33,6 +34,5 @@ function M.read(bytes, inflater)
 	end
 	return font_file.join(tables), nil
 end
---: is_function(M.read, { memories.View, inflate.inflate }, { Optional(String), Optional(String) })
 
 return M

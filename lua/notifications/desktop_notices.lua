@@ -47,6 +47,7 @@ return function(tools, connection)
 		local function answered(id, f)
 			--: is(id, Number)
 			--: is(f, Function({ Shown }, {}))
+			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 			return function(told)
 				--: is(told, results.Told(results.Nothing))
 				local own = shown[id]
@@ -55,7 +56,6 @@ return function(tools, connection)
 				return results.later(tools, told, results.nothing)
 			end
 		end
-		--: is_function(answered, { Number, Function({ Shown }, {}) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 		local function came(call)
 			--: is(call, connections.Call)
@@ -73,11 +73,13 @@ return function(tools, connection)
 			if not before then last = last % 0xffffffff + 1 end
 			local id = before and replaced or last
 			local urgency = values.get(hints, "urgency")
-			local function dismiss(told) return answered(id, function()
+			local function dismiss(told)
+				--: is(told, results.Told(results.Nothing))
+				--: returns(results.Running)
+				return answered(id, function()
 				shown[id] = nil
 				signal_closed(id, DISMISSED)
 			end)(told) end
-			--: is_function(dismiss, { results.Told(results.Nothing) }, { results.Running })
 			local notice = { sender_name = program ~= "" and program or nil, title = title, text = text, urgency = URGENCIES[urgency and values.as_number(urgency) or 1] or "normal", answers = answers,
 				sent_at_unix_seconds = tools.unix_time(), dismiss = dismiss, choose = #answers > 0 and function(answer, told)
 					--: is(answer, Number)

@@ -53,26 +53,27 @@ Painter.__index = Painter
 
 function M.new(memory, scene, pictures)
 	--: is(memory, memories.Memory); is(scene, scenes.Scene); is(pictures, Map(String, Level))
+	--: returns(Painter)
 	local levels, shades = {}, {} --: is(levels, Map(String, List(Level))); is(shades, Map(Gradient, memories.Floats))
 	return setmetatable({ memory = memory, scene = scene, pictures = pictures, levels = levels, shades = shades, layers = layering.new(memory, MOST_BYTES), row = memory.Floats(4), scale = 1, depth = 0 }, Painter)
 end
---: is_function(M.new, { memories.Memory, scenes.Scene, Map(String, Level) }, { Painter })
 
 local function size_of(by)
 	--: is(by, Affine)
+	--: returns(Number, Number)
 	return sqrt(by.a * by.a + by.b * by.b), sqrt(by.c * by.c + by.d * by.d)
 end
---: is_function(size_of, { Affine }, { Number, Number })
 
 local function in_box(box)
 	--: is(box, Box)
+	--: returns(Affine)
 	return { a = box.x1 - box.x0, b = 0, c = 0, d = box.y1 - box.y0, e = box.x0, f = box.y0 }
 end
---: is_function(in_box, { Box }, { Affine })
 
 -- The pixels of a box, within what is seen; nil if there are none.
 local function part_of(seen, box, by, more)
 	--: is(seen, Seen); is(box, Optional(Box)); is(by, Affine); is(more, Number)
+	--: returns(Optional(Seen))
 	if not box then return nil end
 	local x0, y0, x1, y1 = affine.around(by, box.x0, box.y0, box.x1, box.y1)
 	-- What isn't a number compares as false with everything.
@@ -81,12 +82,12 @@ local function part_of(seen, box, by, more)
 	if left >= right or top >= bottom then return nil end
 	return { x0 = left, y0 = top, x1 = right, y1 = bottom, mask = seen.mask }
 end
---: is_function(part_of, { Seen, Optional(Box), Affine, Number }, { Optional(Seen) })
 
 -- Sources -------------------------------------------------------------------
 
 function Painter:shades_of(gradient)
 	--: is(gradient, Gradient)
+	--: returns(memories.Floats)
 	local known = self.shades[gradient]
 	if known then return known end
 	local out, stops, k = self.memory.Floats(4 * (SHADES + 1)), gradient.stops, 1
@@ -109,10 +110,10 @@ function Painter:shades_of(gradient)
 	self.shades[gradient] = out
 	return out
 end
---: is_function(Painter.shades_of, { Painter, Gradient }, { memories.Floats })
 
 function Painter:gradient_source(gradient, box, by)
 	--: is(gradient, Gradient); is(box, Box); is(by, Affine)
+	--: returns(Optional(Source))
 	local to = by
 	if gradient.is_box then
 		if not (box.x1 > box.x0 and box.y1 > box.y0) then return nil end
@@ -173,11 +174,11 @@ function Painter:gradient_source(gradient, box, by)
 		end
 	end
 end
---: is_function(Painter.gradient_source, { Painter, Gradient, Box, Affine }, { Optional(Source) })
 
 -- From pixels that are elsewhere: back takes the middle of a pixel to theirs. repeats: they go on and on.
 function Painter:layer_source(layer, back, repeats)
 	--: is(layer, Layer); is(back, Affine); is(repeats, Boolean)
+	--: returns(Source)
 	local px, w, h, row = layer.px, layer.w, layer.h, self.row
 	local a, b, c, d, e, f = back.a, back.b, back.c, back.d, back.e, back.f
 	return function(y, from, to)
@@ -193,11 +194,11 @@ function Painter:layer_source(layer, back, repeats)
 		end
 	end
 end
---: is_function(Painter.layer_source, { Painter, Layer, Affine, Boolean }, { Source })
 
 -- A picture that gets smaller is halved first, until each of its pixels counts.
 function Painter:picture_source(image, by)
 	--: is(image, scenes.Image); is(by, Affine)
+	--: returns(Optional(Source))
 	local first = self.pictures[image.address]
 	if not first then return nil end
 	local across, down = size_of(affine.times(by, { a = image.w / first.w, b = 0, c = 0, d = image.h / first.h, e = 0, f = 0 }))
@@ -247,7 +248,6 @@ function Painter:picture_source(image, by)
 		end
 	end
 end
---: is_function(Painter.picture_source, { Painter, scenes.Image, Affine }, { Optional(Source) })
 
 -- Painting --------------------------------------------------------------------
 
@@ -394,6 +394,7 @@ end
 -- An upright rectangle on whole pixels, which needs no mask.
 local function upright(nodes, by)
 	--: is(nodes, List(Node)); is(by, Affine)
+	--: returns(Optional(Seen))
 	local one = nodes[1]
 	if #nodes ~= 1 or not one or one.is ~= "shape" then return nil end
 	local path = one.path
@@ -403,17 +404,17 @@ local function upright(nodes, by)
 	local left, top, right, bottom = affine.around(by, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
 	local function is_whole(v)
 		--: is(v, Number)
+		--: returns(Boolean)
 		return abs(v - floor(v + 0.5)) < 0.02
 	end
-	--: is_function(is_whole, { Number }, { Boolean })
 	if not (is_whole(left) and is_whole(top) and is_whole(right) and is_whole(bottom)) then return nil end
 	return { x0 = floor(left + 0.5), y0 = floor(top + 0.5), x1 = floor(right + 0.5), y1 = floor(bottom + 0.5), mask = nil }
 end
---: is_function(upright, { List(Node), Affine }, { Optional(Seen) })
 
 -- What is seen through a clip as well; nil: nothing. frees: gets the layers that are no longer needed afterwards.
 function Painter:clip(clip, box, by, seen, frees)
 	--: is(clip, Clip); is(box, Optional(Box)); is(by, Affine); is(seen, Seen); is(frees, List(Layer))
+	--: returns(Optional(Seen))
 	local its = by
 	if clip.is_box then
 		if not box then return nil end
@@ -449,11 +450,11 @@ function Painter:clip(clip, box, by, seen, frees)
 	if more then return self:clip(more, box, by, out, frees) end
 	return out
 end
---: is_function(Painter.clip, { Painter, Clip, Optional(Box), Affine, Seen, List(Layer) }, { Optional(Seen) })
 
 -- What is seen of a group: its clip path, and the frame of a viewport. by: of what is in it.
 function Painter:clipped(group, by, seen)
 	--: is(group, Group); is(by, Affine); is(seen, Seen)
+	--: returns(Optional(Seen), List(Layer))
 	local frees, out = {}, seen --: is(frees, List(Layer)); is(out, Optional(Seen))
 	local frame, ink, clip = group.frame, group.ink, group.clip
 	if frame and ink and (ink.x0 < frame.x0 or ink.y0 < frame.y0 or ink.x1 > frame.x1 or ink.y1 > frame.y1) then
@@ -464,13 +465,13 @@ function Painter:clipped(group, by, seen)
 	if clip and now then out = self:clip(clip, group.box, by, now, frees) end
 	return out, frees
 end
---: is_function(Painter.clipped, { Painter, Group, Affine, Seen }, { Optional(Seen), List(Layer) })
 
 -- Patterns, masks, groups -------------------------------------------------------
 
 -- The pattern in all pixels of `seen`.
 function Painter:pattern_layer(pattern, box, by, seen)
 	--: is(pattern, Pattern); is(box, Box); is(by, Affine); is(seen, Seen)
+	--: returns(Optional(Layer))
 	if self.depth >= DEEPEST then return nil end
 	local x, y, w, h = pattern.x, pattern.y, pattern.w, pattern.h
 	local box_w, box_h = box.x1 - box.x0, box.y1 - box.y0
@@ -528,7 +529,6 @@ function Painter:pattern_layer(pattern, box, by, seen)
 	self.depth = self.depth - 1
 	return out
 end
---: is_function(Painter.pattern_layer, { Painter, Pattern, Box, Affine, Seen }, { Optional(Layer) })
 
 -- Leaves of a layer what the mask lets through.
 function Painter:mask(mask, box, by, layer)
@@ -580,6 +580,7 @@ end
 -- The group through its filters, as pixels of `seen`.
 function Painter:filtered(group, by, seen)
 	--: is(group, Group); is(by, Affine); is(seen, Seen)
+	--: returns(Optional(Layer))
 	local across, down = size_of(by)
 	local reach = 0
 	for _, filter in ipairs(group.filters) do reach = reach + filters.reach(filter.steps, across, down) end
@@ -641,7 +642,6 @@ function Painter:filtered(group, by, seen)
 	self.layers:free(layer)
 	return out
 end
---: is_function(Painter.filtered, { Painter, Group, Affine, Seen }, { Optional(Layer) })
 
 function Painter:group(group, around, given, target, alpha)
 	--: is(group, Group); is(around, Affine); is(given, Seen); is(target, Layer); is(alpha, Number)

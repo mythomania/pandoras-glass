@@ -52,11 +52,11 @@ return function(c, memory, socket, log)
 	local function address(host, port)
 		--: is(host, String)
 		--: is(port, Number)
+		--: returns(String)
 		local start = string.char(#host == 4 and c.AF_INET or c.AF_INET6, 0, math.floor(port / 256), port % 256)
 		if #host == 4 then return start .. host .. ("\0"):rep(8) end
 		return start .. ("\0"):rep(4) .. host .. ("\0"):rep(4)
 	end
-	--: is_function(address, { String, Number }, { String })
 
 	-- A descriptor that listens, or nil, the reason and what failed.
 	local function open(family, name)
@@ -123,6 +123,7 @@ return function(c, memory, socket, log)
 	end
 	local function is_socket(path)
 		--: is(path, String)
+		--: returns(Boolean)
 		local at, st = c.open(path, c.O_PATH + c.O_NOFOLLOW + c.O_CLOEXEC), c.new.statx(1)
 		if not at then return false end
 		local ok = c.statx(at, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, st)
@@ -130,7 +131,6 @@ return function(c, memory, socket, log)
 		local mode = st:get_stx_mode(0)
 		return ok ~= nil and mode - mode % 4096 == c.S_IFSOCK
 	end
-	--: is_function(is_socket, { String }, { Boolean })
 	local function open_socket(path)
 		--: is(path, String)
 		if #path > 107 then return nil, nil, "socket path too long: " .. path end
@@ -154,6 +154,7 @@ return function(c, memory, socket, log)
 	local function open_all(place, port)
 		--: is(place, String)
 		--: is(port, Number)
+		--: returns(Optional(List(Descriptor)), Optional(Number), Optional(String))
 		if place == "localhost" then return open_both(port) end
 		if place:sub(1, 1) == "/" then return open_socket(place) end
 		local host = dns.address(place)
@@ -161,7 +162,6 @@ return function(c, memory, socket, log)
 		local list, own, why = open_at(host, port)
 		return list, own, why and place .. ": " .. why
 	end
-	--: is_function(open_all, { String, Number }, { Optional(List(Descriptor)), Optional(Number), Optional(String) })
 
 	local Listener = {}
 	Listener.__index = Listener
@@ -216,6 +216,7 @@ return function(c, memory, socket, log)
 		--: is(place, Optional(String))
 		--: is(port, Number)
 		--: is(on_connection, Function({ Connection }, {}))
+		--: returns(Optional(Listener), Optional(String))
 		assert(port >= 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
 		local list, own, why = open_all(place or "localhost", port)
 		if not list or not own then return nil, why end
@@ -229,6 +230,5 @@ return function(c, memory, socket, log)
 		self.resume()
 		return self
 	end
-	--: is_function(listen, { Number, Function({ Connection }, {}), Optional(String) }, { Optional(Listener), Optional(String) })
 	return listen
 end

@@ -19,6 +19,7 @@ return function(files, memory)
 	end
 	local function begin(path)
 		--: is(path, String)
+		--: returns(String)
 		finish(path)
 		if files.status(path) then
 			local ok, why = files.remove(path)
@@ -29,19 +30,19 @@ return function(files, memory)
 		open[path] = file
 		return ""
 	end
-	--: is_function(begin, { String }, { String })
 	local function write(path, offset, text)
 		--: is(path, String); is(offset, Number); is(text, String)
+		--: returns(String)
 		local file = open[path]
 		if not file then return "it isn't open" end
 		local ok, trouble = file:seek(offset)
 		if ok then ok, trouble = file:write(memory.view(text)) end
 		return ok and "" or trouble or "it can't be written"
 	end
-	--: is_function(write, { String, Number, String }, { String })
 	-- In a new file, as files.on_disk doesn't open existing ones for writing.
 	local function go_on(path, content)
 		--: is(path, String); is(content, String)
+		--: returns(String)
 		local new = path .. ".new"
 		local why = begin(new)
 		if why == "" then why = write(new, 0, content) end
@@ -61,7 +62,6 @@ return function(files, memory)
 		open[path] = file
 		return ""
 	end
-	--: is_function(go_on, { String, String }, { String })
 
 	return function(words)
 		--: is(words, List(String))

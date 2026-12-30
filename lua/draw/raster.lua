@@ -39,6 +39,8 @@ local M = {}
 function M.over(new, px, w, h)
 	--: is(new, memory.Memory)
 	--: is(px, Pixels)
+	--: is(w, Number); is(h, Number)
+	--: returns(Surface)
 	local spares = {}
 	--: is(spares, Map(Number, Surface))
 	local s = { px = px, w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w),
@@ -46,7 +48,6 @@ function M.over(new, px, w, h)
 	--: is(s, Surface)
 	return s
 end
---: is_function(M.over, { memory.Memory, Pixels, Number, Number }, { Surface })
 
 -- The same with memory of its own.
 function M.new(new, w, h)
@@ -61,6 +62,7 @@ local painters = weak_map()
 
 function M.paints(s)
 	--: is(s, Surface)
+	--: returns(paints.Paints)
 	local p = painters[s.new]
 	if not p then
 		p = paints.new(s.new)
@@ -68,13 +70,14 @@ function M.paints(s)
 	end
 	return p
 end
---: is_function(M.paints, { Surface }, { paints.Paints })
 
 -- A surface as large as s, for drawing a group with nesting depth `depth`. It still has its
 -- previous content. Pixels have the same positions as in s, so that anything drawn there
 -- looks exactly the same.
 function M.spare(s, depth)
 	--: is(s, Surface)
+	--: is(depth, Number)
+	--: returns(Surface)
 	local spare = s.spares[depth]
 	if not spare then
 		spare = M.new(s.new, s.w, s.h)
@@ -83,11 +86,12 @@ function M.spare(s, depth)
 	end
 	return spare
 end
---: is_function(M.spare, { Surface, Number }, { Surface })
 
 -- A surface of at least w x h pixels for one level of a distorted group (draw.bend), with whatever it had before.
 function M.level(s, w, h)
 	--: is(s, Surface)
+	--: is(w, Number); is(h, Number)
+	--: returns(Surface)
 	local level = s.level
 	if not level or level.w < w or level.h < h then
 		-- In steps, so that it isn't made again for each size while something is dragged.
@@ -96,7 +100,6 @@ function M.level(s, w, h)
 	end
 	return level
 end
---: is_function(M.level, { Surface, Number, Number }, { Surface })
 
 -- Sets the clip to the intersection of the surface and the rectangle
 -- [x0, x1) x [y0, y1) (whole pixels); returns the previous clip.
@@ -548,6 +551,7 @@ end
 -- Draws the cells of a distorted group that use its index-th level, which is drawn on `from`. size: 1, or 2 for one result for two by two pixels
 function M.bent(s, from, bend, index, size)
 	--: is(s, Surface); is(from, Surface); is(bend, bends.Bend); is(index, Number); is(size, Number)
+	--: returns()
 	local level = bend.levels[index]
 	if not level then return end
 	local px, own, stride, wide, cell = s.px, from.px, s.stride, from.stride, bend.cell
@@ -596,7 +600,6 @@ function M.bent(s, from, bend, index, size)
 		end
 	end
 end
---: is_function(M.bent, { Surface, Surface, bends.Bend, Number, Number }, {})
 
 -- Filters (draw.filter) -----------------------------------------------------------------------------------------------
 
@@ -640,10 +643,10 @@ end
 -- Draws a pass into a surface, beginning at its first pixel.
 function M.pass(s, from, before, pass)
 	--: is(s, Surface); is(from, Surface); is(before, filters.Picture); is(pass, Pass)
+	--: returns()
 	local to = pass.to
 	for y = 0, to.h - 1 do pass_row(s.px, y * s.stride, from, before, pass, to.y + y, to.x, to.x + to.w) end
 end
---: is_function(M.pass, { Surface, Surface, filters.Picture, Pass }, {})
 
 -- The same for one channel, from 0 to 1, not premultiplied.
 local function clamped(v) return max(0, min(1, v)) end
@@ -657,6 +660,8 @@ end
 -- Draws the last pass over what is there, and changes its colors before that.
 function M.filtered(s, from, before, pass, plan, x0, y0, x1, y1)
 	--: is(s, Surface); is(from, Surface); is(before, filters.Picture); is(pass, Pass); is(plan, Plan)
+	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: returns()
 	local px, row, color, noise = s.px, s.colors, plan.color, plan.noise
 	for y = max(y0, s.y0), min(y1, s.y1) - 1 do
 		local a, b = max(x0, s.x0), min(x1, s.x1)
@@ -683,7 +688,6 @@ function M.filtered(s, from, before, pass, plan, x0, y0, x1, y1)
 		end
 	end
 end
---: is_function(M.filtered, { Surface, Surface, filters.Picture, Pass, Plan, Number, Number, Number, Number }, {})
 
 -- Moves the pixels of rectangle (x, y, w, h) (whole pixels, within the
 -- surface) by (dx, dy), ignoring the clip. Pixels that are moved outside of it are

@@ -48,6 +48,7 @@ M.TEXTS = TEXTS
 function M.found(findable, conditions, most, entry_of, add, ended)
 	--: is(findable, finding.Findable(T)); is(conditions, List(property.Condition)); is(most, Number); is(entry_of, Function({ T }, { Entry }))
 	--: is(add, Function({ List(Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
+	--: returns(results.Running)
 	local count, running, is_stopped = 0, nil, false --: is(running, Optional(results.Running))
 	local function hear(part)
 		--: is(part, results.Result(results.Part(T)))
@@ -71,10 +72,10 @@ function M.found(findable, conditions, most, entry_of, add, ended)
 		if now then now.stop() end
 	end }
 end
---: is_function(M.found, { finding.Findable(T), List(property.Condition), Number, Function({ T }, { Entry }), Function({ List(Entry) }, {}), Function({ Optional(String) }, {}) }, { results.Running })
 
 function M.of_reading(id, label, scope, load)
 	--: is(id, String); is(label, String); is(scope, List(String)); is(load, Function({}, { readings.Reading }))
+	--: returns(Source)
 	return { id = id, label = label, scope = scope, asked = "always", is_at_once = true, open = function(tools)
 		local reading = load()
 		return { ask = function(words, add, ended)
@@ -89,20 +90,20 @@ function M.of_reading(id, label, scope, load)
 		end }, nil
 	end }
 end
---: is_function(M.of_reading, { String, String, List(String), Function({}, { readings.Reading }) }, { Source })
 
 function M.fit(name, folded)
 	--: is(name, String); is(folded, List(String))
+	--: returns(Optional(Number))
 	local own, first = texts.fold(name), folded[1]
 	if not first then return nil end
 	if own == table.concat(folded, " ") then return 1 end
 	for _, word in ipairs(folded) do if not own:find(word, 1, true) then return nil end end
 	return texts.starts(own, first) and 2 or 3
 end
---: is_function(M.fit, { String, List(String) }, { Optional(Number) })
 
 function M.addressed(all, text)
 	--: is(all, List(Source)); is(text, String)
+	--: returns(List(Source), String, Boolean)
 	local named, rest = {}, {} --: is(named, Set(String)); is(rest, List(String))
 	local is_first = true
 	for word in text:gmatch("%S+") do
@@ -127,36 +128,38 @@ function M.addressed(all, text)
 	end
 	return out, table.concat(rest, " "), true
 end
---: is_function(M.addressed, { List(Source), String }, { List(Source), String, Boolean })
 
 function M.rank(fit, use, place, places)
 	--: is(fit, Number); is(use, Number); is(place, Number); is(places, Number)
+	--: returns(Number)
 	return fit + 0.9 * (1 - use) + 0.09 * place / math.max(places, 1)
 end
---: is_function(M.rank, { Number, Number, Number, Number }, { Number })
 
-function M.no_choices() return { typed = {}, order = {}, all = { clock = 0, uses = {} } } end
---: is_function(M.no_choices, {}, { State })
+function M.no_choices()
+	--: returns(State)
+	return { typed = {}, order = {}, all = { clock = 0, uses = {} } }
+end
 
 local function weight_in(uses, id)
 	--: is(uses, Optional(Uses)); is(id, String)
+	--: returns(Number)
 	local use = uses and uses.uses[id]
 	if not uses or not use then return 0 end
 	return use.weight * 2 ^ ((use.at - uses.clock) / HALF_LIFE)
 end
---: is_function(weight_in, { Optional(Uses), String }, { Number })
 
 local function count_in(uses, id)
 	--: is(uses, Uses); is(id, String)
+	--: returns()
 	local before = weight_in(uses, id)
 	uses.clock = uses.clock + 1
 	local now = { at = uses.clock, weight = before * 2 ^ (-1 / HALF_LIFE) + 1 } --: is(now, Use)
 	uses.uses[id] = now
 end
---: is_function(count_in, { Uses, String }, {})
 
 function M.chosen(state, changed)
 	--: is(state, State); is(changed, Function({}, {}))
+	--: returns(Chosen)
 	local things = 0
 	for _ in pairs(state.all.uses) do things = things + 1 end
 	return { choose = function(text, id)
@@ -191,6 +194,5 @@ function M.chosen(state, changed)
 		return for_text + (1 - for_text) * 0.5 * anywhere / (anywhere + HALFWAY)
 	end }
 end
---: is_function(M.chosen, { State, Function({}, {}) }, { Chosen })
 
 return M

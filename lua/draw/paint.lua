@@ -87,6 +87,8 @@ end
 local function colors_of(memory, stops, count)
 	--: is(memory, memories.Memory)
 	--: is(stops, Stops)
+	--: is(count, Number)
+	--: returns(Optional(Table))
 	local parts = {}
 	--: is(parts, List({ Number, Number, Number, Number, Number }))
 	for i, s in ipairs(stops) do
@@ -116,12 +118,13 @@ local function colors_of(memory, stops, count)
 	end
 	return { colors = colors, count = count, lo = lo, size = size, first = first[1], last = last[1] }
 end
---: is_function(colors_of, { memories.Memory, Stops, Number }, { Optional(Table) })
 
 -- long: the length of a unit in device pixels.
 function Paints:table(paint, stops, long)
 	--: is(paint, Paint)
 	--: is(stops, Stops)
+	--: is(long, Number)
+	--: returns(Optional(Table))
 	local count = 256
 	while count < 8192 and count < 4 * long do count = count * 2 end
 	local known = self.tables[paint]
@@ -130,7 +133,6 @@ function Paints:table(paint, stops, long)
 	if t then self.tables[paint] = t end
 	return t
 end
---: is_function(Paints.table, { Paints, Paint, Stops, Number }, { Optional(Table) })
 
 -- Converts a position in the gradient to an index in t.colors.
 local function index(t, at, repeats)
@@ -212,6 +214,9 @@ end
 -- if it's repeated.
 local function pieces_of(from, long, size, first, last, wide_first, wide_last, scale)
 	--: is(scale, Optional(Number))
+	--: is(from, Number); is(long, Number); is(size, Number); is(first, Number); is(last, Number); is(wide_first, Number)
+	--: is(wide_last, Number)
+	--: returns(List(Piece))
 	if first <= 0 then wide_first = 0 end
 	if last <= 0 then wide_last = 0 end
 	local fit = min(1, long / max(wide_first + wide_last, 1e-9))
@@ -226,12 +231,13 @@ local function pieces_of(from, long, size, first, last, wide_first, wide_last, s
 	if wide_last > 0 and last > 0 then out[#out + 1] = piece(b, from + long, size - last, size, 1) end
 	return out
 end
---: is_function(pieces_of, { Number, Number, Number, Number, Number, Number, Number, Optional(Number) }, { List(Piece) })
 
 -- For sections with more pixels than the device: the reduced number of pixels, and the new position of each section.
 -- scale: device pixels per unit of the box.
 local function shrunk(pieces, scale)
 	--: is(pieces, List(Piece))
+	--: is(scale, Number)
+	--: returns(List(Piece), Boolean, Number)
 	local cells, changed, at = {}, false, 0
 	--: is(cells, List(Piece))
 	for i, p in ipairs(pieces) do
@@ -244,7 +250,6 @@ local function shrunk(pieces, scale)
 	end
 	return cells, changed, at
 end
---: is_function(shrunk, { List(Piece), Number }, { List(Piece), Boolean, Number })
 
 -- Each new pixel is the mean of the area it covers.
 local function resized(memory, image, across, w, down, h)
@@ -252,6 +257,8 @@ local function resized(memory, image, across, w, down, h)
 	--: is(image, Image)
 	--: is(across, List(Piece))
 	--: is(down, List(Piece))
+	--: is(w, Number); is(h, Number)
+	--: returns(Image)
 	-- First horizontally, then vertically.
 	local wide, src = memory.Floats(4 * w * image.h), image.px
 	for _, c in ipairs(across) do
@@ -288,7 +295,6 @@ local function resized(memory, image, across, w, down, h)
 	end
 	return { px = px, w = w, h = h }
 end
---: is_function(resized, { memories.Memory, Image, List(Piece), Number, List(Piece), Number }, { Image })
 
 -- The number of sizes that are cached per image.
 local SIZES = 6
@@ -298,6 +304,8 @@ function Paints:smaller(image, across, w, down, h)
 	--: is(image, Image)
 	--: is(across, List(Piece))
 	--: is(down, List(Piece))
+	--: is(w, Number); is(h, Number)
+	--: returns(Image)
 	local name = {}
 	for _, list in ipairs({ across, down }) do
 		for _, c in ipairs(list) do name[#name + 1] = c.p0 .. "," .. c.p1 .. "," .. c.u1 end
@@ -314,13 +322,14 @@ function Paints:smaller(image, across, w, down, h)
 	self.sizes[image] = sizes
 	return new
 end
---: is_function(Paints.smaller, { Paints, Image, List(Piece), Number, List(Piece), Number }, { Image })
 
 -- Converts position p in the box to the image: the two pixels it lies between, and the
 -- distance from the first one, in 256ths. again: whether the image repeats outside of the box.
 local function find(pieces, p, again)
 	--: is(pieces, List(Piece))
 	--: is(again, Boolean)
+	--: is(p, Number)
+	--: returns(Number, Number, Number)
 	local first, last = pieces[1], pieces[#pieces]
 	if not first or not last then return 0, 0, 0 end
 	if again then
@@ -349,7 +358,6 @@ local function find(pieces, p, again)
 	end
 	return at.u0 + i, at.u0 + j, f
 end
---: is_function(find, { List(Piece), Number, Boolean }, { Number, Number, Number })
 
 -- Interpolates between four pixels; fu, fv in 256ths.
 local function mix(p, q, r, s, fu, fv)
@@ -426,6 +434,7 @@ end
 function Paints:laid(p, by)
 	--: is(p, Picture)
 	--: is(by, Affine)
+	--: returns(Optional(Laid))
 	local image, cut, sides = p.image, p.cut or {}, p.sides or {}
 	local top, right, bottom, left = cut[1] or 0, cut[2] or 0, cut[3] or 0, cut[4] or 0
 	local wt, wr, wb, wl = sides[1] or 0, sides[2] or 0, sides[3] or 0, sides[4] or 0
@@ -455,11 +464,12 @@ function Paints:laid(p, by)
 	local again = p.tiled and whole or false
 	return { kind = "picture", by = by, image = image, across = across, down = down, again = again }
 end
---: is_function(Paints.laid, { Paints, Picture, Affine }, { Optional(Laid) })
 
 local function picture_rows(memory, laid, x0, x1)
 	--: is(memory, memories.Memory)
 	--: is(laid, Laid)
+	--: is(x0, Number); is(x1, Number)
+	--: returns(Source)
 	local by, image, across, down, again = laid.by, laid.image, laid.across, laid.down, laid.again
 	if by.b ~= 0 or by.c ~= 0 then
 		return setmetatable({ by = by, image = image, across = across, down = down, again = again }, BentRows)
@@ -474,15 +484,14 @@ local function picture_rows(memory, laid, x0, x1)
 	return setmetatable({ by = by, image = image, down = down, again = again, left = lefts, right = rights, part = part, sharp = sharp,
 		x0 = x0 }, StraightRows)
 end
---: is_function(picture_rows, { memories.Memory, Laid, Number, Number }, { Source })
 
 -- The paint in the form of draw.scaled, or nil if this file draws it.
 local function of_scaled(p)
 	--: is(p, Picture)
+	--: returns(Optional(scaled.Whole))
 	if not p.scaling or p.tiled or p.cut then return nil end
 	return { kind = "picture", image = p.image, x = p.x, y = p.y, w = p.w, h = p.h, scaling = p.scaling }
 end
---: is_function(of_scaled, { Picture }, { Optional(scaled.Whole) })
 
 -- The converted picture has the size at which it's drawn. x, y: its place, in device pixels
 --: Placed = { kind = "placed", image = scaled.Image, x = Number, y = Number }
@@ -490,6 +499,7 @@ end
 --: Convert = Function({ Number, Number }, { Image })
 local function of_planes(p, by, where, convert)
 	--: is(p, Film); is(by, Affine); is(where, Where); is(convert, Convert)
+	--: returns(Optional(scaled.Whole), Optional(Number), Optional(Number))
 	if p.w <= 0 or p.h <= 0 then return nil end
 	local scaling, is_across = p.scaling or scalings.linear, p.of.turned % 2 == 1
 	local wide, high = is_across and p.of.h or p.of.w, is_across and p.of.w or p.of.h
@@ -506,19 +516,20 @@ local function of_planes(p, by, where, convert)
 	end
 	return { kind = "picture", image = convert(w, h), x = p.x, y = p.y, w = p.w, h = p.h, scaling = scaling, is_on_card = true }, left, top
 end
---: is_function(of_planes, { Film, Affine, Where, Convert }, { Optional(scaled.Whole), Optional(Number), Optional(Number) })
 
 function Paints:plan_planes(p, by, where, convert)
 	--: is(p, Film); is(by, Affine); is(where, Where)
+	--: is(convert, Convert)
+	--: returns(Optional(OneOf(Scaled, Placed)))
 	local whole, x, y = of_planes(p, by, where, convert)
 	if whole and x and y then return { kind = "placed", image = whole.image, x = x, y = y } end
 	return whole and self.scaler:plan(whole, by, where) or nil
 end
---: is_function(Paints.plan_planes, { Paints, Film, Affine, Where, Convert }, { Optional(OneOf(Scaled, Placed)) })
 
 -- Converted by the processor.
 function Paints:converted(p, by, where)
 	--: is(p, Film); is(by, Affine); is(where, Where)
+	--: returns(Optional(scaled.Whole))
 	local whole = of_planes(p, by, where, function(w, h)
 		local known = self.films[p.of]
 		if known and known.w == w and known.h == h then return known end
@@ -528,13 +539,13 @@ function Paints:converted(p, by, where)
 	end)
 	return whole
 end
---: is_function(Paints.converted, { Paints, Film, Affine, Where }, { Optional(scaled.Whole) })
 
 -- The parameters of a paint, for callers that calculate its rows themselves; nil if nothing is visible. by, where: as in rows
 function Paints:plan(p, by, where)
 	--: is(p, Paint)
 	--: is(by, Affine)
 	--: is(where, Where)
+	--: returns(Optional(Plan))
 	if p.kind == "steps" then return self.scaler:plan(p, by, where) end
 	if p.kind == "planes" then
 		local film = self:converted(p, by, where)
@@ -569,12 +580,12 @@ function Paints:plan(p, by, where)
 		return self:laid(p, by)
 	end
 end
---: is_function(Paints.plan, { Paints, Paint, Affine, Where }, { Optional(Plan) })
 
 function Paints:rows(p, by, where)
 	--: is(p, Paint)
 	--: is(by, Affine)
 	--: is(where, Where)
+	--: returns(Optional(Source))
 	if p.kind == "steps" then return self.scaler:rows(p, by, where) end
 	if p.kind == "planes" then
 		local film = self:converted(p, by, where)
@@ -591,7 +602,6 @@ function Paints:rows(p, by, where)
 	if plan.kind == "conic" then return setmetatable({ t = plan.t, by = plan.by, angle = plan.angle }, ConicRows) end
 	return picture_rows(self.memory, plan, where.x0, where.x1)
 end
---: is_function(Paints.rows, { Paints, Paint, Affine, Where }, { Optional(Source) })
 
 local M = {}
 

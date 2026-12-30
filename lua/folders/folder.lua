@@ -69,24 +69,25 @@ local M = {}
 
 function M.problem_of_name(name)
 	--: is(name, String)
+	--: returns(Optional(String))
 	if name == "" or name == "." or name == ".." or name:find("[/%z]") then return ("%q isn't a valid name"):format(name) end
 	return nil
 end
---: is_function(M.problem_of_name, { String }, { Optional(String) })
 
 function M.subfolder(name, folder, own)
 	--: is(name, String)
 	--: is(folder, Folder)
 	--: is(own, InAnother)
+	--: returns(Subfolder)
 	return { is = "folder", is_hidden = own.is_hidden, changed_at_unix_seconds = own.changed_at_unix_seconds, told_by = own.told_by, name = name, is_same_as = own.is_same_as, is_same_place = own.is_same_place, remove_if_empty = own.remove_if_empty, rename = own.rename, move_to = own.move_to,
 		list = folder.list, find_one = folder.find_one, add_file = folder.add_file, add_file_in_pieces = folder.add_file_in_pieces, add_same_file = folder.add_same_file, add_folder = folder.add_folder, add_link = folder.add_link,
 		follow_changes = folder.follow_changes }
 end
---: is_function(M.subfolder, { String, Folder, InAnother }, { Subfolder })
 
 function M.leads_out(path, leads_to)
 	--: is(path, String)
 	--: is(leads_to, String)
+	--: returns(Boolean)
 	if leads_to:sub(1, 1) == "/" then return true end
 	local depth = 0
 	for _ in path:gmatch("[^/]+") do depth = depth + 1 end
@@ -96,7 +97,6 @@ function M.leads_out(path, leads_to)
 	end
 	return false
 end
---: is_function(M.leads_out, { String, String }, { Boolean })
 
 local NOTHING_ADDED = "nothing can be added there"
 
@@ -104,13 +104,13 @@ function M.find(folder, name, told)
 	--: is(folder, Folder)
 	--: is(name, String)
 	--: is(told, results.Told(Entry))
+	--: returns(Running)
 	return folder.find_one(name, function(found)
 		if found.is ~= "done" then return told(found) end
 		local one = found.value
 		told(one and results.done(one) or results.failed(name .. " doesn't exist"))
 	end)
 end
---: is_function(M.find, { Folder, String, results.Told(Entry) }, { Running })
 
 -- Copies the metadata and properties; next_(losses).
 local function add_what_is_known(steps, from, to, next_)
@@ -118,6 +118,7 @@ local function add_what_is_known(steps, from, to, next_)
 	--: is(from, files.File)
 	--: is(to, files.File)
 	--: is(next_, Function({ List(results.Loss) }, {}))
+	--: returns()
 	local losses = {} --: is(losses, List(results.Loss))
 	local function lose(what, why)
 		--: is(what, String); is(why, String)
@@ -157,6 +158,7 @@ local function add_what_is_known(steps, from, to, next_)
 		--: is(seen, Set(String))
 		local at = 0
 		local function go_on()
+			--: returns()
 			at = at + 1
 			local this_property = left[at]
 			if not this_property then return add_program() end
@@ -174,16 +176,15 @@ local function add_what_is_known(steps, from, to, next_)
 				go_on()
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end))
 end
---: is_function(add_what_is_known, { results.ProgressingSteps, files.File, files.File, Function({ List(results.Loss) }, {}) }, {})
 
 function M.add_copy(file, place, told)
 	--: is(file, files.File)
 	--: is(place, NewPlace)
 	--: is(told, results.Told(results.WithLosses(PlacedFile)))
+	--: returns(Running)
 	local steps, folder, name = results.steps_with_progress(), place.folder, place.name
 	local function there(result)
 		--: is(result, results.Result(PlacedFile))
@@ -214,12 +215,12 @@ function M.add_copy(file, place, told)
 	else steps.now(file.read_part({ from_byte = 0, count_bytes = 1 }, function() told(results.failed(NOTHING_ADDED)) end)) end
 	return steps.running
 end
---: is_function(M.add_copy, { files.File, NewPlace, results.Told(results.WithLosses(PlacedFile)) }, { Running })
 
 function M.move_by_copying(placed, place, told)
 	--: is(placed, PlacedFile)
 	--: is(place, NewPlace)
 	--: is(told, results.Told(results.WithLosses(PlacedFile)))
+	--: returns(Running)
 	local steps = results.steps_with_progress()
 	local copying = M.add_copy(placed.file, place, function(copied)
 		if copied.is ~= "done" then return told(copied) end
@@ -236,13 +237,13 @@ function M.move_by_copying(placed, place, told)
 	steps.now(copying)
 	return steps.running
 end
---: is_function(M.move_by_copying, { PlacedFile, NewPlace, results.Told(results.WithLosses(PlacedFile)) }, { Running })
 
 function M.copy_folder(from_folder, place, most_bytes, told)
 	--: is(from_folder, Folder)
 	--: is(place, NewPlace)
 	--: is(most_bytes, Optional(Number))
 	--: is(told, results.Told(results.WithLosses(Subfolder)))
+	--: returns(Running)
 	local steps, losses, count, bytes = results.steps_with_progress(), {}, 0, 0
 	--: is(losses, List(results.Loss))
 	local function lose(what, why)
@@ -252,6 +253,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 	-- Limits reading to what remains of most_bytes, because sizes given by archives can be wrong.
 	local function limited(file)
 		--: is(file, files.File)
+		--: returns(files.File)
 		if not most_bytes then return file end
 		local limit = most_bytes
 		local function read_part(range, part_told)
@@ -267,17 +269,18 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 		own.read = function(content_told) return files.read_whole(own, content_told) end
 		return own
 	end
-	--: is_function(limited, { files.File }, { files.File })
 	local function copy(from, to, path, next_)
 		--: is(from, Folder)
 		--: is(to, Folder)
 		--: is(path, String)
 		--: is(next_, Function({}, {}))
+		--: returns()
 		steps.now(results.list_all(from.list, function(listed)
 			--: is(listed, results.Result(List(Entry)))
 			if listed.is ~= "done" then return told(listed) end
 			local left = listed.value
 			local function go_on()
+				--: returns()
 				if steps.is_stopped() then return told({ is = "stopped" }) end
 				local entry = table.remove(left)
 				if not entry then return next_() end
@@ -316,11 +319,9 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 					go_on()
 				end
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end))
 	end
-	--: is_function(copy, { Folder, Folder, String, Function({}, {}) }, {})
 	local add_outermost = place.folder.add_folder
 	steps.now(from_folder.list(function(first)
 		--: is(first, results.Result(results.Part(Entry)))
@@ -333,11 +334,11 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 	end))
 	return steps.running
 end
---: is_function(M.copy_folder, { Folder, NewPlace, Optional(Number), results.Told(results.WithLosses(Subfolder)) }, { Running })
 
 function M.remove_with_contents(subfolder, told)
 	--: is(subfolder, Subfolder)
 	--: is(told, results.Told(Nothing))
+	--: returns(Running)
 	local steps = results.steps()
 	steps.now(results.list_all(subfolder.list, function(listed)
 		--: is(listed, results.Result(List(Entry)))
@@ -364,25 +365,25 @@ function M.remove_with_contents(subfolder, told)
 	end))
 	return steps.running
 end
---: is_function(M.remove_with_contents, { Subfolder, results.Told(Nothing) }, { Running })
 
 function M.find_seen(folder, name, seen, told)
 	--: is(folder, Folder)
 	--: is(name, String)
 	--: is(seen, Optional(String))
 	--: is(told, results.Told(Entry))
+	--: returns(Running)
 	return M.find(folder, name, function(found)
 		if found.is == "done" and seen and found.value.told_by ~= seen then return told(results.failed(name .. " has changed since it was loaded")) end
 		told(found)
 	end)
 end
---: is_function(M.find_seen, { Folder, String, Optional(String), results.Told(Entry) }, { Running })
 
 function M.remove_at(folder, name, seen, told)
 	--: is(folder, Folder)
 	--: is(name, String)
 	--: is(seen, Optional(String))
 	--: is(told, results.Told(Nothing))
+	--: returns(Running)
 	local steps = results.steps()
 	steps.now(M.find_seen(folder, name, seen, function(found)
 		if found.is ~= "done" then return told(found) end
@@ -397,6 +398,5 @@ function M.remove_at(folder, name, seen, told)
 	end))
 	return steps.running
 end
---: is_function(M.remove_at, { Folder, String, Optional(String), results.Told(Nothing) }, { Running })
 
 return M

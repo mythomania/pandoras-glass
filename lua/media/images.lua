@@ -34,25 +34,25 @@ local M = {}
 function M.new(memory, frame)
 	--: is(memory, memories.Memory)
 	--: is(frame, Frame)
+	--: returns(Image)
 	return { frame = frame, values = memory.UInt16s(max(1, frame.width_px * frame.height_px * 4)) }
 end
---: is_function(M.new, { memories.Memory, Frame }, { Image })
 
 function M.of_text(memory, frame, bytes)
 	--: is(memory, memories.Memory)
 	--: is(frame, Frame)
 	--: is(bytes, String)
+	--: returns(Optional(Image))
 	if #bytes ~= frame.width_px * frame.height_px * 8 then return nil end
 	local image = M.new(memory, frame)
 	image.values:bytes():put(0, bytes)
 	return image
 end
---: is_function(M.of_text, { memories.Memory, Frame, String }, { Optional(Image) })
 function M.text(image)
 	--: is(image, Image)
+	--: returns(String)
 	return image.values:bytes():text(0, image.frame.width_px * image.frame.height_px * 8)
 end
---: is_function(M.text, { Image }, { String })
 
 function M.same_frame(a, b)
 	--: is(a, Frame)
@@ -62,28 +62,29 @@ end
 function M.intersection(a, b)
 	--: is(a, Frame)
 	--: is(b, Frame)
+	--: returns(Frame)
 	local left, top = max(a.left_px, b.left_px), max(a.top_px, b.top_px)
 	return { left_px = left, top_px = top, width_px = max(0, min(a.left_px + a.width_px, b.left_px + b.width_px) - left), height_px = max(0, min(a.top_px + a.height_px, b.top_px + b.height_px) - top) }
 end
---: is_function(M.intersection, { Frame, Frame }, { Frame })
 function M.grown(frame, px)
 	--: is(frame, Frame)
 	--: is(px, Number)
+	--: returns(Frame)
 	return { left_px = frame.left_px - px, top_px = frame.top_px - px, width_px = frame.width_px + 2 * px, height_px = frame.height_px + 2 * px }
 end
---: is_function(M.grown, { Frame, Number }, { Frame })
 function M.whole(frame, scale)
 	--: is(frame, Frame)
 	--: is(scale, Number)
+	--: returns(Frame)
 	local left, top = floor(frame.left_px * scale + 0.5), floor(frame.top_px * scale + 0.5)
 	return { left_px = left, top_px = top, width_px = max(1, floor((frame.left_px + frame.width_px) * scale + 0.5) - left), height_px = max(1, floor((frame.top_px + frame.height_px) * scale + 0.5) - top) }
 end
---: is_function(M.whole, { Frame, Number }, { Frame })
 
 function M.cut(memory, image, frame)
 	--: is(memory, memories.Memory)
 	--: is(image, Image)
 	--: is(frame, Frame)
+	--: returns(Image)
 	local own = image.frame
 	if M.same_frame(own, frame) then return image end
 	local out, both = M.new(memory, frame), M.intersection(own, frame)
@@ -94,12 +95,12 @@ function M.cut(memory, image, frame)
 	end
 	return out
 end
---: is_function(M.cut, { memories.Memory, Image, Frame }, { Image })
 
 function M.filled(memory, frame, color)
 	--: is(memory, memories.Memory)
 	--: is(frame, Frame)
 	--: is(color, Color)
+	--: returns(Image)
 	local out = M.new(memory, frame)
 	for channel, value in ipairs({ color.red, color.green, color.blue, color.opacity }) do
 		local stored = floor(max(0, min(1, value)) * 65535 + 0.5)
@@ -107,13 +108,13 @@ function M.filled(memory, frame, color)
 	end
 	return out
 end
---: is_function(M.filled, { memories.Memory, Frame, Color }, { Image })
 
 function M.copied(memory, image, frame, from)
 	--: is(memory, memories.Memory)
 	--: is(image, Image)
 	--: is(frame, Frame)
 	--: is(from, Function({ Number, Number }, { Number, Number }))
+	--: returns(Image)
 	local out, width = M.new(memory, frame), image.frame.width_px
 	for y = 0, frame.height_px - 1 do
 		for x = 0, frame.width_px - 1 do
@@ -123,11 +124,11 @@ function M.copied(memory, image, frame, from)
 	end
 	return out
 end
---: is_function(M.copied, { memories.Memory, Image, Frame, Function({ Number, Number }, { Number, Number }) }, { Image })
 
 function M.difference(a, b)
 	--: is(a, Image)
 	--: is(b, Image)
+	--: returns(Difference)
 	local width, height = a.frame.width_px, a.frame.height_px
 	if b.frame.width_px ~= width or b.frame.height_px ~= height then error("these images have different sizes", 0) end
 	local largest, sum, at = 0, 0, 0
@@ -140,11 +141,11 @@ function M.difference(a, b)
 	end
 	return { largest = largest, mean = sum / max(1, width * height), at_x = at % max(1, width), at_y = floor(at / max(1, width)) }
 end
---: is_function(M.difference, { Image, Image }, { Difference })
 
 function M.on_black(memory, image)
 	--: is(memory, memories.Memory)
 	--: is(image, Image)
+	--: returns(Image)
 	local old, count, is_clear = image.values, image.frame.width_px * image.frame.height_px, false
 	for i = 0, count - 1 do
 		if old:get(i * 4 + 3) < 65535 then
@@ -161,23 +162,23 @@ function M.on_black(memory, image)
 	end
 	return out
 end
---: is_function(M.on_black, { memories.Memory, Image }, { Image })
 
 -- With 8 bits for each number, for programs whose own rounding adds noise.
 function M.text_of_8_bits(memory, image)
 	--: is(memory, memories.Memory)
 	--: is(image, Image)
+	--: returns(String)
 	local count, values = image.frame.width_px * image.frame.height_px * 4, image.values
 	local bytes = memory.Bytes(max(1, count))
 	for i = 0, count - 1 do bytes:set(i, floor(values:get(i) / 257 + 0.5)) end
 	return bytes:text(0, count)
 end
---: is_function(M.text_of_8_bits, { memories.Memory, Image }, { String })
 
 -- How bright each pixel is, from 0 to 1: numbers of sRGB, weighted as ITU-R BT.709 does, times the opacity.
 function M.brightness(memory, image)
 	--: is(memory, memories.Memory)
 	--: is(image, Image)
+	--: returns(memories.Floats)
 	local count, values = image.frame.width_px * image.frame.height_px, image.values
 	local out = memory.Floats(max(1, count))
 	for i = 0, count - 1 do
@@ -185,26 +186,32 @@ function M.brightness(memory, image)
 	end
 	return out
 end
---: is_function(M.brightness, { memories.Memory, Image }, { memories.Floats })
 
 function M.channel(image, channel, out)
 	--: is(image, Image)
 	--: is(channel, Number)
 	--: is(out, memories.Doubles)
+	--: returns()
 	local count, values = image.frame.width_px * image.frame.height_px, image.values
 	if channel == 3 then for i = 0, count - 1 do out:set(i, values:get(i * 4 + 3) / 65535) end
 	else for i = 0, count - 1 do out:set(i, values:get(i * 4 + channel) / 65535 * (values:get(i * 4 + 3) / 65535)) end end
 end
---: is_function(M.channel, { Image, Number, memories.Doubles }, {})
 
-function M.light(value) return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4 end
---: is_function(M.light, { Number }, { Number })
-function M.stored(light) return light <= 0.0031308 and light * 12.92 or 1.055 * light ^ (1 / 2.4) - 0.055 end
---: is_function(M.stored, { Number }, { Number })
+function M.light(value)
+	--: is(value, Number)
+	--: returns(Number)
+	return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4
+end
+function M.stored(light)
+	--: is(light, Number)
+	--: returns(Number)
+	return light <= 0.0031308 and light * 12.92 or 1.055 * light ^ (1 / 2.4) - 0.055
+end
 
 function M.for_screen(memory, image)
 	--: is(memory, memories.Memory)
 	--: is(image, Image)
+	--: returns(raster.Image)
 	local width, height, values = image.frame.width_px, image.frame.height_px, image.values
 	local px = memory.UInt32s(max(1, width * height))
 	for i = 0, width * height - 1 do
@@ -214,11 +221,12 @@ function M.for_screen(memory, image)
 	end
 	return { px = px, w = width, h = height }
 end
---: is_function(M.for_screen, { memories.Memory, Image }, { raster.Image })
 
 function M.of_screen(memory, picture, left_px, top_px)
 	--: is(memory, memories.Memory)
 	--: is(picture, raster.Image)
+	--: is(left_px, Number); is(top_px, Number)
+	--: returns(Image)
 	local image = M.new(memory, { left_px = left_px, top_px = top_px, width_px = picture.w, height_px = picture.h })
 	local values = image.values
 	for i = 0, picture.w * picture.h - 1 do
@@ -234,6 +242,5 @@ function M.of_screen(memory, picture, left_px, top_px)
 	end
 	return image
 end
---: is_function(M.of_screen, { memories.Memory, raster.Image, Number, Number }, { Image })
 
 return M

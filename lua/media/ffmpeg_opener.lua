@@ -36,6 +36,7 @@ local DRAWN = { dvd_subtitle = true, hdmv_pgs_subtitle = true, dvb_subtitle = tr
 local function remembered(tools, ask)
 	--: is(tools, results.Tools)
 	--: is(ask, Function({ results.Told(T) }, { results.Running }))
+	--: returns(Function({ results.Told(T) }, { results.Running }))
 	local known, waiting = nil, {}
 	--: is(known, Optional(results.Done(T)))
 	--: is(waiting, List(results.Told(T)))
@@ -64,7 +65,6 @@ local function remembered(tools, ask)
 		end }
 	end
 end
---: is_function(remembered, { results.Tools, Function({ results.Told(T) }, { results.Running }) }, { Function({ results.Told(T) }, { results.Running }) })
 
 return function(options)
 	--: is(options, Options)
@@ -79,6 +79,7 @@ return function(options)
 		--: is(list, Arguments)
 		--: is(said, List(String))
 		--: is(told, results.Told(String))
+		--: returns(results.Running)
 		local all = { command.hide_banner(), command.loglevel("error") } --: is(all, Arguments)
 		for _, one in ipairs(list) do all[#all + 1] = one end
 		all[#all + 1] = command.raw("pipe:1")
@@ -88,7 +89,6 @@ return function(options)
 			told(results.done(result.value.output))
 		end)
 	end
-	--: is_function(output_of, { copies_of.Copy, Arguments, List(String), results.Told(String) }, { results.Running })
 
 	local function given_picture(copy, facts, stream, width, height, said)
 		--: is(copy, copies_of.Copy)
@@ -97,6 +97,7 @@ return function(options)
 		--: is(width, Number)
 		--: is(height, Number)
 		--: is(said, List(String))
+		--: returns(pictures.Picture)
 		local moments = remembered(tools, function(told) return probed.moments(looking, copy, stream.index, told) end)
 		return { is = "given", source = { width_px = width, height_px = height, seconds = not stream.is_cover and facts.seconds or nil, read = function(at, told)
 			local steps = results.steps()
@@ -123,13 +124,13 @@ return function(options)
 			return steps.running
 		end } }
 	end
-	--: is_function(given_picture, { copies_of.Copy, probed.Facts, probed.Stream, Number, Number, List(String) }, { pictures.Picture })
 
 	local function given_sound(copy, facts, stream, said)
 		--: is(copy, copies_of.Copy)
 		--: is(facts, probed.Facts)
 		--: is(stream, probed.Stream)
 		--: is(said, List(String))
+		--: returns(sounds.Sound)
 		local rate, channels = stream.samples_per_second, stream.channels
 		return { is = "given", source = { channels = channels, samples_per_second = rate, seconds = stream.seconds or facts.seconds, read = function(stretch, told)
 			local from, count = stretch.first, stretch.count
@@ -149,12 +150,12 @@ return function(options)
 			end)
 		end } }
 	end
-	--: is_function(given_sound, { copies_of.Copy, probed.Facts, probed.Stream, List(String) }, { sounds.Sound })
 
 	local function given_texts(copy, stream, said)
 		--: is(copy, copies_of.Copy)
 		--: is(stream, probed.Stream)
 		--: is(said, List(String))
+		--: returns(films.Texts)
 		local lines_of = remembered(tools, function(told)
 			--: is(told, results.Told(List(films.Line)))
 			return output_of(copy, { command.i(copy.name), command.map(("0:%d"):format(stream.index)), command.f("srt") }, said, function(output)
@@ -174,23 +175,23 @@ return function(options)
 			end)
 		end }
 	end
-	--: is_function(given_texts, { copies_of.Copy, probed.Stream, List(String) }, { films.Texts })
 
 	-- As it's seen: with square pixels, so that nothing is lost, and turned.
 	local function size_of(stream)
 		--: is(stream, probed.Stream)
+		--: returns(Number, Number)
 		local width, height, shape = stream.width, stream.height, stream.pixel_shape
 		if shape > 1 then width = max(1, floor(width * shape + 0.5)) elseif shape < 1 then height = max(1, floor(height / shape + 0.5)) end
 		if floor(stream.degrees_counterclockwise / 90 + 0.5) % 2 == 1 then return height, width end
 		return width, height
 	end
-	--: is_function(size_of, { probed.Stream }, { Number, Number })
 
 	local function film_of(copy, facts, said, losses)
 		--: is(copy, copies_of.Copy)
 		--: is(facts, probed.Facts)
 		--: is(said, List(String))
 		--: is(losses, List(results.Loss))
+		--: returns(Optional(films.Film), Optional(String))
 		local picture, rate, cover, seconds, tracks, subtitles = nil, nil, nil, facts.seconds, {}, {}
 		--: is(picture, Optional(pictures.Picture))
 		--: is(rate, Optional(Number))
@@ -218,7 +219,6 @@ return function(options)
 		if not seconds then return nil, "nobody can say how long this is" end
 		return { seconds = seconds, picture = picture, pictures_per_second = rate, sounds = tracks, subtitles = subtitles, chapters = facts.chapters, about = facts.about, cover = cover }, nil
 	end
-	--: is_function(film_of, { copies_of.Copy, probed.Facts, List(String), List(results.Loss) }, { Optional(films.Film), Optional(String) })
 
 	return { open = function(file, told)
 		local steps = results.steps()

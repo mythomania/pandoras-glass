@@ -17,11 +17,15 @@ M.LOW, M.HIGH, M.QUIET = 40, 16000, -72
 --:   take = Function({ List(Number), Number, Number, Number }, {}),
 --: }
 
-local function mel(hz) return log(1 + hz / 700) end
---: is_function(mel, { Number }, { Number })
+local function mel(hz)
+	--: is(hz, Number)
+	--: returns(Number)
+	return log(1 + hz / 700)
+end
 
 function M.of(decibels, rate, count, scale)
 	--: is(decibels, List(Number)); is(rate, Number); is(count, Number); is(scale, String)
+	--: returns(List(Number))
 	local out = {} --: is(out, List(Number))
 	local bins = #decibels
 	local low, high = M.LOW, min(M.HIGH, rate / 2)
@@ -38,9 +42,9 @@ function M.of(decibels, rate, count, scale)
 	end
 	return out
 end
---: is_function(M.of, { List(Number), Number, Number, String }, { List(Number) })
 
 function M.falling()
+	--: returns(Shown)
 	local levels, peaks, held = {}, {}, {} --: is(levels, List(Number)); is(peaks, List(Number)); is(held, List(Number))
 	local own = { levels = function() return levels end, peaks = function() return peaks end, take = function(new, ms, fall_ms, hold_ms)
 		local fall = fall_ms > 0 and ms / fall_ms or 1
@@ -54,6 +58,5 @@ function M.falling()
 	end } --: is(own, Shown)
 	return own
 end
---: is_function(M.falling, {}, { Shown })
 
 return M

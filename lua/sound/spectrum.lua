@@ -9,6 +9,7 @@ local cos, floor, log, max, min, pi = math.cos, math.floor, math.log, math.max, 
 
 function M.new(size)
 	--: is(size, Number)
+	--: returns(Function({ List(Number) }, { List(Number) }))
 	if size < 2 or 2 ^ floor(log(size) / log(2) + 0.5) ~= size then error("a spectrum is of a power of two samples, not " .. size) end
 	local half = size / 2
 	-- window, and the turns of the unit circle; swapped: the place of each sample when the bits of its index are reversed.
@@ -56,6 +57,5 @@ function M.new(size)
 		return decibels
 	end
 end
---: is_function(M.new, { Number }, { Function({ List(Number) }, { List(Number) }) })
 
 return M

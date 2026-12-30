@@ -15,14 +15,15 @@ return function(c, memory)
 		--: is(root, String)
 		local function whole(path)
 			--: is(path, String)
+			--: returns(Optional(String))
 			for part in path:gmatch("[^/]+") do if part == ".." then return nil end end
 			if path == "" or path:find("\0", 1, true) then return nil end
 			return root .. "/" .. path
 		end
-		--: is_function(whole, { String }, { Optional(String) })
 		local function gather(below, all)
 			--: is(below, String)
 			--: is(all, List(String))
+			--: returns()
 			for _, entry in ipairs(files.list(root .. "/" .. below) or {}) do
 				local path = below == "" and entry.name or below .. "/" .. entry.name
 				local status = files.status(root .. "/" .. path)
@@ -30,7 +31,6 @@ return function(c, memory)
 				if status and status.kind == "dir" then gather(path, all) elseif status and status.kind == "file" then all[#all + 1] = path end
 			end
 		end
-		--: is_function(gather, { String, List(String) }, {})
 		return { list = function()
 			local all = {} --: is(all, List(String))
 			gather("", all)

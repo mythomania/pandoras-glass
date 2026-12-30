@@ -6,9 +6,9 @@ local way = require("pdog.way")
 
 local function is_named(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return name:lower():find("%.url$") ~= nil
 end
---: is_function(is_named, { String }, { Boolean })
 
 return function()
 	local own = { id = "link", shows = "files.file.File", open = function(around, told)

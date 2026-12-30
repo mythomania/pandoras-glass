@@ -85,27 +85,27 @@ Text.__index = Text
 
 local function copied_selections(all)
 	--: is(all, List(Selection))
+	--: returns(List(Selection))
 	local copy = {}
 	--: is(copy, List(Selection))
 	for i, one in ipairs(all) do copy[i] = { anchor = one.anchor, caret = one.caret } end
 	return copy
 end
---: is_function(copied_selections, { List(Selection) }, { List(Selection) })
 
 local function held(text, before)
 	--: is(text, String); is(before, Optional(Held))
+	--: returns(String, Optional(Held))
 	if before or #text < HELD then return text, before end
 	local own = { bytes = #text, between = function(from, to) return text:sub(from + 1, to) end } --: is(own, Held)
 	return "", own
 end
---: is_function(held, { String, Optional(Held) }, { String, Optional(Held) })
 -- nil if it can't be read any more.
 local function whole(text, own)
 	--: is(text, String); is(own, Optional(Held))
+	--: returns(Optional(String))
 	if own then return own.between(0, own.bytes) end
 	return text
 end
---: is_function(whole, { String, Optional(Held) }, { Optional(String) })
 
 local function copied(edits)
 	--: is(edits, List(Edit))
@@ -173,9 +173,9 @@ end
 
 local function clear(edits)
 	--: is(edits, List(Edit))
+	--: returns()
 	while #edits > 0 do table.remove(edits) end
 end
---: is_function(clear, { List(Edit) }, {})
 
 M.new = new_text
 
@@ -194,6 +194,7 @@ end
 -- Another list each time, so that one can stop while it is told.
 function Text:follow(hear)
 	--: is(hear, Hearing)
+	--: returns(Function({}, {}))
 	local function without()
 		local out = {} --: is(out, List(Hearing))
 		for _, one in ipairs(self.following) do if one ~= hear then out[#out + 1] = one end end
@@ -204,7 +205,6 @@ function Text:follow(hear)
 	self.following = all
 	return function() self.following = without() end
 end
---: is_function(Text.follow, { Text, Hearing }, { Function({}, {}) })
 
 function Text:state()
 	local state = { content = self.content, anchor = self.anchor, caret = self.caret, affinity = self.affinity, done = copied(self.done), undone = copied(self.undone) }
@@ -251,6 +251,7 @@ function Text:selection() return min(self.anchor, self.caret), max(self.anchor, 
 -- Selections as they are kept: the overlapping ones as one, in the order of the text but for the main one, which is last.
 local function without_overlaps(all)
 	--: is(all, List(Selection))
+	--: returns(List(Selection))
 	if #all == 1 then return all end
 	local main, sorted, out = all[#all], {}, {}
 	--: is(sorted, List(Selection))
@@ -285,7 +286,6 @@ local function without_overlaps(all)
 	if main then ordered[#ordered + 1] = main end
 	return ordered
 end
---: is_function(without_overlaps, { List(Selection) }, { List(Selection) })
 
 local function choose(self, all)
 	--: is(self, Text)
@@ -296,6 +296,7 @@ local function choose(self, all)
 end
 
 function Text:in_order()
+	--: returns(List(Selection))
 	local out = {}
 	--: is(out, List(Selection))
 	for i, one in ipairs(self.selected) do out[i] = one end
@@ -306,7 +307,6 @@ function Text:in_order()
 	end)
 	return out
 end
---: is_function(Text.in_order, { Text }, { List(Selection) })
 
 function Text:selected_text()
 	if self.password then return nil end
@@ -345,6 +345,7 @@ end
 local function continues(e, last)
 	--: is(e, Edit)
 	--: is(last, Edit)
+	--: returns(Boolean)
 	if e.kind ~= last.kind or e.at - last.at >= COALESCE_MS or #e.parts ~= #last.parts then return false end
 	for _, one in ipairs(last.parts) do if one.removed_held or one.inserted_held then return false end end
 	-- How much further the text is by what last did before a place.
@@ -362,12 +363,12 @@ local function continues(e, last)
 	end
 	return true
 end
---: is_function(continues, { Edit, Edit }, { Boolean })
 
 -- The parts of an edit that does what `last` did and then what e did, or nil if a place of e touches one of last, or one of them has a long text.
 local function parts_with(last, e)
 	--: is(last, Edit)
 	--: is(e, Edit)
+	--: returns(Optional(List(Part)))
 	local own, out, i = last.parts, {}, 1 --: is(out, List(Part))
 	for _, one in ipairs(own) do if one.removed_held or one.inserted_held then return nil end end
 	-- How much further the text is by what last did before a place.
@@ -385,7 +386,6 @@ local function parts_with(last, e)
 	for j = i, #own do out[#out + 1] = own[j] end
 	return out
 end
---: is_function(parts_with, { Edit, Edit }, { Optional(List(Part)) })
 
 local function record(self, e)
 	--: is(self, Text)
@@ -431,6 +431,7 @@ end
 -- Where a place in the text is after each of these was replaced, the last one first. Text that comes in exactly there is behind it.
 local function moved_by(places, at)
 	--: is(places, List(Going)); is(at, Number)
+	--: returns(Number)
 	for i = #places, 1, -1 do
 		local one = places[i]
 		if one and at >= one.to and at > one.from then at = at + #one.text - (one.to - one.from)
@@ -438,7 +439,6 @@ local function moved_by(places, at)
 	end
 	return at
 end
---: is_function(moved_by, { List(Going), Number }, { Number })
 
 -- Does what parts say, or takes it back, and selects the last of selected. Whether it could be done: not if a long text can't be read, and then nothing has changed.
 local function apply(self, parts, is_back, selected)
@@ -446,6 +446,7 @@ local function apply(self, parts, is_back, selected)
 	--: is(parts, List(Part))
 	--: is(is_back, Boolean)
 	--: is(selected, List(Selection))
+	--: returns(Boolean)
 	-- All as places in the text as it is now, from the last to the first, so that none moves another.
 	local places, shift = {}, 0
 	--: is(places, List(Going))
@@ -480,6 +481,7 @@ local function apply(self, parts, is_back, selected)
 	end
 	local function tell_shown(on)
 		--: is(on, Text)
+		--: returns()
 		local shown, following = on.shown, on.following
 		for i = #places, 1, -1 do
 			local one = places[i]
@@ -492,7 +494,6 @@ local function apply(self, parts, is_back, selected)
 		local shares = shown and shown.shares
 		if shares and is_long then shares(content) end
 	end
-	--: is_function(tell_shown, { Text }, {})
 	tell_shown(self)
 	-- Another list, as one can leave because of what it's told.
 	local others = {} --: is(others, List(Text))
@@ -500,11 +501,11 @@ local function apply(self, parts, is_back, selected)
 	for _, one in ipairs(others) do tell_shown(one) end
 	return true
 end
---: is_function(apply, { Text, List(Part), Boolean, List(Selection) }, { Boolean })
 
 -- Whether the text has at `at` what is held.
 local function has(text, at, own)
 	--: is(text, pieces.Pieces); is(at, Number); is(own, Held)
+	--: returns(Boolean)
 	if at + own.bytes > text.bytes then return false end
 	for from = 0, own.bytes - 1, KEPT do
 		local to = min(from + KEPT, own.bytes)
@@ -512,11 +513,11 @@ local function has(text, at, own)
 	end
 	return true
 end
---: is_function(has, { pieces.Pieces, Number, Held }, { Boolean })
 -- Whether all parts are in the text, in its order, and remove what is there.
 local function fits(text, parts)
 	--: is(text, pieces.Pieces)
 	--: is(parts, List(Part))
+	--: returns(Boolean)
 	local at = 0
 	for _, one in ipairs(parts) do
 		local removed, own = one.removed, one.removed_held
@@ -528,11 +529,11 @@ local function fits(text, parts)
 	end
 	return #parts > 0
 end
---: is_function(fits, { pieces.Pieces, List(Part) }, { Boolean })
 
 function M.taken_back(content, e)
 	--: is(content, pieces.Pieces)
 	--: is(e, Edit)
+	--: returns(pieces.Pieces)
 	-- From the first on, so that all before each is as it was already.
 	for _, one in ipairs(e.parts) do
 		local inserted = one.inserted_held
@@ -540,7 +541,6 @@ function M.taken_back(content, e)
 	end
 	return content
 end
---: is_function(M.taken_back, { pieces.Pieces, Edit }, { pieces.Pieces })
 
 function Text:replace(a, b, s, kind, anchor, caret)
 	--: is(a, Number)
@@ -564,13 +564,13 @@ function Text:change(parts, kind, after)
 	--: is(parts, List(Part))
 	--: is(kind, String)
 	--: is(after, List(Selection))
+	--: returns()
 	if not fits(self.content, parts) then error("an edit of another text", 2) end
 	before_all(self)
 	local was = copied_selections(self.selected)
 	apply(self, parts, false, after)
 	record(self, { parts = parts, before = was, after = copied_selections(self.selected), kind = kind, at = self.now_ms() })
 end
---: is_function(Text.change, { Text, List(Part), String, List(Selection) }, {})
 
 function Text:again(e)
 	--: is(e, Edit)
@@ -623,6 +623,7 @@ end
 -- Moves what is selected to `at`, as one step to undo, and selects it there. Several selections stay where they are.
 function Text:move(at)
 	--: is(at, Number)
+	--: returns()
 	local from, to = self:selection()
 	if not self.can_change or #self.selected > 1 or at >= from and at <= to then return end
 	local moved = self:between(from, to)
@@ -630,7 +631,6 @@ function Text:move(at)
 	local first = at < from and at or at - #moved
 	self:change(at < from and { into, out } or { out, into }, "paste", { { anchor = first, caret = first + #moved } })
 end
---: is_function(Text.move, { Text, Number }, {})
 
 function Text:type(text) insert(self, text, "type") end
 
@@ -682,13 +682,13 @@ end
 function Text:together(is_on, is_back)
 	--: is(is_on, Boolean)
 	--: is(is_back, Boolean)
+	--: returns()
 	local was, now = self.joining, is_on and { edit = nil } or nil --: is(now, Optional(Joining))
 	self.joining = now
 	for _, one in ipairs(self.twins) do one.joining = now end
 	local e = was and was.edit
 	if is_back and e and self.done[#self.done] == e then self:undo() end
 end
---: is_function(Text.together, { Text, Boolean, Boolean }, {})
 
 function Text:redo()
 	before_all(self)

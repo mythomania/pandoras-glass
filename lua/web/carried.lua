@@ -54,8 +54,10 @@ M.DATA = { add = only_data, find = function() return nil end, step = function(wa
 -- Writing one answer never waits for anything, so this belongs to one at a time.
 local written = "nothing private" --: is(written, Holds)
 function M.begin() written = "nothing private" end
-function M.holds() return written end
---: is_function(M.holds, {}, { Holds })
+function M.holds()
+	--: returns(Holds)
+	return written
+end
 local function write_content(text)
 	--: is(text, String)
 	if written ~= "a password" then written = "content" end
@@ -67,8 +69,10 @@ local function write_password(text)
 	return json.any_text(text)
 end
 
-local function no_key() return nil end
---: is_function(no_key, { T }, { Optional(String) })
+local function no_key()
+	--: returns(Optional(String))
+	return nil
+end
 
 M.text = { write = function(value) return json.any_text(value) end, read = values.text, key = no_key, version = "" } --: is(M.text, Carried(String))
 M.number = { write = function(value) return json.number(value) end, read = values.number, key = no_key, version = "" } --: is(M.number, Carried(Number))
@@ -103,6 +107,7 @@ end
 
 function M.optional(kind)
 	--: is(kind, Carried(T))
+	--: returns(Carried(Optional(T)))
 	return { write = function(value, way)
 		if value == nil then return "null" end
 		return kind.write(value, way)
@@ -111,7 +116,6 @@ function M.optional(kind)
 		return kind.read(value)
 	end, key = no_key, version = kind.version }
 end
---: is_function(M.optional, { Carried(T) }, { Carried(Optional(T)) })
 
 M.loss = { write = function(value)
 	local content, since = value.content, value.since_unix_seconds
@@ -128,6 +132,7 @@ end, key = no_key, version = "" } --: is(M.loss, Carried(results.Loss))
 function M.list(kind, side)
 	--: is(kind, Carried(T))
 	--: is(side, Side)
+	--: returns(Carried(List(T)))
 	return { write = function(value, way)
 		local all = {} --: is(all, List(String))
 		for i, one in ipairs(value) do all[i] = kind.write(one, side.step(way, kind.key(one), i)) end
@@ -141,18 +146,17 @@ function M.list(kind, side)
 		return all
 	end, key = no_key, version = kind.version }
 end
---: is_function(M.list, { Carried(T), Side }, { Carried(List(T)) })
 
 function M.with_losses(kind, side)
 	--: is(kind, Carried(T))
 	--: is(side, Side)
+	--: returns(Carried(results.WithLosses(T)))
 	local losses = M.list(M.loss, side)
 	return { write = function(value, way) return '{"value":' .. kind.write(value.value, way) .. ',"losses":' .. losses.write(value.losses, way) .. "}" end, read = function(value)
 		local f = values.fields(value)
 		return { value = kind.read(f.value), losses = losses.read(f.losses) }
 	end, key = no_key, version = kind.version }
 end
---: is_function(M.with_losses, { Carried(T), Side }, { Carried(results.WithLosses(T)) })
 
 -- A reference to a thing that came from the computer. fields: those that tell it from others in a OneOf
 function M.reference(at, fields)
@@ -184,6 +188,7 @@ function M.give(call, kind, way, hear)
 	--: is(kind, Carried(T))
 	--: is(way, String)
 	--: is(hear, Function({ Told }, {}))
+	--: returns(results.Running)
 	return call(function(result)
 		if result.is ~= "done" then return hear(result) end
 		local bytes = kind.bytes
@@ -193,14 +198,14 @@ function M.give(call, kind, way, hear)
 		hear({ is = "done", value = value, holds = M.holds() })
 	end)
 end
---: is_function(M.give, { Function({ results.Told(T) }, { results.Running }), Carried(T), String, Function({ Told }, {}) }, { results.Running })
 
 -- What is followed can't be called.
 function M.only_followed(_, _, hear)
+	--: is(_, Optional(Json)); is(_, String); is(hear, Function({ Told }, {}))
+	--: returns(results.Running)
 	hear(results.failed("This is only available as live updates."))
 	return { stop = function() end }
 end
---: is_function(M.only_followed, { Optional(Json), String, Function({ Told }, {}) }, { results.Running })
 
 -- On the computer: somebody far away follows.
 function M.give_followed(follow, kind, way, hear)
@@ -208,6 +213,7 @@ function M.give_followed(follow, kind, way, hear)
 	--: is(kind, Carried(T))
 	--: is(way, String)
 	--: is(hear, Function({ Followed }, {}))
+	--: returns(results.Running)
 	return follow({ started = function(gap) hear({ is = "started", can_have_missed_some = gap.can_have_missed_some }) end, interrupted = function(why) hear({ is = "interrupted", why = why }) end,
 		heard = function(value)
 			M.begin()
@@ -215,7 +221,6 @@ function M.give_followed(follow, kind, way, hear)
 			hear({ is = "heard", value = text, holds = M.holds() })
 		end })
 end
---: is_function(M.give_followed, { Function({ results.Follower(T) }, { results.Running }), Carried(T), String, Function({ Followed }, {}) }, { results.Running })
 
 -- In the page: follows what is there.
 function M.follow(side, at, name, kind, follower)
@@ -224,6 +229,7 @@ function M.follow(side, at, name, kind, follower)
 	--: is(name, String)
 	--: is(kind, Carried(T))
 	--: is(follower, results.Follower(T))
+	--: returns(results.Running)
 	local follow = side.follow
 	if not follow then
 		follower.interrupted("Live updates aren't supported here yet.")
@@ -239,7 +245,6 @@ function M.follow(side, at, name, kind, follower)
 		if not ok then follower.interrupted("This page can't read the computer's response. Reload the page.") end
 	end)
 end
---: is_function(M.follow, { Side, String, String, Carried(T), results.Follower(T) }, { results.Running })
 
 -- In the page: calls what is there. given: JSON, or nil.
 function M.ask(side, at, name, does, given, kind, told)
@@ -250,6 +255,7 @@ function M.ask(side, at, name, does, given, kind, told)
 	--: is(given, Optional(String))
 	--: is(kind, Carried(T))
 	--: is(told, results.Told(T))
+	--: returns(results.Running)
 	return side.ask({ at = at, name = name, does = does, given = given, version = kind.version }, function(heard)
 		if heard.is ~= "done" then return told(heard) end
 		local result = results.failed("Unexpected response from the computer.") --: is(result, results.Result(T))
@@ -260,12 +266,12 @@ function M.ask(side, at, name, does, given, kind, told)
 		told(result)
 	end)
 end
---: is_function(M.ask, { Side, String, String, Does, Optional(String), Carried(T), results.Told(T) }, { results.Running })
 
 -- A list in parts. The way of the next part is that of the list with "+" after it, so that what is in it has the same way whichever part it's in.
 function M.part(kind, side)
 	--: is(kind, Carried(T))
 	--: is(side, Side)
+	--: returns(Carried(results.Part(T)))
 	local list, losses = M.list(kind, side), M.list(M.loss, side)
 	return { write = function(value, way)
 		local more, text = value.list_more, '{"items":' .. list.write(value.items, way)
@@ -286,6 +292,5 @@ function M.part(kind, side)
 		return { items = items, losses = lost, list_more = list_more }
 	end, key = no_key, version = kind.version }
 end
---: is_function(M.part, { Carried(T), Side }, { Carried(results.Part(T)) })
 
 return M

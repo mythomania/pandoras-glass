@@ -54,12 +54,13 @@ local M = {}
 --: Builder = { add = Function({ String, Number, Number, Boolean, String }, {}), mark = Function({ Mark, Number, Number, Number, Number }, {}), length = Function({}, { Number }), text = Function({}, { String }), marks = List(Mark), pieces = List(Piece), place = Function({ String, Optional(Number), String }, { TextPlace }), trim = Function({ String }, {}) }
 
 function M.reading()
+	--: returns(Reading)
 	return { blocks = {}, title = nil, author_names = {}, texts = {}, marks = {}, blocks_at = {}, begin_at = nil, goes_with = {}, ids = {} }
 end
---: is_function(M.reading, {}, { Reading })
 
 function M.texts(part, places)
 	--: is(part, Number); is(places, Map(Mark, MarkPlace))
+	--: returns(Builder)
 	local texts, pieces, marks, length = {}, {}, {}, 0
 	--: is(texts, List(String)); is(pieces, List(Piece)); is(marks, List(Mark))
 	return { pieces = pieces, marks = marks, length = function() return length end, text = function() return table.concat(texts) end, add = function(text, from_source, to_source, is_exact, run)
@@ -99,15 +100,16 @@ function M.texts(part, places)
 		end
 	end, place = function(kind, empty_at, before) return { pieces = pieces, part = part, empty_at = empty_at, kind = kind, before = before } end }
 end
---: is_function(M.texts, { Number, Map(Mark, MarkPlace) }, { Builder })
 
 local LOOKS = { "emphasized", "strong", "struck", "underlined", "raised", "lowered", "highlighted" } --: is(LOOKS, List(documents.LookOf))
 function M.looks(own)
 	--: is(own, Builder)
+	--: returns(Function({ Set(String) }, {}))
 	-- Since where each of them is on.
 	local active = {} --: is(active, Map(String, Number))
 	local function looks_now(looks)
 		--: is(looks, Set(String))
+		--: returns()
 		for _, look in ipairs(LOOKS) do
 			local from_byte = active[look]
 			if from_byte and not looks[look] then
@@ -122,13 +124,12 @@ function M.looks(own)
 		end
 		for one in pairs(looks) do active[one] = active[one] or own.length() end
 	end
-	--: is_function(looks_now, { Set(String) }, {})
 	return looks_now
 end
---: is_function(M.looks, { Builder }, { Function({ Set(String) }, {}) })
 
 function M.covered(place, from_byte, to_byte)
 	--: is(place, TextPlace); is(from_byte, Number); is(to_byte, Number)
+	--: returns(List(Piece))
 	local all = {}
 	--: is(all, List(Piece))
 	for _, piece in ipairs(place.pieces) do
@@ -141,10 +142,10 @@ function M.covered(place, from_byte, to_byte)
 	end
 	return all
 end
---: is_function(M.covered, { TextPlace, Number, Number }, { List(Piece) })
 
 function M.where(place, at_byte)
 	--: is(place, TextPlace); is(at_byte, Number)
+	--: returns(Optional(Number), Optional(Piece))
 	local found = nil
 	--: is(found, Optional(Piece))
 	for _, piece in ipairs(place.pieces) do
@@ -156,10 +157,11 @@ function M.where(place, at_byte)
 	if not found.is_exact then return nil, nil end
 	return found.from_source + at_byte - found.from_byte, found
 end
---: is_function(M.where, { TextPlace, Number }, { Optional(Number), Optional(Piece) })
 
 function M.around(_, block, place, mark, reading, opening, closing)
 	--: is(block, TextBlock); is(place, TextPlace); is(mark, Mark); is(reading, Reading); is(opening, String); is(closing, String)
+	--: is(_, List(String))
+	--: returns(Optional(List(Edit)), Optional(String))
 	local from_byte, to_byte = mark.from_byte, mark.to_byte
 	if from_byte == to_byte then
 		local at, piece = M.where(place, from_byte)
@@ -182,20 +184,22 @@ function M.around(_, block, place, mark, reading, opening, closing)
 	end
 	return { { part = first.part, from_source = from, to_source = from, text = opening }, { part = first.part, from_source = to, to_source = to, text = closing } }, nil
 end
---: is_function(M.around, { List(String), TextBlock, TextPlace, Mark, Reading, String, String }, { Optional(List(Edit)), Optional(String) })
 
 function M.instead(parts, block, place, mark, reading, text)
 	--: is(text, String)
+	--: is(parts, List(String)); is(block, TextBlock); is(place, TextPlace); is(mark, Mark); is(reading, Reading)
+	--: returns(Optional(List(Edit)), Optional(String))
 	if mark.from_byte == mark.to_byte then return M.around(parts, block, place, mark, reading, text, "") end
 	local edits, why = M.around(parts, block, place, mark, reading, "", "")
 	local first, last = edits and edits[1], edits and edits[2]
 	if not first or not last then return nil, why end
 	return { { part = first.part, from_source = first.from_source, to_source = last.to_source, text = text } }, nil
 end
---: is_function(M.instead, { List(String), TextBlock, TextPlace, Mark, Reading, String }, { Optional(List(Edit)), Optional(String) })
 
 function M.unwrapped(_, _, _, mark, reading, has_text_kept)
 	--: is(mark, Mark); is(reading, Reading); is(has_text_kept, Boolean)
+	--: is(_, List(String)); is(_, TextBlock); is(_, TextPlace)
+	--: returns(Optional(List(Edit)), Optional(String))
 	local at = reading.marks[mark]
 	if not at then return nil, "it can't be taken away here" end
 	local edits = {}
@@ -205,7 +209,6 @@ function M.unwrapped(_, _, _, mark, reading, has_text_kept)
 	for _, one in ipairs(reading.goes_with[mark] or {}) do edits[#edits + 1] = { part = one.part, from_source = one.from_source, to_source = one.to_source, text = "" } end
 	return edits, nil
 end
---: is_function(M.unwrapped, { List(String), TextBlock, TextPlace, Mark, Reading, Boolean }, { Optional(List(Edit)), Optional(String) })
 
 -- What both texts begin and end with doesn't change, in whole letters.
 local function same_ends(old, new)
@@ -226,6 +229,7 @@ end
 
 local function new_text(language, reading, block, place, change, losses)
 	--: is(language, Language); is(reading, Reading); is(block, TextBlock); is(place, TextPlace); is(change, documents.NewText); is(losses, List(results.Loss))
+	--: returns(Optional(List(Edit)), Optional(String))
 	local old = block.text:sub(change.from_byte + 1, change.to_byte)
 	local first, last = same_ends(old, change.text)
 	local from_byte, to_byte, text = change.from_byte + first, change.to_byte - last, change.text:sub(first + 1, #change.text - last)
@@ -275,10 +279,10 @@ local function new_text(language, reading, block, place, change, losses)
 	end
 	return edits, nil
 end
---: is_function(new_text, { Language, Reading, TextBlock, TextPlace, documents.NewText, List(results.Loss) }, { Optional(List(Edit)), Optional(String) })
 
 function M.apply(parts, edits)
 	--: is(parts, List(String)); is(edits, List(Edit))
+	--: returns(Optional(List(String)), Optional(String), Optional(Set(Number)))
 	local changed, by_part, order = {}, {}, {}
 	--: is(changed, Set(Number)); is(by_part, Map(Number, List(Edit))); is(order, Map(Edit, Number))
 	for i, edit in ipairs(edits) do
@@ -312,7 +316,6 @@ function M.apply(parts, edits)
 	end
 	return all, nil, changed
 end
---: is_function(M.apply, { List(String), List(Edit) }, { Optional(List(String)), Optional(String), Optional(Set(Number)) })
 
 -- What a block with a text says, to compare it with what is read.
 --: Said = { is = String, text = String, marks = Optional(Number), block = Optional(TextBlock) }
@@ -323,9 +326,9 @@ local function kind_of(block)
 end
 local function said(block)
 	--: is(block, TextBlock)
+	--: returns(Said)
 	return { is = kind_of(block), text = block.text, marks = #block.marks, block = nil }
 end
---: is_function(said, { TextBlock }, { Said })
 
 -- What a change makes of the text of one block.
 --: Turned = { from_byte = Number, to_byte = Number, text = String }
@@ -333,6 +336,7 @@ end
 -- Why isn't said in the words of the text, as reasons are for everyone to see.
 local function difference(expected, reading)
 	--: is(expected, List(Said)); is(reading, Reading)
+	--: returns(Optional(String))
 	local texts, at = documents.texts(reading.blocks), 1
 	for i, one in ipairs(expected) do
 		local own = texts[at]
@@ -348,7 +352,6 @@ local function difference(expected, reading)
 	if more then return "there would be another text" end
 	return nil
 end
---: is_function(difference, { List(Said), Reading }, { Optional(String) })
 
 local function same_mark(a, b)
 	--: is(a, Mark); is(b, Mark)
@@ -358,6 +361,7 @@ end
 
 function M.document(tools, format, language, held)
 	--: is(tools, results.Tools); is(format, documents.Format); is(language, Language); is(held, Held)
+	--: returns(Document)
 	local reading, parts = held.reading, held.parts
 	local foreign = "this isn't a part of this document, or of how it was before"
 
@@ -365,6 +369,7 @@ function M.document(tools, format, language, held)
 	--: Plan = { edits = List(Edit), expected = List(Said), marked = List(documents.Marking), unmarked = List(documents.Unmarking) }
 	local function plan_of(changes, suggestion, losses)
 		--: is(changes, List(documents.Change)); is(suggestion, Optional(documents.Suggestion)); is(losses, List(results.Loss))
+		--: returns(Optional(Plan), Optional(String))
 		local edits, turned, is_marked, gone, added, marked, extra = {}, {}, {}, {}, {}, {}, {}
 		--: is(edits, List(Edit)); is(turned, Map(TextBlock, List(Turned))); is(is_marked, Set(TextBlock)); is(gone, Set(TextBlock)); is(added, Map(Block, List(TextBlock))); is(marked, List(documents.Marking))
 		--: is(extra, Map(TextBlock, List(TextBlock)))
@@ -373,11 +378,11 @@ function M.document(tools, format, language, held)
 		--: is(at_first, List(TextBlock))
 		local function take(own, why)
 			--: is(own, Optional(List(Edit))); is(why, Optional(String))
+			--: returns(Optional(String))
 			if not own then return why or "it can't be done" end
 			for _, one in ipairs(own) do edits[#edits + 1] = one end
 			return nil
 		end
-		--: is_function(take, { Optional(List(Edit)), Optional(String) }, { Optional(String) })
 		local function turn(block, from_byte, to_byte, text)
 			--: is(block, TextBlock); is(from_byte, Number); is(to_byte, Number); is(text, String)
 			local own = turned[block] or {}
@@ -391,6 +396,7 @@ function M.document(tools, format, language, held)
 		end
 		local function one_change(change)
 			--: is(change, documents.Change)
+			--: returns(Optional(String))
 			if change.is == "new text" then
 				local block = change.block
 				local place, problem = reading.texts[block], documents.problem_of_span(block, change.from_byte, change.to_byte)
@@ -445,7 +451,6 @@ function M.document(tools, format, language, held)
 				return take(language.unmark(parts, block, place, mark, reading, is_kept))
 			end
 		end
-		--: is_function(one_change, { documents.Change }, { Optional(String) })
 		for _, change in ipairs(changes) do
 			local why = one_change(change)
 			if why then return nil, why end
@@ -462,6 +467,7 @@ function M.document(tools, format, language, held)
 		end
 		local function walk(blocks)
 			--: is(blocks, List(Block))
+			--: returns()
 			for _, block in ipairs(blocks) do
 				local own = documents.text_block(block)
 				if own then
@@ -489,15 +495,14 @@ function M.document(tools, format, language, held)
 				if more then expect(more) end
 			end
 		end
-		--: is_function(walk, { List(Block) }, {})
 		expect(at_first)
 		walk(reading.blocks)
 		return { edits = edits, expected = expected, marked = marked, unmarked = unmarked }, nil
 	end
-	--: is_function(plan_of, { List(documents.Change), Optional(documents.Suggestion), List(results.Loss) }, { Optional(Plan), Optional(String) })
 
 	local function change(changes, suggestion, told)
 		--: is(changes, List(documents.Change)); is(suggestion, Optional(documents.Suggestion)); is(told, results.Told(results.WithLosses(Document)))
+		--: returns(results.Running)
 		local losses = {}
 		--: is(losses, List(results.Loss))
 		local plan, why = plan_of(changes, suggestion, losses)
@@ -535,7 +540,6 @@ function M.document(tools, format, language, held)
 			told(results.with_losses(M.document(tools, format, language, { content = packed.value, parts = new_parts, reading = again, pack = held.pack, finish = held.finish, is_text = held.is_text }), losses))
 		end)
 	end
-	--: is_function(change, { List(documents.Change), Optional(documents.Suggestion), results.Told(results.WithLosses(Document)) }, { results.Running })
 
 	local own = { format = format, content = held.content, title = reading.title, author_names = reading.author_names, blocks = reading.blocks, change = function(changes, told) return change(changes, nil, told) end,
 		suggest = language.suggest and function(suggestion, told)
@@ -565,12 +569,12 @@ function M.document(tools, format, language, held)
 	held.finish(own, reading)
 	return own
 end
---: is_function(M.document, { results.Tools, documents.Format, Language, Held }, { Document })
 
 --: End = { to = Number, block = TextBlock }
 
 function M.leads_to(reading, place_of)
 	--: is(reading, Reading); is(place_of, Function({ Number, String }, { Optional(Number), Optional(String) }))
+	--: returns(List(documents.Lead))
 	local out, ends = {}, {} --: is(out, List(documents.Lead)); is(ends, Map(Number, List(End)))
 	local blocks = documents.texts(reading.blocks)
 	for _, block in ipairs(blocks) do
@@ -605,20 +609,19 @@ function M.leads_to(reading, place_of)
 	end end
 	return out
 end
---: is_function(M.leads_to, { Reading, Function({ Number, String }, { Optional(Number), Optional(String) }) }, { List(documents.Lead) })
 
 -- For formats that are one text. A link to a place in the same text.
 function M.place_here(part, address)
 	--: is(part, Number); is(address, String)
+	--: returns(Optional(Number), Optional(String))
 	local name = address:match("^#(.+)$")
 	if not name then return nil, nil end
 	return part, percent.decoded(name)
 end
---: is_function(M.place_here, { Number, String }, { Optional(Number), Optional(String) })
 function M.pack_text(tools)
 	--: is(tools, results.Tools)
+	--: returns(Pack)
 	return function(parts, _, told) return results.later(tools, told, results.done(parts[1] or "")) end
 end
---: is_function(M.pack_text, { results.Tools }, { Pack })
 
 return M

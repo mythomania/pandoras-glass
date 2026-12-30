@@ -98,62 +98,63 @@ M.NOTHING = { is = "nothing" } --: is(M.NOTHING, Value)
 -- What isn't there is nothing. (`or` would take false for that, too.)
 function M.given(value)
 	--: is(value, Optional(Value))
+	--: returns(Value)
 	if value == nil then return M.NOTHING else return value end
 end
---: is_function(M.given, { Optional(Value) }, { Value })
 
 function M.kind(value)
 	--: is(value, Value)
+	--: returns(Kind)
 	if type(value) == "string" then return "text"
 	elseif type(value) == "number" then return "number"
 	elseif type(value) == "boolean" then return "boolean"
 	else return value.is end
 end
---: is_function(M.kind, { Value }, { Kind })
 
 -- What counts when it's compared: a formula as its result.
 local function plain(value)
 	--: is(value, Optional(Value))
+	--: returns(Value)
 	if value == nil then return M.NOTHING end
 	if type(value) == "table" then
 		if value.is == "formula" then return plain(value.result) else return value end
 	end
 	return value
 end
---: is_function(plain, { Optional(Value) }, { Value })
 -- The text by which moments and bytes are compared.
 local function inside(value)
 	--: is(value, Value)
+	--: returns(Optional(String))
 	if type(value) == "string" then return value
 	elseif type(value) == "table" then
 		if value.is == "bytes" then return value.bytes elseif value.is == "moment" or value.is == "nested" then return value.text else return nil end
 	else return nil end
 end
---: is_function(inside, { Value }, { Optional(String) })
 
 local RANKS = { nothing = 1, null = 2, boolean = 3, number = 4, integer = 4, moment = 5, text = 6, bytes = 7, nested = 8, formula = 0 } --: is(RANKS, Map(Kind, Number))
 
 -- Compares numbers by their digits, for those that a Number can't hold.
 local function compare_integers(a, b)
 	--: is(a, String); is(b, String)
+	--: returns(Number)
 	local is_a_below, is_b_below = a:sub(1, 1) == "-", b:sub(1, 1) == "-"
 	if is_a_below ~= is_b_below then return is_a_below and -1 or 1 end
 	local first, second = a:gsub("^%-?0*", ""), b:gsub("^%-?0*", "")
 	local order = #first ~= #second and #first - #second or first < second and -1 or first > second and 1 or 0
 	return is_a_below and -order or order
 end
---: is_function(compare_integers, { String, String }, { Number })
 
 local function digits_of(value)
 	--: is(value, Value)
+	--: returns(Optional(String))
 	if type(value) == "number" then return value % 1 == 0 and ("%.0f"):format(value) or nil end
 	if type(value) == "table" then if value.is == "integer" then return value.digits else return nil end end
 	return nil
 end
---: is_function(digits_of, { Value }, { Optional(String) })
 
 function M.compare(a, b)
 	--: is(a, Value); is(b, Value)
+	--: returns(Number)
 	-- Most of all are those, and whoever sorts asks very often.
 	if type(a) == "number" and type(b) == "number" then return a == b and 0 or a < b and -1 or 1 end
 	if type(a) == "string" and type(b) == "string" then return a == b and 0 or a < b and -1 or 1 end
@@ -168,10 +169,10 @@ function M.compare(a, b)
 	local left, right = type(a) == "number" and a or tonumber(whole or "") or 0, type(b) == "number" and b or tonumber(other or "") or 0
 	return left < right and -1 or left > right and 1 or 0
 end
---: is_function(M.compare, { Value, Value }, { Number })
 
 function M.same(a, b)
 	--: is(a, Optional(Value)); is(b, Optional(Value))
+	--: returns(Boolean)
 	local first, second = a == nil and M.NOTHING or a, b == nil and M.NOTHING or b
 	if first == nil or second == nil or M.kind(first) ~= M.kind(second) then return false end
 	if type(first) == "table" and type(second) == "table" then
@@ -181,10 +182,10 @@ function M.same(a, b)
 	end
 	return M.compare(first, second) == 0
 end
---: is_function(M.same, { Optional(Value), Optional(Value) }, { Boolean })
 
 function M.letters(number)
 	--: is(number, Number)
+	--: returns(String)
 	local text = ""
 	while number > 0 do
 		text = string.char(65 + (number - 1) % 26) .. text
@@ -192,10 +193,10 @@ function M.letters(number)
 	end
 	return text
 end
---: is_function(M.letters, { Number }, { String })
 
 function M.columns(names, has_letters)
 	--: is(names, List(String)); is(has_letters, Boolean)
+	--: returns(List(Column))
 	local columns, count, is_taken = {}, {}, {}
 	--: is(columns, List(Column)); is(count, Map(String, Number)); is(is_taken, Set(String))
 	for _, name in ipairs(names) do count[name] = (count[name] or 0) + 1 end
@@ -208,20 +209,20 @@ function M.columns(names, has_letters)
 	end
 	return columns
 end
---: is_function(M.columns, { List(String), Boolean }, { List(Column) })
 
 -- Days since 1970-01-01, and the way back (H. Hinnant, chrono-Compatible Low-Level Date Algorithms).
 function M.days_of(year, month, day)
 	--: is(year, Number); is(month, Number); is(day, Number)
+	--: returns(Number)
 	if month <= 2 then year = year - 1 end
 	local era = math.floor(year / 400)
 	local of_era = year - era * 400
 	local of_year = math.floor((153 * (month + (month > 2 and -3 or 9)) + 2) / 5) + day - 1
 	return era * 146097 + of_era * 365 + math.floor(of_era / 4) - math.floor(of_era / 100) + of_year - 719468
 end
---: is_function(M.days_of, { Number, Number, Number }, { Number })
 function M.date_of(days)
 	--: is(days, Number)
+	--: returns(Number, Number, Number)
 	days = days + 719468
 	local era = math.floor(days / 146097)
 	local of_era = days - era * 146097
@@ -231,11 +232,11 @@ function M.date_of(days)
 	local month = shifted < 10 and shifted + 3 or shifted - 9
 	return year + era * 400 + (month <= 2 and 1 or 0), month, of_year - math.floor((153 * shifted + 2) / 5) + 1
 end
---: is_function(M.date_of, { Number }, { Number, Number, Number })
 
 -- "2024-01-31", with a time behind it or without, as a moment; nil if there is no such day or time.
 local function moment_of(text)
 	--: is(text, String)
+	--: returns(Optional(Value))
 	local year, month, day, rest = text:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)(.*)$")
 	local y, m, d = tonumber(year or ""), tonumber(month or ""), tonumber(day or "")
 	if not y or not m or not d or not rest or m < 1 or m > 12 or d < 1 then return nil end
@@ -251,20 +252,20 @@ local function moment_of(text)
 	local moment = { is = "moment", text = text:sub(1, 10) .. "T" .. time } --: is(moment, Value)
 	return moment
 end
---: is_function(moment_of, { String }, { Optional(Value) })
 
 -- A number as a person writes it in a file for programs. Not what tonumber takes besides, such as "0x10" and "nan", nor "007", which is a name.
 local function number_of(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	if not text:find("^[%+%-]?%d*%.?%d*[eE]?[%+%-]?%d*$") or not text:find("%d") or text:find("^[%+%-]?0%d") then return nil end
 	local number = tonumber(text)
 	if number and number > -math.huge and number < math.huge then return number end
 	return nil
 end
---: is_function(number_of, { String }, { Optional(Number) })
 
 function M.read(value, reads)
 	--: is(value, Optional(Value)); is(reads, Optional(Reads))
+	--: returns(Value)
 	local own = plain(value)
 	if reads == nil or type(own) ~= "string" then return own end
 	-- An empty field is nothing among numbers.
@@ -279,11 +280,11 @@ function M.read(value, reads)
 	end
 	return moment_of(own) or own
 end
---: is_function(M.read, { Optional(Value), Optional(Reads) }, { Value })
 
 -- What these texts can all be read as, if they can.
 function M.guess_reads(texts)
 	--: is(texts, List(String))
+	--: returns(Optional(Reads))
 	local are_numbers, are_moments, count = true, true, 0
 	for _, text in ipairs(texts) do
 		if text ~= "" then
@@ -296,17 +297,17 @@ function M.guess_reads(texts)
 	if count == 0 then return nil end
 	return are_numbers and "number" or "moment"
 end
---: is_function(M.guess_reads, { List(String) }, { Optional(Reads) })
 
 local function seconds_of(text)
 	--: is(text, String)
+	--: returns(Number)
 	local year, month, day, hour, minute, second = text:match("^(%d+)%-(%d%d)%-(%d%d)T(%d%d):(%d%d):(%d%d)")
 	return M.days_of(tonumber(year or "") or 1970, tonumber(month or "") or 1, tonumber(day or "") or 1) * 86400 + (tonumber(hour or "") or 0) * 3600 + (tonumber(minute or "") or 0) * 60 + (tonumber(second or "") or 0)
 end
---: is_function(seconds_of, { String }, { Number })
 
 function M.properties(columns, values, from_column)
 	--: is(columns, List(Column)); is(values, List(Value)); is(from_column, Optional(Number))
+	--: returns(List(property.Property))
 	local all, first = {}, (from_column or 1) - 1
 	--: is(all, List(property.Property))
 	local function add(one)
@@ -330,16 +331,16 @@ function M.properties(columns, values, from_column)
 	end
 	return all
 end
---: is_function(M.properties, { List(Column), List(Value), Optional(Number) }, { List(property.Property) })
 
 function M.fits(columns, values, conditions)
 	--: is(columns, List(Column)); is(values, List(Value)); is(conditions, List(property.Condition))
+	--: returns(Boolean)
 	return #conditions == 0 or property.fits(M.properties(columns, values), conditions) == true
 end
---: is_function(M.fits, { List(Column), List(Value), List(property.Condition) }, { Boolean })
 
 local function is_about(condition, name)
 	--: is(condition, property.Condition); is(name, String)
+	--: returns(Boolean)
 	if condition.is == "not" then return is_about(condition.condition, name) end
 	if condition.is == "any of" then
 		for _, one in ipairs(condition.conditions) do if is_about(one, name) then return true end end
@@ -347,9 +348,9 @@ local function is_about(condition, name)
 	end
 	return condition.name == nil or condition.name == name
 end
---: is_function(is_about, { property.Condition, String }, { Boolean })
 function M.fitting(columns, conditions)
 	--: is(columns, List(Column)); is(conditions, List(property.Condition))
+	--: returns(Function({ List(Value) }, { Boolean }))
 	local folded, wanted, own = property.folded_conditions(conditions), {}, {}
 	--: is(wanted, List(Number)); is(own, List(Column))
 	for i, column in ipairs(columns) do
@@ -368,10 +369,10 @@ function M.fitting(columns, conditions)
 		return property.fits_folded(property.folded(M.properties(own, some)), folded) == true
 	end
 end
---: is_function(M.fitting, { List(Column), List(property.Condition) }, { Function({ List(Value) }, { Boolean }) })
 
 function M.open_all(these, told)
 	--: is(these, Tables); is(told, results.Told(List(Table)))
+	--: returns(Running)
 	local steps = results.steps()
 	steps.now(these.list(function(listed)
 		if listed.is ~= "done" then return told(listed) end
@@ -379,6 +380,7 @@ function M.open_all(these, told)
 		--: is(all, List(Table))
 		local function go(i)
 			--: is(i, Number)
+			--: returns()
 			local one = names[i]
 			if not one then return told(results.done(all)) end
 			steps.now(these.open(one.name, function(opened)
@@ -387,18 +389,18 @@ function M.open_all(these, told)
 				go(i + 1)
 			end))
 		end
-		--: is_function(go, { Number }, {})
 		go(1)
 	end))
 	return steps.running
 end
---: is_function(M.open_all, { Tables, results.Told(List(Table)) }, { Running })
 
 local AT_ONCE = 500
 function M.list_rows(table_, conditions)
 	--: is(table_, Table); is(conditions, List(property.Condition))
+	--: returns(Function({ results.Told(results.Part(Row)) }, { Running }))
 	local function list_from(place)
 		--: is(place, Place)
+		--: returns(Function({ results.Told(results.Part(Row)) }, { Running }))
 		return function(told)
 			--: is(told, results.Told(results.Part(Row)))
 			return table_.read_rows({ conditions = conditions, order = {}, place = place, count = AT_ONCE }, function(read)
@@ -409,13 +411,12 @@ function M.list_rows(table_, conditions)
 			end)
 		end
 	end
-	--: is_function(list_from, { Place }, { Function({ results.Told(results.Part(Row)) }, { Running }) })
 	return list_from({ is = "first" })
 end
---: is_function(M.list_rows, { Table, List(property.Condition) }, { Function({ results.Told(results.Part(Row)) }, { Running }) })
 
 function M.sort(rows, column, is_descending)
 	--: is(rows, List(Row)); is(column, Number); is(is_descending, Boolean)
+	--: returns()
 	local order = {}
 	--: is(order, Map(Row, Number))
 	for i, row in ipairs(rows) do order[row] = i end
@@ -425,10 +426,10 @@ function M.sort(rows, column, is_descending)
 		if is_descending then return how > 0 else return how < 0 end
 	end)
 end
---: is_function(M.sort, { List(Row), Number, Boolean }, {})
 
 function M.text(value)
 	--: is(value, Value)
+	--: returns(String)
 	if type(value) == "string" then return value
 	elseif type(value) == "number" then return value % 1 == 0 and math.abs(value) < 2 ^ 53 and ("%.0f"):format(value) or ("%.15g"):format(value)
 	elseif type(value) == "boolean" then return tostring(value)
@@ -440,14 +441,15 @@ function M.text(value)
 	elseif value.is == "moment" then return (value.text:gsub("T00:00:00$", ""):gsub("T", " "))
 	else return M.text(M.given(value.result)) end
 end
---: is_function(M.text, { Value }, { String })
 
 function M.group(table_, conditions, by, told)
 	--: is(table_, Table); is(conditions, List(property.Condition)); is(by, Optional(Number)); is(told, results.Told(List(Group)))
+	--: returns(Running)
 	local groups, known, steps = {}, {}, results.steps()
 	--: is(groups, List(Group)); is(known, Map(String, Group))
 	local function add(row)
 		--: is(row, Row)
+		--: returns()
 		local value = M.NOTHING
 		if by then value = plain(row.values[by]) end
 		local key = M.kind(value) .. "\0" .. (inside(value) or type(value) == "number" and ("%.17g"):format(value) or M.text(value))
@@ -466,7 +468,6 @@ function M.group(table_, conditions, by, told)
 		end
 		if not before then known[key], groups[#groups + 1] = group, group end
 	end
-	--: is_function(add, { Row }, {})
 	local function hear(part)
 		--: is(part, results.Result(results.Part(Row)))
 		if part.is ~= "done" then return told(part) end
@@ -480,10 +481,10 @@ function M.group(table_, conditions, by, told)
 	steps.now(M.list_rows(table_, conditions)(hear))
 	return steps.running
 end
---: is_function(M.group, { Table, List(property.Condition), Optional(Number), results.Told(List(Group)) }, { Running })
 
 function M.problem_of(name, kinds, values)
 	--: is(name, String); is(kinds, List(Kind)); is(values, List(Value))
+	--: returns(Optional(String))
 	for _, value in ipairs(values) do
 		local kind, is_there = M.kind(value), false
 		for _, one in ipairs(kinds) do is_there = is_there or one == kind end
@@ -495,10 +496,10 @@ function M.problem_of(name, kinds, values)
 	end
 	return nil
 end
---: is_function(M.problem_of, { String, List(Kind), List(Value) }, { Optional(String) })
 
 function M.typing(value)
 	--: is(value, Value)
+	--: returns(Optional(String))
 	if type(value) == "number" then
 		if value % 1 == 0 and math.abs(value) < 2 ^ 53 then return ("%.0f"):format(value) end
 		local short = ("%.15g"):format(value)
@@ -508,11 +509,11 @@ function M.typing(value)
 	end
 	return M.text(value)
 end
---: is_function(M.typing, { Value }, { Optional(String) })
 
 -- The number that a text is, in the way in which spreadsheets and databases take it: 007 isn't one, as it would lose its zeros.
 local function number_in(text)
 	--: is(text, String)
+	--: returns(Optional(Value))
 	local whole = text:match("^[+-]?(%d+)$") or text:match("^[+-]?(%d+)%.%d*$") or text:match("^[+-]?(%d+)%.?%d*[eE][+-]?%d+$") or text:match("^[+-]?(%d*)%.%d+$")
 	if not whole or whole:find("^0%d") then return nil end
 	local number = tonumber((text:gsub("^%+", "")))
@@ -520,9 +521,9 @@ local function number_in(text)
 	if text:find("^[+-]?%d+$") and math.abs(number) >= 2 ^ 53 then return { is = "integer", digits = (text:gsub("^%+", "")) } end
 	return number
 end
---: is_function(number_in, { String }, { Optional(Value) })
 local function moment_in(text)
 	--: is(text, String)
+	--: returns(Optional(Value))
 	local year, month, day, rest = text:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)(.*)$")
 	if not year or not month or not day or not rest then return nil end
 	local number = M.days_of(tonumber(year) or 0, tonumber(month) or 0, tonumber(day) or 0)
@@ -534,10 +535,10 @@ local function moment_in(text)
 	if not hours or not minutes or not seconds or hours > "23" or minutes > "59" or seconds > "59" then return nil end
 	return { is = "moment", text = ("%s-%s-%sT%s:%s:%s"):format(year, month, day, hours, minutes, seconds) }
 end
---: is_function(moment_in, { String }, { Optional(Value) })
 
 function M.typed(text, column, kinds, before)
 	--: is(text, String); is(column, Column); is(kinds, List(Kind)); is(before, Value)
+	--: returns(Optional(Value), Optional(String))
 	if column.is_fixed then return nil, "“" .. column.name .. "” is a calculated column" end
 	if M.kind(before) == "nested" then return nil, "a nested value can't be changed in its cell" end
 	local holds = {}
@@ -564,6 +565,5 @@ function M.typed(text, column, kinds, before)
 	if type(before) == "string" and (number_in(before) ~= nil or before:find("^0%d+$")) then return text, nil end
 	return meant, nil
 end
---: is_function(M.typed, { String, Column, List(Kind), Value }, { Optional(Value), Optional(String) })
 
 return M

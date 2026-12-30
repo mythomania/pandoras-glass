@@ -16,8 +16,8 @@ return function(memory)
 	local crc32 = inflates(memory).crc32
 	local function chunk(kind, data)
 		--: is(kind, String); is(data, String)
+		--: returns(String)
 		return four(#data) .. kind .. data .. four(crc32(crc32(0, kind), data) % 2 ^ 32)
 	end
-	--: is_function(chunk, { String, String }, { String })
 	return chunk
 end

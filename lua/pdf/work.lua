@@ -42,6 +42,7 @@ local WIDE = 2 ^ 20
 
 local function work(sys)
 	--: is(sys, System)
+	--: returns(child.Prepare)
 	local c, memory, place = sys.libraries.pdfium, sys.memory, sys.place
 	local file_size, opened = 0, nil --: is(opened, Optional(Open))
 	local fonts = {} --: is(fonts, Map(Number, Font))
@@ -50,6 +51,7 @@ local function work(sys)
 
 	local function get(at, room)
 		--: is(at, Number); is(room, memories.Bytes)
+		--: returns(Number)
 		local film, got, wanted = sys.film, 0, room:size()
 		if not film or at + wanted > file_size then return 0 end
 		while got < wanted do
@@ -59,17 +61,16 @@ local function work(sys)
 		end
 		return 1
 	end
-	--: is_function(get, { Number, memories.Bytes }, { Number })
 
 	local function load(size, password)
 		--: is(size, Number); is(password, Optional(String))
+		--: returns(Optional(pdfium.FPDF_DOCUMENT))
 		file_size = size
 		local access = c.new.FPDF_FILEACCESS(1)
 		access:set_m_FileLen(0, size)
 		access:set_m_GetBlock(0, get)
 		return c.FPDF_LoadCustomDocument(access, password)
 	end
-	--: is_function(load, { Number, Optional(String) }, { Optional(pdfium.FPDF_DOCUMENT) })
 
 	-- PDFium takes the default of a variable font, which is its thinnest weight in some, and thickens what has to be bold by itself.
 	local REGULAR = 400
@@ -77,6 +78,7 @@ local function work(sys)
 	local latest = nil --: is(latest, Optional({ file = child.Readable, bytes = memories.Bytes }))
 	local function bytes_of(font)
 		--: is(font, Font)
+		--: returns(String)
 		local known = font.bytes
 		if known then return known end
 		font.bytes = ""
@@ -96,7 +98,6 @@ local function work(sys)
 		font.bytes = own
 		return own
 	end
-	--: is_function(bytes_of, { Font }, { String })
 
 	-- A font's number for PDFium is its charset plus 1, as 0 means that there is none.
 	local function use_fonts()
@@ -118,11 +119,12 @@ local function work(sys)
 
 	local function write(at, bytes)
 		--: is(at, Number); is(bytes, memories.Bytes)
+		--: returns()
 		if bytes:size() > 0 and not place.write(at, bytes) then error("the shared memory can't be written", 0) end
 	end
-	--: is_function(write, { Number, memories.Bytes }, {})
 	local function write_all(numbers, texts)
 		--: is(numbers, List(Number)); is(texts, List(String))
+		--: returns(Number)
 		local room, text = memory.Doubles(math.max(1, #numbers)), table.concat(texts)
 		for i, value in ipairs(numbers) do room:set(i - 1, value) end
 		write(0, room:part(0, #numbers):bytes())
@@ -133,17 +135,17 @@ local function work(sys)
 		end
 		return #text
 	end
-	--: is_function(write_all, { List(Number), List(String) }, { Number })
 
 	local function document()
+		--: returns(Open)
 		local own = opened
 		if not own then error("no document is open", 0) end
 		return own
 	end
-	--: is_function(document, {}, { Open })
 
 	local function page_at(index)
 		--: is(index, Number)
+		--: returns(pdfium.FPDF_PAGE)
 		local own = document()
 		for i, one in ipairs(own.pages) do
 			if one.index == index then
@@ -161,45 +163,44 @@ local function work(sys)
 		own.pages[#own.pages + 1] = { index = index, page = page }
 		return page
 	end
-	--: is_function(page_at, { Number }, { pdfium.FPDF_PAGE })
 
 	-- PDFium only tells whole pixels, so it's asked for points that are far apart on a large page.
 	local function turned(page)
 		--: is(page, pdfium.FPDF_PAGE)
+		--: returns(Turned)
 		local box = c.new.FS_RECTF(1)
 		if not c.FPDF_GetPageBoundingBox(page, box) then error("the page has no size", 0) end
 		local left, bottom, wide, high = box:get_left(0), box:get_bottom(0), box:get_right(0) - box:get_left(0), box:get_top(0) - box:get_bottom(0)
 		if not (wide > 0 and high > 0) then error("the page has no size", 0) end
 		local function at(x, y)
 			--: is(x, Number); is(y, Number)
+			--: returns(Number, Number)
 			local ok, to_x, to_y = c.FPDF_PageToDevice(page, 0, 0, WIDE, WIDE, 0, x, y)
 			if not ok or not to_x or not to_y then error("the page has no size", 0) end
 			return to_x / WIDE, to_y / WIDE
 		end
-		--: is_function(at, { Number, Number }, { Number, Number })
 		local x0, y0 = at(left, bottom)
 		local x1, y1 = at(left + wide, bottom)
 		local x2, y2 = at(left, bottom + high)
 		local a, b, c_, d = (x1 - x0) / wide, (y1 - y0) / wide, (x2 - x0) / high, (y2 - y0) / high
 		return { a = a, b = b, c = c_, d = d, e = x0 - a * left - c_ * bottom, f = y0 - b * left - d * bottom }
 	end
-	--: is_function(turned, { pdfium.FPDF_PAGE }, { Turned })
 
 	local function add_box(numbers, how, box)
 		--: is(numbers, List(Number)); is(how, Turned); is(box, pdfium.FS_RECTF)
+		--: returns()
 		local ax, ay, bx, by = box:get_left(0), box:get_top(0), box:get_right(0), box:get_bottom(0)
 		local x1, y1, x2, y2 = how.a * ax + how.c * ay + how.e, how.b * ax + how.d * ay + how.f, how.a * bx + how.c * by + how.e, how.b * bx + how.d * by + how.f
 		numbers[#numbers + 1], numbers[#numbers + 2], numbers[#numbers + 3], numbers[#numbers + 4] = math.min(x1, x2), math.min(y1, y2), math.max(x1, x2), math.max(y1, y2)
 	end
-	--: is_function(add_box, { List(Number), Turned, pdfium.FS_RECTF }, {})
 
 	local function target(dest)
 		--: is(dest, Optional(pdfium.FPDF_DEST))
+		--: returns(Number)
 		if not dest then return -1 end
 		targets[#targets + 1] = dest
 		return #targets - 1
 	end
-	--: is_function(target, { Optional(pdfium.FPDF_DEST) }, { Number })
 
 	local asked = {} --: is(asked, Map(String, Function({ List(Number), String }, { List(Number) })))
 	asked.font = function(numbers)
@@ -318,6 +319,7 @@ local function work(sys)
 		local own, out, titles, room = document(), {}, {}, memory.Bytes(MOST_TITLE) --: is(out, List(Number)); is(titles, List(String))
 		local function add(first, depth)
 			--: is(first, Optional(pdfium.FPDF_BOOKMARK)); is(depth, Number)
+			--: returns()
 			local entry = first
 			while entry and #titles < MOST_ENTRIES do
 				local size = c.FPDFBookmark_GetTitle(entry, room)
@@ -328,7 +330,6 @@ local function work(sys)
 				entry = c.FPDFBookmark_GetNextSibling(own.document, entry)
 			end
 		end
-		--: is_function(add, { Optional(pdfium.FPDF_BOOKMARK), Number }, {})
 		add(c.FPDFBookmark_GetFirstChild(own.document, nil), 0)
 		return { #titles, write_all(out, titles) }
 	end
@@ -339,8 +340,11 @@ local function work(sys)
 		local ok, has_x, has_y, _, x, y = c.FPDFDest_GetLocationInPage(dest)
 		if not ok or has_y ~= 1 or not y then return { index, 0, 0, 0 } end
 		local how, from_left = turned(page_at(index)), has_x == 1 and x or 0
-		local function millionths(value) return math.floor(math.max(0, math.min(1, value)) * 1e6 + 0.5) end
-		--: is_function(millionths, { Number }, { Number })
+		local function millionths(value)
+			--: is(value, Number)
+			--: returns(Number)
+			return math.floor(math.max(0, math.min(1, value)) * 1e6 + 0.5)
+		end
 		return { index, 1, millionths(how.a * from_left + how.c * y + how.e), millionths(how.b * from_left + how.d * y + how.f) }
 	end
 
@@ -359,5 +363,4 @@ local function work(sys)
 	--: is(prepare, child.Prepare)
 	return prepare
 end
---: is_function(work, { System }, { child.Prepare })
 return work

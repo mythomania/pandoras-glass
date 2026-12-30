@@ -3,9 +3,10 @@
 -- signatures(facts, resolve, type_named) -> signatures, unnamed. facts: of facts.lua. resolve(name) -> the path of the file that `require(name)` finds here
 --   type_named(path, name?) -> the type that a file declares under a name; without a name, the names of all of them
 --   signatures: in the order of the source:
---     { name, func, statement, from, to, params = { { id, name, stated? } }, has_self, whole?, scope(), calls }
+--     { name, func, statement, from, to, params = { { id, name, stated? } }, has_self, whole?, returns?, scope(), calls }
 --     name: as an annotation writes it, "M.f" for a method. statement: that the function is the value of. from, to: its bytes
 --     stated: the source of the type that an `is` in its body gives the parameter. whole: the annotation that states all of the function
+--     returns: the annotation at the top of its body, if that states the results
 --     scope() -> as inferred.lua takes it. calls: { [place of a parameter] = the types handed to it, is_all }, of the calls in this file that surely are of it;
 --       a parameter that a call leaves out gets NIL there
 --       is_all: whether these are all the calls that there can be
@@ -45,6 +46,10 @@ return function(facts, resolve, type_named, NIL)
 	local function add(func, name, target, statement, behind, method)
 		local one = { name = name, func = func, statement = statement, from = func.from, to = func.to, params = {}, has_self = method ~= nil, calls = {} }
 		one.whole = said(func.body[1], name) or said(behind, name)
+		for _, first in ipairs(func.body[1] and func.body[1].type == "Annotation" and func.body[1].statements or {}) do
+			local call = first.type == "CallStatement" and first.call
+			one.returns = one.returns or call and call.callee and call.callee.name == "returns" and func.body[1] or nil
+		end
 		for index, id in ipairs(func.params) do
 			one.params[index] = { id = id, name = id.name }
 		end
@@ -58,6 +63,11 @@ return function(facts, resolve, type_named, NIL)
 				end
 			end
 		end
+		local are_stated = true
+		for _, param in ipairs(one.params) do
+			are_stated = are_stated and param.stated ~= nil
+		end
+		one.whole = one.whole or are_stated and not func.vararg and one.returns or nil
 		local names = {}
 		for key, id in pairs(visible) do
 			names[key] = id

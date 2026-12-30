@@ -30,6 +30,7 @@ local SOFTWARE = "_lvp"
 
 function M.list(files)
 	--: is(files, Files)
+	--: returns(List(Card))
 	local entries = files.list(ALL) or {}
 	local all = {}
 	--: is(all, List(Card))
@@ -54,10 +55,10 @@ function M.list(files)
 	end
 	return all
 end
---: is_function(M.list, { Files }, { List(Card) })
 
 function M.pick(list, which, major, minor)
 	--: is(list, List(Card)); is(which, String); is(major, Optional(Number)); is(minor, Optional(Number))
+	--: returns(Optional(Card))
 	local first, showing = nil, nil
 	--: is(first, Optional(Card)); is(showing, Optional(Card))
 	for _, card in ipairs(list) do
@@ -71,10 +72,10 @@ function M.pick(list, which, major, minor)
 	end
 	return showing or first
 end
---: is_function(M.pick, { List(Card), String, Optional(Number), Optional(Number) }, { Optional(Card) })
 
 function M.drivers(card, libraries)
 	--: is(card, Card); is(libraries, List(String))
+	--: returns(List(String))
 	local fitting, names = {}, NAMES[card.driver]
 	--: is(fitting, List(String))
 	for _, name in ipairs(names or { "" }) do
@@ -85,6 +86,5 @@ function M.drivers(card, libraries)
 	end
 	return fitting
 end
---: is_function(M.drivers, { Card, List(String) }, { List(String) })
 
 return M

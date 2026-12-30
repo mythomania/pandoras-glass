@@ -15,17 +15,18 @@ local USUAL, OFTEN = 200, 125
 
 function M.new(collector, now_ms)
 	--: is(collector, Collector); is(now_ms, Function({}, { Number }))
+	--: returns(Garbage)
 	local least = 0
 	-- Only the end of the marking can't be divided.
 	local function collect_for(ms)
 		--: is(ms, Number)
+		--: returns(Boolean)
 		local until_ms = now_ms() + ms
 		repeat
 			if collector.step() then return true end
 		until now_ms() >= until_ms
 		return false
 	end
-	--: is_function(collect_for, { Number }, { Boolean })
 	return { collect_for = collect_for, before_waiting = function(has_closed)
 		local count = collector.count()
 		if count < least then least = count end
@@ -53,6 +54,5 @@ function M.new(collector, now_ms)
 		if is_so then collector.all() end
 	end }
 end
---: is_function(M.new, { Collector, Function({}, { Number }) }, { Garbage })
 
 return M

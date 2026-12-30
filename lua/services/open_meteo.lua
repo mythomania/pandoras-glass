@@ -17,48 +17,49 @@ function M.is_something(value)
 end
 function M.write_any(value)
 	--: is(value, Json)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_any, { Json }, { Json })
 function M.read_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Json))
 	return value
 end
---: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
 function M.write_text(value)
 	--: is(value, String)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_text, { String }, { Json })
 M.read_text = schema.text
 function M.write_number(value)
 	--: is(value, Number)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_number, { Number }, { Json })
 M.read_number = schema.number
 function M.write_boolean(value)
 	--: is(value, Boolean)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_boolean, { Boolean }, { Json })
 function M.read_boolean(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
 
 function M.write_List_of_any(value)
 	--: is(value, List(Json))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_any(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_any, { List(Json) }, { Json })
 function M.read_List_of_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Json)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Json))
 	if not items then return nil end
@@ -69,18 +70,18 @@ function M.read_List_of_any(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_any, { Optional(Json) }, { Optional(List(Json)) })
 
 function M.write_List_of_number(value)
 	--: is(value, List(Number))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_number(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_number, { List(Number) }, { Json })
 function M.read_List_of_number(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Number)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Number))
 	if not items then return nil end
@@ -91,10 +92,10 @@ function M.read_List_of_number(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_number, { Optional(Json) }, { Optional(List(Number)) })
 
 function M.write_Forecast_gives_hourly(value)
 	--: is(value, Forecast_gives_hourly)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.precipitation
@@ -107,9 +108,9 @@ function M.write_Forecast_gives_hourly(value)
 	if v5 ~= nil then fields.wind_speed_10m = M.write_List_of_any(v5) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Forecast_gives_hourly, { Forecast_gives_hourly }, { Json })
 function M.read_Forecast_gives_hourly(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Forecast_gives_hourly))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_any(fields.precipitation)
@@ -124,31 +125,31 @@ function M.read_Forecast_gives_hourly(value)
 	if v5 == nil and M.is_something(fields.wind_speed_10m) then return nil end
 	return { precipitation = v1, temperature_2m = v2, time = v3, weather_code = v4, wind_speed_10m = v5 }
 end
---: is_function(M.read_Forecast_gives_hourly, { Optional(Json) }, { Optional(Forecast_gives_hourly) })
 
 function M.write_Forecast_gives(value)
 	--: is(value, Forecast_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.hourly = M.write_Forecast_gives_hourly(value.hourly)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Forecast_gives, { Forecast_gives }, { Json })
 function M.read_Forecast_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Forecast_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Forecast_gives_hourly(fields.hourly)
 	if v1 == nil then return nil end
 	return { hourly = v1 }
 end
---: is_function(M.read_Forecast_gives, { Optional(Json) }, { Optional(Forecast_gives) })
 
 function M.forecast(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Forecast_takes)
 	--: is(done, Function({ Optional(Forecast_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.latitude = M.write_number(arguments.latitude)
@@ -164,6 +165,5 @@ function M.forecast(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Forecast_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.forecast, { services.Connection, Forecast_takes, Function({ Optional(Forecast_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

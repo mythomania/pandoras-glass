@@ -5,11 +5,11 @@ local zip = require("packages.zip")
 
 local function vsix(crc32, manifest, files)
 	--: is(crc32, Function({ Number, String }, { Number })); is(manifest, String); is(files, Map(String, String))
+	--: returns(String)
 	local all = {} --: is(all, Map(String, String))
 	for path, content in pairs(files) do all["extension/" .. path] = content end
 	all["extension/package.json"] = manifest
 	return zip(crc32, all)
 end
---: is_function(vsix, { Function({ Number, String }, { Number }), String, Map(String, String) }, { String })
 
 return vsix

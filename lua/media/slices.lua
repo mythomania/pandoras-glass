@@ -12,10 +12,12 @@ function M.run(tools, calculate, told)
 	--: is(tools, results.Tools)
 	--: is(calculate, Function({ Function({}, {}) }, { T }))
 	--: is(told, results.Told(T))
+	--: returns(results.Running)
 	local made, is_stopped = nil, false
 	--: is(made, Optional(results.Done(T)))
 	local go_on = in_pieces(function(pause) made = results.done(calculate(pause)) end)
 	local function slice()
+		--: returns()
 		if is_stopped then return told({ is = "stopped" }) end
 		local until_ms, is_done = tools.now_ms() + SLICE_MS, false
 		local ran, why = attempt(function()
@@ -26,10 +28,8 @@ function M.run(tools, calculate, told)
 		if not is_done then return tools.wake(slice, tools.now_ms()) end
 		told(made or results.failed("nothing was made"))
 	end
-	--: is_function(slice, {}, {})
 	tools.wake(slice, tools.now_ms())
 	return { stop = function() is_stopped = true end }
 end
---: is_function(M.run, { results.Tools, Function({ Function({}, {}) }, { T }), results.Told(T) }, { results.Running })
 
 return M

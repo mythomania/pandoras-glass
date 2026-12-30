@@ -24,27 +24,30 @@ local Radio_originals = weak_map() --: is(Radio_originals, Map(network.Radio, ne
 local Networks_originals = weak_map() --: is(Networks_originals, Map(network.Networks, network.Networks))
 
 function kinds.NetworkKind(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(network.NetworkKind, network.NetworkKind))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.NetworkKind, { Watcher }, { watching.Kind(network.NetworkKind, network.NetworkKind) })
 function texts.NetworkKind(value)
 	--: is(value, network.NetworkKind)
 	return watching.quoted(value)
 end
 
 function kinds.Protection(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(network.Protection, network.Protection))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Protection, { Watcher }, { watching.Kind(network.Protection, network.Protection) })
 function texts.Protection(value)
 	--: is(value, network.Protection)
 	return watching.quoted(value)
 end
 
 function kinds.InIt(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(network.InIt, network.InIt))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.InIt, { Watcher }, { watching.Kind(network.InIt, network.InIt) })
 function texts.InIt(_)
 	--: is(_, network.InIt)
 	return "InIt"
@@ -52,13 +55,15 @@ end
 
 function kinds.NeedsPassword(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(network.NeedsPassword, network.NeedsPassword))
 	local function unwrap(value)
 		--: is(value, network.NeedsPassword)
+		--: returns(network.NeedsPassword)
 		return NeedsPassword_originals[value] or value
 	end
-	--: is_function(unwrap, { network.NeedsPassword }, { network.NeedsPassword })
 	local function wrap(value)
 		--: is(value, network.NeedsPassword)
+		--: returns(network.NeedsPassword)
 		local own_go_on = value.go_on
 		local kept = {} --: is(kept, List(network.NeedsPassword))
 		local function on() return kept[1] or value end
@@ -77,10 +82,8 @@ function kinds.NeedsPassword(watcher)
 		NeedsPassword_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { network.NeedsPassword }, { network.NeedsPassword })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.NeedsPassword, { Watcher }, { watching.Kind(network.NeedsPassword, network.NeedsPassword) })
 function texts.NeedsPassword(value)
 	--: is(value, network.NeedsPassword)
 	return watching.fields("NeedsPassword", watching.field("is_first", watching.boolean_text(value.is_first)))
@@ -94,6 +97,7 @@ end
 
 function kinds.Joined(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(network.Joined, network.Joined))
 	local function unwrap(value)
 		--: is(value, network.Joined)
 		if value.is == "joined" then return kinds.InIt(watcher).unwrap(value)
@@ -106,7 +110,6 @@ function kinds.Joined(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Joined, { Watcher }, { watching.Kind(network.Joined, network.Joined) })
 function texts.Joined(value)
 	--: is(value, network.Joined)
 		if value.is == "joined" then return texts.InIt(value)
@@ -121,13 +124,15 @@ end
 
 function kinds.Network(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(network.Network, network.Network))
 	local function unwrap(value)
 		--: is(value, network.Network)
+		--: returns(network.Network)
 		return Network_originals[value] or value
 	end
-	--: is_function(unwrap, { network.Network }, { network.Network })
 	local function wrap(value)
 		--: is(value, network.Network)
+		--: returns(network.Network)
 		local own_join = value.join
 		local own_leave = value.leave
 		local own_forget = value.forget
@@ -158,10 +163,8 @@ function kinds.Network(watcher)
 		Network_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { network.Network }, { network.Network })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Network, { Watcher }, { watching.Kind(network.Network, network.Network) })
 function texts.Network(value)
 	--: is(value, network.Network)
 	return watching.fields("Network", watching.field("name", watching.quoted(value.name)) .. watching.field("of_kind", texts.NetworkKind(value.of_kind)) .. watching.field("is_joined", watching.boolean_text(value.is_joined)) .. watching.field("is_known", watching.boolean_text(value.is_known)) .. watching.field("is_in_reach", watching.boolean_text(value.is_in_reach)) .. watching.field("strength", watching.optional_text(watching.number_text)(value.strength)) .. watching.field("protection", texts.Protection(value.protection)))
@@ -175,13 +178,15 @@ end
 
 function kinds.Radio(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(network.Radio, network.Radio))
 	local function unwrap(value)
 		--: is(value, network.Radio)
+		--: returns(network.Radio)
 		return Radio_originals[value] or value
 	end
-	--: is_function(unwrap, { network.Radio }, { network.Radio })
 	local function wrap(value)
 		--: is(value, network.Radio)
+		--: returns(network.Radio)
 		local own_find_whether_on = value.find_whether_on
 		local own_change = value.change
 		local kept = {} --: is(kept, List(network.Radio))
@@ -203,10 +208,8 @@ function kinds.Radio(watcher)
 		Radio_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { network.Radio }, { network.Radio })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Radio, { Watcher }, { watching.Kind(network.Radio, network.Radio) })
 function texts.Radio(_)
 	--: is(_, network.Radio)
 	return "Radio"
@@ -220,13 +223,15 @@ end
 
 function kinds.Networks(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(network.Networks, network.Networks))
 	local function unwrap(value)
 		--: is(value, network.Networks)
+		--: returns(network.Networks)
 		return Networks_originals[value] or value
 	end
-	--: is_function(unwrap, { network.Networks }, { network.Networks })
 	local function wrap(value)
 		--: is(value, network.Networks)
+		--: returns(network.Networks)
 		local own_list = value.list
 		local own_look_around = value.look_around
 		local own_follow = value.follow
@@ -251,10 +256,8 @@ function kinds.Networks(watcher)
 		Networks_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { network.Networks }, { network.Networks })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Networks, { Watcher }, { watching.Kind(network.Networks, network.Networks) })
 function texts.Networks(value)
 	--: is(value, network.Networks)
 	return watching.fields("Networks", watching.field("radio", watching.optional_text(texts.Radio)(value.radio)))
@@ -270,30 +273,30 @@ end
 function M.NeedsPassword(value, watcher)
 	--: is(value, network.NeedsPassword)
 	--: is(watcher, Watcher)
+	--: returns(network.NeedsPassword)
 	return kinds.NeedsPassword(watcher).wrap(value)
 end
---: is_function(M.NeedsPassword, { network.NeedsPassword, Watcher }, { network.NeedsPassword })
 
 function M.Network(value, watcher)
 	--: is(value, network.Network)
 	--: is(watcher, Watcher)
+	--: returns(network.Network)
 	return kinds.Network(watcher).wrap(value)
 end
---: is_function(M.Network, { network.Network, Watcher }, { network.Network })
 
 function M.Radio(value, watcher)
 	--: is(value, network.Radio)
 	--: is(watcher, Watcher)
+	--: returns(network.Radio)
 	return kinds.Radio(watcher).wrap(value)
 end
---: is_function(M.Radio, { network.Radio, Watcher }, { network.Radio })
 
 function M.Networks(value, watcher)
 	--: is(value, network.Networks)
 	--: is(watcher, Watcher)
+	--: returns(network.Networks)
 	return kinds.Networks(watcher).wrap(value)
 end
---: is_function(M.Networks, { network.Networks, Watcher }, { network.Networks })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -325,6 +328,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "network.NeedsPassword.go_on" then
 		return texts.NeedsPassword(call.on) .. ": go_on(" .. watching.login_text(call.given) .. ")" .. watching.result_text(texts.Joined)(call.result)
 	elseif call.does == "network.Network.join" then
@@ -345,7 +349,6 @@ function M.to_text(call)
 		return texts.Networks(call.on) .. ": follow()" .. watching.heard_text(watching.list_text(texts.Network))(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

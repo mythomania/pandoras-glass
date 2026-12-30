@@ -29,12 +29,14 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(ShelfFolder)
 	local tools = o.tools
 	local items, by_name, names, hearing, count = {}, {}, {}, {}, 0
 	--: is(items, List(Item)); is(by_name, Map(String, Item)); is(names, Map(String, String)); is(hearing, Map(Number, Function({}, {}))); is(count, Number)
 
 	local function path_of(copy)
 		--: is(copy, shelves.Copy)
+		--: returns(Optional(String), Optional(String), Optional(String))
 		local first = copy.formats[1]
 		if not first or first.type ~= handed.OWN then return nil, nil end
 		local _, addresses = handed.read((first.read(0, first.size)) or "")
@@ -42,16 +44,15 @@ function M.new(o)
 		local written, now = at and o.path_of(at), o.now
 		return written and now and now(written) or written, not written and at and thing.place(at) or nil, written
 	end
-	--: is_function(path_of, { shelves.Copy }, { Optional(String), Optional(String), Optional(String) })
 	local function name_for(copy, path, is_taken)
 		--: is(copy, shelves.Copy); is(path, Optional(String)); is(is_taken, Set(String))
+		--: returns(String)
 		local before = names[copy.id]
 		if before then return before end
 		local wanted, number = path and path:match("([^/]+)/*$") or copy.name, 1
 		while is_taken[shelves.numbered(wanted, number)] do number = number + 1 end
 		return shelves.numbered(wanted, number)
 	end
-	--: is_function(name_for, { shelves.Copy, Optional(String), Set(String) }, { String })
 	local function read(told)
 		--: is(told, Function({ List(Item) }, {}))
 		o.history.on_shelf(function(all)
@@ -75,11 +76,12 @@ function M.new(o)
 
 	local function link_to(item, path)
 		--: is(item, Item); is(path, String)
+		--: returns(folders.Link)
 		return { is = "link", told_by = item.copy.id, name = item.name, leads_to = path }
 	end
-	--: is_function(link_to, { Item, String }, { folders.Link })
 	local function find(item, told)
 		--: is(item, Item); is(told, Function({ folders.Entry }, {}))
+		--: returns()
 		local path, at = item.path, item.at
 		local function is_same_place(other)
 			--: is(other, folders.PlacedFile)
@@ -106,11 +108,11 @@ function M.new(o)
 			told({ is = "other", told_by = one.told_by, name = item.name })
 		end)
 	end
-	--: is_function(find, { Item, Function({ folders.Entry }, {}) }, {})
 
 	-- told once, and never before this has returned.
 	local function answer(ask, told)
 		--: is(ask, Function({ results.Told(T) }, {})); is(told, results.Told(T))
+		--: returns(results.Running)
 		local is_over = false
 		local function once(result)
 			--: is(result, results.Result(T))
@@ -122,7 +124,6 @@ function M.new(o)
 		ask(once)
 		return { stop = function() once({ is = "stopped" }) end }
 	end
-	--: is_function(answer, { Function({ results.Told(T) }, {}), results.Told(T) }, { results.Running })
 
 	local function follow(hear)
 		--: is(hear, Function({}, {}))
@@ -146,6 +147,7 @@ function M.new(o)
 				local out = {} --: is(out, List(folders.Entry))
 				local function go_on(i)
 					--: is(i, Number)
+					--: returns()
 					local item = all[i]
 					if not item then return tell(results.part(out)) end
 					find(item, function(entry)
@@ -153,7 +155,6 @@ function M.new(o)
 						go_on(i + 1)
 					end)
 				end
-				--: is_function(go_on, { Number }, {})
 				go_on(1)
 			end)
 		end, told)
@@ -209,6 +210,5 @@ function M.new(o)
 	end } --: is(folder, folders.Folder)
 	return { folder = folder, items = function() return items end, item = function(name) return by_name[name] end, read = read, follow = follow }
 end
---: is_function(M.new, { Options }, { ShelfFolder })
 
 return M

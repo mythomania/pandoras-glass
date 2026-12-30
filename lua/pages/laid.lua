@@ -46,9 +46,9 @@ end
 
 local function none(is_edge)
 	--: is(is_edge, Boolean)
+	--: returns(Margin)
 	return { more = 0, less = 0, usual = 0, is_edge = is_edge }
 end
---: is_function(none, { Boolean }, { Margin })
 
 local function join_all(margin, other)
 	--: is(margin, Margin); is(other, Margin)
@@ -63,6 +63,7 @@ end
 
 function M.behind(flow, number, h)
 	--: is(flow, Flow); is(number, Number); is(h, Number)
+	--: returns(List(Placed))
 	local out, leaf = {}, flow.leaves[number]
 	--: is(out, List(Placed))
 	if not leaf then return out end
@@ -76,29 +77,29 @@ function M.behind(flow, number, h)
 	end
 	return out
 end
---: is_function(M.behind, { Flow, Number, Number }, { List(Placed) })
 
 -- What stands for a picture that isn't there.
 local function label_box(box, what)
 	--: is(box, Box); is(what, boxes.Replaced)
+	--: returns(Box)
 	local style = properties.inherited(box.style)
 	style.display = "block"
 	local lines = { is = "lines", pieces = { { is = "text", text = what.label, style = style, element = box.element, is_opaque = false } }, number = 0 }
 	--: is(lines, boxes.Lines)
 	return { style = style, element = nil, is_own = false, what = lines, marker = nil }
 end
---: is_function(label_box, { Box, boxes.Replaced }, { Box })
 
 -- What is in a box, without what is around it.
 local function bare(box)
 	--: is(box, Box)
+	--: returns(Box)
 	return { style = box.style, element = nil, is_own = false, what = box.what, marker = nil }
 end
---: is_function(bare, { Box }, { Box })
 
 -- The same box, as wide as that, and without margins.
 local function held(box, w)
 	--: is(box, Box); is(w, Number)
+	--: returns(Box)
 	local own = properties.inherited(box.style)
 	for _, name in ipairs(properties.names()) do properties.copy(name, own, box.style) end
 	local none = { px = 0, percent = 0 }
@@ -107,10 +108,10 @@ local function held(box, w)
 	own.margin_left, own.margin_right, own.margin_top, own.margin_bottom = none, none, none, none
 	return { style = own, element = box.element, is_own = true, what = box.what, marker = nil }
 end
---: is_function(held, { Box, Number }, { Box })
 
 function M.new(boxed, options)
 	--: is(boxed, boxes.Tree); is(options, Options)
+	--: returns(Layer)
 	local prepared = weak_map()
 	--: is(prepared, Map(boxes.Lines, inline.Prepared))
 	local atom_places = weak_map()
@@ -119,6 +120,7 @@ function M.new(boxed, options)
 
 	local function read(box, lines)
 		--: is(box, Box); is(lines, boxes.Lines)
+		--: returns(inline.Prepared)
 		local known = prepared[lines]
 		if known then return known end
 		local pieces = {}
@@ -130,7 +132,6 @@ function M.new(boxed, options)
 		prepared[lines] = made
 		return made
 	end
-	--: is_function(read, { Box, boxes.Lines }, { inline.Prepared })
 
 	-- Sizes -------------------------------------------------------------------------------------------------------------------
 
@@ -144,6 +145,7 @@ function M.new(boxed, options)
 	-- Of something with a size of its own, with border and padding.
 	local function size_of(box, what, avail)
 		--: is(box, Box); is(what, boxes.Replaced); is(avail, Number)
+		--: returns(Number, Number)
 		local style = box.style
 		local edges = placed.edges(style, avail)
 		local across, down = edges.left + edges.right, edges.top + edges.bottom
@@ -209,7 +211,6 @@ function M.new(boxed, options)
 		end
 		return max(least_w, min(w, most_w)) + across, max(least_h, min(h, most_h)) + down
 	end
-	--: is_function(size_of, { Box, boxes.Replaced, Number }, { Number, Number })
 
 	local known_inner, known_outer = weak_map(), weak_map()
 	--: is(known_inner, Map(Box, Two)); is(known_outer, Map(Box, Two))
@@ -218,6 +219,7 @@ function M.new(boxed, options)
 	local made_tables = nil
 	--: is(made_tables, Optional(tables.Tables))
 	local function table_layer()
+		--: returns(tables.Tables)
 		local known = made_tables
 		if known then return known end
 		local made = tables.new({ inner_widths = inner_widths, inside = inside, block_widths = block_widths, block = function(box, width)
@@ -229,10 +231,10 @@ function M.new(boxed, options)
 		made_tables = made
 		return made
 	end
-	--: is_function(table_layer, {}, { tables.Tables })
 
 	function inner_widths(box)
 		--: is(box, Box)
+		--: returns(Number, Number)
 		local known = known_inner[box]
 		if known then return known[1], known[2] end
 		local what, least, most = box.what, 0, 0
@@ -250,11 +252,11 @@ function M.new(boxed, options)
 		known_inner[box] = { least, most }
 		return least, most
 	end
-	--: is_function(inner_widths, { Box }, { Number, Number })
 
 	-- The same with all around it, margins included.
 	function block_widths(box)
 		--: is(box, Box)
+		--: returns(Number, Number)
 		local known = known_outer[box]
 		if known then return known[1], known[2] end
 		local style, what = box.style, box.what
@@ -290,17 +292,16 @@ function M.new(boxed, options)
 		known_outer[box] = { least, most }
 		return least, most
 	end
-	--: is_function(block_widths, { Box }, { Number, Number })
 
 	-- How high the line of a marker is, and where its baseline is in there.
 	local function line_of(style)
 		--: is(style, Style)
+		--: returns(Number, Number)
 		local size = properties.shown_size(style)
 		local metrics = options.fonts.of(style.families, style.weight, style.is_italic).metrics(size)
 		local tallest = style.line_px or style.line_factor and style.line_factor * size or metrics.ascent + metrics.descent + floor(metrics.gap + 0.5)
 		return tallest, metrics.ascent + floor((tallest - metrics.ascent - metrics.descent) / 2)
 	end
-	--: is_function(line_of, { Style }, { Number, Number })
 
 	-- What stands before list items, beside a leaf.
 	local function put_markers(into, markers, baseline)
@@ -340,6 +341,7 @@ function M.new(boxed, options)
 
 	local function numbers(box)
 		--: is(box, Box)
+		--: returns(Number, Number)
 		local from, to, what = huge, 0, box.what
 		if what.is == "lines" then
 			from, to = what.number, what.number
@@ -370,7 +372,6 @@ function M.new(boxed, options)
 		else return from, to end
 		return from, to
 	end
-	--: is_function(numbers, { Box }, { Number, Number })
 
 	-- Whether a box holds the margins of what is in it.
 	local function holds(style)
@@ -380,15 +381,16 @@ function M.new(boxed, options)
 
 	local function edge_of(box)
 		--: is(box, Box)
+		--: returns(String)
 		local name = options.is_quirky and box.element and box.element.name or ""
 		return name == "body" and name or (name == "td" or name == "th") and "cell" or ""
 	end
-	--: is_function(edge_of, { Box }, { String })
 
 	-- Lays out what is in a box, as a row of leaves in a width; only what comes one after another, not what is in the leaves. tall: how high the box is, if that is known. markers: that stand beside its first line.
 	-- edge: what this is the inside of, if usual margins don't count at its edge: "body", "cell", or ""
 	local function flow_of(all, width, tall, around, markers, edge)
 		--: is(edge, String); is(all, List(Box)); is(width, Number); is(tall, Optional(Number)); is(around, Style); is(markers, List(Waiting))
+		--: returns(Flow)
 		local flow = { leaves = {}, containers = {}, waiting = {}, below = 0, lead = none(false), trail = none(false) }
 		--: is(flow, Flow)
 		local leaves = flow.leaves
@@ -454,6 +456,7 @@ function M.new(boxed, options)
 
 		local function add(box, x, wide, high, outside)
 			--: is(box, Box); is(x, Number); is(wide, Number); is(high, Optional(Number)); is(outside, Style)
+			--: returns()
 			local style, what = box.style, box.what
 			if not box.is_own then
 				if what.is == "lines" then
@@ -641,7 +644,6 @@ function M.new(boxed, options)
 			end
 			join(margin, placed.at(style.margin_bottom, wide), style.has_usual_bottom)
 		end
-		--: is_function(add, { Box, Number, Number, Optional(Number), Style }, {})
 
 		for _, one in ipairs(all) do add(one, 0, width, tall, around) end
 		flow.below, flow.trail, flow.waiting = offset, margin, markers
@@ -649,11 +651,11 @@ function M.new(boxed, options)
 		if not is_solid then flow.lead, flow.trail = margin, none(false) end
 		return flow
 	end
-	--: is_function(flow_of, { List(Box), Number, Optional(Number), Style, List(Waiting), String }, { Flow })
 
 	-- All leaves of a flow in their places. has_lead, has_trail: whether the margins at its top and bottom are in it.
 	function place(flow, width, has_lead, has_trail)
 		--: is(flow, Flow); is(width, Number); is(has_lead, Boolean); is(has_trail, Boolean)
+		--: returns(Placed)
 		local whole = placed.new(0, 0, width, 0)
 		local y = has_lead and sum(flow.lead) or 0
 		local widest = 0
@@ -688,11 +690,11 @@ function M.new(boxed, options)
 		whole.h, whole.content_h, whole.content_w = max(0, y), max(0, y), widest
 		return whole
 	end
-	--: is_function(place, { Flow, Number, Boolean, Boolean }, { Placed })
 
 	-- What is in a box, laid out in a width: its margins are in it.
 	function inside(box, width)
 		--: is(box, Box); is(width, Number)
+		--: returns(Placed)
 		local what = box.what
 		if what.is == "lines" then
 			local laid = read(box, what).lay(width)
@@ -712,11 +714,11 @@ function M.new(boxed, options)
 		--: is(all, List(Box))
 		return place(flow_of(all, width, nil, box.style, {}, edge_of(box)), width, true, true)
 	end
-	--: is_function(inside, { Box, Number }, { Placed })
 
 	-- The box of something that isn't made of text, or of what stands for it.
 	function thing(box, what, w, h, avail)
 		--: is(box, Box); is(what, boxes.Replaced); is(w, Number); is(h, Number); is(avail, Number)
+		--: returns(Placed)
 		local style = box.style
 		local own = placed.new(0, 0, w, h)
 		local edges = placed.edges(style, avail)
@@ -747,16 +749,17 @@ function M.new(boxed, options)
 		end
 		return own
 	end
-	--: is_function(thing, { Box, boxes.Replaced, Number, Number, Number }, { Placed })
 
 	-- What stands in a line like a letter.
 	function atom_of(box)
 		--: is(box, Box)
+		--: returns(inline.Atom)
 		local style, what = box.style, box.what
 		local key = nil
 		--: is(key, Optional(inline.Atom))
 		local function lay(room)
 			--: is(room, Number)
+			--: returns(inline.Size)
 			local left, right, top, bottom = placed.at(style.margin_left, room), placed.at(style.margin_right, room), placed.at(style.margin_top, room), placed.at(style.margin_bottom, room)
 			if box.marker then left, right, top, bottom = 0, 0, 0, 0 end
 			local own = nil
@@ -793,13 +796,11 @@ function M.new(boxed, options)
 			if what.is == "replaced" then is_check = what.kind == "check" else end
 			return { w = offset.w, h = offset.h, baseline = is_check and offset.h - bottom or is_flat and offset.h or top + (own.last or own.h) }
 		end
-		--: is_function(lay, { Number }, { inline.Size })
 		local atom = { widths = function() return block_widths(box) end, lay = lay }
 		--: is(atom, inline.Atom)
 		key = atom
 		return atom
 	end
-	--: is_function(atom_of, { Box }, { inline.Atom })
 
 	return {
 		flow = function(width, height)
@@ -818,6 +819,5 @@ function M.new(boxed, options)
 		end,
 	}
 end
---: is_function(M.new, { boxes.Tree, Options }, { Layer })
 
 return M

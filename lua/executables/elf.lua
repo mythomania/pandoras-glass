@@ -44,25 +44,35 @@ local SHT_SYMTAB, SHT_NOBITS = 2, 8
 
 function M.matches(begins)
 	--: is(begins, String)
+	--: returns(Boolean)
 	return begins:sub(1, 4) == "\127ELF"
 end
---: is_function(M.matches, { String }, { Boolean })
 
 function M.read(view)
 	--: is(view, windows.View)
+	--: returns(Found)
 	local ident = view.part(0, 16)
 	if not M.matches(ident) then error("not an ELF file", 0) end
 	local class, order = ident:byte(5) or 0, ident:byte(6) or 0
 	if class ~= 1 and class ~= 2 or order ~= 1 and order ~= 2 then error("not an ELF file", 0) end
 	local is_wide, is_big = class == 2, order == 2
 	local word = is_wide and 8 or 4
-	local function u16(at) return view.number(at, 2, is_big) end
-	--: is_function(u16, { Number }, { Number })
-	local function u32(at) return view.number(at, 4, is_big) end
-	--: is_function(u32, { Number }, { Number })
+	local function u16(at)
+		--: is(at, Number)
+		--: returns(Number)
+		return view.number(at, 2, is_big)
+	end
+	local function u32(at)
+		--: is(at, Number)
+		--: returns(Number)
+		return view.number(at, 4, is_big)
+	end
 	-- An address, an offset or a size: 4 or 8 bytes.
-	local function long(at) return view.number(at, word, is_big) end
-	--: is_function(long, { Number }, { Number })
+	local function long(at)
+		--: is(at, Number)
+		--: returns(Number)
+		return view.number(at, word, is_big)
+	end
 	local kind, machine = u16(16), u16(18)
 	local program_at, section_at = long(24 + word), long(24 + 2 * word)
 	local rest = 24 + 3 * word + 4
@@ -85,10 +95,10 @@ function M.read(view)
 	end
 	local function place_of(address)
 		--: is(address, Number)
+		--: returns(Optional(Number))
 		for _, one in ipairs(loads) do if address >= one.address and address < one.address + one.size then return one.at + address - one.address end end
 		return nil
 	end
-	--: is_function(place_of, { Number }, { Optional(Number) })
 
 	local is_pie = false
 	if dynamic_at then
@@ -146,6 +156,5 @@ function M.read(view)
 	end
 	return found
 end
---: is_function(M.read, { windows.View }, { Found })
 
 return M

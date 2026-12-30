@@ -21,48 +21,49 @@ function M.is_something(value)
 end
 function M.write_any(value)
 	--: is(value, Json)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_any, { Json }, { Json })
 function M.read_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Json))
 	return value
 end
---: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
 function M.write_text(value)
 	--: is(value, String)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_text, { String }, { Json })
 M.read_text = schema.text
 function M.write_number(value)
 	--: is(value, Number)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_number, { Number }, { Json })
 M.read_number = schema.number
 function M.write_boolean(value)
 	--: is(value, Boolean)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_boolean, { Boolean }, { Json })
 function M.read_boolean(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
 
 function M.write_List_of_number(value)
 	--: is(value, List(Number))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_number(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_number, { List(Number) }, { Json })
 function M.read_List_of_number(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Number)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Number))
 	if not items then return nil end
@@ -73,18 +74,18 @@ function M.read_List_of_number(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_number, { Optional(Json) }, { Optional(List(Number)) })
 
 function M.write_List_of_List_of_number(value)
 	--: is(value, List(List(Number)))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_List_of_number(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_List_of_number, { List(List(Number)) }, { Json })
 function M.read_List_of_List_of_number(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(List(Number))))
 	local items, own = schema.items(value), {}
 	--: is(own, List(List(Number)))
 	if not items then return nil end
@@ -95,28 +96,28 @@ function M.read_List_of_List_of_number(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_List_of_number, { Optional(Json) }, { Optional(List(List(Number))) })
 
 function M.write_Route_gives_routes_item_geometry(value)
 	--: is(value, Route_gives_routes_item_geometry)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.coordinates = M.write_List_of_List_of_number(value.coordinates)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Route_gives_routes_item_geometry, { Route_gives_routes_item_geometry }, { Json })
 function M.read_Route_gives_routes_item_geometry(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Route_gives_routes_item_geometry))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_List_of_number(fields.coordinates)
 	if v1 == nil then return nil end
 	return { coordinates = v1 }
 end
---: is_function(M.read_Route_gives_routes_item_geometry, { Optional(Json) }, { Optional(Route_gives_routes_item_geometry) })
 
 function M.write_Route_gives_routes_item_legs_item_steps_item_maneuver(value)
 	--: is(value, Route_gives_routes_item_legs_item_steps_item_maneuver)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.location = M.write_List_of_number(value.location)
@@ -124,9 +125,9 @@ function M.write_Route_gives_routes_item_legs_item_steps_item_maneuver(value)
 	if v2 ~= nil then fields.type = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Route_gives_routes_item_legs_item_steps_item_maneuver, { Route_gives_routes_item_legs_item_steps_item_maneuver }, { Json })
 function M.read_Route_gives_routes_item_legs_item_steps_item_maneuver(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Route_gives_routes_item_legs_item_steps_item_maneuver))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_number(fields.location)
@@ -135,10 +136,10 @@ function M.read_Route_gives_routes_item_legs_item_steps_item_maneuver(value)
 	if v2 == nil and M.is_something(fields.type) then return nil end
 	return { location = v1, type = v2 }
 end
---: is_function(M.read_Route_gives_routes_item_legs_item_steps_item_maneuver, { Optional(Json) }, { Optional(Route_gives_routes_item_legs_item_steps_item_maneuver) })
 
 function M.write_Route_gives_routes_item_legs_item_steps_item(value)
 	--: is(value, Route_gives_routes_item_legs_item_steps_item)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.distance = M.write_number(value.distance)
@@ -148,9 +149,9 @@ function M.write_Route_gives_routes_item_legs_item_steps_item(value)
 	if v4 ~= nil then fields.name = M.write_text(v4) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Route_gives_routes_item_legs_item_steps_item, { Route_gives_routes_item_legs_item_steps_item }, { Json })
 function M.read_Route_gives_routes_item_legs_item_steps_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Route_gives_routes_item_legs_item_steps_item))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.distance)
@@ -163,18 +164,18 @@ function M.read_Route_gives_routes_item_legs_item_steps_item(value)
 	if v4 == nil and M.is_something(fields.name) then return nil end
 	return { distance = v1, duration = v2, maneuver = v3, name = v4 }
 end
---: is_function(M.read_Route_gives_routes_item_legs_item_steps_item, { Optional(Json) }, { Optional(Route_gives_routes_item_legs_item_steps_item) })
 
 function M.write_List_of_Route_gives_routes_item_legs_item_steps_item(value)
 	--: is(value, List(Route_gives_routes_item_legs_item_steps_item))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Route_gives_routes_item_legs_item_steps_item(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Route_gives_routes_item_legs_item_steps_item, { List(Route_gives_routes_item_legs_item_steps_item) }, { Json })
 function M.read_List_of_Route_gives_routes_item_legs_item_steps_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Route_gives_routes_item_legs_item_steps_item)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Route_gives_routes_item_legs_item_steps_item))
 	if not items then return nil end
@@ -185,36 +186,36 @@ function M.read_List_of_Route_gives_routes_item_legs_item_steps_item(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Route_gives_routes_item_legs_item_steps_item, { Optional(Json) }, { Optional(List(Route_gives_routes_item_legs_item_steps_item)) })
 
 function M.write_Route_gives_routes_item_legs_item(value)
 	--: is(value, Route_gives_routes_item_legs_item)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.steps = M.write_List_of_Route_gives_routes_item_legs_item_steps_item(value.steps)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Route_gives_routes_item_legs_item, { Route_gives_routes_item_legs_item }, { Json })
 function M.read_Route_gives_routes_item_legs_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Route_gives_routes_item_legs_item))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_Route_gives_routes_item_legs_item_steps_item(fields.steps)
 	if v1 == nil then return nil end
 	return { steps = v1 }
 end
---: is_function(M.read_Route_gives_routes_item_legs_item, { Optional(Json) }, { Optional(Route_gives_routes_item_legs_item) })
 
 function M.write_List_of_Route_gives_routes_item_legs_item(value)
 	--: is(value, List(Route_gives_routes_item_legs_item))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Route_gives_routes_item_legs_item(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Route_gives_routes_item_legs_item, { List(Route_gives_routes_item_legs_item) }, { Json })
 function M.read_List_of_Route_gives_routes_item_legs_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Route_gives_routes_item_legs_item)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Route_gives_routes_item_legs_item))
 	if not items then return nil end
@@ -225,10 +226,10 @@ function M.read_List_of_Route_gives_routes_item_legs_item(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Route_gives_routes_item_legs_item, { Optional(Json) }, { Optional(List(Route_gives_routes_item_legs_item)) })
 
 function M.write_Route_gives_routes_item(value)
 	--: is(value, Route_gives_routes_item)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.distance = M.write_number(value.distance)
@@ -237,9 +238,9 @@ function M.write_Route_gives_routes_item(value)
 	fields.legs = M.write_List_of_Route_gives_routes_item_legs_item(value.legs)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Route_gives_routes_item, { Route_gives_routes_item }, { Json })
 function M.read_Route_gives_routes_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Route_gives_routes_item))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.distance)
@@ -252,18 +253,18 @@ function M.read_Route_gives_routes_item(value)
 	if v4 == nil then return nil end
 	return { distance = v1, duration = v2, geometry = v3, legs = v4 }
 end
---: is_function(M.read_Route_gives_routes_item, { Optional(Json) }, { Optional(Route_gives_routes_item) })
 
 function M.write_List_of_Route_gives_routes_item(value)
 	--: is(value, List(Route_gives_routes_item))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Route_gives_routes_item(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Route_gives_routes_item, { List(Route_gives_routes_item) }, { Json })
 function M.read_List_of_Route_gives_routes_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Route_gives_routes_item)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Route_gives_routes_item))
 	if not items then return nil end
@@ -274,10 +275,10 @@ function M.read_List_of_Route_gives_routes_item(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Route_gives_routes_item, { Optional(Json) }, { Optional(List(Route_gives_routes_item)) })
 
 function M.write_Route_gives(value)
 	--: is(value, Route_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.code = M.write_text(value.code)
@@ -287,9 +288,9 @@ function M.write_Route_gives(value)
 	if v3 ~= nil then fields.routes = M.write_List_of_Route_gives_routes_item(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Route_gives, { Route_gives }, { Json })
 function M.read_Route_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Route_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.code)
@@ -300,13 +301,13 @@ function M.read_Route_gives(value)
 	if v3 == nil and M.is_something(fields.routes) then return nil end
 	return { code = v1, message = v2, routes = v3 }
 end
---: is_function(M.read_Route_gives, { Optional(Json) }, { Optional(Route_gives) })
 
 function M.route(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Route_takes)
 	--: is(done, Function({ Optional(Route_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.profile = M.write_text(arguments.profile)
@@ -323,6 +324,5 @@ function M.route(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Route_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.route, { services.Connection, Route_takes, Function({ Optional(Route_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

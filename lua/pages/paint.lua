@@ -35,6 +35,7 @@ local function alpha(color) return floor(color / 0x1000000) end
 -- The color of an edge that is in the shade or in the light, as Chromium has them.
 local function shaded(color, is_dark)
 	--: is(color, Number); is(is_dark, Boolean)
+	--: returns(Number)
 	local r, g, b = floor(color / 0x10000) % 256, floor(color / 0x100) % 256, color % 256
 	local solid, v = floor(color / 0x1000000) * 0x1000000, max(r, g, b) / 255
 	if v == 0 then return solid + (is_dark and 0x545454 or 0xA8A8A8) end
@@ -42,19 +43,19 @@ local function shaded(color, is_dark)
 	local k = is_dark and max(0, v - 0.33) / v or (v + 0.33) / v
 	return solid + floor(r * k + 0.5) * 0x10000 + floor(g * k + 0.5) * 0x100 + floor(b * k + 0.5)
 end
---: is_function(shaded, { Number, Boolean }, { Number })
 
 -- The eight radii of a box, made smaller together if they don't fit (CSS Backgrounds 3, 4.5); nil if it has none.
 local function radii(style, w, h, has_left, has_right, has_top, has_bottom)
 	--: is(style, Style); is(w, Number); is(h, Number); is(has_left, Boolean); is(has_right, Boolean); is(has_top, Boolean); is(has_bottom, Boolean)
+	--: returns(Optional(List(Number)))
 	local function corner(own, is_there)
 		--: is(own, properties.Corner); is(is_there, Boolean)
+		--: returns(Number, Number)
 		if not is_there then return 0, 0 end
 		local across, down = max(0, placed.at(own.across, w)), max(0, placed.at(own.down, h))
 		if across == 0 or down == 0 then return 0, 0 end
 		return across, down
 	end
-	--: is_function(corner, { properties.Corner, Boolean }, { Number, Number })
 	local a, b = corner(style.corner_top_left, has_left and has_top)
 	local c, d = corner(style.corner_top_right, has_right and has_top)
 	local e, f = corner(style.corner_bottom_right, has_right and has_bottom)
@@ -67,10 +68,10 @@ local function radii(style, w, h, has_left, has_right, has_top, has_bottom)
 	if d + f > h then k = min(k, h / (d + f)) end
 	return { a * k, b * k, c * k, d * k, e * k, f * k, g * k, i * k }
 end
---: is_function(radii, { Style, Number, Number, Boolean, Boolean, Boolean, Boolean }, { Optional(List(Number)) })
 
 local function polygon(points)
 	--: is(points, List(Number))
+	--: returns(shapes.Shape)
 	local contour = {}
 	--: is(contour, harfbuzz.Contour)
 	for i = 1, #points, 2 do
@@ -80,11 +81,11 @@ local function polygon(points)
 	end
 	return { path = { contour } }
 end
---: is_function(polygon, { List(Number) }, { shapes.Shape })
 
 -- What is left of a box without its edges: top, right, bottom, left.
 local function inset(x, y, w, h, corners, edges)
 	--: is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(corners, Optional(List(Number))); is(edges, List(Number))
+	--: returns(shapes.Shape)
 	local top, right, bottom, left = edges[1] or 0, edges[2] or 0, edges[3] or 0, edges[4] or 0
 	local own = nil
 	--: is(own, Optional(List(Number)))
@@ -95,7 +96,6 @@ local function inset(x, y, w, h, corners, edges)
 	end
 	return { x = x + left, y = y + top, w = max(0, w - left - right), h = max(0, h - top - bottom), corners = own }
 end
---: is_function(inset, { Number, Number, Number, Number, Optional(List(Number)), List(Number) }, { shapes.Shape })
 
 -- One line of a border or under text, along x or y: how it's drawn if it's not in one piece. at: across it.
 local function pattern(list, how, x0, x1, at, thick, color, is_across)
@@ -109,12 +109,12 @@ local function pattern(list, how, x0, x1, at, thick, color, is_across)
 	-- How many there are, so that the gaps come closest to what they should be, and it ends with one (Chromium's StyledStrokeData).
 	local function fitting(all, size, gap)
 		--: is(all, Number); is(size, Number); is(gap, Number)
+		--: returns(Number, Number)
 		local few = max(1, floor((all + gap) / (size + gap)))
 		local wide, narrow = few > 1 and (all - few * size) / (few - 1) or math.huge, (all - (few + 1) * size) / few
 		if narrow <= 0 or abs(wide - gap) < abs(narrow - gap) then return few, wide end
 		return few + 1, narrow
 	end
-	--: is_function(fitting, { Number, Number, Number }, { Number, Number })
 	if how == "dotted" and thick > 2 then
 		-- Round ones, the first and last at the ends.
 		if long <= thick then
@@ -144,11 +144,11 @@ end
 -- Which: 1 top, 2 right, 3 bottom, 4 left.
 local function side_colors(how, color, which)
 	--: is(how, String); is(color, Number); is(which, Number)
+	--: returns(Number, Number)
 	local is_lit = which == 2 or which == 3
 	if how == "inset" or how == "groove" then return shaded(color, not is_lit), shaded(color, is_lit) end
 	return shaded(color, is_lit), shaded(color, not is_lit)
 end
---: is_function(side_colors, { String, Number, Number }, { Number, Number })
 
 local function border(list, style, x, y, w, h, corners, has_left, has_right, has_top, has_bottom)
 	--: is(list, List_); is(style, Style); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(corners, Optional(List(Number))); is(has_left, Boolean); is(has_right, Boolean); is(has_top, Boolean); is(has_bottom, Boolean)
@@ -270,6 +270,7 @@ end
 -- Where letters go through a line below them: from, to, from, to, sorted.
 local function crossings(bit, top, bottom)
 	--: is(bit, inline.TextBit); is(top, Number); is(bottom, Number)
+	--: returns(List(Stretch))
 	local out, run = {}, bit.drawn.runs[1]
 	--: is(out, List(Stretch))
 	if not run then return out end
@@ -302,7 +303,6 @@ local function crossings(bit, top, bottom)
 	end)
 	return out
 end
---: is_function(crossings, { inline.TextBit, Number, Number }, { List(Stretch) })
 
 local function text_line(list, bit, one, x, y)
 	--: is(list, List_); is(bit, inline.TextBit); is(one, properties.Decoration); is(x, Number); is(y, Number)
@@ -338,6 +338,7 @@ end
 -- Which of its code points have other colors, as draw.list's text_line takes them.
 local function colored(bit, tints)
 	--: is(bit, inline.TextBit); is(tints, List(Tint))
+	--: returns(List(layouts.Colored))
 	local para, out = bit.para, {} --: is(out, List(layouts.Colored))
 	local from, to = 1, #tints + 1
 	while from < to do
@@ -356,7 +357,6 @@ local function colored(bit, tints)
 	end
 	return out
 end
---: is_function(colored, { inline.TextBit, List(Tint) }, { List(layouts.Colored) })
 
 local function letters(list, bit, x, y, color, over, colors, halo)
 	--: is(list, List_); is(bit, inline.TextBit); is(x, Number); is(y, Number); is(color, Number); is(over, Optional(lists.Over))
@@ -514,23 +514,24 @@ local lines_made = weak_map()
 -- The line that <hr> is, unless somebody has said a color for it, has colors that its gray doesn't lead to.
 local function lit(style)
 	--: is(style, Style)
+	--: returns(Style)
 	local known = lines_made[style]
 	if known then return known end
 	local own = properties.inherited(style)
 	for _, name in ipairs(properties.names()) do properties.copy(name, own, style) end
 	local function edge(side)
 		--: is(side, Edge)
+		--: returns(Edge)
 		return { width = side.width, style = side.style, color = (side.color or style.color) == GRAY and 0xFFEEEEEE or side.color }
 	end
-	--: is_function(edge, { Edge }, { Edge })
 	own.border_top, own.border_right, own.border_bottom, own.border_left = edge(style.border_top), edge(style.border_right), edge(style.border_bottom), edge(style.border_left)
 	lines_made[style] = own
 	return own
 end
---: is_function(lit, { Style }, { Style })
 
 function draw(list, one, x, y, options)
 	--: is(list, List_); is(one, Placed); is(x, Number); is(y, Number); is(options, Options)
+	--: returns()
 	x, y = x + one.x, y + one.y
 	local into = one.opacity < 1 and lists.new() or list
 	local style = one.style
@@ -552,11 +553,11 @@ function draw(list, one, x, y, options)
 	end
 	if into ~= list then list:group(into, { solid = one.opacity }) end
 end
---: is_function(draw, { List_, Placed, Number, Number, Options }, {})
 M.into = draw
 
 function M.canvas(page, styling)
 	--: is(page, tree.Page); is(styling, styles.Styling)
+	--: returns(Number, Optional(Element))
 	local root = page.root
 	local own = styling.of(root).style
 	if alpha(own.background) > 0 then return own.background, root end
@@ -569,6 +570,5 @@ function M.canvas(page, styling)
 	end
 	return 0, nil
 end
---: is_function(M.canvas, { tree.Page, styles.Styling }, { Number, Optional(Element) })
 
 return M

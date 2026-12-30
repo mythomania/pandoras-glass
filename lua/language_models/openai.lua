@@ -20,15 +20,16 @@ local ENDS = { stop = "finished", length = "too long", content_filter = "refused
 
 local function object(fields)
 	--: is(fields, schema.Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { schema.Fields }, { Json })
 
 return function(options)
 	--: is(options, Options)
 	local how = { tools = options.tools, reach = options.reach, path = options.base .. "/chat/completions", headers = options.headers, silent_ms = options.silent_ms } --: is(how, events.Options)
 	local function model_of(name)
 		--: is(name, String)
+		--: returns(model.Model)
 		return { name = name, ask = function(question, told)
 			local messages = {}
 			--: is(messages, List(Json))
@@ -54,7 +55,6 @@ return function(options)
 			end, told)
 		end }
 	end
-	--: is_function(model_of, { String }, { model.Model })
 	return { list_models = function(told)
 		return events.get(how, options.base .. "/models", function(result)
 			if result.is ~= "done" then return told(result) end

@@ -66,18 +66,18 @@ return function(sys)
 		--: Source = { track = Number, tiles = Optional(Tiles), properties = Optional(heif.Properties) }
 
 		local function packet_of()
+			--: returns(ffmpeg.AVPacket)
 			local packet = f.av_packet_alloc()
 			if not packet then error("there isn't enough memory", 0) end
 			return packet
 		end
-		--: is_function(packet_of, {}, { ffmpeg.AVPacket })
 
 		local function frame_of()
+			--: returns(ffmpeg.AVFrame)
 			local frame = f.av_frame_alloc()
 			if not frame then error("there isn't enough memory", 0) end
 			return frame
 		end
-		--: is_function(frame_of, {}, { ffmpeg.AVFrame })
 
 		-- is_strict: that something seems to be broken is an error then, and otherwise as much is shown as there is.
 		local function context_of(film, track, lowres, is_strict, threads)
@@ -86,6 +86,7 @@ return function(sys)
 			--: is(lowres, Number)
 			--: is(is_strict, Boolean)
 			--: is(threads, Number)
+			--: returns(ffmpeg.AVCodecContext)
 			local stream = track < f.AVFormatContext_nb_streams(film) and f.AVFormatContext_streams(film, track)
 			local about = stream and f.AVStream_codecpar(stream)
 			if not stream or not about then error("the file has changed", 0) end
@@ -105,7 +106,6 @@ return function(sys)
 			check(is_open, "it can't be decoded", reason)
 			return context
 		end
-		--: is_function(context_of, { ffmpeg.AVFormatContext, Number, Number, Boolean, Number }, { ffmpeg.AVCodecContext })
 
 		-- FFmpeg goes by the colors in the bytes. But "colr" is what counts in such a file.
 		local function say_colors(frame, colors)
@@ -136,6 +136,7 @@ return function(sys)
 			--: is(is_strict, Optional(Boolean))
 			--: is(source, Source)
 			--: is(lowres, Number)
+			--: returns(Decoder)
 			local film, track = opener.open(true), source.track
 			local context = context_of(film, track, lowres, is_strict == true, THREADS)
 			local past = {} --: is(past, List(Past))
@@ -144,7 +145,6 @@ return function(sys)
 			--: is(decoder, Decoder)
 			return decoder
 		end
-		--: is_function(begin, { Source, Number, Optional(Boolean) }, { Decoder })
 
 		local function finish(decoder)
 			--: is(decoder, Decoder)
@@ -160,6 +160,7 @@ return function(sys)
 		-- Decodes the next one. Returns false if there is none.
 		local function step(decoder)
 			--: is(decoder, Decoder)
+			--: returns(Boolean)
 			local film, context = decoder.film, decoder.context
 			if not film or not context then return false end
 			local frame = decoder.frame or frame_of()
@@ -194,7 +195,6 @@ return function(sys)
 				f.av_packet_free(packet)
 			end
 		end
-		--: is_function(step, { Decoder }, { Boolean })
 
 		-- What is in the file --------------------------------------------------
 
@@ -208,17 +208,18 @@ return function(sys)
 		local function area(film, i)
 			--: is(film, ffmpeg.AVFormatContext)
 			--: is(i, Number)
+			--: returns(Number)
 			local stream = f.AVFormatContext_streams(film, i)
 			local about = stream and f.AVStream_codecpar(stream)
 			if not about or f.AVCodecParameters_codec_type(about) ~= f.AVMEDIA_TYPE_VIDEO then return -1 end
 			return f.AVCodecParameters_width(about) * f.AVCodecParameters_height(about)
 		end
-		--: is_function(area, { ffmpeg.AVFormatContext, Number }, { Number })
 
 		-- How a picture is put together from tiles, if the group says that.
 		local function tiles_of(group, properties_of)
 			--: is(group, ffmpeg.AVStreamGroup)
 			--: is(properties_of, Optional(Function({ Number }, { Optional(heif.Properties) })))
+			--: returns(Tiles)
 			local tiles = { streams = {}, x = {}, y = {}, w = f.AVStreamGroup_params_tile_grid_width(group) or 0,
 				h = f.AVStreamGroup_params_tile_grid_height(group) or 0, background = {}, colors = {}, problem = nil, profile = nil, matrix = nil }
 			--: is(tiles, Tiles)
@@ -248,10 +249,10 @@ return function(sys)
 			end
 			return tiles
 		end
-		--: is_function(tiles_of, { ffmpeg.AVStreamGroup, Optional(Function({ Number }, { Optional(heif.Properties) })) }, { Tiles })
 
 		local function choose(film)
 			--: is(film, ffmpeg.AVFormatContext)
+			--: returns(Source, Optional(Source), String)
 			local format, count = f.AVFormatContext_iformat_name(film) or "", f.AVFormatContext_nb_streams(film)
 			local track = f.av_find_best_stream(film, f.AVMEDIA_TYPE_VIDEO, -1, -1, 0)
 			if not track then error("it contains no picture", 0) end
@@ -265,6 +266,7 @@ return function(sys)
 			local function entry(group, k)
 				--: is(group, ffmpeg.AVStreamGroup)
 				--: is(k, Number)
+				--: returns(Optional(Number), Optional(Number))
 				if k >= f.AVStreamGroup_nb_entries(group) then return nil, nil end
 				if f.AVStreamGroup_entries_type(group, k) == f.AV_STREAM_GROUP_ENTRY_STREAM then
 					local stream = f.AVStreamGroup_entries_stream(group, k)
@@ -273,7 +275,6 @@ return function(sys)
 				local inner = f.AVStreamGroup_entries_stream_group(group, k)
 				return nil, inner and f.AVStreamGroup_index(inner)
 			end
-			--: is_function(entry, { ffmpeg.AVStreamGroup, Number }, { Optional(Number), Optional(Number) })
 			-- The picture that the file is about can be a group. If no group says so, it's the one with the track that was found, if any.
 			local grid, groups, found_one = nil, f.AVFormatContext_nb_stream_groups(film), f.AVFormatContext_streams(film, track)
 			--: is(grid, Optional(Number))
@@ -295,6 +296,7 @@ return function(sys)
 			local function source_of(own_track, own_grid)
 				--: is(own_track, Optional(Number))
 				--: is(own_grid, Optional(Number))
+				--: returns(Source)
 				local group = own_grid and f.AVFormatContext_stream_groups(film, own_grid)
 				local stream = own_track and f.AVFormatContext_streams(film, own_track)
 				local id = group and f.AVStreamGroup_id(group) or stream and f.AVStream_id(stream)
@@ -303,7 +305,6 @@ return function(sys)
 				if f.AVStreamGroup_type(group) ~= f.AV_STREAM_GROUP_PARAMS_TILE_GRID then error("this way of combining pictures isn't supported", 0) end
 				return { track = -1, tiles = tiles_of(group, properties_of), properties = properties }
 			end
-			--: is_function(source_of, { Optional(Number), Optional(Number) }, { Source })
 			local alpha_source = nil
 			--: is(alpha_source, Optional(Source))
 			for i = 0, groups - 1 do
@@ -331,11 +332,11 @@ return function(sys)
 			end
 			return source, alpha_source, format
 		end
-		--: is_function(choose, { ffmpeg.AVFormatContext }, { Source, Optional(Source), String })
 
 		-- How large the picture is, from the head of the file and without decoding it, for formats that can be decoded smaller.
 		local function size_of(track)
 			--: is(track, Number)
+			--: returns(Number, Number)
 			local decoder = begin({ track = track, tiles = nil, properties = nil }, 0)
 			local context = assert(decoder.context)
 			f.AVCodecContext_set_skip_frame(context, f.AVDISCARD_ALL)
@@ -344,11 +345,11 @@ return function(sys)
 			finish(decoder)
 			return w, h
 		end
-		--: is_function(size_of, { Number }, { Number, Number })
 
 		-- How long each picture is seen (seconds), as text.
 		local function times(track)
 			--: is(track, Number)
+			--: returns(List(String))
 			local film, list = opener.open(true), {}
 			--: is(list, List(String))
 			local stream = f.AVFormatContext_streams(film, track)
@@ -365,31 +366,31 @@ return function(sys)
 			f.avformat_close_input(film)
 			return list
 		end
-		--: is_function(times, { Number }, { List(String) })
 
 		-- What is beside the picture in memory, or nil.
 		local function beside(frame, kind)
 			--: is(frame, ffmpeg.AVFrame)
 			--: is(kind, Number)
+			--: returns(Optional(memories.Bytes))
 			for i = 0, f.AVFrame_nb_side_data(frame) - 1 do
 				if f.AVFrame_side_data_type(frame, i) == kind then return f.AVFrame_side_data_data(frame, i) end
 			end
 			return nil
 		end
-		--: is_function(beside, { ffmpeg.AVFrame, Number }, { Optional(memories.Bytes) })
 
 		-- What the file says of the picture: each tile can have a profile, but how it's turned is only said of all together.
 		local function profile_of(decoder, frame)
 			--: is(decoder, Decoder)
 			--: is(frame, ffmpeg.AVFrame)
+			--: returns(Optional(memories.Bytes))
 			return decoder.profile or beside(frame, f.AV_FRAME_DATA_ICC_PROFILE)
 		end
-		--: is_function(profile_of, { Decoder, ffmpeg.AVFrame }, { Optional(memories.Bytes) })
 
 		-- How it has to be turned, as EXIF counts it: from 1 to 8. The matrix says where the axes go (libavutil/display.h).
 		local function turned(decoder, frame)
 			--: is(decoder, Decoder)
 			--: is(frame, ffmpeg.AVFrame)
+			--: returns(Number)
 			local bytes, own = decoder.matrix, decoder.properties
 			if own then return own.way end
 			if decoder.film then bytes = beside(frame, f.AV_FRAME_DATA_DISPLAYMATRIX) end
@@ -405,7 +406,6 @@ return function(sys)
 			if b ~= 0 and d ~= 0 then return b > 0 and (d > 0 and 5 or 6) or (d > 0 and 8 or 7) end
 			return 1
 		end
-		--: is_function(turned, { Decoder, ffmpeg.AVFrame }, { Number })
 
 		local function write(bytes, at)
 			--: is(bytes, memories.Bytes)
@@ -424,6 +424,7 @@ return function(sys)
 			--: is(y, Number)
 			--: is(w, Number)
 			--: is(h, Number)
+			--: returns(ffmpeg.AVFrame)
 			local part = f.av_frame_clone(frame)
 			if not part then error("there isn't enough memory", 0) end
 			f.AVFrame_set_crop_left(part, x)
@@ -434,7 +435,6 @@ return function(sys)
 			check(ok, "this part can't be shown", reason)
 			return part
 		end
-		--: is_function(part_of, { ffmpeg.AVFrame, Number, Number, Number, Number }, { ffmpeg.AVFrame })
 
 		-- Tiles ----------------------------------------------------------------
 
@@ -453,6 +453,7 @@ return function(sys)
 			--: is(w, Number)
 			--: is(h, Number)
 			--: is(format, Number)
+			--: returns(ffmpeg.AVFrame)
 			local target = frame_of()
 			local ok, reason = f.av_frame_copy_props(target, frame)
 			check(ok, "the tiles can't be combined", reason)
@@ -464,11 +465,11 @@ return function(sys)
 			if primaries > f.AVCOL_PRI_SMPTE432 then f.AVFrame_set_color_primaries(target, f.AVCOL_PRI_UNSPECIFIED) end
 			return target
 		end
-		--: is_function(frame_like, { ffmpeg.AVFrame, Number, Number, Number }, { ffmpeg.AVFrame })
 
 		local function empty_for(tiles, frame)
 			--: is(tiles, Tiles)
 			--: is(frame, ffmpeg.AVFrame)
+			--: returns(ffmpeg.AVFrame)
 			local format = f.AVFrame_format(frame)
 			local small, whole = frame_like(frame, 16, 16, f.AV_PIX_FMT_RGBA), frame_like(frame, tiles.w, tiles.h, OF_TILES[format] and format or f.AV_PIX_FMT_RGBA64LE)
 			local ok, reason = f.av_frame_get_buffer(small, 0)
@@ -482,13 +483,13 @@ return function(sys)
 			f.av_frame_free(small)
 			return whole
 		end
-		--: is_function(empty_for, { Tiles, ffmpeg.AVFrame }, { ffmpeg.AVFrame })
 
 		local function put(whole, frame, x, y)
 			--: is(whole, ffmpeg.AVFrame)
 			--: is(frame, ffmpeg.AVFrame)
 			--: is(x, Number)
 			--: is(y, Number)
+			--: returns()
 			local from_x, from_y = math.max(0, -x), math.max(0, -y)
 			local w = math.min(f.AVFrame_width(frame) - from_x, f.AVFrame_width(whole) - math.max(0, x))
 			local h = math.min(f.AVFrame_height(frame) - from_y, f.AVFrame_height(whole) - math.max(0, y))
@@ -509,13 +510,13 @@ return function(sys)
 			f.av_frame_free(to)
 			if other then f.av_frame_free(other) end
 		end
-		--: is_function(put, { ffmpeg.AVFrame, ffmpeg.AVFrame, Number, Number }, {})
 
 		-- The whole picture. `why` is set if a tile is broken or missing: then the background is there.
 		local function compose(source, tiles, is_strict)
 			--: is(source, Source)
 			--: is(tiles, Tiles)
 			--: is(is_strict, Boolean)
+			--: returns(Decoder)
 			-- For each track that has a tile: where it's needed last. Then what was decoded, and whether that was tried.
 			local last, frames = {}, {}
 			--: is(last, Map(Number, Number))
@@ -606,13 +607,13 @@ return function(sys)
 			--: is(decoder, Decoder)
 			return decoder
 		end
-		--: is_function(compose, { Source, Tiles, Boolean }, { Decoder })
 
 		-- The first picture, if it's there.
 		local function first_of(source, lowres, is_strict)
 			--: is(source, Source)
 			--: is(lowres, Number)
 			--: is(is_strict, Boolean)
+			--: returns(Decoder, Boolean)
 			local tiles = source.tiles
 			if tiles then
 				local decoder = compose(source, tiles, is_strict)
@@ -621,7 +622,6 @@ return function(sys)
 			local decoder = begin(source, lowres, is_strict)
 			return decoder, step(decoder)
 		end
-		--: is_function(first_of, { Source, Number, Boolean }, { Decoder, Boolean })
 
 		-- How often it can be halved while it's decoded and stays at least as large as it's wanted.
 		local function halvings(w, h, wide, high)
@@ -629,26 +629,27 @@ return function(sys)
 			--: is(h, Number)
 			--: is(wide, Number)
 			--: is(high, Number)
+			--: returns(Number)
 			-- Whether it's turned isn't known yet.
 			local by, count = math.max(math.min(wide / w, high / h), math.min(wide / h, high / w)), 0
 			while by > 0 and count < 3 and by <= 0.5 ^ (count + 1) do count = count + 1 end
 			return count
 		end
-		--: is_function(halvings, { Number, Number, Number, Number }, { Number })
 
 		-- The colors that it has besides an ICC profile, if they aren't treated as sRGB: the numbers of its primaries and its curve (ITU-T H.273), for the cICP of PNG. "": sRGB, or not known.
 		local function color_numbers(frame)
 			--: is(frame, ffmpeg.AVFrame)
+			--: returns(String)
 			local primaries, trc = f.AVFrame_color_primaries(frame), f.AVFrame_color_trc(frame)
 			local is_usual = primaries == f.AVCOL_PRI_UNSPECIFIED or primaries == f.AVCOL_PRI_BT709
 			if primaries > f.AVCOL_PRI_SMPTE432 and primaries < f.AVCOL_PRI_JEDEC_P22 or is_usual and is_like_srgb(f, trc) then return "" end
 			return ("%d %d"):format(is_usual and f.AVCOL_PRI_BT709 or primaries, is_like_srgb(f, trc) and f.AVCOL_TRC_IEC61966_2_1 or trc)
 		end
-		--: is_function(color_numbers, { ffmpeg.AVFrame }, { String })
 
 		-- Bits per color, and whether it only has gray. Numbers with a point count as 32.
 		local function depth_of(kind)
 			--: is(kind, Optional(ffmpeg.AVPixFmtDescriptor))
+			--: returns(Number, Boolean)
 			if not kind then return 8, false end
 			local flags = f.AVPixFmtDescriptor_flags(kind)
 			if flags % (2 * f.AV_PIX_FMT_FLAG_PAL) >= f.AV_PIX_FMT_FLAG_PAL then return 8, false end
@@ -656,10 +657,10 @@ return function(sys)
 			if flags % (2 * f.AV_PIX_FMT_FLAG_FLOAT) >= f.AV_PIX_FMT_FLAG_FLOAT then return 32, is_gray end
 			return f.AVPixFmtDescriptor_comp_depth(kind, 0), is_gray
 		end
-		--: is_function(depth_of, { Optional(ffmpeg.AVPixFmtDescriptor) }, { Number, Boolean })
 
 		local function about(numbers)
 			--: is(numbers, List(Number))
+			--: returns(Optional(List(Number)))
 			local wide, high = numbers[1] or 0, numbers[2] or 0
 			local is_small = numbers[3] == 1
 			local film = is_small and attempt(function() return opener.open(true) end) or not is_small and opener.open(true) or nil
@@ -709,7 +710,6 @@ return function(sys)
 			if profile then write(profile, #text) end
 			return { #text, profile and profile:size() or 0 }
 		end
-		--: is_function(about, { List(Number) }, { Optional(List(Number)) })
 
 		-- Pieces ---------------------------------------------------------------
 
@@ -742,6 +742,7 @@ return function(sys)
 			--: is(source, Source)
 			--: is(number, Number)
 			--: is(lowres, Number)
+			--: returns(Decoder, Optional(Past))
 			if source.tiles then
 				if not decoder then
 					why = nil
@@ -768,10 +769,12 @@ return function(sys)
 			end
 			return decoder
 		end
-		--: is_function(decoded, { Optional(Decoder), Source, Number, Number }, { Decoder, Optional(Past) })
 
-		local function is_deep(format) return format == f.AV_PIX_FMT_RGBA64LE or format == f.AV_PIX_FMT_GRAY16LE end
-		--: is_function(is_deep, { Number }, { Boolean })
+		local function is_deep(format)
+			--: is(format, Number)
+			--: returns(Boolean)
+			return format == f.AV_PIX_FMT_RGBA64LE or format == f.AV_PIX_FMT_GRAY16LE
+		end
 		-- What FFmpeg makes of the colors by itself: those of files that name them by number, to sRGB. Others it leaves alone.
 		local function convert(frame, w, h, format, is_stored, is_mean)
 			--: is(is_stored, Boolean)
@@ -780,6 +783,7 @@ return function(sys)
 			--: is(w, Number)
 			--: is(h, Number)
 			--: is(format, Number)
+			--: returns(ffmpeg.AVFrame)
 			local target = frame_of()
 			f.SwsContext_set_flags(scaler, is_mean and f.SWS_AREA or is_deep(format) and f.SWS_BICUBIC + f.SWS_ACCURATE_RND + f.SWS_FULL_CHR_H_INT or f.SWS_BICUBIC)
 			f.AVFrame_set_flags(frame, 0)
@@ -798,6 +802,7 @@ return function(sys)
 				or beside(frame, f.AV_FRAME_DATA_ICC_PROFILE) ~= nil or format == f.AV_PIX_FMT_GRAY8 or format == f.AV_PIX_FMT_GRAY16LE or is_stored
 			local function try(plain)
 				--: is(plain, Boolean)
+				--: returns(Optional(Number), Optional(Number))
 				f.av_frame_unref(target)
 				f.AVFrame_set_width(target, w)
 				f.AVFrame_set_height(target, h)
@@ -812,7 +817,6 @@ return function(sys)
 				end
 				return f.sws_scale_frame(scaler, target, frame)
 			end
-			--: is_function(try, { Boolean }, { Optional(Number), Optional(Number) })
 			local ok, reason = try(is_plain)
 			if not ok then
 				f.AVFrame_set_colorspace(frame, f.AVCOL_SPC_UNSPECIFIED)
@@ -821,7 +825,6 @@ return function(sys)
 			check(ok, "the picture can't be shown", reason)
 			return target
 		end
-		--: is_function(convert, { ffmpeg.AVFrame, Number, Number, Number, Boolean, Boolean }, { ffmpeg.AVFrame })
 
 		--: Piece = { number = Number, x = Number, y = Number, w = Number, h = Number, to_w = Number, to_h = Number, is_stored = Boolean, is_mean = Boolean, is_deep = Boolean }
 		local piece, scaled, scaled_alpha = nil, nil, nil
@@ -850,6 +853,7 @@ return function(sys)
 			--: is(frame, ffmpeg.AVFrame)
 			--: is(format, Number)
 			--: is(scale, Number)
+			--: returns(ffmpeg.AVFrame)
 			-- A frame that was decoded smaller.
 			local x, y = math.floor(one.x / scale), math.floor(one.y / scale)
 			local right, bottom = math.min(f.AVFrame_width(frame), math.ceil((one.x + one.w) / scale)), math.min(f.AVFrame_height(frame), math.ceil((one.y + one.h) / scale))
@@ -859,7 +863,6 @@ return function(sys)
 			f.av_frame_free(part)
 			return target
 		end
-		--: is_function(show, { Found, Piece, ffmpeg.AVFrame, Number, Number }, { ffmpeg.AVFrame })
 
 		-- Rows of a piece that keeps its size, so that a large one is never there twice.
 		local function show_rows(all, one, frame, format, from, count)
@@ -869,6 +872,7 @@ return function(sys)
 			--: is(format, Number)
 			--: is(from, Number)
 			--: is(count, Number)
+			--: returns(ffmpeg.AVFrame)
 			local x, y = math.max(0, one.x - BESIDE), math.max(0, one.y + from - BESIDE)
 			-- Colors are often there for two pixels together.
 			x, y = x - x % 2, y - y % 2
@@ -880,10 +884,10 @@ return function(sys)
 			f.av_frame_free(wide)
 			return target
 		end
-		--: is_function(show_rows, { Found, Piece, ffmpeg.AVFrame, Number, Number, Number }, { ffmpeg.AVFrame })
 
 		local function rows(numbers)
 			--: is(numbers, List(Number))
+			--: returns(List(Number))
 			local from, count, is_alpha = numbers[1] or 0, numbers[2] or 0, numbers[3] == 1
 			local all, one = assert(found, "nothing was asked"), assert(piece, "no piece was asked for")
 			local is_same = one.w == one.to_w and one.h == one.to_h
@@ -923,7 +927,6 @@ return function(sys)
 			write(bytes, 0)
 			return { bytes:size() }
 		end
-		--: is_function(rows, { List(Number) }, { List(Number) })
 
 		local words = { about = about, piece = want, rows = rows }
 		--: is(words, Map(String, Function({ List(Number) }, { Optional(List(Number)) })))

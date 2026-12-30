@@ -28,6 +28,7 @@ local plain
 -- What fits both, as far as it can be said.
 local function join(a, b, names, depth)
 	--: is(a, Type); is(b, Type); is(names, Names); is(depth, Number)
+	--: returns(Type)
 	if a.is == "anything" then return b elseif b.is == "anything" then return a end
 	if a.is == "either" or b.is == "either" then
 		local these, those = a.is == "either" and a.types or { a }, b.is == "either" and b.types or { b }
@@ -68,10 +69,10 @@ local function join(a, b, names, depth)
 	if a.is == "number" and b.is == "number" then return { is = "number", is_whole = a.is_whole or b.is_whole, choices = a.choices or b.choices, least = a.least or b.least, most = a.most or b.most } end
 	return a
 end
---: is_function(join, { Type, Type, Names, Number }, { Type })
 
 function plain(type_, names, depth)
 	--: is(type_, Type); is(names, Names); is(depth, Number)
+	--: returns(Type)
 	type_ = types.follow(type_, names)
 	if type_.is ~= "all" and type_.is ~= "either" then return type_ end
 	if depth > DEEPEST then return types.anything("a type that contains itself") end
@@ -87,23 +88,23 @@ function plain(type_, names, depth)
 	end
 	return #out == 1 and out[1] or { is = "either", types = out }
 end
---: is_function(plain, { Type, Names, Number }, { Type })
 
 local known = weak_map() --: is(known, Map(Type, Type))
 function M.plain(type_, names)
 	--: is(type_, Type); is(names, Names)
+	--: returns(Type)
 	local there = known[type_]
 	if there then return there end
 	local new = plain(type_, names, 0)
 	known[type_], known[new] = new, new
 	return new
 end
---: is_function(M.plain, { Type, Names }, { Type })
 
 local wrong
 -- Whether nothing that is there says that it's another record: a field that has a few choices is often what tells them apart.
 local function can_be(record, names, look)
 	--: is(record, types.Record); is(names, Names); is(look, Look)
+	--: returns(Boolean)
 	for _, one in ipairs(record.fields) do
 		local there = look(one.name)
 		local own = there and M.plain(one.type, names)
@@ -111,10 +112,10 @@ local function can_be(record, names, look)
 	end
 	return true
 end
---: is_function(can_be, { types.Record, Names, Look }, { Boolean })
 
 function M.within(type_, names, kind, look)
 	--: is(type_, Optional(Type)); is(names, Names); is(kind, String); is(look, Look)
+	--: returns(Optional(Type))
 	if not type_ then return nil end
 	local whole = M.plain(type_, names)
 	if whole.is == kind or whole.is == "anything" then return whole end
@@ -158,34 +159,34 @@ function M.within(type_, names, kind, look)
 	if is_open then others[#others + 1] = types.anything("one of what it can be is open") end
 	return { is = "record", fields = fields, others = #others > 1 and { is = "either", types = others } or others[1] }
 end
---: is_function(M.within, { Optional(Type), Names, String, Look }, { Optional(Type) })
 
 function M.child(within, name)
 	--: is(within, Type); is(name, Optional(String))
+	--: returns(Optional(Type), Optional(String))
 	if within.is == "list" then return within.of, nil end
 	if within.is ~= "record" then return within, nil end
 	local field = types.field(within, name or "")
 	if field then return field.type, field.about end
 	return within.others, nil
 end
---: is_function(M.child, { Type, Optional(String) }, { Optional(Type), Optional(String) })
 
 function M.fields(within)
 	--: is(within, Optional(Type))
+	--: returns(List(types.Field))
 	return within and within.is == "record" and within.fields or {}
 end
---: is_function(M.fields, { Optional(Type) }, { List(types.Field) })
 
 function M.missing(within, has)
 	--: is(within, Type); is(has, Function({ String }, { Boolean }))
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(M.fields(within)) do if one.is_required and not has(one.name) then out[#out + 1] = one.name end end
 	return out
 end
---: is_function(M.missing, { Type, Function({ String }, { Boolean }) }, { List(String) })
 
 function M.choices(type_)
 	--: is(type_, Optional(Type))
+	--: returns(Optional(List(String)))
 	if not type_ then return nil end
 	if type_.is == "boolean" then return { "true", "false" } end
 	if type_.is == "text" then return type_.choices end
@@ -206,46 +207,46 @@ function M.choices(type_)
 	end
 	return out
 end
---: is_function(M.choices, { Optional(Type) }, { Optional(List(String)) })
 
 -- Whether it can be something else than what others are in.
 function M.takes_value(type_)
 	--: is(type_, Optional(Type))
+	--: returns(Boolean)
 	return type_ ~= nil and type_.is ~= "record" and type_.is ~= "list"
 end
---: is_function(M.takes_value, { Optional(Type) }, { Boolean })
 
 -- As what a person types something there, for data.language's source_of.
 function M.kind(type_)
 	--: is(type_, Type)
+	--: returns(String)
 	return type_.is == "text" and "text" or type_.is == "number" and "number" or ""
 end
---: is_function(M.kind, { Type }, { String })
 
 function M.is_color(type_)
 	--: is(type_, Optional(Type))
+	--: returns(Boolean)
 	return type_ ~= nil and type_.is == "text" and type_.format == "color"
 end
---: is_function(M.is_color, { Optional(Type) }, { Boolean })
 
 -- The name of an installed font, or the path of a font's file. "code font": for code.
 function M.is_font(type_)
 	--: is(type_, Optional(Type))
+	--: returns(Boolean)
 	return type_ ~= nil and type_.is == "text" and (type_.format == "font" or type_.format == "code font")
 end
---: is_function(M.is_font, { Optional(Type) }, { Boolean })
 
 -- So many choices are said; there can be thousands.
 local MOST_SAID = 12
 local function one_of(choices)
 	--: is(choices, List(String))
+	--: returns(String)
 	if #choices > MOST_SAID then return "Expected one of " .. table.concat(choices, ", ", 1, MOST_SAID) .. ", …" end
 	return "Expected " .. table.concat(choices, ", ", 1, #choices - 1) .. (#choices > 1 and " or " or "") .. (choices[#choices] or "") .. "."
 end
---: is_function(one_of, { List(String) }, { String })
 
 function wrong(type_, kind, said)
 	--: is(type_, Type); is(kind, String); is(said, String)
+	--: returns(Optional(String))
 	if type_.is == "either" then
 		local first, same = nil, nil --: is(first, Optional(String)); is(same, Optional(String))
 		for _, one in ipairs(type_.types) do
@@ -289,7 +290,6 @@ function wrong(type_, kind, said)
 		return nil
 	else return nil end
 end
---: is_function(wrong, { Type, String, String }, { Optional(String) })
 M.wrong = wrong
 
 return M

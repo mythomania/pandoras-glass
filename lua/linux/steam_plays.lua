@@ -15,13 +15,14 @@ return function(options)
 	local c, files = options.c, files_of(options.c, options.memory)
 	local function app_of(process_id)
 		--: is(process_id, Number)
+		--: returns(Optional(String))
 		local words = files.read_file(("/proc/%d/cmdline"):format(process_id)) or ""
 		return words:match("^[^%z]*reaper%zSteamLaunch%zAppId=(%d+)%z")
 	end
-	--: is_function(app_of, { Number }, { Optional(String) })
 	local function innermost(process_id, all)
 		--: is(process_id, Number)
 		--: is(all, List(Number))
+		--: returns(List(Number))
 		local has_some = false
 		for one in (files.read_file(("/proc/%d/task/%d/children"):format(process_id, process_id)) or ""):gmatch("%d+") do
 			has_some = true
@@ -30,7 +31,6 @@ return function(options)
 		if not has_some then all[#all + 1] = process_id end
 		return all
 	end
-	--: is_function(innermost, { Number, List(Number) }, { List(Number) })
 	return { list = function()
 		local all = {}
 		--: is(all, List(Seen))

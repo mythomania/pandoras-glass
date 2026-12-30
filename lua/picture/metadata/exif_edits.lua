@@ -23,16 +23,17 @@ local LARGE = 1000
 
 local function is_harmless(tiff, name, tag)
 	--: is(tiff, tiffs.Tiff); is(name, String); is(tag, tiffs.Tag)
+	--: returns(Boolean)
 	if tag.size <= LARGE then return true end
 	if exif_tags.label(name, tag.number) == "Tag " .. tag.number then return false end
 	local text = exif_tags.is_text(name, tag) and exif_tags.value(tiff, name, tag)
 	return text and not text:find("[%z\1-\8\14-\31]") and not bytes.has_data(text) or false
 end
---: is_function(is_harmless, { tiffs.Tiff, String, tiffs.Tag }, { Boolean })
 
 -- Writes a list, followed by the lists it points to; "" if it's empty. at: its offset in the new EXIF.
 local function copy(tiff, name, at, is_file, leave)
 	--: is(tiff, tiffs.Tiff); is(name, String); is(at, Number); is(is_file, Boolean); is(leave, Leave)
+	--: returns(String)
 	local own = nil --: is(own, Optional(tiffs.List_))
 	for _, one in ipairs(tiff.lists) do if one.name == name and not own then own = one end end
 	if not own then return "" end
@@ -70,10 +71,10 @@ local function copy(tiff, name, at, is_file, leave)
 	end
 	return table.concat(head) .. "\0\0\0\0" .. table.concat(data)
 end
---: is_function(copy, { tiffs.Tiff, String, Number, Boolean, Leave }, { String })
 
 function M.cropped(s, is_file, w, h, way, leave)
 	--: is(s, String); is(is_file, Boolean); is(w, Number); is(h, Number); is(way, Number); is(leave, Leave)
+	--: returns(Optional(String))
 	local old = tiffs.open(s, is_file)
 	for _, list in ipairs(old.lists) do
 		if list.name == "Thumbnail" then leave("thumbnail") elseif list.name:find("^Page ") or list.name == "Other image" then leave("other images") end
@@ -91,6 +92,5 @@ function M.cropped(s, is_file, w, h, way, leave)
 	end
 	return bytes.patched(tiff.bytes, patches)
 end
---: is_function(M.cropped, { String, Boolean, Number, Number, Number, Leave }, { Optional(String) })
 
 return M

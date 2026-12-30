@@ -34,6 +34,7 @@ local M = {}
 
 function M.properties(text, kind)
 	--: is(text, String); is(kind, Kind)
+	--: returns(Optional(List(property.Property)))
 	local address, out = addresses.read(text), {} --: is(out, List(property.Property))
 	if not address or address.host == "" or address.scheme ~= "https" and address.scheme ~= "http" then return nil end
 	local function add(name, value)
@@ -54,30 +55,36 @@ function M.properties(text, kind)
 	if address.path ~= "/" then add("path", address.path) end
 	return out
 end
---: is_function(M.properties, { String, Kind }, { Optional(List(property.Property)) })
 
 function M.fits(rule, properties)
 	--: is(rule, Rule); is(properties, List(property.Property))
+	--: returns(Boolean)
 	local conditions = {} --: is(conditions, List(property.Condition))
 	for name, text in pairs(rule) do conditions[#conditions + 1] = { is = "text is", name = name, text = text } end
 	return property.fits(properties, conditions, nil) == true
 end
---: is_function(M.fits, { Rule, List(property.Property) }, { Boolean })
 
 local function any(rules, properties)
 	--: is(rules, List(Rule)); is(properties, List(property.Property))
+	--: returns(Boolean)
 	for _, one in ipairs(rules) do if M.fits(one, properties) then return true end end
 	return false
 end
---: is_function(any, { List(Rule), List(property.Property) }, { Boolean })
 
-local function text_of(value) return type(value) == "string" and value or nil end
---: is_function(text_of, { Optional(Json) }, { Optional(String) })
-local function number_of(value) return type(value) == "number" and value or nil end
---: is_function(number_of, { Optional(Json) }, { Optional(Number) })
+local function text_of(value)
+	--: is(value, Optional(Json))
+	--: returns(Optional(String))
+	return type(value) == "string" and value or nil
+end
+local function number_of(value)
+	--: is(value, Optional(Json))
+	--: returns(Optional(Number))
+	return type(value) == "number" and value or nil
+end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Access)
 	local entries, noted = {}, changes.new() --: is(entries, List(Entry))
 	local text = o.saving.read(o.path)
 	local value = text and json.read_any(text)
@@ -86,8 +93,11 @@ function M.new(o)
 			if type(one) ~= "table" or one.is ~= "object" then continue end
 			local f = one.fields
 			local path, device, number, born = text_of(f.path), number_of(f.device), number_of(f.number), text_of(f.born)
-			local function wrong(why) o.log("web_access: " .. (path or "?") .. ": " .. why) end
-			--: is_function(wrong, { String }, {})
+			local function wrong(why)
+				--: is(why, String)
+				--: returns()
+				o.log("web_access: " .. (path or "?") .. ": " .. why)
+			end
 			if path and device and number and born then entries[#entries + 1] = { is_folder = f.is_folder == true, path = path, device = device, number = number, born = born, allow = rules.read_rules(f.allow, wrong), block = rules.read_blocks(f.block, wrong), written_block = f.block } end
 		end
 	elseif text then o.log("can't read " .. o.path) else end
@@ -107,6 +117,7 @@ function M.new(o)
 	-- The entry for what is at this path, which is brought up to date if that was moved or replaced.
 	local function find(path, is_folder)
 		--: is(path, String); is(is_folder, Boolean)
+		--: returns(Optional(Entry))
 		local has_any = false
 		for _, one in ipairs(entries) do has_any = has_any or one.is_folder == is_folder end
 		local status = has_any and o.files.status(path)
@@ -129,15 +140,15 @@ function M.new(o)
 		end
 		return at_path
 	end
-	--: is_function(find, { String, Boolean }, { Optional(Entry) })
 	local function real(path)
 		--: is(path, String)
+		--: returns(String)
 		return o.files.realpath(path) or path
 	end
-	--: is_function(real, { String }, { String })
 	-- Those for the file and all folders above it.
 	local function all_for(given)
 		--: is(given, String)
+		--: returns(List(Entry))
 		local path, out = real(given), {} --: is(out, List(Entry))
 		out[1] = find(path, false)
 		local folder = path:match("^(.*)/[^/]*$")
@@ -147,7 +158,6 @@ function M.new(o)
 		end
 		return out
 	end
-	--: is_function(all_for, { String }, { List(Entry) })
 
 	local own = { may = function(path, address, kind)
 		noted:read("*")
@@ -199,6 +209,5 @@ function M.new(o)
 	end, changes = noted } --: is(own, Access)
 	return own
 end
---: is_function(M.new, { Options }, { Access })
 
 return M

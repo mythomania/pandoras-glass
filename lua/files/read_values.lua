@@ -84,6 +84,7 @@ local ASKED_AT_ONCE, SAVE_MS = 256, 5000
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Named)
 	local tools, reader, indexed, saved = o.tools, o.reader, o.indexed, o.saved
 	local wanted_names = {} --: is(wanted_names, Set(String))
 	for _, name in ipairs(o.names) do wanted_names[name] = true end
@@ -98,23 +99,24 @@ function M.new(o)
 
 	local function only_wanted(all)
 		--: is(all, List(Property))
+		--: returns(List(Property))
 		local out = {} --: is(out, List(Property))
 		for _, one in ipairs(all) do if wanted_names[one.name] then out[#out + 1] = one end end
 		return out
 	end
-	--: is_function(only_wanted, { List(Property) }, { List(Property) })
 
 	local function folder_of(where)
 		--: is(where, String)
+		--: returns(Folder)
 		local folder = folders[where] or { files = {}, count = 0, used = 0 } --: is(folder, Folder)
 		uses = uses + 1
 		folder.used = uses
 		folders[where] = folder
 		return folder
 	end
-	--: is_function(folder_of, { String }, { Folder })
 
 	local function by_use()
+		--: returns(List(String))
 		local all = {} --: is(all, List(String))
 		for where in pairs(folders) do all[#all + 1] = where end
 		table.sort(all, function(a, b)
@@ -123,9 +125,9 @@ function M.new(o)
 		end)
 		return all
 	end
-	--: is_function(by_use, {}, { List(String) })
 
 	local function load()
+		--: returns()
 		is_loaded = true
 		local bytes = saved and saved.read()
 		local list = bytes and telling.unpacked(bytes) or {}
@@ -140,10 +142,10 @@ function M.new(o)
 			end
 		end
 	end
-	--: is_function(load, {}, {})
 
 	-- The folders that were asked about last come first, up to most_saved files.
 	local function save()
+		--: returns()
 		is_saving = false
 		if not saved then return end
 		local out, all, left, said = { FORMAT, version, "" }, by_use(), o.most_saved, 0 --: is(out, List(String))
@@ -167,16 +169,16 @@ function M.new(o)
 		out[3] = tostring(said)
 		saved.write(telling.packed(out))
 	end
-	--: is_function(save, {}, {})
 	local function save_soon()
+		--: returns()
 		if is_saving or not saved then return end
 		is_saving = true
 		tools.wake(save, tools.now_ms() + SAVE_MS)
 	end
-	--: is_function(save_soon, {}, {})
 
 	local function keep(where, name, mark, all, how)
 		--: is(where, String); is(name, String); is(mark, String); is(all, List(Property)); is(how, String)
+		--: returns()
 		local folder = folder_of(where)
 		local before = folder.files[name]
 		if not before then folder.count, count = folder.count + 1, count + 1 end
@@ -190,10 +192,10 @@ function M.new(o)
 			if count <= o.most_kept * 0.75 then break end
 		end
 	end
-	--: is_function(keep, { String, String, String, List(Property), String }, {})
 
 	local function entry_of(where, name, mark)
 		--: is(where, String); is(name, String); is(mark, String)
+		--: returns(Optional(Entry))
 		if not is_loaded then load() end
 		local folder = folders[where]
 		local entry = folder and folder.files[name]
@@ -202,28 +204,28 @@ function M.new(o)
 		folder.used = uses
 		return entry
 	end
-	--: is_function(entry_of, { String, String, String }, { Optional(Entry) })
 
 	local go_on
 	local function read(one)
 		--: is(one, Wanted)
+		--: returns()
 		local function done(all, how)
 			--: is(all, List(Property)); is(how, String)
+			--: returns()
 			keep(one.where, one.name, one.mark, all, how)
 			asked[one.id] = nil
 			running = running - 1
 			one.told()
 			go_on()
 		end
-		--: is_function(done, { List(Property), String }, {})
 		running = running + 1
 		o.file_of(one.where, one.name, function(file)
 			if not file then return done(NONE, "failed") end
 			reader.read(file, one.name, function(got) if got.is == "done" then done(only_wanted(got.value or NONE), "read") else done(NONE, "failed") end end)
 		end)
 	end
-	--: is_function(read, { Wanted }, {})
 	go_on = function()
+		--: returns()
 		while running < o.at_once do
 			local one = table.remove(first)
 			if not one then
@@ -241,9 +243,9 @@ function M.new(o)
 			end
 		end
 	end
-	--: is_function(go_on, {}, {})
 
 	local function ask_index()
+		--: returns()
 		is_asking = false
 		local all, ask = asking, indexed
 		asking = {}
@@ -278,9 +280,9 @@ function M.new(o)
 			end
 		end
 	end
-	--: is_function(ask_index, {}, {})
 	local function ask_index_soon(one)
 		--: is(one, Wanted)
+		--: returns()
 		local list = asking[one.where] or {} --: is(list, List(Wanted))
 		list[#list + 1] = one
 		asking[one.where] = list
@@ -288,7 +290,6 @@ function M.new(o)
 		is_asking = true
 		tools.wake(ask_index, tools.now_ms())
 	end
-	--: is_function(ask_index_soon, { Wanted }, {})
 
 	local own = { known = function(where, name, mark)
 		local entry = entry_of(where, name, mark)
@@ -342,6 +343,5 @@ function M.new(o)
 	end } --: is(own, Named)
 	return own
 end
---: is_function(M.new, { Options }, { Named })
 
 return M

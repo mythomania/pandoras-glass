@@ -71,12 +71,16 @@ end
 local function jump(self, e)
 	--: is(self, Select)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	local asked, key, typed = self.o.asked, e.key, type_ahead.typed(e)
 	if typed == " " and not self.ahead:going(e.time) then typed = nil end
 	if key ~= "home" and key ~= "end" and not typed then return false end
 	if not self.open then show(self) end
-	local function to(found) go(self, found) end
-	--: is_function(to, { Optional(String) }, {})
+	local function to(found)
+		--: is(found, Optional(String))
+		--: returns()
+		go(self, found)
+	end
 	if key == "home" then asked.step(nil, 1, to)
 	elseif key == "end" then asked.step(nil, huge, to)
 	elseif typed then
@@ -85,9 +89,9 @@ local function jump(self, e)
 	end
 	return true
 end
---: is_function(jump, { Select, controls.Key }, { Boolean })
 
 function Select:is()
+	--: returns(controls.Is)
 	local open, value, disabled = self:opened(), self.o.value(), self.o.disabled
 	return {
 		disabled = disabled and disabled() or nil, role = "combobox", name = self.o.name, value = value and self.source.name(value) or "", focusable = true, popup = "listbox",
@@ -103,9 +107,9 @@ function Select:is()
 		end,
 	}
 end
---: is_function(Select.is, { Select }, { controls.Is })
 
 function Select:list()
+	--: returns(controls.Is)
 	self.changes:read("active")
 	local o = self.o
 	return {
@@ -135,10 +139,10 @@ function Select:list()
 		end,
 	}
 end
---: is_function(Select.list, { Select }, { controls.Is })
 
 function Select:option(key)
 	--: is(key, String)
+	--: returns(controls.Is)
 	return {
 		role = "option", name = self.source.name(key), selected = self.o.value() == key,
 		press = function() take(self, key) end,
@@ -150,7 +154,6 @@ function Select:option(key)
 		end,
 	}
 end
---: is_function(Select.option, { Select, String }, { controls.Is })
 
 M.Select = Select
 

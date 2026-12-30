@@ -44,31 +44,35 @@ local TAG, FOLDER, CONFLICT = property.names.tag, notebooks.names.folder, "confl
 
 function M.sign(token)
 	--: is(token, String)
+	--: returns(Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) }))
 	return function(request)
 		local target = request.target .. (request.target:find("?", 1, true) and "&" or "?") .. "token=" .. noted.encoded(token)
 		return { method = request.method, target = target, headers = request.headers, body = request.body, silent_ms = request.silent_ms }, nil
 	end
 end
---: is_function(M.sign, { String }, { Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) }) })
 
 -- As markdown-it-anchor and Joplin's uslug make it. Not so: other forms of a letter aren't made the same (NFKC), and neither "(c)" nor "a--b" is a sign of its own first.
 local function slug(text)
 	--: is(text, String)
+	--: returns(String)
 	local said = keepings.folded(text):gsub("\194\160", " "):gsub("\226\128[\128-\191]", ""):gsub("[%z\1-\31!-,./:-@%[%]\\%^`{-}]", "")
 	return (said:gsub("^%s+", ""):gsub("%s+$", ""):gsub("[%s%-]+", "-"))
 end
---: is_function(slug, { String }, { String })
 
 local OWN = { around = noted.around, guard = function(text)
 	return (text:gsub("==", "\\=\\="))
 end } --: is(OWN, markdown.Own)
 local PARTS = noted.parts({}, { noted.highlight("==") }, OWN, true)
 
-local function yes(number) return number ~= nil and number ~= 0 end
---: is_function(yes, { Optional(Number) }, { Boolean })
+local function yes(number)
+	--: is(number, Optional(Number))
+	--: returns(Boolean)
+	return number ~= nil and number ~= 0
+end
 
 local function path_of(folders, id)
 	--: is(folders, Folders); is(id, String)
+	--: returns(String)
 	local names, at = {}, folders.by_id[id]
 	--: is(names, List(String))
 	while at and #names < 100 do
@@ -77,9 +81,9 @@ local function path_of(folders, id)
 	end
 	return table.concat(names, "/")
 end
---: is_function(path_of, { Folders, String }, { String })
 local function content_of(note, tags, folders)
 	--: is(note, service.Note); is(tags, List(String)); is(folders, Folders)
+	--: returns(String)
 	local all, due, done = { property.title(note.title or "") }, note.todo_due, note.todo_completed
 	--: is(all, List(property.Property))
 	local folder = path_of(folders, note.parent_id or "")
@@ -92,18 +96,20 @@ local function content_of(note, tags, folders)
 	if yes(note.is_conflict) then all[#all + 1] = { is = "yes or no", name = CONFLICT, is_so = true } end
 	return header.written(all, note.body or "")
 end
---: is_function(content_of, { service.Note, List(String), Folders }, { String })
 
 function M.open(options, told)
 	--: is(options, Options); is(told, results.Told(notebooks.Notebook))
+	--: returns(Running)
 	local tools, connection = options.tools, options.connection
 
 	-- fetch(page, heard): heard(items, has_more)
 	local function all_of(steps, fail, fetch, next_)
 		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(fetch, Function({ Number, Function({ List(T), Boolean }, {}) }, { Running })); is(next_, Function({ List(T) }, {}))
+		--: returns()
 		local all, page = {}, 0
 		--: is(all, List(T))
 		local function go_on()
+			--: returns()
 			page = page + 1
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
 			steps.now(fetch(page, function(items, has_more)
@@ -111,12 +117,11 @@ function M.open(options, told)
 				if has_more and #items > 0 then go_on() else next_(all) end
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end
-	--: is_function(all_of, { results.Steps, Function({ results.Trouble }, {}), Function({ Number, Function({ List(T), Boolean }, {}) }, { Running }), Function({ List(T) }, {}) }, {})
 	local function list_folders(steps, fail, next_)
 		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Folders }, {}))
+		--: returns()
 		all_of(steps, fail, function(page, heard)
 			return service.list_folders(connection, { fields = "id,parent_id,title", page = page, limit = MOST, order_by = "title" }, outcomes.expect(false, fail, function(answer) heard(answer.items, answer.has_more) end))
 		end, function(items)
@@ -128,10 +133,10 @@ function M.open(options, told)
 			next_(folders)
 		end)
 	end
-	--: is_function(list_folders, { results.Steps, Function({ results.Trouble }, {}), Function({ Folders }, {}) }, {})
 	-- The names of tags by the ids of notes.
 	local function list_tags(steps, fail, next_)
 		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Map(String, List(String)), Map(String, String) }, {}))
+		--: returns()
 		local of, ids = {}, {}
 		--: is(of, Map(String, List(String))); is(ids, Map(String, String))
 		all_of(steps, fail, function(page, heard)
@@ -139,6 +144,7 @@ function M.open(options, told)
 		end, function(tags)
 			local at = 0
 			local function go_on()
+				--: returns()
 				at = at + 1
 				local tag = tags[at]
 				if not tag then return next_(of, ids) end
@@ -155,14 +161,13 @@ function M.open(options, told)
 					go_on()
 				end)
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end)
 	end
-	--: is_function(list_tags, { results.Steps, Function({ results.Trouble }, {}), Function({ Map(String, List(String)), Map(String, String) }, {}) }, {})
 	-- nil: there is none, or it's in the trash.
 	local function look_at(steps, id, fail, next_)
 		--: is(steps, results.Steps); is(id, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(service.Note), String, Folders }, {}))
+		--: returns()
 		steps.now(service.get_note(connection, { id = id, fields = FIELDS }, function(note, outcome)
 			local none = { by_id = {}, first = nil } --: is(none, Folders)
 			if not note then
@@ -181,10 +186,10 @@ function M.open(options, told)
 			end)
 		end))
 	end
-	--: is_function(look_at, { results.Steps, String, Function({ results.Trouble }, {}), Function({ Optional(service.Note), String, Folders }, {}) }, {})
 
 	local function list(heard)
 		--: is(heard, results.Told(List(keepings.Listed)))
+		--: returns(Running)
 		local steps = results.steps()
 		list_folders(steps, heard, function(folders)
 			list_tags(steps, heard, function(tags_of)
@@ -217,11 +222,11 @@ function M.open(options, told)
 		end)
 		return steps.running
 	end
-	--: is_function(list, { results.Told(List(keepings.Listed)) }, { Running })
 
 	-- The id of the folder with this path, which is made if there is none.
 	local function folder_at(steps, folders, path, fail, next_)
 		--: is(steps, results.Steps); is(folders, Folders); is(path, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ String }, {}))
+		--: returns()
 		for id in pairs(folders.by_id) do if path_of(folders, id) == path then return next_(id) end end
 		local before, name = path:match("^(.*)/([^/]+)$")
 		local function add(parent)
@@ -236,18 +241,18 @@ function M.open(options, told)
 			go(steps, folders, before, fail, add)
 		else add("") end
 	end
-	--: is_function(folder_at, { results.Steps, Folders, String, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 
 	local function cursor(steps, fail, next_)
 		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ String }, {}))
+		--: returns()
 		steps.now(service.list_events(connection, {}, outcomes.expect(false, fail, function(answer) next_(answer.cursor) end)))
 	end
-	--: is_function(cursor, { results.Steps, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 
 	-- Joplin notes what was changed a moment later, with a number that counts up, and keeps only the last one of each note. So a number that isn't there any more is of a note that was changed twice.
 	-- written_at: what Joplin said when it was written: what is noted from then on is that, or came after it.
 	local function settle(steps, key, since, written_at, times, fail, next_)
 		--: is(steps, results.Steps); is(key, String); is(since, String); is(written_at, Number); is(times, Number); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Boolean }, {}))
+		--: returns()
 		steps.now(service.list_events(connection, { cursor = since }, outcomes.expect(false, fail, function(answer)
 			local expected, is_alone = (tonumber(since) or 0) + 1, true
 			for _, one in ipairs(answer.items) do
@@ -265,11 +270,11 @@ function M.open(options, told)
 			end, tools.now_ms() + AGAIN_MS)
 		end)))
 	end
-	--: is_function(settle, { results.Steps, String, String, Number, Number, Function({ results.Trouble }, {}), Function({ Boolean }, {}) }, {})
 
 	-- fail: nothing was changed. After the first change, what goes wrong is unclear.
 	local function put(steps, id, content, was, folders, since, heard)
 		--: is(steps, results.Steps); is(id, Optional(String)); is(content, String); is(was, Optional(String)); is(folders, Folders); is(since, String); is(heard, results.Told(keepings.Wrote))
+		--: returns()
 		local said, body_from = header.read(content)
 		local fields = { title = header.title(said), body = content:sub(body_from + 1), author = "", source_url = "", is_todo = 0, todo_due = 0, todo_completed = 0, deleted_time = 0 } --: is(fields, service.NoteChange)
 		local folder = ""
@@ -292,26 +297,31 @@ function M.open(options, told)
 		end
 		local function put_tags(key, written_at)
 			--: is(key, String); is(written_at, Number)
+			--: returns()
 			local steps_left = {}
 			--: is(steps_left, List({ name = String, is_new = Boolean }))
 			for name in pairs(wanted) do if not had[name] then steps_left[#steps_left + 1] = { name = name, is_new = true } end end
 			for name in pairs(had) do if not wanted[name] then steps_left[#steps_left + 1] = { name = name, is_new = false } end end
 			local function finish()
+				--: returns()
 				settle(steps, key, since, written_at, TIMES, unclear, function(is_alone)
 					if id and not is_alone then heard({ is = "unclear", why = BOTH }) else heard(results.done(keepings.wrote(key))) end
 				end)
 			end
-			--: is_function(finish, {}, {})
 			if #steps_left == 0 then return finish() end
 			list_tags(steps, unclear, function(_, ids)
 				local at = 0
 				local function go_on()
+					--: returns()
 					at = at + 1
 					local one = steps_left[at]
 					if not one then return finish() end
 					local tag = ids[one.name]
-					local function done(_, outcome) if outcome.is == "answer" then go_on() else unclear(outcomes.trouble(outcome, true)) end end
-					--: is_function(done, { Optional(json.Json), services.Outcome }, {})
+					local function done(_, outcome)
+						--: is(_, Optional(json.Json)); is(outcome, services.Outcome)
+						--: returns()
+						if outcome.is == "answer" then go_on() else unclear(outcomes.trouble(outcome, true)) end
+					end
 					if not one.is_new then
 						if not tag then return go_on() end
 						steps.now(service.take_tag_off_note(connection, { id = tag, note_id = key }, done))
@@ -322,11 +332,9 @@ function M.open(options, told)
 						end)))
 					end
 				end
-				--: is_function(go_on, {}, {})
 				go_on()
 			end)
 		end
-		--: is_function(put_tags, { String, Number }, {})
 		if folder == "" then return heard(results.failed("notes in Joplin have to be in a folder")) end
 		folder_at(steps, folders, folder, heard, function(parent)
 			fields.parent_id = parent
@@ -334,10 +342,10 @@ function M.open(options, told)
 			else steps.now(service.add_note(connection, { body = fields }, outcomes.expect(true, heard, function(note) put_tags(note.id or "", note.updated_time or 0) end))) end
 		end)
 	end
-	--: is_function(put, { results.Steps, Optional(String), String, Optional(String), Folders, String, results.Told(keepings.Wrote) }, {})
 
 	local function write(change, heard)
 		--: is(change, Write); is(heard, results.Told(keepings.Wrote))
+		--: returns(Running)
 		local steps, key, before, after = results.steps(), change.key, change.before, change.after
 		cursor(steps, heard, function(since)
 			if not key then
@@ -359,7 +367,6 @@ function M.open(options, told)
 		end)
 		return steps.running
 	end
-	--: is_function(write, { Write, results.Told(keepings.Wrote) }, { Running })
 
 	local keeping = { list = list, write = write, write_all = nil, add_file = function(file, heard)
 		--: is(file, notebooks.NewFile); is(heard, results.Told(String))
@@ -370,6 +377,7 @@ function M.open(options, told)
 		local steps, last = results.steps(), nil
 		--: is(last, Optional(String))
 		local function look()
+			--: returns()
 			if steps.is_stopped() then return end
 			steps.now(service.list_events(connection, { cursor = last }, outcomes.expect(false, function(trouble)
 				if trouble.is ~= "not now" then return fail(trouble) end
@@ -381,7 +389,6 @@ function M.open(options, told)
 				tools.wake(look, tools.now_ms() + options.poll_ms)
 			end)))
 		end
-		--: is_function(look, {}, {})
 		look()
 		return steps.running
 	end } --: is(keeping, keepings.Keeping)
@@ -407,6 +414,5 @@ function M.open(options, told)
 	end)
 	return steps.running
 end
---: is_function(M.open, { Options, results.Told(notebooks.Notebook) }, { Running })
 
 return M

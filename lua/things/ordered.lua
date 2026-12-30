@@ -27,6 +27,7 @@ local M = {}
 
 function M.new(before)
 	--: is(before, Before)
+	--: returns(Ordered)
 	-- A node is a number from 1; 0 is none. most: the largest that was given out. free: the numbers up to it that no key has now.
 	local keys, weights, counts, lefts, rights, numbers, free, most, root = {}, {}, {}, {}, {}, {}, {}, 0, 0
 	--: is(keys, Map(Number, String)); is(weights, Map(Number, Number)); is(counts, Map(Number, Number)); is(lefts, Map(Number, Number)); is(rights, Map(Number, Number)); is(numbers, Map(String, Number)); is(free, List(Number))
@@ -35,6 +36,7 @@ function M.new(before)
 
 	local function make(key)
 		--: is(key, String)
+		--: returns(Number)
 		local node = table.remove(free)
 		if not node then
 			most = most + 1
@@ -44,22 +46,22 @@ function M.new(before)
 		keys[node], weights[node], counts[node], lefts[node], rights[node], numbers[key] = key, drawn, 1, 0, 0, node
 		return node
 	end
-	--: is_function(make, { String }, { Number })
 	local function count_of(node)
 		--: is(node, Number)
+		--: returns(Number)
 		return node == 0 and 0 or counts[node] or 0
 	end
-	--: is_function(count_of, { Number }, { Number })
 	local function counted(node)
 		--: is(node, Number)
+		--: returns(Number)
 		counts[node] = 1 + count_of(lefts[node] or 0) + count_of(rights[node] or 0)
 		return node
 	end
-	--: is_function(counted, { Number }, { Number })
 
 	-- All of `one` comes before all of `other`.
 	local function join(one, other)
 		--: is(one, Number); is(other, Number)
+		--: returns(Number)
 		if one == 0 then return other end
 		if other == 0 then return one end
 		if (weights[one] or 0) > (weights[other] or 0) then
@@ -69,11 +71,11 @@ function M.new(before)
 		lefts[other] = join(one, lefts[other] or 0)
 		return counted(other)
 	end
-	--: is_function(join, { Number, Number }, { Number })
 
 	-- What comes before this key, and the rest.
 	local function split(node, key)
 		--: is(node, Number); is(key, String)
+		--: returns(Number, Number)
 		if node == 0 then return 0, 0 end
 		if before(keys[node] or "", key) then
 			local less, rest = split(rights[node] or 0, key)
@@ -84,19 +86,19 @@ function M.new(before)
 		lefts[node] = rest
 		return less, counted(node)
 	end
-	--: is_function(split, { Number, String }, { Number, Number })
 
 	local function without(node, gone, key)
 		--: is(node, Number); is(gone, Number); is(key, String)
+		--: returns(Number)
 		if node == 0 then return 0 end
 		if node == gone then return join(lefts[node] or 0, rights[node] or 0) end
 		if before(key, keys[node] or "") then lefts[node] = without(lefts[node] or 0, gone, key) else rights[node] = without(rights[node] or 0, gone, key) end
 		return counted(node)
 	end
-	--: is_function(without, { Number, Number, String }, { Number })
 
 	local function place_of(key)
 		--: is(key, String)
+		--: returns(Number)
 		local node, less = root, 0
 		while node ~= 0 do
 			if before(keys[node] or "", key) then
@@ -106,7 +108,6 @@ function M.new(before)
 		end
 		return less + 1
 	end
-	--: is_function(place_of, { String }, { Number })
 
 	local own = { fill = function(all)
 		keys, weights, counts, lefts, rights, numbers, free, most, root = {}, {}, {}, {}, {}, {}, {}, 0, 0
@@ -157,6 +158,5 @@ function M.new(before)
 	end, index_of = function(key) return numbers[key] and place_of(key) or nil end, place_of = place_of, has = function(key) return numbers[key] ~= nil end } --: is(own, Ordered)
 	return own
 end
---: is_function(M.new, { Before }, { Ordered })
 
 return M

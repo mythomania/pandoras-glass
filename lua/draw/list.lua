@@ -79,11 +79,11 @@ local LARGE = 400 * 400
 local MANY = 48
 
 local function nothing()
+	--: returns(Contents)
 	local ops = {}
 	--: is(ops, List(Op))
 	return { ops = ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, is_closed = false, what = { is = "what" }, tree = nil, has_opaque = false }
 end
---: is_function(nothing, {}, { Contents })
 
 local DisplayList = {}
 DisplayList.__index = DisplayList
@@ -118,11 +118,11 @@ end
 
 local function close(self)
 	--: is(self, DisplayList)
+	--: returns(Contents)
 	local own = self.contents
 	if not own.is_closed then own.is_closed, own.x0, own.y0, own.x1, own.y1 = true, self.x0, self.y0, self.x1, self.y1 end
 	return own
 end
---: is_function(close, { DisplayList }, { Contents })
 
 local function add(self, op)
 	--: is(self, DisplayList)
@@ -169,9 +169,9 @@ end
 -- The maximum extent of a halo in logical pixels. At small scales it's drawn wider than its nominal width.
 local function beyond(halo, size)
 	--: is(halo, Optional(Halo)); is(size, Number)
+	--: returns(Number)
 	return halo and halo.wide * size * 1.5 + 2 or 0
 end
---: is_function(beyond, { Optional(Halo), Number }, { Number })
 
 -- A text layout (text.layout) with its top-left at (x, y). over (or nil):
 -- { color, rects = { { x, y, w, h }, ... } in the layout's coordinates, as
@@ -318,6 +318,7 @@ end
 local function color_at(colors, cp)
 	--: is(colors, List(Colored))
 	--: is(cp, Number)
+	--: returns(Optional(Number))
 	local from, to = 1, #colors
 	while from <= to do
 		local middle = floor((from + to) / 2)
@@ -327,7 +328,6 @@ local function color_at(colors, cp)
 	end
 	return nil
 end
---: is_function(color_at, { List(Colored), Number }, { Optional(Number) })
 
 -- The glyphs of a layout line at px pixels per em, with its origin at logical
 -- (x, y). far: nil, or the halo's width in device pixels, to draw the halo instead.
@@ -459,11 +459,11 @@ local draw = {}
 local function misses(source, on)
 	--: is(source, covers.Source)
 	--: is(on, Painter)
+	--: returns(Boolean)
 	local is = source.is
 	if is.kind == "hole" then return misses(is.source, on) end
 	return is.at.x0 >= on.x1 or is.at.x1 <= on.x0 or is.at.y0 >= on.y1 or is.at.y1 <= on.y0
 end
---: is_function(misses, { covers.Source, Painter }, { Boolean })
 
 -- Calls contents with a surface whose result is composited with cut, opacity `solid` and blending,
 -- within the device box x0, y0, x1, y1. blends: the content blends within itself; is_open: or with the background.
@@ -510,23 +510,23 @@ local function moved(place, x, y)
 	--: is(place, painters.Place)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(painters.Place)
 	local snap = place.snap
 	if snap then return shapes.place(snap.ox + x, snap.oy + y, snap.scale) end
 	return { by = shapes.times(place.by, { a = 1, b = 0, c = 0, d = 1, e = x, f = y }), snap = nil }
 end
---: is_function(moved, { painters.Place, Number, Number }, { painters.Place })
 
 -- The current place of a movable. While it's only moved and zoomed, it's rendered at that scale instead of transformed.
 local function put(place, movable)
 	--: is(place, painters.Place)
 	--: is(movable, movables.Movable)
+	--: returns(painters.Place)
 	local map, snap = movable.map, place.snap
 	if snap and not movable.is_going_on and map.b == 0 and map.c == 0 and map.a == map.d and map.a > 0 then
 		return shapes.place((snap.ox + map.e) / map.a, (snap.oy + map.f) / map.a, snap.scale * map.a)
 	end
 	return { by = shapes.times(place.by, map), snap = nil }
 end
---: is_function(put, { painters.Place, movables.Movable }, { painters.Place })
 
 local function draw_group(on, op, place, glyphs, depth)
 	--: is(on, Painter)
@@ -709,6 +709,7 @@ end
 
 local function tree_of(own)
 	--: is(own, Contents)
+	--: returns(Optional(boxes.Tree))
 	local tree = own.tree
 	if not tree and #own.ops >= MANY then
 		local each = {}
@@ -719,7 +720,6 @@ local function tree_of(own)
 	end
 	return tree
 end
---: is_function(tree_of, { Contents }, { Optional(boxes.Tree) })
 
 local function draw_ops(on, own, place, ox, oy, scale, glyphs, depth)
 	--: is(on, Painter)
@@ -767,6 +767,8 @@ end
 -- The rows of the device pixels a, b, c, d in which every pixel is overwritten by an opaque image that is drawn at a whole pixel: from, to. None if to <= from.
 local function overwritten(own, ox, oy, scale, a, b, c, d)
 	--: is(own, Contents)
+	--: is(ox, Number); is(oy, Number); is(scale, Number); is(a, Number); is(b, Number); is(c, Number); is(d, Number)
+	--: returns(Number, Number)
 	local from, to = b, b
 	if not own.has_opaque then return from, to end
 	local function found(top, bottom)
@@ -794,7 +796,6 @@ local function overwritten(own, ox, oy, scale, a, b, c, d)
 	end
 	return from, to
 end
---: is_function(overwritten, { Contents, Number, Number, Number, Number, Number, Number, Number }, { Number, Number })
 
 -- The rows from, to of the device pixels x0, y0, x1, y1 where nothing of what was there can be seen after the list is drawn, as far as that's easy to
 -- tell. Its origin is at 0, 0.

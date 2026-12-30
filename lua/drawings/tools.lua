@@ -73,6 +73,7 @@ local REMOVES = { delete = true, backspace = true, ["shift+delete"] = true } --:
 -- The point that Shift makes of the second one.
 local function straight(is, from, to)
 	--: is(is, String); is(from, Point); is(to, Point)
+	--: returns(Point)
 	local dx, dy = to.x - from.x, to.y - from.y
 	if is == "arrow" then
 		local long, step = sqrt(dx * dx + dy * dy), math.pi / 4
@@ -82,16 +83,16 @@ local function straight(is, from, to)
 	local side = max(abs(dx), abs(dy))
 	return { x = from.x + (dx < 0 and -side or side), y = from.y + (dy < 0 and -side or side) }
 end
---: is_function(straight, { String, Point, Point }, { Point })
 
 local function number_of(color)
 	--: is(color, Optional(String))
+	--: returns(Optional(Number))
 	return color and looks.any_hex(color) or nil
 end
---: is_function(number_of, { Optional(String) }, { Optional(Number) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Tools)
 	local plane, noted = o.plane, changes.new()
 	local stroke, fill, size = o.color, 0, o.size
 	attempt(function()
@@ -103,12 +104,17 @@ function M.new(o)
 	--: is(using, Optional(String)); is(draft, Optional(Draft)); is(erased, Optional(Set(String))); is(erased_to, Optional(Point)); is(known, String)
 	local made_hands = nil --: is(made_hands, Optional(selecting.Selecting))
 	local viewing = o.viewing
-	local function can_change() return using ~= nil or viewing == nil end
-	--: is_function(can_change, {}, { Boolean })
-	local function chosen_ids() return made_hands and made_hands.chosen() or {} end
-	--: is_function(chosen_ids, {}, { List(String) })
+	local function can_change()
+		--: returns(Boolean)
+		return using ~= nil or viewing == nil
+	end
+	local function chosen_ids()
+		--: returns(List(String))
+		return made_hands and made_hands.chosen() or {}
+	end
 
 	local function chosen()
+		--: returns(List(Item))
 		local board, out = o.board(), {} --: is(out, List(Item))
 		if not board then return out end
 		local numbers = boards.numbers(board)
@@ -118,13 +124,12 @@ function M.new(o)
 		end
 		return out
 	end
-	--: is_function(chosen, {}, { List(Item) })
 	local function size_of(item)
 		--: is(item, Item)
+		--: returns(Optional(Number))
 		local letters = item.what.is == "text" and item.look.text_size or nil
 		return letters and max(1, math.floor(letters / o.letters + 0.5)) or item.look.line_width
 	end
-	--: is_function(size_of, { Item }, { Optional(Number) })
 	local function changed()
 		-- The settings are those of what was selected last.
 		local ids = chosen_ids()
@@ -145,18 +150,19 @@ function M.new(o)
 
 	local function look_of(is)
 		--: is(is, String)
+		--: returns(boards.Look)
 		local is_filled = (is == "rectangle" or is == "ellipse") and fill >= 2 ^ 24
 		return { color = looks.hex(stroke), fill = is_filled and looks.hex(fill) or nil, line_width = is ~= "text" and size or nil, opacity = nil, text_size = is == "text" and size * o.letters or nil, dash = nil, align = nil, is_rounded = false }
 	end
-	--: is_function(look_of, { String }, { boards.Look })
 	local function free(thing, has_arrow)
 		--: is(thing, Optional(String)); is(has_arrow, Boolean)
+		--: returns(boards.End)
 		return { thing = thing, has_arrow = has_arrow, is_aimed = thing ~= nil }
 	end
-	--: is_function(free, { Optional(String), Boolean }, { boards.End })
 	-- What this draft becomes. id: "" while it's drawn.
 	local function made(id, now, board)
 		--: is(id, String); is(now, Draft); is(board, Board)
+		--: returns(Optional(Item))
 		local a, b = now.points[1], now.points[#now.points]
 		if not a or not b then return nil end
 		local place, points = changing.boxed(now.points) --: is(place, boards.Place)
@@ -168,9 +174,9 @@ function M.new(o)
 			if first or last then
 				local function around(item, at)
 					--: is(item, Optional(Item)); is(at, Point)
+					--: returns(boards.Place)
 					return item and item.place or { x = at.x, y = at.y, width = 0, height = 0, turned_radians = 0 }
 				end
-				--: is_function(around, { Optional(Item), Point }, { boards.Place })
 				local start, stop = boards.ends(around(first, a), around(last, b))
 				place, points = changing.boxed({ first and start or a, last and stop or b })
 			end
@@ -180,40 +186,40 @@ function M.new(o)
 		if not what then return nil end
 		return { id = id, place = place, look = look_of(now.is), belongs = { groups = {}, frame = nil, link = nil, is_locked = false }, what = what }
 	end
-	--: is_function(made, { String, Draft, Board }, { Optional(Item) })
 	local function add(item, text)
 		--: is(item, Item); is(text, String)
+		--: returns()
 		local board = o.board()
 		if not board then return end
 		item.belongs = { groups = {}, frame = changing.frame_at(board, item.place, nil), link = nil, is_locked = false }
 		o.edit({ { is = "add", item = item, above = nil } }, text)
 		changed()
 	end
-	--: is_function(add, { Item, String }, {})
 
 	-- Asks for the text of something that is here.
 	local function ask_for(label, text, place, got)
 		--: is(label, String); is(text, String); is(place, boards.Place); is(got, Function({ String }, {}))
+		--: returns()
 		local x, y = o.origin()
 		o.ask(label, text, { x = place.x - x, y = place.y - y, w = place.width, h = place.height }, got)
 	end
-	--: is_function(ask_for, { String, String, boards.Place, Function({ String }, {}) }, {})
 	-- A board without sizes of letters has cards instead of texts.
 	local function has_cards()
+		--: returns(Boolean)
 		local board = o.board()
 		return board ~= nil and not boards.can_have(board, "text_size")
 	end
-	--: is_function(has_cards, {}, { Boolean })
 	local function text_item(text, x, y)
 		--: is(text, String); is(x, Number); is(y, Number)
+		--: returns(Item)
 		local look, is_card, w, h = look_of("text"), has_cards(), CARD_WIDE, CARD_HIGH
 		if is_card then look.color, look.text_size = nil, nil else w, h = o.measure(text, look.text_size or 1) end
 		return { id = o.new_id(), place = { x = x, y = y, width = w, height = h, turned_radians = 0 }, look = look, belongs = { groups = {}, frame = nil, link = nil, is_locked = false }, what = { is = "text", text = text, is_markdown = is_card, is_wrapped = is_card } }
 	end
-	--: is_function(text_item, { String, Number, Number }, { Item })
 	-- A new text that begins here.
 	local function write_new(x, y)
 		--: is(x, Number); is(y, Number)
+		--: returns()
 		local is_card = has_cards()
 		if not o.board() then return end
 		local high = is_card and CARD_HIGH or size * o.letters * 1.25
@@ -224,10 +230,10 @@ function M.new(o)
 			if made_hands and (not using or using == "draw_select") then made_hands.choose({ item.id }) end
 		end)
 	end
-	--: is_function(write_new, { Number, Number }, {})
 	-- Asks for the text in an item, at its place; whether it can have one.
 	local function write(item)
 		--: is(item, Item)
+		--: returns(Boolean)
 		local board, what, place, old = o.board(), item.what, item.place, nil --: is(old, Optional(String))
 		if not board then return false end
 		if what.is == "text" or what.is == "group" then old = what.text elseif (what.is == "shape" or what.is == "line") and (what.is == "line" or boards.can_have(board, "shape text")) then old = what.text or "" else end
@@ -252,7 +258,6 @@ function M.new(o)
 		end)
 		return true
 	end
-	--: is_function(write, { Item }, { Boolean })
 	local hands = selecting.new({ plane = plane, origin = o.origin, board = o.board, edit = o.edit, changed = changed, drag_of = o.drag_of, new_id = o.new_id, can_change = can_change, refused = function() if viewing then viewing.refused() end end, open = function(item)
 		if viewing and not can_change() and viewing.open(item) then return end
 		if can_change() and not write(item) then o.open(item) end
@@ -264,6 +269,7 @@ function M.new(o)
 	-- What is selected with other colors or another width.
 	local function restyle(what, text)
 		--: is(what, String); is(text, String)
+		--: returns()
 		if using and using ~= "draw_select" then return end
 		local out = {} --: is(out, List(Edit))
 		for _, one in ipairs(chosen()) do
@@ -289,24 +295,24 @@ function M.new(o)
 		end
 		if #out > 0 then o.edit(out, text) end
 	end
-	--: is_function(restyle, { String, String }, {})
 
 	local function point_of(at)
 		--: is(at, planes.At)
+		--: returns(Point)
 		local x, y = o.origin()
 		return { x = at.x + x, y = at.y + y }
 	end
-	--: is_function(point_of, { planes.At }, { Point })
 	-- What an end of an arrow holds on to, if it's put here.
 	local function thing_at(p, unit)
 		--: is(p, Point); is(unit, Number)
+		--: returns(Optional(String))
 		local board = o.board()
 		return board and selecting.holder(board, p.x, p.y, NEAR * unit) or nil
 	end
-	--: is_function(thing_at, { Point, Number }, { Optional(String) })
 	-- All that is on the way from the last point, as a fast pointer is only reported far apart.
 	local function meet(at)
 		--: is(at, planes.At)
+		--: returns()
 		local board, p, all = o.board(), point_of(at), erased
 		local last = erased_to or p
 		erased_to = p
@@ -318,7 +324,6 @@ function M.new(o)
 			if one then all[one.id] = true end
 		end
 	end
-	--: is_function(meet, { planes.At }, {})
 
 	local hand = { begin = function(at)
 		local p, is = point_of(at), using and DRAWS[using]
@@ -385,13 +390,13 @@ function M.new(o)
 
 	local function press(name)
 		--: is(name, String)
+		--: returns(Boolean)
 		if using ~= "draw_select" then return REMOVES[name] == true end
 		if not REMOVES[name] then return (name ~= "escape" or #hands.chosen() > 0) and hands.key(name) end
 		hands.remove()
 		-- Also with nothing selected: outside of a drawing it would remove what is drawn on.
 		return true
 	end
-	--: is_function(press, { String }, { Boolean })
 
 	local tools = {} --: is(tools, List(drawings.Tool))
 	for _, id in ipairs(IDS) do
@@ -417,13 +422,13 @@ function M.new(o)
 
 	local function color_chooser(id, label, get, set, can_be_none)
 		--: is(id, String); is(label, String); is(get, Function({}, { Number })); is(set, Function({ Number }, {})); is(can_be_none, Boolean)
+		--: returns(choosers.Chooser)
 		return color_choosers.new({ id = id, label = label, get = function()
 			noted:read("")
 			return get()
 		end, set = set, others = function() return can_be_none and { { id = "none", label = "None", color = 0, is_on = get() == 0 } } or {} end, pick = function() set(0) end, palette = o.palette,
 			ask = function(asks, text, _, got) o.ask(asks, text, nil, got) end, dialog = o.color_dialog, pick_color = o.pick_color, tries = nil, say = o.say })
 	end
-	--: is_function(color_chooser, { String, String, Function({}, { Number }), Function({ Number }, {}), Boolean }, { choosers.Chooser })
 	local of_stroke = color_chooser("stroke_color", "Color", function() return stroke end, function(color)
 		stroke = color
 		restyle("color", "change color")
@@ -490,6 +495,5 @@ function M.new(o)
 		return count
 	end }
 end
---: is_function(M.new, { Options }, { Tools })
 
 return M

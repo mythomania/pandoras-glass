@@ -52,12 +52,12 @@ local INTERPOLATIONS = { "linear", "step", "cubic" }
 
 local function places_of(names)
 	--: is(names, List(String))
+	--: returns(Map(String, Number))
 	local places = {}
 	--: is(places, Map(String, Number))
 	for place, name in ipairs(names) do places[name] = place end
 	return places
 end
---: is_function(places_of, { List(String) }, { Map(String, Number) })
 
 local KIND_AT, MODE_AT, WRAP_AT, FILTER_AT = places_of(KINDS), places_of(MODES), places_of(WRAPS), places_of(FILTERS)
 local ALPHA_MODE_AT, PATH_AT, INTERPOLATION_AT = places_of(ALPHA_MODES), places_of(PATHS), places_of(INTERPOLATIONS)
@@ -65,6 +65,7 @@ local ALPHA_MODE_AT, PATH_AT, INTERPOLATION_AT = places_of(ALPHA_MODES), places_
 function M.write(scene, to)
 	--: is(scene, scenes.Scene)
 	--: is(to, Putting)
+	--: returns()
 	local number, put_text = to.put_number, to.put_text
 	local function text(value)
 		--: is(value, String)
@@ -279,11 +280,11 @@ function M.write(scene, to)
 	end
 	number(scene.front)
 end
---: is_function(M.write, { scenes.Scene, Putting }, {})
 
 function M.read(from, most_made)
 	--: is(from, Taking)
 	--: is(most_made, Number)
+	--: returns(scenes.Scene)
 	local take, count_left, pause = from.take_number, from.count_left, from.pause
 	local function refuse(what)
 		--: is(what, String)
@@ -323,12 +324,12 @@ function M.read(from, most_made)
 	end
 	local function optional_index(count)
 		--: is(count, Number)
+		--: returns(Optional(Number))
 		local value = whole()
 		if value > count then refuse("an index of something that isn't there") end
 		if value == 0 then return nil end
 		return value
 	end
-	--: is_function(optional_index, { Number }, { Optional(Number) })
 	local function choice(names)
 		--: is(names, List(String))
 		local name = names[take()]
@@ -337,18 +338,18 @@ function M.read(from, most_made)
 	end
 	local function optional_choice(names)
 		--: is(names, List(String))
+		--: returns(Optional(String))
 		local place = take()
 		if place == 0 then return nil end
 		local name = names[place]
 		if not name then refuse("a choice that isn't offered") end
 		return name
 	end
-	--: is_function(optional_choice, { List(String) }, { Optional(String) })
 	local function optional_number()
+		--: returns(Optional(Number))
 		if not flag() then return nil end
 		return number()
 	end
-	--: is_function(optional_number, {}, { Optional(Number) })
 	local function row(count)
 		--: is(count, Number)
 		local values = {}
@@ -367,6 +368,7 @@ function M.read(from, most_made)
 		return values
 	end
 	local function optional_names()
+		--: returns(Optional(List(String)))
 		if not flag() then return nil end
 		local names = {}
 		--: is(names, List(String))
@@ -378,7 +380,6 @@ function M.read(from, most_made)
 		if #names == 0 then refuse("a name of a file without parts") end
 		return names
 	end
-	--: is_function(optional_names, {}, { Optional(List(String)) })
 
 	local node_count, mesh_count, material_count, image_count = length(), length(), length(), length()
 	local camera_count, skin_count, animation_count, buffer_count = length(), length(), length(), length()
@@ -405,6 +406,7 @@ function M.read(from, most_made)
 	end
 
 	local function view()
+		--: returns(scenes.View)
 		local buffer = index(buffer_count)
 		local at, stride, count = whole(), whole(), whole()
 		local kind, parts, is_normalized = choice(KINDS), whole(), flag()
@@ -416,15 +418,15 @@ function M.read(from, most_made)
 		end
 		return value
 	end
-	--: is_function(view, {}, { scenes.View })
 	local function optional_view()
+		--: returns(Optional(scenes.View))
 		if not flag() then return nil end
 		return view()
 	end
-	--: is_function(optional_view, {}, { Optional(scenes.View) })
 	-- count: how many elements each has to have.
 	local function views(count)
 		--: is(count, Optional(Number))
+		--: returns(Map(String, scenes.View))
 		local by_name = {}
 		--: is(by_name, Map(String, scenes.View))
 		for _ = 1, length() do
@@ -436,7 +438,6 @@ function M.read(from, most_made)
 		end
 		return by_name
 	end
-	--: is_function(views, { Optional(Number) }, { Map(String, scenes.View) })
 
 	local images = {}
 	--: is(images, List(scenes.Image))
@@ -453,6 +454,7 @@ function M.read(from, most_made)
 	end
 
 	local function optional_texture()
+		--: returns(Optional(scenes.Texture))
 		if not flag() then return nil end
 		local image, set = index(image_count), whole()
 		local wrap_u, wrap_v = choice(WRAPS), choice(WRAPS)
@@ -463,7 +465,6 @@ function M.read(from, most_made)
 		--: is(texture, scenes.Texture)
 		return texture
 	end
-	--: is_function(optional_texture, {}, { Optional(scenes.Texture) })
 
 	local materials = {}
 	--: is(materials, List(scenes.Material))
@@ -573,6 +574,7 @@ function M.read(from, most_made)
 	if reached ~= node_count then refuse("nodes whose parents go in a circle") end
 
 	local function roots()
+		--: returns(List(Number))
 		local list, is_listed = indices(node_count), {}
 		--: is(is_listed, Map(Number, Boolean))
 		for _, root in ipairs(list) do
@@ -582,7 +584,6 @@ function M.read(from, most_made)
 		end
 		return list
 	end
-	--: is_function(roots, {}, { List(Number) })
 
 	local first_roots, places = roots(), {}
 	--: is(places, List(scenes.Place))
@@ -617,6 +618,5 @@ function M.read(from, most_made)
 	--: is(scene, scenes.Scene)
 	return scene
 end
---: is_function(M.read, { Taking, Number }, { scenes.Scene })
 
 return M

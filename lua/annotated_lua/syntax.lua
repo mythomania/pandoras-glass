@@ -188,9 +188,10 @@ for kind, name in ipairs(kind_names) do
 	kind_of[name] = kind
 end
 local function kind_called(name)
+	--: is(name, String)
+	--: returns(Number)
 	return (assert(kind_of[name], name))
 end
---: is_function(kind_called, { String }, { Number })
 
 local AND, BREAK, CONST, CONTINUE = kind_called("and"), kind_called("break"), kind_called("const"), kind_called("continue")
 local DO, ELSE, ELSEIF, END = kind_called("do"), kind_called("else"), kind_called("elseif"), kind_called("end")
@@ -242,20 +243,23 @@ local after_line_end
 --: ReadToken = Function({ Number }, { Number, Number })
 -- The byte there, or -1 outside of the source.
 local function byte_at(position)
+	--: is(position, Number)
+	--: returns(Number)
 	return byte(source, position) or -1
 end
---: is_function(byte_at, { Number }, { Number })
 -- The last byte of a token.
 local function end_of(index)
+	--: is(index, Number)
+	--: returns(Number)
 	return ends[index] or 0
 end
---: is_function(end_of, { Number }, { Number })
 
 do
 	local function byte_in(text, index)
+		--: is(text, String); is(index, Number)
+		--: returns(Number)
 		return byte(text, index) or -1
 	end
-	--: is_function(byte_in, { String, Number }, { Number })
 
 	local LINE_FEED_BYTE, CARRIAGE_RETURN_BYTE = 10, 13
 	local QUOTATION_MARK_BYTE, APOSTROPHE_BYTE, BACKSLASH_BYTE, NUMBER_SIGN_BYTE, HYPHEN_BYTE = 34, 39, 92, 35, 45
@@ -267,6 +271,8 @@ do
 	local DOLLAR_BYTE = 36
 
 	local function bytes_of(text)
+		--: is(text, String)
+		--: returns(Set(Number))
 		local set = {}
 		--: is(set, Set(Number))
 		for index = 1, #text do
@@ -274,7 +280,6 @@ do
 		end
 		return set
 	end
-	--: is_function(bytes_of, { String }, { Set(Number) })
 	local is_digit = bytes_of("0123456789")
 	local is_blank = bytes_of(" \t\v\f")
 	local is_whitespace = bytes_of(" \t\v\f\n\r")
@@ -694,6 +699,8 @@ do
 	end
 
 	local function symbol_reader(same)
+		--: is(same, List(Number))
+		--: returns(ReadToken)
 		local one, two, three = same[1], same[2], same[3]
 		if not one then
 			return unexpected_byte
@@ -742,7 +749,6 @@ do
 		--: is(one_of_three, ReadToken)
 		return one_of_three
 	end
-	--: is_function(symbol_reader, { List(Number) }, { ReadToken })
 
 	-- In a pattern, `$` or `$$` with the name after it is a hole. Anywhere else no token starts with "$".
 	local function dollar(from)
@@ -962,14 +968,17 @@ local local_count, has_vararg, loop = 0, false, ""
 local upvalues = nil --: is(upvalues, Optional(CountedUpvalues))
 
 local function level_of(variable)
+	--: is(variable, Number)
+	--: returns(Number)
 	return variable_levels[variable] or 0
 end
---: is_function(level_of, { Number }, { Number })
 
 local LOCAL_LIMIT, UPVALUE_LIMIT, DEPTH_LIMIT = 200, 60, 200
 
 -- Checks that `id` may be declared, as the one after `earlier` others of the same statement.
 local function check_declaration(name, id, earlier)
+	--: is(name, String); is(id, OneOf(IdNode, StringNode)); is(earlier, Number)
+	--: returns()
 	local variable = visible[name]
 	while variable do
 		if is_const[variable] and level_of(variable) <= level then
@@ -981,7 +990,6 @@ local function check_declaration(name, id, earlier)
 		fail("more than " .. LOCAL_LIMIT .. " local variables in one function", id.from, id.to)
 	end
 end
---: is_function(check_declaration, { String, OneOf(IdNode, StringNode), Number }, {})
 
 local function declare(name, const)
 	variable_count = variable_count + 1
@@ -1005,6 +1013,8 @@ local function lookup(name)
 end
 
 local function check_assignment(target)
+	--: is(target, OneOf(Suffixed, ChainNode))
+	--: returns()
 	if target.type ~= "Name" then
 		return
 	end
@@ -1013,7 +1023,6 @@ local function check_assignment(target)
 		fail("attempt to assign to const variable '" .. target.name .. "'", target.from, target.to)
 	end
 end
---: is_function(check_assignment, { OneOf(Suffixed, ChainNode) }, {})
 
 local function count_upvalue(name, from, to)
 	local variable = lookup(name)
@@ -1030,6 +1039,8 @@ end
 
 -- Gives the gotos before it to a label.
 local function resolve_label(label)
+	--: is(label, LabelInScope)
+	--: returns()
 	for index = jump_start + 1, label.jumps do
 		local jump = jumps[index]
 		if jump and jump.name == label.name and jump.level >= label.level then
@@ -1043,7 +1054,6 @@ local function resolve_label(label)
 		end
 	end
 end
---: is_function(resolve_label, { LabelInScope }, {})
 
 -- A statement of `at_level` follows the open labels of that level and higher ones.
 local function close_labels(at_level)
@@ -1102,6 +1112,8 @@ local depth = 0
 local looked_at = 0
 
 local function set_of(names)
+	--: is(names, List(String))
+	--: returns(Set(Number))
 	local set = {}
 	--: is(set, Set(Number))
 	for _, name in ipairs(names) do
@@ -1109,7 +1121,6 @@ local function set_of(names)
 	end
 	return set
 end
---: is_function(set_of, { List(String) }, { Set(Number) })
 local is_name = set_of({ "name", "goto", "continue", "const", "hole" })
 local ends_block = set_of({ "else", "elseif", "end", "until", "end_of_source", "annotation_end" })
 local compound = set_of({ "+", "-", "*", "/", "%", "&", "|", "~", "<<", ">>", "~>>", ".." })
@@ -1276,6 +1287,7 @@ end
 local expression, block, table_constructor
 
 local function name_id()
+	--: returns(IdNode)
 	if not is_name[kind] then
 		fail_here("<name> expected")
 	end
@@ -1283,9 +1295,9 @@ local function name_id()
 	advance()
 	return { type = "Id", from = from, to = to, name = sub(source, from, to) }
 end
---: is_function(name_id, {}, { IdNode })
 
 local function name_key()
+	--: returns(StringNode)
 	if not is_name[kind] then
 		fail_here("<name> expected")
 	end
@@ -1293,17 +1305,17 @@ local function name_key()
 	advance()
 	return { type = "String", from = from, to = to, value = sub(source, from, to) }
 end
---: is_function(name_key, {}, { StringNode })
 
 local function string_node()
+	--: returns(StringNode)
 	local from, to = token_from, token_to
 	local value = kind == STRING and short_string_value(from, to) or long_string_value(from, to)
 	advance()
 	return { type = "String", from = from, to = to, value = value }
 end
---: is_function(string_node, {}, { StringNode })
 
 local function number_node()
+	--: returns(NumberNode)
 	local from, to = token_from, token_to
 	local text = sub(source, from, to)
 	local value, suffix = tonumber(text), nil
@@ -1323,9 +1335,9 @@ local function number_node()
 	advance()
 	return { type = "Number", from = from, to = to, value = value, suffix = suffix }
 end
---: is_function(number_node, {}, { NumberNode })
 
 local function expression_list()
+	--: returns(List(ExpressionNode))
 	local list, size = { expression(false) }, 1
 	while kind == COMMA do
 		advance()
@@ -1334,13 +1346,14 @@ local function expression_list()
 	end
 	return list
 end
---: is_function(expression_list, {}, { List(ExpressionNode) })
 
 -- What parameters and body of a function share: read(...) is called with the state of a new function, and what it
 -- returns is put in the Function node.
 --: FunctionState = { opener = Optional(Number), method = Optional(StringNode), no_colon = Optional(Boolean), id = Optional(IdNode) }
 --: ReadFunction = Function({ FunctionState }, { List(IdNode), List(StatementNode) })
 local function in_function(read, from, arrow, parameter)
+	--: is(read, ReadFunction); is(from, Number); is(arrow, Boolean); is(parameter, FunctionState)
+	--: returns(FunctionNode)
 	local outer_locals, outer_vararg, outer_loop, outer_upvalues = local_count, has_vararg, loop, upvalues
 	local outer_jumps, outer_labels, outer_open = jump_start, label_start, open_labels
 	local_count, has_vararg, loop = 0, false, ""
@@ -1361,10 +1374,11 @@ local function in_function(read, from, arrow, parameter)
 		type = "Function", from = from, to = last_to, params = params, vararg = vararg, body = body, arrow = arrow,
 	}
 end
---: is_function(in_function, { ReadFunction, Number, Boolean, FunctionState }, { FunctionNode })
 
 -- The parameters up to the token of kind `close`, declared. `method`: the name of a method, which has a `self`.
 local function parameters(close, method)
+	--: is(close, Number); is(method, Optional(StringNode))
+	--: returns(List(IdNode))
 	local opener = token_from
 	advance()
 	local params, size, earlier = {}, 0, 0
@@ -1401,7 +1415,6 @@ local function parameters(close, method)
 	expect(close, opener)
 	return params
 end
---: is_function(parameters, { Number, Optional(StringNode) }, { List(IdNode) })
 
 local statements
 
@@ -1421,9 +1434,10 @@ end
 
 -- `opener`: the first byte of the keyword that the `end` closes.
 local function function_body(from, opener, method)
+	--: is(from, Number); is(opener, Number); is(method, Optional(StringNode))
+	--: returns(FunctionNode)
 	return in_function(function_body_parts, from, false, { opener = opener, method = method })
 end
---: is_function(function_body, { Number, Number, Optional(StringNode) }, { FunctionNode })
 
 -- `state.id`: the only parameter, when it stands before the "->" without bars.
 local function short_function_parts(state)
@@ -1455,11 +1469,13 @@ end
 --: is(short_function_parts, ReadFunction)
 
 local function short_function(from, no_colon, id)
+	--: is(from, Number); is(no_colon, Optional(Boolean)); is(id, Optional(IdNode))
+	--: returns(FunctionNode)
 	return in_function(short_function_parts, from, true, { no_colon = no_colon, id = id })
 end
---: is_function(short_function, { Number, Optional(Boolean), Optional(IdNode) }, { FunctionNode })
 
 function table_constructor()
+	--: returns(TableNode)
 	local from = token_from
 	advance()
 	local items, size = {}, 0
@@ -1496,9 +1512,9 @@ function table_constructor()
 	expect(RIGHT_BRACE, from)
 	return { type = "Table", from = from, to = last_to, items = items }
 end
---: is_function(table_constructor, {}, { TableNode })
 
 local function arguments()
+	--: returns(List(ExpressionNode))
 	if kind == LEFT_PARENTHESIS then
 		if last_to + 1 ~= token_from and not on_same_line() then
 			fail_here("ambiguous syntax: ';' expected before a new statement, or the call's '(' on the line of the function")
@@ -1515,13 +1531,14 @@ local function arguments()
 	end
 	fail_here("function arguments expected")
 end
---: is_function(arguments, {}, { List(ExpressionNode) })
 
 -- A name or parentheses with the suffixes after it, without a Chain around it. Also returns whether one is safe.
 --   no_colon      inside `? :`, where ":" is not a method call
 --   in_statement  at the start of a statement, where a name does not start a short function
 --   no_safe       for further targets of an assignment, that cannot have `?.`
 local function suffixed(no_colon, in_statement, no_safe)
+	--: is(no_colon, Optional(Boolean)); is(in_statement, Boolean); is(no_safe, Boolean)
+	--: returns(Suffixed, Boolean)
 	local from = token_from
 	local node = nil --: is(node, Optional(Suffixed))
 	if is_name[kind] then
@@ -1584,9 +1601,10 @@ local function suffixed(no_colon, in_statement, no_safe)
 		end
 	end
 end
---: is_function(suffixed, { Optional(Boolean), Boolean, Boolean }, { Suffixed, Boolean })
 
 local function simple(no_colon)
+	--: is(no_colon, Optional(Boolean))
+	--: returns(ExpressionNode)
 	if is_name[kind] or kind == LEFT_PARENTHESIS then
 		local node, any_safe = suffixed(no_colon, false, false)
 		if any_safe then
@@ -1624,10 +1642,11 @@ local function simple(no_colon)
 	end
 	fail_here("expression expected")
 end
---: is_function(simple, { Optional(Boolean) }, { ExpressionNode })
 
 -- An expression of binary operators with a higher priority than `limit`.
 local function binary(limit, no_colon)
+	--: is(limit, Number); is(no_colon, Optional(Boolean))
+	--: returns(ExpressionNode)
 	enter()
 	local node = nil --: is(node, Optional(ExpressionNode))
 	local operator = unary_operator[kind]
@@ -1654,9 +1673,10 @@ local function binary(limit, no_colon)
 	depth = depth - 1
 	return node
 end
---: is_function(binary, { Number, Optional(Boolean) }, { ExpressionNode })
 
 function expression(no_colon)
+	--: is(no_colon, Optional(Boolean))
+	--: returns(ExpressionNode)
 	local node = binary(0, no_colon)
 	if kind ~= QUESTION then
 		return node
@@ -1669,11 +1689,12 @@ function expression(no_colon)
 	depth = depth - 1
 	return { type = "Ternary", from = node.from, to = last_to, test = node, yes = yes, no = no }
 end
---: is_function(expression, { Optional(Boolean) }, { ExpressionNode })
 
 -- Reads the block of a statement, whose scope started when there were `variables`. `is_repeat`: then also `until`
 -- and the condition, which is in the same scope; `opener` is the first byte of the `repeat`.
 function block(variables, is_repeat, opener)
+	--: is(variables, Number); is(is_repeat, Optional(Boolean)); is(opener, Optional(Number))
+	--: returns(List(StatementNode), Optional(ExpressionNode))
 	local outer_jumps, outer_labels, outer_open, outer_locals = jump_start, label_start, open_labels, local_count
 	jump_start, label_start, open_labels = jump_count, label_count, 0
 	enter()
@@ -1690,7 +1711,6 @@ function block(variables, is_repeat, opener)
 	jump_start, label_start, open_labels, local_count = outer_jumps, outer_labels, outer_open, outer_locals
 	return body, test
 end
---: is_function(block, { Number, Optional(Boolean), Optional(Number) }, { List(StatementNode), Optional(ExpressionNode) })
 
 local function loop_block(variables)
 	local from = token_from
@@ -1705,6 +1725,8 @@ end
 
 --: ReadStatement = Function({ Number }, { StatementNode, Boolean })
 local function local_statement(from, const)
+	--: is(from, Number); is(const, Boolean)
+	--: returns(StatementNode, Boolean)
 	advance()
 	if kind == FUNCTION then
 		local opener = token_from
@@ -1745,7 +1767,6 @@ local function local_statement(from, const)
 	end
 	return { type = "Local", from = from, to = last_to, names = names, values = values, const = const }, false
 end
---: is_function(local_statement, { Number, Boolean }, { StatementNode, Boolean })
 
 local function call_or_assignment(from)
 	local inner, any_safe = suffixed(false, true, false)
@@ -2061,6 +2082,7 @@ statement_of[COLON_COLON] = function(from)
 end
 
 local function read_chunk()
+	--: returns(ChunkNode)
 	tokenize()
 	token, last_to, pending, level, depth, looked_at = 0, 0, nil, 0, 0, 0
 	token_from, token_to = 1, 0
@@ -2078,10 +2100,11 @@ local function read_chunk()
 	end
 	return { type = "Chunk", from = 1, to = length, body = body, kinds = kinds, ends = ends }
 end
---: is_function(read_chunk, {}, { ChunkNode })
 
 -- Before a source is read, and after: nothing of it is kept here.
 local function start(text)
+	--: is(text, String)
+	--: returns()
 	source, length = text, #text
 	kinds, ends, count, closing = {}, { [0] = 0 }, 0, {}
 	variable_count, variable_names, variable_levels, is_const, visible, shadowed = 0, {}, {}, {}, {}, {}
@@ -2090,7 +2113,6 @@ local function start(text)
 	local_count, has_vararg, loop, upvalues = 0, true, "", nil
 	mistake = nil
 end
---: is_function(start, { String }, {})
 
 local function finish()
 	source, kinds, ends, closing = "", {}, {}, {}
@@ -2099,6 +2121,8 @@ local function finish()
 end
 
 local function parse(text)
+	--: is(text, String)
+	--: returns(Optional(ChunkNode), Optional(SyntaxMistake))
 	start(text)
 	local chunk, why = attempt(read_chunk)
 	finish()
@@ -2107,10 +2131,10 @@ local function parse(text)
 	end
 	return chunk, mistake
 end
---: is_function(parse, { String }, { Optional(ChunkNode), Optional(SyntaxMistake) })
 
 -- The pattern as one expression, when it is one.
 local function read_expression()
+	--: returns(ReadPattern)
 	tokenize()
 	token, last_to, pending, level, depth, looked_at = 0, 0, nil, 0, 0, 0
 	token_from, token_to = 1, 0
@@ -2123,18 +2147,18 @@ local function read_expression()
 end
 --: PatternNode = OneOf(ExpressionNode, StatementNode, ChunkNode)
 --: ReadPattern = { node = PatternNode, kinds = List(Number), ends = Map(Number, Number) }
---: is_function(read_expression, {}, { ReadPattern })
 local function read_statements()
+	--: returns(ReadPattern)
 	local chunk = read_chunk()
 	local only = #chunk.body == 1 and chunk.body[1]
 	return { node = only or chunk, kinds = chunk.kinds, ends = chunk.ends }
 end
---: is_function(read_statements, {}, { ReadPattern })
 
 local function whole_mistake(text, why)
+	--: is(text, String); is(why, Optional(String))
+	--: returns(SyntaxMistake)
 	return { from = 1, to = #text, message = why or "" }
 end
---: is_function(whole_mistake, { String, Optional(String) }, { SyntaxMistake })
 
 -- read_pattern(source) -> { node, kinds, ends }, or nil and an error as parse() gives it: of the two ways to read it,
 -- the one that got further.
@@ -2144,6 +2168,8 @@ end
 -- node: the expression, if the pattern is one; or else its only statement; or else a Chunk of its statements. A
 -- pattern is read as if it stood in a loop of a function that takes `...`.
 local function read_pattern(text)
+	--: is(text, String)
+	--: returns(Optional(ReadPattern), Optional(SyntaxMistake))
 	local result, why = nil, nil
 	-- What was wrong with it as an expression, and as statements.
 	local first, second = nil, nil
@@ -2169,11 +2195,12 @@ local function read_pattern(text)
 	end
 	return nil, first and second and first.from < second.from and second or first
 end
---: is_function(read_pattern, { String }, { Optional(ReadPattern), Optional(SyntaxMistake) })
 
 -- required(source) -> the values of the strings that `require` is called with outside of annotations, in source order. Only the tokens are
 -- read: for a source that parse() reads, these are the first arguments of the Calls whose callee is the Name `require`, where they are Strings.
 local function required(text)
+	--: is(text, String)
+	--: returns(List(String))
 	source, length = text, #text
 	kinds, ends, count, closing = {}, { [0] = 0 }, 0, {}
 	local values, why = attempt(function()
@@ -2181,6 +2208,8 @@ local function required(text)
 		level = 0
 		-- The first token of code from `index` on.
 		local function code_from(index)
+			--: is(index, Number)
+			--: returns(Number)
 			while (kinds[index] or END_OF_SOURCE) >= ANNOTATION do
 				if kinds[index] == ANNOTATION then
 					index = closing[index] or index
@@ -2189,7 +2218,6 @@ local function required(text)
 			end
 			return index
 		end
-		--: is_function(code_from, { Number }, { Number })
 		local values, before = {}, nil
 		local at = code_from(1)
 		while kinds[at] ~= END_OF_SOURCE do
@@ -2216,7 +2244,6 @@ local function required(text)
 	end
 	return values
 end
---: is_function(required, { String }, { List(String) })
 
 return {
 	parse = parse, required = required, read_pattern = read_pattern, children = children, written = written,

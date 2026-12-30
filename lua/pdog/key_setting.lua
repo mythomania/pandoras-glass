@@ -34,18 +34,22 @@ local SCOPE, SCOPES = "thing", { "thing", "text" } --: is(SCOPES, List(String))
 --: Setter = { listen = Function({ String }, { Listening }) }
 
 -- Whether it's no key for typing, so that it can also apply in a text.
-local function is_free_in_text(key) return key:find("ctrl+", 1, true) ~= nil or key:find("alt+", 1, true) ~= nil or key:find("super+", 1, true) ~= nil or key:find("^f%d+$") ~= nil or key:find("^shift%+f%d+$") ~= nil end
---: is_function(is_free_in_text, { String }, { Boolean })
+local function is_free_in_text(key)
+	--: is(key, String)
+	--: returns(Boolean)
+	return key:find("ctrl+", 1, true) ~= nil or key:find("alt+", 1, true) ~= nil or key:find("super+", 1, true) ~= nil or key:find("^f%d+$") ~= nil or key:find("^shift%+f%d+$") ~= nil
+end
 
 function M.action_of(id)
 	--: is(id, String)
+	--: returns(String)
 	local own, has = given.read(id)
 	return own and has and own.id or id
 end
---: is_function(M.action_of, { String }, { String })
 
 function M.named(keys, pointer)
 	--: is(keys, Keys); is(pointer, Keys)
+	--: returns(Keys)
 	local out = {} --: is(out, Keys)
 	for id, own in pairs(keys) do out[id] = own end
 	for id in pairs(pointer) do
@@ -54,10 +58,10 @@ function M.named(keys, pointer)
 	end
 	return out
 end
---: is_function(M.named, { Keys, Keys }, { Keys })
 
 function M.with_own(defaults, own, is_action)
 	--: is(defaults, List(bindings.Binding)); is(own, Keys); is(is_action, Function({ String }, { Boolean }))
+	--: returns(List(bindings.Binding))
 	local out, has, ids = {}, {}, {} --: is(out, List(bindings.Binding)); is(has, Set(String)); is(ids, List(String))
 	for i, one in ipairs(defaults) do out[i], has[one.id] = one, true end
 	for id in pairs(own) do if not has[id] and is_action(id) then ids[#ids + 1] = id end end
@@ -70,39 +74,40 @@ function M.with_own(defaults, own, is_action)
 	end
 	return out
 end
---: is_function(M.with_own, { List(bindings.Binding), Keys, Function({ String }, { Boolean }) }, { List(bindings.Binding) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Setter)
 	local function default_of(id)
 		--: is(id, String)
+		--: returns(List(String))
 		for _, one in ipairs(o.defaults) do if one.id == id and (one.scope == SCOPE or one.scope == "text") then return one.keys or {} end end
 		return {}
 	end
-	--: is_function(default_of, { String }, { List(String) })
 	local function keys_of(id)
 		--: is(id, String)
+		--: returns(List(String))
 		return o.own()[id] or default_of(id)
 	end
-	--: is_function(keys_of, { String }, { List(String) })
 	local function is_same(a, b)
 		--: is(a, List(String)); is(b, List(String))
+		--: returns(Boolean)
 		if #a ~= #b then return false end
 		for i, one in ipairs(a) do if b[i] ~= one then return false end end
 		return true
 	end
-	--: is_function(is_same, { List(String), List(String) }, { Boolean })
 	local function set(id, keys)
 		--: is(id, String); is(keys, List(String))
+		--: returns(Boolean)
 		local default = default_of(id)
 		-- What is as it ships isn't kept as the person's.
 		if is_same(keys, default) then return o.keep(id, nil) end
 		return o.keep(id, keys)
 	end
-	--: is_function(set, { String, List(String) }, { Boolean })
 	-- The other commands with one of these keys, each once.
 	local function others_with(id, keys)
 		--: is(id, String); is(keys, List(String))
+		--: returns(List(String))
 		local out, seen = {}, { [id] = true } --: is(out, List(String)); is(seen, Set(String))
 		for _, key in ipairs(keys) do
 			for _, scope in ipairs(SCOPES) do
@@ -113,17 +118,17 @@ function M.new(o)
 		end
 		return out
 	end
-	--: is_function(others_with, { String, List(String) }, { List(String) })
 	local function has_any(keys, of)
 		--: is(keys, List(String)); is(of, List(String))
+		--: returns(Boolean)
 		for _, one in ipairs(keys) do for _, other in ipairs(of) do if one == other then return true end end end
 		return false
 	end
-	--: is_function(has_any, { List(String), List(String) }, { Boolean })
 	-- Several commands can share a default key, and each applies where the others don't, as "save" and the one that says that there's nothing to save. Whoever took the key took it
 	-- from all of them, so with one of them the others that are left without a key get it back, too.
 	local function restore_companions(keys)
 		--: is(keys, List(String))
+		--: returns(Boolean)
 		local own = o.own()
 		for _, one in ipairs(o.defaults) do
 			local now = own[one.id]
@@ -131,7 +136,6 @@ function M.new(o)
 		end
 		return true
 	end
-	--: is_function(restore_companions, { List(String) }, { Boolean })
 
 	return { listen = function(id)
 		--: is(id, String)
@@ -143,6 +147,7 @@ function M.new(o)
 		-- press: again, it takes the keys that others have.
 		local function give(keys, press, done)
 			--: is(keys, List(String)); is(press, String); is(done, String)
+			--: returns(Optional(String))
 			local others, names = others_with(id, keys), {} --: is(names, List(String))
 			if #others > 0 and press ~= wanted then
 				for _, other in ipairs(others) do
@@ -164,7 +169,6 @@ function M.new(o)
 			if not set(id, keys) or is_same(keys, default) and not restore_companions(keys) then return "" end
 			return done
 		end
-		--: is_function(give, { List(String), String, String }, { Optional(String) })
 		return { changed = changed, says = function()
 			if wanted then return question end
 			return "Press the new shortcut." .. (#before > 0 and " Backspace: no shortcut." or "") .. (can_restore and " Delete: restore the default (" .. bindings.name_of(default[1] or "") .. ")." or "") .. " Esc: cancel."
@@ -180,6 +184,5 @@ function M.new(o)
 		end }
 	end }
 end
---: is_function(M.new, { Options }, { Setter })
 
 return M

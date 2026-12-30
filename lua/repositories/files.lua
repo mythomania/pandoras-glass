@@ -32,13 +32,13 @@ function M.find(steps, folder, path, fail, next_)
 	--: is(path, String)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Optional(folders.Entry) }, {}))
+	--: returns()
 	local first, rest = path:match("^([^/]+)/(.+)$")
 	in_folder(steps, folder, first or path, fail, function(entry)
 		if not rest or not entry then return next_(entry) end
 		if entry.is == "folder" then M.find(steps, entry, rest, fail, next_) else next_(nil) end
 	end)
 end
---: is_function(M.find, { Steps, folders.Folder, String, Function({ results.Trouble }, {}), Function({ Optional(folders.Entry) }, {}) }, {})
 
 function M.read(steps, folder, path, fail, next_)
 	--: is(steps, Steps)
@@ -46,6 +46,7 @@ function M.read(steps, folder, path, fail, next_)
 	--: is(path, String)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ String }, {}))
+	--: returns()
 	M.find(steps, folder, path, fail, function(entry)
 		if not entry then return fail(results.failed("there is no " .. path .. " any more")) end
 		if entry.is == "link" then return next_(entry.leads_to) end
@@ -55,7 +56,6 @@ function M.read(steps, folder, path, fail, next_)
 		end))
 	end)
 end
---: is_function(M.read, { Steps, folders.Folder, String, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 
 function M.set(steps, at, path, content, fail, next_)
 	--: is(steps, Steps)
@@ -64,6 +64,7 @@ function M.set(steps, at, path, content, fail, next_)
 	--: is(content, Optional(String))
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({}, {}))
+	--: returns()
 	local first, rest = path:match("^([^/]+)/(.+)$")
 	local name = first or path
 	local function heard(result)
@@ -128,6 +129,5 @@ function M.set(steps, at, path, content, fail, next_)
 		end))
 	end)
 end
---: is_function(M.set, { Steps, folders.Folder, String, Optional(String), Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 return M

@@ -52,20 +52,21 @@ local MOST_COMPILED = 20
 -- Markdown's own signs in a text that is none, on one line.
 local function plain(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("[\\`*_{}%[%]<>#|~&!]", "\\%0"):gsub("%s+", " "))
 end
---: is_function(plain, { String }, { String })
 -- A web address as it is, but only one that a browser opens.
 local function linked(address)
 	--: is(address, String)
+	--: returns(String)
 	local short = address:match("^git%+(https://.*)$") or address
 	if not short:find("^https?://[^%s<>()\"\\]+$") then return plain(address) end
 	return "[" .. plain(short) .. "](" .. short .. ")"
 end
---: is_function(linked, { String }, { String })
 
 local function write(own, written, folder)
 	--: is(own, packages.ExtensionPackage); is(written, Function({ String, OneOf(String, Number) }, { String })); is(folder, Optional(String))
+	--: returns(String)
 	local manifest = own.package_manifest
 	local out = { "# " .. plain(manifest.claimed_name), "" } --: is(out, List(String))
 	local about = manifest.claimed_about
@@ -73,9 +74,9 @@ local function write(own, written, folder)
 	out[#out + 1], out[#out + 2] = "| | |", "|---|---|"
 	local function fact(label, value)
 		--: is(label, String); is(value, Optional(String))
+		--: returns()
 		if value then out[#out + 1] = "| " .. label .. " | " .. value .. " |" end
 	end
-	--: is_function(fact, { String, Optional(String) }, {})
 	local engine, license, homepage, repository = manifest.made_for, manifest.claimed_license, manifest.claimed_homepage, manifest.claimed_repository
 	fact("Version", plain(manifest.claimed_version))
 	fact("Publisher", plain(manifest.claimed_publisher) .. " (as the extension says, not verified)")
@@ -87,18 +88,18 @@ local function write(own, written, folder)
 	fact("Folder", folder and "[" .. plain(folder) .. "](" .. PATH .. folder:gsub("[^%w/._~-]", function(one) return ("%%%02X"):format(one:byte() or 0) end) .. ")")
 	local function section(title, lines)
 		--: is(title, String); is(lines, List(String))
+		--: returns()
 		if #lines == 0 then return end
 		out[#out + 1], out[#out + 2], out[#out + 3] = "", title, ""
 		for _, line in ipairs(lines) do out[#out + 1] = "- " .. line end
 	end
-	--: is_function(section, { String, List(String) }, {})
 	local function all_plain(lines)
 		--: is(lines, List(String))
+		--: returns(List(String))
 		local all = {} --: is(all, List(String))
 		for i, line in ipairs(lines) do all[i] = plain(line) end
 		return all
 	end
-	--: is_function(all_plain, { List(String) }, { List(String) })
 	section("## What it can do", all_plain(manifest.can_do))
 	section("## When its code starts", all_plain(manifest.begins_when))
 	if #manifest.contributions > 0 then out[#out + 1], out[#out + 2] = "", "## What it adds" end
@@ -120,31 +121,36 @@ local function write(own, written, folder)
 	if readme then out[#out + 1], out[#out + 2], out[#out + 3], out[#out + 4] = "", "## Readme of the extension", "", readme end
 	return table.concat(out, "\n") .. "\n"
 end
---: is_function(write, { packages.ExtensionPackage, Function({ String, OneOf(String, Number) }, { String }), Optional(String) }, { String })
 
 function M.new(here, document, list_at)
 	--: is(here, ExtensionsHere); is(document, way.Way); is(list_at, String)
+	--: returns(ExtensionWays)
 	local known, programs = here.known_extensions, here.found_programs
 
 	local function installed_in(program, id)
 		--: is(program, Extensible); is(id, String)
+		--: returns(Optional(extensible.InstalledExtension))
 		local there = known.known_in(program)
 		for _, one in ipairs(there and there.extensions or {}) do if one.extension_id:lower() == id:lower() then return one end end
 		return nil
 	end
-	--: is_function(installed_in, { Extensible, String }, { Optional(extensible.InstalledExtension) })
 
 	-- look(told): reads what is shown, again each time. gone: what is said when it's no longer there.
 	local function show(around, look, gone, told)
 		--: is(around, way.Around); is(look, Function({ results.Told(ShownExtension) }, {})); is(gone, String); is(told, Function({ Optional(way.View), String }, {}))
+		--: returns()
 		local shown, text, is_gone, is_closed = nil, "", false, false --: is(shown, Optional(ShownExtension)); is(text, String)
 		local noted, is_changing = changes.new(), false
 		local troubles = {} --: is(troubles, Map(String, String))
 		local written = around.written
-		local function value_of(name, value) return written and written(name, value) or tostring(value) end
-		--: is_function(value_of, { String, OneOf(String, Number) }, { String })
+		local function value_of(name, value)
+			--: is(name, String); is(value, OneOf(String, Number))
+			--: returns(String)
+			return written and written(name, value) or tostring(value)
+		end
 		local function read(done)
 			--: is(done, Function({ Optional(String) }, {}))
+			--: returns()
 			look(function(found)
 				if is_closed then return end
 				if found.is == "done" then
@@ -158,10 +164,10 @@ function M.new(here, document, list_at)
 				done(results.why(found))
 			end)
 		end
-		--: is_function(read, { Function({ Optional(String) }, {}) }, {})
 
 		local function follow_link(address)
 			--: is(address, String)
+			--: returns()
 			local path, inside_at = address:match("^%?path=(.*)$"), shown and shown.contents_at
 			if path then
 				local decoded = percent.decoded(path)
@@ -189,7 +195,6 @@ function M.new(here, document, list_at)
 				here.show_address(at, names[#names] or "")
 			end)
 		end
-		--: is_function(follow_link, { String }, {})
 
 		-- Installing and uninstalling -----------------------------------------------------------------------
 
@@ -202,20 +207,21 @@ function M.new(here, document, list_at)
 		--: is(done, doing.Done)
 		local function can_install(program)
 			--: is(program, Extensible)
+			--: returns(Boolean)
 			local own, there = shown, known.known_in(program)
 			local installed = own and installed_in(program, own.shown_package.package_manifest.claimed_id)
 			return own ~= nil and there ~= nil and not there.program_fixed and program.install_file ~= nil and program.file_ending == ENDING and not (installed and installed.extension_fixed)
 		end
-		--: is_function(can_install, { Extensible }, { Boolean })
 		local function can_uninstall(program)
 			--: is(program, Extensible)
+			--: returns(Boolean)
 			local own, there = shown, known.known_in(program)
 			local installed = own and installed_in(program, own.shown_package.package_manifest.claimed_id)
 			return there ~= nil and not there.program_fixed and program.remove_extension ~= nil and installed ~= nil and not installed.extension_fixed
 		end
-		--: is_function(can_uninstall, { Extensible }, { Boolean })
 		local function install(program)
 			--: is(program, Extensible)
+			--: returns()
 			local own, confirm = shown, around.confirm
 			local file = own and own.from_file
 			if not own or not file or not confirm then return end
@@ -237,9 +243,9 @@ function M.new(here, document, list_at)
 				here.changes_extensions.install_from(program, file, manifest, done)
 			end })
 		end
-		--: is_function(install, { Extensible }, {})
 		local function uninstall(program)
 			--: is(program, Extensible)
+			--: returns()
 			local own, confirm = shown, around.confirm
 			local installed = own and installed_in(program, own.shown_package.package_manifest.claimed_id)
 			if not installed or not confirm then return end
@@ -250,10 +256,10 @@ function M.new(here, document, list_at)
 				here.changes_extensions.uninstall_from(program, installed, done)
 			end))
 		end
-		--: is_function(uninstall, { Extensible }, {})
 		-- With several apps, which one it is about is asked first.
 		local function action(id, label, can, run)
 			--: is(id, String); is(label, String); is(can, Function({ Extensible }, { Boolean })); is(run, Function({ Extensible }, {}))
+			--: returns(Optional(invoking.Action))
 			local fitting, choices, own = {}, {}, shown --: is(fitting, List(Extensible)); is(choices, List(invoking.Choice))
 			if not own or not own.from_file or is_changing or not around.confirm then return nil end
 			for _, program in ipairs(programs) do
@@ -272,17 +278,17 @@ function M.new(here, document, list_at)
 			end } --: is(made, invoking.Action)
 			return made
 		end
-		--: is_function(action, { String, String, Function({ Extensible }, { Boolean }), Function({ Extensible }, {}) }, { Optional(invoking.Action) })
 		local function own_actions()
+			--: returns(List(invoking.Action))
 			noted:read("installed")
 			local out = {} --: is(out, List(invoking.Action))
 			out[#out + 1] = action("install_extension", "Install in", can_install, install)
 			out[#out + 1] = action("uninstall_extension", "Uninstall from", can_uninstall, uninstall)
 			return out
 		end
-		--: is_function(own_actions, {}, { List(invoking.Action) })
 		local function said_of(program)
 			--: is(program, Extensible)
+			--: returns(String)
 			local own, there, trouble = shown, known.known_in(program), troubles[program.program_id]
 			if trouble then return program.app_name .. ": " .. trouble end
 			if not own or not there then return program.app_name .. ": Looking…" end
@@ -290,20 +296,19 @@ function M.new(here, document, list_at)
 			local fixed = there.program_fixed or installed and installed.extension_fixed
 			return program.app_name .. ": " .. (installed and "Version " .. (installed.extension_version or "unknown") .. " installed" or "Not installed") .. (fixed and ". Can't be changed here: " .. fixed .. "." or "")
 		end
-		--: is_function(said_of, { Extensible }, { String })
 
 		read(function(why)
 			if why then return told(nil, why) end
 			local function part_of(one)
 				--: is(one, thing.Thing)
+				--: returns(thing.Thing)
 				return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".md", value = {}, can = {} }
 			end
-			--: is_function(part_of, { thing.Thing }, { thing.Thing })
 			local function hear_text(hear)
 				--: is(hear, results.Told(String))
+				--: returns()
 				hear(results.done(text))
 			end
-			--: is_function(hear_text, { results.Told(String) }, {})
 			-- Not the address of the file: a path in the readme is one inside the extension, and would lead to what lies beside the .vsix file.
 			local at = shown and shown.contents_at or around.at()
 			local derived = { is_draft = false, is_derived = true, tried_background = around.tried_background, timers = around.timers, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens,
@@ -357,10 +362,10 @@ function M.new(here, document, list_at)
 			end)
 		end)
 	end
-	--: is_function(show, { way.Around, Function({ results.Told(ShownExtension) }, {}), String, Function({ Optional(way.View), String }, {}) }, {})
 
 	local function open_file(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		if kinds.ending(around.thing.name) ~= ENDING then return told(nil) end
 		show(around, function(hear)
 			local at = around.at()
@@ -382,10 +387,10 @@ function M.new(here, document, list_at)
 			told(view)
 		end)
 	end
-	--: is_function(open_file, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 
 	local function open_row(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local place, key = thing.place_of(around.at())
 		if place ~= list_at or not key then return told(nil) end
 		show(around, function(hear)
@@ -406,12 +411,10 @@ function M.new(here, document, list_at)
 			told(view)
 		end)
 	end
-	--: is_function(open_row, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 
 	local of_files = { id = "extension", shows = "files.file.File", open = open_file } --: is(of_files, way.Way)
 	local of_rows = { id = "installed_extension", shows = ROW, open = open_row } --: is(of_rows, way.Way)
 	return { of_files = of_files, of_rows = of_rows }
 end
---: is_function(M.new, { ExtensionsHere, way.Way, String }, { ExtensionWays })
 
 return M

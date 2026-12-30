@@ -38,6 +38,7 @@ return function(options)
 	local function entry_of(line, following)
 		--: is(line, String)
 		--: is(following, Number)
+		--: returns(Optional(logs.Entry))
 		local number, rest = line:match("^<(%d%d?%d?)>(.*)$")
 		local priority = tonumber(number or "")
 		local severity = priority and SEVERITIES[priority % 8 + 1]
@@ -113,13 +114,13 @@ return function(options)
 		local before, inside = (tag or ""):match("^(.-)%[(%d+)%]$")
 		return { at_unix_seconds = at, text = text or own, severity = severity, program_name = before or tag, process_number = tonumber(inside or ""), fields = fields }
 	end
-	--: is_function(entry_of, { String, Number }, { Optional(logs.Entry) })
 
 	-- The current one first, then the older ones.
 	local function open_all(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})) }, {}))
+		--: returns()
 		steps.now(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return fail(listed) end
@@ -166,7 +167,6 @@ return function(options)
 			next_(all)
 		end))
 	end
-	--: is_function(open_all, { results.Steps, Function({ results.Trouble }, {}), Function({ List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})) }, {}) }, {})
 
 	-- next(which of all, the Source, the head). Without a position the current one. next(nil) if it's gone
 	local function locate(steps, all, position, fail, next_)
@@ -175,8 +175,10 @@ return function(options)
 		--: is(position, Optional(Position))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(Number), Optional(Source), String }, {}))
+		--: returns()
 		local function try(i)
 			--: is(i, Number)
+			--: returns()
 			local open = all[i]
 			if not open then return next_(nil, nil, "") end
 			open(steps, fail, function(source)
@@ -186,18 +188,18 @@ return function(options)
 				end)
 			end)
 		end
-		--: is_function(try, { Number }, {})
 		try(1)
 	end
-	--: is_function(locate, { results.Steps, List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})), Optional(Position), Function({ results.Trouble }, {}), Function({ Optional(Number), Optional(Source), String }, {}) }, {})
 
 	-- Files that are written to all the time change between two steps.
 	local function persistent(steps, attempt, fail)
 		--: is(steps, results.Steps)
 		--: is(attempt, Function({ Function({ results.Trouble }, {}) }, {}))
 		--: is(fail, Function({ results.Trouble }, {}))
+		--: returns()
 		local tries = 0
 		local function again()
+			--: returns()
 			tries = tries + 1
 			attempt(function(trouble)
 				--: is(trouble, results.Trouble)
@@ -205,10 +207,8 @@ return function(options)
 				again()
 			end)
 		end
-		--: is_function(again, {}, {})
 		again()
 	end
-	--: is_function(persistent, { results.Steps, Function({ Function({ results.Trouble }, {}) }, {}), Function({ results.Trouble }, {}) }, {})
 
 	local function find(conditions, told)
 		--: is(conditions, List(property.Condition))
@@ -219,6 +219,7 @@ return function(options)
 			--: is(position, Optional(Position))
 			--: is(following, Number)
 			--: is(hear, results.Told(results.Part(logs.Entry)))
+			--: returns(results.Running)
 			local steps = results.steps()
 			persistent(steps, function(fail)
 				local entries, after, lines = {}, following, {}
@@ -229,6 +230,7 @@ return function(options)
 						--: is(source, Source)
 						--: is(head, String)
 						--: is(at, Number)
+						--: returns()
 						local function older()
 							local open = all[i + 1]
 							if not open then return hear(results.part(entries, nil)) end
@@ -239,6 +241,7 @@ return function(options)
 						local function chunk(unread, tail)
 							--: is(unread, Number)
 							--: is(tail, String)
+							--: returns()
 							if unread == 0 and tail == "" then return older() end
 							local from = math.max(0, unread - CHUNK)
 							source.read(steps, from, unread, fail, function(bytes)
@@ -276,10 +279,8 @@ return function(options)
 								if from > 0 then chunk(from, text:sub(1, first - 1)) else older() end
 							end)
 						end
-						--: is_function(chunk, { Number, String }, {})
 						chunk(at, "")
 					end
-					--: is_function(read_file, { Number, Source, String, Number }, {})
 					locate(steps, all, position, fail, function(i, source, head)
 						if not i or not source then
 							-- Without a first part there is nothing at all.
@@ -292,12 +293,12 @@ return function(options)
 			end, hear)
 			return steps.running
 		end
-		--: is_function(part, { Optional(Position), Number, results.Told(results.Part(logs.Entry)) }, { results.Running })
 		return part(nil, tools.unix_time(), told)
 	end
 
 	local function follow(follower)
 		--: is(follower, results.Follower(logs.Entry))
+		--: returns(results.Running)
 		local steady, steps, is_stopped, is_looking, is_wanted, is_gap = results.steady(follower), results.steps(), false, false, false, false
 		local position = nil --: is(position, Optional(Position))
 		local look = function() end
@@ -316,6 +317,7 @@ return function(options)
 		-- Only whole lines: the rest is still being written.
 		local function tell(bytes)
 			--: is(bytes, String)
+			--: returns()
 			local current = nil --: is(current, Optional(logs.Entry))
 			for line in bytes:gmatch("([^\n]*)\n") do
 				local entry, before = entry_of(line, tools.unix_time()), current
@@ -326,7 +328,6 @@ return function(options)
 			end
 			if current then steady.heard(current) end
 		end
-		--: is_function(tell, { String }, {})
 		look = function()
 			if is_stopped or is_looking then
 				is_wanted = true
@@ -393,7 +394,6 @@ return function(options)
 			if changes then changes.stop() end
 		end }
 	end
-	--: is_function(follow, { results.Follower(logs.Entry) }, { results.Running })
 
 	local log = { find = find, follow = follow }
 	--: is(log, logs.Log)

@@ -34,6 +34,7 @@ return function(tools, service)
 		--: is(prompt, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		if prompt == NONE then return next_() end
 		local asking, is_over = service.object(prompt), false
 		local stop_hearing, stop_watching = function() end, function() end
@@ -64,25 +65,25 @@ return function(tools, service)
 			end)
 		end })
 	end
-	--: is_function(answered, { Steps, String, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	local function with_session(steps, fail, next_)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
+		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return service_made.call.OpenSession(main, "plain", values.variant("s", values.text("")), OPTIONS, done) end, fail, function(answer) next_(answer.result) end)
 	end
-	--: is_function(with_session, { Steps, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 	local function closed(password, session)
 		--: is(password, String)
 		--: is(session, String)
+		--: returns(item_made.Struct_oayays)
 		return { item1 = session, item2 = "", item3 = password, item4 = KIND }
 	end
-	--: is_function(closed, { String, String }, { item_made.Struct_oayays })
 
 	local function secret_of(path, name)
 		--: is(path, String)
 		--: is(name, String)
+		--: returns(secrets.Secret)
 		local item = service.object(path)
 		return { name = name, find_notes = function(told)
 			local steps = results.steps()
@@ -116,19 +117,21 @@ return function(tools, service)
 			return steps.running
 		end }
 	end
-	--: is_function(secret_of, { String, String }, { secrets.Secret })
 
 	local function opened(path)
 		--: is(path, String)
+		--: returns(secrets.OpenSecrets)
 		local collection = service.object(path)
 		local function look(steps, fail, next_)
 			--: is(steps, Steps)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ List(secrets.Secret) }, {}))
+			--: returns()
 			bus_outcomes.ask(steps, false, function(done) return collection_made.read.Items(collection, OPTIONS, done) end, fail, function(paths)
 				local all, at = {}, 0
 				--: is(all, List(secrets.Secret))
 				local function next_one()
+					--: returns()
 					at = at + 1
 					local own = paths[at]
 					if not own then return next_(all) end
@@ -140,11 +143,9 @@ return function(tools, service)
 						next_one()
 					end)
 				end
-				--: is_function(next_one, {}, {})
 				next_one()
 			end)
 		end
-		--: is_function(look, { Steps, Function({ results.Trouble }, {}), Function({ List(secrets.Secret) }, {}) }, {})
 		return { list = function(told)
 			local steps = results.steps()
 			look(steps, told, function(all) told(results.done(all)) end)
@@ -175,7 +176,6 @@ return function(tools, service)
 			return steps.running
 		end }
 	end
-	--: is_function(opened, { String }, { secrets.OpenSecrets })
 
 	return { open = function(told)
 		--: is(told, results.Told(secrets.Opening))

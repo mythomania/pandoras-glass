@@ -24,29 +24,34 @@ local MailSender_of = weak.create() --: is(MailSender_of, weak.Weak(carried.Entr
 local MailSender_at = weak.create() --: is(MailSender_at, weak.Weak(mail.MailSender, String))
 
 function M.Person(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(mail.Person))
 	local function write(value, way)
 		--: is(value, mail.Person)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("address", carried.text.write(value.address, way .. "/address")) }) .. "}"
 	end
-	--: is_function(write, { mail.Person, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.Person)
 		local f = values.fields(value)
 		return { name = carried.text.read(f.name), address = carried.text.read(f.address) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.Person })
-	local function key() return nil end
-	--: is_function(key, { mail.Person }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Person, { carried.Side }, { carried.Carried(mail.Person) })
 
 function M.Attachment(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.Attachment))
 	local function write(value, way)
 		--: is(value, mail.Attachment)
 		--: is(way, String)
+		--: returns(String)
 		local at = Attachment_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -58,9 +63,9 @@ function M.Attachment(side)
 		Attachment_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { mail.Attachment, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.Attachment)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -77,80 +82,87 @@ function M.Attachment(side)
 		Attachment_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.Attachment })
 	local function key(value)
 		--: is(value, mail.Attachment)
+		--: returns(Optional(String))
 		return value.key
 	end
-	--: is_function(key, { mail.Attachment }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Attachment, { carried.Side }, { carried.Carried(mail.Attachment) })
 
 function M.NewAttachment(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(mail.NewAttachment))
 	local function write(value, way)
 		--: is(value, mail.NewAttachment)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("content_type", carried.text.write(value.content_type, way .. "/content_type")), carried.field("content", carried.content.write(value.content, way .. "/content")) }) .. "}"
 	end
-	--: is_function(write, { mail.NewAttachment, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.NewAttachment)
 		local f = values.fields(value)
 		return { name = carried.text.read(f.name), content_type = carried.text.read(f.content_type), content = carried.content.read(f.content) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.NewAttachment })
-	local function key() return nil end
-	--: is_function(key, { mail.NewAttachment }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NewAttachment, { carried.Side }, { carried.Carried(mail.NewAttachment) })
 
 function M.MailContent(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.MailContent))
 	local function write(value, way)
 		--: is(value, mail.MailContent)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")), carried.field("html", carried.optional(carried.content).write(value.html, way .. "/html")), carried.field("attachments", carried.list(M.Attachment(side), side).write(value.attachments, way .. "/attachments")) }) .. "}"
 	end
-	--: is_function(write, { mail.MailContent, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.MailContent)
 		local f = values.fields(value)
 		return { text = carried.optional(carried.content).read(f.text), html = carried.optional(carried.content).read(f.html), attachments = carried.list(M.Attachment(side), side).read(f.attachments) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.MailContent })
-	local function key() return nil end
-	--: is_function(key, { mail.MailContent }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.MailContent, { carried.Side }, { carried.Carried(mail.MailContent) })
 
 function M.Reference(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.Reference))
 	local function write(value, way)
 		--: is(value, mail.Reference)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("message_id", carried.text.write(value.message_id, way .. "/message_id")), carried.field("earlier_message_ids", carried.list(carried.text, side).write(value.earlier_message_ids, way .. "/earlier_message_ids")) }) .. "}"
 	end
-	--: is_function(write, { mail.Reference, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.Reference)
 		local f = values.fields(value)
 		return { message_id = carried.text.read(f.message_id), earlier_message_ids = carried.list(carried.text, side).read(f.earlier_message_ids) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.Reference })
-	local function key() return nil end
-	--: is_function(key, { mail.Reference }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Reference, { carried.Side }, { carried.Carried(mail.Reference) })
 
 function M.Mail(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.Mail))
 	local function write(value, way)
 		--: is(value, mail.Mail)
 		--: is(way, String)
+		--: returns(String)
 		local at = Mail_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -208,9 +220,9 @@ function M.Mail(side)
 		Mail_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { mail.Mail, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.Mail)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -244,21 +256,21 @@ function M.Mail(side)
 		Mail_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.Mail })
 	local function key(value)
 		--: is(value, mail.Mail)
+		--: returns(Optional(String))
 		return value.key
 	end
-	--: is_function(key, { mail.Mail }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Mail, { carried.Side }, { carried.Carried(mail.Mail) })
 
 function M.Draft(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.Draft))
 	local function write(value, way)
 		--: is(value, mail.Draft)
 		--: is(way, String)
+		--: returns(String)
 		local at = Draft_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -277,9 +289,9 @@ function M.Draft(side)
 		Draft_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { mail.Draft, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.Draft)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -294,41 +306,46 @@ function M.Draft(side)
 		Draft_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.Draft })
-	local function key() return nil end
-	--: is_function(key, { mail.Draft }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Draft, { carried.Side }, { carried.Carried(mail.Draft) })
 
 function M.NewMail(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.NewMail))
 	local function write(value, way)
 		--: is(value, mail.NewMail)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("recipients", carried.list(M.Person(side), side).write(value.recipients, way .. "/recipients")), carried.field("copy_recipients", carried.list(M.Person(side), side).write(value.copy_recipients, way .. "/copy_recipients")), carried.field("hidden_recipients", carried.list(M.Person(side), side).write(value.hidden_recipients, way .. "/hidden_recipients")), carried.field("subject", carried.content.write(value.subject, way .. "/subject")), carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("html", carried.optional(carried.content).write(value.html, way .. "/html")), carried.field("attachments", carried.list(M.NewAttachment(side), side).write(value.attachments, way .. "/attachments")), carried.field("replies_to", carried.optional(M.Reference(side)).write(value.replies_to, way .. "/replies_to")) }) .. "}"
 	end
-	--: is_function(write, { mail.NewMail, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.NewMail)
 		local f = values.fields(value)
 		return { recipients = carried.list(M.Person(side), side).read(f.recipients), copy_recipients = carried.list(M.Person(side), side).read(f.copy_recipients), hidden_recipients = carried.list(M.Person(side), side).read(f.hidden_recipients), subject = carried.content.read(f.subject), text = carried.content.read(f.text), html = carried.optional(carried.content).read(f.html), attachments = carried.list(M.NewAttachment(side), side).read(f.attachments), replies_to = carried.optional(M.Reference(side)).read(f.replies_to) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.NewMail })
-	local function key() return nil end
-	--: is_function(key, { mail.NewMail }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NewMail, { carried.Side }, { carried.Carried(mail.NewMail) })
 
 function M.MailboxUse(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(mail.MailboxUse))
 	local function write(value)
 		--: is(value, mail.MailboxUse)
+		--: returns(String)
 		return json.any_text(value)
 	end
-	--: is_function(write, { mail.MailboxUse, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.MailboxUse)
 		local text = values.text(value)
 		if text == "ordinary" then return "ordinary" end
 		if text == "inbox" then return "inbox" end
@@ -339,20 +356,21 @@ function M.MailboxUse(_)
 		if text == "archive" then return "archive" end
 		return values.wrong("MailboxUse")
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.MailboxUse })
 	local function key(_)
+		--: is(_, mail.MailboxUse)
+		--: returns(Optional(String))
 		return nil
 	end
-	--: is_function(key, { mail.MailboxUse }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.MailboxUse, { carried.Side }, { carried.Carried(mail.MailboxUse) })
 
 function M.Mailbox(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.Mailbox))
 	local function write(value, way)
 		--: is(value, mail.Mailbox)
 		--: is(way, String)
+		--: returns(String)
 		local at = Mailbox_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -408,9 +426,9 @@ function M.Mailbox(side)
 		Mailbox_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { mail.Mailbox, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.Mailbox)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -434,21 +452,21 @@ function M.Mailbox(side)
 		Mailbox_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.Mailbox })
 	local function key(value)
 		--: is(value, mail.Mailbox)
+		--: returns(Optional(String))
 		return value.name
 	end
-	--: is_function(key, { mail.Mailbox }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Mailbox, { carried.Side }, { carried.Carried(mail.Mailbox) })
 
 function M.MailAccount(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.MailAccount))
 	local function write(value, way)
 		--: is(value, mail.MailAccount)
 		--: is(way, String)
+		--: returns(String)
 		local at = MailAccount_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -467,9 +485,9 @@ function M.MailAccount(side)
 		MailAccount_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { mail.MailAccount, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.MailAccount)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -484,78 +502,86 @@ function M.MailAccount(side)
 		MailAccount_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.MailAccount })
-	local function key() return nil end
-	--: is_function(key, { mail.MailAccount }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.MailAccount, { carried.Side }, { carried.Carried(mail.MailAccount) })
 
 function M.Unreached(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.Unreached))
 	local function write(value, way)
 		--: is(value, mail.Unreached)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("person", M.Person(side).write(value.person, way .. "/person")), carried.field("why", carried.text.write(value.why, way .. "/why")) }) .. "}"
 	end
-	--: is_function(write, { mail.Unreached, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.Unreached)
 		local f = values.fields(value)
 		return { person = M.Person(side).read(f.person), why = carried.text.read(f.why) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.Unreached })
-	local function key() return nil end
-	--: is_function(key, { mail.Unreached }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Unreached, { carried.Side }, { carried.Carried(mail.Unreached) })
 
 function M.SentMail(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.SentMail))
 	local function write(value, way)
 		--: is(value, mail.SentMail)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("not_sent_to", carried.list(M.Unreached(side), side).write(value.not_sent_to, way .. "/not_sent_to")), carried.field("reference", carried.optional(M.Reference(side)).write(value.reference, way .. "/reference")), carried.field("sent_at_unix_seconds", carried.number.write(value.sent_at_unix_seconds, way .. "/sent_at_unix_seconds")) }) .. "}"
 	end
-	--: is_function(write, { mail.SentMail, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.SentMail)
 		local f = values.fields(value)
 		return { not_sent_to = carried.list(M.Unreached(side), side).read(f.not_sent_to), reference = carried.optional(M.Reference(side)).read(f.reference), sent_at_unix_seconds = carried.number.read(f.sent_at_unix_seconds) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.SentMail })
-	local function key() return nil end
-	--: is_function(key, { mail.SentMail }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.SentMail, { carried.Side }, { carried.Carried(mail.SentMail) })
 
 function M.SentCopy(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.SentCopy))
 	local function write(value, way)
 		--: is(value, mail.SentCopy)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("mail", M.NewMail(side).write(value.mail, way .. "/mail")), carried.field("sent", M.SentMail(side).write(value.sent, way .. "/sent")) }) .. "}"
 	end
-	--: is_function(write, { mail.SentCopy, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.SentCopy)
 		local f = values.fields(value)
 		return { mail = M.NewMail(side).read(f.mail), sent = M.SentMail(side).read(f.sent) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.SentCopy })
-	local function key() return nil end
-	--: is_function(key, { mail.SentCopy }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.SentCopy, { carried.Side }, { carried.Carried(mail.SentCopy) })
 
 function M.MailSender(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(mail.MailSender))
 	local function write(value, way)
 		--: is(value, mail.MailSender)
 		--: is(way, String)
+		--: returns(String)
 		local at = MailSender_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -568,9 +594,9 @@ function M.MailSender(side)
 		MailSender_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { mail.MailSender, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(mail.MailSender)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -583,11 +609,11 @@ function M.MailSender(side)
 		MailSender_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { mail.MailSender })
-	local function key() return nil end
-	--: is_function(key, { mail.MailSender }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.MailSender, { carried.Side }, { carried.Carried(mail.MailSender) })
 
 return M

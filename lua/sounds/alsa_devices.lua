@@ -32,14 +32,15 @@ return function(options)
 
 	local function change(name, list, told)
 		--: is(name, String); is(list, List(Value)); is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		return alsa.ask(name, list, true, function(result)
 			if result.is == "done" then told(results.nothing) else told(result) end
 		end)
 	end
-	--: is_function(change, { String, List(Value), results.Told(results.Nothing) }, { results.Running })
 
 	local function levels_of(card, is_recording, control)
 		--: is(card, String); is(is_recording, Boolean); is(control, values.Fields)
+		--: returns(sound_devices.Levels)
 		local function find_level(told)
 			--: is(told, results.Told(sound_devices.Level))
 			return alsa.ask("level", { card, is_recording, control }, false, function(result)
@@ -63,10 +64,10 @@ return function(options)
 		end
 		return { find_level = find_level, change_volume = change_volume, change_is_muted = change_is_muted }
 	end
-	--: is_function(levels_of, { String, Boolean, values.Fields }, { sound_devices.Levels })
 
 	local function plugs_of(card)
 		--: is(card, values.Fields)
+		--: returns(List(sound_devices.Plug))
 		local plugs = {} --: is(plugs, List(sound_devices.Plug))
 		for _, one in ipairs(items_of(card.fields.sources)) do
 			local source = fields_of(one)
@@ -79,10 +80,10 @@ return function(options)
 		end
 		return plugs
 	end
-	--: is_function(plugs_of, { values.Fields }, { List(sound_devices.Plug) })
 
 	local function list(is_recording)
 		--: is(is_recording, Boolean)
+		--: returns(Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(List(sound_devices.SoundDevice)))
 			local all = {} --: is(all, List(sound_devices.SoundDevice))
@@ -105,19 +106,19 @@ return function(options)
 			end)
 		end
 	end
-	--: is_function(list, { Boolean }, { Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }) })
 
 	-- The names of the directories in one of them that look like this.
 	local function below(path, pattern)
 		--: is(path, String); is(pattern, String)
+		--: returns(List(String))
 		local all = {} --: is(all, List(String))
 		for _, one in ipairs(files.list(path) or {}) do if one.name:find(pattern) then all[#all + 1] = path .. one.name .. "/" end end
 		return all
 	end
-	--: is_function(below, { String, String }, { List(String) })
 	-- What the kernel says of who uses the streams now, for playing or for recording. process: "" if nobody knows
 	local function list_users(direction)
 		--: is(direction, String)
+		--: returns(List(User))
 		local all = {} --: is(all, List(User))
 		local names = {} --: is(names, Map(String, String))
 		for line in (files.read_file(PROC .. "cards") or ""):gmatch("[^\n]+") do
@@ -141,7 +142,6 @@ return function(options)
 		end
 		return all
 	end
-	--: is_function(list_users, { String }, { List(User) })
 
 	local function list_playing(told)
 		--: is(told, results.Told(List(sound_devices.Playing)))
@@ -151,6 +151,7 @@ return function(options)
 	end
 	local function list_recording(told)
 		--: is(told, results.Told(results.WithLosses(List(sound_devices.Recording))))
+		--: returns(results.Running)
 		local all, losses = {}, {} --: is(all, List(sound_devices.Recording)); is(losses, List(results.Loss))
 		for _, one in ipairs(list_users("c")) do
 			local own = options.recordings and options.recordings.find(tonumber(one.process) or 0, one.place)
@@ -164,7 +165,6 @@ return function(options)
 		if alsa.has_cards() and not files.stat(PROC) then losses[1] = { what = "all programs that record", why = "this kernel doesn't say who uses its sound cards" } end
 		return results.later(tools, told, results.with_losses(all, losses))
 	end
-	--: is_function(list_recording, { results.Told(results.WithLosses(List(sound_devices.Recording))) }, { results.Running })
 
 	local hearing = {} --: is(hearing, Map(Function({ String }, {}), Boolean))
 	alsa.on_gone(function(why)

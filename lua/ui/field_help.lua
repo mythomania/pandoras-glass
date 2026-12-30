@@ -57,18 +57,18 @@ local MOST = 1200
 
 local function plain(text)
 	--: is(text, String)
+	--: returns(String)
 	return short_markdown.plain(text, MOST)
 end
---: is_function(plain, { String }, { String })
 
 -- Only an explanation is Markdown: the message of a problem can have a "*" or "_" that means itself.
 local function said(one)
 	--: is(one, Said)
+	--: returns(String)
 	local kind = KINDS[one.kind or ""]
 	if not kind then return plain(one.text) end
 	return kind .. ": " .. short_markdown.cut(one.text:gsub("^%s+", ""):gsub("%s+$", ""), MOST)
 end
---: is_function(said, { Said }, { String })
 M.plain, M.said, M.MOST = plain, said, MOST
 
 local Help = {}
@@ -106,13 +106,13 @@ end
 
 function Help:add(helper, name, folder, waits)
 	--: is(helper, helpers.Helper); is(name, Optional(String)); is(folder, Optional(String)); is(waits, Optional(Boolean))
+	--: returns(Function({}, {}))
 	local remove = self.helped:add(helper, name or self.o.name, folder, waits)
 	if self.on.can_change then self.helped:need() end
 	-- What can be done may be another now.
 	self.o.told()
 	return remove
 end
---: is_function(Help.add, { Help, helpers.Helper, Optional(String), Optional(String), Optional(Boolean) }, { Function({}, {}) })
 
 function Help:ask_again(helper)
 	--: is(helper, Optional(helpers.Helper))
@@ -124,23 +124,24 @@ function Help:edits() self.helped:need() end
 -- The same changes, with the names that hold for all Helpers: of this text its own, and of others their paths.
 local function renamed(self, all, by)
 	--: is(self, Help); is(all, List(helpers.TextChange)); is(by, helped.Line)
+	--: returns(List(helpers.TextChange))
 	local out = {} --: is(out, List(helpers.TextChange))
 	for i, one in ipairs(all) do
 		out[i] = { name = one.name == by.name and self.o.name or (by.helper_folder or "") .. "/" .. one.name, from_byte = one.from_byte, to_byte = one.to_byte, text = one.text }
 	end
 	return out
 end
---: is_function(renamed, { Help, List(helpers.TextChange), helped.Line }, { List(helpers.TextChange) })
 
 function Help:marks(from, to)
 	--: is(from, Number); is(to, Number)
+	--: returns(List(helped.Found))
 	if not self.o.wants().problems then return {} end
 	return self.helped:problems_between(from, to)
 end
---: is_function(Help.marks, { Help, Number, Number }, { List(helped.Found) })
 
 function Help:can(what)
 	--: is(what, String)
+	--: returns(Boolean)
 	if not self.helped:has_any() then return false end
 	if what == "problems" then return self.o.wants().problems end
 	if what == "definitions" or what == "uses" then
@@ -151,16 +152,15 @@ function Help:can(what)
 	end
 	return self.on.can_change or what == "explain"
 end
---: is_function(Help.can, { Help, String }, { Boolean })
 
 local function show(self, popup)
 	--: is(self, Help); is(popup, Optional(Popup))
+	--: returns()
 	if not popup and not self.popup then return end
 	self.popup = popup
 	self.changes:wrote("")
 	self.o.told()
 end
---: is_function(show, { Help, Optional(Popup) }, {})
 
 function Help:close_popup()
 	self.stop()
@@ -172,24 +172,25 @@ end
 
 local function said_of(found)
 	--: is(found, List(helped.Found))
+	--: returns(List(Said))
 	local out = {} --: is(out, List(Said))
 	for i, one in ipairs(found) do out[i] = { kind = one.problem.kind, text = one.problem.message } end
 	return out
 end
---: is_function(said_of, { List(helped.Found) }, { List(Said) })
 
 -- Whether all of these changes can be made from here.
 local function can_make(self, all)
 	--: is(self, Help); is(all, List(helpers.TextChange))
+	--: returns(Boolean)
 	if self.o.elsewhere then return true end
 	for _, one in ipairs(all) do if one.name ~= self.o.name then return false end end
 	return true
 end
---: is_function(can_make, { Help, List(helpers.TextChange) }, { Boolean })
 
 -- told: the fixes for what is wrong at this place, once they are known.
 local function find_fixes(self, at, told)
 	--: is(self, Help); is(at, Number); is(told, Function({ List(helped.Found), List(Item) }, {}))
+	--: returns(Function({}, {}))
 	local is_over = false
 	local running = {} --: is(running, List(results.Running))
 	local stop = self.helped:ask_problems(function()
@@ -220,20 +221,20 @@ local function find_fixes(self, at, told)
 		for _, one in ipairs(running) do one.stop() end
 	end
 end
---: is_function(find_fixes, { Help, Number, Function({ List(helped.Found), List(Item) }, {}) }, { Function({}, {}) })
 
 function Help:word_at(at)
 	--: is(at, Number)
+	--: returns(Number, Number)
 	local content = self.on.content
 	local begins = max(0, at - LONGEST)
 	local before, after = pieces.between(content, begins, at):match("[%w_\128-\255]*$"), pieces.between(content, at, min(content.bytes, at + LONGEST)):match("^[%w_\128-\255]*")
 	return at - #(before or ""), at + #(after or "")
 end
---: is_function(Help.word_at, { Help, Number }, { Number, Number })
 
 -- What is known about a place: its problems at once, and what the Helpers say about it when that comes.
 local function show_about(self, at, by_pointer, with_explanation)
 	--: is(self, Help); is(at, Number); is(by_pointer, Boolean); is(with_explanation, Boolean)
+	--: returns()
 	self:close_popup()
 	local found = self:marks(at, at)
 	local first, explained, fixes = found[1], {}, {} --: is(explained, List(Said)); is(fixes, List(Item))
@@ -272,7 +273,6 @@ local function show_about(self, at, by_pointer, with_explanation)
 		stop_explaining()
 	end
 end
---: is_function(show_about, { Help, Number, Boolean, Boolean }, {})
 
 function Help:next_problem(by)
 	--: is(by, Number)
@@ -314,6 +314,7 @@ end
 -- find(text, at, told): asks one Helper for places, or nil if it can't. none: said if there are none. title: of the list of several.
 local function look_for(self, title, none, find)
 	--: is(self, Help); is(title, String); is(none, String); is(find, Function({ helpers.OpenText, Number, results.Told(List(helpers.TextPlace)) }, { Optional(results.Running) }))
+	--: returns()
 	self:close_popup()
 	local on, o, is_over = self.on, self.o, false
 	local at, is_said = on.caret, false
@@ -357,7 +358,6 @@ local function look_for(self, title, none, find)
 		stop()
 	end
 end
---: is_function(look_for, { Help, String, String, Function({ helpers.OpenText, Number, results.Told(List(helpers.TextPlace)) }, { Optional(results.Running) }) }, {})
 
 function Help:go_to_definition()
 	look_for(self, "Definitions", "No definition found", function(text, at, told)
@@ -377,6 +377,7 @@ end
 
 local function suggest(self, is_called)
 	--: is(self, Help); is(is_called, Boolean)
+	--: returns()
 	self.stop()
 	local on = self.on
 	local at = on.caret
@@ -410,14 +411,13 @@ local function suggest(self, is_called)
 		show(self, { kind = "completion", at = begins, to = at, texts = {}, items = items, active = is_called and 1 or 0, has_keys = true, caret = at, is_called = is_called, by_pointer = false })
 	end, not is_called)
 end
---: is_function(suggest, { Help, Boolean }, {})
 
 local function is_single(self)
 	--: is(self, Help)
+	--: returns(Boolean)
 	local on = self.on
 	return #on.selected == 1 and on.anchor == on.caret
 end
---: is_function(is_single, { Help }, { Boolean })
 
 function Help:complete()
 	self:close_popup()
@@ -433,12 +433,12 @@ end
 -- Only what goes on as the word was typed so far.
 local function narrowed(self, popup)
 	--: is(self, Help); is(popup, Popup)
+	--: returns(List(Item))
 	local out, on = {}, self.on --: is(out, List(Item))
 	local word = pieces.between(on.content, popup.at, min(on.caret, popup.at + LONGEST)):gsub("^[\"']", ""):lower()
 	for _, item in ipairs(popup.items) do if item.label:sub(1, #word):lower() == word then out[#out + 1] = item end end
 	return out
 end
---: is_function(narrowed, { Help, Popup }, { List(Item) })
 
 function Help:touched()
 	local popup, on, was_edited = self.popup, self.on, self.is_edited
@@ -486,6 +486,7 @@ function Help:choose(index)
 end
 
 function Help:says()
+	--: returns(String)
 	self.changes:read("")
 	local popup = self.popup
 	if not popup then return "" end
@@ -495,12 +496,12 @@ function Help:says()
 	if popup.kind == "completion" then out[#out + 1] = count == 1 and "1 suggestion" or count .. " suggestions" end
 	return table.concat(out, ". ")
 end
---: is_function(Help.says, { Help }, { String })
 
 -- Keys and the pointer -----------------------------------------------------------------------
 
 function Help:takes(e)
 	--: is(e, Key)
+	--: returns(Boolean)
 	local popup = self.popup
 	if not popup or e.ctrl or e.alt or e.super or e.shift then return false end
 	if e.key == "escape" then return true end
@@ -508,10 +509,10 @@ function Help:takes(e)
 	if e.key == "enter" or e.key == "tab" then return popup.active > 0 end
 	return e.key == "up" or e.key == "down" or e.key == "page_up" or e.key == "page_down"
 end
---: is_function(Help.takes, { Help, Key }, { Boolean })
 
 function Help:key(e)
 	--: is(e, Key)
+	--: returns(Boolean)
 	local popup = self.popup
 	if not popup or not self:takes(e) then return false end
 	local count, active, key = #popup.items, popup.active, e.key
@@ -525,14 +526,13 @@ function Help:key(e)
 	end
 	return true
 end
---: is_function(Help.key, { Help, Key }, { Boolean })
 
 local function later(self, ms, f)
 	--: is(self, Help); is(ms, Number); is(f, Function({}, {}))
+	--: returns()
 	local moves = self.moves
 	self.o.tools.wake(function() if self.moves == moves then f() end end, self.o.tools.now_ms() + ms)
 end
---: is_function(later, { Help, Number, Function({}, {}) }, {})
 
 function Help:hover(at, text)
 	--: is(at, Optional(Number)); is(text, Optional(String))

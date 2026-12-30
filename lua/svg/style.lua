@@ -27,11 +27,11 @@ local M = {}
 
 local function set_of(text)
 	--: is(text, String)
+	--: returns(Set(String))
 	local all = {} --: is(all, Set(String))
 	for one in text:gmatch("%S+") do all[one] = true end
 	return all
 end
---: is_function(set_of, { String }, { Set(String) })
 
 local INHERITED = set_of([[clip-rule color color-interpolation color-interpolation-filters cursor direction dominant-baseline fill fill-opacity fill-rule font-family font-size font-stretch font-style font-variant font-weight
 	image-rendering letter-spacing line-height marker-end marker-mid marker-start paint-order shape-rendering stroke stroke-dasharray stroke-dashoffset stroke-linecap stroke-linejoin stroke-miterlimit stroke-opacity stroke-width
@@ -48,6 +48,7 @@ local UNITS = { px = 1, pt = 4 / 3, pc = 16, mm = 96 / 25.4, cm = 96 / 2.54, ["i
 
 function M.length(text, base, font_px)
 	--: is(text, Optional(String)); is(base, Number); is(font_px, Number)
+	--: returns(Optional(Number))
 	if not text then return nil end
 	local number, unit = text:match("^%s*([+-]?[%d.]+[eE]?[+-]?%d*)%s*(%%?%a*)%s*$")
 	-- "1em" isn't a number with an exponent.
@@ -61,21 +62,21 @@ function M.length(text, base, font_px)
 	local by = UNITS[kind]
 	return by and value * by or nil
 end
---: is_function(M.length, { Optional(String), Number, Number }, { Optional(Number) })
 
 function M.number(text, usual)
 	--: is(text, Optional(String)); is(usual, Number)
+	--: returns(Number)
 	local number, unit = (text or ""):match("^%s*([+-]?[%d.]+[eE]?[+-]?%d*)%s*(%%?)%s*$")
 	local value = number and tonumber((number:gsub("^%+", "")))
 	if not value or value ~= value then return usual end
 	return unit == "%" and value / 100 or value
 end
---: is_function(M.number, { Optional(String), Number }, { Number })
 
 local known_colors, count_colors = {}, 0 --: is(known_colors, Map(String, Number))
 local CURRENT, NONE = -1, -2
 function M.color(text, current)
 	--: is(text, String); is(current, Optional(Style))
+	--: returns(Optional(Number), Optional(Number), Optional(Number), Optional(Number))
 	local argb = known_colors[text]
 	if not argb then
 		local found = values.color(css.trimmed(css.words(text, 0)))
@@ -93,10 +94,10 @@ function M.color(text, current)
 	end
 	return math.floor(argb / 65536) % 256 / 255, math.floor(argb / 256) % 256 / 255, argb % 256 / 255, math.floor(argb / 16777216) / 255
 end
---: is_function(M.color, { String, Optional(Style) }, { Optional(Number), Optional(Number), Optional(Number), Optional(Number) })
 
 function M.transform(text)
 	--: is(text, Optional(String))
+	--: returns(Affine)
 	local out = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 } --: is(out, Affine)
 	for name, inside in (text or ""):gmatch("(%a+)%s*(%b())") do
 		-- CSS writes units.
@@ -121,7 +122,6 @@ function M.transform(text)
 	end
 	return out
 end
---: is_function(M.transform, { Optional(String) }, { Affine })
 
 -- One declaration as those that it stands for.
 local function add_said(out, name, words, is_important)
@@ -157,20 +157,22 @@ end
 
 local function says_of(declarations)
 	--: is(declarations, List(css.Declaration))
+	--: returns(List(Said))
 	local out = {} --: is(out, List(Said))
 	for _, one in ipairs(declarations) do add_said(out, one.name, one.words, one.is_important) end
 	return out
 end
---: is_function(says_of, { List(css.Declaration) }, { List(Said) })
 
 -- A picture is shown the same everywhere, so it's asked for as on a screen with light colors.
 local SETTING = { w = 1000, h = 1000, screen_w = 1000, screen_h = 1000, density = 1, is_dark = false, text_px = USUAL_PX, zero = function() return 0.5 end } --: is(SETTING, media.Setting)
 
 function M.sheets(root)
 	--: is(root, Element)
+	--: returns(Sheets)
 	local rules, count = {}, 0 --: is(rules, Map(String, List(Rule)))
 	local function add(list)
 		--: is(list, List(css.Rule))
+		--: returns()
 		for _, one in ipairs(list) do
 			if one.is == "style" then
 				local says, all = says_of(one.declarations), selectors.read(one.prelude) or {}
@@ -186,20 +188,19 @@ function M.sheets(root)
 			else end
 		end
 	end
-	--: is_function(add, { List(css.Rule) }, {})
 	for _, one in ipairs(tree.all(root, "style")) do
 		local kind = one.attributes.type
 		if not kind or kind == "" or kind:lower():find("^text/css") then add(css.sheet(tree.words(one), 0).rules) end
 	end
 	return { rules = rules, has_any = count > 0 }
 end
---: is_function(M.sheets, { Element }, { Sheets })
 
 local known_styles, count_styles = {}, 0 --: is(known_styles, Map(String, List(Said)))
 
 -- var(--a, b), as deep as that makes sense.
 local function replaced(value, own, depth)
 	--: is(value, String); is(own, Style); is(depth, Number)
+	--: returns(String)
 	if depth > 8 then return "" end
 	return (value:gsub("var(%b())", function(inside)
 		local name, comma, other = inside:sub(2, -2):match("^%s*(%-%-[^%s,]+)%s*(,?)(.*)$")
@@ -208,20 +209,20 @@ local function replaced(value, own, depth)
 		return comma == "," and replaced(other or "", own, depth + 1) or "none"
 	end))
 end
---: is_function(replaced, { String, Style, Number }, { String })
 
 function M.of(sheets, element, parent)
 	--: is(sheets, Sheets); is(element, Element); is(parent, Optional(Style))
+	--: returns(Style)
 	local own, at = {}, element.attributes --: is(own, Style)
 	if parent then for name, value in pairs(parent) do if INHERITED[name] or name:sub(1, 2) == "--" then own[name] = value end end end
 	local function put(name, value)
 		--: is(name, String); is(value, String)
+		--: returns()
 		local small = value:lower()
 		if small == "inherit" then own[name] = parent and parent[name]
 		elseif small == "initial" or small == "unset" or small == "revert" then own[name] = INHERITED[name] and small ~= "initial" and parent and parent[name] or nil
 		else own[name] = value end
 	end
-	--: is_function(put, { String, String }, {})
 	for name, value in pairs(at) do if INHERITED[name] or OWN[name] then put(name, value) end end
 	local important = {} --: is(important, List(Said))
 	local function say(all)
@@ -265,6 +266,5 @@ function M.of(sheets, element, parent)
 	end
 	return own
 end
---: is_function(M.of, { Sheets, Element, Optional(Style) }, { Style })
 
 return M

@@ -27,6 +27,7 @@ local M = {}
 
 function M.new(around, id, fill_behind)
 	--: is(around, way.Around); is(id, String); is(fill_behind, Optional(FillBehind))
+	--: returns(OnPlane)
 	local plane = around.kept:plane("picture")
 	if plane.fits == "whole" then plane:fit("all") end
 	plane:grows_with(around.frame)
@@ -34,6 +35,7 @@ function M.new(around, id, fill_behind)
 	-- The picture behind it, if the settings name one.
 	local function look_behind(so)
 		--: is(so, Optional(seens.Background))
+		--: returns()
 		local before, last = background, wanted
 		if so and last and so.file == last.file and (so.mode == "mirrored_tile") == (last.mode == "mirrored_tile") or not so and not last then
 			wanted = so
@@ -42,11 +44,11 @@ function M.new(around, id, fill_behind)
 		wanted, background = so, so and fill_behind and fill_behind(so) or nil
 		if before then before.stop() end
 	end
-	--: is_function(look_behind, { Optional(seens.Background) }, {})
 	local images, fills, says = {}, {}, "" --: is(images, Map(String, paints.Image)); is(fills, List(looks.Picture)); is(says, String)
 	-- The same list as long as nothing has changed, since it's drawn again for another one.
 	local function fills_of(filled)
 		--: is(filled, Optional(Filled))
+		--: returns(Optional(List(looks.Picture)))
 		local new, now, text = {}, {}, "" --: is(new, List(looks.Picture)); is(now, Map(String, paints.Image))
 		local function add(name, of, mode, scale, insets)
 			--: is(name, String); is(of, fillings.Filled); is(mode, String); is(scale, Number); is(insets, Optional(List(Number)))
@@ -64,7 +66,6 @@ function M.new(around, id, fill_behind)
 		if text ~= says or now.background ~= images.background or now.filled ~= images.filled then images, fills, says = now, new, text end
 		return #fills > 0 and fills or nil
 	end
-	--: is_function(fills_of, { Optional(Filled) }, { Optional(List(looks.Picture)) })
 	return { plane = plane, zoom = function(by) if by then plane:by(by) else plane:be_original() end end, shape = function(w, h)
 		-- If only a part of it is visible, the window can have any aspect ratio.
 		if plane:is_part() then return nil end
@@ -94,6 +95,5 @@ function M.new(around, id, fill_behind)
 		return { title = name, look = around.seen(id, around.thing).picture(behind, around.tried_background()), top = {}, main = { kind = "plane", key = "picture", label = name, w = w, h = h, picture = not filled and "picture" or nil, fills = fills_of(filled), plane = plane, over = over, marks = marks, press = around.click } }
 	end }
 end
---: is_function(M.new, { way.Around, String, Optional(FillBehind) }, { OnPlane })
 
 return M

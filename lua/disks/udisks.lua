@@ -60,9 +60,9 @@ local OPENED = { filesystem = true, crypto = true } --: is(OPENED, Set(String))
 -- A path as the kernel has it ends with a zero.
 local function place_text(bytes)
 	--: is(bytes, Optional(String))
+	--: returns(Optional(String))
 	return bytes and (bytes:gsub("%z.*$", "")) or nil
 end
---: is_function(place_text, { Optional(String) }, { Optional(String) })
 
 return function(options)
 	--: is(options, Options)
@@ -72,26 +72,27 @@ return function(options)
 
 	local function mounted_at(all)
 		--: is(all, Map(String, bus_objects.Properties))
+		--: returns(Optional(String))
 		return place_text(bus_objects.texts(all[filesystem_made.NAME], "MountPoints")[1])
 	end
-	--: is_function(mounted_at, { Map(String, bus_objects.Properties) }, { Optional(String) })
 
 	local function mount(steps, path, tell)
 		--: is(steps, results.Steps)
 		--: is(path, String)
 		--: is(tell, results.Told(disks.Opened))
+		--: returns()
 		bus_outcomes.ask(steps, true, function(done) return filesystem_made.call.Mount(service.object(path), NONE, LONG, done) end, tell, function(answer)
 			local open = { is = "open", folder = options.folder_at(answer.mount_path), place = answer.mount_path } --: is(open, disks.IsOpen)
 			tell(results.done(open))
 		end)
 	end
-	--: is_function(mount, { results.Steps, String, results.Told(disks.Opened) }, {})
 
 	-- login: that was given for it, nil for the first time.
 	local function unlock(path, login, told)
 		--: is(path, String)
 		--: is(login, Optional(results.Login))
 		--: is(told, results.Told(disks.Opened))
+		--: returns(results.Running)
 		local function need(is_first)
 			--: is(is_first, Boolean)
 			local needs = { is = "needs password", is_first = is_first, go_on = function(own, tell) return unlock(path, own, tell) end } --: is(needs, disks.NeedsPassword)
@@ -106,7 +107,6 @@ return function(options)
 		end, function(answer) mount(steps, answer.cleartext_device, told) end)
 		return steps.running
 	end
-	--: is_function(unlock, { String, Optional(results.Login), results.Told(disks.Opened) }, { results.Running })
 
 	-- What is closed for a volume: the file system, and the encryption around it.
 	local function close_all(steps, paths, crypts, fail, next_)
@@ -117,6 +117,7 @@ return function(options)
 		--: is(next_, Function({}, {}))
 		local at = 0
 		local function next_one()
+			--: returns()
 			at = at + 1
 			local mounted, crypt = paths[at], crypts[at - #paths]
 			if mounted then
@@ -132,13 +133,13 @@ return function(options)
 			if crypt then return bus_outcomes.ask(steps, true, function(done) return encrypted_made.call.Lock(service.object(crypt), NONE, LONG, done) end, fail, function() next_one() end) end
 			next_()
 		end
-		--: is_function(next_one, {}, {})
 		next_one()
 	end
 
 	local function volume_of(objects, path)
 		--: is(objects, bus_objects.Objects)
 		--: is(path, String)
+		--: returns(disks.Volume, Boolean, Optional(Mounted), Optional(String))
 		local all = objects[path] or {}
 		local block, inner, inner_path = all[block_made.NAME], all, path
 		local size, is_encrypted, is_unlocked = bus_objects.number(block, "Size") or 0, all[encrypted_made.NAME] ~= nil, false
@@ -175,21 +176,21 @@ return function(options)
 		local mounted = at and { path = inner_path, at = at } or nil --: is(mounted, Optional(Mounted))
 		return volume, (at or is_unlocked) and true or false, mounted, is_unlocked and path or nil
 	end
-	--: is_function(volume_of, { bus_objects.Objects, String }, { disks.Volume, Boolean, Optional(Mounted), Optional(String) })
 
 	-- Whether a person can do something with what is on this block device.
 	local function is_shown(objects, path)
 		--: is(objects, bus_objects.Objects)
 		--: is(path, String)
+		--: returns(Boolean)
 		local block = (objects[path] or {})[block_made.NAME]
 		return not bus_objects.flag(block, "HintIgnore") and OPENED[bus_objects.text(block, "IdUsage") or ""] == true
 	end
-	--: is_function(is_shown, { bus_objects.Objects, String }, { Boolean })
 
 	-- The volumes of a disk, in their order, and whether it has a partition table.
 	local function places_of(objects, path)
 		--: is(objects, bus_objects.Objects)
 		--: is(path, String)
+		--: returns({ places = List(Place), is_divided = Boolean, is_open = Boolean, mounted = List(Mounted), unlocked = List(String) })
 		local own, all, is_open, mounted, unlocked = objects[path] or {}, {}, false, {}, {}
 		--: is(all, List(Place)); is(mounted, List(Mounted)); is(unlocked, List(String))
 		local function add(at, offset)
@@ -213,7 +214,6 @@ return function(options)
 		else add(path, 0) end
 		return { places = all, is_divided = is_divided, is_open = is_open, mounted = mounted, unlocked = unlocked }
 	end
-	--: is_function(places_of, { bus_objects.Objects, String }, { { places = List(Place), is_divided = Boolean, is_open = Boolean, mounted = List(Mounted), unlocked = List(String) } })
 	local function identity_of(places)
 		--: is(places, List(Place))
 		local all = {} --: is(all, List(String))
@@ -227,6 +227,7 @@ return function(options)
 		--: is(is_divided, Boolean)
 		--: is(plan, division.Division)
 		--: is(told, results.Told(Nothing))
+		--: returns(results.Running)
 		local steps, disk = results.steps(), service.object(path)
 		bus_objects.find(steps, root, told, function(objects)
 			local now = places_of(objects, path)
@@ -243,6 +244,7 @@ return function(options)
 			end
 			local at = 0
 			local function add_next()
+				--: returns()
 				at = at + 1
 				local piece = plan.pieces[at]
 				if not piece then return told(results.nothing) end
@@ -260,7 +262,6 @@ return function(options)
 				end
 				bus_outcomes.ask(steps, true, function(done) return table_made.call.CreatePartition(disk, piece.offset_bytes, piece.size_bytes, type_, label or "", NONE, LONG, done) end, fail, function() added() end)
 			end
-			--: is_function(add_next, {}, {})
 			if plan.makes_table then
 				return bus_outcomes.ask(steps, true, function(done) return block_made.call.Format(disk, "gpt", NONE, LONG, done) end, fail, function()
 					how_far = "what was on the disk is gone"
@@ -269,6 +270,7 @@ return function(options)
 			end
 			local gone = 0
 			local function remove_next()
+				--: returns()
 				gone = gone + 1
 				local part = plan.goes[gone]
 				if not part then return add_next() end
@@ -281,16 +283,15 @@ return function(options)
 					remove_next()
 				end)
 			end
-			--: is_function(remove_next, {}, {})
 			remove_next()
 		end)
 		return steps.running
 	end
-	--: is_function(carry_out, { String, List(Place), Boolean, division.Division, results.Told(Nothing) }, { results.Running })
 
 	local function disk_of(objects, path)
 		--: is(objects, bus_objects.Objects)
 		--: is(path, String)
+		--: returns(disks.Disk)
 		local all = objects[path] or {}
 		local block = all[block_made.NAME]
 		local drive_path, is_loop = bus_objects.text(block, "Drive"), all[loop_made.NAME] ~= nil
@@ -310,6 +311,7 @@ return function(options)
 		local function plan_division(wanted, told)
 			--: is(wanted, List(disks.Wanted))
 			--: is(told, results.Told(plans.Plan))
+			--: returns(results.Running)
 			if now.is_open then return results.later(tools, told, { is = "not now", why = "something on the disk is open", again_in_ms = nil }) end
 			local parts = {} --: is(parts, List(division.Part))
 			for i, one in ipairs(now.places) do parts[i] = one.part end
@@ -322,6 +324,7 @@ return function(options)
 			for _, piece in ipairs(plan.pieces) do if piece.format and not piece.kept then left[#left + 1] = piece.format end end
 			local manager = service.object(PATH .. "/Manager")
 			local function next_one()
+				--: returns()
 				local format = table.remove(left)
 				if not format then
 					local whole = { changes = changes, losses = losses, unknowns = {}, download_bytes = nil, carry_out = plans.once(tools, function(tell) return carry_out(path, now.places, now.is_divided, plan, tell) end) }
@@ -333,16 +336,15 @@ return function(options)
 					next_one()
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			-- Never before this returns: without a format, nothing has to be asked.
 			local begin = function() next_one() end
 			tools.wake(begin, tools.now_ms())
 			return steps.running
 		end
-		--: is_function(plan_division, { List(disks.Wanted), results.Told(plans.Plan) }, { results.Running })
 
 		local function take_out(told)
 			--: is(told, results.Told(Nothing))
+			--: returns(results.Running)
 			local steps = results.steps()
 			-- As it is by now, since volumes can have been opened after this was told.
 			bus_objects.find(steps, root, told, function(objects_now)
@@ -360,14 +362,13 @@ return function(options)
 			end)
 			return steps.running
 		end
-		--: is_function(take_out, { results.Told(Nothing) }, { results.Running })
 
 		return { id = device:match("[^/]*$") or path, name = name, kind = kind, size_bytes = size, is_removable = is_removable, volumes = volumes, plan_division = not bus_objects.flag(block, "ReadOnly") and plan_division or nil, take_out = is_removable and take_out or nil }
 	end
-	--: is_function(disk_of, { bus_objects.Objects, String }, { disks.Disk })
 
 	local function list(told)
 		--: is(told, results.Told(List(disks.Disk)))
+		--: returns(results.Running)
 		local steps = results.steps()
 		bus_objects.find(steps, root, told, function(objects)
 			local all = {} --: is(all, List(disks.Disk))
@@ -382,12 +383,12 @@ return function(options)
 		end)
 		return steps.running
 	end
-	--: is_function(list, { results.Told(List(disks.Disk)) }, { results.Running })
 
 	local open_image = options.open_image
 	local function add_image(path, told)
 		--: is(path, String)
 		--: is(told, results.Told(String))
+		--: returns(results.Running)
 		local fd, why = nil, nil --: is(fd, Optional(libc.Descriptor)); is(why, Optional(String))
 		if open_image then fd, why = open_image(path) end
 		if not fd then return results.later(tools, told, results.failed(why or "it can't be opened")) end
@@ -397,7 +398,6 @@ return function(options)
 			told(results.done(result.value.resulting_device:match("[^/]*$") or result.value.resulting_device))
 		end)
 	end
-	--: is_function(add_image, { String, results.Told(String) }, { results.Running })
 
 	local own = { list = list, follow = function(follower) return looked_again.follow(tools, list, bus_objects.listen(root), disks.written, follower) end, add_image = open_image and add_image or nil } --: is(own, disks.Disks)
 	return own

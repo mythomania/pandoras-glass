@@ -15,17 +15,18 @@ local WINDOW = 8192
 
 function M.beside(content, at)
 	--: is(content, pieces.Pieces); is(at, Number)
+	--: returns(Optional(Number))
 	for _, place in ipairs({ at, at - 1 }) do
 		local one = place >= 0 and pieces.between(content, place, place + 1) or ""
 		if CLOSES[one] or OPENS[one] then return place end
 	end
 	return nil
 end
---: is_function(M.beside, { pieces.Pieces, Number }, { Optional(Number) })
 
 -- What kind of text each place is in, for places asked for in one direction: "string", "comment", or "" for all others.
 local function kinds_of(marks, from, to, is_back)
 	--: is(marks, Optional(colorings.Coloring)); is(from, Number); is(to, Number); is(is_back, Boolean)
+	--: returns(Function({ Number }, { String }))
 	local list = marks and marks:between(from, to) or {}
 	local i = is_back and #list or 1
 	return function(at)
@@ -40,10 +41,10 @@ local function kinds_of(marks, from, to, is_back)
 		return (kind == "string" or kind == "comment") and kind or ""
 	end
 end
---: is_function(kinds_of, { Optional(colorings.Coloring), Number, Number, Boolean }, { Function({ Number }, { String }) })
 
 function M.partner(content, at, marks, most)
 	--: is(content, pieces.Pieces); is(at, Number); is(marks, Optional(colorings.Coloring)); is(most, Number)
+	--: returns(Optional(Number))
 	local own = pieces.between(content, at, at + 1)
 	local is_back = OPENS[own] ~= nil
 	local other = CLOSES[own] or OPENS[own]
@@ -73,6 +74,5 @@ function M.partner(content, at, marks, most)
 	end
 	return nil
 end
---: is_function(M.partner, { pieces.Pieces, Number, Optional(colorings.Coloring), Number }, { Optional(Number) })
 
 return M

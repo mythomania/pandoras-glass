@@ -45,6 +45,7 @@ local OWN = { PASS = true, USER = true, QUIT = true, SERVICE = true, PONG = true
 
 local function parameters_of(text)
 	--: is(text, String)
+	--: returns(List(Parameter))
 	local list, depth, at, seen = {}, 0, 1, {}
 	--: is(list, List(Parameter)); is(seen, Map(String, Number))
 	while at <= #text do
@@ -71,10 +72,10 @@ local function parameters_of(text)
 	end
 	return list
 end
---: is_function(parameters_of, { String }, { List(Parameter) })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Speech)
 	local takes, replies, abouts = {}, {}, {}
 	--: is(takes, Map(String, List(Parameter))); is(replies, Map(String, Reply)); is(abouts, Map(String, String))
 	for line in text:gmatch("[^\n]+") do
@@ -114,12 +115,12 @@ function M.read(text)
 	table.sort(operations, function(a, b) return a.name < b.name end)
 	return { about = { name = "IRC", about = "", operations = operations, names = {}, gaps = {} }, takes = takes, replies = replies }
 end
---: is_function(M.read, { String }, { Speech })
 
 function M.command(speech, name, arguments)
 	--: is(speech, Speech)
 	--: is(name, String)
 	--: is(arguments, services.Arguments)
+	--: returns(String)
 	local parts, parameters = { name }, speech.takes[name] or {}
 	--: is(parts, List(String))
 	local last = 0
@@ -143,10 +144,10 @@ function M.command(speech, name, arguments)
 	if #text + 2 > LONGEST then error("longer than " .. LONGEST - 2 .. " bytes", 0) end
 	return text
 end
---: is_function(M.command, { Speech, String, services.Arguments }, { String })
 
 function M.parse(line)
 	--: is(line, String)
+	--: returns(Message)
 	-- "@tags" is newer than the RFC.
 	local from, rest = line:gsub("^@%S+ +", ""):match("^:(%S+) +(.*)$")
 	local own = rest or line:gsub("^@%S+ +", "")
@@ -157,10 +158,10 @@ function M.parse(line)
 	if last then parameters[#parameters + 1] = last end
 	return { from = from or "", command = command or "", parameters = parameters }
 end
---: is_function(M.parse, { String }, { Message })
 
 local function listed(texts)
 	--: is(texts, List(String))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	-- Some still write in Latin-1.
@@ -171,7 +172,6 @@ local function listed(texts)
 	end) end
 	return { is = "list", items = items }
 end
---: is_function(listed, { List(String) }, { Json })
 
 local function open(tools, reach, speech, who, happened)
 	--: is(tools, Tools)
@@ -344,6 +344,7 @@ function M.connect(tools, reach, speech, who)
 	--: is(reach, streams.Reach)
 	--: is(speech, Speech)
 	--: is(who, Who)
+	--: returns(services.Connection)
 	local tell = function() end
 	--: is(tell, Function({ services.Happening }, {}))
 	local function happened(happening)
@@ -387,6 +388,5 @@ function M.connect(tools, reach, speech, who)
 		return { stop = function() ended({ is = "stopped", was_sent = not drop() }) end }
 	end, follow = kept.follow, close = function() kept.close(function(session) session.close() end) end }
 end
---: is_function(M.connect, { Tools, streams.Reach, Speech, Who }, { services.Connection })
 
 return M

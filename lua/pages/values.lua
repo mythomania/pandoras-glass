@@ -34,42 +34,42 @@ for one in ("ex ic cap lh rlh rex rch ric rcap vmin vmax vi vb svw svh svi svb s
 
 function M.word(words)
 	--: is(words, List(Word))
+	--: returns(Optional(String))
 	local one = words[1]
 	if one and #words == 1 and one.kind == "ident" then return one.text:lower() end
 	return nil
 end
---: is_function(M.word, { List(Word) }, { Optional(String) })
 
 function M.parts(words)
 	--: is(words, List(Word))
+	--: returns(List(List(Word)))
 	return css.split(words, "space")
 end
---: is_function(M.parts, { List(Word) }, { List(List(Word)) })
 
 local function added(a, b, sign)
 	--: is(a, Sum); is(b, Sum); is(sign, Number)
+	--: returns(Sum)
 	local out = {}
 	--: is(out, Sum)
 	for unit, value in pairs(a) do out[unit] = value end
 	for unit, value in pairs(b) do out[unit] = (out[unit] or 0) + sign * value end
 	return out
 end
---: is_function(added, { Sum, Sum, Number }, { Sum })
 local function times(a, by)
 	--: is(a, Sum); is(by, Number)
+	--: returns(Sum)
 	local out = {}
 	--: is(out, Sum)
 	for unit, value in pairs(a) do out[unit] = value * by end
 	return out
 end
---: is_function(times, { Sum, Number }, { Sum })
 -- What a sum is if it is a plain number.
 local function plain(a)
 	--: is(a, Sum)
+	--: returns(Optional(Number))
 	for unit in pairs(a) do if unit ~= "" then return nil end end
 	return a[""] or 0
 end
---: is_function(plain, { Sum }, { Optional(Number) })
 
 -- Whether lengths and plain numbers aren't added to each other.
 local function fits(a, b)
@@ -81,6 +81,7 @@ local sum
 
 local function value_at(words, at)
 	--: is(words, List(Word)); is(at, Number)
+	--: returns(Optional(Sum), Number)
 	local word = words[at]
 	if not word then return nil, at end
 	if word.kind == "number" then return { [""] = word.number }, at + 1
@@ -95,7 +96,6 @@ local function value_at(words, at)
 	end
 	return nil, at
 end
---: is_function(value_at, { List(Word), Number }, { Optional(Sum), Number })
 
 local function sign_at(words, at)
 	--: is(words, List(Word)); is(at, Number)
@@ -108,8 +108,10 @@ end
 
 function sum(words)
 	--: is(words, List(Word))
+	--: returns(Optional(Sum))
 	local function product(at)
 		--: is(at, Number)
+		--: returns(Optional(Sum), Number)
 		local left, next_at = value_at(words, at)
 		while left do
 			local sign, sign_is_at = sign_at(words, next_at)
@@ -123,7 +125,6 @@ function sum(words)
 		end
 		return left, next_at
 	end
-	--: is_function(product, { Number }, { Optional(Sum), Number })
 	local all, at = product(1)
 	while all and at <= #words do
 		local sign, sign_is_at, is_spaced = sign_at(words, at)
@@ -136,10 +137,10 @@ function sum(words)
 	end
 	return all
 end
---: is_function(sum, { List(Word) }, { Optional(Sum) })
 
 function M.length(words, o)
 	--: is(words, List(Word)); is(o, Kinds)
+	--: returns(Optional(Sum))
 	local word = words[1]
 	if not word or #words > 1 and word.kind ~= "function" then return nil end
 	if word.kind == "(" then return nil end
@@ -159,14 +160,13 @@ function M.length(words, o)
 	end
 	return found
 end
---: is_function(M.length, { List(Word), Kinds }, { Optional(Sum) })
 
 function M.at(all, scale)
 	--: is(all, Sum); is(scale, Scale)
+	--: returns(Length)
 	return { px = (all.px or 0) + (all.em or 0) * scale.font + (all.rem or 0) * scale.root + (all.ch or 0) * scale.font * scale.zero + (all.vw or 0) * scale.w / 100 + (all.vh or 0) * scale.h / 100,
 		percent = all["%"] or 0 }
 end
---: is_function(M.at, { Sum, Scale }, { Length })
 
 -- Colors ------------------------------------------------------------------------------------------------------------------
 
@@ -195,13 +195,13 @@ end
 
 local function of_hex(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	if text:find("%X") then return nil end
 	if #text == 3 or #text == 4 then text = text:gsub(".", "%0%0") end
 	if #text == 6 then return 0xFF000000 + (tonumber(text, 16) or 0) end
 	if #text ~= 8 then return nil end
 	return (tonumber(text:sub(7), 16) or 0) * 0x1000000 + (tonumber(text:sub(1, 6), 16) or 0)
 end
---: is_function(of_hex, { String }, { Optional(Number) })
 
 -- hue: in turns.
 local function of_hue(hue, saturation, lightness)
@@ -217,6 +217,7 @@ local TURNS = { deg = 360, grad = 400, rad = 2 * math.pi, turn = 1 }
 
 local function of_function(name, words)
 	--: is(name, String); is(words, List(Word))
+	--: returns(Optional(Number))
 	local numbers, kinds, commas, slashes = {}, {}, 0, 0
 	--: is(numbers, List(Number)); is(kinds, List(String))
 	local slash_after = 0
@@ -249,10 +250,10 @@ local function of_function(name, words)
 	local red, green, blue = of_hue((kinds[1] == "dimension" and a or a / 360) % 1, max(0, min(b / 100, 1)), max(0, min(c / 100, 1)))
 	return M.argb(red, green, blue, solid)
 end
---: is_function(of_function, { String, List(Word) }, { Optional(Number) })
 
 function M.color(words)
 	--: is(words, List(Word))
+	--: returns(Optional(Color))
 	local word = words[1]
 	if not word then return nil end
 	if word.kind == "function" then
@@ -276,11 +277,11 @@ function M.color(words)
 	local argb = NAMED[name]
 	return argb and { argb = argb } or nil
 end
---: is_function(M.color, { List(Word) }, { Optional(Color) })
 
 -- The HTML standard, "rules for parsing a legacy color value".
 function M.old_color(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	text = text:match("^[ \t\r\n\f]*(.-)[ \t\r\n\f]*$") or ""
 	if text == "" or text:lower() == "transparent" then return nil end
 	local named = NAMED[text:lower()]
@@ -311,11 +312,11 @@ function M.old_color(text)
 	for _, one in ipairs(parts) do value = value * 256 + (tonumber(one:sub(1, 2), 16) or 0) end
 	return 0xFF000000 + value
 end
---: is_function(M.old_color, { String }, { Optional(Number) })
 
 -- What a single word is called in pages.known_values; nil if it's of a kind that wasn't asked for.
 local function kind_of(word)
 	--: is(word, Word)
+	--: returns(Optional(String))
 	local kind, number = word.kind, word.number
 	if kind == "ident" then return word.text:lower() end
 	if kind == "number" then return number == 0 and "<zero>" or number < 0 and "<negative-number>" or number == math.floor(number) and "<number>" or nil end
@@ -325,10 +326,10 @@ local function kind_of(word)
 	if kind == "string" then return "<string>" end
 	return nil
 end
---: is_function(kind_of, { Word }, { Optional(String) })
 
 function M.is_wrong(name, words)
 	--: is(name, String); is(words, List(Word))
+	--: returns(Boolean)
 	local first = words[1]
 	if not first then return true end
 	local depth = 0
@@ -344,6 +345,5 @@ function M.is_wrong(name, words)
 	local taken, own = known_values.taken[name], kind_of(first)
 	return #words == 1 and taken ~= nil and own ~= nil and known_values.asked[own] == true and not taken[own]
 end
---: is_function(M.is_wrong, { String, List(Word) }, { Boolean })
 
 return M

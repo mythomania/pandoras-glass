@@ -20,23 +20,24 @@ local DEEPEST = 8
 -- The same content, but nothing can be changed, so the Formats offer no changes either (docs/archives.md).
 local function read_only(file)
 	--: is(file, files.File)
+	--: returns(files.File)
 	local own = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds, version = file.version, is_program = file.is_program, unpacks_before_bytes = file.unpacks_before_bytes,
 		loses_if_changed = file.loses_if_changed, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(own, files.File)
 	return own
 end
---: is_function(read_only, { files.File }, { files.File })
 
 local function opening(o)
 	--: is(o, Options)
+	--: returns(opener.Opener)
 	local function path_of(given)
 		--: is(given, String)
+		--: returns(Optional(String), Optional(String))
 		local path = given:match("^%s*(.-)%s*$") or ""
 		if path == "~" or path:sub(1, 2) == "~/" then path = o.home .. path:sub(2) end
 		if #path > 1 then path = path:gsub("/+$", "") end
 		if path:sub(1, 1) ~= "/" then return nil, "A path must start with “/” or “~/”." end
 		return path, nil
 	end
-	--: is_function(path_of, { String }, { Optional(String), Optional(String) })
 
 	local kept, order = {}, {} --: is(kept, Map(String, Kept)); is(order, List(String))
 	local function keep(key, told_by, folder)
@@ -50,6 +51,7 @@ local function opening(o)
 	local function look(steps, file, name, depth, fail, next_)
 		--: is(steps, results.Steps); is(file, files.File); is(name, String); is(depth, Number)
 		--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ folders.Folder }, {}))
+		--: returns()
 		steps.now(insides.find_formats(o.formats, file, function(found)
 			if found.is == "failed" then return fail(results.failed("Can't open “" .. name .. "”: " .. found.why)) end
 			if found.is ~= "done" then return fail(found) end
@@ -65,16 +67,17 @@ local function opening(o)
 			end))
 		end))
 	end
-	--: is_function(look, { results.Steps, files.File, String, Number, Function({ results.Trouble }, {}), Function({ folders.Folder }, {}) }, {})
 
 	-- The file at a path inside a folder of an archive.
 	local function find_file(steps, folder, path, fail, next_)
 		--: is(steps, results.Steps); is(folder, folders.Folder); is(path, String)
 		--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ files.File }, {}))
+		--: returns()
 		local names = {} --: is(names, List(String))
 		for name in path:gmatch("[^/]+") do names[#names + 1] = name end
 		local function go_on(from, i)
 			--: is(from, folders.Folder); is(i, Number)
+			--: returns()
 			local name = names[i]
 			if not name then return fail(results.failed("“" .. path .. "” isn't a file.")) end
 			steps.now(folders.find(from, name, function(found)
@@ -85,10 +88,8 @@ local function opening(o)
 				next_(entry.file)
 			end))
 		end
-		--: is_function(go_on, { folders.Folder, Number }, {})
 		go_on(folder, 1)
 	end
-	--: is_function(find_file, { results.Steps, folders.Folder, String, Function({ results.Trouble }, {}), Function({ files.File }, {}) }, {})
 
 	return { open_folder = function(where, told)
 		local path, why = path_of(where.path)
@@ -110,6 +111,7 @@ local function opening(o)
 			-- at: how many of `within` the folder is in. key: of that one.
 			local function go_on(folder, at, key)
 				--: is(folder, folders.Folder); is(at, Number); is(key, String)
+				--: returns()
 				local inner = where.within[at + 1]
 				if not inner then return told(results.done(folder)) end
 				local own = key .. "\0" .. inner
@@ -122,7 +124,6 @@ local function opening(o)
 					end)
 				end)
 			end
-			--: is_function(go_on, { folders.Folder, Number, String }, {})
 			local known = kept[path]
 			if known and known.told_by == told_by and told_by ~= "" then return go_on(known.folder, 0, path) end
 			look(steps, entry.file, name, 0, told, function(inside)
@@ -133,6 +134,5 @@ local function opening(o)
 		return steps.running
 	end }
 end
---: is_function(opening, { Options }, { opener.Opener })
 
 return opening

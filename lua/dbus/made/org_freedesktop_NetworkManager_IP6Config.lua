@@ -29,69 +29,69 @@ local reading = {}
 
 function reading.SayuayE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ayuay)
 	from:struct()
 	local struct = { item1 = from:ay(), item2 = from:u(), item3 = from:ay() }
 	--: is(struct, Struct_ayuay)
 	return struct
 end
---: is_function(reading.SayuayE, { wire.Reader }, { Struct_ayuay })
 
 function reading.aSayuayE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ayuay))
 	local list = wire.items(from, 8, reading.SayuayE)
 	--: is(list, List(Struct_ayuay))
 	return list
 end
---: is_function(reading.aSayuayE, { wire.Reader }, { List(Struct_ayuay) })
 
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, values.Variant))
 	local map = wire.map(from, calls.reading.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
---: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
 
 function reading.aaDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Map(String, values.Variant)))
 	local list = wire.items(from, 4, reading.aDsvE)
 	--: is(list, List(Map(String, values.Variant)))
 	return list
 end
---: is_function(reading.aaDsvE, { wire.Reader }, { List(Map(String, values.Variant)) })
 
 function reading.SayuayuE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ayuayu)
 	from:struct()
 	local struct = { item1 = from:ay(), item2 = from:u(), item3 = from:ay(), item4 = from:u() }
 	--: is(struct, Struct_ayuayu)
 	return struct
 end
---: is_function(reading.SayuayuE, { wire.Reader }, { Struct_ayuayu })
 
 function reading.aSayuayuE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ayuayu))
 	local list = wire.items(from, 8, reading.SayuayuE)
 	--: is(list, List(Struct_ayuayu))
 	return list
 end
---: is_function(reading.aSayuayuE, { wire.Reader }, { List(Struct_ayuayu) })
 
 function reading.aay(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.ay)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.aay, { wire.Reader }, { List(String) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function read.Addresses(object, options, done)
 	--: is(object, services.Object)
@@ -220,6 +220,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -241,7 +242,6 @@ local function read_onto(old, from)
 		DnsPriority = calls.newer(all.DnsPriority, old.DnsPriority)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

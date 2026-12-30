@@ -55,6 +55,7 @@ local COUNTS_MS, ROOM_MS = 500, 30000
 -- And what can't be used of them, for people.
 local function read_settings(own)
 	--: is(own, declared_settings.SearchIndex)
+	--: returns(Settings, List(String))
 	local settings, faults = { is_automatic = own.index_after_first_search.value, private = table.concat(own.excluded_file_names.value, ", "), folders = {} }, {} --: is(settings, Settings); is(faults, List(String))
 	for _, path in ipairs(own.folders.names) do
 		local one = own.folders.at(path)
@@ -63,10 +64,10 @@ local function read_settings(own)
 	end
 	return settings, faults
 end
---: is_function(read_settings, { declared_settings.SearchIndex }, { Settings, List(String) })
 
 local function is_same(one, other)
 	--: is(one, Settings); is(other, Settings)
+	--: returns(Boolean)
 	if one.is_automatic ~= other.is_automatic or one.private ~= other.private or #one.folders ~= #other.folders then return false end
 	for i, entry in ipairs(one.folders) do
 		local there = other.folders[i]
@@ -74,17 +75,17 @@ local function is_same(one, other)
 	end
 	return true
 end
---: is_function(is_same, { Settings, Settings }, { Boolean })
 
 -- Whether a folder is the other one or in it.
 local function is_in(path, outer)
 	--: is(path, String); is(outer, String)
+	--: returns(Boolean)
 	return path == outer or outer == "/" or path:sub(1, #outer + 1) == outer .. "/"
 end
---: is_function(is_in, { String, String }, { Boolean })
 
 local function why_not(place)
 	--: is(place, finding_indexed.Place)
+	--: returns(Optional(String))
 	local kept = " The index would keep a readable copy of its text on this computer."
 	if place.is_encrypted then return "This folder is encrypted." .. kept end
 	if place.is_removable then return "This folder is on a removable disk." .. kept end
@@ -92,15 +93,21 @@ local function why_not(place)
 	if place.is_encrypted == nil or place.is_removable == nil or place.needs_password == nil then return "This folder may be on another computer or an encrypted disk." .. kept end
 	return nil
 end
---: is_function(why_not, { finding_indexed.Place }, { Optional(String) })
 
-local function grouped(count) return (("%d"):format(count):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) end
---: is_function(grouped, { Number }, { String })
-local function counted(count) return grouped(count) .. (count == 1 and " file" or " files") end
---: is_function(counted, { Number }, { String })
+local function grouped(count)
+	--: is(count, Number)
+	--: returns(String)
+	return (("%d"):format(count):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+end
+local function counted(count)
+	--: is(count, Number)
+	--: returns(String)
+	return grouped(count) .. (count == 1 and " file" or " files")
+end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(IndexedFolders)
 	local tools, noted, open = o.tools, changes.new(), {}
 	--: is(open, Map(String, Open))
 	local settings, problem, on_battery, is_full, is_closed = read_settings(declared_settings.NONE.search_index), nil, false, false, false
@@ -155,10 +162,14 @@ function M.new(o)
 	end
 
 	-- The path says what it's of, and nobody has to read it from the file's name.
-	local function name_of(path) return hash.hex(hash.sha256(path)):sub(1, 32) end
-	--: is_function(name_of, { String }, { String })
+	local function name_of(path)
+		--: is(path, String)
+		--: returns(String)
+		return hash.hex(hash.sha256(path)):sub(1, 32)
+	end
 	local function open_one(entry, share)
 		--: is(entry, Entry); is(share, Number)
+		--: returns(Optional(String))
 		local name, one, place = name_of(entry.path), nil, o.place_of(entry.path, o.directory)
 		--: is(one, Optional(Open))
 		local trouble = why_not(place)
@@ -174,7 +185,6 @@ function M.new(o)
 		tools.wake(look_at_room, tools.now_ms())
 		return nil
 	end
-	--: is_function(open_one, { Entry, Number }, { Optional(String) })
 	local function drop(path)
 		--: is(path, String)
 		local one = open[path]
@@ -202,6 +212,7 @@ function M.new(o)
 	end
 	local function change(all)
 		--: is(all, List(declared.Change))
+		--: returns(Optional(String))
 		local trouble = o.settings.change(all)
 		if trouble then
 			problem = trouble
@@ -210,9 +221,10 @@ function M.new(o)
 		end
 		return problem
 	end
-	--: is_function(change, { List(declared.Change) }, { Optional(String) })
-	local function folders_now() return o.settings.now().search_index.folders end
-	--: is_function(folders_now, {}, { declared.Named(declared_settings.IndexedFolder) })
+	local function folders_now()
+		--: returns(declared.Named(declared_settings.IndexedFolder))
+		return o.settings.now().search_index.folders
+	end
 	o.settings.follow(function(all)
 		local now, faults = read_settings(all.search_index)
 		if is_same(now, settings) and not problem then return faults end
@@ -241,12 +253,13 @@ function M.new(o)
 
 	local function covering(path)
 		--: is(path, String)
+		--: returns(Optional(Open))
 		for _, one in pairs(open) do if is_in(path, one.entry.path) then return one end end
 		return nil
 	end
-	--: is_function(covering, { String }, { Optional(Open) })
 	local function said(one)
 		--: is(one, Open)
+		--: returns(String, Boolean)
 		local state, counts = one.index.state(), one.counts
 		local left = counts and counts.count_unread or 0
 		if state.why then return "Not up to date: " .. state.why, false end
@@ -263,14 +276,13 @@ function M.new(o)
 		if is_full then return "Paused: less than 5 GB of disk space free", false end
 		return progress, false
 	end
-	--: is_function(said, { Open }, { String, Boolean })
 	local function info_of(one)
 		--: is(one, Open)
+		--: returns(Info)
 		local text, is_done = said(one)
 		local info = { path = one.entry.path, said = text, is_paused = one.entry.is_paused, is_done = is_done, bytes = one.bytes, private = one.counts and one.counts.private or 0, replaced = replaced_in[one.entry.path] or {} } --: is(info, Info)
 		return info
 	end
-	--: is_function(info_of, { Open }, { Info })
 
 	return { changes = noted, place = function(path)
 		local one = covering(path)
@@ -340,6 +352,5 @@ function M.new(o)
 		end
 	end }
 end
---: is_function(M.new, { Options }, { IndexedFolders })
 
 return M

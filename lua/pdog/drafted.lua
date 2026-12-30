@@ -24,17 +24,19 @@ local CHANGED = "another app changed the file"
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Drafted)
 	local tools, draft = o.tools, nil
 	--: is(draft, Optional(Draft))
 	local function now_draft(new)
 		--: is(new, Optional(Draft))
+		--: returns()
 		draft = new
 		local text = new and new.text or ""
 		if o.field:text() ~= text then o.field.on:start_over(text) end
 	end
-	--: is_function(now_draft, { Optional(Draft) }, {})
 	local function read_real(told)
 		--: is(told, results.Told(String))
+		--: returns(results.Running)
 		local steps = results.steps()
 		steps.now(o.look(function(found)
 			if found.is ~= "done" then return told(found) end
@@ -42,9 +44,9 @@ function M.new(o)
 		end))
 		return steps.running
 	end
-	--: is_function(read_real, { results.Told(String) }, { results.Running })
 	local function file_of(real, own)
 		--: is(real, files.File); is(own, Draft)
+		--: returns(files.File)
 		local text, replace = own.text, real.replace
 		local out = { is_same_as = function() return false end, size_bytes = #text, changed_at_unix_seconds = nil, version = nil, is_program = nil, unpacks_before_bytes = nil, loses_if_changed = real.loses_if_changed,
 			read = function(told) return results.later(tools, told, results.done(text)) end,
@@ -64,7 +66,6 @@ function M.new(o)
 			end or nil } --: is(out, files.File)
 		return out
 	end
-	--: is_function(file_of, { files.File, Draft }, { files.File })
 	return { look = function(told)
 		return o.look(function(found)
 			local own = draft
@@ -98,6 +99,5 @@ function M.new(o)
 		if type(text) == "string" and text ~= "" and type(base) == "string" then now_draft({ text = text, base = base }) end
 	end }
 end
---: is_function(M.new, { Options }, { Drafted })
 
 return M

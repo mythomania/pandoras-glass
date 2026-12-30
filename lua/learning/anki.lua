@@ -33,67 +33,72 @@ local DAY = 86400
 
 local function field(value, name)
 	--: is(value, Optional(Json)); is(name, String)
+	--: returns(Optional(Json))
 	local fields = schema.fields(value)
 	return fields and fields[name]
 end
---: is_function(field, { Optional(Json), String }, { Optional(Json) })
 local function numbers(all)
 	--: is(all, List(Number))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(all) do items[i] = one end
 	return { is = "list", items = items }
 end
---: is_function(numbers, { List(Number) }, { Json })
 local function object(fields)
 	--: is(fields, schema.Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { schema.Fields }, { Json })
 local function numbers_in(value)
 	--: is(value, Optional(Json))
+	--: returns(List(Number))
 	local all = {}
 	--: is(all, List(Number))
 	for _, one in ipairs(schema.items(value) or {}) do all[#all + 1] = schema.number(one) end
 	return all
 end
---: is_function(numbers_in, { Optional(Json) }, { List(Number) })
 
 local function blocks_of(text)
 	--: is(text, String)
+	--: returns(List(documents.Block))
 	local reading = source.reading()
 	html.collect(reading, 1, text, false)
 	return reading.blocks
 end
---: is_function(blocks_of, { String }, { List(documents.Block) })
 local function written(blocks)
 	--: is(blocks, List(documents.Block))
+	--: returns(String, Optional(String))
 	local why = nil
 	--: is(why, Optional(String))
 	local text = html.written(blocks, function(what, reason) why = why or what .. ": " .. reason end, 1)
 	return (text:gsub("%s+$", "")), why
 end
---: is_function(written, { List(documents.Block) }, { String, Optional(String) })
-local function in_quotes(text) return '"' .. text:gsub('[\\"*_]', "\\%0") .. '"' end
---: is_function(in_quotes, { String }, { String })
+local function in_quotes(text)
+	--: is(text, String)
+	--: returns(String)
+	return '"' .. text:gsub('[\\"*_]', "\\%0") .. '"'
+end
 
 function M.open(options)
 	--: is(options, Options)
+	--: returns(decks.Deck)
 	local tools, connection = options.tools, options.connection
 
 	local function ask(steps, action, params, is_change, fail, next_)
 		--: is(steps, results.Steps); is(action, String); is(params, schema.Fields); is(is_change, Boolean); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(Json) }, {}))
+		--: returns()
 		if steps.is_stopped() then return fail({ is = "stopped" }) end
 		steps.now(anki_connect.ask(connection, { body = { action = action, version = VERSION, key = options.secret, params = params } }, outcomes.expect(is_change, fail, function(answer)
 			if answer.error then return fail(results.failed(answer.error)) end
 			next_(answer.result)
 		end)))
 	end
-	--: is_function(ask, { results.Steps, String, schema.Fields, Boolean, Function({ results.Trouble }, {}), Function({ Optional(Json) }, {}) }, {})
 
 	-- What there is to say about these, in this order. Those that are gone meanwhile aren't in it.
 	local function look_at(steps, ids, fail, next_)
 		--: is(steps, results.Steps); is(ids, List(Number)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(Entry) }, {}))
+		--: returns()
 		if #ids == 0 then return next_({}) end
 		ask(steps, "cardsInfo", { cards = numbers(ids) }, false, fail, function(infos)
 			local all, notes = {}, {}
@@ -131,11 +136,11 @@ function M.open(options)
 			end)
 		end)
 	end
-	--: is_function(look_at, { results.Steps, List(Number), Function({ results.Trouble }, {}), Function({ List(Entry) }, {}) }, {})
 
 	-- Another one if anybody has done something to it.
 	local function state_of(entry)
 		--: is(entry, Entry)
+		--: returns(String)
 		local all = {}
 		--: is(all, List(String))
 		for i, name in ipairs({ "fields", "due", "reps", "queue", "mod" }) do
@@ -144,12 +149,12 @@ function M.open(options)
 		end
 		return table.concat(all, "\n") .. "\n" .. table.concat(entry.tags, " ")
 	end
-	--: is_function(state_of, { Entry }, { String })
 
 	local ids = weak_map()
 	--: is(ids, Map(Card, Number))
 	local function make(entry)
 		--: is(entry, Entry)
+		--: returns(Card)
 		local info, state = entry.info, state_of(entry)
 		local id, note = schema.number(field(info, "cardId")) or 0, schema.number(field(info, "note")) or 0
 		local own_properties = {}
@@ -161,6 +166,7 @@ function M.open(options)
 		-- next_: once it's sure that it's still as it was told.
 		local function unless_changed(steps, told, next_)
 			--: is(steps, results.Steps); is(told, results.Told(T)); is(next_, Function({}, {}))
+			--: returns()
 			look_at(steps, { id }, told, function(now)
 				local there = now[1]
 				if not there then return told(results.failed("it no longer exists")) end
@@ -168,15 +174,14 @@ function M.open(options)
 				next_()
 			end)
 		end
-		--: is_function(unless_changed, { results.Steps, results.Told(T), Function({}, {}) }, {})
 		local function tell_now(steps, told)
 			--: is(steps, results.Steps); is(told, results.Told(Card))
+			--: returns()
 			look_at(steps, { id }, function(trouble) told({ is = "unclear", why = "it was done, but then an error occurred: " .. results.why(trouble) }) end, function(now)
 				local there = now[1]
 				if there then told(results.done(make(there))) else told({ is = "unclear", why = "it was done, but it no longer exists" }) end
 			end)
 		end
-		--: is_function(tell_now, { results.Steps, results.Told(Card) }, {})
 		local own = { question = blocks_of(schema.text(field(info, "question")) or ""), answer = blocks_of(answer), properties = own_properties, comes_back_at_unix_seconds = entry.back, is_due = entry.is_due, is_same_as = function(other) return ids[other] == id end, read_note = nil, change = nil,
 		grade = function(how, told)
 			local steps = results.steps()
@@ -210,10 +215,10 @@ function M.open(options)
 		ids[own] = id
 		return own
 	end
-	--: is_function(make, { Entry }, { Card })
 
 	local function list(query, told)
 		--: is(query, String); is(told, results.Told(List(Card)))
+		--: returns(Running)
 		local steps = results.steps()
 		ask(steps, "findCards", { query = "deck:" .. in_quotes(options.name) .. query }, false, told, function(found)
 			look_at(steps, numbers_in(found), told, function(entries)
@@ -225,7 +230,6 @@ function M.open(options)
 		end)
 		return steps.running
 	end
-	--: is_function(list, { String, results.Told(List(Card)) }, { Running })
 
 	return { name = options.name, find = function(wanted, told)
 		return list("", function(listed)
@@ -284,6 +288,5 @@ function M.open(options)
 		return steps.running
 	end }
 end
---: is_function(M.open, { Options }, { decks.Deck })
 
 return M

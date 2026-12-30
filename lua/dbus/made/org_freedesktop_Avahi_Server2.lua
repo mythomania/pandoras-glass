@@ -38,11 +38,11 @@ local reading = {}
 
 function reading.aay(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.ay)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.aay, { wire.Reader }, { List(String) })
 
 function call.GetVersionString(object, options, done)
 	--: is(object, services.Object)

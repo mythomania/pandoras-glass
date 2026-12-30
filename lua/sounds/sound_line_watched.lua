@@ -17,45 +17,50 @@ local Line_originals = weak_map() --: is(Line_originals, Map(sound_line.Line, so
 local SoundLines_originals = weak_map() --: is(SoundLines_originals, Map(sound_line.SoundLines, sound_line.SoundLines))
 
 function kinds.Wanted(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(sound_line.Wanted, sound_line.Wanted))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Wanted, { Watcher }, { watching.Kind(sound_line.Wanted, sound_line.Wanted) })
 function texts.Wanted(value)
 	--: is(value, sound_line.Wanted)
 	return watching.fields("Wanted", watching.field("channels", watching.number_text(value.channels)) .. watching.field("delay_ms", watching.number_text(value.delay_ms)))
 end
 
 function kinds.Room(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(sound_line.Room, sound_line.Room))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Room, { Watcher }, { watching.Kind(sound_line.Room, sound_line.Room) })
 function texts.Room(value)
 	--: is(value, sound_line.Room)
 	return watching.fields("Room", watching.field("samples", watching.number_text(value.samples)))
 end
 
 function kinds.Missed(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(sound_line.Missed, sound_line.Missed))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Missed, { Watcher }, { watching.Kind(sound_line.Missed, sound_line.Missed) })
 function texts.Missed(value)
 	--: is(value, sound_line.Missed)
 	return watching.fields("Missed", watching.field("lost_samples", watching.optional_text(watching.number_text)(value.lost_samples)))
 end
 
 function kinds.Recorded(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(sound_line.Recorded, sound_line.Recorded))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Recorded, { Watcher }, { watching.Kind(sound_line.Recorded, sound_line.Recorded) })
 function texts.Recorded(value)
 	--: is(value, sound_line.Recorded)
 	return watching.fields("Recorded", watching.field("count", watching.number_text(value.count)))
 end
 
 function kinds.Happening(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(sound_line.Happening, sound_line.Happening))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Happening, { Watcher }, { watching.Kind(sound_line.Happening, sound_line.Happening) })
 function texts.Happening(value)
 	--: is(value, sound_line.Happening)
 		if value.is == "room" then return texts.Room(value)
@@ -65,13 +70,15 @@ end
 
 function kinds.Line(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(sound_line.Line, sound_line.Line))
 	local function unwrap(value)
 		--: is(value, sound_line.Line)
+		--: returns(sound_line.Line)
 		return Line_originals[value] or value
 	end
-	--: is_function(unwrap, { sound_line.Line }, { sound_line.Line })
 	local function wrap(value)
 		--: is(value, sound_line.Line)
+		--: returns(sound_line.Line)
 		local own_follow = value.follow
 		local own_choose_delay = value.choose_delay
 		local own_close = value.close
@@ -106,10 +113,8 @@ function kinds.Line(watcher)
 		Line_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { sound_line.Line }, { sound_line.Line })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Line, { Watcher }, { watching.Kind(sound_line.Line, sound_line.Line) })
 function texts.Line(value)
 	--: is(value, sound_line.Line)
 	return watching.fields("Line", watching.field("samples_per_second", watching.number_text(value.samples_per_second)) .. watching.field("channels", watching.number_text(value.channels)) .. watching.field("is_alone", watching.boolean_text(value.is_alone)))
@@ -123,13 +128,15 @@ end
 
 function kinds.SoundLines(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(sound_line.SoundLines, sound_line.SoundLines))
 	local function unwrap(value)
 		--: is(value, sound_line.SoundLines)
+		--: returns(sound_line.SoundLines)
 		return SoundLines_originals[value] or value
 	end
-	--: is_function(unwrap, { sound_line.SoundLines }, { sound_line.SoundLines })
 	local function wrap(value)
 		--: is(value, sound_line.SoundLines)
+		--: returns(sound_line.SoundLines)
 		local own_open = value.open
 		local kept = {} --: is(kept, List(sound_line.SoundLines))
 		local function on() return kept[1] or value end
@@ -147,10 +154,8 @@ function kinds.SoundLines(watcher)
 		SoundLines_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { sound_line.SoundLines }, { sound_line.SoundLines })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.SoundLines, { Watcher }, { watching.Kind(sound_line.SoundLines, sound_line.SoundLines) })
 function texts.SoundLines(value)
 	--: is(value, sound_line.SoundLines)
 	return watching.fields("SoundLines", watching.field("name", watching.quoted(value.name)))
@@ -165,16 +170,16 @@ end
 function M.Line(value, watcher)
 	--: is(value, sound_line.Line)
 	--: is(watcher, Watcher)
+	--: returns(sound_line.Line)
 	return kinds.Line(watcher).wrap(value)
 end
---: is_function(M.Line, { sound_line.Line, Watcher }, { sound_line.Line })
 
 function M.SoundLines(value, watcher)
 	--: is(value, sound_line.SoundLines)
 	--: is(watcher, Watcher)
+	--: returns(sound_line.SoundLines)
 	return kinds.SoundLines(watcher).wrap(value)
 end
---: is_function(M.SoundLines, { sound_line.SoundLines, Watcher }, { sound_line.SoundLines })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -193,6 +198,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "sound_line.Line.follow" then
 		return texts.Line(call.on) .. ": follow()" .. watching.heard_text(texts.Happening)(call.heard)
 	elseif call.does == "sound_line.Line.choose_delay" then
@@ -203,7 +209,6 @@ function M.to_text(call)
 		return texts.SoundLines(call.on) .. ": open(" .. texts.Wanted(call.given) .. ")" .. watching.result_text(texts.Line)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

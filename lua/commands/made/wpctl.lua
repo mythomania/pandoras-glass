@@ -13,23 +13,35 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfWpctl)
 		return { is = "wpctl", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfWpctl })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfWpctl))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("wpctl", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfWpctl) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfWpctl })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfWpctl })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfWpctl })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfWpctl })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfWpctl)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfWpctl)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfWpctl)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfWpctl)
+		return made({ "--help" }, {})
+	end
 	M.itself = command
 end
 
@@ -40,23 +52,35 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfWpctlSetDefault)
 		return { is = "wpctl set-default", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfWpctlSetDefault })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfWpctlSetDefault))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("wpctl", { "set-default" }, list)
-	 end
-	--: is_function(command.call, { List(OfWpctlSetDefault) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfWpctlSetDefault })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfWpctlSetDefault })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfWpctlSetDefault })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfWpctlSetDefault })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfWpctlSetDefault)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfWpctlSetDefault)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfWpctlSetDefault)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfWpctlSetDefault)
+		return made({ "--help" }, {})
+	end
 	M.set_default = command
 end
 
@@ -67,25 +91,39 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfWpctlSetMute)
 		return { is = "wpctl set-mute", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfWpctlSetMute })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfWpctlSetMute))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("wpctl", { "set-mute" }, list)
-	 end
-	--: is_function(command.call, { List(OfWpctlSetMute) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfWpctlSetMute })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfWpctlSetMute })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfWpctlSetMute })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfWpctlSetMute })
-	function command.pid() return made({ "--pid" }, {}) end
-	--: is_function(command.pid, {  }, { OfWpctlSetMute })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfWpctlSetMute)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfWpctlSetMute)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfWpctlSetMute)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfWpctlSetMute)
+		return made({ "--help" }, {})
+	end
+	function command.pid()
+		--: returns(OfWpctlSetMute)
+		return made({ "--pid" }, {})
+	end
 	M.set_mute = command
 end
 
@@ -96,23 +134,35 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfWpctlSetRoute)
 		return { is = "wpctl set-route", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfWpctlSetRoute })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfWpctlSetRoute))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("wpctl", { "set-route" }, list)
-	 end
-	--: is_function(command.call, { List(OfWpctlSetRoute) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfWpctlSetRoute })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfWpctlSetRoute })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfWpctlSetRoute })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfWpctlSetRoute })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfWpctlSetRoute)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfWpctlSetRoute)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfWpctlSetRoute)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfWpctlSetRoute)
+		return made({ "--help" }, {})
+	end
 	M.set_route = command
 end
 
@@ -123,27 +173,43 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfWpctlSetVolume)
 		return { is = "wpctl set-volume", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfWpctlSetVolume })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfWpctlSetVolume))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("wpctl", { "set-volume" }, list)
-	 end
-	--: is_function(command.call, { List(OfWpctlSetVolume) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfWpctlSetVolume })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfWpctlSetVolume })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfWpctlSetVolume })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfWpctlSetVolume })
-	function command.pid() return made({ "--pid" }, {}) end
-	--: is_function(command.pid, {  }, { OfWpctlSetVolume })
-	function command.limit() return made({ "--limit" }, {}) end
-	--: is_function(command.limit, {  }, { OfWpctlSetVolume })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfWpctlSetVolume)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfWpctlSetVolume)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfWpctlSetVolume)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfWpctlSetVolume)
+		return made({ "--help" }, {})
+	end
+	function command.pid()
+		--: returns(OfWpctlSetVolume)
+		return made({ "--pid" }, {})
+	end
+	function command.limit()
+		--: returns(OfWpctlSetVolume)
+		return made({ "--limit" }, {})
+	end
 	M.set_volume = command
 end
 

@@ -42,6 +42,7 @@ local OWN, EARLIER_OWN = "pdog", "^everything$"
 
 local function identity_out(one)
 	--: is(one, Identity)
+	--: returns(Json)
 	local fields = { gives = one.gives, kind = one.kind, application = one.application } --: is(fields, Map(String, Json))
 	if one.about then fields.about = one.about end
 	if one.program_file then fields.program_file = one.program_file end
@@ -49,9 +50,9 @@ local function identity_out(one)
 	if one.said then fields.said = one.said end
 	return { is = "object", fields = fields }
 end
---: is_function(identity_out, { Identity }, { Json })
 local function identity_in(value)
 	--: is(value, Optional(Json))
+	--: returns(Identity)
 	local f = values.fields(value)
 	local function text(given)
 		--: is(given, Optional(Json))
@@ -59,7 +60,6 @@ local function identity_in(value)
 	end
 	return { gives = values.boolean(f.gives), kind = values.text(f.kind), application = values.text(f.application):gsub(EARLIER_OWN, OWN), about = text(f.about), program_file = text(f.program_file), icon_name = text(f.icon_name), said = text(f.said) }
 end
---: is_function(identity_in, { Optional(Json) }, { Identity })
 -- What the keeper reads and writes. A file that can't be read is nothing remembered, and it's replaced by the next write.
 local function kept(saving, path, log)
 	--: is(saving, savings.Saving); is(path, String); is(log, Function({ String }, {}))
@@ -102,8 +102,10 @@ local function places(o)
 		-- Without a sound server: a keeper of a graph that can't be looked at, so that the view opens and says so.
 		local function refuse(told) return results.later(tools, told, results.failed("PipeWire is required")) end
 		local function refuse_change(_, told) return refuse(told) end
-		local function follow() return { stop = function() end } end
-		--: is_function(follow, {}, { results.Running })
+		local function follow()
+			--: returns(results.Running)
+			return { stop = function() end }
+		end
 		keeper = { graph = { look = refuse, follow = follow, connect = refuse_change, disconnect = refuse_change, levels = nil }, look = refuse, follow = follow, remember = refuse_change, add = refuse_change, forget = refuse_change } --: is(keeper, connection_keeper.Keeper)
 	end
 	local listing = nil --: is(listing, Optional(sound_rows.Listing))

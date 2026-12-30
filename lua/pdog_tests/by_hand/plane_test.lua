@@ -298,6 +298,7 @@ end
 local function step(used, line)
 	--: is(used, Used)
 	--: is(line, String)
+	--: returns(Used)
 	local t, does, rest, n = used.trial, line:match("^%S+") or "", line:match(" (.*)") or "", {}
 	--: is(n, List(Number))
 	for one in rest:gmatch("%-?%d+") do n[#n + 1] = tonumber(one) or 0 end
@@ -330,12 +331,12 @@ local function step(used, line)
 	else error("nobody knows " .. does, 0) end
 	return used
 end
---: is_function(step, { Used, String }, { Used })
 
 -- A click so near to the edge of a mark that a browser may round it to the other side, a little further.
 local function off_edges(used, line)
 	--: is(used, Used)
 	--: is(line, String)
+	--: returns(String)
 	local x, y = line:match("^click (%d+) (%d+)$")
 	local at_x, at_y = tonumber(x or ""), tonumber(y or "")
 	if not at_x or not at_y then return line end
@@ -358,11 +359,11 @@ local function off_edges(used, line)
 	end
 	return ("click %d %d"):format(at_x, at_y)
 end
---: is_function(off_edges, { Used, String }, { String })
 
 -- Also the steps as they were done.
 local function in_window(steps)
 	--: is(steps, String)
+	--: returns(List(State), String)
 	local used, all, done = start(false), {}, {}
 	--: is(all, List(State))
 	--: is(done, List(String))
@@ -374,16 +375,15 @@ local function in_window(steps)
 	end
 	return all, table.concat(done, "\n")
 end
---: is_function(in_window, { String }, { List(State), String })
 
 local function programs(kind)
 	--: is(kind, String)
+	--: returns(String, String)
 	local bun = support.program("BUN", "bun", "", "") or ""
 	local browser = kind == "firefox" and support.program("FIREFOX", "firefox", "", "")
 		or kind == "chromium" and support.program("CHROMIUM", "chromium", "", "") or ""
 	return bun, browser
 end
---: is_function(programs, { String }, { String, String })
 
 -- Any BMP file does, as it fills the plane whatever its size is: one pixel of 24 bits.
 local DOT = "BM" .. "\58\0\0\0" .. "\0\0\0\0" .. "\54\0\0\0" .. "\40\0\0\0" .. "\1\0\0\0" .. "\1\0\0\0" .. "\1\0" .. "\24\0" .. ("\0"):rep(24) .. "\80\120\200\0"
@@ -413,6 +413,7 @@ local function is_unsure(before, line, off)
 	--: is(before, State)
 	--: is(line, String)
 	--: is(off, Number)
+	--: returns(Boolean)
 	local is_click = line:find("^click") ~= nil
 	local press_x, press_y = line:match("^%a+ (%d+) (%d+)")
 	if not is_click and not line:find("^drag") then return false end
@@ -428,9 +429,9 @@ local function is_unsure(before, line, off)
 			--: is(long, Number)
 			--: is(start, Number)
 			--: is(whole, Number)
+			--: returns(Number)
 			return math.abs(math.max(start, math.min(start + whole, at)) - (start + (from + long / 2) * scale))
 		end
-		--: is_function(apart, { Number, Number, Number, Number, Number }, { Number })
 		local by = math.max(apart(at_x, left, wide, before.numbers[3] or 0, before.numbers[5] or 0), apart(at_y, top, high, before.numbers[4] or 0, before.numbers[6] or 0))
 		return math.abs(by - TINY) <= off + scale
 	end
@@ -439,15 +440,14 @@ local function is_unsure(before, line, off)
 		--: is(from, Number)
 		--: is(long, Number)
 		--: is(start, Number)
+		--: returns(Boolean)
 		for _, edge in ipairs({ from, from + long }) do
 			if math.abs(math.abs(at - (start + edge * scale)) - GRIP) <= off then return true end
 		end
 		return false
 	end
-	--: is_function(near, { Number, Number, Number, Number }, { Boolean })
 	return near(at_x, left, wide, before.numbers[3] or 0) or near(at_y, top, high, before.numbers[4] or 0)
 end
---: is_function(is_unsure, { State, String, Number }, { Boolean })
 
 local function check(kind, steps)
 	--: is(kind, String)
@@ -621,8 +621,11 @@ function M.the_steps_in_a_window()
 		local w, h, x, y = one.numbers[1] or 0, one.numbers[2] or 0, one.numbers[3] or 0, one.numbers[4] or 0
 		local wide, high = one.numbers[5] or 0, one.numbers[6] or 0
 		-- There is no room beside it as long as there is more of it, and else it is in the middle.
-		local function fits(where, long, room) return long <= room and math.abs(where - (room - long) / 2) < 0.01 or long > room and where <= 0 and where + long >= room - 0.01 end
-		--: is_function(fits, { Number, Number, Number }, { Boolean })
+		local function fits(where, long, room)
+			--: is(where, Number); is(long, Number); is(room, Number)
+			--: returns(Boolean)
+			return long <= room and math.abs(where - (room - long) / 2) < 0.01 or long > room and where <= 0 and where + long >= room - 0.01
+		end
 		if not fits(x, wide, w) or not fits(y, high, h) then error(("step %d, %s: it is at %g %g, %g by %g, in %g by %g"):format(at, line, x, y, wide, high, w, h), 0) end
 	end
 end

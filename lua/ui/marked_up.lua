@@ -26,14 +26,15 @@ local BAR, STEP = 3, 1.5
 
 local function cut(text, budget)
 	--: is(text, String); is(budget, Budget)
+	--: returns(String)
 	local most = budget.left
 	budget.left = most - #text
 	return short_markdown.cut(text, most)
 end
---: is_function(cut, { String, Budget }, { String })
 
 local function marks_of(all, length, name)
 	--: is(all, List(documents.Mark)); is(length, Number); is(name, Optional(String))
+	--: returns(List(colorer.Mark))
 	local out = {} --: is(out, List(colorer.Mark))
 	if name then out[1] = { from_byte = 0, to_byte = length, name = name } return out end
 	local sorted = {} --: is(sorted, List(documents.Mark))
@@ -50,13 +51,13 @@ local function marks_of(all, length, name)
 	end
 	return out
 end
---: is_function(marks_of, { List(documents.Mark), Number, Optional(String) }, { List(colorer.Mark) })
 
 local function bar(list, w, h, args) list:fill(0, 0, w, h, args[1] or 0) end
 --: is(bar, elements.Draw)
 -- The first child in a column of this width, and the second beside it.
 local function beside(width, high)
 	--: is(width, Number); is(high, Boolean)
+	--: returns(elements.Arrange)
 	return { widths = function(children)
 		local narrow, wide = children.at(2):widths()
 		return narrow + width, wide + width
@@ -69,28 +70,27 @@ local function beside(width, high)
 		return w + width, max(h, high and 0 or sign_h)
 	end }
 end
---: is_function(beside, { Number, Boolean }, { elements.Arrange })
 local QUOTED, COLUMN, CLOSE = beside(12, true), arrange.column(6), arrange.column(2)
 local LISTS = {} --: is(LISTS, Map(Number, elements.Arrange))
 
 local described = nil --: is(described, Optional(Function({ List(documents.Block), Options, Budget }, { List(elements.Element) })))
 local function group(blocks, o, budget, how)
 	--: is(blocks, List(documents.Block)); is(o, Options); is(budget, Budget); is(how, elements.Arrange)
+	--: returns(elements.Element)
 	local known = described
 	return { kind = "group", arrange = how, children = known and known(blocks, o, budget) or {} }
 end
---: is_function(group, { List(documents.Block), Options, Budget, elements.Arrange }, { elements.Element })
 
 described = function(blocks, o, budget)
 	local out, person = {}, o.person --: is(out, List(elements.Element))
 	local function words(text, marks, name, size, letters)
 		--: is(text, String); is(marks, List(documents.Mark)); is(name, Optional(String)); is(size, Number); is(letters, Optional(String))
+		--: returns()
 		if not text:find("%S") then return end
 		local lettered, shown = person.lettered, cut(text, budget)
 		out[#out + 1] = { kind = "text", text = shown, style = letters and lettered and lettered(size, letters) or person.style(size), color = o.ink, halo = o.halo, wide = o.wide,
 			marks = not letters and marks_of(marks, min(#text, #shown), name) or nil, colors = code_colors.on(o.ink) }
 	end
-	--: is_function(words, { String, List(documents.Mark), Optional(String), Number, Optional(String) }, {})
 	for _, one in ipairs(blocks) do
 		if budget.left <= 0 then break end
 		if one.is == "paragraph" then words(one.text, one.marks, nil, o.size, nil)
@@ -125,10 +125,10 @@ end
 
 function M.elements(text, o)
 	--: is(text, String); is(o, Options)
+	--: returns(List(elements.Element))
 	local known = described
 	return known and known(short_markdown.blocks(text), o, { left = o.most_bytes }) or {}
 end
---: is_function(M.elements, { String, Options }, { List(elements.Element) })
 
 
 return M

@@ -13,39 +13,68 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPwDump)
 		return { is = "pw-dump", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPwDump })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPwDump))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("pw-dump", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfPwDump) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPwDump })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPwDump })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPwDump })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfPwDump })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfPwDump })
-	function command.remote() return made({ "--remote" }, {}) end
-	--: is_function(command.remote, {  }, { OfPwDump })
-	function command.monitor() return made({ "--monitor" }, {}) end
-	--: is_function(command.monitor, {  }, { OfPwDump })
-	function command.no_colors() return made({ "--no-colors" }, {}) end
-	--: is_function(command.no_colors, {  }, { OfPwDump })
-	function command.color(value) if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {}) end
-	--: is_function(command.color, { Optional(String) }, { OfPwDump })
-	function command.raw_() return made({ "--raw" }, {}) end
-	--: is_function(command.raw_, {  }, { OfPwDump })
-	function command.indent() return made({ "--indent" }, {}) end
-	--: is_function(command.indent, {  }, { OfPwDump })
-	function command.spa() return made({ "--spa" }, {}) end
-	--: is_function(command.spa, {  }, { OfPwDump })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPwDump)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPwDump)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPwDump)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfPwDump)
+		return made({ "--help" }, {})
+	end
+	function command.version()
+		--: returns(OfPwDump)
+		return made({ "--version" }, {})
+	end
+	function command.remote()
+		--: returns(OfPwDump)
+		return made({ "--remote" }, {})
+	end
+	function command.monitor()
+		--: returns(OfPwDump)
+		return made({ "--monitor" }, {})
+	end
+	function command.no_colors()
+		--: returns(OfPwDump)
+		return made({ "--no-colors" }, {})
+	end
+	function command.color(value)
+		--: is(value, Optional(String))
+		--: returns(OfPwDump)
+		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+	end
+	function command.raw_()
+		--: returns(OfPwDump)
+		return made({ "--raw" }, {})
+	end
+	function command.indent()
+		--: returns(OfPwDump)
+		return made({ "--indent" }, {})
+	end
+	function command.spa()
+		--: returns(OfPwDump)
+		return made({ "--spa" }, {})
+	end
 	M.itself = command
 end
 

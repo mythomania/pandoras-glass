@@ -33,28 +33,28 @@ M.HERE, M.NETWORK = "localhost", "0.0.0.0"
 -- An error: they can't be used.
 local function read_settings(own)
 	--: is(own, declared_settings.Sharing)
+	--: returns(Settings)
 	for _, one in ipairs(own.public_addresses.value) do
 		if not servers.address(one) then error("“" .. one .. "” isn't a URL such as https://example.org or https://example.org/files/", 0) end
 	end
 	local settings = { is_on = own.enabled.value, listen = own.listen_addresses.value, port = own.port.value, addresses = own.public_addresses.value, changes_without_encryption = own.allow_changes_without_encryption.value, keeps_versions = own.keep_previous_versions.value } --: is(settings, Settings)
 	return settings
 end
---: is_function(read_settings, { declared_settings.Sharing }, { Settings })
 
 function M.gives(path, can_change)
 	--: is(path, String); is(can_change, Boolean)
+	--: returns(String)
 	local fields = { path = path, can_change = can_change or nil } --: is(fields, Map(String, Json))
 	return json.write_any({ is = "object", fields = fields })
 end
---: is_function(M.gives, { String, Boolean }, { String })
 function M.path_of(gives)
 	--: is(gives, String)
+	--: returns(Optional(String))
 	return (attempt(function()
 		local value = json.read_any(gives)
 		return values.text(values.fields(value).path)
 	end))
 end
---: is_function(M.path_of, { String }, { Optional(String) })
 local function wants_change(gives)
 	--: is(gives, String)
 	return (attempt(function() return values.fields(json.read_any(gives)).can_change == true end)) == true
@@ -71,6 +71,7 @@ end
 
 local function read_devices(text)
 	--: is(text, String)
+	--: returns(List(devices.Device))
 	local all = {} --: is(all, List(devices.Device))
 	for i, one in ipairs(values.items(json.read_any(text))) do
 		local f = values.fields(one)
@@ -78,9 +79,9 @@ local function read_devices(text)
 	end
 	return all
 end
---: is_function(read_devices, { String }, { List(devices.Device) })
 local function devices_text(all)
 	--: is(all, List(devices.Device))
+	--: returns(String)
 	local items = {} --: is(items, List(Json))
 	for i, one in ipairs(all) do
 		local fields = { id = one.id, since = one.since, says = one.says, hash = one.hash, gives = one.gives or "", is_private = one.is_private == true } --: is(fields, Map(String, Json))
@@ -88,7 +89,6 @@ local function devices_text(all)
 	end
 	return json.write_any({ is = "list", items = items })
 end
---: is_function(devices_text, { List(devices.Device) }, { String })
 
 local function same(one, other)
 	--: is(one, Settings); is(other, Settings)
@@ -98,6 +98,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Sharing)
 	local noted, settings, handing, problem = changes.new(), read_settings(declared_settings.NONE.sharing), nil, nil
 	--: is(handing, Optional(servers.Handing)); is(problem, Optional(String))
 	-- Those that are there stay connected when it's turned off and on, or changed.
@@ -117,14 +118,18 @@ function M.new(o)
 	end
 	local function bases(now)
 		--: is(now, Settings)
+		--: returns(List(String))
 		local all, seen = {}, {} --: is(all, List(String)); is(seen, Set(String))
 		local function add(address)
 			--: is(address, String)
 			if not seen[address] then all[#all + 1] = address end
 			seen[address] = true
 		end
-		local function add_host(host) add(("http://%s:%d"):format(host, now.port)) end
-		--: is_function(add_host, { String }, {})
+		local function add_host(host)
+			--: is(host, String)
+			--: returns()
+			add(("http://%s:%d"):format(host, now.port))
+		end
 		for _, one in ipairs(now.addresses) do add(one) end
 		local is_here = false
 		for _, place in ipairs(now.listen) do
@@ -137,7 +142,6 @@ function M.new(o)
 		if is_here then add_host("localhost") end
 		return all
 	end
-	--: is_function(bases, { Settings }, { List(String) })
 	local function apply()
 		stop()
 		problem = nil
@@ -194,6 +198,5 @@ function M.new(o)
 		return is_preparing
 	end, change = function(f) return o.settings.change({ f(o.settings.now().sharing) }) or problem end, bases = bases }
 end
---: is_function(M.new, { Options }, { Sharing })
 
 return M

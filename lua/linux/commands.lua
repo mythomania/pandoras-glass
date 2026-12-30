@@ -42,8 +42,11 @@ local GRACE_MS, LEFT_OPEN_MS = 3000, 500
 local MOST_FILES = 5000
 -- posix_spawn can't set limits, but every shell can: of the data segment, in KiB, which on Linux is all that is private and can be written to (getrlimit(2), RLIMIT_DATA).
 local SHELL = "/bin/sh"
-local function limited(limits) return { SHELL, "-c", ('ulimit -d %d && exec "$0" "$@"'):format(math.max(1, math.floor(limits.memory_bytes / 1024))) } end
---: is_function(limited, { Limits }, { List(String) })
+local function limited(limits)
+	--: is(limits, Limits)
+	--: returns(List(String))
+	return { SHELL, "-c", ('ulimit -d %d && exec "$0" "$@"'):format(math.max(1, math.floor(limits.memory_bytes / 1024))) }
+end
 
 return function(opts)
 	--: is(opts, Options)
@@ -57,20 +60,22 @@ return function(opts)
 
 	local function refusal(reason)
 		--: is(reason, Optional(Number))
+		--: returns(Refusal)
 		if reason == c.ENOENT or reason == c.ENOTDIR then return "missing" end
 		if reason == c.EACCES or reason == c.EPERM then return "not_allowed" end
 		if reason == c.EAGAIN or reason == c.ENOMEM or reason == c.EMFILE or reason == c.ENFILE or reason == c.ETXTBSY then return "not_now" end
 		return "wrong"
 	end
-	--: is_function(refusal, { Optional(Number) }, { Refusal })
 
 	-- What is there now, in the places that a program may write to.
 	local function snapshot(wanted)
 		--: is(wanted, List(Place))
+		--: returns(Snapshot)
 		local seen = {} --: is(seen, Map(String, Seen))
 		local count, is_whole = 0, true
 		local function look(at)
 			--: is(at, String)
+			--: returns()
 			local kind = files.kind(at)
 			if not kind then return end
 			count = count + 1
@@ -87,15 +92,14 @@ return function(opts)
 				if stat then seen[at] = { size = stat.size, mtime = stat.mtime, mtime_ns = stat.mtime_ns } end
 			end
 		end
-		--: is_function(look, { String }, {})
 		for _, place in ipairs(wanted) do look(place.path) end
 		return { files = seen, is_whole = is_whole }
 	end
-	--: is_function(snapshot, { List(Place) }, { Snapshot })
 
 	local function compare(before, after)
 		--: is(before, Snapshot)
 		--: is(after, Snapshot)
+		--: returns(Changes)
 		local list = {} --: is(list, List(Change))
 		for at, now in pairs(after.files) do
 			local then_ = before.files[at]
@@ -108,17 +112,16 @@ return function(opts)
 		table.sort(list, function(a, b) return a.path < b.path end)
 		return { list = list, is_whole = before.is_whole and after.is_whole }
 	end
-	--: is_function(compare, { Snapshot, Snapshot }, { Changes })
 
 	-- A pipe whose one end is ours and doesn't block; the program's does, as it expects.
 	local function pipe(for_input)
 		--: is(for_input, Boolean)
+		--: returns(Optional(libc.Descriptor), Optional(libc.Descriptor), Optional(Number))
 		local read, write, reason = c.pipe2(c.O_CLOEXEC)
 		if not read or not write then return nil, nil, reason end
 		c.fcntl_F_SETFL(for_input and write or read, c.O_NONBLOCK)
 		return read, write, nil
 	end
-	--: is_function(pipe, { Boolean }, { Optional(libc.Descriptor), Optional(libc.Descriptor), Optional(Number) })
 
 	-- What bubblewrap is given so that the program sees only what it was handed.
 	local function shut(wall, program, call, how)
@@ -158,6 +161,7 @@ return function(opts)
 
 	local function send(self)
 		--: is(self, Run)
+		--: returns()
 		local fd = self.to
 		if not fd then return end
 		while true do
@@ -180,7 +184,6 @@ return function(opts)
 			self.to = nil
 		end
 	end
-	--: is_function(send, { Run }, {})
 
 	function Run:write(bytes)
 		--: is(bytes, String)
@@ -247,6 +250,7 @@ return function(opts)
 		--: is(call, Call)
 		--: is(how, How)
 		--: is(on, On)
+		--: returns(Optional(Run), Optional(String), Optional(Refusal))
 		if call.program ~= self.name then return nil, "this is " .. self.name .. ", and the call is for " .. call.program, "wrong" end
 		local writable = {} --: is(writable, List(Place))
 		local handed = { how.directory } --: is(handed, List(Place))
@@ -274,10 +278,10 @@ return function(opts)
 		local function give_up(reason, what)
 			--: is(reason, Optional(Number))
 			--: is(what, String)
+			--: returns(Optional(Run), String, Refusal)
 			for _, fd in ipairs(opened) do c.close(fd) end
 			return nil, what .. ": " .. (reason and c.strerror(reason) or "unknown error"), refusal(reason)
 		end
-		--: is_function(give_up, { Optional(Number), String }, { Optional(Run), String, Refusal })
 		-- It takes 3 and 4 if they are free. If one of the pipes were these, it would be gone before the program has it.
 		local spare_read, spare_write = nil, nil --: is(spare_read, Optional(libc.Descriptor)); is(spare_write, Optional(libc.Descriptor))
 		if how.on_pipes_of_its_own then
@@ -396,15 +400,14 @@ return function(opts)
 		socket.wake(run.look, began + FIRST_LOOK)
 		return run
 	end
-	--: is_function(Program.run, { Program, Call, How, On }, { Optional(Run), Optional(String), Optional(Refusal) })
 
 	function M.open(where)
 		--: is(where, String)
+		--: returns(Optional(Program), Optional(String), Optional(Refusal))
 		if not path.is_abs(where) then return nil, "a program needs an absolute path", "wrong" end
 		if files.kind(where) ~= "file" then return nil, where .. " isn't there", "missing" end
 		return setmetatable({ path = where, name = where:match("[^/]*$") or where, is_shut_in = opts.shut_in ~= nil }, Program)
 	end
-	--: is_function(M.open, { String }, { Optional(Program), Optional(String), Optional(Refusal) })
 
 	--: extends(Run, running.Run); extends(Program, running.Program)
 	local own = { place = M.place, open = M.open } --: is(own, running.Commands)

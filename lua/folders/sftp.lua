@@ -38,10 +38,10 @@ local KINDS, RIGHTS, FOLDER, FILE, LINK = 0x10000, 0x1000, 0x4000, 0x8000, 0xA00
 
 local function kind_of(attributes)
 	--: is(attributes, Attributes)
+	--: returns(Number)
 	local permissions = attributes.permissions or FILE
 	return permissions % KINDS - permissions % RIGHTS
 end
---: is_function(kind_of, { Attributes }, { Number })
 
 -- Sets the execute bit for user, group and others, each only if it has the read bit.
 local function with_program(rights, is_program)
@@ -75,10 +75,10 @@ return function(options)
 	-- Compares everything that the protocol provides.
 	local function is_still(now, before)
 		--: is(now, Attributes); is(before, Attributes)
+		--: returns(Boolean)
 		local kind = kind_of(before)
 		return kind_of(now) == kind and (kind == FOLDER or now.size == before.size and now.mtime == before.mtime)
 	end
-	--: is_function(is_still, { Attributes, Attributes }, { Boolean })
 	local function told_by(attributes)
 		--: is(attributes, Attributes)
 		local mtime, size = attributes.mtime, attributes.size or 0
@@ -92,23 +92,23 @@ return function(options)
 		--: is(before, Attributes)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		look(steps, path, function(trouble) fail(trouble.is == "failed" and results.failed(name .. " has changed since it was loaded") or trouble) end, function(now)
 			if is_still(now, before) then next_() else fail(results.failed(name .. " has changed since it was loaded")) end
 		end)
 	end
-	--: is_function(check_same, { results.Steps, String, String, Attributes, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 	local function check_free(steps, path, name, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		look(steps, path, function(trouble)
 			-- "failed" can also have another cause, which the next operation will report.
 			if trouble.is == "failed" then next_() else fail(trouble) end
 		end, function() fail(results.failed(name .. " already exists")) end)
 	end
-	--: is_function(check_free, { results.Steps, String, String, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	-- An unguessable name in the same folder.
 	local function part_of(path, name)
@@ -119,11 +119,11 @@ return function(options)
 	local function give_back(steps, from, path, name, told)
 		--: is(steps, results.Steps); is(from, String); is(path, String); is(name, String)
 		--: is(told, Function({ results.Trouble }, {}))
+		--: returns()
 		steps.now(sftp.rename(connection, { oldpath = from, newpath = path }, function(_, outcome)
 			told(results.failed(name .. " has changed since it was loaded" .. (outcome.is == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. (from:match("[^/]*$") or from))))
 		end))
 	end
-	--: is_function(give_back, { results.Steps, String, String, String, Function({ results.Trouble }, {}) }, {})
 
 	-- Attributes of an item that was just renamed.
 	local function found(steps, path, told, next_)
@@ -140,15 +140,16 @@ return function(options)
 		--: is(name, String)
 		--: is(attributes, Optional(Attributes))
 		--: is(make, Function({ Attributes }, { T }))
+		--: returns(Function({ results.Told(results.Writing(T)) }, { Running }))
 		return function(told)
 			local part = part_of(path, name)
 			local function check(steps, fail, next_)
 				--: is(steps, results.Steps)
 				--: is(fail, Function({ results.Trouble }, {}))
 				--: is(next_, Function({}, {}))
+				--: returns()
 				if attributes then check_same(steps, path, name, attributes, fail, next_) else check_free(steps, path, name, fail, next_) end
 			end
-			--: is_function(check, { results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 			local rights = attributes and attributes.permissions and { permissions = attributes.permissions % RIGHTS } or nil
 			--: is(rights, Optional(Attributes))
 			local at = nil
@@ -156,12 +157,12 @@ return function(options)
 			local function write(piece, wrote)
 				--: is(piece, String)
 				--: is(wrote, results.Told(Nothing))
+				--: returns(Running)
 				return sftp.put(connection, { path = part, content = piece, offset = at }, outcomes.expect(false, wrote, function()
 					at = (at or 0) + #piece
 					wrote(results.nothing)
 				end))
 			end
-			--: is_function(write, { String, results.Told(Nothing) }, { Running })
 			local writing = { write = write, finish = function(finished)
 				local steps = results.steps()
 				local function done() found(steps, path, finished, function(now) finished(results.done(make(now))) end) end
@@ -189,7 +190,6 @@ return function(options)
 			return steps.running
 		end
 	end
-	--: is_function(beginning, { String, String, Optional(Attributes), Function({ Attributes }, { T }) }, { Function({ results.Told(results.Writing(T)) }, { Running }) })
 
 	-- before: the attributes when it was listed
 	local function rename(path, name, before, to, to_name, told, next_)
@@ -200,6 +200,7 @@ return function(options)
 		--: is(to_name, String)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Attributes }, {}))
+		--: returns(Running)
 		local problem = folders.problem_of_name(to_name)
 		if problem then
 			local why = results.failed(problem)
@@ -220,13 +221,13 @@ return function(options)
 		end)
 		return steps.running
 	end
-	--: is_function(rename, { String, String, Attributes, String, String, Function({ results.Trouble }, {}), Function({ Attributes }, {}) }, { Running })
 	local THE_FOLDER = { permissions = FOLDER } --: is(THE_FOLDER, Attributes)
 	-- begin(path): called once it's certain that the target is a folder of this server, and not a link
 	local function into(place, told, begin)
 		--: is(place, folders.NewPlace)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(begin, Function({ String }, { Running }))
+		--: returns(Running)
 		local own, name = places.path_of(place.folder), names_there[place.folder]
 		if own and not name then return begin(own .. "/" .. place.name) end
 		if own and name then
@@ -237,13 +238,13 @@ return function(options)
 		tools.wake(function() told(results.failed("that folder isn't on this server")) end, tools.now_ms())
 		return { stop = function() end }
 	end
-	--: is_function(into, { folders.NewPlace, Function({ results.Trouble }, {}), Function({ String }, { Running }) }, { Running })
 
 	-- For everything but folders. before: the attributes when it was listed
 	local function remove(path, name, before, told)
 		--: is(path, String); is(name, String)
 		--: is(before, Attributes)
 		--: is(told, results.Told(Nothing))
+		--: returns(Running)
 		local steps, aside = results.steps(), part_of(path, name)
 		local function take(from)
 			--: is(from, String)
@@ -266,7 +267,6 @@ return function(options)
 		end)
 		return steps.running
 	end
-	--: is_function(remove, { String, String, Attributes, results.Told(Nothing) }, { Running })
 
 	-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
 	function M.file(path, name, attributes, latest)
@@ -274,13 +274,14 @@ return function(options)
 		--: is(name, String)
 		--: is(attributes, Attributes)
 		--: is(latest, Latest)
+		--: returns(files.File)
 		local permissions = attributes.permissions
 		local function changed(now)
 			--: is(now, Attributes)
+			--: returns(files.File)
 			latest.attributes = now
 			return M.file(path, name, now, latest)
 		end
-		--: is_function(changed, { Attributes }, { files.File })
 		local begin_again = beginning(path, name, attributes, changed)
 		return places.file(path, {
 			is_same_as = places_of.never, size_bytes = attributes.size or 0, changed_at_unix_seconds = attributes.mtime, is_program = permissions and permissions % 128 >= 64,
@@ -314,21 +315,21 @@ return function(options)
 			end,
 		})
 	end
-	--: is_function(M.file, { String, String, Attributes, Latest }, { files.File })
 
 	function M.placed(path, name, attributes)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
+		--: returns(folders.PlacedFile)
 		local beside, latest = path:sub(1, #path - #name), { attributes = attributes }
 		--: is(latest, Latest)
 		local function renamed(to, to_name, told)
 			--: is(to, String)
 			--: is(to_name, String)
 			--: is(told, results.Told(folders.PlacedFile))
+			--: returns(Running)
 			return rename(path, name, latest.attributes, to, to_name, told, function(now) told(results.done(M.placed(to, to_name, now))) end)
 		end
-		--: is_function(renamed, { String, String, results.Told(folders.PlacedFile) }, { Running })
 		return places.placed(path, {
 			is = "file", told_by = told_by(attributes), name = name, file = M.file(path, name, attributes, latest), is_same_place = places_of.never,
 			remove = function(told) return remove(path, name, latest.attributes, told) end,
@@ -338,35 +339,35 @@ return function(options)
 			end,
 		})
 	end
-	--: is_function(M.placed, { String, String, Attributes }, { folders.PlacedFile })
 
 	local function link(path, name, attributes, leads_to)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
 		--: is(leads_to, String)
+		--: returns(folders.Link)
 		return { is = "link", told_by = told_by(attributes), name = name, leads_to = leads_to, remove = function(told) return remove(path, name, attributes, told) end }
 	end
-	--: is_function(link, { String, String, Attributes, String }, { folders.Link })
 	local function other(path, name, attributes)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
+		--: returns(folders.Other)
 		return { is = "other", told_by = told_by(attributes), name = name, remove = function(told) return remove(path, name, attributes, told) end }
 	end
-	--: is_function(other, { String, String, Attributes }, { folders.Other })
 
 	function M.subfolder(path, name)
 		--: is(path, String)
 		--: is(name, String)
+		--: returns(folders.Subfolder)
 		local beside = path:sub(1, #path - #name)
 		local function renamed(to, to_name, told)
 			--: is(to, String)
 			--: is(to_name, String)
 			--: is(told, results.Told(folders.Subfolder))
+			--: returns(Running)
 			return rename(path, name, THE_FOLDER, to, to_name, told, function() told(results.done(M.subfolder(to, to_name))) end)
 		end
-		--: is_function(renamed, { String, String, results.Told(folders.Subfolder) }, { Running })
 		local subfolder = folders.subfolder(name, M.folder(path, name), { told_by = "", is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
 			-- The server refuses that for anything else.
 			return sftp.rmdir(connection, { path = path }, outcomes.expect(true, told, function()
@@ -379,30 +380,30 @@ return function(options)
 		names_there[subfolder] = name
 		return places.subfolder(path, subfolder)
 	end
-	--: is_function(M.subfolder, { String, String }, { folders.Subfolder })
 
 	-- name_there: the name under which it was listed; nil: the outermost, which a user chose by path
 	function M.folder(path, name_there)
 		--: is(path, String)
 		--: is(name_there, Optional(String))
+		--: returns(folders.Folder)
 		-- begin: called once it's certain that a listed folder is still a folder, and not a link.
 		local function inside(told, begin)
 			--: is(told, Function({ results.Trouble }, {}))
 			--: is(begin, Function({ results.Steps }, {}))
+			--: returns(Running)
 			local steps = results.steps()
 			if name_there then check_same(steps, path, name_there, THE_FOLDER, told, function() begin(steps) end) else begin(steps) end
 			return steps.running
 		end
-		--: is_function(inside, { Function({ results.Trouble }, {}), Function({ results.Steps }, {}) }, { Running })
 		local function adding(name)
 			--: is(name, String)
+			--: returns(Function({ results.Told(folders.NewFileWriting) }, { Running }))
 			local full = path .. "/" .. name
 			return beginning(full, name, nil, function(now)
 				--: is(now, Attributes)
 				return M.placed(full, name, now)
 			end)
 		end
-		--: is_function(adding, { String }, { Function({ results.Told(folders.NewFileWriting) }, { Running }) })
 		return places.folder(path, {
 			find_one = function(name, told)
 				if folders.problem_of_name(name) then return results.later(tools, told, results.done(nil)) end
@@ -484,7 +485,6 @@ return function(options)
 			end,
 		})
 	end
-	--: is_function(M.folder, { String, Optional(String) }, { folders.Folder })
 
 	-- The second: other folders of the same server, which it can move things to and from.
 	return M.folder(options.path, nil), function(path)

@@ -18,27 +18,30 @@ local Ways_originals = weak_map() --: is(Ways_originals, Map(place.Ways, place.W
 local Weather_originals = weak_map() --: is(Weather_originals, Map(place.Weather, place.Weather))
 
 function kinds.Position(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(place.Position, place.Position))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Position, { Watcher }, { watching.Kind(place.Position, place.Position) })
 function texts.Position(value)
 	--: is(value, place.Position)
 	return watching.fields("Position", watching.field("latitude", watching.number_text(value.latitude)) .. watching.field("longitude", watching.number_text(value.longitude)))
 end
 
 function kinds.Place(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(place.Place, place.Place))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Place, { Watcher }, { watching.Kind(place.Place, place.Place) })
 function texts.Place(value)
 	--: is(value, place.Place)
 	return watching.fields("Place", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)) .. watching.field("position", texts.Position(value.position)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)))
 end
 
 function kinds.PlaceSearch(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(place.PlaceSearch, place.PlaceSearch))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.PlaceSearch, { Watcher }, { watching.Kind(place.PlaceSearch, place.PlaceSearch) })
 function texts.PlaceSearch(value)
 	--: is(value, place.PlaceSearch)
 	return watching.fields("PlaceSearch", watching.field("words", watching.quoted(value.words)) .. watching.field("near", watching.optional_text(texts.Position)(value.near)))
@@ -46,13 +49,15 @@ end
 
 function kinds.Places(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(place.Places, place.Places))
 	local function unwrap(value)
 		--: is(value, place.Places)
+		--: returns(place.Places)
 		return Places_originals[value] or value
 	end
-	--: is_function(unwrap, { place.Places }, { place.Places })
 	local function wrap(value)
 		--: is(value, place.Places)
+		--: returns(place.Places)
 		local own_find = value.find
 		local own_find_at = value.find_at
 		local kept = {} --: is(kept, List(place.Places))
@@ -77,10 +82,8 @@ function kinds.Places(watcher)
 		Places_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { place.Places }, { place.Places })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Places, { Watcher }, { watching.Kind(place.Places, place.Places) })
 function texts.Places(_)
 	--: is(_, place.Places)
 	return "Places"
@@ -93,36 +96,40 @@ function walks.Places(value, visitor)
 end
 
 function kinds.Trip(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(place.Trip, place.Trip))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Trip, { Watcher }, { watching.Kind(place.Trip, place.Trip) })
 function texts.Trip(value)
 	--: is(value, place.Trip)
 	return watching.fields("Trip", watching.field("from", texts.Position(value.from)) .. watching.field("to", texts.Position(value.to)))
 end
 
 function kinds.Step(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(place.Step, place.Step))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Step, { Watcher }, { watching.Kind(place.Step, place.Step) })
 function texts.Step(value)
 	--: is(value, place.Step)
 	return watching.fields("Step", watching.field("road", watching.quoted(value.road)) .. watching.field("meters", watching.number_text(value.meters)) .. watching.field("seconds", watching.number_text(value.seconds)) .. watching.field("from", texts.Position(value.from)))
 end
 
 function kinds.Way(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(place.Way, place.Way))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Way, { Watcher }, { watching.Kind(place.Way, place.Way) })
 function texts.Way(value)
 	--: is(value, place.Way)
 	return watching.fields("Way", watching.field("meters", watching.number_text(value.meters)) .. watching.field("seconds", watching.number_text(value.seconds)) .. watching.field("line", watching.list_text(texts.Position)(value.line)) .. watching.field("steps", watching.list_text(texts.Step)(value.steps)))
 end
 
 function kinds.By(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(place.By, place.By))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.By, { Watcher }, { watching.Kind(place.By, place.By) })
 function texts.By(value)
 	--: is(value, place.By)
 	return watching.quoted(value)
@@ -130,13 +137,15 @@ end
 
 function kinds.Ways(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(place.Ways, place.Ways))
 	local function unwrap(value)
 		--: is(value, place.Ways)
+		--: returns(place.Ways)
 		return Ways_originals[value] or value
 	end
-	--: is_function(unwrap, { place.Ways }, { place.Ways })
 	local function wrap(value)
 		--: is(value, place.Ways)
+		--: returns(place.Ways)
 		local own_find_ways = value.find_ways
 		local kept = {} --: is(kept, List(place.Ways))
 		local function on() return kept[1] or value end
@@ -154,10 +163,8 @@ function kinds.Ways(watcher)
 		Ways_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { place.Ways }, { place.Ways })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Ways, { Watcher }, { watching.Kind(place.Ways, place.Ways) })
 function texts.Ways(value)
 	--: is(value, place.Ways)
 	return watching.fields("Ways", watching.field("by", texts.By(value.by)))
@@ -170,27 +177,30 @@ function walks.Ways(value, visitor)
 end
 
 function kinds.Sky(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(place.Sky, place.Sky))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Sky, { Watcher }, { watching.Kind(place.Sky, place.Sky) })
 function texts.Sky(value)
 	--: is(value, place.Sky)
 	return watching.quoted(value)
 end
 
 function kinds.Hour(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(place.Hour, place.Hour))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Hour, { Watcher }, { watching.Kind(place.Hour, place.Hour) })
 function texts.Hour(value)
 	--: is(value, place.Hour)
 	return watching.fields("Hour", watching.field("at_unix_seconds", watching.number_text(value.at_unix_seconds)) .. watching.field("celsius", watching.number_text(value.celsius)) .. watching.field("rain_millimeters", watching.optional_text(watching.number_text)(value.rain_millimeters)) .. watching.field("wind_meters_per_second", watching.optional_text(watching.number_text)(value.wind_meters_per_second)) .. watching.field("sky", texts.Sky(value.sky)))
 end
 
 function kinds.Forecast(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(place.Forecast, place.Forecast))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Forecast, { Watcher }, { watching.Kind(place.Forecast, place.Forecast) })
 function texts.Forecast(value)
 	--: is(value, place.Forecast)
 	return watching.fields("Forecast", watching.field("made_by", watching.quoted(value.made_by)) .. watching.field("hours", watching.list_text(texts.Hour)(value.hours)))
@@ -198,13 +208,15 @@ end
 
 function kinds.Weather(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(place.Weather, place.Weather))
 	local function unwrap(value)
 		--: is(value, place.Weather)
+		--: returns(place.Weather)
 		return Weather_originals[value] or value
 	end
-	--: is_function(unwrap, { place.Weather }, { place.Weather })
 	local function wrap(value)
 		--: is(value, place.Weather)
+		--: returns(place.Weather)
 		local own_read_forecast = value.read_forecast
 		local kept = {} --: is(kept, List(place.Weather))
 		local function on() return kept[1] or value end
@@ -221,10 +233,8 @@ function kinds.Weather(watcher)
 		Weather_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { place.Weather }, { place.Weather })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Weather, { Watcher }, { watching.Kind(place.Weather, place.Weather) })
 function texts.Weather(_)
 	--: is(_, place.Weather)
 	return "Weather"
@@ -239,23 +249,23 @@ end
 function M.Places(value, watcher)
 	--: is(value, place.Places)
 	--: is(watcher, Watcher)
+	--: returns(place.Places)
 	return kinds.Places(watcher).wrap(value)
 end
---: is_function(M.Places, { place.Places, Watcher }, { place.Places })
 
 function M.Ways(value, watcher)
 	--: is(value, place.Ways)
 	--: is(watcher, Watcher)
+	--: returns(place.Ways)
 	return kinds.Ways(watcher).wrap(value)
 end
---: is_function(M.Ways, { place.Ways, Watcher }, { place.Ways })
 
 function M.Weather(value, watcher)
 	--: is(value, place.Weather)
 	--: is(watcher, Watcher)
+	--: returns(place.Weather)
 	return kinds.Weather(watcher).wrap(value)
 end
---: is_function(M.Weather, { place.Weather, Watcher }, { place.Weather })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -273,6 +283,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "place.Places.find" then
 		return texts.Places(call.on) .. ": find(" .. texts.PlaceSearch(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Place))(call.result)
 	elseif call.does == "place.Places.find_at" then
@@ -283,7 +294,6 @@ function M.to_text(call)
 		return texts.Weather(call.on) .. ": read_forecast(" .. texts.Position(call.given) .. ")" .. watching.result_text(texts.Forecast)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

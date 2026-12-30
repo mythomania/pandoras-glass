@@ -74,6 +74,7 @@ end
 
 function M.read(where)
 	--: is(where, String)
+	--: returns(Place)
 	local field, rest = where:match("^([^#]*)#(.*)$")
 	local place = { field = unescaped(field or where), area = nil, span = nil, words = nil }
 	--: is(place, Place)
@@ -88,7 +89,6 @@ function M.read(where)
 	if from then place.words = { from = tonumber(from) or 0, to = tonumber(to) or 0, before = unescaped(parts.before or ""), after = unescaped(parts.after or "") } end
 	return place
 end
---: is_function(M.read, { String }, { Place })
 
 -- How many bytes before `at` are the end of `wanted`, and how many from `at` on its beginning.
 local function same_before(text, at, wanted)
@@ -121,6 +121,7 @@ end
 
 function M.find(text, where, quote)
 	--: is(text, String); is(where, String); is(quote, String)
+	--: returns(Optional(Number), Optional(Number), Optional(Boolean))
 	local words = M.read(where).words
 	if not words or quote == "" then return nil end
 	local old, before, after = byte_of(text, words.from), words.before, words.after
@@ -151,7 +152,6 @@ function M.find(text, where, quote)
 	if nearest then return first, last, true end
 	return nil
 end
---: is_function(M.find, { String, String, String }, { Optional(Number), Optional(Number), Optional(Boolean) })
 
 function M.overlap(a, b)
 	--: is(a, Area)

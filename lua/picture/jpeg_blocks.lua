@@ -41,11 +41,11 @@ return function(memory)
 
 	local function scaled(all, quality)
 		--: is(all, List(Number)); is(quality, Number)
+		--: returns(List(Number))
 		local scale, out = quality < 50 and floor(5000 / quality) or 200 - quality * 2, {} --: is(out, List(Number))
 		for i = 0, 63 do out[i + 1] = max(1, min(255, floor(((all[zigzag:get(i) + 1] or 0) * scale + 50) / 100))) end
 		return out
 	end
-	--: is_function(scaled, { List(Number), Number }, { List(Number) })
 
 	local own = { tables = function(quality) return scaled(LIGHT, quality), scaled(COLOR, quality) end, divisors = function(list)
 		local out = memory.Doubles(64)

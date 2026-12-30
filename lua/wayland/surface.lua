@@ -47,8 +47,9 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 local Surface = {}
 Surface.__index = Surface
 
-local function nobody() end
---: is_function(nobody, { String }, {})
+local function nobody()
+	--: returns()
+end
 
 function Surface:adopt(handler)
 	--: is(handler, Function({ String }, {}))

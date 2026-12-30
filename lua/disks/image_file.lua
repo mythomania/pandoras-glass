@@ -35,9 +35,9 @@ return function(options)
 	local tools, image = options.tools, options.image
 	local function runner(program)
 		--: is(program, commands.Program)
+		--: returns(running.Runner)
 		return running.new({ tools = tools, program = program, place = options.directory, environment = {}, is_busy = function(said) return said:find("Device or resource busy", 1, true) ~= nil end })
 	end
-	--: is_function(runner, { commands.Program }, { running.Runner })
 	local tabler, prober = runner(options.sfdisk), runner(options.blkid)
 
 	-- What is in one part of the file: format, label and id.
@@ -63,6 +63,7 @@ return function(options)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Seen }, {}))
+		--: returns()
 		local found = {} --: is(found, List(Found))
 		local function add(number, offset, size, name, about)
 			--: is(number, Optional(Number))
@@ -87,6 +88,7 @@ return function(options)
 			local sector, left = schema.number(own.sectorsize) or 512, schema.items(own.partitions) or {}
 			local at = 0
 			local function next_one()
+				--: returns()
 				at = at + 1
 				local one = schema.fields(left[at])
 				if not one then
@@ -103,11 +105,9 @@ return function(options)
 					next_one()
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 		end)
 	end
-	--: is_function(see, { results.Steps, Function({ results.Trouble }, {}), Function({ Seen }, {}) }, {})
 	local function identity_of(seen)
 		--: is(seen, Seen)
 		local all = { tostring(seen.is_divided) } --: is(all, List(String))
@@ -117,6 +117,7 @@ return function(options)
 
 	local function problem_of_piece(piece)
 		--: is(piece, division.Piece)
+		--: returns(Optional(String))
 		local format, label = piece.format, piece.label
 		if format and not options.makers[format] then return "creating " .. format .. " isn't supported" end
 		if not label then return nil end
@@ -125,7 +126,6 @@ return function(options)
 		if #label > most then return ("the name of a volume like this can have at most %d bytes"):format(most) end
 		return nil
 	end
-	--: is_function(problem_of_piece, { division.Piece }, { Optional(String) })
 
 	local function make_format(steps, piece, seen, fail, next_)
 		--: is(steps, results.Steps)
@@ -159,6 +159,7 @@ return function(options)
 		--: is(seen, Seen)
 		--: is(plan, division.Division)
 		--: is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		local steps = results.steps()
 		see(steps, told, function(now)
 			if identity_of(now) ~= identity_of(seen) then return told(results.failed("the disk isn't as it was when this was planned")) end
@@ -171,13 +172,13 @@ return function(options)
 			end
 			local at = 0
 			local function format_next()
+				--: returns()
 				at = at + 1
 				local piece = plan.pieces[at]
 				if not piece then return told(results.nothing) end
 				if piece.kept then return format_next() end
 				make_format(steps, piece, now, fail, format_next)
 			end
-			--: is_function(format_next, {}, {})
 			local kinds = (plan.makes_table or now.is_gpt) and TYPES.gpt or TYPES.dos
 			local lines = {} --: is(lines, List(String))
 			if plan.makes_table then lines[1] = "label: gpt" end
@@ -217,7 +218,6 @@ return function(options)
 		end)
 		return steps.running
 	end
-	--: is_function(carry_out, { Seen, division.Division, results.Told(results.Nothing) }, { results.Running })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(disks.Disk)))

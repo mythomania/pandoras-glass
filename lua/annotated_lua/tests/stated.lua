@@ -1,11 +1,11 @@
--- Whether what a program states is true when it runs: each `is(x, T)` becomes a call that looks at the value.
+-- Whether what a program states is true when it runs: each `is(x, T)` becomes a call that looks at the value, and each `return` of a function that says what it returns gives that to one.
 --
--- stated(sources) -> instrumented, holds
---   instrumented: the sources, where each such annotation is `__is(x, number);` instead. Lines keep their numbers
---   holds(number, value) -> nil, or what is wrong. Tables are looked at three levels deep. Of a function or an instance of
+-- stated(sources) -> instrumented, holds, gives
+--   instrumented: the sources, where each such annotation is `__is(number, x);` instead, and `return x, y` is `return __returns(number, x, y)`. Lines keep their numbers
+--   holds(number, ...) -> nil, or what is wrong; for `...`, it gets all values. Tables are looked at three levels deep. Of a function or an instance of
 --     a class it only sees that it is one
+--   gives(number, ...) -> nil, or what is wrong with what is returned
 local syntax = require("annotated_lua.syntax")
-local written = require("annotated_lua.tests.written")
 
 local KINDS = { Number = "number", String = "string", Boolean = "boolean" }
 local LEVELS, ITEMS = 3, 30
@@ -88,6 +88,9 @@ return function(sources)
 			if node.name:find("^%u%d?$") and not sources[file]:find("local " .. node.name .. "%f[^%w_]") then
 				return nil
 			end
+			if node.name == "Nil" then
+				return value ~= nil and "a " .. type(value) .. " instead of nil" or nil
+			end
 			local kind = KINDS[node.name] or "table"
 			return type(value) ~= kind and "a " .. type(value) .. " instead of a " .. kind or nil
 		end
@@ -134,30 +137,108 @@ return function(sources)
 
 	local instrumented = {}
 	for file, source in pairs(sources) do
-		instrumented[file] = source
-	end
-	local list = written.find(sources)
-	-- From the last to the first, so that places stay right.
-	local calls, last = {}, nil
-	for index = #list, 1, -1 do
-		local one, before = list[index], list[index - 1]
-		types[#types + 1] = one
-		last = last or one
-		table.insert(calls, 1, ("__is(%s, %d);"):format(sources[one.file]:sub(one.target.from, one.target.to), #types))
-		if not (before and before.file == one.file and before.annotation == one.annotation) then
-			-- One that says something else, too, stays as it is.
-			if #calls == one.count then
-				local source = instrumented[one.file]
-				local _, lines = source:sub(one.annotation, last.to):gsub("\n", "")
-				instrumented[one.file] = source:sub(1, one.annotation - 1) .. table.concat(calls, " ") .. ("\n"):rep(lines)
-					.. source:sub(last.to + 1)
-			end
-			calls, last = {}, nil
+		-- { from, to, text }[]: what is there instead of these bytes
+		local edits = {}
+		local function name_of(statement)
+			local call = statement.type == "CallStatement" and statement.call
+			return call and call.callee and call.callee.name, call and call.args
 		end
+		-- func?: the Function that it is at the top of. Where several of its parameters have one name, only the last can be looked at.
+		local function annotation(node, func)
+			local calls, names = {}, {}
+			for _, id in ipairs(func and func.params or {}) do
+				names[id.name] = (names[id.name] or 0) + 1
+			end
+			for _, statement in ipairs(node.statements) do
+				local name, args = name_of(statement)
+				if name == "is" and #args == 2 and (names[args[1].name] or 0) > 1 then
+					names[args[1].name] = names[args[1].name] - 1
+				elseif name == "is" and #args == 2 then
+					types[#types + 1] = { file = file, node = args[2], text = source:sub(statement.from, statement.to), is_rest = args[1].type == "Vararg" }
+					calls[#calls + 1] = ("__is(%d, %s);"):format(#types, source:sub(args[1].from, args[1].to))
+				elseif name ~= "returns" then
+					-- One that says something else, too, stays as it is.
+					return
+				end
+			end
+			local _, lines = source:sub(node.from, node.to):gsub("\n", "")
+			edits[#edits + 1] = { node.from, node.to, table.concat(calls, " ") .. ("\n"):rep(lines) }
+		end
+		local walk
+		-- number: of what the function around says that it returns, in `types`
+		local function walk_all(node, number)
+			for _, field in ipairs(syntax.children[node.type]) do
+				local value = node[field]
+				for _, item in ipairs(value and (value.type and { value } or value) or {}) do
+					walk(item, number)
+				end
+			end
+		end
+		local at_top = {}
+		function walk(node, number)
+			if node.type == "Annotation" then
+				annotation(node, at_top[node])
+				return
+			elseif node.type == "Return" and number and #node.values > 0 then
+				edits[#edits + 1] = { node.from + #"return", node.from + #"return" - 1, (" __returns(%d, "):format(number) }
+				edits[#edits + 1] = { node.to + 1, node.to, ")" }
+			elseif node.type == "Function" then
+				local lines, first = {}, node.body[1]
+				at_top[first or node] = node
+				for _, statement in ipairs(first and first.type == "Annotation" and first.statements or {}) do
+					local name, args = name_of(statement)
+					lines[#lines + 1] = name == "returns" and args or nil
+				end
+				number = nil
+				if #lines > 0 then
+					types[#types + 1] = { file = file, lines = lines }
+					number = #types
+				end
+			end
+			walk_all(node, number)
+		end
+		local chunk = syntax.parse(source)
+		if chunk then
+			walk(chunk)
+		end
+		for index, edit in ipairs(edits) do
+			edit.index = index
+		end
+		table.sort(edits, function(a, b)
+			if a[1] ~= b[1] then
+				return a[1] < b[1]
+			end
+			return a.index > b.index
+		end)
+		local pieces, at = {}, 1
+		for _, edit in ipairs(edits) do
+			pieces[#pieces + 1] = source:sub(at, edit[1] - 1) .. edit[3]
+			at = edit[2] + 1
+		end
+		instrumented[file] = table.concat(pieces) .. source:sub(at)
 	end
-	return instrumented, function(number, value)
+	return instrumented, function(number, ...)
 		local one = types[number]
-		local wrong = holds(one.file, one.type_node, value, LEVELS)
-		return wrong and "is(" .. sources[one.file]:sub(one.target.from, one.type_to) .. ") isn't true: " .. wrong or nil
+		for index = 1, one.is_rest and select("#", ...) or 1 do
+			local wrong = holds(one.file, one.node, (select(index, ...)), LEVELS)
+			if wrong then
+				return one.text .. " isn't true: " .. wrong
+			end
+		end
+	end, function(number, ...)
+		local one = types[number]
+		local wrong
+		for _, line in ipairs(one.lines) do
+			wrong = nil
+			for index, node in ipairs(line) do
+				local value = select(index, ...)
+				wrong = wrong or holds(one.file, node, value, LEVELS)
+			end
+			wrong = wrong or #line > 0 and select("#", ...) > #line and "it is one value more" or nil
+			if not wrong then
+				return nil
+			end
+		end
+		return "no 'returns' is true: " .. wrong
 	end
 end

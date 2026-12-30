@@ -12,9 +12,9 @@ local function look(font, before, after, each)
 	--: is(before, Optional(String))
 	--: is(after, Optional(String))
 	--: is(each, Optional(Boolean))
+	--: returns(Look)
 	return { before = before or "", after = after or "", font = font, each = each == true }
 end
---: is_function(look, { String, Optional(String), Optional(String), Optional(Boolean) }, { Look })
 
 local LOOKS = {
 	Fl = look("B", "\\-", "", true), Cm = look("B"), Ic = look("B"), Nm = look("B"), Sy = look("B"), Li = look("B"),

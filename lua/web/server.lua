@@ -155,11 +155,11 @@ Visitor.__index = Visitor
 
 local function mode_of(self)
 	--: is(self, Visitor)
+	--: returns(Optional(String))
 	local giving = self.giving
 	local writes, reads = #self.out > 0 or giving ~= nil and not giving.is_reading, not self.is_full
 	return writes and (reads and "both" or "write") or reads and "read" or nil
 end
---: is_function(mode_of, { Visitor }, { Optional(String) })
 
 -- is_cut: what was sent and hasn't arrived isn't to arrive any more.
 local function close(self, is_cut)
@@ -273,6 +273,7 @@ end
 -- The next message for the line; whatever else a browser says is dealt with here.
 local function next_message(self)
 	--: is(self, Visitor)
+	--: returns(Optional(String))
 	local reader, pong = self.reader, nil
 	--: is(pong, Optional(String))
 	while self.state == "line" do
@@ -313,7 +314,6 @@ local function next_message(self)
 	end
 	return nil
 end
---: is_function(next_message, { Visitor }, { Optional(String) })
 
 -- connect(device, wire): who listens from then on, or nil
 local function open_line(self, request, device, connect)
@@ -357,6 +357,7 @@ end
 local function address_of(self, request)
 	--: is(self, Handing)
 	--: is(request, http.Request)
+	--: returns(Optional(Address))
 	local host = request.headers.host or ""
 	for _, one in ipairs(self.addresses) do
 		if one.origin:match("//(.*)$") == host then return one end
@@ -367,7 +368,6 @@ local function address_of(self, request)
 	if self.is_open and number and dns.address(number) and port == ("%d"):format(self.port) then return { origin = "http://" .. host, prefix = "" } end
 	return nil
 end
---: is_function(address_of, { Handing, http.Request }, { Optional(Address) })
 
 -- Reads the next piece of a content once the one before has left. Called at most once in a turn of the program, so that a large file doesn't keep everything else waiting.
 local function pour(self)
@@ -409,13 +409,14 @@ local SVG, OF_SVG = "image/svg+xml", "default-src 'none'; style-src 'unsafe-inli
 -- Whether a browser may be told that it's of this type. Of others, such as HTML, it could run scripts, which would have all that the page has.
 local function is_shown(kind)
 	--: is(kind, String)
+	--: returns(Boolean)
 	return kind == PDF or kind == SVG or kind:find("^video/[%w.+-]+$") ~= nil or kind:find("^audio/[%w.+-]+$") ~= nil or kind:find("^image/[%w.+-]+$") ~= nil and not kind:find("svg", 1, true) and not kind:find("xml", 1, true)
 end
---: is_function(is_shown, { String }, { Boolean })
 
 -- A content, or the part of it that was asked for.
 local function give_content(self, request, stream)
 	--: is(self, Visitor); is(request, http.Request); is(stream, reaching.Stream)
+	--: returns()
 	local query, size, tag = "&" .. request.query, stream.size_bytes, stream.tag and '"' .. stream.tag .. '"'
 	local kind, name = percent.decoded(query:match("&type=([^&]*)") or ""):lower(), percent.decoded(query:match("&save=([^&]*)") or "")
 	local headers = { { "Cache-Control", KEPT }, { "Content-Type", is_shown(kind) and kind or "application/octet-stream" }, { "Content-Security-Policy", kind == SVG and OF_SVG or "default-src 'none'; " .. (kind == PDF and "frame-ancestors 'self'" or "sandbox") } } --: is(headers, List(Header))
@@ -452,19 +453,18 @@ local function give_content(self, request, stream)
 	send(self, http.head(status, headers, to and to - from))
 	if is_empty and self.state ~= "over" then finish(self) end
 end
---: is_function(give_content, { Visitor, http.Request, reaching.Stream }, {})
 
 -- The path without what comes before all of ours, which a proxy may have left there.
 local function path_of(self, request)
 	--: is(self, Handing)
 	--: is(request, http.Request)
+	--: returns(String)
 	local address, path = address_of(self, request), request.path
 	local prefix = address and address.prefix or ""
 	if prefix == "" then return path end
 	if path == prefix then return "/" end
 	return path:sub(1, #prefix + 1) == prefix .. "/" and path:sub(#prefix + 1) or path
 end
---: is_function(path_of, { Handing, http.Request }, { String })
 
 -- What was asked for at "to/…", when it's there.
 local function give_reached(self, request, heard, may_keep)
@@ -499,6 +499,7 @@ end
 local function calls_of(self, device)
 	--: is(self, Handing)
 	--: is(device, String)
+	--: returns(Optional(calls_module.Calls))
 	local beginnings, reads, calls = self.beginnings, self.only_reads, self.calls[device]
 	if not calls then
 		local begins = beginnings and beginnings(device)
@@ -510,7 +511,6 @@ local function calls_of(self, device)
 	calls:used()
 	return calls
 end
---: is_function(calls_of, { Handing, String }, { Optional(calls_module.Calls) })
 
 -- What is asked for at "to/{at}/{function}" and "calls/{key}". path: without the device's own
 local function reach(self, request, device, path)
@@ -576,6 +576,7 @@ local function device_of(self, request)
 
 	--: is(self, Visitor)
 	--: is(request, http.Request)
+	--: returns(Optional(String), String, String)
 	local handing, device = self.handing, nil
 	--: is(device, Optional(String))
 	local all = path_of(handing, request)
@@ -587,7 +588,6 @@ local function device_of(self, request)
 	end end
 	return device, own, path
 end
---: is_function(device_of, { Visitor, http.Request }, { Optional(String), String, String })
 
 local function respond(self, request)
 	--: is(self, Visitor)
@@ -804,15 +804,16 @@ end
 
 local function origin_of(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	local scheme, host = text:lower():match("^(https?)://([%w._:%[%]-]+)/?$")
 	if not scheme or not host then return nil end
 	return scheme .. "://" .. (host:gsub(scheme == "https" and ":443$" or ":80$", ""))
 end
---: is_function(origin_of, { String }, { Optional(String) })
 M.origin = origin_of
 
 local function address_in(text)
 	--: is(text, String)
+	--: returns(Optional(Address))
 	local start, path = text:match("^(%a+://[^/]+)(.*)$")
 	local origin = start and origin_of(start)
 	local prefix = (path or ""):gsub("/+$", "")
@@ -820,7 +821,6 @@ local function address_in(text)
 	if not origin or prefix ~= "" and not prefix:find("^/[%w._~/-]+$") then return nil end
 	return { origin = origin, prefix = prefix }
 end
---: is_function(address_in, { String }, { Optional(Address) })
 M.address = address_in
 
 local Server = {}
@@ -833,6 +833,7 @@ end
 
 function Server:hand_out(what)
 	--: is(what, What)
+	--: returns(Optional(Handing), Optional(String))
 	local o = self.o
 	if not what.name:find("^[a-z][a-z0-9-]*$") then error("not a name for a cookie: " .. what.name, 0) end
 	local came = function() end
@@ -863,12 +864,12 @@ function Server:hand_out(what)
 	--: is(calls, Map(String, calls_module.Calls))
 	local function digest(text)
 		--: is(text, String)
+		--: returns(String)
 		local bytes, sum = o.memory.Bytes(max(1, #text)), digests(o.memory)
 		bytes:put(0, text)
 		sum.add(bytes, #text)
 		return sum.finish()
 	end
-	--: is_function(digest, { String }, { String })
 	local run, soon = function() end, function() end
 	--: is(run, Function({}, {}))
 	--: is(soon, Function({}, {}))
@@ -885,22 +886,21 @@ function Server:hand_out(what)
 	came = function(connection) accept(one, connection) end
 	return one
 end
---: is_function(Server.hand_out, { Server, What }, { Optional(Handing), Optional(String) })
 
 function Handing:invite(gives, at)
 	--: is(gives, Optional(String))
 	--: is(at, Optional(String))
+	--: returns(String)
 	local first, own = self.addresses[1], at and address_in(at)
 	local address = own or first
 	return (address and address.origin .. address.prefix or "") .. "/#" .. self.devices:invite(gives)
 end
---: is_function(Handing.invite, { Handing, Optional(String), Optional(String) }, { String })
 
 function Handing:left(link)
 	--: is(link, String)
+	--: returns(Optional(Number))
 	return self.devices:left(link:match("#(%x+)$") or "")
 end
---: is_function(Handing.left, { Handing, String }, { Optional(Number) })
 
 function Handing:pages(id)
 	--: is(id, String)

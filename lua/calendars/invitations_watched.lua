@@ -46,26 +46,26 @@ end
 
 local function days_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(days_watched.Watcher)
 	return {  }
 end
---: is_function(days_watcher, { Watcher }, { days_watched.Watcher })
 
 local function repeats_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(repeats_watched.Watcher)
 	return {  }
 end
---: is_function(repeats_watcher, { Watcher }, { repeats_watched.Watcher })
 
 local function calendar_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(calendar_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(calendar_watcher, { Watcher }, { calendar_watched.Watcher })
 local function calendar_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(calendar_watched.Visitor)
 	return { Series = visitor.Series, Event = visitor.Event, Calendar = visitor.Calendar, CalendarAccount = visitor.CalendarAccount }
 end
---: is_function(calendar_visitor, { Visitor }, { calendar_watched.Visitor })
 local function kind_calendar_Answer(watcher)
 	--: is(watcher, Watcher)
 	return calendar_watched.kinds.Answer(calendar_watcher(watcher))
@@ -86,25 +86,25 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 
 local function mail_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(mail_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(mail_watcher, { Watcher }, { mail_watched.Watcher })
 local function mail_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(mail_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Attachment = visitor.Attachment, Mail = visitor.Mail, Draft = visitor.Draft, Mailbox = visitor.Mailbox, MailAccount = visitor.MailAccount, MailSender = visitor.MailSender }
 end
---: is_function(mail_visitor, { Visitor }, { mail_watched.Visitor })
 local function walk_mail_MailContent(value, visitor)
 	--: is(value, mail_watched.MailContent)
 	--: is(visitor, Visitor)
@@ -121,20 +121,22 @@ end
 
 function kinds.Invited(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(invitations.Invited, Invited))
 	local function note(value)
 		--: is(value, invitations.Invited)
+		--: returns(Invited)
 		local own = { is = "invited", event = kind_calendar_Event(watcher).note(value.event), answer = value.answer } --: is(own, Invited)
 		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then Invited_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { invitations.Invited }, { Invited })
 	local function unwrap(value)
 		--: is(value, invitations.Invited)
+		--: returns(invitations.Invited)
 		return Invited_originals[value] or value
 	end
-	--: is_function(unwrap, { invitations.Invited }, { invitations.Invited })
 	local function wrap(value)
 		--: is(value, invitations.Invited)
+		--: returns(invitations.Invited)
 		local own_answer = value.answer
 		local kept = {} --: is(kept, List(invitations.Invited))
 		local function on() return note(kept[1] or value) end
@@ -153,10 +155,8 @@ function kinds.Invited(watcher)
 		Invited_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { invitations.Invited }, { invitations.Invited })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Invited, { Watcher }, { watching.Kind(invitations.Invited, Invited) })
 function texts.Invited(value)
 	--: is(value, Invited)
 	return watching.fields("Invited", watching.field("event", calendar_watched.texts.Event(value.event)))
@@ -171,20 +171,22 @@ end
 
 function kinds.Canceled(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(invitations.Canceled, Canceled))
 	local function note(value)
 		--: is(value, invitations.Canceled)
+		--: returns(Canceled)
 		local own = { is = "canceled", event = kind_calendar_Event(watcher).note(value.event), accept = value.accept } --: is(own, Canceled)
 		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then Canceled_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { invitations.Canceled }, { Canceled })
 	local function unwrap(value)
 		--: is(value, invitations.Canceled)
+		--: returns(invitations.Canceled)
 		return Canceled_originals[value] or value
 	end
-	--: is_function(unwrap, { invitations.Canceled }, { invitations.Canceled })
 	local function wrap(value)
 		--: is(value, invitations.Canceled)
+		--: returns(invitations.Canceled)
 		local own_accept = value.accept
 		local kept = {} --: is(kept, List(invitations.Canceled))
 		local function on() return note(kept[1] or value) end
@@ -200,10 +202,8 @@ function kinds.Canceled(watcher)
 		Canceled_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { invitations.Canceled }, { invitations.Canceled })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Canceled, { Watcher }, { watching.Kind(invitations.Canceled, Canceled) })
 function texts.Canceled(value)
 	--: is(value, Canceled)
 	return watching.fields("Canceled", watching.field("event", calendar_watched.texts.Event(value.event)))
@@ -218,20 +218,22 @@ end
 
 function kinds.Answered(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(invitations.Answered, Answered))
 	local function note(value)
 		--: is(value, invitations.Answered)
+		--: returns(Answered)
 		local own = { is = "answered", event = kind_calendar_Event(watcher).note(value.event), guest = value.guest, accept = value.accept } --: is(own, Answered)
 		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then Answered_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { invitations.Answered }, { Answered })
 	local function unwrap(value)
 		--: is(value, invitations.Answered)
+		--: returns(invitations.Answered)
 		return Answered_originals[value] or value
 	end
-	--: is_function(unwrap, { invitations.Answered }, { invitations.Answered })
 	local function wrap(value)
 		--: is(value, invitations.Answered)
+		--: returns(invitations.Answered)
 		local own_accept = value.accept
 		local kept = {} --: is(kept, List(invitations.Answered))
 		local function on() return note(kept[1] or value) end
@@ -248,10 +250,8 @@ function kinds.Answered(watcher)
 		Answered_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { invitations.Answered }, { invitations.Answered })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Answered, { Watcher }, { watching.Kind(invitations.Answered, Answered) })
 function texts.Answered(value)
 	--: is(value, Answered)
 	return watching.fields("Answered", watching.field("event", calendar_watched.texts.Event(value.event)) .. watching.field("guest", calendar_watched.texts.Guest(value.guest)))
@@ -266,6 +266,7 @@ end
 
 function kinds.Invitation(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(invitations.Invitation, Invitation))
 	local function note(value)
 		--: is(value, invitations.Invitation)
 		if value.is == "invited" then return kinds.Invited(watcher).note(value)
@@ -286,7 +287,6 @@ function kinds.Invitation(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Invitation, { Watcher }, { watching.Kind(invitations.Invitation, Invitation) })
 function texts.Invitation(value)
 	--: is(value, Invitation)
 		if value.is == "invited" then return texts.Invited(value)
@@ -303,13 +303,15 @@ end
 
 function kinds.Invitations(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(invitations.Invitations, invitations.Invitations))
 	local function unwrap(value)
 		--: is(value, invitations.Invitations)
+		--: returns(invitations.Invitations)
 		return Invitations_originals[value] or value
 	end
-	--: is_function(unwrap, { invitations.Invitations }, { invitations.Invitations })
 	local function wrap(value)
 		--: is(value, invitations.Invitations)
+		--: returns(invitations.Invitations)
 		local own_read = value.read
 		local own_invite = value.invite
 		local kept = {} --: is(kept, List(invitations.Invitations))
@@ -334,10 +336,8 @@ function kinds.Invitations(watcher)
 		Invitations_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { invitations.Invitations }, { invitations.Invitations })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Invitations, { Watcher }, { watching.Kind(invitations.Invitations, invitations.Invitations) })
 function texts.Invitations(_)
 	--: is(_, invitations.Invitations)
 	return "Invitations"
@@ -352,48 +352,48 @@ end
 function M.Invited(value, watcher)
 	--: is(value, invitations.Invited)
 	--: is(watcher, Watcher)
+	--: returns(invitations.Invited)
 	return kinds.Invited(watcher).wrap(value)
 end
---: is_function(M.Invited, { invitations.Invited, Watcher }, { invitations.Invited })
 
 function M.Canceled(value, watcher)
 	--: is(value, invitations.Canceled)
 	--: is(watcher, Watcher)
+	--: returns(invitations.Canceled)
 	return kinds.Canceled(watcher).wrap(value)
 end
---: is_function(M.Canceled, { invitations.Canceled, Watcher }, { invitations.Canceled })
 
 function M.Answered(value, watcher)
 	--: is(value, invitations.Answered)
 	--: is(watcher, Watcher)
+	--: returns(invitations.Answered)
 	return kinds.Answered(watcher).wrap(value)
 end
---: is_function(M.Answered, { invitations.Answered, Watcher }, { invitations.Answered })
 
 function M.Invitations(value, watcher)
 	--: is(value, invitations.Invitations)
 	--: is(watcher, Watcher)
+	--: returns(invitations.Invitations)
 	return kinds.Invitations(watcher).wrap(value)
 end
---: is_function(M.Invitations, { invitations.Invitations, Watcher }, { invitations.Invitations })
 
 function M.whole_Invited(value)
 	--: is(value, Invited)
+	--: returns(Optional(invitations.Invited))
 	return Invited_whole[value]
 end
---: is_function(M.whole_Invited, { Invited }, { Optional(invitations.Invited) })
 
 function M.whole_Canceled(value)
 	--: is(value, Canceled)
+	--: returns(Optional(invitations.Canceled))
 	return Canceled_whole[value]
 end
---: is_function(M.whole_Canceled, { Canceled }, { Optional(invitations.Canceled) })
 
 function M.whole_Answered(value)
 	--: is(value, Answered)
+	--: returns(Optional(invitations.Answered))
 	return Answered_whole[value]
 end
---: is_function(M.whole_Answered, { Answered }, { Optional(invitations.Answered) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -501,6 +501,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "calendar.Series.change_all" then
 		return calendar_watched.to_text(call)
 	elseif call.does == "calendar.Series.change_from_here" then
@@ -595,7 +596,6 @@ function M.to_text(call)
 		return texts.Invitations(call.on) .. ": invite(" .. calendar_watched.texts.Event(call.given) .. ")" .. watching.result_text(watching.list_text(mail_watched.texts.Unreached))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

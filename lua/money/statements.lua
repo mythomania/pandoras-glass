@@ -21,31 +21,33 @@ local M = {}
 
 local function day_of(text)
 	--: is(text, String)
+	--: returns(days.Day)
 	local year, month, day = text:match("^(%d%d%d%d)%-?(%d%d)%-?(%d%d)")
 	local own = { year = tonumber(year) or 0, month = tonumber(month) or 0, day = tonumber(day) or 0 } --: is(own, days.Day)
 	if not days.is_real(own) then error(("%q isn't a day"):format(text), 0) end
 	return own
 end
---: is_function(day_of, { String }, { days.Day })
 local function amount_of(currency, text, is_out)
 	--: is(currency, String)
 	--: is(text, String)
 	--: is(is_out, Boolean)
+	--: returns(Amount)
 	local own, why = amounts.read(currency, text)
 	if not own then error(why or "", 0) end
 	if is_out then own.units = -own.units end
 	return own
 end
---: is_function(amount_of, { String, String, Boolean }, { Amount })
 local function trimmed(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
 end
---: is_function(trimmed, { String }, { String })
 
 -- The text at a path of names in it, or "".
 local function at(element, ...)
 	--: is(element, xml.Element)
+	--: is(..., String)
+	--: returns(String)
 	local own = element
 	for _, name in ipairs({ ... }) do
 		--: is(name, String)
@@ -55,10 +57,10 @@ local function at(element, ...)
 	end
 	return trimmed(xml.text(own))
 end
---: is_function(at, { xml.Element, Rest(String) }, { String })
 
 local function camt(text)
 	--: is(text, String)
+	--: returns(List(Statement))
 	local root, why = xml.read(text)
 	if not root then error(why or "", 0) end
 	local all = {}
@@ -72,11 +74,11 @@ local function camt(text)
 			local function money(element, is_turned)
 				--: is(element, xml.Element)
 				--: is(is_turned, Boolean)
+				--: returns(Amount)
 				local amount = xml.child(element, "Amt", nil)
 				if not amount then error("an amount is missing", 0) end
 				return amount_of(amount.attributes.Ccy or "", trimmed(xml.text(amount)), (at(element, "CdtDbtInd") == "DBIT") ~= is_turned)
 			end
-			--: is_function(money, { xml.Element, Boolean }, { Amount })
 			for _, balance in ipairs(xml.children(one, "Bal", nil)) do
 				if at(balance, "Tp", "CdOrPrtry", "Cd") == "CLBD" then own.balance = { amount = money(balance, false), on = day_of(at(balance, "Dt", "Dt") .. at(balance, "Dt", "DtTm")) } end
 			end
@@ -105,10 +107,10 @@ local function camt(text)
 	end
 	return all
 end
---: is_function(camt, { String }, { List(Statement) })
 
 local function mt940(text)
 	--: is(text, String)
+	--: returns(List(Statement))
 	local all, tags = {}, {}
 	--: is(all, List(Statement)); is(tags, List({ name = String, value = String }))
 	for line in (text:gsub("\r", "") .. "\n"):gmatch("([^\n]*)\n") do
@@ -169,22 +171,22 @@ local function mt940(text)
 	end
 	return all
 end
---: is_function(mt940, { String }, { List(Statement) })
 
 -- In version 1 what has a value isn't closed, so it's read as what it is: a list of names with texts.
 local function ofx(text)
 	--: is(text, String)
+	--: returns(List(Statement))
 	local all = {}
 	--: is(all, List(Statement))
 	local plain = text:upper():find("CHARSET:1252", 1, true) and message.to_utf8(text, "windows-1252") or text
 	local function value(part, name)
 		--: is(part, String)
 		--: is(name, String)
+		--: returns(String)
 		local _, stop = part:find("<" .. name .. ">", 1, true)
 		local own = stop and part:match("^[^<\r\n]*", stop + 1) or ""
 		return trimmed((own:gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&nbsp;", " "):gsub("&amp;", "&")))
 	end
-	--: is_function(value, { String, String }, { String })
 	for whole in (plain:gsub("<(/?)CCSTMTRS>", "<%1STMTRS>")):gmatch("<STMTRS>(.-)</STMTRS>") do
 		--: is(whole, String)
 		local currency = value(whole, "CURDEF")
@@ -199,12 +201,12 @@ local function ofx(text)
 	end
 	return all
 end
---: is_function(ofx, { String }, { List(Statement) })
 
 -- RFC 4180, with any separator.
 function M.rows(text, separator)
 	--: is(text, String)
 	--: is(separator, String)
+	--: returns(List(List(String)))
 	local all, row, at_ = {}, {}, 1
 	--: is(all, List(List(String))); is(row, List(String))
 	while at_ <= #text do
@@ -234,11 +236,11 @@ function M.rows(text, separator)
 	if #row > 0 then all[#all + 1] = row end
 	return all
 end
---: is_function(M.rows, { String, String }, { List(List(String)) })
 
 local function from_table(text, how)
 	--: is(text, String)
 	--: is(how, Table)
+	--: returns(List(Statement))
 	local places, own = nil, { account = how.account, balance = nil, bookings = {} }
 	--: is(places, Optional(Map(String, Number))); is(own, Statement)
 	for _, row in ipairs(M.rows(text, how.separator)) do
@@ -253,9 +255,9 @@ local function from_table(text, how)
 		end
 		local function value(name)
 			--: is(name, Optional(String))
+			--: returns(String)
 			return name and trimmed(row[known[name] or 0] or "") or ""
 		end
-		--: is_function(value, { Optional(String) }, { String })
 		local day, amount, currency = value(how.columns.day), value(how.columns.amount), value(how.columns.currency)
 		if day == "" or amount == "" then continue end
 		local parts = {}
@@ -273,11 +275,11 @@ local function from_table(text, how)
 	if not places then error("the columns of the table are others", 0) end
 	return { own }
 end
---: is_function(from_table, { String, Table }, { List(Statement) })
 
 function M.read(content, tables)
 	--: is(content, String)
 	--: is(tables, List(Table))
+	--: returns(Optional(List(Statement)), Optional(String))
 	local text = content:gsub("^\239\187\191", "")
 	-- Banks that don't write UTF-8 write this.
 	if not text:find("^%s*<%?xml") and text:find("[\128-\255]") and not text:find("[\194-\244][\128-\191]") then text = message.to_utf8(text, "windows-1252") end
@@ -291,6 +293,5 @@ function M.read(content, tables)
 	if not own then return nil, why end
 	return own, nil
 end
---: is_function(M.read, { String, List(Table) }, { Optional(List(Statement)), Optional(String) })
 
 return M

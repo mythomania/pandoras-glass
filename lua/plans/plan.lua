@@ -28,12 +28,14 @@ local M = {}
 
 function M.is_empty(plan)
 	--: is(plan, Plan)
+	--: returns(Boolean)
 	return #plan.changes == 0 and #plan.unknowns == 0
 end
---: is_function(M.is_empty, { Plan }, { Boolean })
 
 function M.once(tools, carry_out)
 	--: is(tools, results.Tools)
+	--: is(carry_out, Function({ results.Told(results.Nothing) }, { results.Running }))
+	--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 	local is_used = false
 	return function(told)
 		if is_used then return results.later(tools, told, results.failed("this plan was carried out already")) end
@@ -41,6 +43,5 @@ function M.once(tools, carry_out)
 		return carry_out(told)
 	end
 end
---: is_function(M.once, { results.Tools, Function({ results.Told(results.Nothing) }, { results.Running }) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 return M

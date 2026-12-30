@@ -10,9 +10,11 @@ local rows = require("things.rows")
 
 local function moved_store(library, files, from, to, coming)
 	--: is(library, c_sqlite.Library); is(files, on_disk.Files); is(from, String); is(to, String); is(coming, Function({ String }, {}))
+	--: returns(Optional(Boolean), Optional(String))
 	-- Runs sql in the database at `path` -> nil, or what went wrong.
 	local function run(path, sql)
 		--: is(path, String); is(sql, String)
+		--: returns(Optional(String))
 		local database, why = rows.open(library, path)
 		if not database then return why or "it can't be opened" end
 		local is_done, trouble = attempt(function()
@@ -22,7 +24,6 @@ local function moved_store(library, files, from, to, coming)
 		database:close()
 		return not is_done and (trouble or "it can't be read") or nil
 	end
-	--: is_function(run, { String, String }, { Optional(String) })
 	local ok, trouble = files.make_private(paths.dirname(to))
 	if not ok then return nil, trouble end
 	local new = to .. ".tmp"
@@ -51,6 +52,5 @@ local function moved_store(library, files, from, to, coming)
 	end
 	return files.sync_dir(paths.dirname(to))
 end
---: is_function(moved_store, { c_sqlite.Library, on_disk.Files, String, String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) })
 
 return moved_store

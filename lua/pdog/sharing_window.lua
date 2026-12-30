@@ -28,22 +28,23 @@ local VIEW, CHANGE = "view", "change"
 --: Names = Map(String, String)
 local function source(keys, names)
 	--: is(keys, List(String)); is(names, Names)
+	--: returns(controls.Source)
 	return { count = function() return #keys end, key_at = function(i) return keys[i] end, index_of = function(key)
 		for i, one in ipairs(keys) do if one == key then return i, true end end
 		return nil, false
 	end, name = function(key) return names[key] or key end }
 end
---: is_function(source, { List(String), Names }, { controls.Source })
 
 local function place_of(settings)
 	--: is(settings, sharings.Settings)
+	--: returns(String)
 	local only = #settings.listen == 1 and settings.listen[1] or nil
 	return (only == sharings.HERE or only == sharings.NETWORK) and only or OTHER
 end
---: is_function(place_of, { sharings.Settings }, { String })
 
 function M.open(o, path)
 	--: is(o, Options); is(path, String)
+	--: returns(Optional(String))
 	local sharing, kept, name = o.sharing, keeping.new(nil), path:match("([^/]+)/*$") or path
 	-- What a link was made for, so that it's replaced by another when that changes.
 	local base, view, made_for, trouble, opened, is_over, can_change = nil, nil, nil, nil, nil, false, false
@@ -51,12 +52,13 @@ function M.open(o, path)
 	local noted = sharing.changes
 	local function change(with)
 		--: is(with, Function({ declared_settings.Sharing }, { declared.Change }))
+		--: returns()
 		trouble = sharing.change(with)
 		noted:wrote("sharing")
 	end
-	--: is_function(change, { Function({ declared_settings.Sharing }, { declared.Change }) }, {})
 	local function view_now(bases)
 		--: is(bases, List(String))
+		--: returns(Optional(connecting.Connecting))
 		local handing = sharing.handing()
 		if not handing then return nil end
 		local at = bases[1] or ""
@@ -77,8 +79,8 @@ function M.open(o, path)
 		end
 		return view
 	end
-	--: is_function(view_now, { List(String) }, { Optional(connecting.Connecting) })
 	local function page()
+		--: returns(things.Page)
 		local look, settings = o.seen().sharing, sharing.settings()
 		local place, bases = place_of(settings), sharing.bases(settings)
 		local places, names = { sharings.HERE, sharings.NETWORK }, { [sharings.HERE] = "Only this computer", [sharings.NETWORK] = "Devices in the same network", [OTHER] = "As in the settings file: " .. table.concat(settings.listen, ", ") }
@@ -91,8 +93,11 @@ function M.open(o, path)
 				if to ~= OTHER then change(function(own) return own.listen_addresses.to({ to }) end) end
 			end },
 		} --: is(children, List(things.Thing))
-		local function say(key, text) children[#children + 1] = { kind = "text", key = key, look = look.about, text = text } end
-		--: is_function(say, { String, String }, {})
+		local function say(key, text)
+			--: is(key, String); is(text, String)
+			--: returns()
+			children[#children + 1] = { kind = "text", key = key, look = look.about, text = text }
+		end
 		if place == sharings.HERE then
 			say("about place", #settings.addresses > 0 and "A proxy on this computer can let in others: " .. table.concat(settings.addresses, ", ")
 				or "Other devices can connect through a proxy on this computer, such as “tailscale serve”, Caddy or SSH. Enter its URL in the settings file.")
@@ -126,8 +131,11 @@ function M.open(o, path)
 				end }
 			end
 			if can_change then
-				local function warn(key, text) children[#children + 1] = { kind = "text", key = key, text = text, live = "alert" } end
-				--: is_function(warn, { String, String }, {})
+				local function warn(key, text)
+					--: is(key, String); is(text, String)
+					--: returns()
+					children[#children + 1] = { kind = "text", key = key, text = text, live = "alert" }
+				end
 				if o.has_home(path) then warn("home", "Warning: this contains your whole home folder. The device can change your scripts and settings files, so it can run anything on this computer and read everything in your account.")
 				elseif o.is_folder(path) then warn("scripts", "If it contains scripts or settings files, the device can change what this computer runs.") end
 				if not sharings.is_private(base or "") then
@@ -151,12 +159,11 @@ function M.open(o, path)
 		end
 		return { title = "Share “" .. name .. "”", look = look, top = {}, main = { kind = "group", key = "all", look = look.everything, children = children } }
 	end
-	--: is_function(page, {}, { things.Page })
 	local function finish()
+		--: returns()
 		if opened and not is_over then opened.close() end
 		is_over = true
 	end
-	--: is_function(finish, {}, {})
 	local window, why = o.windows:open({ title = "Share “" .. name .. "”", person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 320, min_h = 240,
 		edge = edged(function()
 			local seen = o.seen()
@@ -173,6 +180,5 @@ function M.open(o, path)
 	opened = window
 	return nil
 end
---: is_function(M.open, { Options, String }, { Optional(String) })
 
 return M

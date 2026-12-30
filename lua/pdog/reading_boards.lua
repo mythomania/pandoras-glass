@@ -28,11 +28,11 @@ return function(o)
 		local steps, stop, is_over = results.steps(), function() end, false --: is(stop, Function({}, {}))
 		local function finish(result)
 			--: is(result, results.Result(board_views.Changed))
+			--: returns()
 			if is_over then return end
 			is_over, count = true, count - 1
 			told(result)
 		end
-		--: is_function(finish, { results.Result(board_views.Changed) }, {})
 		steps.now(what.file.read(function(content)
 			if is_over then return end
 			if content.is ~= "done" then return finish(content) end
@@ -61,14 +61,15 @@ return function(o)
 		local stop, is_over = function() end, false --: is(stop, Function({}, {}))
 		local function finish(result)
 			--: is(result, results.Result(String))
+			--: returns()
 			if is_over then return end
 			is_over, count = true, count - 1
 			stop()
 			told(result)
 		end
-		--: is_function(finish, { results.Result(String) }, {})
 		local function read(content)
 			--: is(content, String)
+			--: returns()
 			local written, trouble = nil, nil --: is(written, Optional(String)); is(trouble, Optional(String))
 			stop = opening_boards.sliced(o.tools, function(pause)
 				local file, why = reader.read(content, pause)
@@ -87,7 +88,6 @@ return function(o)
 				written = '{"items":[' .. table.concat(items, ",") .. '],"holds":[' .. table.concat(holds, ",") .. "]" .. (background and ',"background":' .. json.any_text(background) or "") .. "}"
 			end, function() if written then finish(results.done(written)) else finish(results.failed(trouble or "Can't read this board.")) end end)
 		end
-		--: is_function(read, { String }, {})
 		local text = what.text
 		if text then read(text) else
 			local running = what.file.read(function(content)

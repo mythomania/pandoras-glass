@@ -24,12 +24,13 @@ local OTHER = "It isn't a file anymore."
 
 local function number_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Optional(Number))
 	return type(value) == "number" and value or nil
 end
---: is_function(number_of, { Optional(json.Json) }, { Optional(Number) })
 
 local function losses_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(List(results.Loss))
 	local out = {}
 	--: is(out, List(results.Loss))
 	attempt(function()
@@ -41,13 +42,14 @@ local function losses_of(value)
 	end)
 	return out
 end
---: is_function(losses_of, { Optional(json.Json) }, { List(results.Loss) })
 
 local function file_of(reach, types, part)
 	--: is(reach, reaching.Reach); is(types, described.Types); is(part, thing.Thing)
+	--: returns(files.File)
 	local at, value = part.seen, part.value
 	local function bytes(name, given, told)
 		--: is(name, String); is(given, Optional(json.Json)); is(told, results.Told(String))
+		--: returns(results.Running)
 		return reach.call(at, name, given, function(got)
 			if got.is ~= "done" then return told(got) end
 			local content = got.value.value
@@ -55,7 +57,6 @@ local function file_of(reach, types, part)
 			told(results.done(content))
 		end)
 	end
-	--: is_function(bytes, { String, Optional(json.Json), results.Told(String) }, { results.Running })
 	local version = value.version
 	local own = { is_same_as = function() return false end, size_bytes = number_of(value.size_bytes), changed_at_unix_seconds = number_of(value.changed_at_unix_seconds), version = type(version) == "string" and version or nil, is_program = nil,
 		unpacks_before_bytes = number_of(value.unpacks_before_bytes), loses_if_changed = losses_of(value.loses_if_changed), read = function(told) return bytes("read", nil, told) end,
@@ -70,12 +71,12 @@ local function file_of(reach, types, part)
 		end or nil } --: is(own, files.File)
 	return own
 end
---: is_function(file_of, { reaching.Reach, described.Types, thing.Thing }, { files.File })
 
 M.of = file_of
 
 function M.beside(reach, types, at, names, told)
 	--: is(reach, reaching.Reach); is(types, described.Types); is(at, String); is(names, List(String)); is(told, results.Told(files.File))
+	--: returns()
 	local to = thing.place_of(thing.place(at))
 	if not to or #names == 0 then return told(results.failed(OTHER)) end
 	for _, name in ipairs(names) do to = thing.in_folder(reach, to, name) end
@@ -87,12 +88,13 @@ function M.beside(reach, types, at, names, told)
 		told(results.done(file_of(reach, types, part)))
 	end)
 end
---: is_function(M.beside, { reaching.Reach, described.Types, String, List(String), results.Told(files.File) }, {})
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(At)
 	local function find(told)
 		--: is(told, results.Told(thing.Thing))
+		--: returns(results.Running)
 		return o.reach.find(o.at(), function(found)
 			if found.is ~= "done" then return told(found) end
 			local one = thing.read(o.types, found.value.type, found.value.value)
@@ -101,7 +103,6 @@ function M.new(o)
 			told(results.done(part))
 		end)
 	end
-	--: is_function(find, { results.Told(thing.Thing) }, { results.Running })
 	local function look(told)
 		return find(function(found)
 			if found.is ~= "done" then return told(found) end
@@ -117,6 +118,5 @@ function M.new(o)
 		end)
 	end }
 end
---: is_function(M.new, { Options }, { At })
 
 return M

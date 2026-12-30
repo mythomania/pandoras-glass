@@ -17,6 +17,7 @@ local ROOTS = { "bookmark_bar", "other", "synced" }
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(List(sources.Bookmark)), Optional(String))
 	local document, why = json.read_any(text)
 	local top = schema.fields(document)
 	local roots = top and schema.fields(top.roots)
@@ -24,6 +25,7 @@ function M.read(text)
 	local all, folders = {}, {} --: is(all, List(sources.Bookmark)); is(folders, List(String))
 	local function walk(node, depth)
 		--: is(node, Optional(json.Json)); is(depth, Number)
+		--: returns()
 		local fields = schema.fields(node)
 		if not fields or depth > DEEPEST then return end
 		local kind, name = schema.text(fields.type), schema.text(fields.name)
@@ -40,10 +42,8 @@ function M.read(text)
 			folders[#folders] = nil
 		end
 	end
-	--: is_function(walk, { Optional(json.Json), Number }, {})
 	for _, root in ipairs(ROOTS) do walk(roots[root], 1) end
 	return all, nil
 end
---: is_function(M.read, { String }, { Optional(List(sources.Bookmark)), Optional(String) })
 
 return M

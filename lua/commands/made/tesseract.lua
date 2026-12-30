@@ -13,59 +13,116 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfTesseract)
 		return { is = "tesseract", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfTesseract })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfTesseract))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("tesseract", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfTesseract) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfTesseract })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfTesseract })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfTesseract })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfTesseract })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfTesseract })
-	function command.tessdata_dir(value) return made({ "--tessdata-dir", value.path }, { value }) end
-	--: is_function(command.tessdata_dir, { Place }, { OfTesseract })
-	function command.user_words(value) return made({ "--user-words", value.path }, { value }) end
-	--: is_function(command.user_words, { Place }, { OfTesseract })
-	function command.user_patterns(value) return made({ "--user-patterns", value.path }, { value }) end
-	--: is_function(command.user_patterns, { Place }, { OfTesseract })
-	function command.dpi(value) return made({ "--dpi", words.text(value) }, {  }) end
-	--: is_function(command.dpi, { String }, { OfTesseract })
-	function command.loglevel(value) return made({ "--loglevel", words.text(value) }, {  }) end
-	--: is_function(command.loglevel, { String }, { OfTesseract })
-	function command.l(value) return made({ "-l", words.text(value) }, {  }) end
-	--: is_function(command.l, { String }, { OfTesseract })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfTesseract })
-	function command.psm(value) return made({ "--psm", words.text(value) }, {  }) end
-	--: is_function(command.psm, { String }, { OfTesseract })
-	function command.oem(value) return made({ "--oem", words.text(value) }, {  }) end
-	--: is_function(command.oem, { String }, { OfTesseract })
-	function command.help_() return made({ "--help" }, {}) end
-	--: is_function(command.help_, {  }, { OfTesseract })
-	function command.help_extra() return made({ "--help-extra" }, {}) end
-	--: is_function(command.help_extra, {  }, { OfTesseract })
-	function command.help_psm() return made({ "--help-psm" }, {}) end
-	--: is_function(command.help_psm, {  }, { OfTesseract })
-	function command.help_oem() return made({ "--help-oem" }, {}) end
-	--: is_function(command.help_oem, {  }, { OfTesseract })
-	function command.version_() return made({ "--version" }, {}) end
-	--: is_function(command.version_, {  }, { OfTesseract })
-	function command.list_langs() return made({ "--list-langs" }, {}) end
-	--: is_function(command.list_langs, {  }, { OfTesseract })
-	function command.print_fonts_table() return made({ "--print-fonts-table" }, {}) end
-	--: is_function(command.print_fonts_table, {  }, { OfTesseract })
-	function command.print_parameters() return made({ "--print-parameters" }, {}) end
-	--: is_function(command.print_parameters, {  }, { OfTesseract })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfTesseract)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfTesseract)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfTesseract)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfTesseract)
+		return made({ "--help" }, {})
+	end
+	function command.version()
+		--: returns(OfTesseract)
+		return made({ "--version" }, {})
+	end
+	function command.tessdata_dir(value)
+		--: is(value, Place)
+		--: returns(OfTesseract)
+		return made({ "--tessdata-dir", value.path }, { value })
+	end
+	function command.user_words(value)
+		--: is(value, Place)
+		--: returns(OfTesseract)
+		return made({ "--user-words", value.path }, { value })
+	end
+	function command.user_patterns(value)
+		--: is(value, Place)
+		--: returns(OfTesseract)
+		return made({ "--user-patterns", value.path }, { value })
+	end
+	function command.dpi(value)
+		--: is(value, String)
+		--: returns(OfTesseract)
+		return made({ "--dpi", words.text(value) }, {  })
+	end
+	function command.loglevel(value)
+		--: is(value, String)
+		--: returns(OfTesseract)
+		return made({ "--loglevel", words.text(value) }, {  })
+	end
+	function command.l(value)
+		--: is(value, String)
+		--: returns(OfTesseract)
+		return made({ "-l", words.text(value) }, {  })
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfTesseract)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.psm(value)
+		--: is(value, String)
+		--: returns(OfTesseract)
+		return made({ "--psm", words.text(value) }, {  })
+	end
+	function command.oem(value)
+		--: is(value, String)
+		--: returns(OfTesseract)
+		return made({ "--oem", words.text(value) }, {  })
+	end
+	function command.help_()
+		--: returns(OfTesseract)
+		return made({ "--help" }, {})
+	end
+	function command.help_extra()
+		--: returns(OfTesseract)
+		return made({ "--help-extra" }, {})
+	end
+	function command.help_psm()
+		--: returns(OfTesseract)
+		return made({ "--help-psm" }, {})
+	end
+	function command.help_oem()
+		--: returns(OfTesseract)
+		return made({ "--help-oem" }, {})
+	end
+	function command.version_()
+		--: returns(OfTesseract)
+		return made({ "--version" }, {})
+	end
+	function command.list_langs()
+		--: returns(OfTesseract)
+		return made({ "--list-langs" }, {})
+	end
+	function command.print_fonts_table()
+		--: returns(OfTesseract)
+		return made({ "--print-fonts-table" }, {})
+	end
+	function command.print_parameters()
+		--: returns(OfTesseract)
+		return made({ "--print-parameters" }, {})
+	end
 	M.itself = command
 end
 

@@ -40,12 +40,16 @@ end
 return function(o)
 	--: is(o, Options)
 
-	local function can_be_used(language) return language.grammar ~= nil and o.files.kind(language.grammar.file) == "file" end
-	--: is_function(can_be_used, { languages.Language }, { Boolean })
+	local function can_be_used(language)
+		--: is(language, languages.Language)
+		--: returns(Boolean)
+		return language.grammar ~= nil and o.files.kind(language.grammar.file) == "file"
+	end
 
 	-- The language of the text first, then all that can be in it. more: names of further ones; around: what the text is in besides, or nil.
 	local function wanted_of(language, more, around)
 		--: is(language, languages.Language); is(more, List(String)); is(around, Optional(String))
+		--: returns(List(languages.Language), Map(String, Boolean))
 		local all, wanted, taken, at = o.languages(), { language }, { [language.name] = true }, 1
 		--: is(wanted, List(languages.Language)); is(taken, Map(String, Boolean))
 		local function take(names)
@@ -64,11 +68,11 @@ return function(o)
 		end
 		return wanted, taken
 	end
-	--: is_function(wanted_of, { languages.Language, List(String), Optional(String) }, { List(languages.Language), Map(String, Boolean) })
 
 	-- What the process gets as its file. where: its libraries, by the files of the languages; one that isn't in it stays as it is.
 	local function file_of(wanted, where, around)
 		--: is(wanted, List(languages.Language)); is(where, Map(String, String)); is(around, Optional(String))
+		--: returns(Optional(on_disk.File), List(String))
 		local lines, queries, titles = {}, {}, {}
 		--: is(lines, List(String)); is(queries, List(String)); is(titles, List(String))
 		for _, one in ipairs(wanted) do
@@ -89,10 +93,10 @@ return function(o)
 		local first = table.concat(lines, "\n") .. "\n"
 		return o.files.in_memory("languages", ("%d %d\n"):format(#titles, #first) .. first .. table.concat(queries)), titles
 	end
-	--: is_function(file_of, { List(languages.Language), Map(String, String), Optional(String) }, { Optional(on_disk.File), List(String) })
 
 	local function open(name, read, around)
 		--: is(name, String); is(read, Function({ Number }, { Optional(String) })); is(around, Optional(String))
+		--: returns(Optional(colorers.Colored))
 		local wanted = languages.called(o.languages(), name)
 		if not wanted or not can_be_used(wanted) then return nil end
 		local language = wanted --: is(language, languages.Language)
@@ -103,33 +107,34 @@ return function(o)
 		local begin
 
 		local function finish()
+			--: returns()
 			local now = run
 			if not now then return end
 			run, now.is_over = nil, true
 			now.process:close()
 			now.film:close()
 		end
-		--: is_function(finish, {}, {})
 		-- Until it has changed and some time has passed. Why is written once.
 		local function give_up(trouble)
 			--: is(trouble, Optional(String))
+			--: returns()
 			finish()
 			failures = failures + 1
 			rests_until = o.now_ms() + math.min(LONGEST_REST_MS, REST_MS * 2 ^ (failures - 1))
 			if trouble and trouble ~= said then o.log("no colors: " .. trouble) end
 			said = trouble or said
 		end
-		--: is_function(give_up, { Optional(String) }, {})
 
 		-- Into the file that both sides have. It reads nothing there while it isn't asked anything.
 		local function write(now, bytes)
 			--: is(now, Run); is(bytes, String)
+			--: returns(Boolean)
 			return now.film:seek(0) and now.film:write(o.memory.view(bytes)) or false
 		end
-		--: is_function(write, { Run, String }, { Boolean })
 		-- Whoever has taken the process over can say anything, so all of it is looked at.
 		local function read_marks(now, found, from, to)
 			--: is(now, Run); is(found, Number); is(from, Number); is(to, Number)
+			--: returns(Optional(List(colorers.Mark)))
 			if found < 0 or found > MOST then return nil end
 			local room, marks, at = o.memory.UInt32s(math.max(1, found * 3)), {}, from
 			--: is(marks, List(colorers.Mark))
@@ -143,10 +148,10 @@ return function(o)
 			end
 			return marks
 		end
-		--: is_function(read_marks, { Run, Number, Number, Number }, { Optional(List(colorers.Mark)) })
 		-- Whether the text has parts in languages that are known here and not to the process. They are in `more` then.
 		local function lacks(now, at, length)
 			--: is(now, Run); is(at, Number); is(length, Number)
+			--: returns(Boolean)
 			if length <= 0 or length > MOST_MISSING then return false end
 			local room, all, before = o.memory.Bytes(length), o.languages(), #more
 			if not now.process:read(at, room) then return false end
@@ -156,11 +161,11 @@ return function(o)
 			end
 			return #more > before
 		end
-		--: is_function(lacks, { Run, Number, Number }, { Boolean })
 
 		-- Undoes the patches on the lines that the edits change, and moves the others along.
 		local function unpatch(now)
 			--: is(now, Run)
+			--: returns()
 			local kept = {} --: is(kept, List(unclosed.Patch))
 			for _, patch in ipairs(now.patches) do
 				local by, is_touched = 0, false
@@ -176,10 +181,10 @@ return function(o)
 			end
 			now.patches = kept
 		end
-		--: is_function(unpatch, { Run }, {})
 		-- Whether something has to be asked again before the marks are told, because of a string that isn't closed.
 		local function mends(now, marks, from, to)
 			--: is(now, Run); is(marks, List(colorers.Mark)); is(from, Number); is(to, Number)
+			--: returns(Boolean)
 			local quotes = language.grammar and language.grammar.short_strings
 			if not quotes or now.rounds >= ROUNDS then return false end
 			local text, first = read(LONGEST), marks[1]
@@ -197,11 +202,11 @@ return function(o)
 			now.rounds, now.back = now.rounds + 1, 0
 			return true
 		end
-		--: is_function(mends, { Run, List(colorers.Mark), Number, Number }, { Boolean })
 
 		local go_on
 		function go_on(now)
 			--: is(now, Run)
+			--: returns()
 			local part = asked
 			if now.is_busy or now.is_over or not part or not part.is_new and #now.edits == 0 then return end
 			if #now.edits > 0 then unpatch(now) end
@@ -244,10 +249,10 @@ return function(o)
 				go_on(now)
 			end)
 		end
-		--: is_function(go_on, { Run }, {})
 
 		local function send_text(now, text)
 			--: is(now, Run); is(text, String)
+			--: returns()
 			if not write(now, text) then return give_up("no room for the text") end
 			now.process:ask({ #text }, "text", math.ceil(TEXT_MS + #text * TEXT_MS_FOR_BYTE), function(done, trouble)
 				if now.is_over then return end
@@ -256,11 +261,11 @@ return function(o)
 				go_on(now)
 			end)
 		end
-		--: is_function(send_text, { Run, String }, {})
 		-- One after the other: each answer is written over the one before it.
 		local ask_names
 		function ask_names(now, text, i)
 			--: is(now, Run); is(text, String); is(i, Number)
+			--: returns()
 			if i > #now.titles then return send_text(now, text) end
 			now.process:ask({ i }, "names", STEP_MS, function(answer, trouble)
 				if now.is_over then return end
@@ -283,11 +288,11 @@ return function(o)
 				ask_names(now, text, i + 1)
 			end)
 		end
-		--: is_function(ask_names, { Run, String, Number }, {})
 
 		local is_unpacking = false
 		local function start(wanted, taken, where)
 			--: is(wanted, List(languages.Language)); is(taken, Map(String, Boolean)); is(where, Map(String, String))
+			--: returns()
 			local text = read(LONGEST)
 			-- It may become shorter.
 			if not text or #text > LONGEST then return give_up(nil) end
@@ -303,8 +308,8 @@ return function(o)
 			run = now
 			ask_names(now, text, 1)
 		end
-		--: is_function(start, { List(languages.Language), Map(String, Boolean), Map(String, String) }, {})
 		function begin()
+			--: returns()
 			local places = o.places
 			local wanted, taken = wanted_of(language, more, around)
 			if not places then return start(wanted, taken, {}) end
@@ -316,12 +321,11 @@ return function(o)
 				if not is_closed then start(wanted, taken, where) end
 			end)
 		end
-		--: is_function(begin, {}, {})
 		local function try_again()
+			--: returns()
 			is_waiting = false
 			if not run and not is_closed and not is_unpacking then begin() end
 		end
-		--: is_function(try_again, {}, {})
 
 		begin()
 		return {
@@ -355,7 +359,6 @@ return function(o)
 			end,
 		}
 	end
-	--: is_function(open, { String, Function({ Number }, { Optional(String) }), Optional(String) }, { Optional(colorers.Colored) })
 	local colorer = { open = open } --: is(colorer, colorers.Colorer)
 	return colorer
 end

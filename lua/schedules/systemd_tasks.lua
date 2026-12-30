@@ -29,13 +29,14 @@ local OF_SYSTEMD = journalctl.itself.text("_PID=1")
 
 local function seconds(raw)
 	--: is(raw, journals.Raw)
+	--: returns(Number)
 	return (tonumber(raw.first.__REALTIME_TIMESTAMP or "") or 0) / 1e6
 end
---: is_function(seconds, { journals.Raw }, { Number })
 
 -- "    Next elapse: Thu 2023-11-16 03:00:00 CET", and then the same in UTC if that is something else
 local function times_of(output)
 	--: is(output, String)
+	--: returns(List(Number))
 	local all = {} --: is(all, List(Number))
 	for line in output:gmatch("[^\n]+") do
 		local label = line:match("^%s*([^:]+):")
@@ -50,7 +51,6 @@ local function times_of(output)
 	end
 	return all
 end
---: is_function(times_of, { String }, { List(Number) })
 
 return function(options)
 	--: is(options, Options)
@@ -60,6 +60,7 @@ return function(options)
 
 	local function list_runs(unit)
 		--: is(unit, String)
+		--: returns(Optional(Function({ results.Told(tasks.History) }, { results.Running })))
 		return journal and function(told)
 			--: is(told, results.Told(tasks.History))
 			local steps = results.steps()
@@ -118,7 +119,6 @@ return function(options)
 			return steps.running
 		end or nil
 	end
-	--: is_function(list_runs, { String }, { Optional(Function({ results.Told(tasks.History) }, { results.Running })) })
 
 	local function task_of(name, about, is_active, file_state, timer)
 		--: is(name, String)
@@ -126,6 +126,7 @@ return function(options)
 		--: is(is_active, Boolean)
 		--: is(file_state, Optional(String))
 		--: is(timer, timer_made.Properties)
+		--: returns(tasks.Task)
 		local unit = timer.Unit or name:gsub("%.timer$", ".service")
 		local specs, texts = {}, {}
 		--: is(specs, List(String)); is(texts, List(String))
@@ -137,6 +138,7 @@ return function(options)
 
 		local function changing(is_held)
 			--: is(is_held, Boolean)
+			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 			return function(told)
 				--: is(told, results.Told(results.Nothing))
 				local steps = results.steps()
@@ -151,7 +153,6 @@ return function(options)
 				return steps.running
 			end
 		end
-		--: is_function(changing, { Boolean }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 		local task = { name = name:gsub("%.timer$", ""), about = about, times = table.concat(texts, ", "), makes_up_for_missed = timer.Persistent == true, list_due = function(span, told)
 			--: is(span, tasks.Span)
@@ -160,6 +161,7 @@ return function(options)
 			--: is(all, List(Number))
 			if #relative > 0 then return results.later(tools, told, results.failed("some of its times depend on when something else happened")) end
 			local function next_one()
+				--: returns()
 				i = i + 1
 				local spec = specs[i]
 				if not spec then
@@ -175,7 +177,6 @@ return function(options)
 					next_one()
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			if #specs == 0 then return results.later(tools, told, results.done(all)) end
 			next_one()
 			return steps.running
@@ -188,7 +189,6 @@ return function(options)
 		--: is(task, tasks.Task)
 		return task
 	end
-	--: is_function(task_of, { String, Optional(String), Boolean, Optional(String), timer_made.Properties }, { tasks.Task })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(tasks.Task)))
@@ -197,6 +197,7 @@ return function(options)
 		units.list(steps, "*.timer", told, function(listed)
 			local i = 0
 			local function next_one()
+				--: returns()
 				i = i + 1
 				local one = listed[i]
 				if not one then return told(results.done(all)) end
@@ -205,7 +206,6 @@ return function(options)
 					next_one()
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 		end)
 		return steps.running

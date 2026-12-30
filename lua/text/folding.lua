@@ -33,13 +33,14 @@ local TAB = 4
 
 local function start_of(content, at)
 	--: is(content, pieces.Pieces); is(at, Number)
+	--: returns(Number)
 	return pieces.line_start(content, (pieces.before(content, at, pieces.lines)[1] or 0) + 1)
 end
---: is_function(start_of, { pieces.Pieces, Number }, { Number })
 
 -- Tells each(start, indent) of each line from the one that begins at `at`, until it returns true. indent: in columns; nil for an empty line. -> whether it did.
 local function lines_from(content, at, each)
 	--: is(content, pieces.Pieces); is(at, Number); is(each, Function({ Number, Optional(Number) }, { Boolean }))
+	--: returns(Boolean)
 	local size = LEAST
 	while at < content.bytes do
 		local text = pieces.between(content, at, at + size)
@@ -73,7 +74,6 @@ local function lines_from(content, at, each)
 	end
 	return false
 end
---: is_function(lines_from, { pieces.Pieces, Number, Function({ Number, Optional(Number) }, { Boolean }) }, { Boolean })
 
 -- A line that others may be below: where the next one begins, and how many there are by then.
 --: Open = { indent = Number, from = Number, line = Number }
@@ -81,6 +81,7 @@ end
 -- What can be folded from the line that begins at `at` on: only below that line, or everywhere up to the end.
 local function blocks(content, at, is_one)
 	--: is(content, pieces.Pieces); is(at, Number); is(is_one, Boolean)
+	--: returns(List(Fold))
 	local out, open, line = {}, {}, 0 --: is(out, List(Fold)); is(open, List(Open))
 	-- Whether the line before was one with something in it, whose end isn't known until the next begins; and where the last such one ended.
 	local is_waiting, finish, finish_line = false, at, 0
@@ -120,7 +121,6 @@ local function blocks(content, at, is_one)
 	table.sort(out, function(a, b) return a.from < b.from end)
 	return out
 end
---: is_function(blocks, { pieces.Pieces, Number, Boolean }, { List(Fold) })
 
 local Folding = {}
 Folding.__index = Folding
@@ -149,13 +149,13 @@ function Folding:replaced(from, to, text)
 end
 
 function Folding:folds()
+	--: returns(List(Fold))
 	local out, last = {}, 0 --: is(out, List(Fold))
 	for _, one in ipairs(self.folded) do
 		if one.from >= last then out[#out + 1], last = one, one.to end
 	end
 	return out
 end
---: is_function(Folding.folds, { Folding }, { List(Fold) })
 
 function Folding:follow_carets()
 	local on = self.on
@@ -178,6 +178,7 @@ end
 -- Takes these in addition, and has no caret stay in one.
 local function add(self, new)
 	--: is(self, Folding); is(new, List(Fold))
+	--: returns(Boolean)
 	local on, known, all = self.on, {}, {} --: is(known, Set(Number)); is(all, List(Fold))
 	for _, one in ipairs(self.folded) do known[one.from], all[#all + 1] = true, one end
 	for _, one in ipairs(new) do if not known[one.from] then all[#all + 1] = one end end
@@ -202,10 +203,10 @@ local function add(self, new)
 	self.told()
 	return true
 end
---: is_function(add, { Folding, List(Fold) }, { Boolean })
 
 function Folding:can_fold(at)
 	--: is(at, Number)
+	--: returns(Boolean)
 	local own, found, count = nil, false, 0 --: is(own, Optional(Number))
 	lines_from(self.on.content, at, function(_, indent)
 		if count == 0 then own = indent elseif indent then
@@ -217,26 +218,26 @@ function Folding:can_fold(at)
 	end)
 	return found
 end
---: is_function(Folding.can_fold, { Folding, Number }, { Boolean })
 
 -- The fold right below the line that begins at `start`.
 local function below(self, start)
 	--: is(self, Folding); is(start, Number)
+	--: returns(Optional(Fold))
 	local content = self.on.content
 	local from = pieces.line_start(content, (pieces.before(content, start, pieces.lines)[1] or 0) + 2)
 	for _, one in ipairs(self.folded) do if one.from == from then return one end end
 	return nil
 end
---: is_function(below, { Folding, Number }, { Optional(Fold) })
 
 function Folding:hidden(at)
 	--: is(at, Number)
+	--: returns(Optional(Fold))
 	return below(self, at)
 end
---: is_function(Folding.hidden, { Folding, Number }, { Optional(Fold) })
 
 function Folding:reach(at, most)
 	--: is(at, Number); is(most, Number)
+	--: returns(Optional(Fold))
 	local own, from, to, is_first = nil, nil, at, true --: is(own, Optional(Number)); is(from, Optional(Number))
 	local is_done = lines_from(self.on.content, at, function(start, indent)
 		if is_first then
@@ -256,10 +257,10 @@ function Folding:reach(at, most)
 	local after = pieces.line_start(content, (pieces.before(content, to, pieces.lines)[1] or 0) + 2)
 	return { from = begins, to = after > to and after or is_done and to or content.bytes, lines = 0 }
 end
---: is_function(Folding.reach, { Folding, Number, Number }, { Optional(Fold) })
 
 function Folding:fold(at)
 	--: is(at, Number)
+	--: returns(Boolean)
 	local content = self.on.content
 	local start = start_of(content, at)
 	local least = math.huge
@@ -288,10 +289,10 @@ function Folding:fold(at)
 	end
 	return false
 end
---: is_function(Folding.fold, { Folding, Number }, { Boolean })
 
 function Folding:unfold(at)
 	--: is(at, Number)
+	--: returns(Boolean)
 	local one = below(self, start_of(self.on.content, at))
 	if not one then return false end
 	local left = {} --: is(left, List(Fold))
@@ -300,32 +301,33 @@ function Folding:unfold(at)
 	self.told()
 	return true
 end
---: is_function(Folding.unfold, { Folding, Number }, { Boolean })
 
 function Folding:toggle(at)
 	--: is(at, Number)
+	--: returns(Boolean)
 	if self:unfold(at) then return true end
 	return add(self, blocks(self.on.content, start_of(self.on.content, at), true))
 end
---: is_function(Folding.toggle, { Folding, Number }, { Boolean })
 
-function Folding:fold_all() return add(self, blocks(self.on.content, 0, false)) end
---: is_function(Folding.fold_all, { Folding }, { Boolean })
+function Folding:fold_all()
+	--: returns(Boolean)
+	return add(self, blocks(self.on.content, 0, false))
+end
 
 function Folding:unfold_all()
+	--: returns(Boolean)
 	if #self.folded == 0 then return false end
 	self.folded, self.stamp = {}, self.stamp + 1
 	self.told()
 	return true
 end
---: is_function(Folding.unfold_all, { Folding }, { Boolean })
 
 function Folding:out()
+	--: returns(List(Number))
 	local out, content = {}, self.on.content --: is(out, List(Number))
 	for i, one in ipairs(self.folded) do out[i] = start_of(content, one.from - 1) end
 	return out
 end
---: is_function(Folding.out, { Folding }, { List(Number) })
 
 function Folding:back(these)
 	--: is(these, List(Number))

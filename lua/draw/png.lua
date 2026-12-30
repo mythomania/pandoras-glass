@@ -243,6 +243,8 @@ end
 
 local function read_header(body, max_pixels)
 	--: is(body, String)
+	--: is(max_pixels, Number)
+	--: returns(Optional(Header), Optional(String))
 	local w, h = u32(body, 1), u32(body, 5)
 	local depth, color, compression, filter, interlace = body:byte(9, 13)
 	if not (w and h and depth and color and compression and filter and interlace) or #body > 13 then
@@ -272,7 +274,6 @@ local function read_header(body, max_pixels)
 	end
 	return { w = w, h = h, depth = depth, color = color, bits = bits, passes = passes, size = size }
 end
---: is_function(read_header, { String, Number }, { Optional(Header), Optional(String) })
 
 return function(new, zlib)
 	--: is(new, memory.Memory)
@@ -296,6 +297,7 @@ return function(new, zlib)
 	function M.decode(data, max_pixels)
 		--: is(data, String)
 		--: is(max_pixels, Optional(Number))
+		--: returns(Optional(raster.Image), Optional(String))
 		if data:sub(1, 8) ~= SIGNATURE then return fail("not a PNG file") end
 		local header, colors, transparency = nil, nil, nil
 		--: is(header, Optional(Header))
@@ -380,7 +382,6 @@ return function(new, zlib)
 		end
 		return { w = header.w, h = header.h, px = out }
 	end
-	--: is_function(M.decode, { String, Optional(Number) }, { Optional(raster.Image), Optional(String) })
 
 	return M
 end

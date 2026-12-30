@@ -26,107 +26,122 @@ local InAnother_of = weak.create() --: is(InAnother_of, weak.Weak(carried.Entry,
 local InAnother_at = weak.create() --: is(InAnother_at, weak.Weak(folder.InAnother, String))
 
 function M.NewFile(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(folder.NewFile))
 	local function write(value, way)
 		--: is(value, folder.NewFile)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("content", carried.content.write(value.content, way .. "/content")) }) .. "}"
 	end
-	--: is_function(write, { folder.NewFile, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.NewFile)
 		local f = values.fields(value)
 		return { name = carried.text.read(f.name), content = carried.content.read(f.content) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.NewFile })
-	local function key() return nil end
-	--: is_function(key, { folder.NewFile }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NewFile, { carried.Side }, { carried.Carried(folder.NewFile) })
 
 function M.ComingFile(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(folder.ComingFile))
 	local function write(value, way)
 		--: is(value, folder.ComingFile)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")) }) .. "}"
 	end
-	--: is_function(write, { folder.ComingFile, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.ComingFile)
 		local f = values.fields(value)
 		return { name = carried.text.read(f.name), size_bytes = carried.optional(carried.number).read(f.size_bytes) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.ComingFile })
-	local function key() return nil end
-	--: is_function(key, { folder.ComingFile }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.ComingFile, { carried.Side }, { carried.Carried(folder.ComingFile) })
 
 function M.NewLink(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(folder.NewLink))
 	local function write(value, way)
 		--: is(value, folder.NewLink)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("leads_to", carried.text.write(value.leads_to, way .. "/leads_to")) }) .. "}"
 	end
-	--: is_function(write, { folder.NewLink, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.NewLink)
 		local f = values.fields(value)
 		return { name = carried.text.read(f.name), leads_to = carried.text.read(f.leads_to) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.NewLink })
-	local function key() return nil end
-	--: is_function(key, { folder.NewLink }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NewLink, { carried.Side }, { carried.Carried(folder.NewLink) })
 
 function M.NewPlace(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(folder.NewPlace))
 	local function write(value, way)
 		--: is(value, folder.NewPlace)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("folder", M.Folder(side).write(value.folder, way .. "/folder")), carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
 	end
-	--: is_function(write, { folder.NewPlace, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.NewPlace)
 		local f = values.fields(value)
 		return { folder = M.Folder(side).read(f.folder), name = carried.text.read(f.name) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.NewPlace })
-	local function key() return nil end
-	--: is_function(key, { folder.NewPlace }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NewPlace, { carried.Side }, { carried.Carried(folder.NewPlace) })
 
 function M.NewPlaceOfFile(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(folder.NewPlaceOfFile))
 	local function write(value, way)
 		--: is(value, folder.NewPlaceOfFile)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
 	end
-	--: is_function(write, { folder.NewPlaceOfFile, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.NewPlaceOfFile)
 		local f = values.fields(value)
 		return { file = file_carried.File(side).read(f.file), name = carried.text.read(f.name) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.NewPlaceOfFile })
-	local function key() return nil end
-	--: is_function(key, { folder.NewPlaceOfFile }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NewPlaceOfFile, { carried.Side }, { carried.Carried(folder.NewPlaceOfFile) })
 
 function M.NewFileWriting(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(folder.NewFileWriting))
 	local function write(value, way)
 		--: is(value, folder.NewFileWriting)
 		--: is(way, String)
+		--: returns(String)
 		local at = NewFileWriting_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -147,9 +162,9 @@ function M.NewFileWriting(side)
 		NewFileWriting_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { folder.NewFileWriting, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.NewFileWriting)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -164,18 +179,20 @@ function M.NewFileWriting(side)
 		NewFileWriting_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.NewFileWriting })
-	local function key() return nil end
-	--: is_function(key, { folder.NewFileWriting }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.NewFileWriting, { carried.Side }, { carried.Carried(folder.NewFileWriting) })
 
 function M.PlacedFile(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(folder.PlacedFile))
 	local function write(value, way)
 		--: is(value, folder.PlacedFile)
 		--: is(way, String)
+		--: returns(String)
 		local at = PlacedFile_at.get(value)
 		if at then return carried.reference(at, { carried.field("is", "\"file\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -209,9 +226,9 @@ function M.PlacedFile(side)
 		PlacedFile_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { folder.PlacedFile, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.PlacedFile)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -235,21 +252,21 @@ function M.PlacedFile(side)
 		PlacedFile_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.PlacedFile })
 	local function key(value)
 		--: is(value, folder.PlacedFile)
+		--: returns(Optional(String))
 		return value.name
 	end
-	--: is_function(key, { folder.PlacedFile }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.PlacedFile, { carried.Side }, { carried.Carried(folder.PlacedFile) })
 
 function M.Folder(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(folder.Folder))
 	local function write(value, way)
 		--: is(value, folder.Folder)
 		--: is(way, String)
+		--: returns(String)
 		local at = Folder_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -305,9 +322,9 @@ function M.Folder(side)
 		Folder_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { folder.Folder, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.Folder)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -328,18 +345,20 @@ function M.Folder(side)
 		Folder_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.Folder })
-	local function key() return nil end
-	--: is_function(key, { folder.Folder }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Folder, { carried.Side }, { carried.Carried(folder.Folder) })
 
 function M.Subfolder(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(folder.Subfolder))
 	local function write(value, way)
 		--: is(value, folder.Subfolder)
 		--: is(way, String)
+		--: returns(String)
 		local at = Subfolder_at.get(value)
 		if at then return carried.reference(at, { carried.field("is", "\"folder\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -416,9 +435,9 @@ function M.Subfolder(side)
 		Folder_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { folder.Subfolder, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.Subfolder)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -450,21 +469,21 @@ function M.Subfolder(side)
 		Folder_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.Subfolder })
 	local function key(value)
 		--: is(value, folder.Subfolder)
+		--: returns(Optional(String))
 		return value.name
 	end
-	--: is_function(key, { folder.Subfolder }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Subfolder, { carried.Side }, { carried.Carried(folder.Subfolder) })
 
 function M.Link(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(folder.Link))
 	local function write(value, way)
 		--: is(value, folder.Link)
 		--: is(way, String)
+		--: returns(String)
 		local at = Link_at.get(value)
 		if at then return carried.reference(at, { carried.field("is", "\"link\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -478,9 +497,9 @@ function M.Link(side)
 		Link_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { folder.Link, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.Link)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -499,21 +518,21 @@ function M.Link(side)
 		Link_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.Link })
 	local function key(value)
 		--: is(value, folder.Link)
+		--: returns(Optional(String))
 		return value.name
 	end
-	--: is_function(key, { folder.Link }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Link, { carried.Side }, { carried.Carried(folder.Link) })
 
 function M.Other(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(folder.Other))
 	local function write(value, way)
 		--: is(value, folder.Other)
 		--: is(way, String)
+		--: returns(String)
 		local at = Other_at.get(value)
 		if at then return carried.reference(at, { carried.field("is", "\"other\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -527,9 +546,9 @@ function M.Other(side)
 		Other_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { folder.Other, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.Other)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -547,29 +566,29 @@ function M.Other(side)
 		Other_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.Other })
 	local function key(value)
 		--: is(value, folder.Other)
+		--: returns(Optional(String))
 		return value.name
 	end
-	--: is_function(key, { folder.Other }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Other, { carried.Side }, { carried.Carried(folder.Other) })
 
 function M.Entry(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(folder.Entry))
 	local function write(value, way)
 		--: is(value, folder.Entry)
 		--: is(way, String)
+		--: returns(String)
 		if value.is == "file" then return M.PlacedFile(side).write(value, way) end
 		if value.is == "folder" then return M.Subfolder(side).write(value, way) end
 		if value.is == "link" then return M.Link(side).write(value, way) end
 		return M.Other(side).write(value, way)
 	end
-	--: is_function(write, { folder.Entry, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.Entry)
 		local which = values.text(values.fields(value).is)
 		if which == "file" then return M.PlacedFile(side).read(value) end
 		if which == "folder" then return M.Subfolder(side).read(value) end
@@ -577,24 +596,24 @@ function M.Entry(side)
 		if which == "other" then return M.Other(side).read(value) end
 		return values.wrong("Entry")
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.Entry })
 	local function key(value)
 		--: is(value, folder.Entry)
+		--: returns(Optional(String))
 		if value.is == "file" then return M.PlacedFile(side).key(value) end
 		if value.is == "folder" then return M.Subfolder(side).key(value) end
 		if value.is == "link" then return M.Link(side).key(value) end
 		return M.Other(side).key(value)
 	end
-	--: is_function(key, { folder.Entry }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Entry, { carried.Side }, { carried.Carried(folder.Entry) })
 
 function M.InAnother(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(folder.InAnother))
 	local function write(value, way)
 		--: is(value, folder.InAnother)
 		--: is(way, String)
+		--: returns(String)
 		local at = InAnother_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -622,9 +641,9 @@ function M.InAnother(side)
 		InAnother_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { folder.InAnother, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(folder.InAnother)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -645,11 +664,11 @@ function M.InAnother(side)
 		InAnother_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { folder.InAnother })
-	local function key() return nil end
-	--: is_function(key, { folder.InAnother }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.InAnother, { carried.Side }, { carried.Carried(folder.InAnother) })
 
 return M

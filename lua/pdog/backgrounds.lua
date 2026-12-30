@@ -15,6 +15,7 @@ M.PREFIX = PREFIX
 
 function M.file(side, name, told)
 	--: is(side, carried.Side); is(name, String); is(told, Function({ Optional(files.File), String }, {}))
+	--: returns()
 	carried.ask(side, PREFIX .. name, "", "reads", nil, folder_carried.Folder(side), function(there)
 		if there.is ~= "done" then return told(nil, results.why(there)) end
 		local folder = there.value --: is(folder, folders.Folder)
@@ -25,6 +26,5 @@ function M.file(side, name, told)
 		end)
 	end)
 end
---: is_function(M.file, { carried.Side, String, Function({ Optional(files.File), String }, {}) }, {})
 
 return M

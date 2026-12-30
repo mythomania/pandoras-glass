@@ -51,6 +51,7 @@ end
 -- Colors for who has nothing for "function.call", but for "function".
 local function color_of(colors, name)
 	--: is(colors, Map(String, Number)); is(name, String)
+	--: returns(Optional(Number))
 	local at = name --: is(at, Optional(String))
 	while at do
 		local color = colors[at]
@@ -59,7 +60,6 @@ local function color_of(colors, name)
 	end
 	return nil
 end
---: is_function(color_of, { Map(String, Number), String }, { Optional(Number) })
 
 return function(o)
 	--: is(o, Options)
@@ -81,6 +81,7 @@ return function(o)
 	--: is(glance, document_way.Glance)
 	local function draw(around, offer, place)
 		--: is(around, way.Around); is(offer, Function({ String }, {})); is(place, Optional(String))
+		--: returns(document_way.Drawn)
 		local kept_place = place or "document"
 		-- Why pictures from the web couldn't be loaded, by their address.
 		local is_once, failures = false, {} --: is(failures, Map(String, String))
@@ -92,13 +93,14 @@ return function(o)
 		local document, last, held = nil, nil, {} --: is(document, Optional(documents.Document)); is(last, Optional(results.Running)); is(held, Map(String, documents.Picture))
 		local function style_of(letters)
 			--: is(letters, String)
+			--: returns(layouts.Wanted)
 			local lettered = person.lettered
 			return letters ~= GENERAL and lettered and lettered(TEXT, letters == FIXED and "fixed" or letters) or person.style(TEXT)
 		end
-		--: is_function(style_of, { String }, { layouts.Wanted })
 		local worn, scale = nil, 1 --: is(worn, Optional(seens.Document))
 		local is_closed, code_count, coloring = false, 0, {} --: is(coloring, List(colorers.Colored))
 		local function look()
+			--: returns(from_document.Look)
 			local now = worn
 			if not now then error("nobody has said how the document looks", 0) end
 			local colors = code_colors.changed(now.ink)
@@ -107,9 +109,9 @@ return function(o)
 			return { is_part = place ~= nil, spoken = spoken and css(spoken) or nil, text = ink, faint = pale, back = "transparent", raised = raised, line = css(now.line), accent = css(now.accent), text_px = style_of(GENERAL).size * now.letters * scale,
 				fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = css(colors.added), removed = css(colors.removed), marked = raised }
 		end
-		--: is_function(look, {}, { from_document.Look })
 		local function marks(code, told)
 			--: is(code, documents.Code); is(told, Function({ List(colorers.Mark) }, {}))
+			--: returns()
 			local language = code.language
 			local name = language and languages.called(o.languages(), language:match("^[^%s,{]+") or "")
 			if not name or code_count >= MOST_CODE or #code.text > LONGEST_CODE then return end
@@ -119,7 +121,6 @@ return function(o)
 			coloring[#coloring + 1] = one
 			one.ask(0, #code.text, function(all) if not is_closed then told(all) end end)
 		end
-		--: is_function(marks, { documents.Code, Function({ List(colorers.Mark) }, {}) }, {})
 		local function let_go()
 			for _, one in ipairs(coloring) do one.close() end
 			coloring, code_count = {}, 0
@@ -261,7 +262,6 @@ return function(o)
 		end } --: is(own, document_way.Drawn)
 		return own
 	end
-	--: is_function(draw, { way.Around, Function({ String }, {}), Optional(String) }, { document_way.Drawn })
 	local drawing = { draw = draw, glance = glance } --: is(drawing, document_way.Drawing)
 	return drawing
 end

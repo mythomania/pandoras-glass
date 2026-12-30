@@ -59,13 +59,17 @@ local FAR = 5
 local SQUARE = 1024
 local MOST_PIXELS = 2 ^ 28
 
-local function count_of(frame) return frame.width_px * frame.height_px end
---: is_function(count_of, { Frame }, { Number })
+local function count_of(frame)
+	--: is(frame, Frame)
+	--: returns(Number)
+	return frame.width_px * frame.height_px
+end
 
 local function carry_out(job, step, next_)
 	--: is(job, Job)
 	--: is(step, Step)
 	--: is(next_, Function({ Image }, {}))
+	--: returns()
 	local painter, frame = job.options.painter, step.frame
 	local why = painter.why_not(step)
 	if why then return job.fail(results.failed(why)) end
@@ -75,17 +79,18 @@ local function carry_out(job, step, next_)
 		next_(result.value)
 	end))
 end
---: is_function(carry_out, { Job, Step, Function({ Image }, {}) }, {})
 
 local function placed(image, left, top)
 	--: is(image, Image)
+	--: is(left, Number); is(top, Number)
+	--: returns(Image)
 	return { frame = { left_px = left, top_px = top, width_px = image.frame.width_px, height_px = image.frame.height_px }, values = image.values }
 end
---: is_function(placed, { Image, Number, Number }, { Image })
 
 local function pause(job, next_)
 	--: is(job, Job)
 	--: is(next_, Function({}, {}))
+	--: returns()
 	-- Nobody hears of it before paint has returned, and no stack grows with a long list.
 	local is_over = false
 	local function go()
@@ -100,7 +105,6 @@ local function pause(job, next_)
 	end })
 	job.options.tools.wake(go, job.options.tools.now_ms())
 end
---: is_function(pause, { Job, Function({}, {}) }, {})
 
 local paint_picture = nil
 --: is(paint_picture, Optional(Function({ Job, Picture, Number, Number, Frame, Function({ Image }, {}) }, {})))
@@ -108,17 +112,21 @@ local paint_picture = nil
 local function paint(job, picture, scale, at, window, next_)
 	--: is(job, Job)
 	--: is(picture, Picture)
+	--: is(scale, Number); is(at, Number); is(window, Frame); is(next_, Function({ Image }, {}))
+	--: returns()
 	local own = paint_picture
 	if own then own(job, picture, scale, at, window, next_) end
 end
---: is_function(paint, { Job, Picture, Number, Number, Frame, Function({ Image }, {}) }, {})
 
 local function paint_all(job, list, scale, at, window, next_)
 	--: is(job, Job)
 	--: is(list, List(Picture))
 	--: is(next_, Function({ List(Image) }, {}))
+	--: is(scale, Number); is(at, Number); is(window, Frame)
+	--: returns()
 	local all = {} --: is(all, List(Image))
 	local function go_on()
+		--: returns()
 		local one = list[#all + 1]
 		if not one then return next_(all) end
 		paint(job, one, scale, at, window, function(image)
@@ -126,22 +134,22 @@ local function paint_all(job, list, scale, at, window, next_)
 			go_on()
 		end)
 	end
-	--: is_function(go_on, {}, {})
 	go_on()
 end
---: is_function(paint_all, { Job, List(Picture), Number, Number, Frame, Function({ List(Image) }, {}) }, {})
 
 local function noise(job, picture, window, next_)
 	--: is(job, Job)
 	--: is(picture, pictures.Noise)
 	--: is(window, Frame)
 	--: is(next_, Function({ Image }, {}))
+	--: returns()
 	local out, squares = images.new(job.options.memory, window), {}
 	--: is(squares, List(Frame))
 	for y = floor(window.top_px / SQUARE), ceil((window.top_px + window.height_px) / SQUARE) - 1 do
 		for x = floor(window.left_px / SQUARE), ceil((window.left_px + window.width_px) / SQUARE) - 1 do squares[#squares + 1] = { left_px = x * SQUARE, top_px = y * SQUARE, width_px = SQUARE, height_px = SQUARE } end
 	end
 	local function go_on()
+		--: returns()
 		local square = table.remove(squares)
 		if not square then return next_(out) end
 		-- Another seed for each square, below 2^31, as programs want it.
@@ -154,10 +162,8 @@ local function noise(job, picture, window, next_)
 			go_on()
 		end)
 	end
-	--: is_function(go_on, {}, {})
 	go_on()
 end
---: is_function(noise, { Job, pictures.Noise, Frame, Function({ Image }, {}) }, {})
 
 local function turned(job, picture, scale, at, window, next_)
 	--: is(job, Job)
@@ -166,6 +172,7 @@ local function turned(job, picture, scale, at, window, next_)
 	--: is(at, Number)
 	--: is(window, Frame)
 	--: is(next_, Function({ Image }, {}))
+	--: returns()
 	local memory, degrees, inner = job.options.memory, values.at(picture.degrees_clockwise, at) % 360, pictures.frame_at(picture.picture, at)
 	if not inner then return job.fail(results.failed("what goes on for ever has no middle to be turned around: frame it first")) end
 	local own = images.whole(inner, scale)
@@ -182,7 +189,6 @@ local function turned(job, picture, scale, at, window, next_)
 			function(done) next_(images.cut(memory, done, window)) end)
 	end)
 end
---: is_function(turned, { Job, pictures.Turned, Number, Number, Frame, Function({ Image }, {}) }, {})
 
 local function painted(job, picture, scale, at, window, next_)
 	--: is(job, Job)
@@ -191,14 +197,18 @@ local function painted(job, picture, scale, at, window, next_)
 	--: is(at, Number)
 	--: is(window, Frame)
 	--: is(next_, Function({ Image }, {}))
+	--: returns()
 	local memory = job.options.memory
 	local own = pictures.frame_at(picture, at)
 	-- Its edges, and what of them is wanted.
 	local whole = own and images.whole(own, scale) or window
 	local wanted = images.intersection(whole, window)
 	if own and (own.width_px <= 0 or own.height_px <= 0) or count_of(wanted) <= 0 then return next_(images.new(memory, window)) end
-	local function cut(image) next_(images.cut(memory, image, window)) end
-	--: is_function(cut, { Image }, {})
+	local function cut(image)
+		--: is(image, Image)
+		--: returns()
+		next_(images.cut(memory, image, window))
+	end
 	if picture.is == "given" then
 		local source = picture.source
 		return job.steps.now(source.read(at, function(result)
@@ -289,7 +299,6 @@ local function painted(job, picture, scale, at, window, next_)
 		end)
 	else return paint(job, pictures.simplified(picture), scale, at, window, next_) end
 end
---: is_function(painted, { Job, Picture, Number, Number, Frame, Function({ Image }, {}) }, {})
 
 paint_picture = function(job, picture, scale, at, window, next_)
 	--: is(picture, Picture)
@@ -313,6 +322,7 @@ function M.paint(options, wanted, told)
 	--: is(options, Options)
 	--: is(wanted, Wanted)
 	--: is(told, results.Told(Image))
+	--: returns(results.Running)
 	local picture = wanted.picture
 	local steps, problem, frame = results.steps(), pictures.problem_of(picture), wanted.frame
 	local own = not problem and pictures.frame_at(picture, wanted.at_seconds) or nil
@@ -325,22 +335,21 @@ function M.paint(options, wanted, told)
 	local is_over = false
 	local function tell(result)
 		--: is(result, results.Result(Image))
+		--: returns()
 		if is_over then return end
 		is_over = true
 		told(result)
 	end
-	--: is_function(tell, { results.Result(Image) }, {})
 	paint({ options = options, steps = steps, fail = tell, painted = painted_before }, picture, wanted.scale, wanted.at_seconds, frame, function(image) tell(results.done(image)) end)
 	return steps.running
 end
---: is_function(M.paint, { Options, Wanted, results.Told(Image) }, { results.Running })
 
 -- For programs that put letters on whole px: how many times as large they should draw them, to be averaged then. Few enough for 400 MB.
 function M.larger(frame)
 	--: is(frame, Frame)
+	--: returns(Number)
 	return max(1, min(16, floor(math.sqrt(5e7 / max(1, frame.width_px * frame.height_px)))))
 end
---: is_function(M.larger, { Frame }, { Number })
 
 -- Any Picture as something that has pixels, for what doesn't want to know how it's made.
 function M.source(options, picture, scale, seconds)
@@ -348,6 +357,7 @@ function M.source(options, picture, scale, seconds)
 	--: is(picture, Picture)
 	--: is(scale, Number)
 	--: is(seconds, Optional(Number))
+	--: returns(Optional(pictures.PictureSource))
 	local own = pictures.frame_of(picture)
 	if not own then return nil end
 	local frame = images.whole(own, scale)
@@ -359,11 +369,11 @@ function M.source(options, picture, scale, seconds)
 		end)
 	end }
 end
---: is_function(M.source, { Options, Picture, Number, Optional(Number) }, { Optional(pictures.PictureSource) })
 
 function M.first_of(tools, painters)
 	--: is(tools, results.Tools)
 	--: is(painters, List(Painter))
+	--: returns(Painter)
 	local names, most_off = {}, 0
 	--: is(names, List(String))
 	for i, one in ipairs(painters) do
@@ -372,6 +382,7 @@ function M.first_of(tools, painters)
 	end
 	local function why_not(step)
 		--: is(step, Step)
+		--: returns(Optional(String))
 		local reasons = {} --: is(reasons, List(String))
 		for i, one in ipairs(painters) do
 			local why = one.why_not(step)
@@ -380,12 +391,10 @@ function M.first_of(tools, painters)
 		end
 		return #reasons > 0 and table.concat(reasons, "; ") or "there is no painter"
 	end
-	--: is_function(why_not, { Step }, { Optional(String) })
 	return { name = table.concat(names, " or "), most_off = most_off, why_not = why_not, paint = function(step, told)
 		for _, one in ipairs(painters) do if not one.why_not(step) then return one.paint(step, told) end end
 		return results.later(tools, told, results.failed(why_not(step) or "nobody can do it"))
 	end }
 end
---: is_function(M.first_of, { results.Tools, List(Painter) }, { Painter })
 
 return M

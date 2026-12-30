@@ -45,6 +45,7 @@ local COUNT = 24
 
 function M.has(ranges, code)
 	--: is(ranges, List(Number)); is(code, Number)
+	--: returns(Boolean)
 	local low, high = 1, math.floor(#ranges / 2)
 	while low <= high do
 		local at = math.floor((low + high) / 2)
@@ -53,19 +54,19 @@ function M.has(ranges, code)
 	end
 	return false
 end
---: is_function(M.has, { List(Number), Number }, { Boolean })
 
 local function has_all(ranges, text)
 	--: is(ranges, List(Number)); is(text, String)
+	--: returns(Boolean)
 	for _, code in ipairs((utf8.decode(text))) do
 		if code ~= 32 and not M.has(ranges, code) then return false end
 	end
 	return true
 end
---: is_function(has_all, { List(Number), String }, { Boolean })
 
 local function best(ranges, languages)
 	--: is(ranges, List(Number)); is(languages, Map(String, Number))
+	--: returns(Optional(Sample))
 	local found, most = nil, -1 --: is(found, Optional(Sample))
 	for _, one in ipairs(WIDE) do
 		local strength = 0
@@ -76,11 +77,11 @@ local function best(ranges, languages)
 	for _, one in ipairs(OTHERS) do if has_all(ranges, one.text) then return one end end
 	return nil
 end
---: is_function(best, { List(Number), Map(String, Number) }, { Optional(Sample) })
 
 -- The first `count` characters that can be seen.
 local function own(ranges, count)
 	--: is(ranges, List(Number)); is(count, Number)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i = 1, #ranges, 2 do
 		for code = ranges[i] or 0, ranges[i + 1] or -1 do
@@ -92,23 +93,22 @@ local function own(ranges, count)
 	end
 	return table.concat(out)
 end
---: is_function(own, { List(Number), Number }, { String })
 
 function M.of(ranges, languages)
 	--: is(ranges, List(Number)); is(languages, Map(String, Number))
+	--: returns(String)
 	local one = best(ranges, languages)
 	return one and one.text or has_all(ranges, EMOJI) and EMOJI or own(ranges, COUNT)
 end
---: is_function(M.of, { List(Number), Map(String, Number) }, { String })
 
 function M.letters(ranges, languages)
 	--: is(ranges, List(Number)); is(languages, Map(String, Number))
+	--: returns(String)
 	local one = best(ranges, languages)
 	if one then return one.letters end
 	if has_all(ranges, EMOJI) then return utf8.char(0x1f600) end
 	for _, other in ipairs(OTHERS) do if has_all(ranges, other.letters) then return other.letters end end
 	return own(ranges, 2)
 end
---: is_function(M.letters, { List(Number), Map(String, Number) }, { String })
 
 return M

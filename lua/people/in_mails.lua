@@ -13,13 +13,16 @@ local results = require("results")
 
 local function in_mails(options)
 	--: is(options, Options)
+	--: returns(people.AddressBook)
 	local function list(told)
 		--: is(told, results.Told(results.Part(Person)))
+		--: returns(Running)
 		local steps, names, order, mine, losses, at = results.steps(), {}, {}, {}, {}, 0
 		--: is(names, Map(String, String)); is(order, List(String)); is(mine, Set(String)); is(losses, List(results.Loss))
 		for _, one in ipairs(options.my_addresses) do mine[one:lower()] = true end
 		local function add(person)
 			--: is(person, mails.Person)
+			--: returns()
 			local address = person.address:lower()
 			if mine[address] or not address:find("^[^@%s]+@[^@%s]+$") then return end
 			if not names[address] then
@@ -28,7 +31,6 @@ local function in_mails(options)
 			end
 			if names[address] == "" then names[address] = person.name end
 		end
-		--: is_function(add, { mails.Person }, {})
 		local function finish()
 			local all = {}
 			--: is(all, List(Person))
@@ -42,6 +44,7 @@ local function in_mails(options)
 			told(results.part(all, nil, losses))
 		end
 		local function next_mailbox()
+			--: returns()
 			at = at + 1
 			local mailbox, count = options.mailboxes[at], 0
 			if not mailbox then return finish() end
@@ -63,11 +66,9 @@ local function in_mails(options)
 			--: is(heard, results.Told(results.Part(mails.Mail)))
 			steps.now(mailbox.list_mails(heard))
 		end
-		--: is_function(next_mailbox, {}, {})
 		next_mailbox()
 		return steps.running
 	end
-	--: is_function(list, { results.Told(results.Part(Person)) }, { Running })
 	return { name = options.name, list_people = list, find_one = function(key, told)
 		-- Who is in it only the mails say.
 		return list(function(listed)
@@ -77,6 +78,5 @@ local function in_mails(options)
 		end)
 	end }
 end
---: is_function(in_mails, { Options }, { people.AddressBook })
 
 return in_mails

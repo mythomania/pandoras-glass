@@ -20,6 +20,7 @@ local sources = require("software.source")
 -- The sections of a desc or files text, each as the list of its lines.
 local function sections(text)
 	--: is(text, String)
+	--: returns(Map(String, List(String)))
 	local all, now = {}, nil --: is(all, Map(String, List(String))); is(now, Optional(List(String)))
 	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 		local name = line:match("^%%(.+)%%$")
@@ -31,7 +32,6 @@ local function sections(text)
 	end
 	return all
 end
---: is_function(sections, { String }, { Map(String, List(String)) })
 
 return function(o)
 	--: is(o, Options)
@@ -41,12 +41,13 @@ return function(o)
 
 	local function first(all, name)
 		--: is(all, Map(String, List(String))); is(name, String)
+		--: returns(Optional(String))
 		local lines = all[name]
 		return lines and lines[1] or nil
 	end
-	--: is_function(first, { Map(String, List(String)), String }, { Optional(String) })
 
 	local function read()
+		--: returns(Optional(List(sources.Package)), List(results.Loss), Optional(String))
 		local names = disk.list(place)
 		if not names then return nil, {}, "can't read " .. place end
 		local all, read_all, by_name, losses = {}, {}, {}, {}
@@ -84,7 +85,6 @@ return function(o)
 		owners = nil
 		return all, losses, nil
 	end
-	--: is_function(read, {}, { Optional(List(sources.Package)), List(results.Loss), Optional(String) })
 
 	local own = { id = "pacman", name = "pacman", list = function(told)
 		--: is(told, results.Told(results.WithLosses(List(sources.Package))))

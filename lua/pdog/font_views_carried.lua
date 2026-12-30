@@ -14,128 +14,144 @@ local FontViews_of = weak.create() --: is(FontViews_of, weak.Weak(carried.Entry,
 local FontViews_at = weak.create() --: is(FontViews_at, weak.Weak(font_views.FontViews, String))
 
 function M.Section(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(font_views.Section))
 	local function write(value, way)
 		--: is(value, font_views.Section)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("first", carried.number.write(value.first, way .. "/first")), carried.field("count", carried.number.write(value.count, way .. "/count")) }) .. "}"
 	end
-	--: is_function(write, { font_views.Section, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(font_views.Section)
 		local f = values.fields(value)
 		return { name = carried.text.read(f.name), first = carried.number.read(f.first), count = carried.number.read(f.count) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { font_views.Section })
-	local function key() return nil end
-	--: is_function(key, { font_views.Section }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Section, { carried.Side }, { carried.Carried(font_views.Section) })
 
 function M.ToDescribe(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(font_views.ToDescribe))
 	local function write(value, way)
 		--: is(value, font_views.ToDescribe)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("index", carried.number.write(value.index, way .. "/index")) }) .. "}"
 	end
-	--: is_function(write, { font_views.ToDescribe, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(font_views.ToDescribe)
 		local f = values.fields(value)
 		return { file = file_carried.File(side).read(f.file), index = carried.number.read(f.index) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { font_views.ToDescribe })
-	local function key() return nil end
-	--: is_function(key, { font_views.ToDescribe }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.ToDescribe, { carried.Side }, { carried.Carried(font_views.ToDescribe) })
 
 function M.Described(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(font_views.Described))
 	local function write(value, way)
 		--: is(value, font_views.Described)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("faces", carried.number.write(value.faces, way .. "/faces")), carried.field("names", carried.list(carried.text, side).write(value.names, way .. "/names")), carried.field("face", carried.content.write(value.face, way .. "/face")), carried.field("sections", carried.list(M.Section(side), side).write(value.sections, way .. "/sections")) }) .. "}"
 	end
-	--: is_function(write, { font_views.Described, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(font_views.Described)
 		local f = values.fields(value)
 		return { faces = carried.number.read(f.faces), names = carried.list(carried.text, side).read(f.names), face = carried.content.read(f.face), sections = carried.list(M.Section(side), side).read(f.sections) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { font_views.Described })
-	local function key() return nil end
-	--: is_function(key, { font_views.Described }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Described, { carried.Side }, { carried.Carried(font_views.Described) })
 
 function M.Codes(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(font_views.Codes))
 	local function write(value, way)
 		--: is(value, font_views.Codes)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("codes", carried.list(carried.number, side).write(value.codes, way .. "/codes")) }) .. "}"
 	end
-	--: is_function(write, { font_views.Codes, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(font_views.Codes)
 		local f = values.fields(value)
 		return { codes = carried.list(carried.number, side).read(f.codes) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { font_views.Codes })
-	local function key() return nil end
-	--: is_function(key, { font_views.Codes }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Codes, { carried.Side }, { carried.Carried(font_views.Codes) })
 
 function M.Named(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(font_views.Named))
 	local function write(value, way)
 		--: is(value, font_views.Named)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("names", carried.list(carried.text, side).write(value.names, way .. "/names")) }) .. "}"
 	end
-	--: is_function(write, { font_views.Named, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(font_views.Named)
 		local f = values.fields(value)
 		return { names = carried.list(carried.text, side).read(f.names) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { font_views.Named })
-	local function key() return nil end
-	--: is_function(key, { font_views.Named }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Named, { carried.Side }, { carried.Carried(font_views.Named) })
 
 function M.Letters(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(font_views.Letters))
 	local function write(value, way)
 		--: is(value, font_views.Letters)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("text", carried.text.write(value.text, way .. "/text")), carried.field("path", carried.text.write(value.path, way .. "/path")), carried.field("left", carried.number.write(value.left, way .. "/left")), carried.field("top", carried.number.write(value.top, way .. "/top")), carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")) }) .. "}"
 	end
-	--: is_function(write, { font_views.Letters, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(font_views.Letters)
 		local f = values.fields(value)
 		return { text = carried.text.read(f.text), path = carried.text.read(f.path), left = carried.number.read(f.left), top = carried.number.read(f.top), width = carried.number.read(f.width), height = carried.number.read(f.height) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { font_views.Letters })
-	local function key() return nil end
-	--: is_function(key, { font_views.Letters }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Letters, { carried.Side }, { carried.Carried(font_views.Letters) })
 
 function M.FontViews(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(font_views.FontViews))
 	local function write(value, way)
 		--: is(value, font_views.FontViews)
 		--: is(way, String)
+		--: returns(String)
 		local at = FontViews_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -158,9 +174,9 @@ function M.FontViews(side)
 		FontViews_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { font_views.FontViews, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(font_views.FontViews)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -175,11 +191,11 @@ function M.FontViews(side)
 		FontViews_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { font_views.FontViews })
-	local function key() return nil end
-	--: is_function(key, { font_views.FontViews }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.FontViews, { carried.Side }, { carried.Carried(font_views.FontViews) })
 
 return M

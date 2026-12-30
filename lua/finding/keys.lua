@@ -7,6 +7,7 @@ local hash = require("web.hash")
 local M = {}
 
 function M.new()
+	--: returns(Function({ String }, { String }))
 	local counts, taken = {}, {}
 	--: is(counts, Map(String, Number)); is(taken, Set(String))
 	return function(key)
@@ -19,18 +20,17 @@ function M.new()
 		return own
 	end
 end
---: is_function(M.new, {}, { Function({ String }, { String }) })
 
 -- 128 bits, so accidental collisions are practically impossible.
 local DIGITS = 32
 
 function M.of_content(texts)
 	--: is(texts, List(String))
+	--: returns(String)
 	local all = {}
 	--: is(all, List(String))
 	for i, one in ipairs(texts) do all[i] = #one .. " " .. one end
 	return hash.hex(hash.sha256(table.concat(all))):sub(1, DIGITS)
 end
---: is_function(M.of_content, { List(String) }, { String })
 
 return M

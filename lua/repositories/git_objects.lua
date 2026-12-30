@@ -29,23 +29,34 @@ local FAN_AT, IDS_AT = 8, 8 + 1024
 
 local function number(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Number)
 	local a, b, c, d = text:byte(at + 1, at + 4)
 	if not d then error("an index ends too early", 0) end
 	return (a or 0) * 2 ^ 24 + (b or 0) * 2 ^ 16 + (c or 0) * 256 + d
 end
---: is_function(number, { String, Number }, { Number })
-local function hex(bytes) return (bytes:gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end)) end
---: is_function(hex, { String }, { String })
-local function binary(text) return (text:gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end)) end
---: is_function(binary, { String }, { String })
-local function is_id(text) return (#text == 40 or #text == 64) and not text:find("%X") end
---: is_function(is_id, { String }, { Boolean })
+local function hex(bytes)
+	--: is(bytes, String)
+	--: returns(String)
+	return (bytes:gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
+end
+local function binary(text)
+	--: is(text, String)
+	--: returns(String)
+	return (text:gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end))
+end
+local function is_id(text)
+	--: is(text, String)
+	--: returns(Boolean)
+	return (#text == 40 or #text == 64) and not text:find("%X")
+end
 
 -- What a difference makes of the bytes that it's for.
 local function patched(before, delta, most)
 	--: is(before, String); is(delta, String); is(most, Number)
+	--: returns(String)
 	local at = 1
 	local function size()
+		--: returns(Number)
 		local value, by = 0, 1
 		while true do
 			local byte = delta:byte(at)
@@ -54,7 +65,6 @@ local function patched(before, delta, most)
 			if byte < 128 then return value end
 		end
 	end
-	--: is_function(size, {}, { Number })
 	local from, to = size(), size()
 	if from ~= #before or to > most then error(to > most and "it's too large" or "a difference is for another object", 0) end
 	local out, made = {}, 0 --: is(out, List(String))
@@ -84,15 +94,16 @@ local function patched(before, delta, most)
 	if made ~= to then error("a difference makes less than it says", 0) end
 	return table.concat(out)
 end
---: is_function(patched, { String, String, Number }, { String })
 
 function M.committed(source, decoder, path, known, most)
 	--: is(source, Source); is(decoder, Decoder); is(path, String); is(known, String); is(most, Number)
+	--: returns(Found)
 	local packs = nil --: is(packs, Optional(List(Pack)))
 
 	-- Unpacks what begins at a byte of a file, up to `size` bytes, or all of it if that's nil. begins: what was read from there already.
 	local function unpacked(name, at, begins, size)
 		--: is(name, String); is(at, Number); is(begins, String); is(size, Optional(Number))
+		--: returns(String)
 		local own, out, made, piece = decoder(), {}, 0, begins --: is(out, List(String))
 		if size and size > most then error("it's too large", 0) end
 		while true do
@@ -110,10 +121,10 @@ function M.committed(source, decoder, path, known, most)
 		if size and made ~= size then error("an object ends too early", 0) end
 		return table.concat(out)
 	end
-	--: is_function(unpacked, { String, Number, String, Optional(Number) }, { String })
 
 	local function loose(id)
 		--: is(id, String)
+		--: returns(Optional(Object))
 		local name = "objects/" .. id:sub(1, 2) .. "/" .. id:sub(3)
 		local begins = source.read(name, 0, PIECE)
 		if not begins then return nil end
@@ -123,9 +134,9 @@ function M.committed(source, decoder, path, known, most)
 		local own = { kind = kind, bytes = all:sub(at) } --: is(own, Object)
 		return own
 	end
-	--: is_function(loose, { String }, { Optional(Object) })
 
 	local function all_packs()
+		--: returns(List(Pack))
 		local all = packs
 		if all then return all end
 		all = {} --: is(all, List(Pack))
@@ -139,11 +150,11 @@ function M.committed(source, decoder, path, known, most)
 		packs = all
 		return all
 	end
-	--: is_function(all_packs, {}, { List(Pack) })
 
 	-- Where in a pack an object is.
 	local function place_in(pack, id)
 		--: is(pack, Pack); is(id, String)
+		--: returns(Optional(Number))
 		local index, wide = pack.name .. ".idx", #id
 		local first = id:byte() or 0
 		local low, high = first > 0 and number(pack.fan, (first - 1) * 4) or 0, number(pack.fan, first * 4)
@@ -168,10 +179,10 @@ function M.committed(source, decoder, path, known, most)
 		end
 		return nil
 	end
-	--: is_function(place_in, { Pack, String }, { Optional(Number) })
 
 	local function find(id)
 		--: is(id, String)
+		--: returns(Optional(Pack), Number)
 		local wanted, all = binary(id), all_packs()
 		for i, pack in ipairs(all) do
 			local place = place_in(pack, wanted)
@@ -184,21 +195,21 @@ function M.committed(source, decoder, path, known, most)
 		end
 		return nil, 0
 	end
-	--: is_function(find, { String }, { Optional(Pack), Number })
 
 	local function packed(pack, place, wide)
 		--: is(pack, Pack); is(place, Number); is(wide, Number)
+		--: returns(Object)
 		local name, deltas = pack.name .. ".pack", {} --: is(deltas, List(String))
 		while #deltas <= LONGEST_CHAIN do
 			local begins = source.read(name, place, FIRST) or ""
 			local at = 1
 			local function byte()
+				--: returns(Number)
 				local one = begins:byte(at)
 				if not one then error("a pack ends too early", 0) end
 				at = at + 1
 				return one
 			end
-			--: is_function(byte, {}, { Number })
 			local one = byte()
 			local kind, size, by = math.floor(one / 16) % 8, one % 16, 16
 			while one >= 128 do
@@ -232,10 +243,10 @@ function M.committed(source, decoder, path, known, most)
 		end
 		error("a pack has a chain without an end", 0)
 	end
-	--: is_function(packed, { Pack, Number, Number }, { Object })
 
 	local function object(id, kind)
 		--: is(id, String); is(kind, String)
+		--: returns(String)
 		local own = loose(id)
 		if not own then
 			local pack, place = find(id)
@@ -245,10 +256,10 @@ function M.committed(source, decoder, path, known, most)
 		if own.kind ~= kind then error("an object is of another kind", 0) end
 		return own.bytes
 	end
-	--: is_function(object, { String, String }, { String })
 
 	-- The commit that HEAD leads to; nil: there is none yet.
 	local function head()
+		--: returns(Optional(String))
 		local name = "HEAD"
 		for _ = 1, DEEPEST_REF do
 			local said = (source.read(name, 0, SMALL) or ""):match("^[^\r\n]*") or ""
@@ -263,7 +274,6 @@ function M.committed(source, decoder, path, known, most)
 		end
 		return nil
 	end
-	--: is_function(head, {}, { Optional(String) })
 
 	local commit = head()
 	if not commit then return { is = "none", why = "there is no commit" } end
@@ -291,6 +301,5 @@ function M.committed(source, decoder, path, known, most)
 	if #bytes < 1024 and bytes:find("version https://git-lfs", 1, true) == 1 then return { is = "none", why = "Git LFS keeps its content elsewhere" } end
 	return { is = "text", id = id, bytes = bytes }
 end
---: is_function(M.committed, { Source, Decoder, String, String, Number }, { Found })
 
 return M

@@ -18,6 +18,7 @@ local number = font_file.number
 
 function M.features(all)
 	--: is(all, List(memories.View))
+	--: returns(List(Feature))
 	local out, by_tag = {}, {} --: is(out, List(Feature)); is(by_tag, Map(String, Feature))
 	for _, view in ipairs(all) do
 		local list = number(view, 6, 2)
@@ -42,18 +43,18 @@ function M.features(all)
 	table.sort(out, function(a, b) return a.tag < b.tag end)
 	return out
 end
---: is_function(M.features, { List(memories.View) }, { List(Feature) })
 
 -- 16.16, signed.
 local function fixed(view, at)
 	--: is(view, memories.View); is(at, Number)
+	--: returns(Optional(Number))
 	local value = number(view, at, 4)
 	return value and (value >= 2 ^ 31 and value - 2 ^ 32 or value) / 65536 or nil
 end
---: is_function(fixed, { memories.View, Number }, { Optional(Number) })
 
 function M.variations(fvar)
 	--: is(fvar, memories.View)
+	--: returns(Variations)
 	local axes, styles = {}, {} --: is(axes, List(Axis)); is(styles, List(Style))
 	local at, count, wide, how_many, style_wide = number(fvar, 4, 2) or 0, number(fvar, 8, 2) or 0, number(fvar, 10, 2) or 0, number(fvar, 12, 2) or 0, number(fvar, 14, 2) or 0
 	if count > MOST_AXES or wide < 20 then return { axes = axes, styles = styles } end
@@ -71,6 +72,5 @@ function M.variations(fvar)
 	end
 	return { axes = axes, styles = styles }
 end
---: is_function(M.variations, { memories.View }, { Variations })
 
 return M

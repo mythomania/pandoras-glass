@@ -38,23 +38,24 @@ M.BUTTONS = "buttons"
 
 local function halo_of(name, colors)
 	--: is(name, String); is(colors, markings.Colors)
+	--: returns(Optional(looks.Halo))
 	local halo = colors.halo
 	if not halo then return nil end
 	return { color = looks.color(name, halo.color), wide = halo.wide }
 end
---: is_function(halo_of, { String, markings.Colors }, { Optional(looks.Halo) })
 
 local function danger_halo(name, colors)
 	--: is(name, String); is(colors, markings.Colors)
+	--: returns(Optional(looks.Halo))
 	local halo = colors.danger_halo
 	return halo and { color = looks.color(name, halo.color), wide = halo.wide } or nil
 end
---: is_function(danger_halo, { String, markings.Colors }, { Optional(looks.Halo) })
 local DESTRUCTIVE, ON = { "destructive" }, { "on" } --: is(DESTRUCTIVE, List(String)); is(ON, List(String))
 
 local with_rules = weak.create() --: is(with_rules, weak.Weak(looks.Sheet, looks.Sheet))
 function M.with_rules(sheet, seen)
 	--: is(sheet, looks.Sheet); is(seen, seens.Seen)
+	--: returns(looks.Sheet)
 	local known = with_rules.get(sheet)
 	if known then return known end
 	local marking, panel, changed = seen.marking, seen.panel, code_colors.changed(seen.colors.ink)
@@ -101,7 +102,6 @@ function M.with_rules(sheet, seen)
 	with_rules.set(sheet, out)
 	return out
 end
---: is_function(M.with_rules, { looks.Sheet, seens.Seen }, { looks.Sheet })
 
 -- So many lines of changes are shown at once.
 local MOST_CHANGED = 1000
@@ -109,6 +109,7 @@ local MOST_CHANGED = 1000
 -- A minus or plus before each line says it without colors, too.
 function M.changes(difference, go, rule)
 	--: is(difference, Difference); is(go, Function({ Number }, {})); is(rule, Rule)
+	--: returns(things.Group)
 	local regions, left = difference.regions, MOST_CHANGED
 	local children = { { kind = "text", key = "count", look = rule("bar_pale"), text = #regions == 1 and "1 change" or #regions .. " changes", live = "status" } } --: is(children, List(things.Thing))
 	for _, region in ipairs(regions) do
@@ -134,17 +135,17 @@ function M.changes(difference, go, rule)
 	end
 	return { kind = "group", key = "changes", look = rule("changes"), label = "Changes", children = children }
 end
---: is_function(M.changes, { Difference, Function({ Number }, {}), Rule }, { things.Group })
 
 -- Exactly one of these, as a list's source.
 local function source_of(all)
 	--: is(all, List(choosers.Choice))
+	--: returns(controls.Source)
 	local function find(id)
 		--: is(id, String)
+		--: returns(Optional(Number))
 		for i, one in ipairs(all) do if one.id == id then return i end end
 		return nil
 	end
-	--: is_function(find, { String }, { Optional(Number) })
 	return { count = function() return #all end, key_at = function(i)
 		local one = all[i]
 		return one and one.id or nil
@@ -157,11 +158,11 @@ local function source_of(all)
 		return i, i ~= nil
 	end }
 end
---: is_function(source_of, { List(choosers.Choice) }, { controls.Source })
 
 -- The panel of a ui.chooser. What can be set is in fields of the browser.
 local function panel_of(own, is_open, close, rule)
 	--: is(own, choosers.Chooser); is(is_open, Boolean); is(close, Function({}, {})); is(rule, Rule)
+	--: returns(things.Dialog)
 	local children = {} --: is(children, List(things.Thing))
 	if is_open then
 		local field, clear = own.field, own.clear
@@ -203,10 +204,10 @@ local function panel_of(own, is_open, close, rule)
 	end
 	return { kind = "dialog", key = "chooser " .. own.id, look = rule("bar_panel"), name = own.label, open = is_open, close = close, children = children }
 end
---: is_function(panel_of, { choosers.Chooser, Boolean, Function({}, {}), Rule }, { things.Dialog })
 
 function M.new(picture_of)
 	--: is(picture_of, PictureOf)
+	--: returns(Bar)
 	-- Pictures that are only made of colors and lines, by their names.
 	local drawn = {} --: is(drawn, Map(String, paints.Image))
 	local function draw(name, side, inside)
@@ -217,13 +218,13 @@ function M.new(picture_of)
 	-- One of ui.signs' in this color: the same shapes as beside a window. nil: there is no such sign.
 	local function sign_picture(name, color)
 		--: is(name, Optional(String)); is(color, Number)
+		--: returns(Optional(String))
 		if not name then return nil end
 		local strokes, solids = signs.path(name)
 		if not strokes or not solids then return nil end
 		local hex = looks.hex(color)
 		return draw("sign " .. name .. " " .. color, signs.SIDE, '<path d="' .. strokes .. '" fill="none" stroke="' .. hex .. '" stroke-width="' .. tostring(signs.WIDE) .. '" stroke-linecap="round" stroke-linejoin="round"/><path d="' .. solids .. '" fill="' .. hex .. '"/>')
 	end
-	--: is_function(sign_picture, { Optional(String), Number }, { Optional(String) })
 	-- One that is transparent is crossed out.
 	local function swatch(color)
 		--: is(color, Number)
@@ -234,6 +235,7 @@ function M.new(picture_of)
 	-- What a View's toolbar has in it now, as things.
 	local function tools_of(own, run, rule, color)
 		--: is(own, toolbars.Toolbar); is(run, Optional(Function({ String }, {}))); is(rule, Rule); is(color, Number)
+		--: returns(things.Group)
 		local out = {} --: is(out, List(things.Thing))
 		for _, part in ipairs(own.parts()) do
 			if part.is == "button" then
@@ -252,7 +254,6 @@ function M.new(picture_of)
 		end
 		return { kind = "group", key = "toolbar " .. own.id, look = rule("bar_toolbar"), label = own.label, children = out }
 	end
-	--: is_function(tools_of, { toolbars.Toolbar, Optional(Function({ String }, {})), Rule, Number }, { things.Group })
 
 	return { pictures = function(name) return drawn[name] end, of = function(o)
 		local rule, seen, open_chooser = o.rule, o.seen, o.open_chooser
@@ -260,10 +261,10 @@ function M.new(picture_of)
 		local shows, ink = seen.button_content, seen.colors.ink
 		local function pictured(name, is_destructive)
 			--: is(name, Optional(String)); is(is_destructive, Optional(Boolean))
+			--: returns(Optional(String))
 			if shows == "label" then return nil end
 			return sign_picture(name, is_destructive and seen.marking.danger or ink)
 		end
-		--: is_function(pictured, { Optional(String), Optional(Boolean) }, { Optional(String) })
 		local path, bar, tools, first, choices, actions, last = {}, {}, {}, {}, {}, {}, {}
 		--: is(path, List(things.Thing)); is(bar, List(things.Thing)); is(tools, List(things.Thing)); is(first, List(things.Thing)); is(choices, List(things.Thing)); is(actions, List(things.Thing)); is(last, List(things.Thing))
 		local playing = {} --: is(playing, List(things.Thing))
@@ -373,6 +374,5 @@ function M.new(picture_of)
 		return { group = { kind = "group", key = "bar", look = rule("bar"), children = children }, panels = panels }
 	end }
 end
---: is_function(M.new, { PictureOf }, { Bar })
 
 return M

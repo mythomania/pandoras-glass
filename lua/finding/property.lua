@@ -40,23 +40,35 @@ local M = {}
 
 M.names = { tag = "tag", title = "title", note = "note", person = "person", text = "text" }
 
-function M.tag(text) return { is = "text", name = M.names.tag, text = text } end
---: is_function(M.tag, { String }, { Text })
-function M.title(text) return { is = "text", name = M.names.title, text = text } end
---: is_function(M.title, { String }, { Text })
-function M.note(text) return { is = "text", name = M.names.note, text = text } end
---: is_function(M.note, { String }, { Text })
-function M.person(name) return { is = "text", name = M.names.person, text = name } end
---: is_function(M.person, { String }, { Text })
+function M.tag(text)
+	--: is(text, String)
+	--: returns(Text)
+	return { is = "text", name = M.names.tag, text = text }
+end
+function M.title(text)
+	--: is(text, String)
+	--: returns(Text)
+	return { is = "text", name = M.names.title, text = text }
+end
+function M.note(text)
+	--: is(text, String)
+	--: returns(Text)
+	return { is = "text", name = M.names.note, text = text }
+end
+function M.person(name)
+	--: is(name, String)
+	--: returns(Text)
+	return { is = "text", name = M.names.person, text = name }
+end
 
 function M.typed(text)
 	--: is(text, String)
+	--: returns(List(Condition))
 	local all = {}
 	--: is(all, List(Condition))
 	for word in text:gmatch("%S+") do all[#all + 1] = { is = "text has", name = nil, text = word } end
 	return all
 end
---: is_function(M.typed, { String }, { List(Condition) })
 
 local function as_it_is(text) return text end
 
@@ -65,6 +77,7 @@ local function holds(properties, wanted, unread, seen)
 	--: is(properties, List(Property))
 	--: is(wanted, Condition)
 	--: is(unread, List(UnreadText)); is(seen, Function({ String }, { String }))
+	--: returns(Optional(Boolean), Optional(UnreadText))
 	if wanted.is == "not" then
 		local is_so, open = holds(properties, wanted.condition, unread, seen)
 		if open then return nil, open end
@@ -105,12 +118,12 @@ local function holds(properties, wanted, unread, seen)
 	end
 	return false, nil
 end
---: is_function(holds, { List(Property), Condition, List(UnreadText), Function({ String }, { String }) }, { Optional(Boolean), Optional(UnreadText) })
 
 local function all_hold(properties, conditions, unread, seen)
 	--: is(properties, List(Property))
 	--: is(conditions, List(Condition))
 	--: is(unread, Optional(List(UnreadText))); is(seen, Function({ String }, { String }))
+	--: returns(Optional(Boolean), Optional(UnreadText))
 	local first = nil
 	--: is(first, Optional(UnreadText))
 	for _, one in ipairs(conditions) do
@@ -121,14 +134,20 @@ local function all_hold(properties, conditions, unread, seen)
 	if first then return nil, first end
 	return true, nil
 end
---: is_function(all_hold, { List(Property), List(Condition), Optional(List(UnreadText)), Function({ String }, { String }) }, { Optional(Boolean), Optional(UnreadText) })
-function M.fits(properties, conditions, unread) return all_hold(properties, conditions, unread, fold) end
---: is_function(M.fits, { List(Property), List(Condition), Optional(List(UnreadText)) }, { Optional(Boolean), Optional(UnreadText) })
-function M.fits_folded(properties, conditions, unread) return all_hold(properties, conditions, unread, as_it_is) end
---: is_function(M.fits_folded, { List(Property), List(Condition), Optional(List(UnreadText)) }, { Optional(Boolean), Optional(UnreadText) })
+function M.fits(properties, conditions, unread)
+	--: is(properties, List(Property)); is(conditions, List(Condition)); is(unread, Optional(List(UnreadText)))
+	--: returns(Optional(Boolean), Optional(UnreadText))
+	return all_hold(properties, conditions, unread, fold)
+end
+function M.fits_folded(properties, conditions, unread)
+	--: is(properties, List(Property)); is(conditions, List(Condition)); is(unread, Optional(List(UnreadText)))
+	--: returns(Optional(Boolean), Optional(UnreadText))
+	return all_hold(properties, conditions, unread, as_it_is)
+end
 
 function M.folded(properties)
 	--: is(properties, List(Property))
+	--: returns(List(Property))
 	local all = {}
 	--: is(all, List(Property))
 	for _, one in ipairs(properties) do
@@ -136,9 +155,9 @@ function M.folded(properties)
 	end
 	return all
 end
---: is_function(M.folded, { List(Property) }, { List(Property) })
 function M.folded_conditions(conditions)
 	--: is(conditions, List(Condition))
+	--: returns(List(Condition))
 	local all = {}
 	--: is(all, List(Condition))
 	for _, one in ipairs(conditions) do
@@ -155,10 +174,10 @@ function M.folded_conditions(conditions)
 	end
 	return all
 end
---: is_function(M.folded_conditions, { List(Condition) }, { List(Condition) })
 
 function M.depends_on(condition, name)
 	--: is(condition, Condition); is(name, String)
+	--: returns(Boolean)
 	if condition.is == "not" then return M.depends_on(condition.condition, name) end
 	if condition.is == "any of" then
 		for _, one in ipairs(condition.conditions) do if M.depends_on(one, name) then return true end end
@@ -168,16 +187,15 @@ function M.depends_on(condition, name)
 	if condition.is == "text is" then return condition.name == nil or condition.name == name end
 	return condition.name == name
 end
---: is_function(M.depends_on, { Condition, String }, { Boolean })
 
 function M.texts(properties, name)
 	--: is(properties, List(Property))
 	--: is(name, String)
+	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
 	for _, own in ipairs(properties) do if own.is == "text" then if own.name == name then all[#all + 1] = own.text end else continue end end
 	return all
 end
---: is_function(M.texts, { List(Property), String }, { List(String) })
 
 return M

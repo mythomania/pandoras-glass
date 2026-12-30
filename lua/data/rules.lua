@@ -26,9 +26,11 @@ local MANY = 1000
 
 function M.new(spoken, description)
 	--: is(spoken, language.Language); is(description, Optional(descriptions.Description))
+	--: returns(Rules)
 	local names = description and description.names or {} --: is(names, types.Names)
 	local function within_of(now, inside, type_)
 		--: is(now, Doc); is(inside, Inside); is(type_, Optional(Type))
+		--: returns(Optional(Type))
 		if not type_ or inside.at == language.WHOLE then return type_ end
 		local by_name = nil --: is(by_name, Optional(Map(String, Entry)))
 		return descriptions.within(type_, names, inside.kind, function(name)
@@ -43,17 +45,17 @@ function M.new(spoken, description)
 			return { kind = one.kind, said = (spoken.typed_of(now, one)) }
 		end)
 	end
-	--: is_function(within_of, { Doc, Inside, Optional(Type) }, { Optional(Type) })
 	local function child(inside, within, name)
 		--: is(inside, Inside); is(within, Optional(Type)); is(name, Optional(String))
+		--: returns(Optional(Type), Optional(String))
 		if not within then return nil, nil end
 		if inside.at == language.WHOLE then return descriptions.plain(within, names), nil end
 		local own, about = descriptions.child(within, name)
 		return own and descriptions.plain(own, names), about
 	end
-	--: is_function(child, { Inside, Optional(Type), Optional(String) }, { Optional(Type), Optional(String) })
 	local function missing(now, one, type_)
 		--: is(now, Doc); is(one, Entry); is(type_, Optional(Type))
+		--: returns(Optional(String))
 		if one.kind ~= "record" or one.count > MANY or not type_ then return nil end
 		local inside = now.inside(one.value_from, one.key)
 		local within = within_of(now, inside, type_)
@@ -65,10 +67,10 @@ function M.new(spoken, description)
 		local all = descriptions.missing(within, function(name) return there[name] == true end)
 		return #all > 0 and "Missing: " .. table.concat(all, ", ") .. "." or nil
 	end
-	--: is_function(missing, { Doc, Entry, Optional(Type) }, { Optional(String) })
 	-- Its type, what it's for, and what only the description finds wrong with it.
 	local function judged(now, inside, within, one)
 		--: is(now, Doc); is(inside, Inside); is(within, Optional(Type)); is(one, Entry)
+		--: returns(Optional(Type), Optional(String), Optional(String))
 		local why, name = nil, one.name --: is(why, Optional(String))
 		if not within or one.kind == "comment" then return nil, nil, nil end
 		local own_type, about = child(inside, within, name)
@@ -79,16 +81,16 @@ function M.new(spoken, description)
 		end
 		return own_type, about, why
 	end
-	--: is_function(judged, { Doc, Inside, Optional(Type), Entry }, { Optional(Type), Optional(String), Optional(String) })
 	local function said(now, inside, within, one)
 		--: is(now, Doc); is(inside, Inside); is(within, Optional(Type)); is(one, Entry)
+		--: returns(Optional(Type), Optional(String), Optional(String))
 		local own_type, about, why = judged(now, inside, within, one)
 		return own_type, about, why and one.why and why .. " " .. one.why or why or one.why
 	end
-	--: is_function(said, { Doc, Inside, Optional(Type), Entry }, { Optional(Type), Optional(String), Optional(String) })
 	-- What only the description finds wrong, in all that is in one.
 	local function look(now, inside, given, out, pause)
 		--: is(now, Doc); is(inside, Inside); is(given, Optional(Type)); is(out, List(Found)); is(pause, Function({}, {}))
+		--: returns()
 		local within = within_of(now, inside, given)
 		if not within then return end
 		for i = 1, inside.size do
@@ -101,7 +103,6 @@ function M.new(spoken, description)
 			if language.holds_others(one) and one.count > 0 then look(now, now.inside(one.value_from, one.key), is_top and within or own_type, out, pause) end
 		end
 	end
-	--: is_function(look, { Doc, Inside, Optional(Type), List(Found), Function({}, {}) }, {})
 	return { within = within_of, child = child, missing = missing, said = said, top = function() return description and descriptions.plain(description.type, names) or nil end, mistakes = function(doc, pause)
 		--: is(doc, Doc); is(pause, Function({}, {}))
 		local both, further, i = {}, {}, 1 --: is(both, List(Found)); is(further, List(Found))
@@ -126,6 +127,5 @@ function M.new(spoken, description)
 		return both
 	end }
 end
---: is_function(M.new, { language.Language, Optional(descriptions.Description) }, { Rules })
 
 return M

@@ -27,25 +27,26 @@ local LISTED, END, END_64, PLACE_64, END_64_BYTES, ALL_ONES_16, ALL_ONES, IS_UTF
 
 local function two(value)
 	--: is(value, Number)
+	--: returns(String)
 	return string.char(value % 256, math.floor(value / 256) % 256)
 end
---: is_function(two, { Number }, { String })
 M.two = two
 local function four(value)
 	--: is(value, Number)
+	--: returns(String)
 	return two(value % 65536) .. two(math.floor(value / 65536))
 end
---: is_function(four, { Number }, { String })
 M.four = four
 local function eight(value)
 	--: is(value, Number)
+	--: returns(String)
 	return four(value % 2 ^ 32) .. four(math.floor(value / 2 ^ 32))
 end
---: is_function(eight, { Number }, { String })
 M.eight = eight
 -- 4.4.6: since 1980, in steps of two seconds
 function M.written_time(unix)
 	--: is(unix, Number)
+	--: returns(String)
 	local days = math.floor(unix / 86400)
 	-- Howard Hinnant's civil_from_days
 	local shifted = days + 719468
@@ -61,9 +62,9 @@ function M.written_time(unix)
 	local second = math.floor(unix % 86400)
 	return two(math.floor(second / 3600) * 2048 + math.floor(second / 60) % 60 * 32 + math.floor(second % 60 / 2)) .. two((year - 1980) * 512 + month * 32 + day)
 end
---: is_function(M.written_time, { Number }, { String })
 local function is_utf8(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	local left = 0
 	for i = 1, #text do
 		local byte = text:byte(i) or 0
@@ -77,15 +78,15 @@ local function is_utf8(text)
 	end
 	return left == 0
 end
---: is_function(is_utf8, { String }, { Boolean })
 function M.utf8_flag(path)
 	--: is(path, String)
+	--: returns(Number)
 	return is_utf8(path) and path:find("[\128-\255]") and IS_UTF8 or 0
 end
---: is_function(M.utf8_flag, { String }, { Number })
 
 function M.listed(entry, path, from)
 	--: is(entry, Entry); is(path, String); is(from, Number)
+	--: returns(String)
 	-- 4.5.3: only those that don't fit, in this order
 	local long = (entry.size >= ALL_ONES and eight(entry.size) or "") .. (entry.packed_bytes >= ALL_ONES and eight(entry.packed_bytes) or "") .. (from >= ALL_ONES and eight(from) or "")
 	local extra = (long ~= "" and "\1\0" .. two(#long) .. long or "") .. entry.extra
@@ -93,16 +94,15 @@ function M.listed(entry, path, from)
 		.. four(math.min(entry.packed_bytes, ALL_ONES)) .. four(math.min(entry.size, ALL_ONES)) .. two(#path) .. two(#extra) .. two(#entry.comment) .. "\0\0" .. two(entry.inner) .. four(entry.outer)
 		.. four(math.min(from, ALL_ONES)) .. path .. extra .. entry.comment
 end
---: is_function(M.listed, { Entry, String, Number }, { String })
 
 function M.ending(count, directory, from, comment)
 	--: is(count, Number); is(directory, String); is(from, Number); is(comment, String)
+	--: returns(String)
 	local long = ""
 	if count >= ALL_ONES_16 or #directory >= ALL_ONES or from >= ALL_ONES then
 		long = END_64 .. eight(END_64_BYTES - 12) .. two(UNIX) .. two(NEEDS_64) .. four(0) .. four(0) .. eight(count) .. eight(count) .. eight(#directory) .. eight(from) .. PLACE_64 .. four(0) .. eight(from + #directory) .. four(1)
 	end
 	return directory .. long .. END .. "\0\0\0\0" .. two(math.min(count, ALL_ONES_16)):rep(2) .. four(math.min(#directory, ALL_ONES)) .. four(math.min(from, ALL_ONES)) .. comment
 end
---: is_function(M.ending, { Number, String, Number, String }, { String })
 
 return M

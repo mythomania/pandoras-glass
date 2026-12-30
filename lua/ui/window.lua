@@ -121,13 +121,13 @@ local function along_of(list, x, y, w, h)
 	--: is(y, Number)
 	--: is(w, Number)
 	--: is(h, Number)
+	--: returns(Optional(windows.Icon))
 	if w <= 0 or h <= 0 then return nil end
 	local by = 1 / max(1, w / ALONG, h / ALONG)
 	local small = display.new()
 	small:group(list, { within = { x = x, y = y, w = w, h = h }, map = { by, 0, 0, by, -x * by, -y * by } })
 	return { w = ceil(w * by), h = ceil(h * by), list = small }
 end
---: is_function(along_of, { display.DisplayList, Number, Number, Number, Number }, { Optional(windows.Icon) })
 
 -- The editor's own tables for what an input method says.
 local function update_of(e)
@@ -146,11 +146,11 @@ end
 -- And the window's own for where text is typed.
 local function field_of(on)
 	--: is(on, editor.Input)
+	--: returns(windows.Field)
 	local r = on.rect
 	return { text = on.text, cursor = on.cursor, anchor = on.anchor, rect = { x = r.x, y = r.y, w = r.w, h = r.h },
 		multiline = on.multiline, purpose = on.purpose }
 end
---: is_function(field_of, { editor.Input }, { windows.Field })
 
 --: Waiting = { hear = selections.Hear, until_ms = Number }
 -- inside: what somebody adds to it from outside has of it. show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
@@ -182,9 +182,9 @@ end
 -- The only way from here to the clipboard, so that all copies are heard of. Selected text ("primary") isn't.
 local function offer_from(win, heard, which, offered)
 	--: is(win, windows.Window); is(heard, Optional(Heard)); is(which, String); is(offered, selections.Offered)
+	--: returns()
 	win:offer(which, heard and which == "clipboard" and heard(offered) or offered)
 end
---: is_function(offer_from, { windows.Window, Optional(Heard), String, selections.Offered }, {})
 
 -- native: the window that it's to be in, or nil for a new one.
 local function open_one(system, o, where, heard, uses, native)
@@ -194,6 +194,7 @@ local function open_one(system, o, where, heard, uses, native)
 	--: is(system, System)
 	--: is(o, Options)
 	--: is(where, Optional(places.Where))
+	--: returns(Optional(Shown), Optional(String))
 	local first_w, first_h = 720, 640
 	--: is(first_w, Number)
 	--: is(first_h, Number)
@@ -245,10 +246,10 @@ local function open_one(system, o, where, heard, uses, native)
 	local lasting = held or { win = win, o = o, stands = { has_keyboard = false }, count = 0, is_closing = false, place = nil --[=[ not heard yet ]=] } --: is(lasting, Native)
 	-- The window was moved while it showed something else: the place is the window's.
 	local function tell_place()
+		--: returns()
 		local place, to = lasting.place, o.session
 		if place and to then to.moved(place) end
 	end
-	--: is_function(tell_place, {}, {})
 	held = lasting
 	lasting.count = lasting.count + 1
 	if native and not is_behind then win:set_title(title) end
@@ -256,8 +257,10 @@ local function open_one(system, o, where, heard, uses, native)
 	-- Whether the window shows this one of its contents.
 	local is_front = not is_behind
 	-- Whether its corners are its own: not where it touches something, nor where the desktop draws what is around windows, and with that their corners.
-	local function is_free() return win.csd and not win.constrained end
-	--: is_function(is_free, {}, { Boolean })
+	local function is_free()
+		--: returns(Boolean)
+		return win.csd and not win.constrained
+	end
 	local function root(given)
 		--: is(given, String)
 		frame:read("")
@@ -301,11 +304,11 @@ local function open_one(system, o, where, heard, uses, native)
 	local function paths_at(x, y)
 		--: is(x, Number)
 		--: is(y, Number)
+		--: returns(List(String))
 		local paths = {} --: is(paths, List(String))
 		for i, node in ipairs(input:at(x, y)) do paths[i] = node.path end
 		return paths
 	end
-	--: is_function(paths_at, { Number, Number }, { List(String) })
 	local menu = nil
 	--: is(menu, Optional(popped.Popped))
 	local function close_menu()
@@ -340,9 +343,9 @@ local function open_one(system, o, where, heard, uses, native)
 	-- Where the window is isn't known, only that a new one is usually put in the middle; and it grows to the right and down. So it only grows by itself as far as what began there stays on the screen.
 	local function within_screen(wanted, room, first)
 		--: is(wanted, Number); is(room, Optional(Number)); is(first, Number)
+		--: returns(Number)
 		return room and min(wanted, max(first, floor((room + first) / 2))) or wanted
 	end
-	--: is_function(within_screen, { Number, Optional(Number), Number }, { Number })
 	local function resize()
 		if not size or lasting.count > 1 then return end
 		-- Only what is in it changes the size, not that it's on another screen.
@@ -528,10 +531,10 @@ local function open_one(system, o, where, heard, uses, native)
 	end
 	local drawn, below, backs_are_new, fainter = 0, behinds.new(), false, faded.new()
 	local function is_stale()
+		--: returns(Boolean)
 		local over = overlay
 		return ui.hub.stale or seen ~= nil and (over_is_new or backs_are_new or over ~= nil and over.is_stale())
 	end
-	--: is_function(is_stale, {}, { Boolean })
 	local function show()
 		if menu and menu.gone then close_menu() end
 		if menu then menu:show() end
@@ -649,11 +652,11 @@ local function open_one(system, o, where, heard, uses, native)
 	if add then with = add(inside) end
 	local function stand(before)
 		--: is(before, Stands)
+		--: returns()
 		if before.has_keyboard then handle({ type = "focus", focused = true }) end
 		local x, y = before.x, before.y
 		if x and y then handle({ type = "pointer_move", x = x, y = y }) end
 	end
-	--: is_function(stand, { Stands }, {})
 	shown.rest = function()
 		if has_keyboard then handle({ type = "focus", focused = false }) end
 		if has_pointer then handle({ type = "pointer_leave" }) end
@@ -674,7 +677,6 @@ local function open_one(system, o, where, heard, uses, native)
 	if native and not is_behind then stand(native.stands) end
 	return shown, nil
 end
---: is_function(open_one, { System, Options, Optional(places.Where), Optional(Heard), Uses, Optional(Native) }, { Optional(Shown), Optional(String) })
 
 -- For how long the desktop may take to give a new window the focus. If it never does, the keys go where they went before.
 local HEIR_MS = 1000
@@ -699,39 +701,42 @@ end
 
 function Windows:problem_with(where)
 	--: is(where, places.Where)
+	--: returns(Optional(String))
 	local one = self.all[1]
 	if one then return one.win:problem_with(where) end
 	local problem = self.system.problem_with_window
 	if problem then return problem(where) end
 	return where.is == "pinned" and "here are only ordinary windows" or nil
 end
---: is_function(Windows.problem_with, { Windows, places.Where }, { Optional(String) })
 
 -- What is shown in a window, apart from the window: so that something else can be shown there, and this again later.
 local function content_of(shown)
 	--: is(shown, Shown)
+	--: returns(Shown)
 	return { o = shown.o, rest = shown.rest, wake = shown.wake, is_over = false, native = shown.native, stands = shown.stands, inside = shown.inside, ui = shown.ui, win = shown.win, copied = shown.copied, show = shown.show, handle = shown.handle,
 		waits = shown.waits, closed = shown.closed, close = shown.close, set_title = shown.set_title, next_ms = shown.next_ms }
 end
---: is_function(content_of, { Shown }, { Shown })
 
 -- From now on the window shows this content.
 local function put_in(shown, new)
 	--: is(shown, Shown); is(new, Shown)
+	--: returns()
 	shown.o, shown.rest, shown.wake = new.o, new.rest, new.wake
 	shown.stands, shown.inside, shown.ui, shown.copied, shown.show, shown.handle = new.stands, new.inside, new.ui, new.copied, new.show, new.handle
 	shown.waits, shown.closed, shown.close, shown.set_title, shown.next_ms = new.waits, new.closed, new.close, new.set_title, new.next_ms
 end
---: is_function(put_in, { Shown, Shown }, {})
 
 -- What whoever opened it has of what is in a window now.
 -- of: the content, if it isn't the one that the window shows now.
 local function opened_of(self, shown, title, of)
 	--: is(self, Windows); is(shown, Shown); is(title, String); is(of, Optional(Shown))
+	--: returns(Opened)
 	local mine = of or shown
 	local ui, content, win = mine.ui, mine.set_title, shown.win
-	local function is_in() return shown.ui == ui end
-	--: is_function(is_in, {}, { Boolean })
+	local function is_in()
+		--: returns(Boolean)
+		return shown.ui == ui
+	end
 	return { close = mine.close, go_to = function() win:go_to() end, reshape = function(within, cannot)
 		-- The size is the window's, not that of one of several contents.
 		if is_in() and shown.native.count == 1 then win:reshape(within, cannot) else cannot() end
@@ -827,11 +832,11 @@ local function opened_of(self, shown, title, of)
 		end
 	end }
 end
---: is_function(opened_of, { Windows, Shown, String, Optional(Shown) }, { Opened })
 
 function Windows:open(o, where)
 	--: is(o, Options)
 	--: is(where, Optional(places.Where))
+	--: returns(Optional(Opened), Optional(String))
 	local shown, why = open_one(self.system, o, where, self.heard, self.uses, nil)
 	if not shown then return nil, why end
 	self.all[#self.all + 1] = shown
@@ -839,7 +844,6 @@ function Windows:open(o, where)
 	if self.reader then self.reader:add(shown.ui, o.title) end
 	return opened_of(self, shown, o.title, nil), nil
 end
---: is_function(Windows.open, { Windows, Options, Optional(places.Where) }, { Optional(Opened), Optional(String) })
 
 -- What comes forward now, before anything else is waited for, does so in the name of whoever got this token from the desktop, such as the program that started this one, and not in that of the window used last.
 function Windows:in_name_of(token)
@@ -876,6 +880,7 @@ function Windows:close_all()
 end
 
 function Windows:insides()
+	--: returns(List(Inside))
 	local list = {} --: is(list, List(Inside))
 	for _, one in ipairs(self.all) do
 		local inside = one.inside
@@ -883,13 +888,13 @@ function Windows:insides()
 	end
 	return list
 end
---: is_function(Windows.insides, { Windows }, { List(Inside) })
 
 -- Whether an event of this window goes to the one that was opened last and has no focus yet.
 local function goes_on(self, shown, e)
 	--: is(self, Windows)
 	--: is(shown, Shown)
 	--: is(e, windows.Event)
+	--: returns(Boolean)
 	local heir = self.heir
 	if not heir then return false end
 	if heir.shown == shown then
@@ -909,11 +914,12 @@ local function goes_on(self, shown, e)
 	inside.send(e)
 	return true
 end
---: is_function(goes_on, { Windows, Shown, windows.Event }, { Boolean })
 
 -- Whether there is a window; run() goes on for one that was opened after it was over.
-function Windows:is_open() return #self.all > 0 end
---: is_function(Windows.is_open, { Windows }, { Boolean })
+function Windows:is_open()
+	--: returns(Boolean)
+	return #self.all > 0
+end
 
 -- Something large isn't needed any more, as after closing a window: its memory is given back before the next wait.
 function Windows:freed() self.has_freed = true end

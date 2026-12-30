@@ -42,9 +42,9 @@ local ABOUT = { name = "SMTP", about = "", names = { Address = { is = "text", fo
 
 function M.speaker(text)
 	--: is(text, String)
+	--: returns(abnf.Speaker)
 	return abnf.speaker((abnf.read(text)), { values = {}, whole = {} })
 end
---: is_function(M.speaker, { String }, { abnf.Speaker })
 
 --: Reply = { code = Number, lines = List(String) }
 local function send(tools, reach, speaker, options, from, to, message, hearing)
@@ -56,6 +56,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 	--: is(to, List(String))
 	--: is(message, String)
 	--: is(hearing, services.Hearing)
+	--: returns(services.Call)
 	local link, buffer, lines, is_over = nil, "", {}, false
 	--: is(link, Optional(streams.Link)); is(lines, List(String))
 	local was_sent, hear = false, nil
@@ -102,9 +103,9 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 		--: is(rule, String)
 		--: is(word, String)
 		--: is(value, Json)
+		--: returns(Optional(String))
 		return (speaker.write(rule, { is = "object", fields = { [word] = value } }))
 	end
-	--: is_function(command, { String, String, Json }, { Optional(String) })
 
 	local not_for = {}
 	--: is(not_for, Map(String, Json))
@@ -115,6 +116,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 		local function name_next(i, last)
 			--: is(i, Number)
 			--: is(last, Optional(Reply))
+			--: returns()
 			local one = to[i]
 			if not one then
 				if count == 0 and last then return refuse(last) end
@@ -137,7 +139,6 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 				name_next(i + 1, reply)
 			end)
 		end
-		--: is_function(name_next, { Number, Optional(Reply) }, {})
 		say(begin, function(reply)
 			if is_good(reply) then name_next(1, nil) else refuse(reply) end
 		end)
@@ -146,6 +147,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 	local attach
 	local function greet(is_inside)
 		--: is(is_inside, Boolean)
+		--: returns()
 		say("EHLO " .. options.host .. "\r\n", function(reply)
 			if not is_good(reply) then return refuse(reply) end
 			local can, mechanisms = {}, ""
@@ -180,10 +182,10 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 			end)
 		end)
 	end
-	--: is_function(greet, { Boolean }, {})
 
 	function attach(stream)
 		--: is(stream, streams.Stream)
+		--: returns()
 		link = streams.link(stream, { got = function(piece)
 			--: is(piece, String)
 			buffer = buffer .. piece
@@ -207,7 +209,6 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 			end
 		end, ended = fail, sent = function() if was_sent then tools.wake(give_up, tools.now_ms() + END_MS) end end })
 	end
-	--: is_function(attach, { streams.Stream }, {})
 	cancel = reach.open(function(stream, why)
 		if not stream then return fail(why or "it can't be reached") end
 		hear = function(reply) if is_good(reply) then greet(false) else refuse(reply) end end
@@ -216,13 +217,13 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 	end)
 	return { stop = function() finish({ is = "stopped", was_sent = was_sent }) end }
 end
---: is_function(send, { Tools, streams.Reach, abnf.Speaker, Options, String, List(String), String, services.Hearing }, { services.Call })
 
 function M.connect(tools, reach, speaker, options)
 	--: is(tools, Tools)
 	--: is(reach, streams.Reach)
 	--: is(speaker, abnf.Speaker)
 	--: is(options, Options)
+	--: returns(services.Connection)
 	return { about = ABOUT, call = function(name, arguments, hearing)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
@@ -243,6 +244,5 @@ function M.connect(tools, reach, speaker, options)
 		return send(tools, reach, speaker, options, type(from) == "string" and from or "", to, type(message) == "string" and message or "", hearing)
 	end }
 end
---: is_function(M.connect, { Tools, streams.Reach, abnf.Speaker, Options }, { services.Connection })
 
 return M

@@ -33,6 +33,7 @@ function M.peer(send, on_note, on_question, on_slow_question)
 	--: is(on_note, Function({ String, Fields }, {}))
 	--: is(on_question, Function({ String, Fields }, { Optional(Json) }))
 	--: is(on_slow_question, Optional(Function({ SlowQuestion }, { Boolean })))
+	--: returns(Peer)
 	local open, last = {}, 0
 	--: is(open, Map(Number, Done))
 	local function write(fields)
@@ -42,6 +43,7 @@ function M.peer(send, on_note, on_question, on_slow_question)
 	end
 	local function one(message)
 		--: is(message, Json)
+		--: returns()
 		local fields = fields_of(message) or error("a message that isn't a record", 0)
 		local method, id = text_of(fields.method), fields.id
 		if method then
@@ -55,11 +57,11 @@ function M.peer(send, on_note, on_question, on_slow_question)
 			end
 			local function reply(answer)
 				--: is(answer, Optional(Json))
+				--: returns()
 				if answer ~= nil then return write({ id = id, result = answer }) end
 				-- Section 5.1.
 				refuse(-32601, "there is no " .. method)
 			end
-			--: is_function(reply, { Optional(Json) }, {})
 			if on_slow_question and on_slow_question({ id = id, method = method, params = params, answer = reply, fail_with = refuse }) then return end
 			return reply(on_question(method, params))
 		end
@@ -73,7 +75,6 @@ function M.peer(send, on_note, on_question, on_slow_question)
 		elseif fields.result == nil then done(NONE)
 		else done(fields.result) end
 	end
-	--: is_function(one, { Json }, {})
 	return {
 		ask = function(method, params, done)
 			--: is(method, String)
@@ -107,7 +108,6 @@ function M.peer(send, on_note, on_question, on_slow_question)
 		end,
 	}
 end
---: is_function(M.peer, { Function({ String }, {}), Function({ String, Fields }, {}), Function({ String, Fields }, { Optional(Json) }), Optional(Function({ SlowQuestion }, { Boolean })) }, { Peer })
 
 function M.lines(emit)
 	--: is(emit, Function({ String }, {}))

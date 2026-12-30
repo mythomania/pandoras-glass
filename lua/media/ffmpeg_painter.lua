@@ -30,53 +30,63 @@ local AROUND = 2
 -- In the dark, one step of 16 bits of light is 13 of sRGB, and what resizes has only half of them: 26 of 65535 are 0.1 of 255. Two such steps can add up.
 local MOST_OFF = 0.2 / 255
 
-local function number(value) return value < 0 and ("(%.17g)"):format(value) or ("%.17g"):format(value) end
---: is_function(number, { Number }, { String })
+local function number(value)
+	--: is(value, Number)
+	--: returns(String)
+	return value < 0 and ("(%.17g)"):format(value) or ("%.17g"):format(value)
+end
 
 local LETTERS = { red = "r", green = "g", blue = "b", opacity = "alpha" } --: is(LETTERS, Map(String, String))
-local function lit(text) return ("if(lte(%s,0.04045),%s/12.92,pow((%s+0.055)/1.055,2.4))"):format(text, text, text) end
---: is_function(lit, { String }, { String })
+local function lit(text)
+	--: is(text, String)
+	--: returns(String)
+	return ("if(lte(%s,0.04045),%s/12.92,pow((%s+0.055)/1.055,2.4))"):format(text, text, text)
+end
 -- As geq wants it, whole and rounded.
 local function stored(text, mixing)
 	--: is(text, String)
 	--: is(mixing, pictures.Mixing)
+	--: returns(String)
 	if mixing == "sRGB" then return ("clip(%s,0,1)*65535+0.5"):format(text) end
 	return ("st(0,clip(%s,0,1))*0+if(lte(ld(0),0.0031308),ld(0)*12.92,1.055*pow(ld(0),1/2.4)-0.055)*65535+0.5"):format(text)
 end
---: is_function(stored, { String, pictures.Mixing }, { String })
 local function geq(of)
 	--: is(of, Function({ formulas.Channel }, { String }))
+	--: returns(String)
 	-- Without the format behind it, FFmpeg may choose one without opacities for it, and blend with black.
 	return ("geq=r='%s':g='%s':b='%s':a='%s',format=gbrap16le"):format(of("red"), of("green"), of("blue"), of("opacity"))
 end
---: is_function(geq, { Function({ formulas.Channel }, { String }) }, { String })
 
 -- Colors times opacity, in 16 bits, as they can be added up; and back. room: brought between 1/4 and 3/4, as what a scaler makes in between would be cut off.
 local function opened(mixing, room)
 	--: is(mixing, pictures.Mixing)
 	--: is(room, Boolean)
+	--: returns(String)
 	return geq(function(channel)
 		local text = ("%s(X,Y)/65535"):format(LETTERS[channel] or "")
 		if channel ~= "opacity" then text = (mixing == "light" and lit(text) or text) .. "*alpha(X,Y)/65535" end
 		return room and ("(%s*0.5+0.25)*65535+0.5"):format(text) or ("(%s)*65535+0.5"):format(text)
 	end)
 end
---: is_function(opened, { pictures.Mixing, Boolean }, { String })
 local function closed(mixing, room)
 	--: is(mixing, pictures.Mixing)
 	--: is(room, Boolean)
+	--: returns(String)
 	return geq(function(channel)
-		local function read(name) return room and ("(%s(X,Y)/65535-0.25)*2"):format(name) or ("%s(X,Y)/65535"):format(name) end
-		--: is_function(read, { String }, { String })
+		local function read(name)
+			--: is(name, String)
+			--: returns(String)
+			return room and ("(%s(X,Y)/65535-0.25)*2"):format(name) or ("%s(X,Y)/65535"):format(name)
+		end
 		if channel == "opacity" then return stored(read("alpha"), "sRGB") end
 		return stored(("(%s)/max(%s,1e-6)"):format(read(LETTERS[channel] or ""), read("alpha")), mixing)
 	end)
 end
---: is_function(closed, { pictures.Mixing, Boolean }, { String })
 
 local function convolved(weights, reach)
 	--: is(weights, kernels.Weights)
 	--: is(reach, Number)
+	--: returns(String)
 	local list, sum = {}, 0
 	--: is(list, List(String))
 	for i = -reach, reach do
@@ -90,11 +100,11 @@ local function convolved(weights, reach)
 	local along = "convolution=" .. table.concat(parts, ":") .. ",transpose=dir=clock"
 	return along .. "," .. along:gsub("clock$", "cclock")
 end
---: is_function(convolved, { kernels.Weights, Number }, { String })
 
 -- Gaussians one after the other are one, whose variance is the sum of theirs. Only the last has the pixels' width in it.
 local function gaussians(deviation)
 	--: is(deviation, Number)
+	--: returns(String)
 	local out, left, one = {}, deviation * deviation, REACH / 5
 	--: is(out, List(String))
 	while left > one * one do
@@ -109,27 +119,27 @@ local function gaussians(deviation)
 	end
 	return table.concat(out, ",")
 end
---: is_function(gaussians, { Number }, { String })
 
 return function(workshop, memory)
 	--: is(workshop, workshops.Workshop)
 	--: is(memory, memories.Memory)
 	local function input(image)
 		--: is(image, images.Image)
+		--: returns(workshops.Input)
 		return { ending = "rgba", content = images.text(image) }
 	end
-	--: is_function(input, { images.Image }, { workshops.Input })
 	-- One picture through these filters.
 	local function through(image, filters)
 		--: is(image, images.Image)
 		--: is(filters, List(String))
+		--: returns(Work)
 		local text = "[0:v]format=gbrap16le," .. table.concat(filters, ",")
 		return { inputs = { input(image) }, sizes = { image.frame }, filters = function() return text end }
 	end
-	--: is_function(through, { images.Image, List(String) }, { Work })
 
 	local function calculated(step)
 		--: is(step, painting.CalculatedStep)
+		--: returns(Work)
 		local frame, inputs, sizes = step.frame, {}, {}
 		--: is(inputs, List(workshops.Input))
 		--: is(sizes, List(images.Frame))
@@ -153,18 +163,18 @@ return function(workshop, memory)
 		end) .. (",crop=%d:%d:0:0:exact=1"):format(frame.width_px, frame.height_px)
 		return { inputs = inputs, sizes = sizes, filters = function() return text end }
 	end
-	--: is_function(calculated, { painting.CalculatedStep }, { Work })
 
 	local function why_not(step)
 		--: is(step, painting.Step)
+		--: returns(Optional(String))
 		if step.is == "SVG" then return "FFmpeg can only draw SVG if it was built with librsvg, and few are" end
 		if step.is == "blurred" and step.standard_deviation_px > WIDEST then return ("FFmpeg would need hundreds of passes for more than %d px"):format(WIDEST) end
 		return nil
 	end
-	--: is_function(why_not, { painting.Step }, { Optional(String) })
 
 	local function work_of(step)
 		--: is(step, painting.Step)
+		--: returns(Work)
 		local frame = step.frame
 		if step.is == "calculated" then return calculated(step)
 		elseif step.is == "mixed" then return calculated(by_formula.mixed(step))
@@ -191,8 +201,11 @@ return function(workshop, memory)
 				geq(function(channel) return ("%s(%s,%s)+0.5"):format(LETTERS[channel] or "", u, v) end), ("crop=%d:%d:0:0:exact=1"):format(frame.width_px, frame.height_px), closed(step.mixing, false) })
 		elseif step.is == "noise" then
 			-- geq's random() goes on from pixel to pixel in each of its threads, so the numbers are made of the place: the usual hash of shaders.
-			local function uniform(a, b, c) return ("mod(abs(sin(X*%s+Y*%s+%s)*43758.5453123),1)"):format(a, b, c) end
-			--: is_function(uniform, { String, String, String }, { String })
+			local function uniform(a, b, c)
+				--: is(a, String); is(b, String); is(c, String)
+				--: returns(String)
+				return ("mod(abs(sin(X*%s+Y*%s+%s)*43758.5453123),1)"):format(a, b, c)
+			end
 			local seed = step.seed % 9973
 			local gray = ("clip(%s+%s*sqrt(-2*log(max(%s,1e-12)))*cos(2*PI*%s),0,1)*65535+0.5"):format(number(step.mean), number(step.standard_deviation), uniform("12.9898", "78.233", number(seed * 0.6180339)), uniform("39.3468", "11.1353", number(seed * 0.7548777 + 1)))
 			return through(images.new(memory, frame), { geq(function(channel) return channel == "opacity" and "65535" or gray end) })
@@ -209,7 +222,6 @@ return function(workshop, memory)
 			end }
 		else return through(images.new(memory, frame), { "null" }) end
 	end
-	--: is_function(work_of, { painting.Step }, { Work })
 
 	return { name = "FFmpeg", most_off = MOST_OFF, why_not = why_not, paint = function(step, told)
 		local refused = why_not(step)

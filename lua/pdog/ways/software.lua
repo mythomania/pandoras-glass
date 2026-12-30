@@ -39,6 +39,7 @@ local RESTARTS = { program = "a restart of the app", session = "a new login", co
 -- first source last).
 local function named_of(row)
 	--: is(row, Json)
+	--: returns(Map(String, OneOf(String, Number)), Set(String))
 	local named, times = {}, {} --: is(named, Map(String, OneOf(String, Number))); is(times, Set(String))
 	if type(row) ~= "table" or row.is ~= "object" then return named, times end
 	for _, one in ipairs(values.is_list(row.fields.properties) and values.items(row.fields.properties) or {}) do
@@ -54,22 +55,22 @@ local function named_of(row)
 	end
 	return named, times
 end
---: is_function(named_of, { Json }, { Map(String, OneOf(String, Number)), Set(String) })
 
 -- Markdown's own signs in a text that is none.
 local function plain(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("[\\`*_{}%[%]<>#|~]", "\\%0"):gsub("%s+", " "))
 end
---: is_function(plain, { String }, { String })
 local function link(label, kind, to)
 	--: is(label, String); is(kind, String); is(to, String)
+	--: returns(String)
 	return "[" .. plain(label) .. "](" .. kind .. to:gsub("[^%w/._~-]", function(one) return ("%%%02X"):format(one:byte() or 0) end) .. ")"
 end
---: is_function(link, { String, String, String }, { String })
 
 local function need(label, said)
 	--: is(label, String); is(said, Optional(OneOf(String, Number)))
+	--: returns(Optional(String))
 	if type(said) ~= "string" then return nil end
 	if said == "no" then return "- " .. label .. ": not through this source" end
 	local parts = {} --: is(parts, List(String))
@@ -81,11 +82,11 @@ local function need(label, said)
 	end
 	return "- " .. label .. ": " .. (#parts > 0 and "needs " .. table.concat(parts, ", ") or "needs nothing")
 end
---: is_function(need, { String, Optional(OneOf(String, Number)) }, { Optional(String) })
 
 -- The page of a row, as Markdown.
 local function write(of, written, name, row, list_at)
 	--: is(of, Of); is(written, Optional(arranging.Written)); is(name, String); is(row, Json); is(list_at, String)
+	--: returns(String)
 	local named, times = named_of(row)
 	local out = { "# " .. plain(name), "" } --: is(out, List(String))
 	local note = named.note
@@ -101,13 +102,14 @@ local function write(of, written, name, row, list_at)
 	end
 	local function section(title, lines)
 		--: is(title, String); is(lines, List(String))
+		--: returns()
 		if #lines == 0 then return end
 		out[#out + 1], out[#out + 2], out[#out + 3] = "", "## " .. title, ""
 		for _, line in ipairs(lines) do out[#out + 1] = line end
 	end
-	--: is_function(section, { String, List(String) }, {})
 	local function rows_of(said, at)
 		--: is(said, Optional(OneOf(String, Number))); is(at, String)
+		--: returns(List(String))
 		local lines = {} --: is(lines, List(String))
 		for line in (type(said) == "string" and said or ""):gmatch("[^\n]+") do
 			local key, called = line:match("^([^\t]*)\t(.*)$")
@@ -115,7 +117,6 @@ local function write(of, written, name, row, list_at)
 		end
 		return lines
 	end
-	--: is_function(rows_of, { Optional(OneOf(String, Number)), String }, { List(String) })
 	local files, settings = {}, {} --: is(files, List(String)); is(settings, List(String))
 	local paths, kept = named.files, named.settings
 	for path in (type(paths) == "string" and paths or ""):gmatch("[^\n]+") do files[#files + 1] = "- " .. link(path, PATH, path) end
@@ -134,12 +135,12 @@ local function write(of, written, name, row, list_at)
 	section("Changes", changes)
 	return table.concat(out, "\n") .. "\n"
 end
---: is_function(write, { Of, Optional(arranging.Written), String, Json, String }, { String })
 
 return function(of)
 	--: is(of, Of)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local reach, at = around.reach, around.at()
 		local list_at = thing.place_of(at)
 		if not list_at then return told(nil) end
@@ -147,6 +148,7 @@ return function(of)
 		-- The row as the list has it now.
 		local function look(done)
 			--: is(done, Function({}, {}))
+			--: returns()
 			reach.find(at, function(found)
 				if is_closed then return end
 				local row = found.is == "done" and found.value.value or nil
@@ -157,9 +159,9 @@ return function(of)
 				done()
 			end)
 		end
-		--: is_function(look, { Function({}, {}) }, {})
 		local function follow_link(address)
 			--: is(address, String)
+			--: returns()
 			local path, row = address:match("^%?path=(.*)$"), address:match("^%?row=(.*)$")
 			if path then
 				local decoded = percent.decoded(path)
@@ -179,7 +181,6 @@ return function(of)
 				if follow then follow(address) end
 			end
 		end
-		--: is_function(follow_link, { String }, {})
 		look(function()
 			if is_gone then
 				around.refuse("Can't open “" .. around.thing.name .. "”: " .. GONE .. ".")
@@ -187,14 +188,14 @@ return function(of)
 			end
 			local function part_of(one)
 				--: is(one, thing.Thing)
+				--: returns(thing.Thing)
 				return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".md", value = {}, can = {} }
 			end
-			--: is_function(part_of, { thing.Thing }, { thing.Thing })
 			local function hear_text(hear)
 				--: is(hear, results.Told(String))
+				--: returns()
 				hear(results.done(text))
 			end
-			--: is_function(hear_text, { results.Told(String) }, {})
 			local derived = { is_draft = false, is_derived = true, tried_background = around.tried_background, timers = around.timers, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, thing = part_of(around.thing), part = part_of(around.part), saved = around.saved, reach = around.reach, types = around.types, person = around.person, kept = around.kept, now_ms = around.now_ms,
 				log = around.log, say = around.say, begins = function(hear) hear(results.done(text:sub(1, way.BEGINS))) end, read = hear_text, read_again = function(hear) look(function() hear_text(hear) end) end,
 				replace = function(_, hear) hear(results.failed("Installed software can't be edited here.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, at = around.at, follow = around.follow, follow_link = follow_link, add = around.add, put_in_trash = around.put_in_trash, seen = around.seen, small = around.small, small_again = around.small_again,
@@ -211,7 +212,6 @@ return function(of)
 			end)
 		end)
 	end
-	--: is_function(open, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 
 	-- The icon that the row names, for the list.
 	local function small(_, _, side, told, of_thing)

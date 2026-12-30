@@ -23,18 +23,18 @@ end
 -- Less than a pixel counts as one: the logarithm of nothing is no number.
 local function log_of(high)
 	--: is(high, Number)
+	--: returns(Number)
 	return math.log(max(1, high))
 end
---: is_function(log_of, { Number }, { Number })
 
 -- The largest power of two that divides i: the range of indexes that ends at i is this long.
 local function range_at(i)
 	--: is(i, Number)
+	--: returns(Number)
 	local size = 1
 	while i % (size * 2) == 0 do size = size * 2 end
 	return size
 end
---: is_function(range_at, { Number }, { Number })
 
 function Heights:note(count, i, high)
 	--: is(count, Number)

@@ -24,11 +24,13 @@ return function(o)
 
 	local function prepare(svg, bytes, read, done)
 		--: is(svg, String); is(bytes, String); is(read, Optional(pictures.ReadInside)); is(done, Function({ String }, {}))
+		--: returns()
 		local wants = prepared.wanted(bytes) or { texts = {}, pictures = {} } --: is(wants, prepared.Wants)
 		local shaped, there, taken, own = {}, {}, 0, shape or letters(o.fonts) --: is(shaped, Map(Number, texts.Shaped)); is(there, Map(Number, prepared.Picture))
 		shape = own
 		local function look(i)
 			--: is(i, Number)
+			--: returns()
 			local one = wants.pictures[i]
 			if not one or not read then return done(prepared.write(svg, #wants.texts, shaped, there, #wants.pictures)) end
 			if one == "" or taken >= MOST then return look(i + 1) end
@@ -40,7 +42,6 @@ return function(o)
 				look(i + 1)
 			end)
 		end
-		--: is_function(look, { Number }, {})
 		local at = 1
 		local function some()
 			local until_ = o.now_ms() + SLICE
@@ -55,7 +56,6 @@ return function(o)
 		-- Never before picture.picture is done with what it does now.
 		o.wake(some, 0)
 	end
-	--: is_function(prepare, { String, String, Optional(pictures.ReadInside), Function({ String }, {}) }, {})
 
 	local own = { module = "svg/work", limits = LIMITS, step_ms = STEP_MS, begins = function(bytes) return recognizing.picture(bytes) == "SVG" end, prepare = prepare } --: is(own, pictures.Drawings)
 	return own

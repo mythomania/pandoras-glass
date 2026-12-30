@@ -17,14 +17,15 @@ local HALF_LIFE, STRENGTH = 50, 2
 function M.new(state, changed)
 	--: is(state, State)
 	--: is(changed, Function({}, {}))
+	--: returns(Usage)
 	local function weight_in(context, id)
 		--: is(context, Optional(Context))
 		--: is(id, String)
+		--: returns(Number)
 		local use = context and context.uses[id]
 		if not context or not use then return 0 end
 		return use.weight * 2 ^ ((use.at - context.clock) / HALF_LIFE)
 	end
-	--: is_function(weight_in, { Optional(Context), String }, { Number })
 	return {
 		use = function(contexts, id, weight)
 			for _, name in ipairs(contexts) do
@@ -49,6 +50,5 @@ function M.new(state, changed)
 		end,
 	}
 end
---: is_function(M.new, { State, Function({}, {}) }, { Usage })
 
 return M

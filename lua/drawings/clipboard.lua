@@ -51,67 +51,70 @@ local PICTURES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", g
 
 function M.is_picture(name)
 	--: is(name, String)
+	--: returns(Optional(String))
 	return PICTURES[texts.fold(name:match("%.([^./]+)$") or "")]
 end
---: is_function(M.is_picture, { String }, { Optional(String) })
 
 local function is_link(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	return text:find("^https?://%S+$") ~= nil
 end
---: is_function(is_link, { String }, { Boolean })
 
 -- A path as a link that leads to it from anywhere.
 local function link_to(path)
 	--: is(path, String)
+	--: returns(String)
 	local out = "" --: is(out, String)
 	-- As pdog.board_files writes the names on the way to a file.
 	for name in path:gmatch("[^/]+") do out = out .. "/" .. percent.key(name):gsub("%?", "%%3F") end
 	return out
 end
---: is_function(link_to, { String }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Clipboard)
 	local function report(count, all, why)
 		--: is(count, Number); is(all, Number); is(why, Optional(String))
+		--: returns()
 		if count == 0 then o.say(why or all == 0 and NOTHING or NOT_HERE)
 		elseif count < all then o.say(why or ("Pasted %d of %d items. The others aren't supported here."):format(count, all)) end
 	end
-	--: is_function(report, { Number, Number, Optional(String) }, {})
 	-- more: how many others there were that no item was made of.
 	local function put(source, more, why)
 		--: is(source, Board); is(more, Number); is(why, Optional(String))
+		--: returns()
 		local box = o.seen() or { x = 0, y = 0, w = 0, h = 0 } --: is(box, painting.Box)
 		report(o.paste(source, box.x + box.w / 2, box.y + box.h / 2), #source.items + more, why)
 	end
-	--: is_function(put, { Board, Number, Optional(String) }, {})
 
 	local function put_came(all, why)
 		--: is(all, List(Came)); is(why, Optional(String))
+		--: returns()
 		local board, items, top, left_out = o.board(), {}, 0, 0 --: is(items, List(Item))
 		if not board then return end
 		local function can(name)
 			--: is(name, String)
+			--: returns(Boolean)
 			return boards.can_have(board, name)
 		end
-		--: is_function(can, { String }, { Boolean })
 		local function add(what, w, h, link)
 			--: is(what, boards.What); is(w, Number); is(h, Number); is(link, Optional(String))
+			--: returns()
 			items[#items + 1] = { id = tostring(#items + 1), place = { x = 0, y = top, width = w, height = h, turned_radians = 0 }, what = what, belongs = { groups = {}, frame = nil, link = link, is_locked = false },
 				look = { color = nil, fill = nil, line_width = nil, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = false } }
 			top = top + h + APART
 		end
-		--: is_function(add, { boards.What, Number, Number, Optional(String) }, {})
 		local function add_text(text, link)
 			--: is(text, String); is(link, Optional(String))
+			--: returns()
 			local item = o.text_item(text)
 			item.place.y, item.belongs.link = top, link
 			items[#items + 1], top = item, top + item.place.height + APART
 		end
-		--: is_function(add_text, { String, Optional(String) }, {})
 		local function go(i)
 			--: is(i, Number)
+			--: returns()
 			local one = all[i]
 			if not one then
 				if not items[1] then return report(0, left_out, why) end
@@ -141,12 +144,11 @@ function M.new(o)
 			else left_out = left_out + 1 end
 			go(i + 1)
 		end
-		--: is_function(go, { Number }, {})
 		go(1)
 	end
-	--: is_function(put_came, { List(Came), Optional(String) }, {})
 
 	local function copy()
+		--: returns(Boolean)
 		local source = o.lift()
 		if not source then return false end
 		local own, plain = copying.write(source), copying.text_of(source)
@@ -158,13 +160,12 @@ function M.new(o)
 		end })
 		return true
 	end
-	--: is_function(copy, {}, { Boolean })
 	local function count_of(source)
 		--: is(source, Optional(Board))
+		--: returns(String)
 		local count = source and #source.items or 0
 		return count == 1 and "1 item" or ("%d items"):format(count)
 	end
-	--: is_function(count_of, { Optional(Board) }, { String })
 
 	return { copy = function()
 		local is_any = copy()
@@ -192,6 +193,5 @@ function M.new(o)
 		end)
 	end }
 end
---: is_function(M.new, { Options }, { Clipboard })
 
 return M

@@ -14,8 +14,8 @@ end
 -- nil if it wasn't opened here
 function M.descriptor_of(file)
 	--: is(file, on_disk.File)
+	--: returns(Optional(libc.Descriptor))
 	return descriptors[file]
 end
---: is_function(M.descriptor_of, { on_disk.File }, { Optional(libc.Descriptor) })
 
 return M

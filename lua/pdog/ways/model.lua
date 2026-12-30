@@ -60,17 +60,17 @@ local STILL = "Large model: shown as an image."
 
 local function is_model(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	local folded = texts.fold(name)
 	return folded:find("%.glb$") ~= nil or folded:find("%.gltf$") ~= nil or folded:find("%.vrm$") ~= nil
 end
---: is_function(is_model, { String }, { Boolean })
 
 local function view_json(view)
 	--: is(view, cameras.View)
+	--: returns(Json)
 	return { is = "object", fields = { x = view.target[1] or 0, y = view.target[2] or 0, z = view.target[3] or 0, yaw = view.yaw, pitch = view.pitch, distance = view.distance,
 		field = view.field, half = view.half or 0 } }
 end
---: is_function(view_json, { cameras.View }, { Json })
 
 -- How near and how far a view can be, in diagonals of the box around the scene. Zooming in stops at the nearest.
 local NEAREST, FARTHEST = 1e-6, 1e6
@@ -81,23 +81,24 @@ local WIDEST = 200
 local LIGHT, ABOVE, BELOW = 0.8, 0.35, 0.15
 local function light_of(set)
 	--: is(set, declared_settings.Model)
+	--: returns(List(Number))
 	local side, height = set.directional_light_azimuth_degrees.value * pi / 180, set.directional_light_elevation_degrees.value * pi / 180
 	local around = set.ambient_light_intensity.value
 	return { math.sin(side) * math.cos(height), math.sin(height), math.cos(side) * math.cos(height), LIGHT * set.directional_light_intensity.value, ABOVE * around, BELOW * around }
 end
---: is_function(light_of, { declared_settings.Model }, { List(Number) })
 
 -- How a model opens and is drawn with these settings.
 local function opens(set)
 	--: is(set, declared_settings.Model)
+	--: returns(cameras.How)
 	return { light = light_of(set), field = set.camera_vertical_field_of_view_degrees.value * pi / 180, file_camera = set.open_at_first_file_camera.value, smooth = set.supersampling_per_axis.value }
 end
---: is_function(opens, { declared_settings.Model }, { cameras.How })
 M.opens = opens
 
 -- The view that was stored, if it is one for a box with this diagonal.
 local function view_of(saved, size)
 	--: is(saved, Optional(Json)); is(size, Number)
+	--: returns(Optional(cameras.View))
 	local stored = attempt(function()
 		local f = values.fields(saved)
 		local target = { values.number(f.x), values.number(f.y), values.number(f.z) }
@@ -114,10 +115,10 @@ local function view_of(saved, size)
 	end)
 	return stored
 end
---: is_function(view_of, { Optional(Json), Number }, { Optional(cameras.View) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
@@ -197,6 +198,7 @@ function M.new(o)
 			--: is(wheel, Function({ Number, Number, Number }, {}))
 			local function point(p)
 				--: is(p, controls.Pointing)
+				--: returns(Boolean)
 				local seen = view
 				if p.is == "wheel" and seen then
 					-- With Ctrl it never comes here: the control's zoom has it (ui.input).
@@ -227,10 +229,10 @@ function M.new(o)
 				end
 				return false
 			end
-			--: is_function(point, { controls.Pointing }, { Boolean })
 			local size_w, size_h = 1, 1
 			local function zoom_at(by, x, y)
 				--: is(by, Number); is(x, Number); is(y, Number)
+				--: returns()
 				local seen, now = view, showing
 				if not seen or not now then return end
 				local new = cameras.zoom(seen, by, (2 * x - size_w) / size_h, (2 * y - size_h) / size_h)
@@ -240,7 +242,6 @@ function M.new(o)
 				moved()
 				look(new)
 			end
-			--: is_function(zoom_at, { Number, Number, Number }, {})
 			wheel = function(dy, x, y) zoom_at(1.01 ^ -max(-20, min(20, dy)), x, y) end
 			local is = { role = "img", name = around.thing.name, focusable = true, asks = true, point = function(p)
 				size_w, size_h = p.w, p.h
@@ -285,6 +286,7 @@ function M.new(o)
 			end
 			local function hold(id, is_down)
 				--: is(id, String); is(is_down, Boolean)
+				--: returns(Boolean)
 				if id == "fly faster" then
 					is_faster = is_down
 					return view ~= nil
@@ -297,17 +299,16 @@ function M.new(o)
 				end
 				return true
 			end
-			--: is_function(hold, { String, Boolean }, { Boolean })
 
 			local function stand(index)
 				--: is(index, Number)
+				--: returns()
 				local now, camera = showing, opened.cameras[index]
 				if not now or not camera then return end
 				standing = index
 				noted:wrote("camera")
 				look(cameras.stand(camera.pose, camera.field, now.least, now.most, camera.half > 0 and camera.half or nil))
 			end
-			--: is_function(stand, { Number }, {})
 			local function reset()
 				local first = opening
 				if not first then return end
@@ -317,6 +318,7 @@ function M.new(o)
 			end
 			local function turn(by_yaw, by_pitch)
 				--: is(by_yaw, Number); is(by_pitch, Number)
+				--: returns()
 				local seen = view
 				if not seen then return end
 				if standing ~= 0 then
@@ -325,7 +327,6 @@ function M.new(o)
 				end
 				look(cameras.turn(seen, by_yaw, by_pitch))
 			end
-			--: is_function(turn, { Number, Number }, {})
 
 			local chooser = { id = "camera", label = around.label("camera") or "Camera", says = function()
 				noted:read("camera")
@@ -344,16 +345,18 @@ function M.new(o)
 			--: is(chooser, choosers.Chooser)
 			local has_cameras = #opened.cameras > 0
 
-			local function behind() return around.tried_background() and "color" or around.seen("model", around.thing).behind end
-			--: is_function(behind, {}, { String })
+			local function behind()
+				--: returns(String)
+				return around.tried_background() and "color" or around.seen("model", around.thing).behind
+			end
 			local function action(id, run)
 				--: is(id, String); is(run, Function({}, {}))
+				--: returns(invoking.Action)
 				return { id = id, needs = {}, run = function(_, context)
 					run()
 					context.finish()
 				end }
 			end
-			--: is_function(action, { String, Function({}, {}) }, { invoking.Action })
 
 			opened.show(function(now, stops)
 				if is_closed then return end
@@ -434,6 +437,7 @@ function M.new(o)
 				-- Each changes what the settings say of this model, from what counts for it now. of: that setting. is_field: it's the field of view.
 				local function step(id, of, by, least, most, turns, is_field)
 					--: is(id, String); is(of, Function({ declared_settings.Model }, { declared.Setting(Number) })); is(by, Number); is(least, Number); is(most, Number); is(turns, Boolean); is(is_field, Boolean)
+					--: returns()
 					all[#all + 1] = action(id, function()
 						local new = of(around.seen("model", around.thing).model).value + by
 						if turns then new = (new - least) % (most - least) + least else new = max(least, min(most, new)) end
@@ -446,19 +450,36 @@ function M.new(o)
 						end
 					end)
 				end
-				--: is_function(step, { String, Function({ declared_settings.Model }, { declared.Setting(Number) }), Number, Number, Number, Boolean, Boolean }, {})
-				local function light(own) return own.directional_light_intensity end
-				--: is_function(light, { declared_settings.Model }, { declared.Setting(Number) })
-				local function ambient(own) return own.ambient_light_intensity end
-				--: is_function(ambient, { declared_settings.Model }, { declared.Setting(Number) })
-				local function side(own) return own.directional_light_azimuth_degrees end
-				--: is_function(side, { declared_settings.Model }, { declared.Setting(Number) })
-				local function height(own) return own.directional_light_elevation_degrees end
-				--: is_function(height, { declared_settings.Model }, { declared.Setting(Number) })
-				local function field(own) return own.camera_vertical_field_of_view_degrees end
-				--: is_function(field, { declared_settings.Model }, { declared.Setting(Number) })
-				local function samples(own) return own.supersampling_per_axis end
-				--: is_function(samples, { declared_settings.Model }, { declared.Setting(Number) })
+				local function light(own)
+					--: is(own, declared_settings.Model)
+					--: returns(declared.Setting(Number))
+					return own.directional_light_intensity
+				end
+				local function ambient(own)
+					--: is(own, declared_settings.Model)
+					--: returns(declared.Setting(Number))
+					return own.ambient_light_intensity
+				end
+				local function side(own)
+					--: is(own, declared_settings.Model)
+					--: returns(declared.Setting(Number))
+					return own.directional_light_azimuth_degrees
+				end
+				local function height(own)
+					--: is(own, declared_settings.Model)
+					--: returns(declared.Setting(Number))
+					return own.directional_light_elevation_degrees
+				end
+				local function field(own)
+					--: is(own, declared_settings.Model)
+					--: returns(declared.Setting(Number))
+					return own.camera_vertical_field_of_view_degrees
+				end
+				local function samples(own)
+					--: is(own, declared_settings.Model)
+					--: returns(declared.Setting(Number))
+					return own.supersampling_per_axis
+				end
 				step("model_light_stronger", light, 0.25, 0, 10, false, false)
 				step("model_light_weaker", light, -0.25, 0, 10, false, false)
 				step("model_around_stronger", ambient, 0.25, 0, 10, false, false)
@@ -488,6 +509,5 @@ function M.new(o)
 	local own = { id = "model", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
 	return own
 end
---: is_function(M.new, { Options }, { way.Way })
 
 return M

@@ -82,10 +82,14 @@ local WORST = { libx264 = 52, ["libvpx-vp9"] = 64, libwebp_anim = 101, gif = 85 
 local PLAIN = { libwebp_anim = true, gif = true } --: is(PLAIN, Set(String))
 
 -- Chapters in FFmpeg's own text format of what is said of a file.
-local function escaped(text) return (text:gsub("[=;#\\\n]", "\\%0")) end
---: is_function(escaped, { String }, { String })
+local function escaped(text)
+	--: is(text, String)
+	--: returns(String)
+	return (text:gsub("[=;#\\\n]", "\\%0"))
+end
 local function described(film)
 	--: is(film, films.Film)
+	--: returns(String)
 	local out = { ";FFMETADATA1" } --: is(out, List(String))
 	for i, chapter in ipairs(film.chapters) do
 		local following = film.chapters[i + 1]
@@ -95,22 +99,24 @@ local function described(film)
 	end
 	return table.concat(out, "\n") .. "\n"
 end
---: is_function(described, { films.Film }, { String })
 -- What of it is there at the end, by lower-case names.
 local function read_described(text)
 	--: is(text, String)
+	--: returns(films.About)
 	local out, before = {}, text:match("^(.-)\n%[") or text
 	--: is(out, films.About)
 	-- An escaped character can't be mistaken for the end of a line.
 	local plain = before:gsub("\\(.)", function(one) return ("\1%d\2"):format(one:byte() or 0) end)
 	for name, value in plain:gmatch("([^\n=]+)=([^\n]*)") do
-		local function whole(of) return (of:gsub("\1(%d+)\2", function(code) return string.char(tonumber(code) or 32) end)) end
-		--: is_function(whole, { String }, { String })
+		local function whole(of)
+			--: is(of, String)
+			--: returns(String)
+			return (of:gsub("\1(%d+)\2", function(code) return string.char(tonumber(code) or 32) end))
+		end
 		out[whole(name):lower()] = whole(value)
 	end
 	return out
 end
---: is_function(read_described, { String }, { films.About })
 
 return function(options)
 	--: is(options, Options)
@@ -123,6 +129,7 @@ return function(options)
 		--: is(how, saving.FilmToSave)
 		--: is(kind, Optional(Kind))
 		--: is(rate, Number)
+		--: returns(Optional(String))
 		local film, problem = how.film, saving.problem_of_film(how, formats)
 		if problem or not kind then return problem or "FFmpeg doesn't write this here" end
 		if #film.sounds > 0 then
@@ -142,11 +149,11 @@ return function(options)
 		if picture and kind.pictures and not pictures.frame_of(picture) then return "the picture has no edges" end
 		return nil
 	end
-	--: is_function(problem_of, { saving.FilmToSave, Optional(Kind), Number }, { Optional(String) })
 
 	local function save(how, told)
 		--: is(how, saving.FilmToSave)
 		--: is(told, results.Told(results.WithLosses(files.File)))
+		--: returns(results.Running)
 		local film, found, rate = how.film, nil, how.samples_per_second or 48000
 		--: is(found, Optional(Kind))
 		for _, one in ipairs(KINDS) do if one.format.name == how.format.name then found = one end end
@@ -180,6 +187,7 @@ return function(options)
 
 			local function finish(name)
 				--: is(name, String)
+				--: returns()
 				-- What is really in it says what was lost.
 				bench.run(command.call({ command.hide_banner(), command.loglevel("error"), command.i(name), command.raw("-map_metadata"), command.raw(kind.muxer == "ogg" and "0:s:0" or "0"), command.f("ffmetadata"), command.raw("pipe:1") }), nil, function(output)
 					local kept = read_described(output)
@@ -189,16 +197,19 @@ return function(options)
 					end)
 				end)
 			end
-			--: is_function(finish, { String }, {})
 
 			-- level: see WORST. bits: per second. filters: what is done to the pictures before, or ""
 			local function encoded_with(bits, level, filters)
 				--: is(bits, Optional(Number))
 				--: is(level, Optional(Number))
 				--: is(filters, String)
+				--: returns(List(String))
 				local list = {} --: is(list, List(String))
-				local function add(...) for _, one in ipairs({ ... }) do list[#list + 1] = one end end
-				--: is_function(add, { Rest(String) }, {})
+				local function add(...)
+					--: is(..., String)
+					--: returns()
+					for _, one in ipairs({ ... }) do list[#list + 1] = one end
+				end
 				if kind.pictures == "gif" then
 					local colors = ("split[a][b];[a]palettegen=max_colors=%d:reserve_transparent=0[c];[b][c]paletteuse"):format(256 - 3 * (level or 0))
 					add("-filter:v:0", filters == "" and colors or filters .. "," .. colors)
@@ -219,7 +230,6 @@ return function(options)
 				if kind.pictures == "libvpx-vp9" then add("-row-mt", "1", "-cpu-used", "2") end
 				return list
 			end
-			--: is_function(encoded_with, { Optional(Number), Optional(Number), String }, { List(String) })
 			local lossless = { "-pix_fmt:v:0", kind.pixels } --: is(lossless, List(String))
 			if kind.pictures == "libwebp_anim" then for _, one in ipairs({ "-lossless:v:0", "1", "-quality:v:0", "100" }) do lossless[#lossless + 1] = one end end
 
@@ -230,13 +240,20 @@ return function(options)
 				--: is(sound_bits, Optional(Number))
 				--: is(pass, Optional(Pass))
 				--: is(name, String)
+				--: returns(words.Call)
 				local list, maps, inputs = { command.hide_banner(), command.loglevel("error") }, {}, 0
 				--: is(list, Arguments)
 				--: is(maps, Arguments)
-				local function add(...) for _, one in ipairs({ ... }) do list[#list + 1] = command.raw(one) end end
-				--: is_function(add, { Rest(String) }, {})
-				local function map(...) for _, one in ipairs({ ... }) do maps[#maps + 1] = command.raw(one) end end
-				--: is_function(map, { Rest(String) }, {})
+				local function add(...)
+					--: is(..., String)
+					--: returns()
+					for _, one in ipairs({ ... }) do list[#list + 1] = command.raw(one) end
+				end
+				local function map(...)
+					--: is(..., String)
+					--: returns()
+					for _, one in ipairs({ ... }) do maps[#maps + 1] = command.raw(one) end
+				end
 				if source then
 					for _, one in ipairs(source) do list[#list + 1] = one end
 					inputs = 1
@@ -282,13 +299,16 @@ return function(options)
 				add("-fflags", "+bitexact", "-f", kind.muxer, name)
 				return command.call(list)
 			end
-			--: is_function(arguments, { Optional(Arguments), Optional(List(String)), Optional(Number), Optional(Pass), String }, { words.Call })
 
-			local function sound_within(bits) return floor(max(kind.least_sound, min(kind.most_sound, bits))) end
-			--: is_function(sound_within, { Number }, { Number })
+			local function sound_within(bits)
+				--: is(bits, Number)
+				--: returns(Number)
+				return floor(max(kind.least_sound, min(kind.most_sound, bits)))
+			end
 
 			local function encode_smaller(master)
 				--: is(master, Optional(String))
+				--: returns()
 				local source = nil --: is(source, Optional(Arguments))
 				if master then source = { command.i(master) } end
 				local picture_bits, sound_bits, tries = 0, 0, 0
@@ -299,10 +319,12 @@ return function(options)
 					picture_bits = floor(all - sound_bits * count_of_sounds)
 				else return bench.tell(results.failed(format.name .. " can't be exact")) end
 				local function try()
+					--: returns()
 					tries = tries + 1
 					if source and picture_bits < LEAST_PICTURES then return bench.tell(results.failed("it can't be made as small as this")) end
 					local name = bench.name(format.ending)
 					local function look()
+						--: returns()
 						if quality.is ~= "at most" then return finish(name) end
 						local most = quality.bytes
 						bench.find(name, function(file)
@@ -315,27 +337,26 @@ return function(options)
 							try()
 						end)
 					end
-					--: is_function(look, {}, {})
 					if not source then return bench.run(arguments(nil, nil, sound_bits, nil, name), nil, look) end
 					local log, encoding = bench.name("log"), encoded_with(picture_bits, nil, "")
 					bench.run(arguments(source, encoding, sound_bits, { number = 1, name = log }, name), nil, function()
 						bench.run(arguments(source, encoding, sound_bits, { number = 2, name = log }, name), nil, look)
 					end)
 				end
-				--: is_function(try, {}, {})
 				try()
 			end
-			--: is_function(encode_smaller, { Optional(String) }, {})
 
 			-- The best of a PLAIN one that has no more bytes than this.
 			local function encode_within(master, most)
 				--: is(master, String)
 				--: is(most, Number)
+				--: returns()
 				local fits = nil --: is(fits, Optional(String))
 				-- better: a level that is too large. worse: one that fits, or that there isn't
 				local function search(better, worse)
 					--: is(better, Number)
 					--: is(worse, Number)
+					--: returns()
 					if worse - better <= 1 then
 						local found_one = fits
 						if not found_one then return bench.tell(results.failed("it can't be made as small as this")) end
@@ -350,10 +371,8 @@ return function(options)
 						end)
 					end)
 				end
-				--: is_function(search, { Number, Number }, {})
 				search(-1, WORST[kind.pictures or ""] or 0)
 			end
-			--: is_function(encode_within, { String, Number }, {})
 
 			-- The smallest whose compared pictures are at least so alike to what was painted.
 			local function encode_alike(master, wanted, width, height, compared)
@@ -362,12 +381,14 @@ return function(options)
 				--: is(width, Number)
 				--: is(height, Number)
 				--: is(compared, List(Compared))
+				--: returns()
 				local size, sound_bits = width * height * 8, sound_within(GOOD_SOUND)
 				-- next_: whether all are alike enough. in_whole: whether it's the whole film
 				local function judge(name, in_whole, next_)
 					--: is(name, String)
 					--: is(in_whole, Boolean)
 					--: is(next_, Function({ Boolean }, {}))
+					--: returns()
 					local chosen, raw = {}, bench.name("raw")
 					--: is(chosen, List(String))
 					for i, one in ipairs(compared) do chosen[i] = ("eq(n,%d)"):format(in_whole and one.number or one.at) end
@@ -379,6 +400,7 @@ return function(options)
 						bench.find(raw, function(file)
 							local function go_on(i)
 								--: is(i, Number)
+								--: returns()
 								local one = compared[i]
 								if not one then return next_(true) end
 								bench.steps.now(file.read_part({ from_byte = (i - 1) * size, count_bytes = size }, function(part)
@@ -396,15 +418,14 @@ return function(options)
 									end)) end)
 								end))
 							end
-							--: is_function(go_on, { Number }, {})
 							go_on(1)
 						end)
 					end)
 				end
-				--: is_function(judge, { String, Boolean, Function({ Boolean }, {}) }, {})
 
 				local function encode_whole(crf)
 					--: is(crf, Number)
+					--: returns()
 					local name = bench.name(format.ending)
 					bench.run(arguments({ command.i(master) }, encoded_with(nil, crf, ""), sound_bits, nil, name), nil, function()
 						judge(name, true, function(is_enough)
@@ -414,13 +435,13 @@ return function(options)
 						end)
 					end)
 				end
-				--: is_function(encode_whole, { Number }, {})
 				local around = {} --: is(around, List(String))
 				for i, one in ipairs(compared) do around[i] = ("between(n,%d,%d)"):format(one.from, one.to) end
 				-- best: one that is good enough. worst: one that isn't
 				local function search(best, worst)
 					--: is(best, Number)
 					--: is(worst, Number)
+					--: returns()
 					if worst - best <= 1 then return encode_whole(best) end
 					local crf, name = floor((best + worst) / 2), bench.name(format.ending)
 					local list = { command.hide_banner(), command.loglevel("error"), command.i(master), command.raw("-r"), command.raw(("%.9g"):format(picture_rate)),
@@ -431,13 +452,12 @@ return function(options)
 						judge(name, false, function(is_enough) if is_enough then search(crf, worst) else search(best, crf) end end)
 					end)
 				end
-				--: is_function(search, { Number, Number }, {})
 				search(0, WORST[kind.pictures or ""] or 0)
 			end
-			--: is_function(encode_alike, { String, Number, Number, Number, List(Compared) }, {})
 
 			local function paint_all(shown)
 				--: is(shown, pictures.Picture)
+				--: returns()
 				local own = painting.source({ tools = tools, memory = memory, painter = options.painter }, shown, 1, film.seconds)
 				if not own then return bench.tell(results.failed("the picture has no edges")) end
 				local number, is_clear, width, height = 0, false, own.width_px, own.height_px
@@ -504,22 +524,22 @@ return function(options)
 					elseif quality.is == "alike" then encode_alike(name, quality.similarity, width, height, compared) else encode_smaller(name) end
 				end)
 			end
-			--: is_function(paint_all, { pictures.Picture }, {})
 
 			local function encode()
+				--: returns()
 				if picture then return paint_all(picture) end
 				if not is_exact then return encode_smaller(nil) end
 				local name = bench.name(format.ending)
 				bench.run(arguments(nil, nil, nil, nil, name), nil, function() finish(name) end)
 			end
-			--: is_function(encode, {}, {})
 
 			local function describe()
+				--: returns()
 				bench.add(about_file, described(film), encode)
 			end
-			--: is_function(describe, {}, {})
 
 			local function add_cover()
+				--: returns()
 				local cover = film.cover
 				if not cover or not format.has_cover then return describe() end
 				local own = painting.source({ tools = tools, memory = memory, painter = options.painter }, cover, 1, nil)
@@ -534,9 +554,9 @@ return function(options)
 					end)
 				end))
 			end
-			--: is_function(add_cover, {}, {})
 
 			local function add_texts()
+				--: returns()
 				local texts = film.subtitles[#text_files + 1]
 				if not texts or not format.has_subtitles then return add_cover() end
 				bench.steps.now(films.lines_between(tools, texts.texts, 0, film.seconds, function(lines)
@@ -556,9 +576,9 @@ return function(options)
 					end)
 				end))
 			end
-			--: is_function(add_texts, {}, {})
 
 			local function add_sounds()
+				--: returns()
 				local track = #track_files < count_of_sounds and film.sounds[#track_files + 1] or nil
 				if not track then return add_texts() end
 				local channels, total, at, name = how.channels or sounds.channels_of(track.sound), floor(film.seconds * rate + 0.5), 0, bench.name("raw")
@@ -586,7 +606,6 @@ return function(options)
 					add_sounds()
 				end))
 			end
-			--: is_function(add_sounds, {}, {})
 			add_sounds()
 		end, function(result)
 			--: is(result, results.Result(files.File))
@@ -595,7 +614,6 @@ return function(options)
 		end))
 		return progress.running
 	end
-	--: is_function(save, { saving.FilmToSave, results.Told(results.WithLosses(files.File)) }, { results.Running })
 
 	return { name = "FFmpeg", formats = formats, save = save }
 end

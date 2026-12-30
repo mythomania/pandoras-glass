@@ -18,12 +18,12 @@ local recognizing = require("media.recognizing")
 
 local function by_name(name)
 	--: is(name, String)
+	--: returns(Function({ String }, { Boolean }))
 	return function(begins)
 		--: is(begins, String)
 		return recognizing.picture(begins) == name
 	end
 end
---: is_function(by_name, { String }, { Function({ String }, { Boolean }) })
 
 return function(inflate, chunk)
 	--: is(inflate, bytes.Inflate); is(chunk, Function({ String, String }, { String }))

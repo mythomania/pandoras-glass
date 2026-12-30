@@ -66,6 +66,7 @@ local KEPT = { left = 1, top = 2, right = 3, bottom = 4 } --: is(KEPT, Map(Strin
 -- window.placed counts in logical pixels of all screens. Here each screen has a density of its own, so all are given in those of the screen that it's about, `on`.
 local function seen_from(on, screens)
 	--: is(on, Screen); is(screens, List(Screen))
+	--: returns(List(placed.Screen), Optional(placed.Screen))
 	local all, own, scale = {}, nil, on.scale --: is(all, List(placed.Screen)); is(own, Optional(placed.Screen))
 	for i, one in ipairs(screens) do
 		local a, f = one.all, one.free
@@ -76,7 +77,6 @@ local function seen_from(on, screens)
 	end
 	return all, own
 end
---: is_function(seen_from, { Screen, List(Screen) }, { List(placed.Screen), Optional(placed.Screen) })
 
 local function push(queue, event)
 	--: is(queue, Queue)
@@ -87,6 +87,7 @@ end
 -- The shapes that Windows has, by the names of CSS; it has the arrow for what isn't here.
 local function shapes_of(c)
 	--: is(c, win.Library)
+	--: returns(Map(String, Number))
 	local list = {
 		context_menu = c.WIN_POINTER_ARROW, help = c.WIN_POINTER_HELP, pointer = c.WIN_POINTER_HAND, progress = c.WIN_POINTER_PROGRESS, wait = c.WIN_POINTER_WAIT, cell = c.WIN_POINTER_CROSS,
 		crosshair = c.WIN_POINTER_CROSS, text = c.WIN_POINTER_TEXT, vertical_text = c.WIN_POINTER_TEXT, move = c.WIN_POINTER_MOVE, no_drop = c.WIN_POINTER_NOT_ALLOWED,
@@ -98,17 +99,17 @@ local function shapes_of(c)
 	--: is(list, Map(String, Number))
 	return list
 end
---: is_function(shapes_of, { win.Library }, { Map(String, Number) })
 
 function M.problem_with(sys, where)
 	--: is(sys, System); is(where, Where)
+	--: returns(Optional(String))
 	if where.is == "pinned" and where.keyboard == "all" then return "Windows doesn't let a window keep the keyboard while another one is clicked" end
 	return places.problem(where)
 end
---: is_function(M.problem_with, { System, Where }, { Optional(String) })
 
 function M.open(sys, opts, where)
 	--: is(sys, System); is(opts, Options); is(where, Optional(Where))
+	--: returns(Optional(Window), Optional(String))
 	local there = where or places.ORDINARY --: is(there, Where)
 	local problem = M.problem_with(sys, there)
 	if problem then return nil, problem end
@@ -131,6 +132,7 @@ function M.open(sys, opts, where)
 	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(placed.Place)); is(self.to_desktop, Optional(String)); is(self.look_at_place, Optional(Function({}, {}))); is(self.taking, Optional(List(popups.Rect)))
 	local function tell(what, popup)
 		--: is(what, String); is(popup, Popup)
+		--: returns()
 		if what == "open" then
 			sys.c.win_window_pointer(popup.pane.window, self.shape)
 			sys.desk.own(popup.pane.number, function(event) self:happened(event, popup.pane, popup) end)
@@ -141,7 +143,6 @@ function M.open(sys, opts, where)
 		elseif what == "resize" then push(queue, { type = "resize", w = popup.w, h = popup.h, popup = popup })
 		elseif what == "popup_done" then push(queue, { type = "popup_done", popup = popup }) end
 	end
-	--: is_function(tell, { String, Popup }, {})
 	hear = tell
 	local size = opts.size
 	if size then self.logical_w, self.logical_h = size(self:room()) end
@@ -150,12 +151,12 @@ function M.open(sys, opts, where)
 	sys.windows[self] = function() self:screens_changed() end
 	return self, nil
 end
---: is_function(M.open, { System, Options, Optional(Where) }, { Optional(Window), Optional(String) })
 
 -- Where it is -------------------------------------------------------------------
 
 -- Returns why there is no window, or nil.
 function Window:take_place()
+	--: returns(Optional(String))
 	local where, sys, opts = self.where, self.sys, self.opts
 	local c = sys.c
 	local looks = self.fingers + (opts.bare and c.WIN_CLEAR or 0)
@@ -188,10 +189,10 @@ function Window:take_place()
 	if field then self:set_text_input(field) end
 	return nil
 end
---: is_function(Window.take_place, { Window }, { Optional(String) })
 
 -- Returns whether there is such a place.
 function Window:be_where_it_was()
+	--: returns(Boolean)
 	local pane, place, screens = self.pane, self.place, self.sys.desk.screens()
 	local first = screens[1]
 	if not pane or not place or not first then return false end
@@ -208,7 +209,6 @@ function Window:be_where_it_was()
 	if desktop and self.sys.c.win_window_hide(pane.window, 1) then self.to_desktop = desktop end
 	return true
 end
---: is_function(Window.be_where_it_was, { Window }, { Boolean })
 
 -- Once Windows has noticed it. The desktop that is shown stays, and `restored` says if it's another one.
 function Window:go_to_desktop()
@@ -290,12 +290,12 @@ function Window:be_in_sight()
 end
 
 function Window:room()
+	--: returns(Optional(Number), Optional(Number))
 	local pane = self.pane
 	local screen = pane and self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2) or self.sys.desk.screens()[1]
 	if not screen then return nil, nil end
 	return math.floor(screen.free.w / screen.scale * MOST), math.floor(screen.free.h / screen.scale * MOST)
 end
---: is_function(Window.room, { Window }, { Optional(Number), Optional(Number) })
 
 -- Windows shows the desktop of a window that comes to the front.
 function Window:go_to()
@@ -323,6 +323,7 @@ function Window:shift_now()
 end
 
 function Window:popups_shown()
+	--: returns(List(windows.PopupShown))
 	local all, scale = {}, self.scale --: is(all, List(windows.PopupShown))
 	for _, popup in ipairs(self.popups.list) do
 		local list, m = popup.pane.shown, popup.margin
@@ -334,16 +335,19 @@ function Window:popups_shown()
 	end
 	return all
 end
---: is_function(Window.popups_shown, { Window }, { List(windows.PopupShown) })
 
-function Window:own_size() return self.logical_w, self.logical_h end
---: is_function(Window.own_size, { Window }, { Number, Number })
+function Window:own_size()
+	--: returns(Number, Number)
+	return self.logical_w, self.logical_h
+end
 
 -- Nobody but the program keeps where it was.
 function Window:forget() end
 
-function Window:ask_to_show() return TOKEN end
---: is_function(Window.ask_to_show, { Window }, { Optional(String) })
+function Window:ask_to_show()
+	--: returns(Optional(String))
+	return TOKEN
+end
 
 function Window:come_forward(token)
 	--: is(token, String)
@@ -353,6 +357,7 @@ end
 
 function Window:screen_for(where)
 	--: is(where, Pinned)
+	--: returns(Optional(Screen))
 	local list = self.sys.desk.screens()
 	if where.screen then
 		for _, one in ipairs(list) do
@@ -366,7 +371,6 @@ function Window:screen_for(where)
 	end
 	return list[1]
 end
---: is_function(Window.screen_for, { Window, Pinned }, { Optional(Screen) })
 
 -- Puts it where it's pinned to, also again after the screen changed.
 function Window:lie(where)
@@ -391,12 +395,12 @@ function Window:lie(where)
 	else c.win_window_keep_free(pane.window, 0, 0, self.sys.memory.Doubles(c.WIN_PLACE)) end
 	local function along(from, size, own, is_low, is_high, low_gap, high_gap)
 		--: is(from, Number); is(size, Number); is(own, Number); is(is_low, Boolean); is(is_high, Boolean); is(low_gap, Number); is(high_gap, Number)
+		--: returns(Number, Number)
 		if is_low and is_high then return from + low_gap * scale, math.max(1, size - (low_gap + high_gap) * scale) end
 		if is_low then return from + low_gap * scale, own end
 		if is_high then return from + size - own - high_gap * scale, own end
 		return from + (size - own) / 2, own
 	end
-	--: is_function(along, { Number, Number, Number, Boolean, Boolean, Number, Number }, { Number, Number })
 	local x, w = along(area.x, area.w, wide, edges.left, edges.right, gaps.left, gaps.right)
 	local y, h = along(area.y, area.h, high, edges.top, edges.bottom, gaps.top, gaps.bottom)
 	pane:put(x, y, w, h)
@@ -440,12 +444,13 @@ end
 
 function Window:problem_with(where)
 	--: is(where, Where)
+	--: returns(Optional(String))
 	return M.problem_with(self.sys, where)
 end
---: is_function(Window.problem_with, { Window, Where }, { Optional(String) })
 
 function Window:put(where)
 	--: is(where, Where)
+	--: returns(Boolean, Optional(String))
 	local why = M.problem_with(self.sys, where)
 	if why then return false, why end
 	local old = self.where
@@ -460,7 +465,6 @@ function Window:put(where)
 	why = self:take_place()
 	return why == nil, why
 end
---: is_function(Window.put, { Window, Where }, { Boolean, Optional(String) })
 
 -- Tells what about its size is new. is_first: there's another pane, so everything has to be drawn
 function Window:measure(is_first)
@@ -591,6 +595,7 @@ end
 -- For what is pinned: its gaps when the pointer was there, if they are others than before.
 function Window:new_origin(n)
 	--: is(n, List(Number))
+	--: returns(Optional(windows.Origin))
 	local where, screen, old = self.where, self.last_on, self.origin
 	if where.is == "ordinary" or not screen then return nil end
 	local area = where.room.is == "ignores" and screen.all or screen.free
@@ -599,7 +604,6 @@ function Window:new_origin(n)
 	self.origin = new
 	return new
 end
---: is_function(Window.new_origin, { Window, List(Number) }, { Optional(windows.Origin) })
 
 function Window:happened(event, pane, popup)
 	--: is(event, Heard); is(pane, Pane); is(popup, Optional(Popup))
@@ -713,12 +717,16 @@ function Window:modifiers()
 	return bit.band(held, 1) ~= 0, bit.band(held, 2) ~= 0, bit.band(held, 4) ~= 0, bit.band(held, 8) ~= 0
 end
 
-function Window:deadline() return nil end
---: is_function(Window.deadline, { Window }, { Optional(Number) })
+function Window:deadline()
+	--: returns(Optional(Number))
+	return nil
+end
 
 -- What lies behind it is blurred by nobody here, and can_blur says so.
-function Window:blur() return false end
---: is_function(Window.blur, { Window, Optional(Number), Number, Number }, { Boolean })
+function Window:blur()
+	--: returns(Boolean)
+	return false
+end
 
 local function show_pointer(self, shape)
 	--: is(self, Window); is(shape, Number)
@@ -767,9 +775,9 @@ end
 
 function Window:given(which)
 	--: is(which, String)
+	--: returns(Optional(Given))
 	return self.sys.passing.given(which, self.later)
 end
---: is_function(Window.given, { Window, String }, { Optional(Given) })
 
 function Window:drag(offered, icon, popup)
 	--: is(offered, Offered); is(icon, Optional(Icon)); is(popup, Optional(popups.Popup))

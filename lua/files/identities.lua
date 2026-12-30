@@ -8,6 +8,7 @@ local M = {}
 --: Identities = { of = Function({ String }, { String }), renamed = Function({ String, String }, {}), removed = Function({ String }, {}), joined = Function({ String, String }, {}) }
 
 function M.new()
+	--: returns(Identities)
 	-- Only for paths whose file has changed. Others are identified by their folder's identity and their name.
 	local known, count = {}, 0
 	--: is(known, Map(String, String))
@@ -18,16 +19,17 @@ function M.new()
 	end
 	local function of(path)
 		--: is(path, String)
+		--: returns(String)
 		local found = known[path]
 		if found then return found end
 		local above, name = path:match("^(.*)/([^/]+)$")
 		if not above or not name then return path end
 		return of(above) .. "/" .. name
 	end
-	--: is_function(of, { String }, { String })
 	-- Removes and returns the identities of the path and everything below it.
 	local function take(path)
 		--: is(path, String)
+		--: returns(Map(String, String))
 		local taken, below = {}, path .. "/"
 		--: is(taken, Map(String, String))
 		for one, identity in pairs(known) do if one:sub(1, #below) == below then taken[one:sub(#path + 1)] = identity end end
@@ -35,7 +37,6 @@ function M.new()
 		known[path] = fresh()
 		return taken
 	end
-	--: is_function(take, { String }, { Map(String, String) })
 	local function renamed(from, to)
 		--: is(from, String); is(to, String)
 		local identity = of(from)
@@ -46,6 +47,5 @@ function M.new()
 	end
 	return { of = of, renamed = renamed, removed = function(path) take(path) end, joined = function(path, other) known[path] = of(other) end }
 end
---: is_function(M.new, {}, { Identities })
 
 return M

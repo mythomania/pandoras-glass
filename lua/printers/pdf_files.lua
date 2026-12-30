@@ -22,6 +22,7 @@ return function(tools, folder)
 		-- before: the name that couldn't be used the last time.
 		local function try(before)
 			--: is(before, Optional(String))
+			--: returns()
 			steps.now(results.list_all(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.is ~= "done" then return told(listed) end
@@ -42,7 +43,6 @@ return function(tools, folder)
 				end))
 			end))
 		end
-		--: is_function(try, { Optional(String) }, {})
 		try(nil)
 		return steps.running
 	end, list_problems = function(told)

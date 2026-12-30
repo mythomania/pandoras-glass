@@ -21,6 +21,7 @@ function M.changes(runner, call, is_beginning, nudge)
 	--: is(call, words.Call)
 	--: is(is_beginning, Function({ String }, { Boolean }))
 	--: is(nudge, Optional(words.Call))
+	--: returns(Function({ results.Follower(sound_devices.SomethingChanged) }, { results.Running }))
 	local tools = runner.tools
 	return function(follower)
 		--: is(follower, results.Follower(sound_devices.SomethingChanged))
@@ -67,7 +68,6 @@ function M.changes(runner, call, is_beginning, nudge)
 		end }
 	end
 end
---: is_function(M.changes, { running.Runner, words.Call, Function({ String }, { Boolean }), Optional(words.Call) }, { Function({ results.Follower(sound_devices.SomethingChanged) }, { results.Running }) })
 
 -- What pw-dump, pw-link and pw-metadata say, pw-cli, wpctl, and pactl (seen with PipeWire 1.6.11, WirePlumber 0.5.19, PulseAudio 17.0)
 local ABSENT = { "can't connect: ", "failed to connect: ", "Could not connect to PipeWire", "Connection failure: " }
@@ -78,12 +78,12 @@ function M.look(runner, steps, call, fail, next_)
 	--: is(call, words.Call)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ String }, {}))
+	--: returns()
 	running.look(runner, steps, call, function(trouble)
 		local why = trouble.is == "failed" and trouble.why or ""
 		for _, one in ipairs(ABSENT) do if why:find(one, 1, true) then return fail({ is = "not now", why = "there is no sound server: " .. why, again_in_ms = nil }) end end
 		fail(trouble)
 	end, next_)
 end
---: is_function(M.look, { running.Runner, results.Steps, words.Call, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 
 return M

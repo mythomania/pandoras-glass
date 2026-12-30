@@ -21,6 +21,7 @@ local PREVIEWS, LARGE = { [200] = true, [201] = true, [202] = true }, 1000 --: i
 -- take(record, field, from, size, begins): called for each field. from, size: its data. begins: where its header starts.
 local function each(s, take)
 	--: is(s, String); is(take, Function({ Number, Number, Number, Number, Number }, {}))
+	--: returns()
 	local at = 1
 	for _ = 1, MOST do
 		if at + 4 > #s or s:byte(at) ~= 0x1C then break end
@@ -37,10 +38,10 @@ local function each(s, take)
 		at = at + size
 	end
 end
---: is_function(each, { String, Function({ Number, Number, Number, Number, Number }, {}) }, {})
 
 function M.read(s)
 	--: is(s, String)
+	--: returns(Fields)
 	local out = {} --: is(out, Fields)
 	each(s, function(record, field, from, size)
 		if record ~= 2 or field == 0 then return end
@@ -50,10 +51,10 @@ function M.read(s)
 	end)
 	return out
 end
---: is_function(M.read, { String }, { Fields })
 
 function M.without_pictures(s, leave)
 	--: is(s, String); is(leave, Function({ String }, {}))
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	each(s, function(record, field, from, size, begins)
 		if record == 2 and PREVIEWS[field] or record > 2 then return leave("preview") end
@@ -63,16 +64,15 @@ function M.without_pictures(s, leave)
 	end)
 	return table.concat(out)
 end
---: is_function(M.without_pictures, { String, Function({ String }, {}) }, { String })
 
 function M.entries(fields)
 	--: is(fields, Fields)
+	--: returns(List(entries.Entry))
 	local numbers, out = {}, {} --: is(numbers, List(Number)); is(out, List(entries.Entry))
 	for one in pairs(fields) do numbers[#numbers + 1] = one end
 	table.sort(numbers)
 	for _, one in ipairs(numbers) do entries.add(out, NAMES[one] or "Field 2:" .. one, table.concat(fields[one] or {}, ", ")) end
 	return out
 end
---: is_function(M.entries, { Fields }, { List(entries.Entry) })
 
 return M

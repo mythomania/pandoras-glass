@@ -16,32 +16,32 @@ local DIALECTS = { bash = "bash", bats = "bats", dash = "dash", ksh = "ksh" } --
 
 local function field(value, name)
 	--: is(value, Optional(Json)); is(name, String)
+	--: returns(Optional(Json))
 	if type(value) ~= "table" or value.is ~= "object" then return nil end
 	return value.fields[name]
 end
---: is_function(field, { Optional(Json), String }, { Optional(Json) })
 
 local function items_of(value)
 	--: is(value, Optional(Json))
+	--: returns(List(Json))
 	if type(value) ~= "table" or value.is ~= "list" then return {} end
 	return value.items
 end
---: is_function(items_of, { Optional(Json) }, { List(Json) })
 
 local function number(value, name)
 	--: is(value, Json); is(name, String)
+	--: returns(Number)
 	local own = field(value, name)
 	return type(own) == "number" and own or 1
 end
---: is_function(number, { Json, String }, { Number })
 
 -- from, to: the bytes that an entry with line, endLine, column and endColumn is about.
 local function span(one, lines)
 	--: is(one, Json); is(lines, checked.Lines)
+	--: returns(Number, Number)
 	local from = lines.byte_at(number(one, "line"), number(one, "column"))
 	return from, math.max(from, lines.byte_at(number(one, "endLine"), number(one, "endColumn")))
 end
---: is_function(span, { Json, checked.Lines }, { Number, Number })
 
 local function fits(name, text)
 	--: is(name, String); is(text, String)

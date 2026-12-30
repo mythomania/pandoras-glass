@@ -58,6 +58,7 @@ return function(o)
 	-- Whether one sees through parts of it, so that it isn't a rectangle.
 	local function is_shaped(image)
 		--: is(image, browsers.HTMLImageElement)
+		--: returns(Boolean)
 		local pen = browser.OffscreenCanvas.new(SIDE, SIDE).getContext("2d", { willReadFrequently = true })
 		if not pen then return false end
 		pen.drawImage(image, 0, 0, SIDE, SIDE)
@@ -65,11 +66,11 @@ return function(o)
 		for i = 3, data.length - 1, 4 do if (data.at(i) or 255) < 128 then return true end end
 		return false
 	end
-	--: is_function(is_shaped, { browsers.HTMLImageElement }, { Boolean })
 
 	-- Puts a made picture into a folder.
 	local function adds(own, id)
 		--: is(own, PictureEdits); is(id, String)
+		--: returns(way.Content)
 		return function(at, name, told)
 			o.folder_at(at, function(into, why)
 				if not into then return told(why) end
@@ -77,7 +78,6 @@ return function(o)
 			end)
 		end
 	end
-	--: is_function(adds, { PictureEdits, String }, { way.Content })
 	-- Puts a made picture where the file is.
 	local replaces = function(_, _, _) return function(_) end end --: is(replaces, Function({ PictureEdits, String, Around }, { picture.Replace }))
 	replaces = function(own, id, around)
@@ -102,11 +102,11 @@ return function(o)
 			local look = nil --: is(look, Optional(picture_edits.Look))
 			local function shown_of(area)
 				--: is(area, Optional(tiled.Part))
+				--: returns(shown.Large)
 				local own_picture = address and not area and picture_at(address, width, height) or nil
 				local large = { width = width, height = height, part = area, changes = tiles and tiles.changes or changes.new(), tiles = tiles, address = address } --: is(large, tiled.Large)
 				return pictures.give({ picture = own_picture, large = not own_picture and large or nil })
 			end
-			--: is_function(shown_of, { Optional(tiled.Part) }, { shown.Large })
 			-- The same one for all of it, so that the elements that show it stay.
 			local all_of_it = shown_of(nil)
 			local opened = { problem = whole.problem, shows_preview = whole.shows_preview, width = width, height = height, count = whole.count, has_alpha = whole.has_alpha, finest = whole.finest, content = "", is_png = false, grid = nil, close = whole.close, can_save = function() return false end, formats = function() return look and look.formats or {} end,

@@ -38,6 +38,7 @@ local TEXT, AUTHORS = { is = "text" }, nil
 local function record(required, optional)
 	--: is(required, Map(String, Type))
 	--: is(optional, Map(String, Type))
+	--: returns(Type)
 	local fields = {}
 	--: is(fields, List(types.Field))
 	for name, own in pairs(required) do fields[#fields + 1] = { name = name, type = own, is_required = true } end
@@ -45,12 +46,11 @@ local function record(required, optional)
 	table.sort(fields, function(a, b) return a.name < b.name end)
 	return { is = "record", fields = fields, others = types.anything("extensions begin with _") }
 end
---: is_function(record, { Map(String, Type), Map(String, Type) }, { Type })
 local function list(of)
 	--: is(of, Type)
+	--: returns(Type)
 	return { is = "list", of = of }
 end
---: is_function(list, { Type }, { Type })
 local AMOUNT = { is = "number", is_whole = false }
 --: is(AMOUNT, Type)
 AUTHORS = list(record({}, { name = TEXT, url = TEXT, avatar = TEXT }))
@@ -61,6 +61,7 @@ local JSON_FEED = record({ version = TEXT, title = TEXT, items = list(record({ i
 
 function M.formats(texts)
 	--: is(texts, List(String))
+	--: returns(Formats)
 	local starts, problems = {}, {}
 	--: is(starts, List(rnc.Start)); is(problems, List(String))
 	for _, text in ipairs(texts) do
@@ -70,11 +71,11 @@ function M.formats(texts)
 	end
 	return { starts = starts, problems = problems }
 end
---: is_function(M.formats, { List(String) }, { Formats })
 
 -- Text within an element that has XHTML loses its marks if it's read as fields; so it stays what it was written as.
 local function keep_markup(element)
 	--: is(element, xml.Element)
+	--: returns()
 	local is_markup = element.space == ATOM and element.attributes.type == "xhtml"
 	if is_markup then
 		local parts = {}
@@ -85,11 +86,11 @@ local function keep_markup(element)
 	end
 	for _, inner in ipairs(xml.children(element, nil, nil)) do keep_markup(inner) end
 end
---: is_function(keep_markup, { xml.Element }, {})
 
 function M.read(formats, text)
 	--: is(formats, Formats)
 	--: is(text, String)
+	--: returns(Optional(String), Optional(Json), List(String))
 	text = text:gsub("^\239\187\191", ""):gsub("^%s+", "")
 	if text:sub(1, 1) == "{" then
 		local value, why = attempt(function() return json.read(text) end)
@@ -109,7 +110,6 @@ function M.read(formats, text)
 	end
 	return nil, nil, { "it's " .. root.name .. ", no feed" }
 end
---: is_function(M.read, { Formats, String }, { Optional(String), Optional(Json), List(String) })
 
 function M.connect(tools, reach, formats, path, options)
 	--: is(tools, routes.Tools)
@@ -117,6 +117,7 @@ function M.connect(tools, reach, formats, path, options)
 	--: is(formats, Formats)
 	--: is(path, String)
 	--: is(options, Options)
+	--: returns(services.Connection)
 	local ANY = types.anything("one of the formats")
 	local BYTES = { is = "bytes" }
 	--: is(BYTES, Type)
@@ -145,6 +146,7 @@ function M.connect(tools, reach, formats, path, options)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
 		--: is(hearing, services.Hearing)
+		--: returns(services.Call)
 		return below.call(name, arguments, { progress = hearing.progress, ended = function(outcome)
 			if outcome.is ~= "answer" then return hearing.ended(outcome) end
 			local got = schema.fields(outcome.value) or NONE
@@ -158,7 +160,6 @@ function M.connect(tools, reach, formats, path, options)
 			hearing.ended({ is = "answer", value = { is = "object", fields = fields }, notes = notes })
 		end })
 	end
-	--: is_function(call, { String, services.Arguments, services.Hearing }, { services.Call })
 	return { about = about, call = call, follow = function(hear)
 		local is_over, failures, last, is_away = false, 0, {}, false
 		--: is(last, services.Arguments)
@@ -203,6 +204,5 @@ function M.connect(tools, reach, formats, path, options)
 		end
 	end }
 end
---: is_function(M.connect, { routes.Tools, streams.Reach, Formats, String, Options }, { services.Connection })
 
 return M

@@ -23,6 +23,7 @@ local ASKS_FOR = { number = "a number", integer = "a whole number" }
 
 local function choices_in(about, titled_name)
 	--: is(about, Fields); is(titled_name, String)
+	--: returns(Optional(List(FormChoice)))
 	local plain, titled, all, there = items_of(about.enum), items_of(about[titled_name]), {}, {}
 	--: is(all, List(FormChoice)); is(there, Set(String))
 	if not plain and not titled then return nil end
@@ -38,10 +39,10 @@ local function choices_in(about, titled_name)
 	for _, one in ipairs(plain or {}) do all[#all + 1] = { choice_shown = { text = text_of(one) or "", description = "" }, choice_value = one } end
 	return all
 end
---: is_function(choices_in, { Fields, String }, { Optional(List(FormChoice)) })
 
 local function field_of(name, about, field_is_required)
 	--: is(name, String); is(about, Fields); is(field_is_required, Boolean)
+	--: returns(Optional(FormField))
 	local kind, choices = text_of(about.type), nil
 	--: is(choices, Optional(List(FormChoice)))
 	if kind == "string" then choices = choices_in(about, "oneOf")
@@ -52,10 +53,10 @@ local function field_of(name, about, field_is_required)
 	elseif not kind or not ASKS_FOR[kind] then return nil end
 	return { field_name = name, field_kind = kind or "", field_is_required = field_is_required, field_choices = choices, field_about = about }
 end
---: is_function(field_of, { String, Fields, Boolean }, { Optional(FormField) })
 
 local function question_of(field, before)
 	--: is(field, FormField); is(before, String)
+	--: returns(sessions.Question)
 	local about, shown, lines = field.field_about, {}, {}
 	--: is(shown, List(sessions.Choice)); is(lines, List(String))
 	for i, one in ipairs(field.field_choices or {}) do shown[i] = one.choice_shown end
@@ -68,18 +69,18 @@ local function question_of(field, before)
 	if not field.field_is_required then lines[#lines + 1] = "It can be left out" end
 	return { text = table.concat(lines, "\n"), choices = shown, can_choose_several = field.field_kind == "array" }
 end
---: is_function(question_of, { FormField, String }, { sessions.Question })
 
 local function choice_of(field, text)
 	--: is(field, FormField); is(text, String)
+	--: returns(Optional(Json))
 	for _, one in ipairs(field.field_choices or {}) do if one.choice_shown.text == text then return one.choice_value end end
 	return nil
 end
---: is_function(choice_of, { FormField, String }, { Optional(Json) })
 
 -- What was said to one field, or nil, and what is wrong with it: "" if it's only left out.
 local function value_of(field, chosen)
 	--: is(field, FormField); is(chosen, List(sessions.Chosen))
+	--: returns(Optional(Json), String)
 	local first, about, values = chosen[1], field.field_about, {}
 	--: is(values, List(Json))
 	if field.field_kind == "array" then
@@ -107,10 +108,10 @@ local function value_of(field, chosen)
 	if number < (number_of(about.minimum) or -math.huge) or number > (number_of(about.maximum) or math.huge) then return nil, "it's too small or too large" end
 	return number, ""
 end
---: is_function(value_of, { FormField, List(sessions.Chosen) }, { Optional(Json), String })
 
 function M.read(message_text)
 	--: is(message_text, String)
+	--: returns(Optional(AskedForm))
 	local given = fields_of((fields_of((json.read_in_order(message_text, DEEPEST))) or NONE).params) or NONE
 	local form = fields_of(given.requestedSchema)
 	if given.mode ~= "form" or not form then return nil end
@@ -141,6 +142,5 @@ function M.read(message_text)
 		return content, ""
 	end }
 end
---: is_function(M.read, { String }, { Optional(AskedForm) })
 
 return M

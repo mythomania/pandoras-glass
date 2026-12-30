@@ -11,6 +11,7 @@ local M = {}
 
 function M.first(list)
 	--: is(list, List(Earlier))
+	--: returns(Earlier)
 	local first = list[1]
 	local own = { label = first and first.label or "", follow = function(path, told)
 		for _, one in ipairs(list) do
@@ -21,6 +22,5 @@ function M.first(list)
 	end } --: is(own, Earlier)
 	return own
 end
---: is_function(M.first, { List(Earlier) }, { Earlier })
 
 return M

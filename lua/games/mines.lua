@@ -18,18 +18,20 @@ local function mines(columns, rows, count, random)
 	--: is(rows, Number)
 	--: is(count, Number)
 	--: is(random, Function({ Number }, { Number }))
+	--: returns(Board)
 	local is_mine, is_open, is_flagged, state, closed, is_laid = {}, {}, {}, "playing", columns * rows, false
 	--: is(is_mine, Set(Number)); is(is_open, Set(Number)); is(is_flagged, Set(Number)); is(state, State)
 	count = math.max(0, math.min(count, columns * rows - 1))
 	local function key(column, row)
 		--: is(column, Number)
 		--: is(row, Number)
+		--: returns(Optional(Number))
 		if column < 1 or row < 1 or column > columns or row > rows then return nil end
 		return (row - 1) * columns + column
 	end
-	--: is_function(key, { Number, Number }, { Optional(Number) })
 	local function around(at)
 		--: is(at, Number)
+		--: returns(List(Number))
 		local column, row, all = (at - 1) % columns + 1, math.floor((at - 1) / columns) + 1, {}
 		--: is(all, List(Number))
 		for y = row - 1, row + 1 do for x = column - 1, column + 1 do
@@ -38,15 +40,14 @@ local function mines(columns, rows, count, random)
 		end end
 		return all
 	end
-	--: is_function(around, { Number }, { List(Number) })
 	local function count_of(set, at)
 		--: is(set, Set(Number))
 		--: is(at, Number)
+		--: returns(Number)
 		local sum = 0
 		for _, one in ipairs(around(at)) do if set[one] then sum = sum + 1 end end
 		return sum
 	end
-	--: is_function(count_of, { Set(Number), Number }, { Number })
 	local function lay(first)
 		--: is(first, Number)
 		is_laid = true
@@ -60,6 +61,7 @@ local function mines(columns, rows, count, random)
 	end
 	local function open(first)
 		--: is(first, Number)
+		--: returns()
 		local waiting = { first }
 		--: is(waiting, List(Number))
 		while true do
@@ -79,7 +81,6 @@ local function mines(columns, rows, count, random)
 			if count_of(is_mine, at) == 0 then for _, one in ipairs(around(at)) do waiting[#waiting + 1] = one end end
 		end
 	end
-	--: is_function(open, { Number }, {})
 	return { columns = columns, rows = rows, state = function() return state end, at = function(column, row)
 		local at = key(column, row)
 		if not at then return { is = "closed" } end
@@ -107,6 +108,5 @@ local function mines(columns, rows, count, random)
 		is_flagged[at] = not is_flagged[at] or nil
 	end }
 end
---: is_function(mines, { Number, Number, Number, Function({ Number }, { Number }) }, { Board })
 
 return { new = mines }

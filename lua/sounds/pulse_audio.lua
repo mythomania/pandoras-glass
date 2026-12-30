@@ -31,13 +31,14 @@ return function(runner, end_recording)
 	local tools = runner.tools
 	local function call(said)
 		--: is(said, List(String))
+		--: returns(words.Call)
 		local arguments = {} --: is(arguments, List(pactl.OfPactl))
 		for i, one in ipairs(said) do arguments[i] = pactl.itself.raw(one) end
 		return pactl.itself.call(arguments)
 	end
-	--: is_function(call, { List(String) }, { words.Call })
 	local function doing(said)
 		--: is(said, List(String))
+		--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(results.Nothing))
 			local steps = results.steps()
@@ -45,13 +46,13 @@ return function(runner, end_recording)
 			return steps.running
 		end
 	end
-	--: is_function(doing, { List(String) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 	local function ask(steps, what, fail, next_)
 		--: is(steps, Steps)
 		--: is(what, List(String))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ json.Json }, {}))
+		--: returns()
 		local arguments = { pactl.itself.format("json") } --: is(arguments, List(pactl.OfPactl))
 		for _, one in ipairs(what) do arguments[#arguments + 1] = pactl.itself.raw(one) end
 		following.look(runner, steps, pactl.itself.call(arguments), fail, function(output)
@@ -60,23 +61,23 @@ return function(runner, end_recording)
 			next_(read)
 		end)
 	end
-	--: is_function(ask, { Steps, List(String), Function({ results.Trouble }, {}), Function({ json.Json }, {}) }, {})
 	local function list(steps, of, fail, next_)
 		--: is(steps, Steps)
 		--: is(of, Words)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Fields) }, {}))
+		--: returns()
 		ask(steps, { "list", of.list }, fail, function(read)
 			local all = {} --: is(all, List(Fields))
 			for _, one in ipairs(schema.items(read) or {}) do all[#all + 1] = schema.fields(one) end
 			next_(all)
 		end)
 	end
-	--: is_function(list, { Steps, Words, Function({ results.Trouble }, {}), Function({ List(Fields) }, {}) }, {})
 
 	-- Of each channel, in their order.
 	local function volumes(fields)
 		--: is(fields, Fields)
+		--: returns(List(Number))
 		local by_name, all = schema.fields(fields.volume) or NONE, {}
 		--: is(all, List(Number))
 		for name in (schema.text(fields.channel_map) or ""):gmatch("[^,]+") do
@@ -85,22 +86,22 @@ return function(runner, end_recording)
 		end
 		return all
 	end
-	--: is_function(volumes, { Fields }, { List(Number) })
 
 	-- What a device and a stream have in common. number: which one it is for as long as it's there, and never another one.
 	local function levels_of(of, number)
 		--: is(of, Words)
 		--: is(number, Number)
+		--: returns(sound_devices.Levels)
 		local function look(steps, fail, next_)
 			--: is(steps, Steps)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ Fields }, {}))
+			--: returns()
 			list(steps, of, fail, function(all)
 				for _, one in ipairs(all) do if schema.number(one.index) == number then return next_(one) end end
 				fail(results.failed("it no longer exists"))
 			end)
 		end
-		--: is_function(look, { Steps, Function({ results.Trouble }, {}), Function({ Fields }, {}) }, {})
 		local own = { find_level = function(told)
 			--: is(told, results.Told(sound_devices.Level))
 			local steps = results.steps()
@@ -131,18 +132,18 @@ return function(runner, end_recording)
 		--: is(own, sound_devices.Levels)
 		return own
 	end
-	--: is_function(levels_of, { Words, Number }, { sound_devices.Levels })
 
 	local function is_monitor(source)
 		--: is(source, Fields)
+		--: returns(Boolean)
 		return (schema.fields(source.properties) or NONE)["device.class"] == "monitor" or (schema.text(source.name) or ""):find("%.monitor$") ~= nil
 	end
-	--: is_function(is_monitor, { Fields }, { Boolean })
 
 	-- Which number the Devices that were given out have, for move_to.
 	local numbers = weak_map() --: is(numbers, Map(sound_devices.SoundDevice, Number))
 	local function list_devices(of)
 		--: is(of, Words)
+		--: returns(Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(List(sound_devices.SoundDevice)))
 			local steps = results.steps()
@@ -179,10 +180,10 @@ return function(runner, end_recording)
 			return steps.running
 		end
 	end
-	--: is_function(list_devices, { Words }, { Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }) })
 
 	local function list_recording(told)
 		--: is(told, results.Told(results.WithLosses(List(sound_devices.Recording))))
+		--: returns(results.Running)
 		local steps = results.steps()
 		list(steps, INPUT, told, function(sources)
 			list(steps, RECORDING, told, function(all)
@@ -207,7 +208,6 @@ return function(runner, end_recording)
 		end)
 		return steps.running
 	end
-	--: is_function(list_recording, { results.Told(results.WithLosses(List(sound_devices.Recording))) }, { results.Running })
 
 	return { list_recording = list_recording, list_outputs = list_devices(OUTPUT), list_inputs = list_devices(INPUT), list_playing = function(told)
 		--: is(told, results.Told(List(sound_devices.Playing)))

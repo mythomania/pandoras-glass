@@ -62,6 +62,7 @@ end
 
 function M.serve(options)
 	--: is(options, Options)
+	--: returns()
 	local files, dirty, searches, order, locks = {}, {}, {}, {}, {}
 	--: is(files, Map(String, filed.File)); is(dirty, Map(String, Boolean)); is(searches, Map(String, Searching)); is(order, List(String)); is(locks, Map(String, rows.Database))
 	local function unlock(path)
@@ -92,6 +93,7 @@ function M.serve(options)
 	end
 	local function open(path)
 		--: is(path, String)
+		--: returns(filed.File)
 		local known = files[path]
 		if known then return known end
 		if not options.is_only_read then lock(path) end
@@ -105,9 +107,9 @@ function M.serve(options)
 		files[path] = made
 		return made
 	end
-	--: is_function(open, { String }, { filed.File })
 	local function go_on(id, file, out)
 		--: is(id, String); is(file, filed.File); is(out, List(String))
+		--: returns()
 		local own = searches[id]
 		if not own then error(AGAIN, 0) end
 		-- The first ones come quickly, and later ones many at a time.
@@ -120,10 +122,10 @@ function M.serve(options)
 		for _, one in ipairs(unread) do out[#out + 1], out[#out + 2], out[#out + 3] = one.name, tostring(one.count), tostring(one.count_failed) end
 		for _, one in ipairs(found) do out[#out + 1], out[#out + 2] = one.key, one.stamp end
 	end
-	--: is_function(go_on, { String, filed.File, List(String) }, {})
 	local keeping = nil --: is(keeping, Optional(Keeping))
 	local function answer(question)
 		--: is(question, List(String))
+		--: returns(List(String))
 		local out, rest, path, what = { "done" }, {}, question[1] or "", question[2] or ""
 		--: is(rest, List(String))
 		if what:sub(1, 5) == "kept " then
@@ -212,9 +214,9 @@ function M.serve(options)
 		end
 		return out
 	end
-	--: is_function(answer, { List(String) }, { List(String) })
 	local function reply(question)
 		--: is(question, List(String))
+		--: returns(List(String))
 		local out, why = attempt(function() return answer(question) end)
 		if not out and is_damaged(why or "") then
 			-- It's made anew when the next pass begins.
@@ -228,7 +230,6 @@ function M.serve(options)
 		end
 		return out or { why == AGAIN and "again" or "failed", why or "" }
 	end
-	--: is_function(reply, { List(String) }, { List(String) })
 	local make, wake = options.keeping, options.wake
 	if make and wake then
 		keeping = make(function(question, _, told)
@@ -267,14 +268,15 @@ function M.serve(options)
 	for _, file in pairs(files) do file:close() end
 	for _, own in pairs(locks) do own:close() end
 end
---: is_function(M.serve, { Options }, {})
 
 local count_searches = 0
 
 function M.file(ask, path, ask_to_search, listen)
 	--: is(ask, Ask); is(path, String); is(ask_to_search, Ask); is(listen, Optional(Listen))
+	--: returns(Filed)
 	local function send_to(whom, what, rest, is_urgent, told)
 		--: is(whom, Ask); is(what, String); is(rest, List(String)); is(is_urgent, Boolean); is(told, results.Told(List(String)))
+		--: returns(Running)
 		local question = { path, what }
 		for i, one in ipairs(rest) do question[i + 2] = one end
 		return whom(question, is_urgent, function(answer)
@@ -285,17 +287,20 @@ function M.file(ask, path, ask_to_search, listen)
 			told(results.failed(own[2] or ""))
 		end)
 	end
-	--: is_function(send_to, { Ask, String, List(String), Boolean, results.Told(List(String)) }, { Running })
-	local function send(what, rest, is_urgent, told) return send_to(ask, what, rest, is_urgent, told) end
-	--: is_function(send, { String, List(String), Boolean, results.Told(List(String)) }, { Running })
+	local function send(what, rest, is_urgent, told)
+		--: is(what, String); is(rest, List(String)); is(is_urgent, Boolean); is(told, results.Told(List(String)))
+		--: returns(Running)
+		return send_to(ask, what, rest, is_urgent, told)
+	end
 	local function nothing(what, rest, told)
 		--: is(what, String); is(rest, List(String)); is(told, results.Told(Nothing))
+		--: returns(Running)
 		return send(what, rest, false, function(answer) if answer.is == "done" then told(results.nothing) else told(answer) end end)
 	end
-	--: is_function(nothing, { String, List(String), results.Told(Nothing) }, { Running })
 	-- The keys in an answer, after its first text.
 	local function list(told)
 		--: is(told, results.Told(List(String)))
+		--: returns(results.Told(List(String)))
 		return function(answer)
 			--: is(answer, results.Result(List(String)))
 			if answer.is ~= "done" then return told(answer) end
@@ -305,9 +310,9 @@ function M.file(ask, path, ask_to_search, listen)
 			told(results.done(all))
 		end
 	end
-	--: is_function(list, { results.Told(List(String)) }, { results.Told(List(String)) })
 	local function hear(id, told)
 		--: is(id, String); is(told, results.Told(Answer))
+		--: returns(results.Told(List(String)))
 		return function(answer)
 			--: is(answer, results.Result(List(String)))
 			if answer.is ~= "done" then return told(answer) end
@@ -326,7 +331,6 @@ function M.file(ask, path, ask_to_search, listen)
 			told(results.done(own))
 		end
 	end
-	--: is_function(hear, { String, results.Told(Answer) }, { results.Told(List(String)) })
 	return { kept = function(what, rest, told) return send("kept " .. what, rest, true, list(told)) end, heard = function(hear) if listen then listen(path, hear) end end, begin_pass = function(told)
 		return send("begin", {}, false, function(answer)
 			if answer.is ~= "done" then return told(answer) end
@@ -388,6 +392,5 @@ function M.file(ask, path, ask_to_search, listen)
 			return nothing("delete", {}, told)
 		end }
 end
---: is_function(M.file, { Ask, String, Ask, Optional(Listen) }, { Filed })
 
 return M

@@ -37,11 +37,11 @@ return function(opts)
 
 	local function line(path)
 		--: is(path, String)
+		--: returns(Optional(String), Optional(String))
 		local text, why = files.read_file(path)
 		if not text then return nil, why end
 		return (text:gsub("%s+$", ""))
 	end
-	--: is_function(line, { String }, { Optional(String), Optional(String) })
 
 	local function names(path)
 		--: is(path, String)
@@ -61,13 +61,13 @@ return function(opts)
 
 	function M.reading(path)
 		--: is(path, String)
+		--: returns(Optional(Reading), Optional(String))
 		local text, why = line(path)
 		if not text then return nil, why end
 		local fact = facts.of(path)
 		local number = text:find("^%-?%d+$") and tonumber(text) or nil
 		return { text = text, value = number and number * (fact and fact.factor or 1), unit = fact and fact.unit or "", can_write = fact ~= nil and fact.can_write }
 	end
-	--: is_function(M.reading, { String }, { Optional(Reading), Optional(String) })
 
 	function M.look(path)
 		--: is(path, String)
@@ -103,10 +103,10 @@ return function(opts)
 
 	local function disk(path, name)
 		--: is(path, String); is(name, String)
+		--: returns(Disk)
 		return { name = name, size = (tonumber(line(path .. "/size") ?? "") or 0) * SECTOR, is_removable = line(path .. "/removable") == "1", is_read_only = line(path .. "/ro") == "1",
 			model = line(path .. "/device/model") ?? "", parts = {} }
 	end
-	--: is_function(disk, { String, String }, { Disk })
 
 	function M.disks()
 		local out = {}
@@ -160,6 +160,7 @@ return function(opts)
 
 	function M.process(pid)
 		--: is(pid, Number)
+		--: returns(Optional(Process), Optional(String))
 		local place = ("/proc/%d/"):format(pid)
 		local text, why = files.read_file(place .. "stat")
 		if not text then return nil, why end
@@ -177,7 +178,6 @@ return function(opts)
 		for one in (files.read_file(place .. "cmdline") or ""):gmatch("([^%z]*)%z") do arguments[#arguments + 1] = one end
 		return { command = command or "", arguments = arguments, fields = fields, state = state }
 	end
-	--: is_function(M.process, { Number }, { Optional(Process), Optional(String) })
 
 	return M
 end

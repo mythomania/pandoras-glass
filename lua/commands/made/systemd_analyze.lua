@@ -13,99 +13,210 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfSystemdAnalyze)
 		return { is = "systemd-analyze", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfSystemdAnalyze })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfSystemdAnalyze))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("systemd-analyze", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfSystemdAnalyze) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfSystemdAnalyze })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfSystemdAnalyze })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfSystemdAnalyze })
-	function command.m() return made({ "-m" }, {}) end
-	--: is_function(command.m, {  }, { OfSystemdAnalyze })
-	function command.mask() return made({ "--mask" }, {}) end
-	--: is_function(command.mask, {  }, { OfSystemdAnalyze })
-	function command.system() return made({ "--system" }, {}) end
-	--: is_function(command.system, {  }, { OfSystemdAnalyze })
-	function command.user() return made({ "--user" }, {}) end
-	--: is_function(command.user, {  }, { OfSystemdAnalyze })
-	function command.global() return made({ "--global" }, {}) end
-	--: is_function(command.global, {  }, { OfSystemdAnalyze })
-	function command.order() return made({ "--order" }, {}) end
-	--: is_function(command.order, {  }, { OfSystemdAnalyze })
-	function command.require() return made({ "--require" }, {}) end
-	--: is_function(command.require, {  }, { OfSystemdAnalyze })
-	function command.from_pattern(value) return made({ "--from-pattern=" .. words.text(value) }, {  }) end
-	--: is_function(command.from_pattern, { String }, { OfSystemdAnalyze })
-	function command.to_pattern(value) return made({ "--to-pattern=" .. words.text(value) }, {  }) end
-	--: is_function(command.to_pattern, { String }, { OfSystemdAnalyze })
-	function command.fuzz(value) return made({ "--fuzz=" .. words.text(value) }, {  }) end
-	--: is_function(command.fuzz, { String }, { OfSystemdAnalyze })
-	function command.man(value) return made({ "--man=" .. words.text(value) }, {  }) end
-	--: is_function(command.man, { String }, { OfSystemdAnalyze })
-	function command.generators() return made({ "--generators" }, {}) end
-	--: is_function(command.generators, {  }, { OfSystemdAnalyze })
-	function command.instance(value) return made({ "--instance=" .. words.text(value) }, {  }) end
-	--: is_function(command.instance, { String }, { OfSystemdAnalyze })
-	function command.recursive_errors(value) return made({ "--recursive-errors=" .. words.text(value) }, {  }) end
-	--: is_function(command.recursive_errors, { String }, { OfSystemdAnalyze })
-	function command.root(value) return made({ "--root=" .. value.path }, { value }) end
-	--: is_function(command.root, { Place }, { OfSystemdAnalyze })
-	function command.image(value) return made({ "--image=" .. value.path }, { value }) end
-	--: is_function(command.image, { Place }, { OfSystemdAnalyze })
-	function command.image_policy(value) return made({ "--image-policy=" .. words.text(value) }, {  }) end
-	--: is_function(command.image_policy, { String }, { OfSystemdAnalyze })
-	function command.offline(value) return made({ "--offline=" .. words.text(value) }, {  }) end
-	--: is_function(command.offline, { String }, { OfSystemdAnalyze })
-	function command.profile(value) return made({ "--profile=" .. value.path }, { value }) end
-	--: is_function(command.profile, { Place }, { OfSystemdAnalyze })
-	function command.threshold(value) return made({ "--threshold=" .. words.number(value) }, {  }) end
-	--: is_function(command.threshold, { Number }, { OfSystemdAnalyze })
-	function command.security_policy(value) return made({ "--security-policy=" .. value.path }, { value }) end
-	--: is_function(command.security_policy, { Place }, { OfSystemdAnalyze })
-	function command.json(value) return made({ "--json=" .. words.text(value) }, {  }) end
-	--: is_function(command.json, { String }, { OfSystemdAnalyze })
-	function command.iterations(value) return made({ "--iterations=" .. words.number(value) }, {  }) end
-	--: is_function(command.iterations, { Number }, { OfSystemdAnalyze })
-	function command.base_time(value) return made({ "--base-time=" .. words.text(value) }, {  }) end
-	--: is_function(command.base_time, { String }, { OfSystemdAnalyze })
-	function command.unit(value) return made({ "--unit=" .. words.text(value) }, {  }) end
-	--: is_function(command.unit, { String }, { OfSystemdAnalyze })
-	function command.table() return made({ "--table" }, {}) end
-	--: is_function(command.table, {  }, { OfSystemdAnalyze })
-	function command.no_legend() return made({ "--no-legend" }, {}) end
-	--: is_function(command.no_legend, {  }, { OfSystemdAnalyze })
-	function command.host(value) return made({ "--host=" .. words.text(value) }, {  }) end
-	--: is_function(command.host, { String }, { OfSystemdAnalyze })
-	function command.machine(value) return made({ "--machine=" .. words.text(value) }, {  }) end
-	--: is_function(command.machine, { String }, { OfSystemdAnalyze })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfSystemdAnalyze })
-	function command.tldr() return made({ "--tldr" }, {}) end
-	--: is_function(command.tldr, {  }, { OfSystemdAnalyze })
-	function command.scale_svg(value) return made({ "--scale-svg=" .. words.text(value) }, {  }) end
-	--: is_function(command.scale_svg, { String }, { OfSystemdAnalyze })
-	function command.detailed() return made({ "--detailed" }, {}) end
-	--: is_function(command.detailed, {  }, { OfSystemdAnalyze })
-	function command.drm_device(value) return made({ "--drm-device=" .. value.path }, { value }) end
-	--: is_function(command.drm_device, { Place }, { OfSystemdAnalyze })
-	function command.debugger(value) return made({ "--debugger=" .. words.text(value) }, {  }) end
-	--: is_function(command.debugger, { String }, { OfSystemdAnalyze })
-	function command.debugger_arguments(value) return made({ "--debugger-arguments=" .. words.text(value) }, {  }) end
-	--: is_function(command.debugger_arguments, { String }, { OfSystemdAnalyze })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfSystemdAnalyze })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfSystemdAnalyze })
-	function command.no_pager() return made({ "--no-pager" }, {}) end
-	--: is_function(command.no_pager, {  }, { OfSystemdAnalyze })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfSystemdAnalyze)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ words.text(value) }, {})
+	end
+	function command.m()
+		--: returns(OfSystemdAnalyze)
+		return made({ "-m" }, {})
+	end
+	function command.mask()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--mask" }, {})
+	end
+	function command.system()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--system" }, {})
+	end
+	function command.user()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--user" }, {})
+	end
+	function command.global()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--global" }, {})
+	end
+	function command.order()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--order" }, {})
+	end
+	function command.require()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--require" }, {})
+	end
+	function command.from_pattern(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--from-pattern=" .. words.text(value) }, {  })
+	end
+	function command.to_pattern(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--to-pattern=" .. words.text(value) }, {  })
+	end
+	function command.fuzz(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--fuzz=" .. words.text(value) }, {  })
+	end
+	function command.man(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--man=" .. words.text(value) }, {  })
+	end
+	function command.generators()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--generators" }, {})
+	end
+	function command.instance(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--instance=" .. words.text(value) }, {  })
+	end
+	function command.recursive_errors(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--recursive-errors=" .. words.text(value) }, {  })
+	end
+	function command.root(value)
+		--: is(value, Place)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--root=" .. value.path }, { value })
+	end
+	function command.image(value)
+		--: is(value, Place)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--image=" .. value.path }, { value })
+	end
+	function command.image_policy(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--image-policy=" .. words.text(value) }, {  })
+	end
+	function command.offline(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--offline=" .. words.text(value) }, {  })
+	end
+	function command.profile(value)
+		--: is(value, Place)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--profile=" .. value.path }, { value })
+	end
+	function command.threshold(value)
+		--: is(value, Number)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--threshold=" .. words.number(value) }, {  })
+	end
+	function command.security_policy(value)
+		--: is(value, Place)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--security-policy=" .. value.path }, { value })
+	end
+	function command.json(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--json=" .. words.text(value) }, {  })
+	end
+	function command.iterations(value)
+		--: is(value, Number)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--iterations=" .. words.number(value) }, {  })
+	end
+	function command.base_time(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--base-time=" .. words.text(value) }, {  })
+	end
+	function command.unit(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--unit=" .. words.text(value) }, {  })
+	end
+	function command.table()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--table" }, {})
+	end
+	function command.no_legend()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--no-legend" }, {})
+	end
+	function command.host(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--host=" .. words.text(value) }, {  })
+	end
+	function command.machine(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--machine=" .. words.text(value) }, {  })
+	end
+	function command.quiet()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--quiet" }, {})
+	end
+	function command.tldr()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--tldr" }, {})
+	end
+	function command.scale_svg(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--scale-svg=" .. words.text(value) }, {  })
+	end
+	function command.detailed()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--detailed" }, {})
+	end
+	function command.drm_device(value)
+		--: is(value, Place)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--drm-device=" .. value.path }, { value })
+	end
+	function command.debugger(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--debugger=" .. words.text(value) }, {  })
+	end
+	function command.debugger_arguments(value)
+		--: is(value, String)
+		--: returns(OfSystemdAnalyze)
+		return made({ "--debugger-arguments=" .. words.text(value) }, {  })
+	end
+	function command.help()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--help" }, {})
+	end
+	function command.version()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--version" }, {})
+	end
+	function command.no_pager()
+		--: returns(OfSystemdAnalyze)
+		return made({ "--no-pager" }, {})
+	end
 	M.itself = command
 end
 

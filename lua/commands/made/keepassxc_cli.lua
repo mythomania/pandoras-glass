@@ -13,29 +13,47 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfKeepassxcCli)
 		return { is = "keepassxc-cli", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfKeepassxcCli })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfKeepassxcCli))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("keepassxc-cli", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfKeepassxcCli) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfKeepassxcCli })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfKeepassxcCli })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfKeepassxcCli })
-	function command.debug_info() return made({ "--debug-info" }, {}) end
-	--: is_function(command.debug_info, {  }, { OfKeepassxcCli })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfKeepassxcCli })
-	function command.help_all() return made({ "--help-all" }, {}) end
-	--: is_function(command.help_all, {  }, { OfKeepassxcCli })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfKeepassxcCli })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCli)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfKeepassxcCli)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCli)
+		return made({ words.text(value) }, {})
+	end
+	function command.debug_info()
+		--: returns(OfKeepassxcCli)
+		return made({ "--debug-info" }, {})
+	end
+	function command.help()
+		--: returns(OfKeepassxcCli)
+		return made({ "--help" }, {})
+	end
+	function command.help_all()
+		--: returns(OfKeepassxcCli)
+		return made({ "--help-all" }, {})
+	end
+	function command.version()
+		--: returns(OfKeepassxcCli)
+		return made({ "--version" }, {})
+	end
 	M.itself = command
 end
 
@@ -46,61 +64,119 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfKeepassxcCliAdd)
 		return { is = "keepassxc-cli add", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfKeepassxcCliAdd })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfKeepassxcCliAdd))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("keepassxc-cli", { "add" }, list)
-	 end
-	--: is_function(command.call, { List(OfKeepassxcCliAdd) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfKeepassxcCliAdd })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfKeepassxcCliAdd })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfKeepassxcCliAdd })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfKeepassxcCliAdd })
-	function command.key_file(value) return made({ "--key-file", value.path }, { value }) end
-	--: is_function(command.key_file, { Place }, { OfKeepassxcCliAdd })
-	function command.no_password() return made({ "--no-password" }, {}) end
-	--: is_function(command.no_password, {  }, { OfKeepassxcCliAdd })
-	function command.yubikey(value) return made({ "--yubikey", words.text(value) }, {  }) end
-	--: is_function(command.yubikey, { String }, { OfKeepassxcCliAdd })
-	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
-	--: is_function(command.username, { String }, { OfKeepassxcCliAdd })
-	function command.url(value) return made({ "--url", words.text(value) }, {  }) end
-	--: is_function(command.url, { String }, { OfKeepassxcCliAdd })
-	function command.notes(value) return made({ "--notes", words.text(value) }, {  }) end
-	--: is_function(command.notes, { String }, { OfKeepassxcCliAdd })
-	function command.password_prompt() return made({ "--password-prompt" }, {}) end
-	--: is_function(command.password_prompt, {  }, { OfKeepassxcCliAdd })
-	function command.generate() return made({ "--generate" }, {}) end
-	--: is_function(command.generate, {  }, { OfKeepassxcCliAdd })
-	function command.length(value) return made({ "--length", words.text(value) }, {  }) end
-	--: is_function(command.length, { String }, { OfKeepassxcCliAdd })
-	function command.lower() return made({ "--lower" }, {}) end
-	--: is_function(command.lower, {  }, { OfKeepassxcCliAdd })
-	function command.upper() return made({ "--upper" }, {}) end
-	--: is_function(command.upper, {  }, { OfKeepassxcCliAdd })
-	function command.numeric() return made({ "--numeric" }, {}) end
-	--: is_function(command.numeric, {  }, { OfKeepassxcCliAdd })
-	function command.special() return made({ "--special" }, {}) end
-	--: is_function(command.special, {  }, { OfKeepassxcCliAdd })
-	function command.extended() return made({ "--extended" }, {}) end
-	--: is_function(command.extended, {  }, { OfKeepassxcCliAdd })
-	function command.exclude(value) return made({ "--exclude", words.text(value) }, {  }) end
-	--: is_function(command.exclude, { String }, { OfKeepassxcCliAdd })
-	function command.exclude_similar() return made({ "--exclude-similar" }, {}) end
-	--: is_function(command.exclude_similar, {  }, { OfKeepassxcCliAdd })
-	function command.every_group() return made({ "--every-group" }, {}) end
-	--: is_function(command.every_group, {  }, { OfKeepassxcCliAdd })
-	function command.custom(value) return made({ "--custom", words.text(value) }, {  }) end
-	--: is_function(command.custom, { String }, { OfKeepassxcCliAdd })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfKeepassxcCliAdd })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliAdd)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfKeepassxcCliAdd)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliAdd)
+		return made({ words.text(value) }, {})
+	end
+	function command.quiet()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--quiet" }, {})
+	end
+	function command.key_file(value)
+		--: is(value, Place)
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--key-file", value.path }, { value })
+	end
+	function command.no_password()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--no-password" }, {})
+	end
+	function command.yubikey(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--yubikey", words.text(value) }, {  })
+	end
+	function command.username(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--username", words.text(value) }, {  })
+	end
+	function command.url(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--url", words.text(value) }, {  })
+	end
+	function command.notes(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--notes", words.text(value) }, {  })
+	end
+	function command.password_prompt()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--password-prompt" }, {})
+	end
+	function command.generate()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--generate" }, {})
+	end
+	function command.length(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--length", words.text(value) }, {  })
+	end
+	function command.lower()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--lower" }, {})
+	end
+	function command.upper()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--upper" }, {})
+	end
+	function command.numeric()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--numeric" }, {})
+	end
+	function command.special()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--special" }, {})
+	end
+	function command.extended()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--extended" }, {})
+	end
+	function command.exclude(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--exclude", words.text(value) }, {  })
+	end
+	function command.exclude_similar()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--exclude-similar" }, {})
+	end
+	function command.every_group()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--every-group" }, {})
+	end
+	function command.custom(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--custom", words.text(value) }, {  })
+	end
+	function command.help()
+		--: returns(OfKeepassxcCliAdd)
+		return made({ "--help" }, {})
+	end
 	M.add = command
 end
 
@@ -111,63 +187,124 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfKeepassxcCliEdit)
 		return { is = "keepassxc-cli edit", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfKeepassxcCliEdit })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfKeepassxcCliEdit))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("keepassxc-cli", { "edit" }, list)
-	 end
-	--: is_function(command.call, { List(OfKeepassxcCliEdit) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfKeepassxcCliEdit })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfKeepassxcCliEdit })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfKeepassxcCliEdit })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfKeepassxcCliEdit })
-	function command.key_file(value) return made({ "--key-file", value.path }, { value }) end
-	--: is_function(command.key_file, { Place }, { OfKeepassxcCliEdit })
-	function command.no_password() return made({ "--no-password" }, {}) end
-	--: is_function(command.no_password, {  }, { OfKeepassxcCliEdit })
-	function command.yubikey(value) return made({ "--yubikey", words.text(value) }, {  }) end
-	--: is_function(command.yubikey, { String }, { OfKeepassxcCliEdit })
-	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
-	--: is_function(command.username, { String }, { OfKeepassxcCliEdit })
-	function command.url(value) return made({ "--url", words.text(value) }, {  }) end
-	--: is_function(command.url, { String }, { OfKeepassxcCliEdit })
-	function command.notes(value) return made({ "--notes", words.text(value) }, {  }) end
-	--: is_function(command.notes, { String }, { OfKeepassxcCliEdit })
-	function command.password_prompt() return made({ "--password-prompt" }, {}) end
-	--: is_function(command.password_prompt, {  }, { OfKeepassxcCliEdit })
-	function command.title(value) return made({ "--title", words.text(value) }, {  }) end
-	--: is_function(command.title, { String }, { OfKeepassxcCliEdit })
-	function command.generate() return made({ "--generate" }, {}) end
-	--: is_function(command.generate, {  }, { OfKeepassxcCliEdit })
-	function command.length(value) return made({ "--length", words.text(value) }, {  }) end
-	--: is_function(command.length, { String }, { OfKeepassxcCliEdit })
-	function command.lower() return made({ "--lower" }, {}) end
-	--: is_function(command.lower, {  }, { OfKeepassxcCliEdit })
-	function command.upper() return made({ "--upper" }, {}) end
-	--: is_function(command.upper, {  }, { OfKeepassxcCliEdit })
-	function command.numeric() return made({ "--numeric" }, {}) end
-	--: is_function(command.numeric, {  }, { OfKeepassxcCliEdit })
-	function command.special() return made({ "--special" }, {}) end
-	--: is_function(command.special, {  }, { OfKeepassxcCliEdit })
-	function command.extended() return made({ "--extended" }, {}) end
-	--: is_function(command.extended, {  }, { OfKeepassxcCliEdit })
-	function command.exclude(value) return made({ "--exclude", words.text(value) }, {  }) end
-	--: is_function(command.exclude, { String }, { OfKeepassxcCliEdit })
-	function command.exclude_similar() return made({ "--exclude-similar" }, {}) end
-	--: is_function(command.exclude_similar, {  }, { OfKeepassxcCliEdit })
-	function command.every_group() return made({ "--every-group" }, {}) end
-	--: is_function(command.every_group, {  }, { OfKeepassxcCliEdit })
-	function command.custom(value) return made({ "--custom", words.text(value) }, {  }) end
-	--: is_function(command.custom, { String }, { OfKeepassxcCliEdit })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfKeepassxcCliEdit })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ words.text(value) }, {})
+	end
+	function command.quiet()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--quiet" }, {})
+	end
+	function command.key_file(value)
+		--: is(value, Place)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--key-file", value.path }, { value })
+	end
+	function command.no_password()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--no-password" }, {})
+	end
+	function command.yubikey(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--yubikey", words.text(value) }, {  })
+	end
+	function command.username(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--username", words.text(value) }, {  })
+	end
+	function command.url(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--url", words.text(value) }, {  })
+	end
+	function command.notes(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--notes", words.text(value) }, {  })
+	end
+	function command.password_prompt()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--password-prompt" }, {})
+	end
+	function command.title(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--title", words.text(value) }, {  })
+	end
+	function command.generate()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--generate" }, {})
+	end
+	function command.length(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--length", words.text(value) }, {  })
+	end
+	function command.lower()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--lower" }, {})
+	end
+	function command.upper()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--upper" }, {})
+	end
+	function command.numeric()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--numeric" }, {})
+	end
+	function command.special()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--special" }, {})
+	end
+	function command.extended()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--extended" }, {})
+	end
+	function command.exclude(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--exclude", words.text(value) }, {  })
+	end
+	function command.exclude_similar()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--exclude-similar" }, {})
+	end
+	function command.every_group()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--every-group" }, {})
+	end
+	function command.custom(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--custom", words.text(value) }, {  })
+	end
+	function command.help()
+		--: returns(OfKeepassxcCliEdit)
+		return made({ "--help" }, {})
+	end
 	M.edit = command
 end
 
@@ -178,35 +315,61 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfKeepassxcCliLs)
 		return { is = "keepassxc-cli ls", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfKeepassxcCliLs })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfKeepassxcCliLs))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("keepassxc-cli", { "ls" }, list)
-	 end
-	--: is_function(command.call, { List(OfKeepassxcCliLs) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfKeepassxcCliLs })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfKeepassxcCliLs })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfKeepassxcCliLs })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfKeepassxcCliLs })
-	function command.key_file(value) return made({ "--key-file", value.path }, { value }) end
-	--: is_function(command.key_file, { Place }, { OfKeepassxcCliLs })
-	function command.no_password() return made({ "--no-password" }, {}) end
-	--: is_function(command.no_password, {  }, { OfKeepassxcCliLs })
-	function command.yubikey(value) return made({ "--yubikey", words.text(value) }, {  }) end
-	--: is_function(command.yubikey, { String }, { OfKeepassxcCliLs })
-	function command.recursive() return made({ "--recursive" }, {}) end
-	--: is_function(command.recursive, {  }, { OfKeepassxcCliLs })
-	function command.flatten() return made({ "--flatten" }, {}) end
-	--: is_function(command.flatten, {  }, { OfKeepassxcCliLs })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfKeepassxcCliLs })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliLs)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfKeepassxcCliLs)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliLs)
+		return made({ words.text(value) }, {})
+	end
+	function command.quiet()
+		--: returns(OfKeepassxcCliLs)
+		return made({ "--quiet" }, {})
+	end
+	function command.key_file(value)
+		--: is(value, Place)
+		--: returns(OfKeepassxcCliLs)
+		return made({ "--key-file", value.path }, { value })
+	end
+	function command.no_password()
+		--: returns(OfKeepassxcCliLs)
+		return made({ "--no-password" }, {})
+	end
+	function command.yubikey(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliLs)
+		return made({ "--yubikey", words.text(value) }, {  })
+	end
+	function command.recursive()
+		--: returns(OfKeepassxcCliLs)
+		return made({ "--recursive" }, {})
+	end
+	function command.flatten()
+		--: returns(OfKeepassxcCliLs)
+		return made({ "--flatten" }, {})
+	end
+	function command.help()
+		--: returns(OfKeepassxcCliLs)
+		return made({ "--help" }, {})
+	end
 	M.ls = command
 end
 
@@ -217,31 +380,53 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfKeepassxcCliRm)
 		return { is = "keepassxc-cli rm", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfKeepassxcCliRm })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfKeepassxcCliRm))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("keepassxc-cli", { "rm" }, list)
-	 end
-	--: is_function(command.call, { List(OfKeepassxcCliRm) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfKeepassxcCliRm })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfKeepassxcCliRm })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfKeepassxcCliRm })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfKeepassxcCliRm })
-	function command.key_file(value) return made({ "--key-file", value.path }, { value }) end
-	--: is_function(command.key_file, { Place }, { OfKeepassxcCliRm })
-	function command.no_password() return made({ "--no-password" }, {}) end
-	--: is_function(command.no_password, {  }, { OfKeepassxcCliRm })
-	function command.yubikey(value) return made({ "--yubikey", words.text(value) }, {  }) end
-	--: is_function(command.yubikey, { String }, { OfKeepassxcCliRm })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfKeepassxcCliRm })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliRm)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfKeepassxcCliRm)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliRm)
+		return made({ words.text(value) }, {})
+	end
+	function command.quiet()
+		--: returns(OfKeepassxcCliRm)
+		return made({ "--quiet" }, {})
+	end
+	function command.key_file(value)
+		--: is(value, Place)
+		--: returns(OfKeepassxcCliRm)
+		return made({ "--key-file", value.path }, { value })
+	end
+	function command.no_password()
+		--: returns(OfKeepassxcCliRm)
+		return made({ "--no-password" }, {})
+	end
+	function command.yubikey(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliRm)
+		return made({ "--yubikey", words.text(value) }, {  })
+	end
+	function command.help()
+		--: returns(OfKeepassxcCliRm)
+		return made({ "--help" }, {})
+	end
 	M.rm = command
 end
 
@@ -252,41 +437,74 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfKeepassxcCliShow)
 		return { is = "keepassxc-cli show", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfKeepassxcCliShow })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfKeepassxcCliShow))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("keepassxc-cli", { "show" }, list)
-	 end
-	--: is_function(command.call, { List(OfKeepassxcCliShow) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfKeepassxcCliShow })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfKeepassxcCliShow })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfKeepassxcCliShow })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfKeepassxcCliShow })
-	function command.key_file(value) return made({ "--key-file", value.path }, { value }) end
-	--: is_function(command.key_file, { Place }, { OfKeepassxcCliShow })
-	function command.no_password() return made({ "--no-password" }, {}) end
-	--: is_function(command.no_password, {  }, { OfKeepassxcCliShow })
-	function command.yubikey(value) return made({ "--yubikey", words.text(value) }, {  }) end
-	--: is_function(command.yubikey, { String }, { OfKeepassxcCliShow })
-	function command.totp() return made({ "--totp" }, {}) end
-	--: is_function(command.totp, {  }, { OfKeepassxcCliShow })
-	function command.attributes(value) return made({ "--attributes", words.text(value) }, {  }) end
-	--: is_function(command.attributes, { String }, { OfKeepassxcCliShow })
-	function command.show_protected() return made({ "--show-protected" }, {}) end
-	--: is_function(command.show_protected, {  }, { OfKeepassxcCliShow })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfKeepassxcCliShow })
-	function command.show_attachments() return made({ "--show-attachments" }, {}) end
-	--: is_function(command.show_attachments, {  }, { OfKeepassxcCliShow })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfKeepassxcCliShow })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliShow)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfKeepassxcCliShow)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliShow)
+		return made({ words.text(value) }, {})
+	end
+	function command.quiet()
+		--: returns(OfKeepassxcCliShow)
+		return made({ "--quiet" }, {})
+	end
+	function command.key_file(value)
+		--: is(value, Place)
+		--: returns(OfKeepassxcCliShow)
+		return made({ "--key-file", value.path }, { value })
+	end
+	function command.no_password()
+		--: returns(OfKeepassxcCliShow)
+		return made({ "--no-password" }, {})
+	end
+	function command.yubikey(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliShow)
+		return made({ "--yubikey", words.text(value) }, {  })
+	end
+	function command.totp()
+		--: returns(OfKeepassxcCliShow)
+		return made({ "--totp" }, {})
+	end
+	function command.attributes(value)
+		--: is(value, String)
+		--: returns(OfKeepassxcCliShow)
+		return made({ "--attributes", words.text(value) }, {  })
+	end
+	function command.show_protected()
+		--: returns(OfKeepassxcCliShow)
+		return made({ "--show-protected" }, {})
+	end
+	function command.all()
+		--: returns(OfKeepassxcCliShow)
+		return made({ "--all" }, {})
+	end
+	function command.show_attachments()
+		--: returns(OfKeepassxcCliShow)
+		return made({ "--show-attachments" }, {})
+	end
+	function command.help()
+		--: returns(OfKeepassxcCliShow)
+		return made({ "--help" }, {})
+	end
 	M.show = command
 end
 

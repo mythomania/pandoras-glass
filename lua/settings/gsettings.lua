@@ -33,6 +33,7 @@ local WHOLE = { y = { 0, 255 }, n = { -32768, 32767 }, q = { 0, 65535 }, i = { -
 
 local function allowed_of(text)
 	--: is(text, String)
+	--: returns(settings.Allowed)
 	local kind, rest = text:match("^(%S+)%s*(.-)%s*$")
 	if kind == "enum" or kind == "flags" then
 		local choices = {} --: is(choices, List(String))
@@ -53,7 +54,6 @@ local function allowed_of(text)
 	if whole then return { is = "number", least = whole[1], most = whole[2], is_whole = true } end
 	return { is = "anything" }
 end
---: is_function(allowed_of, { String }, { settings.Allowed })
 
 return function(options)
 	--: is(options, Options)
@@ -61,6 +61,7 @@ return function(options)
 	local function runner_of(program, own)
 		--: is(program, commands.Program)
 		--: is(own, List(String))
+		--: returns(running.Runner)
 		-- If a variable is there twice, GLib goes by the first.
 		local environment, is_own = {}, {}
 		--: is(environment, List(String)); is(is_own, Set(String))
@@ -71,7 +72,6 @@ return function(options)
 		for _, one in ipairs(options.environment) do if not is_own[one:match("^[^=]*") or one] then environment[#environment + 1] = one end end
 		return running.new({ tools = tools, program = program, place = options.place, environment = environment, is_busy = function() return false end })
 	end
-	--: is_function(runner_of, { commands.Program, List(String) }, { running.Runner })
 	local of_gsettings, of_defaults, of_dconf = runner_of(options.gsettings, {}), runner_of(options.gsettings, { "GSETTINGS_BACKEND=memory" }), runner_of(options.dconf, {})
 	local of_databases = {} --: is(of_databases, List(running.Runner))
 	for i, database in ipairs(databases) do of_databases[i] = runner_of(options.dconf, database.environment) end
@@ -83,25 +83,31 @@ return function(options)
 		--: is(is_change, Boolean)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
+		--: returns()
 		running.ask(runner, steps, gsettings.call(words), { is_change = is_change }, fail, function(output) next_((output:gsub("\n$", ""))) end)
 	end
-	--: is_function(ask, { running.Runner, results.Steps, List(gsettings_made.OfGsettings), Boolean, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
-	local function about(what, name) return { gsettings.text(what), gsettings.text(schema), gsettings.text(name) } end
-	--: is_function(about, { String, String }, { List(gsettings_made.OfGsettings) })
+	local function about(what, name)
+		--: is(what, String); is(name, String)
+		--: returns(List(gsettings_made.OfGsettings))
+		return { gsettings.text(what), gsettings.text(schema), gsettings.text(name) }
+	end
 
 	local function setting_of(name, root, allowed, described)
 		--: is(name, String)
 		--: is(root, String)
 		--: is(allowed, settings.Allowed)
 		--: is(described, Optional(String))
+		--: returns(settings.Setting)
 		-- What is in each database, and whether one of them locks it.
 		local function look(steps, fail, next_)
 			--: is(steps, results.Steps)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ List(String), Boolean }, {}))
+			--: returns()
 			local found, at = {}, 0
 			--: is(found, List(String))
 			local function next_one()
+				--: returns()
 				at = at + 1
 				local runner = of_databases[at]
 				if not runner then
@@ -114,12 +120,11 @@ return function(options)
 					next_one()
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 		end
-		--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ List(String), Boolean }, {}) }, {})
 		local function forget(told)
 			--: is(told, results.Told(settings.Changed))
+			--: returns(results.Running)
 			return running.queued(of_gsettings, function(steps, told_)
 				look(steps, told_, function(_, is_locked)
 					if is_locked then return told_(results.failed("it's locked for everybody")) end
@@ -127,10 +132,10 @@ return function(options)
 				end)
 			end, told)
 		end
-		--: is_function(forget, { results.Told(settings.Changed) }, { results.Running })
 		local function change(value, told)
 			--: is(value, settings.Value)
 			--: is(told, results.Told(settings.Changed))
+			--: returns(results.Running)
 			local problem = settings.problem_of(value, allowed)
 			if problem then return results.later(tools, told, results.failed(problem)) end
 			return running.queued(of_gsettings, function(steps, told_)
@@ -139,9 +144,9 @@ return function(options)
 				ask(of_gsettings, steps, words, true, told_, function() told_(settings.changed("now", false)) end)
 			end, told)
 		end
-		--: is_function(change, { settings.Value, results.Told(settings.Changed) }, { results.Running })
 		local function find_state(told)
 			--: is(told, results.Told(settings.State))
+			--: returns(results.Running)
 			return running.queued(of_gsettings, function(steps, told_)
 				look(steps, told_, function(found, is_locked)
 					ask(of_gsettings, steps, about("get", name), false, told_, function(in_effect)
@@ -167,10 +172,10 @@ return function(options)
 				end)
 			end, told)
 		end
-		--: is_function(find_state, { results.Told(settings.State) }, { results.Running })
 		local writer = options.writer
 		local function follow(follower)
 			--: is(follower, results.Follower(settings.State))
+			--: returns(results.Running)
 			local steady, is_first, is_stopped = results.steady(follower), true, false
 			local looking, stop = { stop = function() end }, function() end
 			--: is(looking, results.Running)
@@ -205,10 +210,8 @@ return function(options)
 				looking.stop()
 			end }
 		end
-		--: is_function(follow, { results.Follower(settings.State) }, { results.Running })
 		return { name = name, about = described, allowed = allowed, find_state = find_state, change = change, reset = forget, follow = writer and follow or nil }
 	end
-	--: is_function(setting_of, { String, String, settings.Allowed, Optional(String) }, { settings.Setting })
 
 	return { list = function(told)
 		--: is(told, results.Told(results.Part(settings.Setting)))
@@ -225,6 +228,7 @@ return function(options)
 					for name in listed:gmatch("[^\n]+") do names[#names + 1] = name end
 					table.sort(names, function(a, b) return a > b end)
 					local function next_one()
+						--: returns()
 						local name = table.remove(names)
 						if not name then return told_(results.part(all, nil)) end
 						ask(of_gsettings, steps, about("range", name), false, told_, function(range)
@@ -236,7 +240,6 @@ return function(options)
 							end)
 						end)
 					end
-					--: is_function(next_one, {}, {})
 					next_one()
 				end)
 			end)

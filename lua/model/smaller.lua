@@ -14,6 +14,7 @@ local floor, max = math.floor, math.max
 -- multiplied with it.
 function M.halve(memory, image)
 	--: is(memory, memories.Memory); is(image, raster.Image)
+	--: returns(raster.Image)
 	local w, h = max(1, floor(image.w / 2)), max(1, floor(image.h / 2))
 	local out = memory.UInt32s(w * h)
 	local from, to = image.px:bytes(), out:bytes()
@@ -33,13 +34,12 @@ function M.halve(memory, image)
 	end
 	return { px = out, w = w, h = h }
 end
---: is_function(M.halve, { memories.Memory, raster.Image }, { raster.Image })
 
 function M.fit(memory, image, side)
 	--: is(memory, memories.Memory); is(image, raster.Image); is(side, Number)
+	--: returns(raster.Image)
 	while (image.w > side or image.h > side) and (image.w > 1 or image.h > 1) do image = M.halve(memory, image) end
 	return image
 end
---: is_function(M.fit, { memories.Memory, raster.Image, Number }, { raster.Image })
 
 return M

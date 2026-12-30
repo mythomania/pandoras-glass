@@ -38,6 +38,7 @@ return function(tools, reach)
 	end
 	local function ask(request)
 		--: is(request, ProgramRequest)
+		--: returns(results.Running)
 		last = last + 1
 		local id = last
 		requests[id] = request
@@ -49,7 +50,6 @@ return function(tools, reach)
 			if way and is_ready then way.send_framed(wire.framed({ id = last, does = "stop", of = id }, "")) end
 		end }
 	end
-	--: is_function(ask, { ProgramRequest }, { results.Running })
 
 	way = lasting(tools, reach, { needs_way = function() return next(requests) ~= nil end, way_broke = function(why)
 		is_ready = false
@@ -86,21 +86,22 @@ return function(tools, reach)
 
 	local function trouble(answer)
 		--: is(answer, Fields)
+		--: returns(results.Trouble)
 		local why = text_of(answer.why) or ""
 		if answer.is == "not now" then return { is = "not now", why = why } end
 		return results.failed(why)
 	end
-	--: is_function(trouble, { Fields }, { results.Trouble })
 	-- One that is answered once, with nothing.
 	local function change(told, put)
 		--: is(told, results.Told(results.Nothing))
 		--: is(put, Function({}, { Fields, String }))
+		--: returns(results.Running)
 		return ask({ put_request = put, has_many_answers = false, take_answer = function(answer) if answer.is == "done" then told(results.nothing) else told(trouble(answer)) end end })
 	end
-	--: is_function(change, { results.Told(results.Nothing), Function({}, { Fields, String }) }, { results.Running })
 
 	local function made(about)
 		--: is(about, Fields)
+		--: returns(KeptProgram)
 		local id = text_of(about.program_id) or ""
 		return { kept_id = id, program_kind = text_of(about.kind) or "", program_note = text_of(about.note) or "", runs_in_directory = text_of(about.directory) or "", most_kept_bytes = number_of(about.most_kept_bytes) or 0, follow_happenings = function(after, follower)
 			local heard, was_up_to_now, running, own = after, false, nil, results.steady(follower)
@@ -147,16 +148,15 @@ return function(tools, reach)
 		end, end_program = function(patience_ms, told) return change(told, function() return { does = "end", program_id = id, patience_ms = patience_ms }, "" end) end,
 			remove_program = function(told) return change(told, function() return { does = "remove", program_id = id }, "" end) end }
 	end
-	--: is_function(made, { Fields }, { KeptProgram })
 
 	local function texts(list)
 		--: is(list, List(String))
+		--: returns(Json)
 		local items = {}
 		--: is(items, List(Json))
 		for i, one in ipairs(list) do items[i] = one end
 		return { is = "list", items = items }
 	end
-	--: is_function(texts, { List(String) }, { Json })
 
 	local programs = { follow_programs = function(follower)
 		local own = results.steady(follower)

@@ -32,18 +32,19 @@ local M = {}
 
 function M.target(converter, format)
 	--: is(converter, Converter); is(format, documents.Format)
+	--: returns(Optional(Target))
 	for _, one in ipairs(converter.targets) do if one.format.name == format.name then return one end end
 	return nil
 end
---: is_function(M.target, { Converter, documents.Format }, { Optional(Target) })
 function M.source(converter, format)
 	--: is(converter, Converter); is(format, documents.Format)
+	--: returns(Boolean)
 	return documents.format(converter.sources, format.name) ~= nil
 end
---: is_function(M.source, { Converter, documents.Format }, { Boolean })
 
 function M.problem_of(converter, order)
 	--: is(converter, Converter); is(order, Order)
+	--: returns(Optional(String))
 	local from, target, look = order.original.format, M.target(converter, order.target.format), order.look
 	if not M.source(converter, from) then return from.name .. " can't be read here" end
 	if not target then return order.target.format.name .. " can't be made here" end
@@ -54,10 +55,10 @@ function M.problem_of(converter, order)
 	if order.pictures and not target.takes_pictures then return "pictures can't be handed over here" end
 	return nil
 end
---: is_function(M.problem_of, { Converter, Order }, { Optional(String) })
 
 function M.from_reader_and_writer(tools, reader, writer)
 	--: is(tools, results.Tools); is(reader, documents.Reader); is(writer, documents.Writer)
+	--: returns(Converter)
 	local targets = {}
 	--: is(targets, List(Target))
 	for i, format in ipairs(writer.formats) do targets[i] = { format = format, looks = {}, has_contents = false, has_numbered_headings = false, has_written_out_citations = false, takes_pictures = false } end
@@ -105,6 +106,5 @@ function M.from_reader_and_writer(tools, reader, writer)
 	own = made
 	return made
 end
---: is_function(M.from_reader_and_writer, { results.Tools, documents.Reader, documents.Writer }, { Converter })
 
 return M

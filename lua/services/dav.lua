@@ -77,48 +77,49 @@ function M.is_something(value)
 end
 function M.write_any(value)
 	--: is(value, Json)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_any, { Json }, { Json })
 function M.read_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Json))
 	return value
 end
---: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
 function M.write_text(value)
 	--: is(value, String)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_text, { String }, { Json })
 M.read_text = schema.text
 function M.write_number(value)
 	--: is(value, Number)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_number, { Number }, { Json })
 M.read_number = schema.number
 function M.write_boolean(value)
 	--: is(value, Boolean)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_boolean, { Boolean }, { Json })
 function M.read_boolean(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
 
 function M.write_Map_of_any(value)
 	--: is(value, Map(String, Json))
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_any(one) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Map_of_any, { Map(String, Json) }, { Json })
 function M.read_Map_of_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Map(String, Json)))
 	local fields, own = schema.fields(value), {}
 	--: is(own, Map(String, Json))
 	if not fields then return nil end
@@ -129,18 +130,18 @@ function M.read_Map_of_any(value)
 	end
 	return own
 end
---: is_function(M.read_Map_of_any, { Optional(Json) }, { Optional(Map(String, Json)) })
 
 function M.write_List_of_any(value)
 	--: is(value, List(Json))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_any(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_any, { List(Json) }, { Json })
 function M.read_List_of_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Json)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Json))
 	if not items then return nil end
@@ -151,10 +152,10 @@ function M.read_List_of_any(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_any, { Optional(Json) }, { Optional(List(Json)) })
 
 function M.write_Propfind_propfind(value)
 	--: is(value, Propfind_propfind)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.propname
@@ -167,9 +168,9 @@ function M.write_Propfind_propfind(value)
 	if v4 ~= nil then fields.prop = M.write_List_of_any(v4) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Propfind_propfind, { Propfind_propfind }, { Json })
 function M.read_Propfind_propfind(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Propfind_propfind))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields.propname)
@@ -182,18 +183,18 @@ function M.read_Propfind_propfind(value)
 	if v4 == nil and M.is_something(fields.prop) then return nil end
 	return { propname = v1, allprop = v2, include = v3, prop = v4 }
 end
---: is_function(M.read_Propfind_propfind, { Optional(Json) }, { Optional(Propfind_propfind) })
 
 function M.write_List_of_text(value)
 	--: is(value, List(String))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_text, { List(String) }, { Json })
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(String)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(String))
 	if not items then return nil end
@@ -204,10 +205,10 @@ function M.read_List_of_text(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_text, { Optional(Json) }, { Optional(List(String)) })
 
 function M.write_DAV_lockscope(value)
 	--: is(value, DAV_lockscope)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.exclusive
@@ -216,9 +217,9 @@ function M.write_DAV_lockscope(value)
 	if v2 ~= nil then fields.shared = M.write_Map_of_any(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_lockscope, { DAV_lockscope }, { Json })
 function M.read_DAV_lockscope(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_lockscope))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields.exclusive)
@@ -227,64 +228,64 @@ function M.read_DAV_lockscope(value)
 	if v2 == nil and M.is_something(fields.shared) then return nil end
 	return { exclusive = v1, shared = v2 }
 end
---: is_function(M.read_DAV_lockscope, { Optional(Json) }, { Optional(DAV_lockscope) })
 
 function M.write_DAV_locktype(value)
 	--: is(value, DAV_locktype)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.write = M.write_Map_of_any(value.write)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_locktype, { DAV_locktype }, { Json })
 function M.read_DAV_locktype(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_locktype))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields.write)
 	if v1 == nil then return nil end
 	return { write = v1 }
 end
---: is_function(M.read_DAV_locktype, { Optional(Json) }, { Optional(DAV_locktype) })
 
 function M.write_DAV_locktoken(value)
 	--: is(value, DAV_locktoken)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.href = M.write_text(value.href)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_locktoken, { DAV_locktoken }, { Json })
 function M.read_DAV_locktoken(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_locktoken))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.href)
 	if v1 == nil then return nil end
 	return { href = v1 }
 end
---: is_function(M.read_DAV_locktoken, { Optional(Json) }, { Optional(DAV_locktoken) })
 
 function M.write_DAV_lockroot(value)
 	--: is(value, DAV_lockroot)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.href = M.write_text(value.href)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_lockroot, { DAV_lockroot }, { Json })
 function M.read_DAV_lockroot(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_lockroot))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.href)
 	if v1 == nil then return nil end
 	return { href = v1 }
 end
---: is_function(M.read_DAV_lockroot, { Optional(Json) }, { Optional(DAV_lockroot) })
 
 function M.write_DAV_activelock(value)
 	--: is(value, DAV_activelock)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.lockscope = M.write_DAV_lockscope(value.lockscope)
@@ -299,9 +300,9 @@ function M.write_DAV_activelock(value)
 	fields.lockroot = M.write_DAV_lockroot(value.lockroot)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_activelock, { DAV_activelock }, { Json })
 function M.read_DAV_activelock(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_activelock))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_DAV_lockscope(fields.lockscope)
@@ -320,18 +321,18 @@ function M.read_DAV_activelock(value)
 	if v7 == nil then return nil end
 	return { lockscope = v1, locktype = v2, depth = v3, owner = v4, timeout = v5, locktoken = v6, lockroot = v7 }
 end
---: is_function(M.read_DAV_activelock, { Optional(Json) }, { Optional(DAV_activelock) })
 
 function M.write_List_of_DAV_activelock(value)
 	--: is(value, List(DAV_activelock))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_DAV_activelock(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_DAV_activelock, { List(DAV_activelock) }, { Json })
 function M.read_List_of_DAV_activelock(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(DAV_activelock)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(DAV_activelock))
 	if not items then return nil end
@@ -342,38 +343,38 @@ function M.read_List_of_DAV_activelock(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_DAV_activelock, { Optional(Json) }, { Optional(List(DAV_activelock)) })
 
 function M.write_DAV_lockdiscovery(value)
 	--: is(value, DAV_lockdiscovery)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.activelock
 	if v1 ~= nil then fields.activelock = M.write_List_of_DAV_activelock(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_lockdiscovery, { DAV_lockdiscovery }, { Json })
 function M.read_DAV_lockdiscovery(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_lockdiscovery))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_DAV_activelock(fields.activelock)
 	if v1 == nil and M.is_something(fields.activelock) then return nil end
 	return { activelock = v1 }
 end
---: is_function(M.read_DAV_lockdiscovery, { Optional(Json) }, { Optional(DAV_lockdiscovery) })
 
 function M.write_DAV_lockentry(value)
 	--: is(value, DAV_lockentry)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.lockscope = M.write_DAV_lockscope(value.lockscope)
 	fields.locktype = M.write_DAV_locktype(value.locktype)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_lockentry, { DAV_lockentry }, { Json })
 function M.read_DAV_lockentry(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_lockentry))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_DAV_lockscope(fields.lockscope)
@@ -382,18 +383,18 @@ function M.read_DAV_lockentry(value)
 	if v2 == nil then return nil end
 	return { lockscope = v1, locktype = v2 }
 end
---: is_function(M.read_DAV_lockentry, { Optional(Json) }, { Optional(DAV_lockentry) })
 
 function M.write_List_of_DAV_lockentry(value)
 	--: is(value, List(DAV_lockentry))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_DAV_lockentry(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_DAV_lockentry, { List(DAV_lockentry) }, { Json })
 function M.read_List_of_DAV_lockentry(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(DAV_lockentry)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(DAV_lockentry))
 	if not items then return nil end
@@ -404,29 +405,29 @@ function M.read_List_of_DAV_lockentry(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_DAV_lockentry, { Optional(Json) }, { Optional(List(DAV_lockentry)) })
 
 function M.write_DAV_supportedlock(value)
 	--: is(value, DAV_supportedlock)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.lockentry
 	if v1 ~= nil then fields.lockentry = M.write_List_of_DAV_lockentry(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_supportedlock, { DAV_supportedlock }, { Json })
 function M.read_DAV_supportedlock(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_supportedlock))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_DAV_lockentry(fields.lockentry)
 	if v1 == nil and M.is_something(fields.lockentry) then return nil end
 	return { lockentry = v1 }
 end
---: is_function(M.read_DAV_supportedlock, { Optional(Json) }, { Optional(DAV_supportedlock) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_prop(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_prop)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.name = M.write_text(value.name)
@@ -434,9 +435,9 @@ function M.write_Urn_ietf_params_xml_ns_caldav_prop(value)
 	if v2 ~= nil then fields.novalue = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_prop, { Urn_ietf_params_xml_ns_caldav_prop }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_prop(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_prop))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.name)
@@ -445,18 +446,18 @@ function M.read_Urn_ietf_params_xml_ns_caldav_prop(value)
 	if v2 == nil and M.is_something(fields.novalue) then return nil end
 	return { name = v1, novalue = v2 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_prop, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_prop) })
 
 function M.write_List_of_Urn_ietf_params_xml_ns_caldav_prop(value)
 	--: is(value, List(Urn_ietf_params_xml_ns_caldav_prop))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_prop(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Urn_ietf_params_xml_ns_caldav_prop, { List(Urn_ietf_params_xml_ns_caldav_prop) }, { Json })
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_prop(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Urn_ietf_params_xml_ns_caldav_prop)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Urn_ietf_params_xml_ns_caldav_prop))
 	if not items then return nil end
@@ -467,18 +468,18 @@ function M.read_List_of_Urn_ietf_params_xml_ns_caldav_prop(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Urn_ietf_params_xml_ns_caldav_prop, { Optional(Json) }, { Optional(List(Urn_ietf_params_xml_ns_caldav_prop)) })
 
 function M.write_List_of_Urn_ietf_params_xml_ns_caldav_comp(value)
 	--: is(value, List(Urn_ietf_params_xml_ns_caldav_comp))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_comp(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Urn_ietf_params_xml_ns_caldav_comp, { List(Urn_ietf_params_xml_ns_caldav_comp) }, { Json })
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_comp(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Urn_ietf_params_xml_ns_caldav_comp)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Urn_ietf_params_xml_ns_caldav_comp))
 	if not items then return nil end
@@ -489,10 +490,10 @@ function M.read_List_of_Urn_ietf_params_xml_ns_caldav_comp(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Urn_ietf_params_xml_ns_caldav_comp, { Optional(Json) }, { Optional(List(Urn_ietf_params_xml_ns_caldav_comp)) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_comp(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_comp)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.allprop
@@ -506,9 +507,9 @@ function M.write_Urn_ietf_params_xml_ns_caldav_comp(value)
 	fields.name = M.write_text(value.name)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_comp, { Urn_ietf_params_xml_ns_caldav_comp }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_comp(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_comp))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields.allprop)
@@ -523,29 +524,29 @@ function M.read_Urn_ietf_params_xml_ns_caldav_comp(value)
 	if v5 == nil then return nil end
 	return { allprop = v1, prop = v2, allcomp = v3, comp = v4, name = v5 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_comp, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_comp) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_supported_calendar_component_set(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_supported_calendar_component_set)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.comp
 	if v1 ~= nil then fields.comp = M.write_List_of_Urn_ietf_params_xml_ns_caldav_comp(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_supported_calendar_component_set, { Urn_ietf_params_xml_ns_caldav_supported_calendar_component_set }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_supported_calendar_component_set(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_supported_calendar_component_set))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_Urn_ietf_params_xml_ns_caldav_comp(fields.comp)
 	if v1 == nil and M.is_something(fields.comp) then return nil end
 	return { comp = v1 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_supported_calendar_component_set, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_supported_calendar_component_set) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_calendar_data(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_calendar_data)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value["content-type"]
@@ -556,9 +557,9 @@ function M.write_Urn_ietf_params_xml_ns_caldav_calendar_data(value)
 	if v3 ~= nil then fields[""] = M.write_text(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_calendar_data, { Urn_ietf_params_xml_ns_caldav_calendar_data }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_calendar_data(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_calendar_data))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields["content-type"])
@@ -569,18 +570,18 @@ function M.read_Urn_ietf_params_xml_ns_caldav_calendar_data(value)
 	if v3 == nil and M.is_something(fields[""]) then return nil end
 	return { ["content-type"] = v1, version = v2, [""] = v3 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_calendar_data, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_calendar_data) })
 
 function M.write_List_of_Urn_ietf_params_xml_ns_caldav_calendar_data(value)
 	--: is(value, List(Urn_ietf_params_xml_ns_caldav_calendar_data))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_calendar_data(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Urn_ietf_params_xml_ns_caldav_calendar_data, { List(Urn_ietf_params_xml_ns_caldav_calendar_data) }, { Json })
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_calendar_data(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Urn_ietf_params_xml_ns_caldav_calendar_data)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Urn_ietf_params_xml_ns_caldav_calendar_data))
 	if not items then return nil end
@@ -591,66 +592,66 @@ function M.read_List_of_Urn_ietf_params_xml_ns_caldav_calendar_data(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Urn_ietf_params_xml_ns_caldav_calendar_data, { Optional(Json) }, { Optional(List(Urn_ietf_params_xml_ns_caldav_calendar_data)) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_supported_calendar_data(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_supported_calendar_data)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields["calendar-data"] = M.write_List_of_Urn_ietf_params_xml_ns_caldav_calendar_data(value["calendar-data"])
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_supported_calendar_data, { Urn_ietf_params_xml_ns_caldav_supported_calendar_data }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_supported_calendar_data(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_supported_calendar_data))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_Urn_ietf_params_xml_ns_caldav_calendar_data(fields["calendar-data"])
 	if v1 == nil then return nil end
 	return { ["calendar-data"] = v1 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_supported_calendar_data, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_supported_calendar_data) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_calendar_home_set(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_calendar_home_set)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.href
 	if v1 ~= nil then fields.href = M.write_List_of_text(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_calendar_home_set, { Urn_ietf_params_xml_ns_caldav_calendar_home_set }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_calendar_home_set(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_calendar_home_set))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_text(fields.href)
 	if v1 == nil and M.is_something(fields.href) then return nil end
 	return { href = v1 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_calendar_home_set, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_calendar_home_set) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_supported_collation_set(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_supported_collation_set)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value["supported-collation"]
 	if v1 ~= nil then fields["supported-collation"] = M.write_List_of_text(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_supported_collation_set, { Urn_ietf_params_xml_ns_caldav_supported_collation_set }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_supported_collation_set(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_supported_collation_set))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_text(fields["supported-collation"])
 	if v1 == nil and M.is_something(fields["supported-collation"]) then return nil end
 	return { ["supported-collation"] = v1 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_supported_collation_set, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_supported_collation_set) })
 
 function M.write_Urn_ietf_params_xml_ns_carddav_address_data_type(value)
 	--: is(value, Urn_ietf_params_xml_ns_carddav_address_data_type)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value["content-type"]
@@ -659,9 +660,9 @@ function M.write_Urn_ietf_params_xml_ns_carddav_address_data_type(value)
 	if v2 ~= nil then fields.version = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_carddav_address_data_type, { Urn_ietf_params_xml_ns_carddav_address_data_type }, { Json })
 function M.read_Urn_ietf_params_xml_ns_carddav_address_data_type(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_carddav_address_data_type))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields["content-type"])
@@ -670,18 +671,18 @@ function M.read_Urn_ietf_params_xml_ns_carddav_address_data_type(value)
 	if v2 == nil and M.is_something(fields.version) then return nil end
 	return { ["content-type"] = v1, version = v2 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_carddav_address_data_type, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_carddav_address_data_type) })
 
 function M.write_List_of_Urn_ietf_params_xml_ns_carddav_address_data_type(value)
 	--: is(value, List(Urn_ietf_params_xml_ns_carddav_address_data_type))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_carddav_address_data_type(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Urn_ietf_params_xml_ns_carddav_address_data_type, { List(Urn_ietf_params_xml_ns_carddav_address_data_type) }, { Json })
 function M.read_List_of_Urn_ietf_params_xml_ns_carddav_address_data_type(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Urn_ietf_params_xml_ns_carddav_address_data_type)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Urn_ietf_params_xml_ns_carddav_address_data_type))
 	if not items then return nil end
@@ -692,65 +693,65 @@ function M.read_List_of_Urn_ietf_params_xml_ns_carddav_address_data_type(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Urn_ietf_params_xml_ns_carddav_address_data_type, { Optional(Json) }, { Optional(List(Urn_ietf_params_xml_ns_carddav_address_data_type)) })
 
 function M.write_Urn_ietf_params_xml_ns_carddav_supported_address_data(value)
 	--: is(value, Urn_ietf_params_xml_ns_carddav_supported_address_data)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields["address-data-type"] = M.write_List_of_Urn_ietf_params_xml_ns_carddav_address_data_type(value["address-data-type"])
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_carddav_supported_address_data, { Urn_ietf_params_xml_ns_carddav_supported_address_data }, { Json })
 function M.read_Urn_ietf_params_xml_ns_carddav_supported_address_data(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_carddav_supported_address_data))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_Urn_ietf_params_xml_ns_carddav_address_data_type(fields["address-data-type"])
 	if v1 == nil then return nil end
 	return { ["address-data-type"] = v1 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_carddav_supported_address_data, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_carddav_supported_address_data) })
 
 function M.write_Urn_ietf_params_xml_ns_carddav_addressbook_home_set(value)
 	--: is(value, Urn_ietf_params_xml_ns_carddav_addressbook_home_set)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.href
 	if v1 ~= nil then fields.href = M.write_List_of_text(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_carddav_addressbook_home_set, { Urn_ietf_params_xml_ns_carddav_addressbook_home_set }, { Json })
 function M.read_Urn_ietf_params_xml_ns_carddav_addressbook_home_set(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_carddav_addressbook_home_set))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_text(fields.href)
 	if v1 == nil and M.is_something(fields.href) then return nil end
 	return { href = v1 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_carddav_addressbook_home_set, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_carddav_addressbook_home_set) })
 
 function M.write_Urn_ietf_params_xml_ns_carddav_principal_address(value)
 	--: is(value, Urn_ietf_params_xml_ns_carddav_principal_address)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.href = M.write_text(value.href)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_carddav_principal_address, { Urn_ietf_params_xml_ns_carddav_principal_address }, { Json })
 function M.read_Urn_ietf_params_xml_ns_carddav_principal_address(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_carddav_principal_address))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.href)
 	if v1 == nil then return nil end
 	return { href = v1 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_carddav_principal_address, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_carddav_principal_address) })
 
 function M.write_DAV_resourcetype(value)
 	--: is(value, DAV_resourcetype)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.collection
@@ -761,9 +762,9 @@ function M.write_DAV_resourcetype(value)
 	if v3 ~= nil then fields.addressbook = M.write_Map_of_any(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_resourcetype, { DAV_resourcetype }, { Json })
 function M.read_DAV_resourcetype(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_resourcetype))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields.collection)
@@ -774,29 +775,29 @@ function M.read_DAV_resourcetype(value)
 	if v3 == nil and M.is_something(fields.addressbook) then return nil end
 	return { collection = v1, calendar = v2, addressbook = v3 }
 end
---: is_function(M.read_DAV_resourcetype, { Optional(Json) }, { Optional(DAV_resourcetype) })
 
 function M.write_DAV_current_user_principal(value)
 	--: is(value, DAV_current_user_principal)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.href
 	if v1 ~= nil then fields.href = M.write_text(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_current_user_principal, { DAV_current_user_principal }, { Json })
 function M.read_DAV_current_user_principal(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_current_user_principal))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.href)
 	if v1 == nil and M.is_something(fields.href) then return nil end
 	return { href = v1 }
 end
---: is_function(M.read_DAV_current_user_principal, { Optional(Json) }, { Optional(DAV_current_user_principal) })
 
 function M.write_Urn_ietf_params_xml_ns_carddav_address_data(value)
 	--: is(value, Urn_ietf_params_xml_ns_carddav_address_data)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value["content-type"]
@@ -807,9 +808,9 @@ function M.write_Urn_ietf_params_xml_ns_carddav_address_data(value)
 	if v3 ~= nil then fields[""] = M.write_text(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_carddav_address_data, { Urn_ietf_params_xml_ns_carddav_address_data }, { Json })
 function M.read_Urn_ietf_params_xml_ns_carddav_address_data(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_carddav_address_data))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields["content-type"])
@@ -820,10 +821,10 @@ function M.read_Urn_ietf_params_xml_ns_carddav_address_data(value)
 	if v3 == nil and M.is_something(fields[""]) then return nil end
 	return { ["content-type"] = v1, version = v2, [""] = v3 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_carddav_address_data, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_carddav_address_data) })
 
 function M.write_DAV_prop(value)
 	--: is(value, DAV_prop)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.creationdate
@@ -886,9 +887,9 @@ function M.write_DAV_prop(value)
 	if v29 ~= nil then fields["address-data"] = M.write_Urn_ietf_params_xml_ns_carddav_address_data(v29) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_prop, { DAV_prop }, { Json })
 function M.read_DAV_prop(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_prop))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.creationdate)
@@ -951,10 +952,10 @@ function M.read_DAV_prop(value)
 	if v29 == nil and M.is_something(fields["address-data"]) then return nil end
 	return { creationdate = v1, displayname = v2, getcontentlanguage = v3, getcontentlength = v4, getcontenttype = v5, getetag = v6, getlastmodified = v7, lockdiscovery = v8, supportedlock = v9, ["sync-token"] = v10, ["calendar-description"] = v11, ["calendar-timezone"] = v12, ["supported-calendar-component-set"] = v13, ["supported-calendar-data"] = v14, ["max-resource-size"] = v15, ["min-date-time"] = v16, ["max-date-time"] = v17, ["max-instances"] = v18, ["max-attendees-per-instance"] = v19, ["calendar-home-set"] = v20, ["supported-collation-set"] = v21, ["addressbook-description"] = v22, ["supported-address-data"] = v23, ["addressbook-home-set"] = v24, ["principal-address"] = v25, resourcetype = v26, ["current-user-principal"] = v27, ["calendar-data"] = v28, ["address-data"] = v29 }
 end
---: is_function(M.read_DAV_prop, { Optional(Json) }, { Optional(DAV_prop) })
 
 function M.write_DAV_propstat(value)
 	--: is(value, DAV_propstat)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.prop = M.write_DAV_prop(value.prop)
@@ -965,9 +966,9 @@ function M.write_DAV_propstat(value)
 	if v4 ~= nil then fields.responsedescription = M.write_text(v4) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_propstat, { DAV_propstat }, { Json })
 function M.read_DAV_propstat(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_propstat))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_DAV_prop(fields.prop)
@@ -980,18 +981,18 @@ function M.read_DAV_propstat(value)
 	if v4 == nil and M.is_something(fields.responsedescription) then return nil end
 	return { prop = v1, status = v2, error = v3, responsedescription = v4 }
 end
---: is_function(M.read_DAV_propstat, { Optional(Json) }, { Optional(DAV_propstat) })
 
 function M.write_List_of_DAV_propstat(value)
 	--: is(value, List(DAV_propstat))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_DAV_propstat(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_DAV_propstat, { List(DAV_propstat) }, { Json })
 function M.read_List_of_DAV_propstat(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(DAV_propstat)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(DAV_propstat))
 	if not items then return nil end
@@ -1002,28 +1003,28 @@ function M.read_List_of_DAV_propstat(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_DAV_propstat, { Optional(Json) }, { Optional(List(DAV_propstat)) })
 
 function M.write_DAV_location(value)
 	--: is(value, DAV_location)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.href = M.write_text(value.href)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_location, { DAV_location }, { Json })
 function M.read_DAV_location(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_location))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.href)
 	if v1 == nil then return nil end
 	return { href = v1 }
 end
---: is_function(M.read_DAV_location, { Optional(Json) }, { Optional(DAV_location) })
 
 function M.write_DAV_response(value)
 	--: is(value, DAV_response)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.href
@@ -1040,9 +1041,9 @@ function M.write_DAV_response(value)
 	if v6 ~= nil then fields.location = M.write_DAV_location(v6) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_response, { DAV_response }, { Json })
 function M.read_DAV_response(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_response))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_text(fields.href)
@@ -1059,18 +1060,18 @@ function M.read_DAV_response(value)
 	if v6 == nil and M.is_something(fields.location) then return nil end
 	return { href = v1, status = v2, propstat = v3, error = v4, responsedescription = v5, location = v6 }
 end
---: is_function(M.read_DAV_response, { Optional(Json) }, { Optional(DAV_response) })
 
 function M.write_List_of_DAV_response(value)
 	--: is(value, List(DAV_response))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_DAV_response(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_DAV_response, { List(DAV_response) }, { Json })
 function M.read_List_of_DAV_response(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(DAV_response)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(DAV_response))
 	if not items then return nil end
@@ -1081,10 +1082,10 @@ function M.read_List_of_DAV_response(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_DAV_response, { Optional(Json) }, { Optional(List(DAV_response)) })
 
 function M.write_DAV_multistatus(value)
 	--: is(value, DAV_multistatus)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.response
@@ -1095,9 +1096,9 @@ function M.write_DAV_multistatus(value)
 	if v3 ~= nil then fields["sync-token"] = M.write_text(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_multistatus, { DAV_multistatus }, { Json })
 function M.read_DAV_multistatus(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_multistatus))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_DAV_response(fields.response)
@@ -1108,10 +1109,10 @@ function M.read_DAV_multistatus(value)
 	if v3 == nil and M.is_something(fields["sync-token"]) then return nil end
 	return { response = v1, responsedescription = v2, ["sync-token"] = v3 }
 end
---: is_function(M.read_DAV_multistatus, { Optional(Json) }, { Optional(DAV_multistatus) })
 
 function M.write_Get_gives(value)
 	--: is(value, Get_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.etag
@@ -1120,9 +1121,9 @@ function M.write_Get_gives(value)
 	if v2 ~= nil then fields.content = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Get_gives, { Get_gives }, { Json })
 function M.read_Get_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Get_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.etag)
@@ -1131,10 +1132,10 @@ function M.read_Get_gives(value)
 	if v2 == nil and M.is_something(fields.content) then return nil end
 	return { etag = v1, content = v2 }
 end
---: is_function(M.read_Get_gives, { Optional(Json) }, { Optional(Get_gives) })
 
 function M.write_Put_gives(value)
 	--: is(value, Put_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.etag
@@ -1149,9 +1150,9 @@ function M.write_Put_gives(value)
 	if v5 ~= nil then fields["content-type"] = M.write_text(v5) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Put_gives, { Put_gives }, { Json })
 function M.read_Put_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Put_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.etag)
@@ -1166,36 +1167,36 @@ function M.read_Put_gives(value)
 	if v5 == nil and M.is_something(fields["content-type"]) then return nil end
 	return { etag = v1, dav = v2, allow = v3, length = v4, ["content-type"] = v5 }
 end
---: is_function(M.read_Put_gives, { Optional(Json) }, { Optional(Put_gives) })
 
 function M.write_DAV_set(value)
 	--: is(value, DAV_set)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.prop = M.write_DAV_prop(value.prop)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_set, { DAV_set }, { Json })
 function M.read_DAV_set(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_set))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_DAV_prop(fields.prop)
 	if v1 == nil then return nil end
 	return { prop = v1 }
 end
---: is_function(M.read_DAV_set, { Optional(Json) }, { Optional(DAV_set) })
 
 function M.write_List_of_DAV_set(value)
 	--: is(value, List(DAV_set))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_DAV_set(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_DAV_set, { List(DAV_set) }, { Json })
 function M.read_List_of_DAV_set(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(DAV_set)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(DAV_set))
 	if not items then return nil end
@@ -1206,28 +1207,28 @@ function M.read_List_of_DAV_set(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_DAV_set, { Optional(Json) }, { Optional(List(DAV_set)) })
 
 function M.write_DAV_mkcol(value)
 	--: is(value, DAV_mkcol)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.set = M.write_List_of_DAV_set(value.set)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DAV_mkcol, { DAV_mkcol }, { Json })
 function M.read_DAV_mkcol(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DAV_mkcol))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_DAV_set(fields.set)
 	if v1 == nil then return nil end
 	return { set = v1 }
 end
---: is_function(M.read_DAV_mkcol, { Optional(Json) }, { Optional(DAV_mkcol) })
 
 function M.write_Mkcol_gives(value)
 	--: is(value, Mkcol_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.etag
@@ -1242,9 +1243,9 @@ function M.write_Mkcol_gives(value)
 	if v5 ~= nil then fields["content-type"] = M.write_text(v5) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Mkcol_gives, { Mkcol_gives }, { Json })
 function M.read_Mkcol_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Mkcol_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.etag)
@@ -1259,10 +1260,10 @@ function M.read_Mkcol_gives(value)
 	if v5 == nil and M.is_something(fields["content-type"]) then return nil end
 	return { etag = v1, dav = v2, allow = v3, length = v4, ["content-type"] = v5 }
 end
---: is_function(M.read_Mkcol_gives, { Optional(Json) }, { Optional(Mkcol_gives) })
 
 function M.write_Sync_collection_sync_collection(value)
 	--: is(value, Sync_collection_sync_collection)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields["sync-token"] = M.write_text(value["sync-token"])
@@ -1272,9 +1273,9 @@ function M.write_Sync_collection_sync_collection(value)
 	fields.prop = M.write_List_of_any(value.prop)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Sync_collection_sync_collection, { Sync_collection_sync_collection }, { Json })
 function M.read_Sync_collection_sync_collection(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Sync_collection_sync_collection))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields["sync-token"])
@@ -1287,28 +1288,28 @@ function M.read_Sync_collection_sync_collection(value)
 	if v4 == nil then return nil end
 	return { ["sync-token"] = v1, ["sync-level"] = v2, limit = v3, prop = v4 }
 end
---: is_function(M.read_Sync_collection_sync_collection, { Optional(Json) }, { Optional(Sync_collection_sync_collection) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_mkcalendar(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_mkcalendar)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.set = M.write_DAV_set(value.set)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_mkcalendar, { Urn_ietf_params_xml_ns_caldav_mkcalendar }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_mkcalendar(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_mkcalendar))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_DAV_set(fields.set)
 	if v1 == nil then return nil end
 	return { set = v1 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_mkcalendar, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_mkcalendar) })
 
 function M.write_Mkcalendar_gives(value)
 	--: is(value, Mkcalendar_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.etag
@@ -1323,9 +1324,9 @@ function M.write_Mkcalendar_gives(value)
 	if v5 ~= nil then fields["content-type"] = M.write_text(v5) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Mkcalendar_gives, { Mkcalendar_gives }, { Json })
 function M.read_Mkcalendar_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Mkcalendar_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.etag)
@@ -1340,10 +1341,10 @@ function M.read_Mkcalendar_gives(value)
 	if v5 == nil and M.is_something(fields["content-type"]) then return nil end
 	return { etag = v1, dav = v2, allow = v3, length = v4, ["content-type"] = v5 }
 end
---: is_function(M.read_Mkcalendar_gives, { Optional(Json) }, { Optional(Mkcalendar_gives) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_time_range(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_time_range)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.start
@@ -1352,9 +1353,9 @@ function M.write_Urn_ietf_params_xml_ns_caldav_time_range(value)
 	if v2 ~= nil then fields["end"] = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_time_range, { Urn_ietf_params_xml_ns_caldav_time_range }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_time_range(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_time_range))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.start)
@@ -1363,10 +1364,10 @@ function M.read_Urn_ietf_params_xml_ns_caldav_time_range(value)
 	if v2 == nil and M.is_something(fields["end"]) then return nil end
 	return { start = v1, ["end"] = v2 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_time_range, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_time_range) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_text_match(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_text_match)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.collation
@@ -1377,9 +1378,9 @@ function M.write_Urn_ietf_params_xml_ns_caldav_text_match(value)
 	if v3 ~= nil then fields[""] = M.write_text(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_text_match, { Urn_ietf_params_xml_ns_caldav_text_match }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_text_match(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_text_match))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.collation)
@@ -1390,10 +1391,10 @@ function M.read_Urn_ietf_params_xml_ns_caldav_text_match(value)
 	if v3 == nil and M.is_something(fields[""]) then return nil end
 	return { collation = v1, ["negate-condition"] = v2, [""] = v3 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_text_match, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_text_match) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_param_filter(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_param_filter)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value["is-not-defined"]
@@ -1403,9 +1404,9 @@ function M.write_Urn_ietf_params_xml_ns_caldav_param_filter(value)
 	fields.name = M.write_text(value.name)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_param_filter, { Urn_ietf_params_xml_ns_caldav_param_filter }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_param_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_param_filter))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields["is-not-defined"])
@@ -1416,18 +1417,18 @@ function M.read_Urn_ietf_params_xml_ns_caldav_param_filter(value)
 	if v3 == nil then return nil end
 	return { ["is-not-defined"] = v1, ["text-match"] = v2, name = v3 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_param_filter, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_param_filter) })
 
 function M.write_List_of_Urn_ietf_params_xml_ns_caldav_param_filter(value)
 	--: is(value, List(Urn_ietf_params_xml_ns_caldav_param_filter))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_param_filter(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Urn_ietf_params_xml_ns_caldav_param_filter, { List(Urn_ietf_params_xml_ns_caldav_param_filter) }, { Json })
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_param_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Urn_ietf_params_xml_ns_caldav_param_filter)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Urn_ietf_params_xml_ns_caldav_param_filter))
 	if not items then return nil end
@@ -1438,10 +1439,10 @@ function M.read_List_of_Urn_ietf_params_xml_ns_caldav_param_filter(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Urn_ietf_params_xml_ns_caldav_param_filter, { Optional(Json) }, { Optional(List(Urn_ietf_params_xml_ns_caldav_param_filter)) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_prop_filter(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_prop_filter)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value["is-not-defined"]
@@ -1455,9 +1456,9 @@ function M.write_Urn_ietf_params_xml_ns_caldav_prop_filter(value)
 	fields.name = M.write_text(value.name)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_prop_filter, { Urn_ietf_params_xml_ns_caldav_prop_filter }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_prop_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_prop_filter))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields["is-not-defined"])
@@ -1472,18 +1473,18 @@ function M.read_Urn_ietf_params_xml_ns_caldav_prop_filter(value)
 	if v5 == nil then return nil end
 	return { ["is-not-defined"] = v1, ["time-range"] = v2, ["text-match"] = v3, ["param-filter"] = v4, name = v5 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_prop_filter, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_prop_filter) })
 
 function M.write_List_of_Urn_ietf_params_xml_ns_caldav_prop_filter(value)
 	--: is(value, List(Urn_ietf_params_xml_ns_caldav_prop_filter))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_prop_filter(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Urn_ietf_params_xml_ns_caldav_prop_filter, { List(Urn_ietf_params_xml_ns_caldav_prop_filter) }, { Json })
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_prop_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Urn_ietf_params_xml_ns_caldav_prop_filter)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Urn_ietf_params_xml_ns_caldav_prop_filter))
 	if not items then return nil end
@@ -1494,18 +1495,18 @@ function M.read_List_of_Urn_ietf_params_xml_ns_caldav_prop_filter(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Urn_ietf_params_xml_ns_caldav_prop_filter, { Optional(Json) }, { Optional(List(Urn_ietf_params_xml_ns_caldav_prop_filter)) })
 
 function M.write_List_of_Urn_ietf_params_xml_ns_caldav_comp_filter(value)
 	--: is(value, List(Urn_ietf_params_xml_ns_caldav_comp_filter))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_comp_filter(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Urn_ietf_params_xml_ns_caldav_comp_filter, { List(Urn_ietf_params_xml_ns_caldav_comp_filter) }, { Json })
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_comp_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Urn_ietf_params_xml_ns_caldav_comp_filter)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Urn_ietf_params_xml_ns_caldav_comp_filter))
 	if not items then return nil end
@@ -1516,10 +1517,10 @@ function M.read_List_of_Urn_ietf_params_xml_ns_caldav_comp_filter(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Urn_ietf_params_xml_ns_caldav_comp_filter, { Optional(Json) }, { Optional(List(Urn_ietf_params_xml_ns_caldav_comp_filter)) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_comp_filter(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_comp_filter)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value["is-not-defined"]
@@ -1533,9 +1534,9 @@ function M.write_Urn_ietf_params_xml_ns_caldav_comp_filter(value)
 	fields.name = M.write_text(value.name)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_comp_filter, { Urn_ietf_params_xml_ns_caldav_comp_filter }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_comp_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_comp_filter))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields["is-not-defined"])
@@ -1550,28 +1551,28 @@ function M.read_Urn_ietf_params_xml_ns_caldav_comp_filter(value)
 	if v5 == nil then return nil end
 	return { ["is-not-defined"] = v1, ["time-range"] = v2, ["prop-filter"] = v3, ["comp-filter"] = v4, name = v5 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_comp_filter, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_comp_filter) })
 
 function M.write_Urn_ietf_params_xml_ns_caldav_filter(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_filter)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields["comp-filter"] = M.write_Urn_ietf_params_xml_ns_caldav_comp_filter(value["comp-filter"])
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_caldav_filter, { Urn_ietf_params_xml_ns_caldav_filter }, { Json })
 function M.read_Urn_ietf_params_xml_ns_caldav_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_caldav_filter))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Urn_ietf_params_xml_ns_caldav_comp_filter(fields["comp-filter"])
 	if v1 == nil then return nil end
 	return { ["comp-filter"] = v1 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_caldav_filter, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_caldav_filter) })
 
 function M.write_Calendar_query_calendar_query(value)
 	--: is(value, Calendar_query_calendar_query)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.allprop
@@ -1585,9 +1586,9 @@ function M.write_Calendar_query_calendar_query(value)
 	if v5 ~= nil then fields.timezone = M.write_text(v5) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Calendar_query_calendar_query, { Calendar_query_calendar_query }, { Json })
 function M.read_Calendar_query_calendar_query(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Calendar_query_calendar_query))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields.allprop)
@@ -1602,10 +1603,10 @@ function M.read_Calendar_query_calendar_query(value)
 	if v5 == nil and M.is_something(fields.timezone) then return nil end
 	return { allprop = v1, propname = v2, prop = v3, filter = v4, timezone = v5 }
 end
---: is_function(M.read_Calendar_query_calendar_query, { Optional(Json) }, { Optional(Calendar_query_calendar_query) })
 
 function M.write_Calendar_multiget_calendar_multiget(value)
 	--: is(value, Calendar_multiget_calendar_multiget)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.allprop
@@ -1617,9 +1618,9 @@ function M.write_Calendar_multiget_calendar_multiget(value)
 	fields.href = M.write_List_of_text(value.href)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Calendar_multiget_calendar_multiget, { Calendar_multiget_calendar_multiget }, { Json })
 function M.read_Calendar_multiget_calendar_multiget(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Calendar_multiget_calendar_multiget))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields.allprop)
@@ -1632,10 +1633,10 @@ function M.read_Calendar_multiget_calendar_multiget(value)
 	if v4 == nil then return nil end
 	return { allprop = v1, propname = v2, prop = v3, href = v4 }
 end
---: is_function(M.read_Calendar_multiget_calendar_multiget, { Optional(Json) }, { Optional(Calendar_multiget_calendar_multiget) })
 
 function M.write_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	--: is(value, Urn_ietf_params_xml_ns_carddav_text_match)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.collation
@@ -1648,9 +1649,9 @@ function M.write_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	if v4 ~= nil then fields[""] = M.write_text(v4) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_carddav_text_match, { Urn_ietf_params_xml_ns_carddav_text_match }, { Json })
 function M.read_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_carddav_text_match))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.collation)
@@ -1663,18 +1664,18 @@ function M.read_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	if v4 == nil and M.is_something(fields[""]) then return nil end
 	return { collation = v1, ["negate-condition"] = v2, ["match-type"] = v3, [""] = v4 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_carddav_text_match, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_carddav_text_match) })
 
 function M.write_List_of_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	--: is(value, List(Urn_ietf_params_xml_ns_carddav_text_match))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_carddav_text_match(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Urn_ietf_params_xml_ns_carddav_text_match, { List(Urn_ietf_params_xml_ns_carddav_text_match) }, { Json })
 function M.read_List_of_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Urn_ietf_params_xml_ns_carddav_text_match)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Urn_ietf_params_xml_ns_carddav_text_match))
 	if not items then return nil end
@@ -1685,10 +1686,10 @@ function M.read_List_of_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Urn_ietf_params_xml_ns_carddav_text_match, { Optional(Json) }, { Optional(List(Urn_ietf_params_xml_ns_carddav_text_match)) })
 
 function M.write_Urn_ietf_params_xml_ns_carddav_param_filter(value)
 	--: is(value, Urn_ietf_params_xml_ns_carddav_param_filter)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value["is-not-defined"]
@@ -1698,9 +1699,9 @@ function M.write_Urn_ietf_params_xml_ns_carddav_param_filter(value)
 	fields.name = M.write_text(value.name)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_carddav_param_filter, { Urn_ietf_params_xml_ns_carddav_param_filter }, { Json })
 function M.read_Urn_ietf_params_xml_ns_carddav_param_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_carddav_param_filter))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields["is-not-defined"])
@@ -1711,18 +1712,18 @@ function M.read_Urn_ietf_params_xml_ns_carddav_param_filter(value)
 	if v3 == nil then return nil end
 	return { ["is-not-defined"] = v1, ["text-match"] = v2, name = v3 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_carddav_param_filter, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_carddav_param_filter) })
 
 function M.write_List_of_Urn_ietf_params_xml_ns_carddav_param_filter(value)
 	--: is(value, List(Urn_ietf_params_xml_ns_carddav_param_filter))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_carddav_param_filter(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Urn_ietf_params_xml_ns_carddav_param_filter, { List(Urn_ietf_params_xml_ns_carddav_param_filter) }, { Json })
 function M.read_List_of_Urn_ietf_params_xml_ns_carddav_param_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Urn_ietf_params_xml_ns_carddav_param_filter)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Urn_ietf_params_xml_ns_carddav_param_filter))
 	if not items then return nil end
@@ -1733,10 +1734,10 @@ function M.read_List_of_Urn_ietf_params_xml_ns_carddav_param_filter(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Urn_ietf_params_xml_ns_carddav_param_filter, { Optional(Json) }, { Optional(List(Urn_ietf_params_xml_ns_carddav_param_filter)) })
 
 function M.write_Urn_ietf_params_xml_ns_carddav_prop_filter(value)
 	--: is(value, Urn_ietf_params_xml_ns_carddav_prop_filter)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value["is-not-defined"]
@@ -1750,9 +1751,9 @@ function M.write_Urn_ietf_params_xml_ns_carddav_prop_filter(value)
 	if v5 ~= nil then fields.test = M.write_text(v5) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_carddav_prop_filter, { Urn_ietf_params_xml_ns_carddav_prop_filter }, { Json })
 function M.read_Urn_ietf_params_xml_ns_carddav_prop_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_carddav_prop_filter))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields["is-not-defined"])
@@ -1767,18 +1768,18 @@ function M.read_Urn_ietf_params_xml_ns_carddav_prop_filter(value)
 	if v5 == nil and M.is_something(fields.test) then return nil end
 	return { ["is-not-defined"] = v1, ["text-match"] = v2, ["param-filter"] = v3, name = v4, test = v5 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_carddav_prop_filter, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_carddav_prop_filter) })
 
 function M.write_List_of_Urn_ietf_params_xml_ns_carddav_prop_filter(value)
 	--: is(value, List(Urn_ietf_params_xml_ns_carddav_prop_filter))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_carddav_prop_filter(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Urn_ietf_params_xml_ns_carddav_prop_filter, { List(Urn_ietf_params_xml_ns_carddav_prop_filter) }, { Json })
 function M.read_List_of_Urn_ietf_params_xml_ns_carddav_prop_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Urn_ietf_params_xml_ns_carddav_prop_filter)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Urn_ietf_params_xml_ns_carddav_prop_filter))
 	if not items then return nil end
@@ -1789,10 +1790,10 @@ function M.read_List_of_Urn_ietf_params_xml_ns_carddav_prop_filter(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Urn_ietf_params_xml_ns_carddav_prop_filter, { Optional(Json) }, { Optional(List(Urn_ietf_params_xml_ns_carddav_prop_filter)) })
 
 function M.write_Urn_ietf_params_xml_ns_carddav_filter(value)
 	--: is(value, Urn_ietf_params_xml_ns_carddav_filter)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value["prop-filter"]
@@ -1801,9 +1802,9 @@ function M.write_Urn_ietf_params_xml_ns_carddav_filter(value)
 	if v2 ~= nil then fields.test = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_carddav_filter, { Urn_ietf_params_xml_ns_carddav_filter }, { Json })
 function M.read_Urn_ietf_params_xml_ns_carddav_filter(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_carddav_filter))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_Urn_ietf_params_xml_ns_carddav_prop_filter(fields["prop-filter"])
@@ -1812,28 +1813,28 @@ function M.read_Urn_ietf_params_xml_ns_carddav_filter(value)
 	if v2 == nil and M.is_something(fields.test) then return nil end
 	return { ["prop-filter"] = v1, test = v2 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_carddav_filter, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_carddav_filter) })
 
 function M.write_Urn_ietf_params_xml_ns_carddav_limit(value)
 	--: is(value, Urn_ietf_params_xml_ns_carddav_limit)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.nresults = M.write_text(value.nresults)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Urn_ietf_params_xml_ns_carddav_limit, { Urn_ietf_params_xml_ns_carddav_limit }, { Json })
 function M.read_Urn_ietf_params_xml_ns_carddav_limit(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Urn_ietf_params_xml_ns_carddav_limit))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.nresults)
 	if v1 == nil then return nil end
 	return { nresults = v1 }
 end
---: is_function(M.read_Urn_ietf_params_xml_ns_carddav_limit, { Optional(Json) }, { Optional(Urn_ietf_params_xml_ns_carddav_limit) })
 
 function M.write_Addressbook_query_addressbook_query(value)
 	--: is(value, Addressbook_query_addressbook_query)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.allprop
@@ -1847,9 +1848,9 @@ function M.write_Addressbook_query_addressbook_query(value)
 	if v5 ~= nil then fields.limit = M.write_Urn_ietf_params_xml_ns_carddav_limit(v5) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Addressbook_query_addressbook_query, { Addressbook_query_addressbook_query }, { Json })
 function M.read_Addressbook_query_addressbook_query(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Addressbook_query_addressbook_query))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields.allprop)
@@ -1864,10 +1865,10 @@ function M.read_Addressbook_query_addressbook_query(value)
 	if v5 == nil and M.is_something(fields.limit) then return nil end
 	return { allprop = v1, propname = v2, prop = v3, filter = v4, limit = v5 }
 end
---: is_function(M.read_Addressbook_query_addressbook_query, { Optional(Json) }, { Optional(Addressbook_query_addressbook_query) })
 
 function M.write_Addressbook_multiget_addressbook_multiget(value)
 	--: is(value, Addressbook_multiget_addressbook_multiget)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.allprop
@@ -1879,9 +1880,9 @@ function M.write_Addressbook_multiget_addressbook_multiget(value)
 	fields.href = M.write_List_of_text(value.href)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Addressbook_multiget_addressbook_multiget, { Addressbook_multiget_addressbook_multiget }, { Json })
 function M.read_Addressbook_multiget_addressbook_multiget(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Addressbook_multiget_addressbook_multiget))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Map_of_any(fields.allprop)
@@ -1894,7 +1895,6 @@ function M.read_Addressbook_multiget_addressbook_multiget(value)
 	if v4 == nil then return nil end
 	return { allprop = v1, propname = v2, prop = v3, href = v4 }
 end
---: is_function(M.read_Addressbook_multiget_addressbook_multiget, { Optional(Json) }, { Optional(Addressbook_multiget_addressbook_multiget) })
 
 -- What is there, and its properties.
 function M.propfind(connection, arguments, done, hearing)
@@ -1902,6 +1902,7 @@ function M.propfind(connection, arguments, done, hearing)
 	--: is(arguments, Propfind_takes)
 	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -1912,7 +1913,6 @@ function M.propfind(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.propfind, { services.Connection, Propfind_takes, Function({ Optional(DAV_multistatus), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 -- The content.
 function M.get(connection, arguments, done, hearing)
@@ -1920,6 +1920,7 @@ function M.get(connection, arguments, done, hearing)
 	--: is(arguments, Get_takes)
 	--: is(done, Function({ Optional(Get_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -1931,7 +1932,6 @@ function M.get(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Get_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.get, { services.Connection, Get_takes, Function({ Optional(Get_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 -- Replaces the content, or makes it.
 function M.put(connection, arguments, done, hearing)
@@ -1939,6 +1939,7 @@ function M.put(connection, arguments, done, hearing)
 	--: is(arguments, Put_takes)
 	--: is(done, Function({ Optional(Put_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -1955,7 +1956,6 @@ function M.put(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Put_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.put, { services.Connection, Put_takes, Function({ Optional(Put_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 -- Makes a collection; with "mkcol", one of a kind, such as an address book.
 function M.mkcol(connection, arguments, done, hearing)
@@ -1963,6 +1963,7 @@ function M.mkcol(connection, arguments, done, hearing)
 	--: is(arguments, Mkcol_takes)
 	--: is(done, Function({ Optional(Mkcol_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -1974,7 +1975,6 @@ function M.mkcol(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Mkcol_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.mkcol, { services.Connection, Mkcol_takes, Function({ Optional(Mkcol_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 -- With all that is in it.
 function M.delete(connection, arguments, done, hearing)
@@ -1982,6 +1982,7 @@ function M.delete(connection, arguments, done, hearing)
 	--: is(arguments, Delete_takes)
 	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -1993,13 +1994,13 @@ function M.delete(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.delete, { services.Connection, Delete_takes, Function({ Optional(Json), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.move(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Move_takes)
 	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -2014,7 +2015,6 @@ function M.move(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.move, { services.Connection, Move_takes, Function({ Optional(Json), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 -- What has changed since the sync-token that it gave the last time; all of it for an empty one.
 function M.sync_collection(connection, arguments, done, hearing)
@@ -2022,6 +2022,7 @@ function M.sync_collection(connection, arguments, done, hearing)
 	--: is(arguments, Sync_collection_takes)
 	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -2030,7 +2031,6 @@ function M.sync_collection(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.sync_collection, { services.Connection, Sync_collection_takes, Function({ Optional(DAV_multistatus), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 -- Makes a calendar.
 function M.mkcalendar(connection, arguments, done, hearing)
@@ -2038,6 +2038,7 @@ function M.mkcalendar(connection, arguments, done, hearing)
 	--: is(arguments, Mkcalendar_takes)
 	--: is(done, Function({ Optional(Mkcalendar_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -2046,7 +2047,6 @@ function M.mkcalendar(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Mkcalendar_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.mkcalendar, { services.Connection, Mkcalendar_takes, Function({ Optional(Mkcalendar_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 -- Entries that a filter lets through.
 function M.calendar_query(connection, arguments, done, hearing)
@@ -2054,6 +2054,7 @@ function M.calendar_query(connection, arguments, done, hearing)
 	--: is(arguments, Calendar_query_takes)
 	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -2064,7 +2065,6 @@ function M.calendar_query(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.calendar_query, { services.Connection, Calendar_query_takes, Function({ Optional(DAV_multistatus), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 -- Several entries by their places.
 function M.calendar_multiget(connection, arguments, done, hearing)
@@ -2072,6 +2072,7 @@ function M.calendar_multiget(connection, arguments, done, hearing)
 	--: is(arguments, Calendar_multiget_takes)
 	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -2080,7 +2081,6 @@ function M.calendar_multiget(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.calendar_multiget, { services.Connection, Calendar_multiget_takes, Function({ Optional(DAV_multistatus), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 -- Contacts that a filter lets through.
 function M.addressbook_query(connection, arguments, done, hearing)
@@ -2088,6 +2088,7 @@ function M.addressbook_query(connection, arguments, done, hearing)
 	--: is(arguments, Addressbook_query_takes)
 	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -2098,7 +2099,6 @@ function M.addressbook_query(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.addressbook_query, { services.Connection, Addressbook_query_takes, Function({ Optional(DAV_multistatus), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 -- Several contacts by their places.
 function M.addressbook_multiget(connection, arguments, done, hearing)
@@ -2106,6 +2106,7 @@ function M.addressbook_multiget(connection, arguments, done, hearing)
 	--: is(arguments, Addressbook_multiget_takes)
 	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
@@ -2114,6 +2115,5 @@ function M.addressbook_multiget(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.addressbook_multiget, { services.Connection, Addressbook_multiget_takes, Function({ Optional(DAV_multistatus), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

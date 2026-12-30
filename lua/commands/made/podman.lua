@@ -13,85 +13,186 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPodman)
 		return { is = "podman", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPodman })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPodman))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("podman", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfPodman) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPodman })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPodman })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPodman })
-	function command.cdi_spec_dir(value) return made({ "--cdi-spec-dir", words.text(value) }, {  }) end
-	--: is_function(command.cdi_spec_dir, { String }, { OfPodman })
-	function command.cgroup_manager(value) return made({ "--cgroup-manager", words.text(value) }, {  }) end
-	--: is_function(command.cgroup_manager, { String }, { OfPodman })
-	function command.config(value) return made({ "--config", words.text(value) }, {  }) end
-	--: is_function(command.config, { String }, { OfPodman })
-	function command.conmon(value) return made({ "--conmon", words.text(value) }, {  }) end
-	--: is_function(command.conmon, { String }, { OfPodman })
-	function command.connection(value) return made({ "--connection", words.text(value) }, {  }) end
-	--: is_function(command.connection, { String }, { OfPodman })
-	function command.events_backend(value) return made({ "--events-backend", words.text(value) }, {  }) end
-	--: is_function(command.events_backend, { String }, { OfPodman })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfPodman })
-	function command.hooks_dir(value) return made({ "--hooks-dir", words.text(value) }, {  }) end
-	--: is_function(command.hooks_dir, { String }, { OfPodman })
-	function command.identity(value) return made({ "--identity", words.text(value) }, {  }) end
-	--: is_function(command.identity, { String }, { OfPodman })
-	function command.imagestore(value) return made({ "--imagestore", words.text(value) }, {  }) end
-	--: is_function(command.imagestore, { String }, { OfPodman })
-	function command.log_level(value) return made({ "--log-level", words.text(value) }, {  }) end
-	--: is_function(command.log_level, { String }, { OfPodman })
-	function command.module(value) return made({ "--module", words.text(value) }, {  }) end
-	--: is_function(command.module, { String }, { OfPodman })
-	function command.network_config_dir(value) return made({ "--network-config-dir", words.text(value) }, {  }) end
-	--: is_function(command.network_config_dir, { String }, { OfPodman })
-	function command.out(value) return made({ "--out", words.text(value) }, {  }) end
-	--: is_function(command.out, { String }, { OfPodman })
-	function command.remote() return made({ "--remote" }, {}) end
-	--: is_function(command.remote, {  }, { OfPodman })
-	function command.root(value) return made({ "--root", words.text(value) }, {  }) end
-	--: is_function(command.root, { String }, { OfPodman })
-	function command.runroot(value) return made({ "--runroot", words.text(value) }, {  }) end
-	--: is_function(command.runroot, { String }, { OfPodman })
-	function command.runtime(value) return made({ "--runtime", words.text(value) }, {  }) end
-	--: is_function(command.runtime, { String }, { OfPodman })
-	function command.runtime_flag(value) return made({ "--runtime-flag", words.text(value) }, {  }) end
-	--: is_function(command.runtime_flag, { String }, { OfPodman })
-	function command.ssh(value) return made({ "--ssh", words.text(value) }, {  }) end
-	--: is_function(command.ssh, { String }, { OfPodman })
-	function command.storage_driver(value) return made({ "--storage-driver", words.text(value) }, {  }) end
-	--: is_function(command.storage_driver, { String }, { OfPodman })
-	function command.storage_opt(value) return made({ "--storage-opt", words.text(value) }, {  }) end
-	--: is_function(command.storage_opt, { String }, { OfPodman })
-	function command.syslog() return made({ "--syslog" }, {}) end
-	--: is_function(command.syslog, {  }, { OfPodman })
-	function command.tls_ca(value) return made({ "--tls-ca", words.text(value) }, {  }) end
-	--: is_function(command.tls_ca, { String }, { OfPodman })
-	function command.tls_cert(value) return made({ "--tls-cert", words.text(value) }, {  }) end
-	--: is_function(command.tls_cert, { String }, { OfPodman })
-	function command.tls_details(value) return made({ "--tls-details", words.text(value) }, {  }) end
-	--: is_function(command.tls_details, { String }, { OfPodman })
-	function command.tls_key(value) return made({ "--tls-key", words.text(value) }, {  }) end
-	--: is_function(command.tls_key, { String }, { OfPodman })
-	function command.tmpdir(value) return made({ "--tmpdir", words.text(value) }, {  }) end
-	--: is_function(command.tmpdir, { String }, { OfPodman })
-	function command.transient_store() return made({ "--transient-store" }, {}) end
-	--: is_function(command.transient_store, {  }, { OfPodman })
-	function command.url(value) return made({ "--url", words.text(value) }, {  }) end
-	--: is_function(command.url, { String }, { OfPodman })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfPodman })
-	function command.volumepath(value) return made({ "--volumepath", words.text(value) }, {  }) end
-	--: is_function(command.volumepath, { String }, { OfPodman })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPodman)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ words.text(value) }, {})
+	end
+	function command.cdi_spec_dir(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--cdi-spec-dir", words.text(value) }, {  })
+	end
+	function command.cgroup_manager(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--cgroup-manager", words.text(value) }, {  })
+	end
+	function command.config(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--config", words.text(value) }, {  })
+	end
+	function command.conmon(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--conmon", words.text(value) }, {  })
+	end
+	function command.connection(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--connection", words.text(value) }, {  })
+	end
+	function command.events_backend(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--events-backend", words.text(value) }, {  })
+	end
+	function command.help()
+		--: returns(OfPodman)
+		return made({ "--help" }, {})
+	end
+	function command.hooks_dir(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--hooks-dir", words.text(value) }, {  })
+	end
+	function command.identity(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--identity", words.text(value) }, {  })
+	end
+	function command.imagestore(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--imagestore", words.text(value) }, {  })
+	end
+	function command.log_level(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--log-level", words.text(value) }, {  })
+	end
+	function command.module(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--module", words.text(value) }, {  })
+	end
+	function command.network_config_dir(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--network-config-dir", words.text(value) }, {  })
+	end
+	function command.out(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--out", words.text(value) }, {  })
+	end
+	function command.remote()
+		--: returns(OfPodman)
+		return made({ "--remote" }, {})
+	end
+	function command.root(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--root", words.text(value) }, {  })
+	end
+	function command.runroot(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--runroot", words.text(value) }, {  })
+	end
+	function command.runtime(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--runtime", words.text(value) }, {  })
+	end
+	function command.runtime_flag(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--runtime-flag", words.text(value) }, {  })
+	end
+	function command.ssh(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--ssh", words.text(value) }, {  })
+	end
+	function command.storage_driver(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--storage-driver", words.text(value) }, {  })
+	end
+	function command.storage_opt(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--storage-opt", words.text(value) }, {  })
+	end
+	function command.syslog()
+		--: returns(OfPodman)
+		return made({ "--syslog" }, {})
+	end
+	function command.tls_ca(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--tls-ca", words.text(value) }, {  })
+	end
+	function command.tls_cert(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--tls-cert", words.text(value) }, {  })
+	end
+	function command.tls_details(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--tls-details", words.text(value) }, {  })
+	end
+	function command.tls_key(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--tls-key", words.text(value) }, {  })
+	end
+	function command.tmpdir(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--tmpdir", words.text(value) }, {  })
+	end
+	function command.transient_store()
+		--: returns(OfPodman)
+		return made({ "--transient-store" }, {})
+	end
+	function command.url(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--url", words.text(value) }, {  })
+	end
+	function command.version()
+		--: returns(OfPodman)
+		return made({ "--version" }, {})
+	end
+	function command.volumepath(value)
+		--: is(value, String)
+		--: returns(OfPodman)
+		return made({ "--volumepath", words.text(value) }, {  })
+	end
 	M.itself = command
 end
 
@@ -102,29 +203,49 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPodmanInspect)
 		return { is = "podman inspect", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPodmanInspect })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPodmanInspect))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("podman", { "inspect" }, list)
-	 end
-	--: is_function(command.call, { List(OfPodmanInspect) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPodmanInspect })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPodmanInspect })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPodmanInspect })
-	function command.format(value) return made({ "--format", words.text(value) }, {  }) end
-	--: is_function(command.format, { String }, { OfPodmanInspect })
-	function command.latest() return made({ "--latest" }, {}) end
-	--: is_function(command.latest, {  }, { OfPodmanInspect })
-	function command.size() return made({ "--size" }, {}) end
-	--: is_function(command.size, {  }, { OfPodmanInspect })
-	function command.type(value) return made({ "--type", words.text(value) }, {  }) end
-	--: is_function(command.type, { String }, { OfPodmanInspect })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPodmanInspect)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPodmanInspect)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPodmanInspect)
+		return made({ words.text(value) }, {})
+	end
+	function command.format(value)
+		--: is(value, String)
+		--: returns(OfPodmanInspect)
+		return made({ "--format", words.text(value) }, {  })
+	end
+	function command.latest()
+		--: returns(OfPodmanInspect)
+		return made({ "--latest" }, {})
+	end
+	function command.size()
+		--: returns(OfPodmanInspect)
+		return made({ "--size" }, {})
+	end
+	function command.type(value)
+		--: is(value, String)
+		--: returns(OfPodmanInspect)
+		return made({ "--type", words.text(value) }, {  })
+	end
 	M.inspect = command
 end
 
@@ -135,29 +256,49 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPodmanKill)
 		return { is = "podman kill", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPodmanKill })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPodmanKill))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("podman", { "kill" }, list)
-	 end
-	--: is_function(command.call, { List(OfPodmanKill) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPodmanKill })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPodmanKill })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPodmanKill })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfPodmanKill })
-	function command.cidfile(value) return made({ "--cidfile", words.text(value) }, {  }) end
-	--: is_function(command.cidfile, { String }, { OfPodmanKill })
-	function command.latest() return made({ "--latest" }, {}) end
-	--: is_function(command.latest, {  }, { OfPodmanKill })
-	function command.signal(value) return made({ "--signal", words.text(value) }, {  }) end
-	--: is_function(command.signal, { String }, { OfPodmanKill })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPodmanKill)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPodmanKill)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPodmanKill)
+		return made({ words.text(value) }, {})
+	end
+	function command.all()
+		--: returns(OfPodmanKill)
+		return made({ "--all" }, {})
+	end
+	function command.cidfile(value)
+		--: is(value, String)
+		--: returns(OfPodmanKill)
+		return made({ "--cidfile", words.text(value) }, {  })
+	end
+	function command.latest()
+		--: returns(OfPodmanKill)
+		return made({ "--latest" }, {})
+	end
+	function command.signal(value)
+		--: is(value, String)
+		--: returns(OfPodmanKill)
+		return made({ "--signal", words.text(value) }, {  })
+	end
 	M.kill = command
 end
 
@@ -168,29 +309,49 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPodmanPause)
 		return { is = "podman pause", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPodmanPause })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPodmanPause))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("podman", { "pause" }, list)
-	 end
-	--: is_function(command.call, { List(OfPodmanPause) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPodmanPause })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPodmanPause })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPodmanPause })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfPodmanPause })
-	function command.cidfile(value) return made({ "--cidfile", words.text(value) }, {  }) end
-	--: is_function(command.cidfile, { String }, { OfPodmanPause })
-	function command.filter(value) return made({ "--filter", words.text(value) }, {  }) end
-	--: is_function(command.filter, { String }, { OfPodmanPause })
-	function command.latest() return made({ "--latest" }, {}) end
-	--: is_function(command.latest, {  }, { OfPodmanPause })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPodmanPause)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPodmanPause)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPodmanPause)
+		return made({ words.text(value) }, {})
+	end
+	function command.all()
+		--: returns(OfPodmanPause)
+		return made({ "--all" }, {})
+	end
+	function command.cidfile(value)
+		--: is(value, String)
+		--: returns(OfPodmanPause)
+		return made({ "--cidfile", words.text(value) }, {  })
+	end
+	function command.filter(value)
+		--: is(value, String)
+		--: returns(OfPodmanPause)
+		return made({ "--filter", words.text(value) }, {  })
+	end
+	function command.latest()
+		--: returns(OfPodmanPause)
+		return made({ "--latest" }, {})
+	end
 	M.pause = command
 end
 
@@ -201,51 +362,96 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPodmanPs)
 		return { is = "podman ps", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPodmanPs })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPodmanPs))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("podman", { "ps" }, list)
-	 end
-	--: is_function(command.call, { List(OfPodmanPs) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPodmanPs })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPodmanPs })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPodmanPs })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfPodmanPs })
-	function command.external() return made({ "--external" }, {}) end
-	--: is_function(command.external, {  }, { OfPodmanPs })
-	function command.filter(value) return made({ "--filter", words.text(value) }, {  }) end
-	--: is_function(command.filter, { String }, { OfPodmanPs })
-	function command.format(value) return made({ "--format", words.text(value) }, {  }) end
-	--: is_function(command.format, { String }, { OfPodmanPs })
-	function command.last(value) return made({ "--last", words.number(value) }, {  }) end
-	--: is_function(command.last, { Number }, { OfPodmanPs })
-	function command.latest() return made({ "--latest" }, {}) end
-	--: is_function(command.latest, {  }, { OfPodmanPs })
-	function command.no_trunc() return made({ "--no-trunc" }, {}) end
-	--: is_function(command.no_trunc, {  }, { OfPodmanPs })
-	function command.noheading() return made({ "--noheading" }, {}) end
-	--: is_function(command.noheading, {  }, { OfPodmanPs })
-	function command.ns() return made({ "--ns" }, {}) end
-	--: is_function(command.ns, {  }, { OfPodmanPs })
-	function command.pod() return made({ "--pod" }, {}) end
-	--: is_function(command.pod, {  }, { OfPodmanPs })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfPodmanPs })
-	function command.size() return made({ "--size" }, {}) end
-	--: is_function(command.size, {  }, { OfPodmanPs })
-	function command.sort(value) return made({ "--sort", words.text(value) }, {  }) end
-	--: is_function(command.sort, { String }, { OfPodmanPs })
-	function command.sync() return made({ "--sync" }, {}) end
-	--: is_function(command.sync, {  }, { OfPodmanPs })
-	function command.watch(value) return made({ "--watch", words.number(value) }, {  }) end
-	--: is_function(command.watch, { Number }, { OfPodmanPs })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPodmanPs)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPodmanPs)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPodmanPs)
+		return made({ words.text(value) }, {})
+	end
+	function command.all()
+		--: returns(OfPodmanPs)
+		return made({ "--all" }, {})
+	end
+	function command.external()
+		--: returns(OfPodmanPs)
+		return made({ "--external" }, {})
+	end
+	function command.filter(value)
+		--: is(value, String)
+		--: returns(OfPodmanPs)
+		return made({ "--filter", words.text(value) }, {  })
+	end
+	function command.format(value)
+		--: is(value, String)
+		--: returns(OfPodmanPs)
+		return made({ "--format", words.text(value) }, {  })
+	end
+	function command.last(value)
+		--: is(value, Number)
+		--: returns(OfPodmanPs)
+		return made({ "--last", words.number(value) }, {  })
+	end
+	function command.latest()
+		--: returns(OfPodmanPs)
+		return made({ "--latest" }, {})
+	end
+	function command.no_trunc()
+		--: returns(OfPodmanPs)
+		return made({ "--no-trunc" }, {})
+	end
+	function command.noheading()
+		--: returns(OfPodmanPs)
+		return made({ "--noheading" }, {})
+	end
+	function command.ns()
+		--: returns(OfPodmanPs)
+		return made({ "--ns" }, {})
+	end
+	function command.pod()
+		--: returns(OfPodmanPs)
+		return made({ "--pod" }, {})
+	end
+	function command.quiet()
+		--: returns(OfPodmanPs)
+		return made({ "--quiet" }, {})
+	end
+	function command.size()
+		--: returns(OfPodmanPs)
+		return made({ "--size" }, {})
+	end
+	function command.sort(value)
+		--: is(value, String)
+		--: returns(OfPodmanPs)
+		return made({ "--sort", words.text(value) }, {  })
+	end
+	function command.sync()
+		--: returns(OfPodmanPs)
+		return made({ "--sync" }, {})
+	end
+	function command.watch(value)
+		--: is(value, Number)
+		--: returns(OfPodmanPs)
+		return made({ "--watch", words.number(value) }, {  })
+	end
 	M.ps = command
 end
 
@@ -256,35 +462,61 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPodmanStats)
 		return { is = "podman stats", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPodmanStats })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPodmanStats))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("podman", { "stats" }, list)
-	 end
-	--: is_function(command.call, { List(OfPodmanStats) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPodmanStats })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPodmanStats })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPodmanStats })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfPodmanStats })
-	function command.format(value) return made({ "--format", words.text(value) }, {  }) end
-	--: is_function(command.format, { String }, { OfPodmanStats })
-	function command.interval(value) return made({ "--interval", words.number(value) }, {  }) end
-	--: is_function(command.interval, { Number }, { OfPodmanStats })
-	function command.latest() return made({ "--latest" }, {}) end
-	--: is_function(command.latest, {  }, { OfPodmanStats })
-	function command.no_reset() return made({ "--no-reset" }, {}) end
-	--: is_function(command.no_reset, {  }, { OfPodmanStats })
-	function command.no_stream() return made({ "--no-stream" }, {}) end
-	--: is_function(command.no_stream, {  }, { OfPodmanStats })
-	function command.no_trunc() return made({ "--no-trunc" }, {}) end
-	--: is_function(command.no_trunc, {  }, { OfPodmanStats })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPodmanStats)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPodmanStats)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPodmanStats)
+		return made({ words.text(value) }, {})
+	end
+	function command.all()
+		--: returns(OfPodmanStats)
+		return made({ "--all" }, {})
+	end
+	function command.format(value)
+		--: is(value, String)
+		--: returns(OfPodmanStats)
+		return made({ "--format", words.text(value) }, {  })
+	end
+	function command.interval(value)
+		--: is(value, Number)
+		--: returns(OfPodmanStats)
+		return made({ "--interval", words.number(value) }, {  })
+	end
+	function command.latest()
+		--: returns(OfPodmanStats)
+		return made({ "--latest" }, {})
+	end
+	function command.no_reset()
+		--: returns(OfPodmanStats)
+		return made({ "--no-reset" }, {})
+	end
+	function command.no_stream()
+		--: returns(OfPodmanStats)
+		return made({ "--no-stream" }, {})
+	end
+	function command.no_trunc()
+		--: returns(OfPodmanStats)
+		return made({ "--no-trunc" }, {})
+	end
 	M.stats = command
 end
 
@@ -295,33 +527,58 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPodmanStop)
 		return { is = "podman stop", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPodmanStop })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPodmanStop))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("podman", { "stop" }, list)
-	 end
-	--: is_function(command.call, { List(OfPodmanStop) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPodmanStop })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPodmanStop })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPodmanStop })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfPodmanStop })
-	function command.cidfile(value) return made({ "--cidfile", words.text(value) }, {  }) end
-	--: is_function(command.cidfile, { String }, { OfPodmanStop })
-	function command.filter(value) return made({ "--filter", words.text(value) }, {  }) end
-	--: is_function(command.filter, { String }, { OfPodmanStop })
-	function command.ignore() return made({ "--ignore" }, {}) end
-	--: is_function(command.ignore, {  }, { OfPodmanStop })
-	function command.latest() return made({ "--latest" }, {}) end
-	--: is_function(command.latest, {  }, { OfPodmanStop })
-	function command.time(value) return made({ "--time", words.number(value) }, {  }) end
-	--: is_function(command.time, { Number }, { OfPodmanStop })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPodmanStop)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPodmanStop)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPodmanStop)
+		return made({ words.text(value) }, {})
+	end
+	function command.all()
+		--: returns(OfPodmanStop)
+		return made({ "--all" }, {})
+	end
+	function command.cidfile(value)
+		--: is(value, String)
+		--: returns(OfPodmanStop)
+		return made({ "--cidfile", words.text(value) }, {  })
+	end
+	function command.filter(value)
+		--: is(value, String)
+		--: returns(OfPodmanStop)
+		return made({ "--filter", words.text(value) }, {  })
+	end
+	function command.ignore()
+		--: returns(OfPodmanStop)
+		return made({ "--ignore" }, {})
+	end
+	function command.latest()
+		--: returns(OfPodmanStop)
+		return made({ "--latest" }, {})
+	end
+	function command.time(value)
+		--: is(value, Number)
+		--: returns(OfPodmanStop)
+		return made({ "--time", words.number(value) }, {  })
+	end
 	M.stop = command
 end
 
@@ -332,29 +589,49 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPodmanUnpause)
 		return { is = "podman unpause", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPodmanUnpause })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPodmanUnpause))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("podman", { "unpause" }, list)
-	 end
-	--: is_function(command.call, { List(OfPodmanUnpause) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPodmanUnpause })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPodmanUnpause })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPodmanUnpause })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfPodmanUnpause })
-	function command.cidfile(value) return made({ "--cidfile", words.text(value) }, {  }) end
-	--: is_function(command.cidfile, { String }, { OfPodmanUnpause })
-	function command.filter(value) return made({ "--filter", words.text(value) }, {  }) end
-	--: is_function(command.filter, { String }, { OfPodmanUnpause })
-	function command.latest() return made({ "--latest" }, {}) end
-	--: is_function(command.latest, {  }, { OfPodmanUnpause })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPodmanUnpause)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPodmanUnpause)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPodmanUnpause)
+		return made({ words.text(value) }, {})
+	end
+	function command.all()
+		--: returns(OfPodmanUnpause)
+		return made({ "--all" }, {})
+	end
+	function command.cidfile(value)
+		--: is(value, String)
+		--: returns(OfPodmanUnpause)
+		return made({ "--cidfile", words.text(value) }, {  })
+	end
+	function command.filter(value)
+		--: is(value, String)
+		--: returns(OfPodmanUnpause)
+		return made({ "--filter", words.text(value) }, {  })
+	end
+	function command.latest()
+		--: returns(OfPodmanUnpause)
+		return made({ "--latest" }, {})
+	end
 	M.unpause = command
 end
 

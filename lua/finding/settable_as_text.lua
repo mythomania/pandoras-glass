@@ -18,19 +18,20 @@ return function(own, kind_of)
 	--: is(own, settable.Settable); is(kind_of, Function({ String }, { Optional(property_kind.Kind) }))
 	local function read(one)
 		--: is(one, Property)
+		--: returns(List(Property))
 		local kind = one.name ~= TAG and kind_of(one.name) or nil
 		if not kind or one.is ~= "text" then return { one } end
 		return property_kind.from_text(kind, one.name, one.text)
 	end
-	--: is_function(read, { Property }, { List(Property) })
 	local function has(all, this_property)
 		--: is(all, List(Property)); is(this_property, Property)
+		--: returns(Boolean)
 		for _, one in ipairs(all) do if settable.is_same(one, this_property) then return true end end
 		return false
 	end
-	--: is_function(has, { List(Property), Property }, { Boolean })
 	local function changing(how)
 		--: is(how, String)
+		--: returns(settable.Change)
 		local function change(this_property, told)
 			--: is(this_property, Property); is(told, results.Told(Nothing))
 			local name = this_property.name
@@ -64,7 +65,6 @@ return function(own, kind_of)
 		--: is(change, settable.Change)
 		return change
 	end
-	--: is_function(changing, { String }, { settable.Change })
 	local as_text = { list = function(told)
 		return own.list(function(listed)
 			if listed.is ~= "done" then return told(listed) end

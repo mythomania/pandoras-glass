@@ -26,6 +26,7 @@ local DAYS = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
 
 function M.code(id)
 	--: is(id, Number)
+	--: returns(Optional(String))
 	local known = KNOWN[id]
 	if known then return known end
 	-- Dates of East Asian countries, each in its own way.
@@ -33,20 +34,20 @@ function M.code(id)
 	if id >= 32 and id <= 35 or id >= 55 and id <= 56 then return "h:mm:ss" end
 	return nil
 end
---: is_function(M.code, { Number }, { Optional(String) })
 
 local function read_section(code)
 	--: is(code, String)
+	--: returns(Section)
 	local section = { parts = {}, digits = nil, is_moment = false, has_half_days = false, percents = 0, color = nil, is_known = true, is_elapsed = false } --: is(section, Section)
 	local at, pattern, parts = 1, "", section.parts
 	-- Where the digits are among the parts, 0 as long as there are none; and whether something stands behind them.
 	local digits_at = 0
 	local function add(is, text)
 		--: is(is, String); is(text, String)
+		--: returns()
 		local last = parts[#parts]
 		if is == "text" and last and last.is == "text" then last.text = last.text .. text else parts[#parts + 1] = { is = is, text = text } end
 	end
-	--: is_function(add, { String, String }, {})
 	while at <= #code do
 		local one = code:sub(at, at)
 		local power, elapsed, bracket = code:match("^[eE][%+%-]0+", at), code:match("^%[([hHmMsS]+)%]", at), code:match("^%[([^%]]*)%]", at)
@@ -146,12 +147,12 @@ local function read_section(code)
 	end
 	return section
 end
---: is_function(read_section, { String }, { Section })
 
 local sections_of = {}
 --: is(sections_of, Map(String, List(Section)))
 local function sections(code)
 	--: is(code, String)
+	--: returns(List(Section))
 	local known = sections_of[code]
 	if known then return known end
 	local all, from, at = {}, 1, 1
@@ -170,27 +171,27 @@ local function sections(code)
 	sections_of[code] = all
 	return all
 end
---: is_function(sections, { String }, { List(Section) })
 
 function M.is_moment(code)
 	--: is(code, String)
+	--: returns(Boolean)
 	local first = sections(code)[1]
 	return first ~= nil and first.is_moment
 end
---: is_function(M.is_moment, { String }, { Boolean })
 
 -- With so many digits after the point.
 local function fixed(number, after)
 	--: is(number, Number); is(after, Number)
+	--: returns(String)
 	local text = ("%.0f"):format(number * 10 ^ after)
 	if after == 0 then return text end
 	text = ("0"):rep(after + 1 - #text) .. text
 	return text:sub(1, -after - 1) .. "." .. text:sub(-after)
 end
---: is_function(fixed, { Number, Number }, { String })
 
 local function digits_of(number, how)
 	--: is(number, Number); is(how, Digits)
+	--: returns(String)
 	local power = nil
 	--: is(power, Optional(Number))
 	local wanted = how.power
@@ -215,12 +216,15 @@ local function digits_of(number, how)
 	if power and wanted then out = out .. "E" .. (power < 0 and "-" or how.has_plus and "+" or "") .. ("0"):rep(wanted - #("%d"):format(math.abs(power))) .. ("%d"):format(math.abs(power)) end
 	return out
 end
---: is_function(digits_of, { Number, Digits }, { String })
 
 local function date_part(letters, moment, has_half_days)
 	--: is(letters, String); is(moment, String); is(has_half_days, Boolean)
-	local function number(from, to) return tonumber(moment:sub(from, to)) or 0 end
-	--: is_function(number, { Number, Number }, { Number })
+	--: returns(String)
+	local function number(from, to)
+		--: is(from, Number); is(to, Number)
+		--: returns(Number)
+		return tonumber(moment:sub(from, to)) or 0
+	end
 	local first, count = letters:sub(1, 1), #letters
 	if first == "y" then return count <= 2 and moment:sub(3, 4) or moment:sub(1, 4) end
 	if first == "m" then
@@ -236,10 +240,10 @@ local function date_part(letters, moment, has_half_days)
 	if count == 1 then return ("%d"):format(value) end
 	return ("%02d"):format(value)
 end
---: is_function(date_part, { String, String, Boolean }, { String })
 
 function M.write(code, value)
 	--: is(code, String); is(value, Value)
+	--: returns(Optional(String), Optional(Number))
 	local all = sections(code)
 	local section, number, moment, text = all[1], 0, "", nil
 	--: is(section, Optional(Section)); is(number, Number); is(moment, String); is(text, Optional(String))
@@ -282,6 +286,5 @@ function M.write(code, value)
 	end
 	return table.concat(out), section.color
 end
---: is_function(M.write, { String, Value }, { Optional(String), Optional(Number) })
 
 return M

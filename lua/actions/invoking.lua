@@ -31,12 +31,14 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Invoke)
 	return function(action, given, trigger)
 		local work, args = o.start(), {}
 		--: is(args, Args)
 		for name, value in pairs(given) do args[name] = value end
 		local function go_on(i)
 			--: is(i, Number)
+			--: returns()
 			if work.is_stopped() then return end
 			local param = action.needs[i]
 			if not param then return action.run(args, { trigger = trigger, work = work, finish = work.done }) end
@@ -54,14 +56,13 @@ function M.new(o)
 			end)
 			if not is_asked then work.done() end
 		end
-		--: is_function(go_on, { Number }, {})
 		go_on(1)
 	end
 end
---: is_function(M.new, { Options }, { Invoke })
 
 function M.first(asks)
 	--: is(asks, List(Ask))
+	--: returns(Ask)
 	return function(param, asking, got)
 		for _, ask in ipairs(asks) do
 			if ask(param, asking, got) then return true end
@@ -69,6 +70,5 @@ function M.first(asks)
 		return false
 	end
 end
---: is_function(M.first, { List(Ask) }, { Ask })
 
 return M

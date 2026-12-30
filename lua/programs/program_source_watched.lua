@@ -24,14 +24,14 @@ local ProgramSource_originals = weak_map() --: is(ProgramSource_originals, Map(p
 
 local function plan_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(plan_watched.Watcher)
 	return { began = watcher.began }
 end
---: is_function(plan_watcher, { Watcher }, { plan_watched.Watcher })
 local function plan_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(plan_watched.Visitor)
 	return { Plan = visitor.Plan, Earlier = visitor.Earlier }
 end
---: is_function(plan_visitor, { Visitor }, { plan_watched.Visitor })
 local function walk_plan_Plan(value, visitor)
 	--: is(value, plan.Plan)
 	--: is(visitor, Visitor)
@@ -53,13 +53,15 @@ end
 
 function kinds.Installed(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(program_source.Installed, program_source.Installed))
 	local function unwrap(value)
 		--: is(value, program_source.Installed)
+		--: returns(program_source.Installed)
 		return Installed_originals[value] or value
 	end
-	--: is_function(unwrap, { program_source.Installed }, { program_source.Installed })
 	local function wrap(value)
 		--: is(value, program_source.Installed)
+		--: returns(program_source.Installed)
 		local own_plan_removal = value.plan_removal
 		local own_plan_update = value.plan_update
 		local kept = {} --: is(kept, List(program_source.Installed))
@@ -81,10 +83,8 @@ function kinds.Installed(watcher)
 		Installed_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { program_source.Installed }, { program_source.Installed })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Installed, { Watcher }, { watching.Kind(program_source.Installed, program_source.Installed) })
 function texts.Installed(value)
 	--: is(value, program_source.Installed)
 	return watching.fields("Installed", watching.field("name", watching.quoted(value.name)) .. watching.field("version", watching.optional_text(watching.quoted)(value.version)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
@@ -98,13 +98,15 @@ end
 
 function kinds.Available(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(program_source.Available, program_source.Available))
 	local function unwrap(value)
 		--: is(value, program_source.Available)
+		--: returns(program_source.Available)
 		return Available_originals[value] or value
 	end
-	--: is_function(unwrap, { program_source.Available }, { program_source.Available })
 	local function wrap(value)
 		--: is(value, program_source.Available)
+		--: returns(program_source.Available)
 		local own_plan_installation = value.plan_installation
 		local kept = {} --: is(kept, List(program_source.Available))
 		local function on() return kept[1] or value end
@@ -122,10 +124,8 @@ function kinds.Available(watcher)
 		Available_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { program_source.Available }, { program_source.Available })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Available, { Watcher }, { watching.Kind(program_source.Available, program_source.Available) })
 function texts.Available(value)
 	--: is(value, program_source.Available)
 	return watching.fields("Available", watching.field("name", watching.quoted(value.name)) .. watching.field("version", watching.optional_text(watching.quoted)(value.version)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("is_installed", watching.optional_text(watching.boolean_text)(value.is_installed)))
@@ -139,13 +139,15 @@ end
 
 function kinds.ProgramSource(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(program_source.ProgramSource, program_source.ProgramSource))
 	local function unwrap(value)
 		--: is(value, program_source.ProgramSource)
+		--: returns(program_source.ProgramSource)
 		return ProgramSource_originals[value] or value
 	end
-	--: is_function(unwrap, { program_source.ProgramSource }, { program_source.ProgramSource })
 	local function wrap(value)
 		--: is(value, program_source.ProgramSource)
+		--: returns(program_source.ProgramSource)
 		local own_list_installed = value.list_installed
 		local own_search = value.search
 		local own_plan_updates = value.plan_updates
@@ -177,10 +179,8 @@ function kinds.ProgramSource(watcher)
 		ProgramSource_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { program_source.ProgramSource }, { program_source.ProgramSource })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.ProgramSource, { Watcher }, { watching.Kind(program_source.ProgramSource, program_source.ProgramSource) })
 function texts.ProgramSource(_)
 	--: is(_, program_source.ProgramSource)
 	return "ProgramSource"
@@ -195,23 +195,23 @@ end
 function M.Installed(value, watcher)
 	--: is(value, program_source.Installed)
 	--: is(watcher, Watcher)
+	--: returns(program_source.Installed)
 	return kinds.Installed(watcher).wrap(value)
 end
---: is_function(M.Installed, { program_source.Installed, Watcher }, { program_source.Installed })
 
 function M.Available(value, watcher)
 	--: is(value, program_source.Available)
 	--: is(watcher, Watcher)
+	--: returns(program_source.Available)
 	return kinds.Available(watcher).wrap(value)
 end
---: is_function(M.Available, { program_source.Available, Watcher }, { program_source.Available })
 
 function M.ProgramSource(value, watcher)
 	--: is(value, program_source.ProgramSource)
 	--: is(watcher, Watcher)
+	--: returns(program_source.ProgramSource)
 	return kinds.ProgramSource(watcher).wrap(value)
 end
---: is_function(M.ProgramSource, { program_source.ProgramSource, Watcher }, { program_source.ProgramSource })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -248,6 +248,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "plan.Plan.carry_out" then
 		return plan_watched.to_text(call)
 	elseif call.does == "plan.Plan.give_up" then
@@ -270,7 +271,6 @@ function M.to_text(call)
 		return texts.ProgramSource(call.on) .. ": list_earlier()" .. watching.result_text(watching.list_text(plan_watched.texts.Earlier))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

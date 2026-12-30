@@ -47,15 +47,16 @@ local fields_of, text_of, number_of = schema.fields, schema.text, schema.number
 
 function M.end_program(program, told)
 	--: is(program, KeptProgram); is(told, results.Told(results.Nothing))
+	--: returns()
 	program.end_program(ENDING_MS, function(result)
 		if result.is ~= "done" then return told(result) end
 		program.remove_program(told)
 	end)
 end
---: is_function(M.end_program, { KeptProgram, results.Told(results.Nothing) }, {})
 
 function M.why_ended(ending)
 	--: is(ending, Optional(kept_programs.ProgramEnded))
+	--: returns(String)
 	if not ending then return "much was said while nobody was connected, so it has to be read anew: it's still among those that run" end
 	if ending.was_asked then return "it was ended" end
 	local said = ending.last_said:match("%S.*%S")
@@ -66,18 +67,18 @@ function M.why_ended(ending)
 	if type(said) == "string" then all[2] = said end
 	return table.concat(all, ": ")
 end
---: is_function(M.why_ended, { Optional(kept_programs.ProgramEnded) }, { String })
 
 function M.beginning(tools, program, told)
 	--: is(tools, results.Tools); is(program, KeptProgram); is(told, results.Told(RunningSession))
+	--: returns(SessionBeginning)
 	local is_told = false
 	local function fail(trouble)
 		--: is(trouble, results.Trouble)
+		--: returns()
 		if is_told then return end
 		is_told = true
 		M.end_program(program, function() told(trouble) end)
 	end
-	--: is_function(fail, { results.Trouble }, {})
 	return { has_now_begun = function(session, how_is_it)
 		if is_told then return end
 		is_told = true
@@ -92,18 +93,18 @@ function M.beginning(tools, program, told)
 		if not is_told then tools.wake(function() fail({ is = "not now", why = "it didn't answer in time" }) end, tools.now_ms() + STARTING_MS) end
 	end, was_told = function() return is_told end }
 end
---: is_function(M.beginning, { results.Tools, KeptProgram, results.Told(RunningSession) }, { SessionBeginning })
 
 function M.earlier(tools, known, saved, key, entry_id)
 	--: is(tools, results.Tools); is(known, known_ones.Known); is(saved, Optional(sessions.SavedSessions)); is(key, String); is(entry_id, String)
+	--: returns(ListEntries)
 	return function(told)
 		--: is(told, results.Told(results.Part(sessions.Entry)))
 		local function missing(why)
 			--: is(why, String)
+			--: returns(results.Done(results.Part(sessions.Entry)))
 			local none, loss = {}, { what = "what was said before the session was gone on with", why = why } --: is(none, List(sessions.Entry)); is(loss, results.Loss)
 			return results.part(none, nil, { loss })
 		end
-		--: is_function(missing, { String }, { results.Done(results.Part(sessions.Entry)) })
 		if not saved then return results.later(tools, told, missing("nobody reads the saved sessions of this program")) end
 		local steps = results.steps()
 		steps.now(saved.find_one(key, function(found)
@@ -118,12 +119,12 @@ function M.earlier(tools, known, saved, key, entry_id)
 		return steps.running
 	end
 end
---: is_function(M.earlier, { results.Tools, known_ones.Known, Optional(sessions.SavedSessions), String, String }, { ListEntries })
 
 -- What a session has said and taken until now, for one that goes on with it. told(before, list): list: its entries as they are now, also once there are more. nil if `before` isn't "done"
 function M.until_now(tools, known, session, key, told)
 	--: is(tools, results.Tools); is(known, known_ones.Known); is(session, sessions.Session); is(key, String)
 	--: is(told, Function({ results.Result(FromBefore), Optional(ListEntries) }, {}))
+	--: returns(Running)
 	local steps = results.steps()
 	steps.now(session.list_entries(function(listed)
 		if listed.is ~= "done" then return told(listed, nil) end
@@ -140,34 +141,35 @@ function M.until_now(tools, known, session, key, told)
 	end))
 	return steps.running
 end
---: is_function(M.until_now, { results.Tools, known_ones.Known, sessions.Session, String, Function({ results.Result(FromBefore), Optional(ListEntries) }, {}) }, { Running })
 
 -- Into the fields of a note, and out of them.
 function M.note_earlier(fields, before)
 	--: is(fields, schema.Fields); is(before, FromBefore)
+	--: returns()
 	fields.began_with_session, fields.last_entry_id = before.began_with_session, before.last_entry_id
 	local usage = before.taken_before
 	if not usage then return end
 	fields.taken_before = { is = "object", fields = { input_tokens = usage.input_tokens, cached_input_tokens = usage.cached_input_tokens, output_tokens = usage.output_tokens, estimated_us_dollars = usage.estimated_us_dollars } }
 end
---: is_function(M.note_earlier, { schema.Fields, FromBefore }, {})
 function M.earlier_in(fields)
 	--: is(fields, schema.Fields)
+	--: returns(Optional(FromBefore))
 	local key, id, taken = text_of(fields.began_with_session), text_of(fields.last_entry_id), fields_of(fields.taken_before)
 	if not key then return nil end
 	local usage = nil --: is(usage, Optional(sessions.Usage))
 	if taken then usage = { input_tokens = number_of(taken.input_tokens) or 0, cached_input_tokens = number_of(taken.cached_input_tokens) or 0, output_tokens = number_of(taken.output_tokens) or 0, estimated_us_dollars = number_of(taken.estimated_us_dollars) } end
 	return { began_with_session = key, last_entry_id = id or "", taken_before = usage }
 end
---: is_function(M.earlier_in, { schema.Fields }, { Optional(FromBefore) })
 
 function M.new(tools, programs, kind, directory, attach)
 	--: is(tools, results.Tools); is(programs, kept_programs.KeptPrograms); is(kind, String); is(directory, String); is(attach, Attach)
+	--: returns(KeptSessions)
 	local attached = {}
 	--: is(attached, Map(String, Attached))
 
 	local function attach_once(program, told)
 		--: is(program, KeptProgram); is(told, results.Told(RunningSession))
+		--: returns()
 		local id = program.kept_id
 		local one = attached[id]
 		local there = one and one.attached_as
@@ -185,20 +187,20 @@ function M.new(tools, programs, kind, directory, attach)
 			for _, each in ipairs(all) do each(result) end
 		end)
 	end
-	--: is_function(attach_once, { KeptProgram, results.Told(RunningSession) }, {})
 
 	-- Those of this kind and directory that are there now.
 	local function find_programs(told)
 		--: is(told, results.Told(List(KeptProgram)))
+		--: returns(Running)
 		local steps, is_over = results.steps(), false
 		local function finish(result)
 			--: is(result, results.Result(List(KeptProgram)))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			steps.running.stop()
 			told(result)
 		end
-		--: is_function(finish, { results.Result(List(KeptProgram)) }, {})
 		steps.now(programs.follow_programs({ started = function() end, interrupted = function(why) finish({ is = "not now", why = why }) end, heard = function(all)
 			local ours, there = {}, {}
 			--: is(ours, List(KeptProgram)); is(there, Set(String))
@@ -213,11 +215,11 @@ function M.new(tools, programs, kind, directory, attach)
 		end }))
 		return { stop = function() finish({ is = "stopped" }) end }
 	end
-	--: is_function(find_programs, { results.Told(List(KeptProgram)) }, { Running })
 
 	-- Each program with what became of attaching to it.
 	local function attach_all(told)
 		--: is(told, results.Told(List(results.Result(RunningSession))))
+		--: returns(Running)
 		return find_programs(function(found)
 			if found.is ~= "done" then return told(found) end
 			local all, left = {}, #found.value
@@ -232,7 +234,6 @@ function M.new(tools, programs, kind, directory, attach)
 			end
 		end)
 	end
-	--: is_function(attach_all, { results.Told(List(results.Result(RunningSession))) }, { Running })
 
 	return { list_kept = function(told)
 		return attach_all(function(found)
@@ -268,11 +269,11 @@ function M.new(tools, programs, kind, directory, attach)
 		local is_over, program = false, nil --: is(program, Optional(KeptProgram))
 		local function finish(result)
 			--: is(result, results.Result(Started))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			told(result)
 		end
-		--: is_function(finish, { results.Result(Started) }, {})
 		programs.start_program(new, function(result)
 			if result.is ~= "done" then return finish(result) end
 			local own = result.value
@@ -290,6 +291,5 @@ function M.new(tools, programs, kind, directory, attach)
 		end }
 	end }
 end
---: is_function(M.new, { results.Tools, kept_programs.KeptPrograms, String, String, Attach }, { KeptSessions })
 
 return M

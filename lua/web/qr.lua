@@ -173,6 +173,7 @@ local function drawn(words, version, number)
 	--: is(words, List(Number))
 	--: is(version, Version)
 	--: is(number, Number)
+	--: returns(Code)
 	local size = 17 + 4 * number
 	local cells, fixed = {}, {}
 	--: is(cells, List(Number))
@@ -267,16 +268,15 @@ local function drawn(words, version, number)
 	set_format(best - 1)
 	return { size = size, cells = cells }
 end
---: is_function(drawn, { List(Number), Version, Number }, { Code })
 
 function M.encode(text)
 	--: is(text, String)
+	--: returns(Code)
 	for number, version in ipairs(VERSIONS) do
 		local room, wide = version.all - version.check * version.blocks, number >= 10
 		if #text + (wide and 3 or 2) <= room then return drawn(codewords(text, version, room, wide), version, number) end
 	end
 	error("too long for a QR code: " .. #text .. " bytes", 0)
 end
---: is_function(M.encode, { String }, { Code })
 
 return M

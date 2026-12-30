@@ -22,6 +22,7 @@ local STEPS = 100000
 
 function M.new(sought)
 	--: is(sought, Sought)
+	--: returns(Optional(Matching), Optional(String))
 	if sought.text == "" then return nil, "Nothing to search for." end
 	local ignores_case, seen_text, expression, needs = not sought.is_case, pattern.seen(sought.text, not sought.is_case), nil, sought.text
 	--: is(expression, Optional(pattern.Pattern)); is(needs, Optional(String))
@@ -36,13 +37,14 @@ function M.new(sought)
 
 	local function next_match(text, from)
 		--: is(text, String); is(from, Number)
+		--: returns(Optional(pattern.Match), Optional(Number), Number)
 		if expression then return expression.find(text, from, STEPS) end
 		local a, b = text:find(seen_text, from + 1, true)
 		return a and b and { from = a - 1, to = b, groups = {} } or nil, nil, 0
 	end
-	--: is_function(next_match, { String, Number }, { Optional(pattern.Match), Optional(Number), Number })
 	local function begin(content, most)
 		--: is(content, String); is(most, Number)
+		--: returns(Step)
 		local out, at, text = {}, 0, pattern.seen(content, ignores_case) --: is(out, List(pattern.Match))
 		if needs and not text:find(expression and needs or seen_text, 1, true) then return function() return out, false end end
 		return function()
@@ -67,25 +69,25 @@ function M.new(sought)
 			return nil, false
 		end
 	end
-	--: is_function(begin, { String, Number }, { Step })
 	local function find(content, most)
 		--: is(content, String); is(most, Number)
+		--: returns(List(pattern.Match), Boolean)
 		local step = begin(content, most)
 		while true do
 			local all, has_more = step()
 			if all then return all, has_more end
 		end
 	end
-	--: is_function(find, { String, Number }, { List(pattern.Match), Boolean })
 	local function replaced(content, match, by)
 		--: is(content, String); is(match, pattern.Match); is(by, String)
+		--: returns(String)
 		local groups = expression and expression.groups
 		if not groups then return by end
 		local function span(one)
 			--: is(one, Optional(pattern.Span))
+			--: returns(String)
 			return one and content:sub(one.from + 1, one.to) or ""
 		end
-		--: is_function(span, { Optional(pattern.Span) }, { String })
 		local out, at = {}, 1 --: is(out, List(String))
 		while at <= #by do
 			local next_ = by:find("[$\\]", at)
@@ -109,17 +111,15 @@ function M.new(sought)
 		out[#out + 1] = by:sub(at)
 		return table.concat(out)
 	end
-	--: is_function(replaced, { String, pattern.Match, String }, { String })
 	-- What an expression needs is compared as text.pattern sees it, too.
 	local required = needs and (expression and needs or seen_text) or nil
 	local function may_have(part)
 		--: is(part, String)
+		--: returns(Boolean)
 		return not required or pattern.seen(part, ignores_case):find(required, 1, true) ~= nil
 	end
-	--: is_function(may_have, { String }, { Boolean })
 	-- A capital can take more bytes than the small letter, at most three for one.
 	return { may_have = may_have, overlap = required and 3 * #required or 0, begin = begin, conditions = conditions, find = find, replaced = replaced }, nil
 end
---: is_function(M.new, { Sought }, { Optional(Matching), Optional(String) })
 
 return M

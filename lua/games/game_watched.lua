@@ -50,36 +50,36 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 
 local function file_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(file_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(file_watcher, { Watcher }, { file_watched.Watcher })
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(file_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
 end
---: is_function(file_visitor, { Visitor }, { file_watched.Visitor })
 
 local function folder_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(folder_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(folder_watcher, { Watcher }, { folder_watched.Watcher })
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(folder_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, Other = visitor.Other, InAnother = visitor.InAnother }
 end
---: is_function(folder_visitor, { Visitor }, { folder_watched.Visitor })
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
 	--: is(visitor, Visitor)
@@ -92,14 +92,14 @@ end
 
 local function people_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(people_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(people_watcher, { Watcher }, { people_watched.Watcher })
 local function people_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(people_watched.Visitor)
 	return { Person = visitor.Person, AddressBook = visitor.AddressBook, AddressBookAccount = visitor.AddressBookAccount }
 end
---: is_function(people_visitor, { Visitor }, { people_watched.Visitor })
 local function kind_people_Picture(watcher)
 	--: is(watcher, Watcher)
 	return people_watched.kinds.Picture(people_watcher(watcher))
@@ -107,13 +107,15 @@ end
 
 function kinds.Play(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(game.Play, game.Play))
 	local function unwrap(value)
 		--: is(value, game.Play)
+		--: returns(game.Play)
 		return Play_originals[value] or value
 	end
-	--: is_function(unwrap, { game.Play }, { game.Play })
 	local function wrap(value)
 		--: is(value, game.Play)
+		--: returns(game.Play)
 		local own_wait_for_end = value.wait_for_end
 		local own_quit = value.quit
 		local kept = {} --: is(kept, List(game.Play))
@@ -132,10 +134,8 @@ function kinds.Play(watcher)
 		Play_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { game.Play }, { game.Play })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Play, { Watcher }, { watching.Kind(game.Play, game.Play) })
 function texts.Play(_)
 	--: is(_, game.Play)
 	return "Play"
@@ -149,13 +149,15 @@ end
 
 function kinds.Game(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(game.Game, game.Game))
 	local function unwrap(value)
 		--: is(value, game.Game)
+		--: returns(game.Game)
 		return Game_originals[value] or value
 	end
-	--: is_function(unwrap, { game.Game }, { game.Game })
 	local function wrap(value)
 		--: is(value, game.Game)
+		--: returns(game.Game)
 		local own_launch = value.launch
 		local own_list_plays = value.list_plays
 		local kept = {} --: is(kept, List(game.Game))
@@ -174,10 +176,8 @@ function kinds.Game(watcher)
 		Game_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { game.Game }, { game.Game })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Game, { Watcher }, { watching.Kind(game.Game, game.Game) })
 function texts.Game(_)
 	--: is(_, game.Game)
 	return "Game"
@@ -191,13 +191,15 @@ end
 
 function kinds.About(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(game.About, game.About))
 	local function unwrap(value)
 		--: is(value, game.About)
+		--: returns(game.About)
 		return About_originals[value] or value
 	end
-	--: is_function(unwrap, { game.About }, { game.About })
 	local function wrap(value)
 		--: is(value, game.About)
+		--: returns(game.About)
 		local own_read_cover = value.read_cover
 		local kept = {} --: is(kept, List(game.About))
 		local function on() return kept[1] or value end
@@ -217,10 +219,8 @@ function kinds.About(watcher)
 		About_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { game.About }, { game.About })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.About, { Watcher }, { watching.Kind(game.About, game.About) })
 function texts.About(value)
 	--: is(value, game.About)
 	return watching.fields("About", watching.field("title", watching.quoted(value.title)) .. watching.field("description", watching.quoted(value.description)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)) .. watching.field("played_seconds", watching.optional_text(watching.number_text)(value.played_seconds)) .. watching.field("last_played_unix_seconds", watching.optional_text(watching.number_text)(value.last_played_unix_seconds)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
@@ -234,13 +234,15 @@ end
 
 function kinds.Mod(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(game.Mod, game.Mod))
 	local function unwrap(value)
 		--: is(value, game.Mod)
+		--: returns(game.Mod)
 		return Mod_originals[value] or value
 	end
-	--: is_function(unwrap, { game.Mod }, { game.Mod })
 	local function wrap(value)
 		--: is(value, game.Mod)
+		--: returns(game.Mod)
 		local own_turn_on = value.turn_on
 		local own_turn_off = value.turn_off
 		local kept = {} --: is(kept, List(game.Mod))
@@ -262,10 +264,8 @@ function kinds.Mod(watcher)
 		Mod_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { game.Mod }, { game.Mod })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Mod, { Watcher }, { watching.Kind(game.Mod, game.Mod) })
 function texts.Mod(value)
 	--: is(value, game.Mod)
 	return watching.fields("Mod", watching.field("name", watching.quoted(value.name)) .. watching.field("description", watching.quoted(value.description)) .. watching.field("is_on", watching.boolean_text(value.is_on)))
@@ -279,13 +279,15 @@ end
 
 function kinds.Language(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(game.Language, game.Language))
 	local function unwrap(value)
 		--: is(value, game.Language)
+		--: returns(game.Language)
 		return Language_originals[value] or value
 	end
-	--: is_function(unwrap, { game.Language }, { game.Language })
 	local function wrap(value)
 		--: is(value, game.Language)
+		--: returns(game.Language)
 		local own_choose = value.choose
 		local kept = {} --: is(kept, List(game.Language))
 		local function on() return kept[1] or value end
@@ -303,10 +305,8 @@ function kinds.Language(watcher)
 		Language_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { game.Language }, { game.Language })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Language, { Watcher }, { watching.Kind(game.Language, game.Language) })
 function texts.Language(value)
 	--: is(value, game.Language)
 	return watching.fields("Language", watching.field("tag", watching.optional_text(watching.quoted)(value.tag)))
@@ -320,13 +320,15 @@ end
 
 function kinds.Way(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(game.Way, game.Way))
 	local function unwrap(value)
 		--: is(value, game.Way)
+		--: returns(game.Way)
 		return Way_originals[value] or value
 	end
-	--: is_function(unwrap, { game.Way }, { game.Way })
 	local function wrap(value)
 		--: is(value, game.Way)
+		--: returns(game.Way)
 		local own_choose = value.choose
 		local kept = {} --: is(kept, List(game.Way))
 		local function on() return kept[1] or value end
@@ -342,10 +344,8 @@ function kinds.Way(watcher)
 		Way_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { game.Way }, { game.Way })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Way, { Watcher }, { watching.Kind(game.Way, game.Way) })
 function texts.Way(value)
 	--: is(value, game.Way)
 	return watching.fields("Way", watching.field("name", watching.quoted(value.name)) .. watching.field("is_chosen", watching.boolean_text(value.is_chosen)))
@@ -359,13 +359,15 @@ end
 
 function kinds.Entry(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(game.Entry, game.Entry))
 	local function unwrap(value)
 		--: is(value, game.Entry)
+		--: returns(game.Entry)
 		return Entry_originals[value] or value
 	end
-	--: is_function(unwrap, { game.Entry }, { game.Entry })
 	local function wrap(value)
 		--: is(value, game.Entry)
+		--: returns(game.Entry)
 		local own_install = value.install
 		local own_uninstall = value.uninstall
 		local own_list_mods = value.list_mods
@@ -395,10 +397,8 @@ function kinds.Entry(watcher)
 		Entry_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { game.Entry }, { game.Entry })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Entry, { Watcher }, { watching.Kind(game.Entry, game.Entry) })
 function texts.Entry(value)
 	--: is(value, game.Entry)
 	return watching.fields("Entry", watching.field("key", watching.quoted(value.key)) .. watching.field("about", texts.About(value.about)) .. watching.field("game", watching.optional_text(texts.Game)(value.game)) .. watching.field("saves", watching.optional_text(folder_watched.texts.Folder)(value.saves)) .. watching.field("language", watching.optional_text(texts.Language)(value.language)) .. watching.field("ways", watching.list_text(texts.Way)(value.ways)))
@@ -417,13 +417,15 @@ end
 
 function kinds.Library(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(game.Library, game.Library))
 	local function unwrap(value)
 		--: is(value, game.Library)
+		--: returns(game.Library)
 		return Library_originals[value] or value
 	end
-	--: is_function(unwrap, { game.Library }, { game.Library })
 	local function wrap(value)
 		--: is(value, game.Library)
+		--: returns(game.Library)
 		local own_list_games = value.list_games
 		local own_find_one = value.find_one
 		local kept = {} --: is(kept, List(game.Library))
@@ -446,10 +448,8 @@ function kinds.Library(watcher)
 		Library_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { game.Library }, { game.Library })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Library, { Watcher }, { watching.Kind(game.Library, game.Library) })
 function texts.Library(value)
 	--: is(value, game.Library)
 	return watching.fields("Library", watching.field("name", watching.quoted(value.name)))
@@ -464,58 +464,58 @@ end
 function M.Play(value, watcher)
 	--: is(value, game.Play)
 	--: is(watcher, Watcher)
+	--: returns(game.Play)
 	return kinds.Play(watcher).wrap(value)
 end
---: is_function(M.Play, { game.Play, Watcher }, { game.Play })
 
 function M.Game(value, watcher)
 	--: is(value, game.Game)
 	--: is(watcher, Watcher)
+	--: returns(game.Game)
 	return kinds.Game(watcher).wrap(value)
 end
---: is_function(M.Game, { game.Game, Watcher }, { game.Game })
 
 function M.About(value, watcher)
 	--: is(value, game.About)
 	--: is(watcher, Watcher)
+	--: returns(game.About)
 	return kinds.About(watcher).wrap(value)
 end
---: is_function(M.About, { game.About, Watcher }, { game.About })
 
 function M.Mod(value, watcher)
 	--: is(value, game.Mod)
 	--: is(watcher, Watcher)
+	--: returns(game.Mod)
 	return kinds.Mod(watcher).wrap(value)
 end
---: is_function(M.Mod, { game.Mod, Watcher }, { game.Mod })
 
 function M.Language(value, watcher)
 	--: is(value, game.Language)
 	--: is(watcher, Watcher)
+	--: returns(game.Language)
 	return kinds.Language(watcher).wrap(value)
 end
---: is_function(M.Language, { game.Language, Watcher }, { game.Language })
 
 function M.Way(value, watcher)
 	--: is(value, game.Way)
 	--: is(watcher, Watcher)
+	--: returns(game.Way)
 	return kinds.Way(watcher).wrap(value)
 end
---: is_function(M.Way, { game.Way, Watcher }, { game.Way })
 
 function M.Entry(value, watcher)
 	--: is(value, game.Entry)
 	--: is(watcher, Watcher)
+	--: returns(game.Entry)
 	return kinds.Entry(watcher).wrap(value)
 end
---: is_function(M.Entry, { game.Entry, Watcher }, { game.Entry })
 
 function M.Library(value, watcher)
 	--: is(value, game.Library)
 	--: is(watcher, Watcher)
+	--: returns(game.Library)
 	return kinds.Library(watcher).wrap(value)
 end
---: is_function(M.Library, { game.Library, Watcher }, { game.Library })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -672,6 +672,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "file.Writing.write" then
@@ -814,7 +815,6 @@ function M.to_text(call)
 		return texts.Library(call.on) .. ": find_one(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.optional_text(texts.Entry))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

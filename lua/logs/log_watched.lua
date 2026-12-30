@@ -27,23 +27,24 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 local function kind_property_Condition(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
 function kinds.Severity(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(log.Severity, log.Severity))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Severity, { Watcher }, { watching.Kind(log.Severity, log.Severity) })
 function texts.Severity(value)
 	--: is(value, log.Severity)
 	return watching.quoted(value)
@@ -51,15 +52,15 @@ end
 
 function kinds.Entry(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(log.Entry, Entry))
 	local function note(value)
 		--: is(value, log.Entry)
+		--: returns(Entry)
 		local own = { at_unix_seconds = value.at_unix_seconds, text = watching.content(keeps(watcher, "Entry.text")).note(value.text), severity = value.severity, program_name = value.program_name, process_number = value.process_number, fields = watching.list(kinds.Field(watcher)).note(value.fields) } --: is(own, Entry)
 		return own
 	end
-	--: is_function(note, { log.Entry }, { Entry })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Entry, { Watcher }, { watching.Kind(log.Entry, Entry) })
 function texts.Entry(value)
 	--: is(value, Entry)
 	return watching.fields("Entry", watching.field("at_unix_seconds", watching.number_text(value.at_unix_seconds)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("severity", watching.optional_text(texts.Severity)(value.severity)) .. watching.field("program_name", watching.optional_text(watching.quoted)(value.program_name)) .. watching.field("process_number", watching.optional_text(watching.number_text)(value.process_number)) .. watching.field("fields", watching.list_text(texts.Field)(value.fields)))
@@ -67,15 +68,15 @@ end
 
 function kinds.Field(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(log.Field, Field))
 	local function note(value)
 		--: is(value, log.Field)
+		--: returns(Field)
 		local own = { name = value.name, content = watching.content(keeps(watcher, "Field.content")).note(value.content) } --: is(own, Field)
 		return own
 	end
-	--: is_function(note, { log.Field }, { Field })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Field, { Watcher }, { watching.Kind(log.Field, Field) })
 function texts.Field(value)
 	--: is(value, Field)
 	return watching.fields("Field", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
@@ -83,13 +84,15 @@ end
 
 function kinds.Log(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(log.Log, log.Log))
 	local function unwrap(value)
 		--: is(value, log.Log)
+		--: returns(log.Log)
 		return Log_originals[value] or value
 	end
-	--: is_function(unwrap, { log.Log }, { log.Log })
 	local function wrap(value)
 		--: is(value, log.Log)
+		--: returns(log.Log)
 		local own_find = value.find
 		local own_follow = value.follow
 		local kept = {} --: is(kept, List(log.Log))
@@ -111,10 +114,8 @@ function kinds.Log(watcher)
 		Log_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { log.Log }, { log.Log })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Log, { Watcher }, { watching.Kind(log.Log, log.Log) })
 function texts.Log(_)
 	--: is(_, log.Log)
 	return "Log"
@@ -129,9 +130,9 @@ end
 function M.Log(value, watcher)
 	--: is(value, log.Log)
 	--: is(watcher, Watcher)
+	--: returns(log.Log)
 	return kinds.Log(watcher).wrap(value)
 end
---: is_function(M.Log, { log.Log, Watcher }, { log.Log })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -147,6 +148,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "log.Log.find" then
@@ -155,7 +157,6 @@ function M.to_text(call)
 		return texts.Log(call.on) .. ": follow()" .. watching.heard_text(texts.Entry)(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

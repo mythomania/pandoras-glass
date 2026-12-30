@@ -23,6 +23,7 @@ local function list(list_found, seen, told)
 	--: is(list_found, Function({ results.Told(results.Part(finding.Found)) }, { Running }))
 	--: is(seen, Optional(Seen))
 	--: is(told, results.Told(results.Part(files.File)))
+	--: returns(Running)
 	return list_found(function(listed)
 		if listed.is ~= "done" then return told(listed) end
 		local found, list_more = {}, listed.value.list_more
@@ -43,21 +44,25 @@ local function list(list_found, seen, told)
 		told(results.part(found, list_more and function(more) return list(list_more, now_seen, more) end or nil, listed.value.losses))
 	end)
 end
---: is_function(list, { Function({ results.Told(results.Part(finding.Found)) }, { Running }), Optional(Seen), results.Told(results.Part(files.File)) }, { Running })
 
 return function(options)
 	--: is(options, Options)
 	local tools, folder = options.tools, options.folder
-	local function all(told) return list(finding.list_below(tools, folder), nil, told) end
-	--: is_function(all, { results.Told(results.Part(files.File)) }, { Running })
+	local function all(told)
+		--: is(told, results.Told(results.Part(files.File)))
+		--: returns(Running)
+		return list(finding.list_below(tools, folder), nil, told)
+	end
 	local function describe(steps, placed, properties, told)
 		--: is(steps, results.Steps)
 		--: is(placed, folders.PlacedFile)
 		--: is(properties, List(property.Property))
 		--: is(told, results.Told(files.File))
+		--: returns()
 		local file, at, seen = placed.file, 0, {}
 		--: is(seen, Set(String))
 		local function go_on()
+			--: returns()
 			at = at + 1
 			local this_property = properties[at]
 			if not this_property then return told(results.done(file)) end
@@ -70,10 +75,8 @@ return function(options)
 				go_on()
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end
-	--: is_function(describe, { results.Steps, folders.PlacedFile, List(property.Property), results.Told(files.File) }, {})
 	local own = { find = function(conditions, told) return collections.filter(all, conditions, told) end,
 		list_property_names = function(told) return collections.list_names(all, told) end } --: is(own, collections.Collection)
 	local name_new_file = options.name_new_file

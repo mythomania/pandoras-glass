@@ -7,6 +7,7 @@ local schema = require("net.schema")
 
 local function read_property(value)
 	--: is(value, json.Json)
+	--: returns(Optional(property.Property))
 	local own = schema.fields(value)
 	if not own then return nil end
 	local name, text, number, time, is_so = own.name, own.text, own.number, own.unix_seconds, own.is_so
@@ -17,12 +18,12 @@ local function read_property(value)
 	if type(is_so) == "boolean" then return { is = "yes or no", name = name, is_so = is_so } end
 	return nil
 end
---: is_function(read_property, { json.Json }, { Optional(property.Property) })
 
 local M = {}
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(List(in_file.Entry), List(results.Loss))
 	local all, losses, number = {}, {}, 0
 	--: is(all, List(in_file.Entry)); is(losses, List(results.Loss))
 	for from, line, stop in text:gmatch("()([^\r\n]*)\r?\n?()") do
@@ -43,11 +44,11 @@ function M.read(text)
 	end
 	return all, losses
 end
---: is_function(M.read, { String }, { List(in_file.Entry), List(results.Loss) })
 
 function M.write(note, properties)
 	--: is(note, String)
 	--: is(properties, List(property.Property))
+	--: returns(Optional(String), Optional(String))
 	local items = {}
 	--: is(items, List(json.Json))
 	for i, one in ipairs(properties) do
@@ -57,10 +58,12 @@ function M.write(note, properties)
 	end
 	return json.write({ is = "object", fields = { note = note, properties = { is = "list", items = items } } }) .. "\n", nil
 end
---: is_function(M.write, { String, List(property.Property) }, { Optional(String), Optional(String) })
 
-function M.add(text, new) return text .. ((text == "" or text:find("\n$")) and "" or "\n") .. new end
---: is_function(M.add, { String, String }, { String })
+function M.add(text, new)
+	--: is(text, String); is(new, String)
+	--: returns(String)
+	return text .. ((text == "" or text:find("\n$")) and "" or "\n") .. new
+end
 
 local form = { read = M.read, write = M.write, add = M.add } --: is(form, in_file.Form)
 return form

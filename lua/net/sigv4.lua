@@ -19,6 +19,7 @@ local BLOCK = 64
 function M.hmac(key, text)
 	--: is(key, String)
 	--: is(text, String)
+	--: returns(String)
 	if #key > BLOCK then key = hash.sha256(key) end
 	key = key .. ("\0"):rep(BLOCK - #key)
 	local function with(number)
@@ -30,7 +31,6 @@ function M.hmac(key, text)
 	end
 	return hash.sha256(with(0x5C) .. hash.sha256(with(0x36) .. text))
 end
---: is_function(M.hmac, { String, String }, { String })
 
 function M.time(seconds)
 	--: is(seconds, Number)
@@ -50,6 +50,7 @@ end
 function M.sign(keys, unix_time)
 	--: is(keys, Keys)
 	--: is(unix_time, Function({}, { Number }))
+	--: returns(routes.Sign)
 	return function(request, wanted)
 		--: is(request, http.Request)
 		--: is(wanted, List(List(String)))
@@ -103,6 +104,5 @@ function M.sign(keys, unix_time)
 		return request, nil
 	end
 end
---: is_function(M.sign, { Keys, Function({}, { Number }) }, { routes.Sign })
 
 return M

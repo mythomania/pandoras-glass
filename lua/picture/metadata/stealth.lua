@@ -28,26 +28,27 @@ local HEAD_BITS = (SIGNATURE + 4) * 8
 
 local function size_of(picture)
 	--: is(picture, pictures.Picture)
+	--: returns(Number, Number)
 	local turned = (picture.way or 1) > 4
 	return turned and picture.height or picture.width, turned and picture.width or picture.height
 end
---: is_function(size_of, { pictures.Picture }, { Number, Number })
 M.size_of = size_of
 
 -- The part of the seen image that these columns of the stored one are in.
 local function part_of(picture, columns)
 	--: is(picture, pictures.Picture); is(columns, Number)
+	--: returns(pictures.Part)
 	local w, h = size_of(picture)
 	local first, right, down = turned.spread(picture.way or 1, w, h)
 	local last, wide = first + (columns - 1) * right + (h - 1) * down, picture.width
 	local x, y, to_x, to_y = first % wide, floor(first / wide), last % wide, floor(last / wide)
 	return { x = min(x, to_x), y = min(y, to_y), width = math.abs(to_x - x) + 1, height = math.abs(to_y - y) + 1 }
 end
---: is_function(part_of, { pictures.Picture, Number }, { pictures.Part })
 
 -- count bytes from so many bits on, of an image that has the first `columns` columns as they're stored.
 local function bytes_at(image, way, columns, high, is_alpha, from, count)
 	--: is(image, pictures.Image); is(way, Number); is(columns, Number); is(high, Number); is(is_alpha, Boolean); is(from, Number); is(count, Number)
+	--: returns(String)
 	local px, out = image.px, {} --: is(out, List(String))
 	local first, right, down = turned.spread(way, columns, high)
 	for i = 0, count - 1 do
@@ -61,17 +62,17 @@ local function bytes_at(image, way, columns, high, is_alpha, from, count)
 	end
 	return table.concat(out)
 end
---: is_function(bytes_at, { pictures.Image, Number, Number, Number, Boolean, Number, Number }, { String })
 
 function M.read(picture, inflate, told)
 	--: is(picture, pictures.Picture); is(inflate, bytes.Inflate); is(told, Function({ Optional(Hidden), Optional(String) }, {}))
+	--: returns()
 	local w, h = size_of(picture)
 	local stored = picture.way or 1
 	local function columns_for(bits, is_alpha)
 		--: is(bits, Number); is(is_alpha, Boolean)
+		--: returns(Number)
 		return ceil((is_alpha and bits or ceil(bits / 3)) / h)
 	end
-	--: is_function(columns_for, { Number, Boolean }, { Number })
 	local function read(columns, done)
 		--: is(columns, Number); is(done, Function({ pictures.Image }, {}))
 		local part = part_of(picture, columns)
@@ -104,10 +105,10 @@ function M.read(picture, inflate, told)
 		end)
 	end)
 end
---: is_function(M.read, { pictures.Picture, bytes.Inflate, Function({ Optional(Hidden), Optional(String) }, {}) }, {})
 
 function M.clear(px, w, h, way, hidden)
 	--: is(px, memories.UInt32s); is(w, Number); is(h, Number); is(way, Number); is(hidden, Hidden)
+	--: returns()
 	local wide, high = way > 4 and h or w, way > 4 and w or h
 	local first, right, down = turned.spread(way, wide, high)
 	local count = hidden.is_alpha and wide * high or min(wide * high, ceil(hidden.bits / 3))
@@ -124,6 +125,5 @@ function M.clear(px, w, h, way, hidden)
 		end
 	end
 end
---: is_function(M.clear, { memories.UInt32s, Number, Number, Number, Hidden }, {})
 
 return M

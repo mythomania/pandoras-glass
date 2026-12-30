@@ -229,6 +229,7 @@ end
 
 function Lines:go_on(is_late)
 	--: is(is_late, Function({}, { Boolean }))
+	--: returns(Optional(Number), Optional(Number))
 	local goal, second = self.goal, self.second
 	if not goal then error("nothing is looked for", 0) end
 	while not self.is_over and not (self.track.clock and self.read_to and self.read_to >= goal.to + AFTER * second) do
@@ -282,7 +283,6 @@ function Lines:go_on(is_late)
 	self.write(bytes)
 	return to, #text
 end
---: is_function(Lines.go_on, { Lines, Function({}, { Boolean }) }, { Optional(Number), Optional(Number) })
 
 local function lines(sys, track, clock_unit, start, write, times, stored)
 	--: is(sys, tracks.System)

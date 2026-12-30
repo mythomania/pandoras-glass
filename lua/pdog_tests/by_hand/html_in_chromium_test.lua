@@ -12,6 +12,7 @@ local T = {}
 -- As math.random(most), always the same numbers for the same seed.
 local function random_from(seed)
 	--: is(seed, Number)
+	--: returns(Function({ Number }, { Number }))
 	local state = seed % 2147483646 + 1
 	return function(most)
 		--: is(most, Number)
@@ -19,16 +20,15 @@ local function random_from(seed)
 		return state % most + 1
 	end
 end
---: is_function(random_from, { Number }, { Function({ Number }, { Number }) })
 
 local function words_of(text)
 	--: is(text, String)
+	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
 	for one in text:gmatch("%S+") do all[#all + 1] = one end
 	return all
 end
---: is_function(words_of, { String }, { List(String) })
 
 -- Which elements a page is made of: one with all sorts has few that matter to each other. Not in here is what Chromium 158 does otherwise than the standard and its tests, which we follow:
 -- <search> isn't special there, so that a <li> closes one around it; a zero byte right after "<" is shown, and one before anything else doesn't begin the <body>.
@@ -50,14 +50,15 @@ local ODD = { "<!-- c -->", "<!---->", "<!-->", "<!--->x", "<!-- a -- b --!>", "
 
 local function random_page(random)
 	--: is(random, Function({ Number }, { Number }))
+	--: returns(String)
 	local kind = KINDS[random(#KINDS)] or {}
 	local parts, open = {}, {}
 	--: is(parts, List(String)); is(open, List(String))
 	local function one_of(all)
 		--: is(all, List(String))
+		--: returns(String)
 		return all[random(#all)] or ""
 	end
-	--: is_function(one_of, { List(String) }, { String })
 	if random(3) > 1 then parts[1] = "<!DOCTYPE html>" end
 	for _ = 1, random(40) do
 		local what = random(20)
@@ -74,7 +75,6 @@ local function random_page(random)
 	end
 	return table.concat(parts)
 end
---: is_function(random_page, { Function({ Number }, { Number }) }, { String })
 
 -- What a browser makes of pages, each as the kind of layout and the lines of its tree.
 local function read_by_browser(pages, kind, variable, ...)
@@ -98,12 +98,12 @@ local function read_by_browser(pages, kind, variable, ...)
 end
 
 local function random_pages()
+	--: returns(List(String))
 	local random, pages = random_from(support.setting("SEED", 1)), {}
 	--: is(pages, List(String))
 	for i = 1, support.setting("PAGES", 400) do pages[i] = random_page(random) end
 	return pages
 end
---: is_function(random_pages, {}, { List(String) })
 
 -- With PAGES=20000 SEED=2 in the environment there are more and others, of which about one in a thousand differs, where Chromium 158 does otherwise than the standard says:
 -- after "<foreignObject><svg>" (or another name with a large letter in SVG, outside of it), "</foreignObject>" ends nothing. In a template, "</form>" doesn't end what is open in the form,
@@ -127,6 +127,7 @@ end
 -- What makes a page do something, as a line of its tree.
 local function is_loud(line)
 	--: is(line, String)
+	--: returns(Boolean)
 	local element = line:match("^ *<%a* ?([^ ]+)>$")
 	if element then
 		for _, name in ipairs({ "script", "base", "link", "object", "embed", "applet", "iframe", "frame", "noscript", "template" }) do
@@ -136,7 +137,6 @@ local function is_loud(line)
 	end
 	return line:find("^ *on%a+=") ~= nil or line:find('^ *href=" *java%s*script:') ~= nil
 end
---: is_function(is_loud, { String }, { Boolean })
 
 function T.a_quieted_page_is_quiet_in_chromium()
 	local pages, loud, before = random_pages(), {}, 0

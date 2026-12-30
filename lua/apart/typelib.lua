@@ -98,6 +98,7 @@ end
 
 function Reader:type(at, depth)
 	--: is(at, Number); is(depth, Number)
+	--: returns(Type)
 	local word = self:u32(at)
 	local type = { tag = "void", is_pointer = false, name = "", of = {}, length = -1, count = -1, ends_with_zero = false, array = "" }
 	--: is(type, Type)
@@ -122,7 +123,6 @@ function Reader:type(at, depth)
 	end
 	return type
 end
---: is_function(Reader.type, { Reader, Number, Number }, { Type })
 
 function Reader:signature(at, fn)
 	--: is(at, Number); is(fn, Function_)
@@ -280,6 +280,7 @@ end
 
 function typelib.read(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(Namespace), Optional(String))
 	if bytes:sub(1, 16) ~= "GOBJ\nMETADATA\r\n\26" then return nil, "it's no typelib" end
 	local reader = setmetatable({ bytes = bytes, sizes = {}, name = "", directory = 0, count = 0 }, Reader)
 	--: is(reader.sizes, Map(String, Number))
@@ -298,6 +299,5 @@ function typelib.read(bytes)
 	end
 	return space
 end
---: is_function(typelib.read, { String }, { Optional(Namespace), Optional(String) })
 
 return typelib

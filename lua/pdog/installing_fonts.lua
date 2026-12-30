@@ -29,10 +29,12 @@ local MOST_FILES, DEEPEST, PIECE = 20000, 8, 2 ^ 20
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Installing)
 	local files, folder = o.files, o.folder
 
 	local function is_same(one, other, size)
 		--: is(one, String); is(other, String); is(size, Number)
+		--: returns(Boolean)
 		local stat = files.stat(other)
 		if not stat or stat.size ~= size then return false end
 		local a, b = files.open(one), files.open(other)
@@ -46,13 +48,14 @@ function M.new(o)
 		if b then b:close() end
 		return so
 	end
-	--: is_function(is_same, { String, String, Number }, { Boolean })
 
 	local function find_own(from, size)
 		--: is(from, String); is(size, Number)
+		--: returns(Optional(String))
 		local count = 0
 		local function look(place, depth)
 			--: is(place, String); is(depth, Number)
+			--: returns(Optional(String))
 			for _, entry in ipairs(files.list(place) or {}) do
 				count = count + 1
 				if count > MOST_FILES then return nil end
@@ -67,10 +70,8 @@ function M.new(o)
 			end
 			return nil
 		end
-		--: is_function(look, { String, Number }, { Optional(String) })
 		return look(folder, 1)
 	end
-	--: is_function(find_own, { String, Number }, { Optional(String) })
 
 	local own = { folder = folder, path_of = o.path_of, can = function(name)
 		local ending = name:match("%.([^.]+)$")
@@ -106,6 +107,5 @@ function M.new(o)
 	end } --: is(own, Installing)
 	return own
 end
---: is_function(M.new, { Options }, { Installing })
 
 return M

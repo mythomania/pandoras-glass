@@ -30,11 +30,13 @@ local EMPTY = { kind = "drawing", w = 0, h = 0, draw = function() end, args = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(DropSurface)
 	local is_open, all = false, {} --: is(all, Map(String, ui_windows.Opened))
 
 	-- name: of the screen; "": the desktop chooses.
 	local function open_on(name)
 		--: is(name, String)
+		--: returns()
 		local is_over, noted = false, changes.new()
 		local line = edged(function()
 			noted:read("over")
@@ -55,7 +57,6 @@ function M.new(o)
 		end
 		all[name] = window
 	end
-	--: is_function(open_on, { String }, {})
 
 	local look = function() end --: is(look, Function({}, {}))
 	look = function()
@@ -81,6 +82,5 @@ function M.new(o)
 		for _, one in ipairs(open) do one.close() end
 	end }
 end
---: is_function(M.new, { Options }, { DropSurface })
 
 return M

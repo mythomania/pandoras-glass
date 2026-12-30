@@ -16,28 +16,33 @@ local function new_assigned()
 	local assigned = {}
 
 	function assigned.add(entry)
+		--: is(entry, Assignable)
+		--: returns()
 		if not certain[entry] then
 			certain[entry] = true
 			trail[#trail + 1] = entry
 		end
 	end
-	--: is_function(assigned.add, { Assignable }, {})
 	function assigned.has(entry)
+		--: is(entry, Assignable)
+		--: returns(Boolean)
 		return certain[entry] == true
 	end
-	--: is_function(assigned.has, { Assignable }, { Boolean })
 	function assigned.mark()
 		return #trail
 	end
 	function assigned.since(mark)
+		--: is(mark, Number)
+		--: returns(List(Assignable))
 		local list = {}
 		for index = mark + 1, #trail do
 			list[#list + 1] = trail[index]
 		end
 		return list
 	end
-	--: is_function(assigned.since, { Number }, { List(Assignable) })
 	function assigned.undo(mark)
+		--: is(mark, Number)
+		--: returns()
 		for _ = mark + 1, #trail do
 			local entry = table.remove(trail)
 			if entry then
@@ -48,8 +53,9 @@ local function new_assigned()
 			end
 		end
 	end
-	--: is_function(assigned.undo, { Number }, {})
 	function assigned.meet(lists)
+		--: is(lists, List(List(Assignable)))
+		--: returns()
 		local counts = {} --: is(counts, Map(Assignable, Number))
 		for _, list in ipairs(lists) do
 			for _, entry in ipairs(list) do
@@ -62,7 +68,6 @@ local function new_assigned()
 			end
 		end
 	end
-	--: is_function(assigned.meet, { List(List(Assignable)) }, {})
 	return assigned
 end
 return new_assigned

@@ -92,16 +92,18 @@ function M.part(key, make, given)
 	--: is(key, String)
 	--: is(make, Function({ String }, { Element }))
 	--: is(given, Optional(String))
+	--: returns(Part)
 	return { kind = "part", key = key, make = make, given = given or "" }
 end
---: is_function(M.part, { String, Function({ String }, { Element }), Optional(String) }, { Part })
 
 -- The source of a view with a single element.
 local ONE = { count = function() return 1 end, key_at = function() return "all" end, index_of = function(key) return 1, key == "all" end,
 	name = function() return "" end }
 --: is(ONE, controls.Source)
-local function nothing() return { kind = "drawing", w = 0, h = 0, draw = function() end, args = {} } end
---: is_function(nothing, { String }, { Element })
+local function nothing()
+	--: returns(Element)
+	return { kind = "drawing", w = 0, h = 0, draw = function() end, args = {} }
+end
 
 function M.only(el, fill, bar, grows, holds)
 	--: is(holds, Optional(looks.Sheet))
@@ -109,8 +111,8 @@ function M.only(el, fill, bar, grows, holds)
 	--: is(fill, Fill)
 	--: is(bar, bars.Bar)
 	--: is(grows, Boolean)
+	--: returns(Element)
 	return { kind = "view", key = "all", only = el, source = ONE, item = nothing, fill = fill, bar = bar, grows = grows, holds = holds }
 end
---: is_function(M.only, { Element, Fill, bars.Bar, Boolean, Optional(looks.Sheet) }, { Element })
 
 return M

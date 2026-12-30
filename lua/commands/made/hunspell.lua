@@ -13,87 +13,167 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfHunspell)
 		return { is = "hunspell", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfHunspell })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfHunspell))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("hunspell", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfHunspell) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfHunspell })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfHunspell })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfHunspell })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfHunspell })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfHunspell })
-	function command._1() return made({ "-1" }, {}) end
-	--: is_function(command._1, {  }, { OfHunspell })
-	function command.a() return made({ "-a" }, {}) end
-	--: is_function(command.a, {  }, { OfHunspell })
-	function command.check_apostrophe() return made({ "--check-apostrophe" }, {}) end
-	--: is_function(command.check_apostrophe, {  }, { OfHunspell })
-	function command.check_url() return made({ "--check-url" }, {}) end
-	--: is_function(command.check_url, {  }, { OfHunspell })
-	function command.D() return made({ "-D" }, {}) end
-	--: is_function(command.D, {  }, { OfHunspell })
-	function command.d(value) return made({ "-d", words.text(value) }, {  }) end
-	--: is_function(command.d, { String }, { OfHunspell })
-	function command.G() return made({ "-G" }, {}) end
-	--: is_function(command.G, {  }, { OfHunspell })
-	function command.H() return made({ "-H" }, {}) end
-	--: is_function(command.H, {  }, { OfHunspell })
-	function command.help_() return made({ "--help" }, {}) end
-	--: is_function(command.help_, {  }, { OfHunspell })
-	function command.i(value) return made({ "-i", words.text(value) }, {  }) end
-	--: is_function(command.i, { String }, { OfHunspell })
-	function command.L() return made({ "-L" }, {}) end
-	--: is_function(command.L, {  }, { OfHunspell })
-	function command.l() return made({ "-l" }, {}) end
-	--: is_function(command.l, {  }, { OfHunspell })
-	function command.m() return made({ "-m" }, {}) end
-	--: is_function(command.m, {  }, { OfHunspell })
-	function command.n() return made({ "-n" }, {}) end
-	--: is_function(command.n, {  }, { OfHunspell })
-	function command.O() return made({ "-O" }, {}) end
-	--: is_function(command.O, {  }, { OfHunspell })
-	function command.P(value) return made({ "-P", words.text(value) }, {  }) end
-	--: is_function(command.P, { String }, { OfHunspell })
-	function command.p(value) return made({ "-p", words.text(value) }, {  }) end
-	--: is_function(command.p, { String }, { OfHunspell })
-	function command.no_default_personal() return made({ "--no-default-personal" }, {}) end
-	--: is_function(command.no_default_personal, {  }, { OfHunspell })
-	function command.r() return made({ "-r" }, {}) end
-	--: is_function(command.r, {  }, { OfHunspell })
-	function command.s() return made({ "-s" }, {}) end
-	--: is_function(command.s, {  }, { OfHunspell })
-	function command.t() return made({ "-t" }, {}) end
-	--: is_function(command.t, {  }, { OfHunspell })
-	function command.trace() return made({ "--trace" }, {}) end
-	--: is_function(command.trace, {  }, { OfHunspell })
-	function command.u() return made({ "-u" }, {}) end
-	--: is_function(command.u, {  }, { OfHunspell })
-	function command.U() return made({ "-U" }, {}) end
-	--: is_function(command.U, {  }, { OfHunspell })
-	function command.u2() return made({ "-u2" }, {}) end
-	--: is_function(command.u2, {  }, { OfHunspell })
-	function command.u3() return made({ "-u3" }, {}) end
-	--: is_function(command.u3, {  }, { OfHunspell })
-	function command.version_() return made({ "--version" }, {}) end
-	--: is_function(command.version_, {  }, { OfHunspell })
-	function command.vv() return made({ "-vv" }, {}) end
-	--: is_function(command.vv, {  }, { OfHunspell })
-	function command.w() return made({ "-w" }, {}) end
-	--: is_function(command.w, {  }, { OfHunspell })
-	function command.X() return made({ "-X" }, {}) end
-	--: is_function(command.X, {  }, { OfHunspell })
-	function command.S() return made({ "-S" }, {}) end
-	--: is_function(command.S, {  }, { OfHunspell })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfHunspell)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfHunspell)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfHunspell)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfHunspell)
+		return made({ "--help" }, {})
+	end
+	function command.version()
+		--: returns(OfHunspell)
+		return made({ "--version" }, {})
+	end
+	function command._1()
+		--: returns(OfHunspell)
+		return made({ "-1" }, {})
+	end
+	function command.a()
+		--: returns(OfHunspell)
+		return made({ "-a" }, {})
+	end
+	function command.check_apostrophe()
+		--: returns(OfHunspell)
+		return made({ "--check-apostrophe" }, {})
+	end
+	function command.check_url()
+		--: returns(OfHunspell)
+		return made({ "--check-url" }, {})
+	end
+	function command.D()
+		--: returns(OfHunspell)
+		return made({ "-D" }, {})
+	end
+	function command.d(value)
+		--: is(value, String)
+		--: returns(OfHunspell)
+		return made({ "-d", words.text(value) }, {  })
+	end
+	function command.G()
+		--: returns(OfHunspell)
+		return made({ "-G" }, {})
+	end
+	function command.H()
+		--: returns(OfHunspell)
+		return made({ "-H" }, {})
+	end
+	function command.help_()
+		--: returns(OfHunspell)
+		return made({ "--help" }, {})
+	end
+	function command.i(value)
+		--: is(value, String)
+		--: returns(OfHunspell)
+		return made({ "-i", words.text(value) }, {  })
+	end
+	function command.L()
+		--: returns(OfHunspell)
+		return made({ "-L" }, {})
+	end
+	function command.l()
+		--: returns(OfHunspell)
+		return made({ "-l" }, {})
+	end
+	function command.m()
+		--: returns(OfHunspell)
+		return made({ "-m" }, {})
+	end
+	function command.n()
+		--: returns(OfHunspell)
+		return made({ "-n" }, {})
+	end
+	function command.O()
+		--: returns(OfHunspell)
+		return made({ "-O" }, {})
+	end
+	function command.P(value)
+		--: is(value, String)
+		--: returns(OfHunspell)
+		return made({ "-P", words.text(value) }, {  })
+	end
+	function command.p(value)
+		--: is(value, String)
+		--: returns(OfHunspell)
+		return made({ "-p", words.text(value) }, {  })
+	end
+	function command.no_default_personal()
+		--: returns(OfHunspell)
+		return made({ "--no-default-personal" }, {})
+	end
+	function command.r()
+		--: returns(OfHunspell)
+		return made({ "-r" }, {})
+	end
+	function command.s()
+		--: returns(OfHunspell)
+		return made({ "-s" }, {})
+	end
+	function command.t()
+		--: returns(OfHunspell)
+		return made({ "-t" }, {})
+	end
+	function command.trace()
+		--: returns(OfHunspell)
+		return made({ "--trace" }, {})
+	end
+	function command.u()
+		--: returns(OfHunspell)
+		return made({ "-u" }, {})
+	end
+	function command.U()
+		--: returns(OfHunspell)
+		return made({ "-U" }, {})
+	end
+	function command.u2()
+		--: returns(OfHunspell)
+		return made({ "-u2" }, {})
+	end
+	function command.u3()
+		--: returns(OfHunspell)
+		return made({ "-u3" }, {})
+	end
+	function command.version_()
+		--: returns(OfHunspell)
+		return made({ "--version" }, {})
+	end
+	function command.vv()
+		--: returns(OfHunspell)
+		return made({ "-vv" }, {})
+	end
+	function command.w()
+		--: returns(OfHunspell)
+		return made({ "-w" }, {})
+	end
+	function command.X()
+		--: returns(OfHunspell)
+		return made({ "-X" }, {})
+	end
+	function command.S()
+		--: returns(OfHunspell)
+		return made({ "-S" }, {})
+	end
 	M.itself = command
 end
 

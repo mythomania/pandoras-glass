@@ -21,18 +21,20 @@ local RunningProgram_originals = weak_map() --: is(RunningProgram_originals, Map
 local RunningPrograms_originals = weak_map() --: is(RunningPrograms_originals, Map(running_program.RunningPrograms, running_program.RunningPrograms))
 
 function kinds.State(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(running_program.State, running_program.State))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.State, { Watcher }, { watching.Kind(running_program.State, running_program.State) })
 function texts.State(value)
 	--: is(value, running_program.State)
 	return watching.quoted(value)
 end
 
 function kinds.Use(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(running_program.Use, running_program.Use))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Use, { Watcher }, { watching.Kind(running_program.Use, running_program.Use) })
 function texts.Use(value)
 	--: is(value, running_program.Use)
 	return watching.fields("Use", watching.field("processor_seconds", watching.optional_text(watching.number_text)(value.processor_seconds)) .. watching.field("memory_bytes", watching.number_text(value.memory_bytes)) .. watching.field("read_bytes", watching.optional_text(watching.number_text)(value.read_bytes)) .. watching.field("written_bytes", watching.optional_text(watching.number_text)(value.written_bytes)))
@@ -40,13 +42,15 @@ end
 
 function kinds.Pausing(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(running_program.Pausing, running_program.Pausing))
 	local function unwrap(value)
 		--: is(value, running_program.Pausing)
+		--: returns(running_program.Pausing)
 		return Pausing_originals[value] or value
 	end
-	--: is_function(unwrap, { running_program.Pausing }, { running_program.Pausing })
 	local function wrap(value)
 		--: is(value, running_program.Pausing)
+		--: returns(running_program.Pausing)
 		local own_pause = value.pause
 		local own_go_on = value.go_on
 		local kept = {} --: is(kept, List(running_program.Pausing))
@@ -65,10 +69,8 @@ function kinds.Pausing(watcher)
 		Pausing_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { running_program.Pausing }, { running_program.Pausing })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Pausing, { Watcher }, { watching.Kind(running_program.Pausing, running_program.Pausing) })
 function texts.Pausing(_)
 	--: is(_, running_program.Pausing)
 	return "Pausing"
@@ -82,13 +84,15 @@ end
 
 function kinds.RunningProgram(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(running_program.RunningProgram, running_program.RunningProgram))
 	local function unwrap(value)
 		--: is(value, running_program.RunningProgram)
+		--: returns(running_program.RunningProgram)
 		return RunningProgram_originals[value] or value
 	end
-	--: is_function(unwrap, { running_program.RunningProgram }, { running_program.RunningProgram })
 	local function wrap(value)
 		--: is(value, running_program.RunningProgram)
+		--: returns(running_program.RunningProgram)
 		local own_find_state = value.find_state
 		local own_measure = value.measure
 		local own_ask_to_end = value.ask_to_end
@@ -122,10 +126,8 @@ function kinds.RunningProgram(watcher)
 		RunningProgram_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { running_program.RunningProgram }, { running_program.RunningProgram })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.RunningProgram, { Watcher }, { watching.Kind(running_program.RunningProgram, running_program.RunningProgram) })
 function texts.RunningProgram(value)
 	--: is(value, running_program.RunningProgram)
 	return watching.fields("RunningProgram", watching.field("name", watching.quoted(value.name)) .. watching.field("command", watching.optional_text(watching.quoted)(value.command)) .. watching.field("started_at_unix_seconds", watching.optional_text(watching.number_text)(value.started_at_unix_seconds)) .. watching.field("pausing", watching.optional_text(texts.Pausing)(value.pausing)))
@@ -140,13 +142,15 @@ end
 
 function kinds.RunningPrograms(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(running_program.RunningPrograms, running_program.RunningPrograms))
 	local function unwrap(value)
 		--: is(value, running_program.RunningPrograms)
+		--: returns(running_program.RunningPrograms)
 		return RunningPrograms_originals[value] or value
 	end
-	--: is_function(unwrap, { running_program.RunningPrograms }, { running_program.RunningPrograms })
 	local function wrap(value)
 		--: is(value, running_program.RunningPrograms)
+		--: returns(running_program.RunningPrograms)
 		local own_list = value.list
 		local kept = {} --: is(kept, List(running_program.RunningPrograms))
 		local function on() return kept[1] or value end
@@ -160,10 +164,8 @@ function kinds.RunningPrograms(watcher)
 		RunningPrograms_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { running_program.RunningPrograms }, { running_program.RunningPrograms })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.RunningPrograms, { Watcher }, { watching.Kind(running_program.RunningPrograms, running_program.RunningPrograms) })
 function texts.RunningPrograms(_)
 	--: is(_, running_program.RunningPrograms)
 	return "RunningPrograms"
@@ -178,23 +180,23 @@ end
 function M.Pausing(value, watcher)
 	--: is(value, running_program.Pausing)
 	--: is(watcher, Watcher)
+	--: returns(running_program.Pausing)
 	return kinds.Pausing(watcher).wrap(value)
 end
---: is_function(M.Pausing, { running_program.Pausing, Watcher }, { running_program.Pausing })
 
 function M.RunningProgram(value, watcher)
 	--: is(value, running_program.RunningProgram)
 	--: is(watcher, Watcher)
+	--: returns(running_program.RunningProgram)
 	return kinds.RunningProgram(watcher).wrap(value)
 end
---: is_function(M.RunningProgram, { running_program.RunningProgram, Watcher }, { running_program.RunningProgram })
 
 function M.RunningPrograms(value, watcher)
 	--: is(value, running_program.RunningPrograms)
 	--: is(watcher, Watcher)
+	--: returns(running_program.RunningPrograms)
 	return kinds.RunningPrograms(watcher).wrap(value)
 end
---: is_function(M.RunningPrograms, { running_program.RunningPrograms, Watcher }, { running_program.RunningPrograms })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -219,6 +221,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "running_program.Pausing.pause" then
 		return texts.Pausing(call.on) .. ": pause()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "running_program.Pausing.go_on" then
@@ -235,7 +238,6 @@ function M.to_text(call)
 		return texts.RunningPrograms(call.on) .. ": list()" .. watching.result_text(watching.list_text(texts.RunningProgram))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

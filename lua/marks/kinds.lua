@@ -25,26 +25,27 @@ local M = {}
 
 local function gone(what)
 	--: is(what, String)
+	--: returns(results.Failed)
 	return results.failed(what .. " no longer exists")
 end
---: is_function(gone, { String }, { results.Failed })
 
 -- A note of several parts, of which only the last can have a blank in it as it is.
 local function joined(name, key)
 	--: is(name, String); is(key, String)
+	--: returns(String)
 	return http.escape(name, " ") .. "\t" .. key
 end
---: is_function(joined, { String, String }, { String })
 local function split(note)
 	--: is(note, String)
+	--: returns(String, String)
 	local name, key = note:match("^([^\t]*)\t(.*)$")
 	return http.unescape(name or ""), key or ""
 end
---: is_function(split, { String }, { String, String })
 
 -- told: what was found, or that it's gone.
 local function found_as(what, make, told)
 	--: is(what, String); is(make, Function({ T }, { U })); is(told, results.Told(U))
+	--: returns(results.Told(Optional(T)))
 	return function(found)
 		--: is(found, results.Result(Optional(T)))
 		if found.is ~= "done" then return told(found) end
@@ -53,10 +54,10 @@ local function found_as(what, make, told)
 		told(results.done(make(own)))
 	end
 end
---: is_function(found_as, { String, Function({ T }, { U }), results.Told(U) }, { results.Told(Optional(T)) })
 
 function M.pages(web)
 	--: is(web, pages.Web)
+	--: returns(marks.Kind(things.Page))
 	return { name = "page", note = function(one) return one.page.address, nil end, find = function(note, told)
 		return web.open(note, function(opened)
 			if opened.is ~= "done" then return told(opened) end
@@ -65,11 +66,11 @@ function M.pages(web)
 		end)
 	end }
 end
---: is_function(M.pages, { pages.Web }, { marks.Kind(things.Page) })
 
 function M.games(tools, libraries)
 	--: is(tools, results.Tools)
 	--: is(libraries, List(games.Library))
+	--: returns(marks.Kind(things.Game))
 	local by_name = {}
 	--: is(by_name, Map(String, games.Library))
 	for _, one in ipairs(libraries) do by_name[one.name] = one end
@@ -87,17 +88,18 @@ function M.games(tools, libraries)
 		end, told))
 	end }
 end
---: is_function(M.games, { results.Tools, List(games.Library) }, { marks.Kind(things.Game) })
 
 function M.mails(tools, mailboxes)
 	--: is(tools, results.Tools)
 	--: is(mailboxes, List(mails.Mailbox))
+	--: returns(marks.Kind(things.Mail))
 	return { name = "mail", note = function(one)
 		local id = one.mail.reference and one.mail.reference.message_id
 		return id, not id and "the mail has no identifier" or nil
 	end, find = function(note, told)
 		local steps, at = results.steps(), 0
 		local function next_mailbox()
+			--: returns()
 			at = at + 1
 			local mailbox = mailboxes[at]
 			if not mailbox then return told(gone("the mail")) end
@@ -109,17 +111,16 @@ function M.mails(tools, mailboxes)
 				told(results.done(own))
 			end))
 		end
-		--: is_function(next_mailbox, {}, {})
 		if #mailboxes == 0 then return results.later(tools, told, gone("the mail")) end
 		next_mailbox()
 		return steps.running
 	end }
 end
---: is_function(M.mails, { results.Tools, List(mails.Mailbox) }, { marks.Kind(things.Mail) })
 
 function M.messages(tools, chats)
 	--: is(tools, results.Tools)
 	--: is(chats, Map(String, chat_messages.Chat))
+	--: returns(marks.Kind(things.Message))
 	return { name = "message", note = function(one)
 		local chat, key = chats[one.chat_name], one.message.key
 		if not chat then return nil, "none of these chats has this message" end
@@ -137,10 +138,10 @@ function M.messages(tools, chats)
 		end, told))
 	end }
 end
---: is_function(M.messages, { results.Tools, Map(String, chat_messages.Chat) }, { marks.Kind(things.Message) })
 
 function M.files(folder)
 	--: is(folder, folders.Folder)
+	--: returns(marks.Kind(things.File))
 	return { name = "file", note = function(one)
 		local names = {}
 		--: is(names, List(String))
@@ -152,6 +153,7 @@ function M.files(folder)
 		--: is(names, List(String))
 		local function go(inside, rest)
 			--: is(inside, folders.Folder); is(rest, String)
+			--: returns()
 			local name, more = rest:match("^([^/]*)/?(.*)$")
 			steps.now(inside.find_one(name or "", function(found)
 				if found.is ~= "done" then return told(found) end
@@ -166,16 +168,15 @@ function M.files(folder)
 				told(results.done(own))
 			end))
 		end
-		--: is_function(go, { folders.Folder, String }, {})
 		go(folder, note)
 		return steps.running
 	end }
 end
---: is_function(M.files, { folders.Folder }, { marks.Kind(things.File) })
 
 function M.things(tools, some)
 	--: is(tools, results.Tools)
 	--: is(some, Some)
+	--: returns(marks.Kind(Thing))
 	local all, of_pages, of_games, of_mails, of_messages, of_files = {}, some.pages, some.games, some.mails, some.messages, some.files
 	--: is(all, List(marks.Kind(Thing)))
 	if of_pages then all[#all + 1] = marks.part_of(of_pages, function(one)
@@ -200,6 +201,5 @@ function M.things(tools, some)
 	end, function(own) return own end) end
 	return marks.one_of(tools, all)
 end
---: is_function(M.things, { results.Tools, Some }, { marks.Kind(Thing) })
 
 return M

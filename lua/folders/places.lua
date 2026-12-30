@@ -17,6 +17,7 @@ local M = {}
 function M.never() return false end
 
 function M.new()
+	--: returns(Places)
 	local of = identities.new()
 	local known_files = weak_map() --: is(known_files, Map(files.File, Place))
 	local known_placed = weak_map() --: is(known_placed, Map(folders.PlacedFile, String))
@@ -56,6 +57,5 @@ function M.new()
 		return known and known.path
 	end, renamed = of.renamed, removed = of.removed, joined = of.joined }
 end
---: is_function(M.new, {}, { Places })
 
 return M

@@ -27,14 +27,15 @@ local PER_MM = 100
 
 local function text_list(list)
 	--: is(list, List(String))
+	--: returns(json.Json)
 	local items = {}
 	--: is(items, List(json.Json))
 	for i, one in ipairs(list) do items[i] = one end
 	return { is = "list", items = items }
 end
---: is_function(text_list, { List(String) }, { json.Json })
 local function texts(value)
 	--: is(value, Optional(json.Json))
+	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
 	for _, one in ipairs(schema.items(value) or {}) do
@@ -43,10 +44,10 @@ local function texts(value)
 	end
 	return all
 end
---: is_function(texts, { Optional(json.Json) }, { List(String) })
 -- The names of sizes say them (PWG 5101.1, 5): "iso_a4_210x297mm", "na_letter_8.5x11in".
 local function paper_of(keyword)
 	--: is(keyword, String)
+	--: returns(Optional(printers.Paper))
 	local name, width, height, unit = keyword:match("^%w+_([^_]+)_([%d.]+)x([%d.]+)(%a+)$")
 	if keyword:find("^custom_") or not name or not width or not height then return nil end
 	local function to_mm(text)
@@ -55,13 +56,12 @@ local function paper_of(keyword)
 	end
 	return { name = name:gsub("%-", " "):gsub("^a(%d)", "A%1"), width_mm = to_mm(width), height_mm = to_mm(height), is_there = nil }
 end
---: is_function(paper_of, { String }, { Optional(printers.Paper) })
 -- "media-empty-error": what it is, and how bad.
 local function readable(keyword)
 	--: is(keyword, String)
+	--: returns(String)
 	return (keyword:gsub("%-error$", ""):gsub("%-warning$", ""):gsub("%-report$", ""):gsub("%-", " "))
 end
---: is_function(readable, { String }, { String })
 
 return function(tools, connection)
 	--: is(tools, results.Tools)
@@ -122,6 +122,7 @@ return function(tools, connection)
 	local function wishes(document, known)
 		--: is(document, printers.Pdf)
 		--: is(known, Known)
+		--: returns(Fields)
 		local asks, paper, tray, sides, pages = {}, document.paper, document.tray, document.sides, document.pages
 		--: is(asks, Fields)
 		if document.copies then asks.copies = document.copies end
@@ -141,15 +142,14 @@ return function(tools, connection)
 		end
 		return asks
 	end
-	--: is_function(wishes, { printers.Pdf, Known }, { Fields })
 	local function cancel_job(id, told)
 		--: is(id, Number)
 		--: is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		return connection.call("Cancel-Job", { ["job-id"] = id }, { ended = function(outcome)
 			if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end
 		end })
 	end
-	--: is_function(cancel_job, { Number, results.Told(results.Nothing) }, { results.Running })
 
 	return { find_choices = function(told)
 		local steps = results.steps()
@@ -193,6 +193,7 @@ return function(tools, connection)
 				ask(results.steps(), "Cancel-Job", { ["job-id"] = id }, "job-attributes", true, function(outcome) is_canceling = outcome.is == "refused" end, function() end)
 			end
 			local function look()
+				--: returns()
 				if is_over then return end
 				local function again() tools.wake(look, tools.now_ms() + ASK_AGAIN_MS) end
 				ask(looking, "Get-Job-Attributes", { ["job-id"] = id, ["requested-attributes"] = text_list({ "job-state", "job-state-reasons", "job-impressions", "job-impressions-completed" }) }, "job-attributes", false, function(outcome)
@@ -218,7 +219,6 @@ return function(tools, connection)
 					else tell({ is = "unclear", why = "the printer doesn't tell what became of it" }) end
 				end)
 			end
-			--: is_function(look, {}, {})
 			cancel = take_back
 			if is_stopped then take_back() end
 			look()

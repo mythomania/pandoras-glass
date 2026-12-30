@@ -23,10 +23,10 @@ local AGAIN_MS = 30
 
 local function address(c, path)
 	--: is(c, libc.Library); is(path, String)
+	--: returns(String)
 	-- A struct sockaddr_un, as in linux.sockets' connect.
 	return string.char(c.AF_UNIX, 0) .. path .. "\0"
 end
---: is_function(address, { libc.Library, String }, { String })
 
 function M.answering(c, memory, socket, log)
 	--: is(c, libc.Library); is(memory, memories.Memory); is(socket, sockets.M); is(log, Function({ String }, {}))
@@ -45,6 +45,7 @@ function M.answering(c, memory, socket, log)
 		end
 		local function take(new)
 			--: is(new, libc.Descriptor)
+			--: returns()
 			local one, line, heard, is_over = socket.socket(new), "", nil, false
 			--: is(heard, Optional(Function({}, {})))
 			local process = nil --: is(process, Optional(Number))
@@ -82,7 +83,6 @@ function M.answering(c, memory, socket, log)
 				if heard then heard() end
 			end)
 		end
-		--: is_function(take, { libc.Descriptor }, {})
 		socket.watch(fd, function()
 			for _ = 1, WAITING do
 				local new = c.accept4(fd, c.SOCK_CLOEXEC + c.SOCK_NONBLOCK)

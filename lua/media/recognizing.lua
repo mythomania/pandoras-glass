@@ -21,6 +21,7 @@ local HEIC = { heic = true, heix = true, hevc = true, hevx = true, mif1 = true, 
 
 function M.picture(begins)
 	--: is(begins, String)
+	--: returns(Optional(String))
 	for _, one in ipairs(PICTURES) do
 		local first = one[1]
 		if first and begins:sub(1, #first) == first then return one[2] end
@@ -46,13 +47,16 @@ function M.picture(begins)
 	if text:find("^<svg[%s>/]") or text:find("^<svg:svg[%s>/]") then return "SVG" end
 	return nil
 end
---: is_function(M.picture, { String }, { Optional(String) })
 
-local function kind(name, ending) return { name = name, ending = ending } end
---: is_function(kind, { String, String }, { FilmKind })
+local function kind(name, ending)
+	--: is(name, String); is(ending, String)
+	--: returns(FilmKind)
+	return { name = name, ending = ending }
+end
 
 function M.film(begins)
 	--: is(begins, String)
+	--: returns(Optional(FilmKind))
 	if begins:sub(5, 8) == "ftyp" then
 		local brand = begins:sub(9, 12)
 		if brand == "qt  " then return kind("QuickTime", "mov") end
@@ -81,7 +85,6 @@ function M.film(begins)
 	if begins:sub(1, 3) == "ID3" or first == 255 and second and second >= 224 and math.floor(second / 2) % 4 == 1 then return kind("MP3", "mp3") end
 	return nil
 end
---: is_function(M.film, { String }, { Optional(FilmKind) })
 
 M.FILMS = { "AVI", "Windows Media", "Flash Video", "MPEG program stream", "MPEG transport stream", "MP4", "MPEG-4 audio", "QuickTime", "Matroska", "WebM", "MP3", "Opus", "Ogg", "FLAC", "WAV" } --: is(M.FILMS, List(String))
 

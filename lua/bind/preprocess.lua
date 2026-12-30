@@ -48,10 +48,10 @@ end
 
 local function copy(token)
 	--: is(token, Token)
+	--: returns(Token)
 	return { kind = token.kind, text = token.text, file = token.file, at = token.at, starts_line = token.starts_line,
 		after_space = token.after_space, is_final = token.is_final }
 end
---: is_function(copy, { Token }, { Token })
 
 -- Files --------------------------------------------------------------------------------------------------------------
 

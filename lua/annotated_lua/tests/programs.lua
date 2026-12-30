@@ -966,6 +966,11 @@ return function(random)
 		body = body .. block(inner, random(0, 2), true)
 		declare(ctx, name, F(params, results)).let = false
 		local head = (#notes > 0 and " --: " .. table.concat(notes, " ") or "") .. "\n"
+		if written and chance(0.5) then
+			use("returns")
+			notes[#notes + 1], written = (text(F({}, results)):gsub("^Function%({  }, { (.*) }%)$", "returns(%1)")), false
+			head = " --: " .. table.concat(notes, " ") .. "\n"
+		end
 		local type_note = written and " --: is(" .. name .. ", " .. text(F(params, results)) .. ")" or ""
 		if chance(0.2) then
 			use("local f, f = function")
@@ -1196,7 +1201,7 @@ return function(random)
 		misused("(attempt(function() return 1 end))", N, "attempt")
 		add("a key after `?.` that clears the local", "local bad = { 1 } --: is(bad, Optional(List(Number)))\nlocal function clear() bad = nil return 1 end\nlocal worse = bad?.[clear()]")
 		add("a result left out", "local function bad(x) --: is(x, Boolean)\nif x then return 1 end\nend\nlocal worse = bad(true) + 1")
-		add("a result too many", "local bad = function() return 1, 2 end --: is(bad, Function({}, { Number }))")
+		add("a result too many", "local bad = function()\n\t--: returns(Number)\n\treturn 1, 2\nend")
 		add("used before its definition", "local bad, later\nbad = later()\nlater = function() return 1 end")
 		add("a value of two types", "local bad = 1\nif #log > 3 then bad = 'a' end\nbad = bad .. ''")
 		add("false where it can arrive", "local bad = (#log > 3 and 1) --: is(bad, Number)")
@@ -1366,6 +1371,7 @@ return function(random)
 		return { scope = { unpack(file.scope) }, loops = 0, depth = 0 }
 	end
 
+	-- Half of them state their results at the top; the others need an `is` behind them. -> the text, whether it does
 	local function function_body(params, results, first)
 		local inner = top()
 		inner.depth, inner.results, inner.hinted = 1, results, true
@@ -1378,8 +1384,13 @@ return function(random)
 			notes[index] = "is(" .. names[index] .. ", " .. text(param) .. ")"
 			record(inner.scope, { name = names[index], type = param, let = true })
 		end
+		local is_stated = chance(0.5)
+		if is_stated then
+			use("returns")
+			notes[#notes + 1] = (text(F({}, results)):gsub("^Function%({  }, {%s*(.-)%s*}%)$", "returns(%1)"))
+		end
 		return "(" .. table.concat(names, ", ") .. ")" .. (#notes > 0 and " --: " .. table.concat(notes, " ") or "") .. "\n"
-			.. block(inner, random(1, 3), true) .. "end"
+			.. block(inner, random(1, 3), true) .. "end", is_stated
 	end
 
 	local function random_signature()
@@ -1442,15 +1453,15 @@ return function(random)
 		for index, method in ipairs(methods) do
 			local self = { name = "self", type = class }
 			local depths = { self }
-			bodies[index] = "function " .. class.name .. ":" .. method.name .. function_body(method.type.params, method.type.results, depths)
-				.. " --: is(" .. class.name .. "." .. method.name .. ", Function({ " .. class.name
+			local body, is_stated = function_body(method.type.params, method.type.results, depths)
+			bodies[index] = "function " .. class.name .. ":" .. method.name .. body .. (is_stated and "" or " --: is(" .. class.name .. "." .. method.name .. ", Function({ " .. class.name
 				.. (function()
 					local texts = ""
 					for _, param in ipairs(method.type.params) do
 						texts = texts .. ", " .. text(param)
 					end
 					return texts
-				end)() .. " }, " .. text(F({}, method.type.results)):match("Function%({  }, (.*)%)$") .. "))"
+				end)() .. " }, " .. text(F({}, method.type.results)):match("Function%({  }, (.*)%)$") .. "))")
 			-- A method only uses those before it, so that nothing runs forever.
 			record(class.methods, method)
 		end
@@ -1493,23 +1504,25 @@ return function(random)
 			local params, results = random_signature()
 			local name = fresh("d")
 			local entry = { name = name, type = F(params, results) }
-			local note = "Function({ "
+			local note, body, is_stated = "Function({ ", nil, nil
 			if chance(0.25) then
 				use("function M:k")
 				entry.method = true
 				entry.type = F({ made, unpack(params) }, results)
 				local self = { { name = "self", type = made } }
-				record(pieces, "function " .. made.name .. ":" .. name .. function_body(params, results, self))
+				body, is_stated = function_body(params, results, self)
+				record(pieces, "function " .. made.name .. ":" .. name .. body)
 			else
-				record(pieces, (chance(0.8) and "function " .. made.name .. "." .. name or made.name .. "." .. name .. " = function")
-					.. function_body(params, results))
+				local head = chance(0.8) and "function " .. made.name .. "." .. name or made.name .. "." .. name .. " = function"
+				body, is_stated = function_body(params, results)
+				record(pieces, head .. body)
 			end
 			local texts = {}
 			for index, param in ipairs(entry.type.params) do
 				texts[index] = text(param)
 			end
 			note = note .. table.concat(texts, ", ") .. " }, " .. text(F({}, results)):match("Function%({  }, (.*)%)$") .. ")"
-			pieces[#pieces] = pieces[#pieces] .. " --: is(" .. made.name .. "." .. name .. ", " .. note .. ")"
+			pieces[#pieces] = pieces[#pieces] .. (is_stated and "" or " --: is(" .. made.name .. "." .. name .. ", " .. note .. ")")
 			record(made.entries, entry)
 			use("definition table")
 		end

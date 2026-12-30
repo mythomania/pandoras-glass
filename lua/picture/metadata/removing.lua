@@ -30,6 +30,7 @@ local NONE, FAILED = "This image has no metadata.", "Can't remove the metadata: 
 
 local function said_of(read)
 	--: is(read, readings.Read)
+	--: returns(String)
 	local out, is_there, is_said = {}, {}, {} --: is(out, List(String)); is(is_there, Set(String)); is(is_said, Set(String))
 	for _, one in ipairs(read.contents) do is_there[one] = true end
 	for _, one in ipairs(FIRST) do if is_there[one] then out[#out + 1], is_said[one] = one, true end end
@@ -41,11 +42,11 @@ local function said_of(read)
 	if #read.found.problems > 0 then out[#out + 1] = "metadata that can't be read" end
 	return words.lines("Removed: ", out)
 end
---: is_function(said_of, { readings.Read }, { String })
 
 -- How the image is turned, where a file says this in EXIF.
 local function orientation_of(read)
 	--: is(read, readings.Read)
+	--: returns(Number)
 	for _, one in ipairs(read.found.blocks) do
 		if one.kind == "exif" then
 			local way = attempt(function()
@@ -58,13 +59,13 @@ local function orientation_of(read)
 	end
 	return 1
 end
---: is_function(orientation_of, { readings.Read }, { Number })
 
 return function(o)
 	--: is(o, Options)
 	-- The pixels again, without what is hidden in them.
 	local function clean(bytes, read, hidden, part, told)
 		--: is(bytes, String); is(read, readings.Read); is(hidden, stealth.Hidden); is(part, Optional(pictures.Part)); is(told, Told)
+		--: returns()
 		if read.found.is_animated then return told(nil, false, FAILED .. "it's also in the pixels of an animated image.") end
 		o.open({ bytes = bytes }, function(picture, why)
 			if not picture then return told(nil, false, FAILED .. (why or "")) end
@@ -90,7 +91,6 @@ return function(o)
 			end)
 		end)
 	end
-	--: is_function(clean, { String, readings.Read, stealth.Hidden, Optional(pictures.Part), Told }, {})
 	local function without(bytes, part, over, told)
 		--: is(bytes, String); is(part, Optional(pictures.Part)); is(over, Optional(crop_files.Over)); is(told, Told)
 		o.reading.read(bytes, function(read)
@@ -100,6 +100,7 @@ return function(o)
 			-- w, h: how large it is to be; nil: as before.
 			local function verify(new, is_png, w, h)
 				--: is(new, String); is(is_png, Boolean); is(w, Number); is(h, Number)
+				--: returns()
 				o.reading.read(new, function(again)
 					if #again.contents > 0 or again.hidden or #again.found.problems > 0 then return told(nil, false, FAILED .. "some would remain (" .. (again.contents[1] or "it can't be read") .. ").") end
 					o.open({ bytes = new }, function(picture, why)
@@ -110,7 +111,6 @@ return function(o)
 					end)
 				end)
 			end
-			--: is_function(verify, { String, Boolean, Number, Number }, {})
 			o.open({ bytes = bytes }, function(picture, why)
 				if not picture then return told(nil, false, FAILED .. (why or "the image can't be read") .. ".") end
 				local w, h = part and part.width or picture.width, part and part.height or picture.height

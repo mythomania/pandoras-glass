@@ -40,6 +40,7 @@ local function each(count, step, done)
 	--: is(done, Function({}, {}))
 	local i, is_running, is_ready = 0, false, false
 	local function go()
+		--: returns()
 		is_ready = true
 		if is_running then return end
 		is_running = true
@@ -50,14 +51,13 @@ local function each(count, step, done)
 		end
 		is_running = false
 	end
-	--: is_function(go, {}, {})
 	go()
 end
 local function object(fields)
 	--: is(fields, Map(String, Json))
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Map(String, Json) }, { Json })
 
 return function(options)
 	--: is(options, Options)
@@ -106,9 +106,9 @@ return function(options)
 	local function filter(state, most)
 		--: is(state, String)
 		--: is(most, Number)
+		--: returns(String)
 		return ('{"presence":{"types":[]},"account_data":{"types":[]},"room":{"rooms":[%s],"account_data":{"types":[]},"ephemeral":{"types":[]},"state":{"types":[%s]},"timeline":{"limit":%d}}}'):format(json.text(room), state, most)
 	end
-	--: is_function(filter, { String, Number }, { String })
 	local FILTER, ENCRYPTION = filter("", PART), filter('"m.room.encryption","m.room.power_levels","m.room.create"', 1)
 
 	-- next_ only if the room isn't encrypted. Once it is, it stays so.
@@ -151,9 +151,9 @@ return function(options)
 	local function redact(id, told)
 		--: is(id, String)
 		--: is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		return matrix.redactEvent(connection, { roomId = room, eventId = id, txnId = hash.hex(tools.random(16)), body = { reason = nil } }, outcomes.expect(true, told, function() told(results.nothing) end))
 	end
-	--: is_function(redact, { String, results.Told(results.Nothing) }, { results.Running })
 	local function problem_of(text)
 		--: is(text, String)
 		if text == "" then return "there is nothing to say" end
@@ -166,6 +166,7 @@ return function(options)
 		--: is(content, Map(String, Json))
 		--: is(quoted, Optional(chats.Quoted))
 		--: is(told, results.Told(Message))
+		--: returns(results.Running)
 		local steps = results.steps()
 		send(steps, "m.room.message", content, told, function(id)
 			local message = message_of({ type = "m.room.message", event_id = id, sender = user, origin_server_ts = tools.unix_time() * 1000, content = content }, content, quoted)
@@ -173,13 +174,13 @@ return function(options)
 		end)
 		return steps.running
 	end
-	--: is_function(say, { Map(String, Json), Optional(chats.Quoted), results.Told(Message) }, { results.Running })
 
 	-- event: that of the message itself. content: how it is now. nil: it isn't something that somebody said, or has been removed.
 	message_of = function(event, content, answers)
 		--: is(event, Event)
 		--: is(content, Map(String, Json))
 		--: is(answers, Optional(chats.Quoted))
+		--: returns(Optional(Message))
 		local body, kind, id = schema.text(content.body), schema.text(content.msgtype) or "m.text", event.event_id
 		if event.type ~= "m.room.message" or not body then return nil end
 		local text = body
@@ -237,14 +238,13 @@ return function(options)
 		ids[message], known[id] = id, message
 		return message
 	end
-	--: is_function(message_of, { Event, Map(String, Json), Optional(chats.Quoted) }, { Optional(Message) })
 	reaction_of = function(id, text, by)
 		--: is(id, String)
 		--: is(text, String)
 		--: is(by, String)
+		--: returns(chats.Reaction)
 		return { text = text, by_name = by, is_mine = by == user, take_back = by == user and function(told) return redact(id, told) end or nil }
 	end
-	--: is_function(reaction_of, { String, String, String }, { chats.Reaction })
 
 	-- The event with this id as next_ gets it, or nil if there is none that this user may see.
 	local function fetch(steps, id, fail, next_)
@@ -291,11 +291,11 @@ return function(options)
 	-- What an event replaces, or nil, and with what.
 	local function replaced_by(event)
 		--: is(event, Event)
+		--: returns(Optional(String), Optional(Map(String, Json)))
 		local relation = schema.fields(event.content["m.relates_to"])
 		if event.type ~= "m.room.message" or not relation or schema.text(relation.rel_type) ~= "m.replace" then return nil, nil end
 		return schema.text(relation.event_id), schema.fields(event.content["m.new_content"])
 	end
-	--: is_function(replaced_by, { Event }, { Optional(String), Optional(Map(String, Json)) })
 
 	-- What an event means, or nil if it's nothing that a Chat tells.
 	local function understand(steps, event, fail, next_)
@@ -448,12 +448,12 @@ return function(options)
 					-- There were more than it tells at once: those between are asked for.
 					local function fill(at)
 						--: is(at, Optional(String))
+						--: returns()
 						past(steps, at, from, fail, function(older, more)
 							for _, one in ipairs(older) do table.insert(all, 1, one) end
 							if more and more ~= from then fill(more) else tell(all, answer.next_batch) end
 						end)
 					end
-					--: is_function(fill, { Optional(String) }, {})
 					fill(timeline.prev_batch)
 				end)))
 			end) end
@@ -471,6 +471,7 @@ return function(options)
 		--: is(from, Optional(String))
 		--: is(edited, Map(String, Event))
 		--: is(told, results.Told(results.Part(Message)))
+		--: returns(results.Running)
 		local steps = results.steps()
 		check(steps, told, function()
 			past(steps, from, nil, told, function(events, more)
@@ -499,7 +500,6 @@ return function(options)
 		end)
 		return steps.running
 	end
-	--: is_function(list, { Optional(String), Map(String, Event), results.Told(results.Part(Message)) }, { results.Running })
 	chat.list_messages = function(told) return list(nil, {}, told) end
 	chat.find_one = function(key, told)
 		local steps = results.steps()

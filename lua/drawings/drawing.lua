@@ -40,44 +40,45 @@ local HOLDS = { "text", "shape", "stroke", "line", "turned", "free ends", "shape
 
 function M.board(items)
 	--: is(items, List(Item))
+	--: returns(boards.Board)
 	return { items = items, holds = HOLDS, background = nil }
 end
---: is_function(M.board, { List(Item) }, { boards.Board })
 
 local item_kind, edit_kind = board_carried.Item(carried.DATA), board_carried.Edit(carried.DATA)
 function M.items_json(items)
 	--: is(items, List(Item))
+	--: returns(Json)
 	local out = {} --: is(out, List(Json))
 	for _, one in ipairs(items) do out[#out + 1] = json.read(item_kind.write(one, "")) end
 	return { is = "list", items = out }
 end
---: is_function(M.items_json, { List(Item) }, { Json })
 function M.items_of(value)
 	--: is(value, Optional(Json))
+	--: returns(List(Item))
 	local out = {} --: is(out, List(Item))
 	for i, one in ipairs(values.items(value)) do out[i] = item_kind.read(one) end
 	return out
 end
---: is_function(M.items_of, { Optional(Json) }, { List(Item) })
 function M.edits_json(edits)
 	--: is(edits, List(Edit))
+	--: returns(Json)
 	local out = {} --: is(out, List(Json))
 	for _, one in ipairs(edits) do out[#out + 1] = json.read(edit_kind.write(one, "")) end
 	return { is = "list", items = out }
 end
---: is_function(M.edits_json, { List(Edit) }, { Json })
 function M.edits_of(value)
 	--: is(value, Optional(Json))
+	--: returns(List(Edit))
 	local out = {} --: is(out, List(Edit))
 	for i, one in ipairs(values.items(value)) do out[i] = edit_kind.read(one) end
 	return out
 end
---: is_function(M.edits_of, { Optional(Json) }, { List(Edit) })
 
 -- Before boards ------------------------------------------------------------------------------------------------
 
 local function of_shape(value, measure)
 	--: is(value, Optional(Json)); is(measure, Measure)
+	--: returns(Item)
 	local f, points = values.fields(value), {} --: is(points, List(boards.Point))
 	local items, is, size, fill, text = values.items(f.points), values.text(f.is), values.number(f.size), values.number(f.fill), values.text(f.text)
 	for i = 1, #items - 1, 2 do points[#points + 1] = { x = values.number(items[i]), y = values.number(items[i + 1]) } end
@@ -108,21 +109,22 @@ local function of_shape(value, measure)
 	if not what then values.wrong("a shape") end
 	return { id = ("shape %d"):format(values.number(f.id)), place = place, look = look, belongs = { groups = {}, frame = nil, link = nil, is_locked = false }, what = what or { is = "unknown", name = is } }
 end
---: is_function(of_shape, { Optional(Json), Measure }, { Item })
 
 function M.of_shapes(value, measure)
 	--: is(value, Optional(Json)); is(measure, Measure)
+	--: returns(List(Item))
 	local out = {} --: is(out, List(Item))
 	for _, one in ipairs(values.items(value)) do out[#out + 1] = of_shape(one, measure) end
 	return out
 end
---: is_function(M.of_shapes, { Optional(Json), Measure }, { List(Item) })
 
 function M.of_change(value, measure)
 	--: is(value, Optional(Json)); is(measure, Measure)
+	--: returns(Change)
 	local f = values.fields(value)
 	local function edits(gone, come)
 		--: is(gone, Optional(Json)); is(come, Optional(Json))
+		--: returns(List(Edit))
 		local out, had = {}, {} --: is(out, List(Edit)); is(had, Map(String, Item))
 		for _, one in ipairs(values.items(gone)) do
 			local item = of_shape(values.fields(one).shape, measure)
@@ -141,17 +143,15 @@ function M.of_change(value, measure)
 		for id in pairs(had) do out[#out + 1] = { is = "remove", id = id } end
 		return out
 	end
-	--: is_function(edits, { Optional(Json), Optional(Json) }, { List(Edit) })
 	return { forth = edits(f.from, f.to), back = edits(f.to, f.from) }
 end
---: is_function(M.of_change, { Optional(Json), Measure }, { Change })
 
 function M.size_for(w, h)
 	--: is(w, Number); is(h, Number)
+	--: returns(Number)
 	local best = 1
 	for _, one in ipairs(SIZES) do if one <= max(2, max(w, h) / 250) then best = one end end
 	return best
 end
---: is_function(M.size_for, { Number, Number }, { Number })
 
 return M

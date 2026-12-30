@@ -55,6 +55,7 @@ local KINDS = { rich_text = "text", select = "text", status = "text", multi_sele
 
 function M.sign(secret)
 	--: is(secret, String)
+	--: returns(Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) }))
 	return function(request)
 		local headers = {}
 		--: is(headers, List(http.Header))
@@ -63,46 +64,46 @@ function M.sign(secret)
 		return { method = request.method, target = request.target, headers = headers, body = request.body, silent_ms = request.silent_ms }, nil
 	end
 end
---: is_function(M.sign, { String }, { Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) }) })
 
 local function object(fields)
 	--: is(fields, schema.Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { schema.Fields }, { Json })
 local NOTHING = { is = "null" } --: is(NOTHING, Json)
 
 local function is_day(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	local year, month, day = text:match("^(%d%d%d%d)-(%d%d)-(%d%d)$")
 	return year ~= nil and days.is_real({ year = tonumber(year) or 0, month = tonumber(month or "") or 0, day = tonumber(day or "") or 0 })
 end
---: is_function(is_day, { String }, { Boolean })
 local function called(column)
 	--: is(column, String)
+	--: returns(String)
 	local small = column:lower()
 	return (small == "tags" or small == "tag") and TAG or column
 end
---: is_function(called, { String }, { String })
 
 local function field(value, name)
 	--: is(value, Optional(Json)); is(name, String)
+	--: returns(Optional(Json))
 	local fields = schema.fields(value)
 	return fields and fields[name]
 end
---: is_function(field, { Optional(Json), String }, { Optional(Json) })
 local function plain(value)
 	--: is(value, Optional(Json))
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for i, one in ipairs(schema.items(value) or {}) do out[i] = schema.text(field(one, "plain_text")) or "" end
 	return table.concat(out)
 end
---: is_function(plain, { Optional(Json) }, { String })
 
 -- What one value of a page says, or nothing.
 local function said_by(column, value)
 	--: is(column, String); is(value, Json)
+	--: returns(List(property.Property))
 	local all, name = {}, called(column)
 	--: is(all, List(property.Property))
 	local kind = schema.text(field(value, "type")) or ""
@@ -128,29 +129,29 @@ local function said_by(column, value)
 	if text and text ~= "" then all[1] = { is = "text", name = name, text = text } end
 	return all
 end
---: is_function(said_by, { String, Json }, { List(property.Property) })
 
 local function title_of(page)
 	--: is(page, service.Page)
+	--: returns(String)
 	for _, value in pairs(page.properties) do
 		if field(value, "type") == "title" then return (plain(field(value, "title")):gsub("%s*[\r\n]+%s*", " ")) end
 	end
 	return ""
 end
---: is_function(title_of, { service.Page }, { String })
 local function content_of(page, text, is_partial)
 	--: is(page, service.Page); is(text, String); is(is_partial, Boolean)
+	--: returns(String)
 	local all = { property.title(title_of(page)) }
 	--: is(all, List(property.Property))
 	for column, value in pairs(page.properties) do for _, one in ipairs(said_by(column, value)) do all[#all + 1] = one end end
 	if is_partial then all[#all + 1] = { is = "yes or no", name = PARTIAL, is_so = true } end
 	return header.written(all, text)
 end
---: is_function(content_of, { service.Page, String, Boolean }, { String })
 
 -- As Notion wants a text: in pieces that aren't too long, and not in the middle of a letter.
 local function rich(text)
 	--: is(text, String)
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	while text ~= "" do
@@ -161,10 +162,10 @@ local function rich(text)
 	end
 	return { is = "list", items = items }
 end
---: is_function(rich, { String }, { Json })
 -- What a column has to be sent for these; none: it's emptied.
 local function value_for(kind, all)
 	--: is(kind, String); is(all, List(property.Property))
+	--: returns(Json)
 	local first, value = all[1], NOTHING
 	--: is(value, Json)
 	if kind == "multi_select" then
@@ -183,17 +184,19 @@ local function value_for(kind, all)
 	else value = first.text end
 	return object({ [kind] = value })
 end
---: is_function(value_for, { String, List(property.Property) }, { Json })
 
 local function key_in(address)
 	--: is(address, String)
+	--: returns(Optional(String))
 	if not address:find("^https://[%w%-.]*notion%.%a+/") and not address:find("^/%x+$") then return nil end
 	local digits = (address:gsub("%?.*$", "")):match("(%x+)$") or address:gsub("%-", ""):match("(%x+)$")
 	return digits and #digits >= 32 and digits:sub(-32):lower() or nil
 end
---: is_function(key_in, { String }, { Optional(String) })
-local function key_of(id) return (id:gsub("%-", ""):lower()) end
---: is_function(key_of, { String }, { String })
+local function key_of(id)
+	--: is(id, String)
+	--: returns(String)
+	return (id:gsub("%-", ""):lower())
+end
 
 -- <mention url="…">Name</mention>, and what else leads somewhere in one line.
 local LEADS = { mention = true, page = true, database = true, folder = true } --: is(LEADS, Set(String))
@@ -231,13 +234,16 @@ local PARTS = noted.parts({ page_inside }, { tag }, OWN, true)
 
 function M.open(options, told)
 	--: is(options, Options); is(told, results.Told(notebooks.Notebook))
+	--: returns(results.Running)
 	local tools, connection = options.tools, options.connection
 
 	-- start(done): asks once. What isn't possible now is tried again some times, as nothing was done then.
 	local function ask(steps, is_change, fail, start, next_)
 		--: is(steps, results.Steps); is(is_change, Boolean); is(fail, Function({ results.Trouble }, {})); is(start, Function({ Function({ Optional(T), services.Outcome }, {}) }, { Running })); is(next_, Function({ T }, {}))
+		--: returns()
 		local count = 0
 		local function try()
+			--: returns()
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
 			count = count + 1
 			steps.now(start(function(answer, outcome)
@@ -247,34 +253,34 @@ function M.open(options, told)
 				fail(outcomes.trouble(outcome, is_change))
 			end))
 		end
-		--: is_function(try, {}, {})
 		try()
 	end
-	--: is_function(ask, { results.Steps, Boolean, Function({ results.Trouble }, {}), Function({ Function({ Optional(T), services.Outcome }, {}) }, { Running }), Function({ T }, {}) }, {})
 
 	-- As it is now: nil if there is none. text: what Notion gave of it
 	local function look_at(steps, key, fail, next_)
 		--: is(steps, results.Steps); is(key, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(service.Page), String, String }, {}))
+		--: returns()
 		steps.now(service.get_page(connection, { page_id = key }, function(first, outcome)
 			if not first and outcome.is == "refused" then return next_(nil, "", "") end
 			local function go_on(page)
 				--: is(page, service.Page)
+				--: returns()
 				ask(steps, false, fail, function(done) return service.get_markdown(connection, { page_id = key, markdown_version = "v2" }, done) end, function(got) next_(page, content_of(page, got.markdown, got.truncated), got.markdown) end)
 			end
-			--: is_function(go_on, { service.Page }, {})
 			if first then return go_on(first) end
 			if outcome.is ~= "not now" then return fail(outcomes.trouble(outcome, false)) end
 			ask(steps, false, fail, function(done) return service.get_page(connection, { page_id = key }, done) end, go_on)
 		end))
 	end
-	--: is_function(look_at, { results.Steps, String, Function({ results.Trouble }, {}), Function({ Optional(service.Page), String, String }, {}) }, {})
 
 	local function list(heard)
 		--: is(heard, results.Told(List(keepings.Listed)))
+		--: returns(Running)
 		local steps, all = results.steps(), {}
 		--: is(all, List(keepings.Listed))
 		local function go_on(cursor)
 			--: is(cursor, Optional(String))
+			--: returns()
 			ask(steps, false, heard, function(done) return service.list_pages(connection, { data_source_id = options.data_source_id, body = { page_size = MOST, start_cursor = cursor, result_type = "page" } }, done) end, function(answer)
 				for _, page in ipairs(answer.results) do
 					if page.in_trash then continue end
@@ -290,11 +296,9 @@ function M.open(options, told)
 				if answer.has_more and answer.next_cursor then go_on(answer.next_cursor) else heard(results.done(all)) end
 			end)
 		end
-		--: is_function(go_on, { Optional(String) }, {})
 		go_on(nil)
 		return steps.running
 	end
-	--: is_function(list, { results.Told(List(keepings.Listed)) }, { Running })
 
 	local steps = results.steps()
 	ask(steps, false, told, function(done) return service.get_data_source(connection, { data_source_id = options.data_source_id }, done) end, function(source)
@@ -310,6 +314,7 @@ function M.open(options, told)
 		-- What has to be sent so that a page that says `was` says `said`.
 		local function changes(was, said)
 			--: is(was, List(property.Property)); is(said, List(property.Property))
+			--: returns(Map(String, Json))
 			local out, of, had = {}, {}, {}
 			--: is(out, Map(String, Json)); is(of, Map(String, List(property.Property))); is(had, Map(String, List(property.Property)))
 			local function sort(all, into)
@@ -329,19 +334,19 @@ function M.open(options, told)
 			if header.title(was) ~= header.title(said) then out[title_column] = object({ title = rich(header.title(said)) }) end
 			return out
 		end
-		--: is_function(changes, { List(property.Property), List(property.Property) }, { Map(String, Json) })
 
 		local function write(change, heard)
 			--: is(change, Write); is(heard, results.Told(keepings.Wrote))
+			--: returns(Running)
 			local own, before, after = results.steps(), change.before, change.after
 			-- Told with what Notion made of it.
 			local function finish(key)
 				--: is(key, String)
+				--: returns()
 				look_at(own, key, function(trouble) heard({ is = "unclear", why = "it was written, but then an error occurred: " .. results.why(trouble) }) end, function(_, content) 					local wrote = { key = key, content = content } --: is(wrote, keepings.Wrote)
 					heard(results.done(wrote))
 				end)
 			end
-			--: is_function(finish, { String }, {})
 			local said, body_from = header.read(after or "")
 			local text = (after or ""):sub(body_from + 1)
 			local none = {}
@@ -365,13 +370,14 @@ function M.open(options, told)
 				end
 				local function put_properties(fail)
 					--: is(fail, Function({ results.Trouble }, {}))
+					--: returns()
 					local wanted = changes(was, said)
 					if next(wanted) == nil then return finish(key) end
 					ask(own, true, fail, function(done) return service.change_page(connection, { page_id = key, body = { properties = wanted } }, done) end, function() finish(key) end)
 				end
-				--: is_function(put_properties, { Function({ results.Trouble }, {}) }, {})
 				local function put_text(fail)
 					--: is(fail, Function({ results.Trouble }, {}))
+					--: returns()
 					if text == text_there then return put_properties(fail) end
 					ask(own, true, fail, function(done)
 						-- Where there is nothing yet, there is nothing to look for. If somebody writes there first, both are in it.
@@ -379,12 +385,10 @@ function M.open(options, told)
 						return service.change_markdown(connection, { page_id = key, body = { type = "update_content", markdown_version = "v2", update_content = { content_updates = { { old_str = text_there, new_str = text } } } } }, done)
 					end, function() put_properties(unclear) end)
 				end
-				--: is_function(put_text, { Function({ results.Trouble }, {}) }, {})
 				if page.in_trash then ask(own, true, heard, function(done) return service.change_page(connection, { page_id = key, body = { in_trash = false } }, done) end, function() put_text(unclear) end) else put_text(heard) end
 			end)
 			return own.running
 		end
-		--: is_function(write, { Write, results.Told(keepings.Wrote) }, { Running })
 
 		local only_one = { [PARTIAL] = true }
 		--: is(only_one, Set(String))
@@ -393,11 +397,11 @@ function M.open(options, told)
 			--: is(tell, Function({ Optional(String) }, {}))
 			local is_over = false
 			local function look()
+				--: returns()
 				if is_over then return end
 				tell()
 				tools.wake(look, tools.now_ms() + options.poll_ms)
 			end
-			--: is_function(look, {}, {})
 			tools.wake(look, tools.now_ms() + options.poll_ms)
 			return { stop = function() is_over = true end }
 		end } --: is(keeping, keepings.Keeping)
@@ -419,6 +423,5 @@ function M.open(options, told)
 	end)
 	return steps.running
 end
---: is_function(M.open, { Options, results.Told(notebooks.Notebook) }, { results.Running })
 
 return M

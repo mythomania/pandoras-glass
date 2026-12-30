@@ -25,47 +25,49 @@ local M = {}
 function M.fixed(name, offset)
 	--: is(name, String)
 	--: is(offset, Number)
+	--: returns(Zone)
 	return { name = name, offset_seconds = function() return offset end, rule = nil }
 end
---: is_function(M.fixed, { String, Number }, { Zone })
 M.utc = { name = "UTC", offset_seconds = function() return 0 end, rule = "UTC0" } --: is(M.utc, Zone)
 
 function M.changing(name, first_offset, changes)
 	--: is(name, String)
 	--: is(first_offset, Number)
 	--: is(changes, Function({ Number }, { Optional(Number) }))
+	--: returns(Zone)
 	return { name = name, offset_seconds = function(at) return changes(at) or first_offset end, rule = nil }
 end
---: is_function(M.changing, { String, Number, Function({ Number }, { Optional(Number) }) }, { Zone })
 
 function M.clock(zone, unix_seconds)
 	--: is(zone, Zone)
+	--: is(unix_seconds, Number)
+	--: returns(Number)
 	return unix_seconds + zone.offset_seconds(unix_seconds)
 end
---: is_function(M.clock, { Zone, Number }, { Number })
 
 function M.unix_seconds(zone, clock)
 	--: is(zone, Zone)
 	--: is(clock, Number)
+	--: returns(Number)
 	local before, after = zone.offset_seconds(clock - 86400), zone.offset_seconds(clock + 86400)
 	if zone.offset_seconds(clock - before) == before then return clock - before end
 	if zone.offset_seconds(clock - after) == after then return clock - after end
 	return clock - before
 end
---: is_function(M.unix_seconds, { Zone, Number }, { Number })
 
 -- "-1", "3:30", "<+0330>-3:30": hours and what may follow.
 local function duration(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	local sign, hours, minutes, seconds = text:match("^([+-]?)(%d+):?(%d*):?(%d*)$")
 	if not hours then return nil end
 	local all = (tonumber(hours) or 0) * 3600 + (tonumber(minutes or "") or 0) * 60 + (tonumber(seconds or "") or 0)
 	return sign == "-" and -all or all
 end
---: is_function(duration, { String }, { Optional(Number) })
 
 local function beginning(text)
 	--: is(text, String)
+	--: returns(Optional(Beginning))
 	local month, nth, weekday, rest = text:match("^M(%d+)%.(%d)%.(%d)(.*)$")
 	if not month or not nth or not weekday or not rest then return nil end
 	local clock = 7200
@@ -73,10 +75,10 @@ local function beginning(text)
 	local own, day = tonumber(nth) or 1, tonumber(weekday) or 0
 	return { month = tonumber(month) or 1, nth = own == 5 and -1 or own, weekday = day == 0 and 7 or day, clock_seconds = clock }
 end
---: is_function(beginning, { String }, { Optional(Beginning) })
 
 function M.rule(text)
 	--: is(text, String)
+	--: returns(Optional(Rule))
 	local rest = text:match("^<[^>]+>(.*)$") or text:match("^%a+(.*)$")
 	local standard, after = (rest or ""):match("^([+-]?[%d:]+)(.*)$")
 	local offset = duration(standard or "")
@@ -89,22 +91,22 @@ function M.rule(text)
 	local summer = own ~= "" and duration(own) or offset - 3600
 	return { standard = { offset_seconds = -offset, begins = ends }, summer = { offset_seconds = -(summer or 0), begins = begins } }
 end
---: is_function(M.rule, { String }, { Optional(Rule) })
 
 -- When it begins in that year, by the clock before.
 local function clock_of(begins, year)
 	--: is(begins, Beginning)
 	--: is(year, Number)
+	--: returns(Number)
 	local length = days.in_month(year, begins.month)
 	local first = days.number({ year = year, month = begins.month, day = 1 })
 	local day = 1 + (begins.weekday - days.weekday(first)) % 7
 	if begins.nth == -1 then day = day + 28 <= length and day + 28 or day + 21 else day = day + 7 * (begins.nth - 1) end
 	return (first + day - 1) * 86400 + begins.clock_seconds
 end
---: is_function(clock_of, { Beginning, Number }, { Number })
 
 local function by_rule(rule)
 	--: is(rule, Rule)
+	--: returns(Function({ Number }, { Number }))
 	local summer, standard = rule.summer, rule.standard
 	local begins, ends = summer and summer.begins, standard.begins
 	if not summer or not begins or not ends then return function() return standard.offset_seconds end end
@@ -117,31 +119,31 @@ local function by_rule(rule)
 		return is_summer and summer.offset_seconds or standard.offset_seconds
 	end
 end
---: is_function(by_rule, { Rule }, { Function({ Number }, { Number }) })
 
 local function signed(bytes, at, size)
 	--: is(bytes, String)
 	--: is(at, Number)
 	--: is(size, Number)
+	--: returns(Number)
 	local value = bytes:byte(at) or 0
 	if value >= 128 then value = value - 256 end
 	for i = at + 1, at + size - 1 do value = value * 256 + (bytes:byte(i) or 0) end
 	return value
 end
---: is_function(signed, { String, Number, Number }, { Number })
 
 function M.read(name, bytes)
 	--: is(name, String)
 	--: is(bytes, String)
+	--: returns(Optional(Zone), Optional(String))
 	-- The first part has times of 32 bits, for programs that know no other.
 	local function counts(at)
 		--: is(at, Number)
+		--: returns(Number, Number, Number, Number, Number, Number)
 		local own = {}
 		--: is(own, List(Number))
 		for i = 1, 6 do own[i] = signed(bytes, at + 16 + i * 4, 4) end
 		return own[1] or 0, own[2] or 0, own[3] or 0, own[4] or 0, own[5] or 0, own[6] or 0
 	end
-	--: is_function(counts, { Number }, { Number, Number, Number, Number, Number, Number })
 	if bytes:sub(1, 4) ~= "TZif" then return nil, "not a TZif file" end
 	local at, size = 1, 4
 	local is_utc, is_standard, leaps, times, kinds, letters = counts(at)
@@ -173,10 +175,10 @@ function M.read(name, bytes)
 		return offsets[low] or first
 	end }
 end
---: is_function(M.read, { String, String }, { Optional(Zone), Optional(String) })
 
 function M.of(read)
 	--: is(read, Function({ String }, { Optional(String) }))
+	--: returns(Function({ String }, { Optional(Zone) }))
 	local known = {}
 	--: is(known, Map(String, Zone))
 	return function(name)
@@ -192,6 +194,5 @@ function M.of(read)
 		return zone
 	end
 end
---: is_function(M.of, { Function({ String }, { Optional(String) }) }, { Function({ String }, { Optional(Zone) }) })
 
 return M

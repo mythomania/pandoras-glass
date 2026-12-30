@@ -31,6 +31,7 @@ local M = {}
 function M.is_same(a, b)
 	--: is(a, State)
 	--: is(b, State)
+	--: returns(Boolean)
 	if a.is ~= b.is or a.why ~= b.why or a.name ~= b.name or a.done_bytes ~= b.done_bytes or a.total_bytes ~= b.total_bytes or a.is_shared ~= b.is_shared or #a.files ~= #b.files then return false end
 	for i, one in ipairs(a.files) do
 		local other = b.files[i]
@@ -38,7 +39,6 @@ function M.is_same(a, b)
 	end
 	return true
 end
---: is_function(M.is_same, { State, State }, { Boolean })
 
 -- For impls whose other side can only be asked: follows by asking every poll_ms.
 function M.following(tools, read_state, poll_ms, follower)
@@ -46,9 +46,11 @@ function M.following(tools, read_state, poll_ms, follower)
 	--: is(read_state, Function({ results.Told(State) }, { Running }))
 	--: is(poll_ms, Number)
 	--: is(follower, results.Follower(State))
+	--: returns(Running)
 	local steps, own, last, is_first = results.steps(), results.steady(follower), nil, true
 	--: is(last, Optional(State))
 	local function look()
+		--: returns()
 		if steps.is_stopped() then return end
 		steps.now(read_state(function(result)
 			if steps.is_stopped() then return end
@@ -62,17 +64,16 @@ function M.following(tools, read_state, poll_ms, follower)
 			tools.wake(look, tools.now_ms() + poll_ms)
 		end))
 	end
-	--: is_function(look, {}, {})
 	tools.wake(look, tools.now_ms())
 	return steps.running
 end
---: is_function(M.following, { results.Tools, Function({ results.Told(State) }, { Running }), Number, results.Follower(State) }, { Running })
 
 -- For impls: removes "a/b/c" from a folder, and what was around it if nothing else is in there. It's fine if there is none.
 function M.remove_file(folder, path, told)
 	--: is(folder, folders.Folder)
 	--: is(path, String)
 	--: is(told, results.Told(Nothing))
+	--: returns(Running)
 	local steps = results.steps()
 	local above, below = path:match("^([^/]+)/(.*)$")
 	steps.now(results.list_all(folder.list, function(listed)
@@ -97,6 +98,5 @@ function M.remove_file(folder, path, told)
 	end))
 	return steps.running
 end
---: is_function(M.remove_file, { folders.Folder, String, results.Told(Nothing) }, { Running })
 
 return M

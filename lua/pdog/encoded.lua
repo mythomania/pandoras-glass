@@ -38,6 +38,7 @@ local EXCERPT = 40
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Encoded)
 	local around, saved, noted = o.around, o.saved, changes.new()
 	-- id: the encoding of what was read last. is_guess: nobody has said it. chosen: the person has. is_asked: the choice is seen, also if it isn't a guess.
 	local id, is_guess, chosen, is_asked = "utf-8", false, nil, false --: is(chosen, Optional(String))
@@ -50,6 +51,7 @@ function M.new(o)
 
 	local function read_in(bytes)
 		--: is(bytes, String)
+		--: returns(String)
 		local now, is_only_guess = chosen, false --: is(now, Optional(String))
 		if not now then
 			now, is_only_guess = text_files.recognized(bytes, o.language, nil)
@@ -62,17 +64,17 @@ function M.new(o)
 		noted:wrote("encoding")
 		return content
 	end
-	--: is_function(read_in, { String }, { String })
 	local function earlier(bytes)
 		--: is(bytes, String)
+		--: returns(Optional(String))
 		local own, is_only_guess = text_files.recognized(bytes, o.language, nil)
 		if not own then return nil end
 		return (text_files.decoded(bytes, is_only_guess and id or own))
 	end
-	--: is_function(earlier, { String }, { Optional(String) })
 	-- take(bytes, is_last) -> whether to go on.
 	local function in_parts(is_again, take, told)
 		--: is(is_again, Boolean); is(take, Function({ String, Boolean }, { Boolean })); is(told, results.Told(Boolean))
+		--: returns()
 		local read_parts = around.read_parts
 		if read_parts then return read_parts(is_again, take, told) end
 		local function hear(read)
@@ -84,12 +86,13 @@ function M.new(o)
 		--: is(hear, results.Told(String))
 		if is_again then around.read_again(hear) else around.read(hear) end
 	end
-	--: is_function(in_parts, { Boolean, Function({ String, Boolean }, { Boolean }), results.Told(Boolean) }, {})
 	local function read_text(is_again, told)
 		--: is(is_again, Boolean); is(told, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}))
+		--: returns()
 		-- found: the encoding, if it was only seen in the middle of the file that it's another one than its beginning looks like.
 		local function start(found)
 			--: is(found, Optional(String))
+			--: returns()
 			local to_read = { id = found or chosen or is_guess and id or nil, is_guess = not found and not chosen and is_guess, language = o.language } --: is(to_read, text_files.ToRead)
 			local reader, state = text_files.reader(to_read), "more" --: is(state, text_files.Added)
 			in_parts(is_again or found ~= nil, function(bytes, is_last)
@@ -105,22 +108,21 @@ function M.new(o)
 				told(result, read)
 			end)
 		end
-		--: is_function(start, { Optional(String) }, {})
 		start(nil)
 	end
-	--: is_function(read_text, { Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {})
 
 	-- letter: the character that can't be written, or nil if it's about bytes that mean nothing.
 	local function why_not(to, letter, line)
 		--: is(to, encodings.Own); is(letter, Optional(String)); is(line, Optional(Number))
+		--: returns(String)
 		local name = text_files.label(to.id)
 		if not letter or letter == "" or not line then return "Can't save text typed next to bytes that are invalid in " .. name .. ". Remove those bytes, or save as UTF-8." end
 		return ("“%s” in line %d can't be encoded in %s. Save as UTF-8 to keep it."):format(letter, line, name)
 	end
-	--: is_function(why_not, { encodings.Own, Optional(String), Optional(Number) }, { String })
 	-- What goes into the file, and in which form it is then; or nil and why not.
 	local function packed(content)
 		--: is(content, String)
+		--: returns(Optional(String), encodings.Own, String)
 		local to = next_written or written
 		local bytes, letter, line = text_files.encoded(content, to)
 		if bytes then
@@ -129,9 +131,9 @@ function M.new(o)
 		end
 		return nil, to, why_not(to, letter, line)
 	end
-	--: is_function(packed, { String }, { Optional(String), encodings.Own, String })
 	local function ended(form)
 		--: is(form, Optional(encodings.Own))
+		--: returns()
 		local is_now_utf8 = form ~= nil and next_written ~= nil
 		next_written = nil
 		if not form then return end
@@ -140,12 +142,12 @@ function M.new(o)
 		id, chosen, is_guess, is_asked = form.id, form.id, false, false
 		noted:wrote("encoding")
 	end
-	--: is_function(ended, { Optional(encodings.Own) }, {})
 
 	-- What the person sees and does -------------------------------------------------------------------------------------
 
 	local function choose(new)
 		--: is(new, String)
+		--: returns()
 		if new == id and not is_guess then return end
 		if new ~= id and is_unsaved and is_unsaved() then return around.say("Save or discard your changes first.") end
 		local is_other = new ~= id
@@ -155,16 +157,15 @@ function M.new(o)
 		if not is_other then return end
 		if changed then changed() end
 	end
-	--: is_function(choose, { String }, {})
 	-- What each encoding makes of the same bytes: that's how people can tell which one it is.
 	local function name_of(one)
 		--: is(one, String)
+		--: returns(String)
 		local text, own = text_files.decoded(sample, one)
 		if own.broken > 0 then return text_files.label(one) .. " · doesn't fit" end
 		local short = texts.first((text:gsub("[%c ]+", " "):gsub("^ ", "")), EXCERPT)
 		return text_files.label(one) .. (short == "" and "" or " · " .. short)
 	end
-	--: is_function(name_of, { String }, { String })
 	local source = { count = function() return #text_files.encodings end, key_at = function(i)
 		local one = text_files.encodings[i]
 		return one and one.id
@@ -233,6 +234,5 @@ function M.new(o)
 			if now and not chosen then fields.encoding_is_guess = true end
 		end }
 end
---: is_function(M.new, { Options }, { Encoded })
 
 return M

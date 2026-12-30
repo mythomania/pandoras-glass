@@ -28,6 +28,7 @@ local OPEN, CLOSE, LEGACY = "<details>", "</details>", { BOT = "char", USER = "u
 local known = weak_map() --: is(known, Map(source.Reading, Map(String, String)))
 local function values_of(inside)
 	--: is(inside, markdown.Inside)
+	--: returns(Map(String, String))
 	local own = known[inside.reading]
 	if own then return own end
 	local made, text = {}, inside.source --: is(made, Map(String, String))
@@ -39,10 +40,11 @@ local function values_of(inside)
 	known[inside.reading] = made
 	return made
 end
---: is_function(values_of, { markdown.Inside }, { Map(String, String) })
 
 function M.placeholder(text, at, run)
 	--: is(text, String); is(run, markdown.Run)
+	--: is(at, Number)
+	--: returns(Optional(Number))
 	local name, next_at = text:match("^{{([%a_][%w_]*)}}()", at)
 	if not name then
 		local old, after_old = text:match("^<(%u+)>()", at)
@@ -55,26 +57,28 @@ function M.placeholder(text, at, run)
 	run.say(said, at, next_at, false, "placeholder")
 	return next_at
 end
---: is_function(M.placeholder, { String, Number, markdown.Run }, { Optional(Number) })
 
 function M.line_break(text, at, run)
 	--: is(text, String); is(run, markdown.Run)
+	--: is(at, Number)
+	--: returns(Optional(Number))
 	local start, next_at = text:match("^()[ ]*\n[ ]*()", at)
 	if not start or not next_at then return nil end
 	run.say("\n", at, next_at, false)
 	return next_at
 end
---: is_function(M.line_break, { String, Number, markdown.Run }, { Optional(Number) })
 
 local function summary_of(text)
 	--: is(text, String)
+	--: returns(Optional(Number), Optional(Number))
 	local from, _, to = text:match("^%s*<summary>()(.-)()</summary>%s*$")
 	return from, to
 end
---: is_function(summary_of, { String }, { Optional(Number), Optional(Number) })
 
 function M.fold(lines, number, inside)
 	--: is(lines, List(markdown.Line)); is(inside, markdown.Inside)
+	--: is(number, Number)
+	--: returns(Optional(Number))
 	local first = lines[number]
 	local begins = first and first.text:match("^ ? ? ?<details>()")
 	if not first or not begins then return nil end
@@ -114,9 +118,9 @@ function M.fold(lines, number, inside)
 	inside.put({ is = "group", what = "details", blocks = blocks }, number, last)
 	return last + 1
 end
---: is_function(M.fold, { List(markdown.Line), Number, markdown.Inside }, { Optional(Number) })
 
 local function parts()
+	--: returns(markdown.Parts)
 	local usual, rules = markdown.usual, markdown.rules
 	local blocks = { { read = M.fold, ends_paragraph = function(line) return line.text:find("^ ? ? ?</?details>") ~= nil end } } --: is(blocks, List(markdown.BlockRule))
 	local spans = { { first = "{<", read = M.placeholder } } --: is(spans, List(markdown.SpanRule))
@@ -125,7 +129,6 @@ local function parts()
 	local own = { blocks = blocks, spans = spans, own = nil, is_front_certain = true } --: is(own, markdown.Parts)
 	return own
 end
---: is_function(parts, {}, { markdown.Parts })
 
 -- What begins something that is spoken, and what ends it (UTF-8).
 local QUOTES = { { '"', '"' }, { "\226\128\156", "\226\128\157" }, { "\194\171", "\194\187" }, { "\227\128\140", "\227\128\141" }, { "\227\128\142", "\227\128\143" }, { "\239\188\130", "\239\188\130" } }
@@ -134,16 +137,17 @@ local QUOTES = { { '"', '"' }, { "\226\128\156", "\226\128\157" }, { "\194\171",
 -- Marks what is spoken in a text, but not in code or a formula, where quotation marks are something else.
 local function mark_spoken(block)
 	--: is(block, TextBlock)
+	--: returns()
 	local text = block.text
 	if block.is == "code" or not text:find('["\194\226\227\239]') then return end
 	local skipped = {} --: is(skipped, List(documents.Mark))
 	for _, mark in ipairs(block.marks) do if mark.is == "code" or mark.is == "formula" or mark.is == "picture" then skipped[#skipped + 1] = mark else end end
 	local function is_skipped(at)
 		--: is(at, Number)
+		--: returns(Boolean)
 		for _, mark in ipairs(skipped) do if at > mark.from_byte and at <= mark.to_byte then return true end end
 		return false
 	end
-	--: is_function(is_skipped, { Number }, { Boolean })
 	local at = 1
 	while at <= #text do
 		local found = nil --: is(found, Optional(Number))
@@ -169,10 +173,10 @@ local function mark_spoken(block)
 		else at = at + 1 end
 	end
 end
---: is_function(mark_spoken, { TextBlock }, {})
 
 function M.reader(tools)
 	--: is(tools, results.Tools)
+	--: returns(documents.Reader)
 	local own = markdown.reader(tools, parts())
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original); is(told, results.Told(results.WithLosses(documents.Document)))
@@ -187,27 +191,26 @@ function M.reader(tools)
 		end)
 	end }
 end
---: is_function(M.reader, { results.Tools }, { documents.Reader })
 
 function M.front(values)
 	--: is(values, Values)
+	--: returns(String)
 	local lines = { "---" } --: is(lines, List(String))
 	for _, name in ipairs(values.names) do lines[#lines + 1] = name .. ': "' .. (values.by_name[name] or ""):gsub('[%c"]', " ") .. '"' end
 	lines[#lines + 1] = "---"
 	return table.concat(lines, "\n")
 end
---: is_function(M.front, { Values }, { String })
 
 function M.escaped(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("%c+", " "):gsub("[\\`*_{}%[%]<>~&$]", "\\%0"))
 end
---: is_function(M.escaped, { String }, { String })
 
 function M.folded(summary, body)
 	--: is(summary, String); is(body, String)
+	--: returns(String)
 	return OPEN .. "<summary>" .. summary .. "</summary>\n\n" .. body .. "\n\n" .. CLOSE
 end
---: is_function(M.folded, { String, String }, { String })
 
 return M

@@ -50,9 +50,9 @@ Journal.__index = Journal
 
 local function number_of(name)
 	--: is(name, String)
+	--: returns(Optional(Number))
 	return name:sub(1, #PREFIX) == PREFIX and tonumber(name:sub(#PREFIX + 1)) or nil
 end
---: is_function(number_of, { String }, { Optional(Number) })
 
 function M.new(disk, log)
 	--: is(disk, Disk)
@@ -67,11 +67,12 @@ end
 
 local function object(fields)
 	--: is(fields, Map(String, Json))
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Map(String, Json) }, { Json })
 
 function Journal:load()
+	--: returns(Optional(Json))
 	local text = self.disk.read(self.name)
 	if not text then return nil end
 	local state = json.read_any(text)
@@ -86,10 +87,10 @@ function Journal:load()
 	self.name = new
 	return nil
 end
---: is_function(Journal.load, { Journal }, { Optional(Json) })
 
 function Journal:keep(state, done)
 	--: is(state, Json); is(done, Function({}, {}))
+	--: returns()
 	local new, wrong = attempt(function() return json.write_any(state) end)
 	if new and new == self.before then return done() end
 	local function told(ok, why)
@@ -107,20 +108,20 @@ function Journal:keep(state, done)
 	self.before = new
 	self.disk.replace(self.name, new, told)
 end
---: is_function(Journal.keep, { Journal, Json, Function({}, {}) }, {})
 
 -- Edited texts ---------------------------------------------------------------------------------------
 
 local function sum(held)
 	--: is(held, List(edits.Held))
+	--: returns(Number)
 	local bytes = 0
 	for _, one in ipairs(held) do bytes = bytes + one.bytes end
 	return bytes
 end
---: is_function(sum, { List(edits.Held) }, { Number })
 -- What reads the text at `at` of the file, or nil where files can't be read in parts.
 local function reads(self, number, at)
 	--: is(self, Journal); is(number, Number); is(at, Number)
+	--: returns(Optional(Function({ Number, Number }, { Optional(String) })))
 	local part = self.disk.part
 	if not part then return nil end
 	return function(from, to)
@@ -128,10 +129,10 @@ local function reads(self, number, at)
 		return text and #text == to - from and text or nil
 	end
 end
---: is_function(reads, { Journal, Number, Number }, { Optional(Function({ Number, Number }, { Optional(String) })) })
 -- These were added to the file, one after another from `at` on. Once they're in it, memory doesn't need them any more.
 local function let_go(self, number, held, at)
 	--: is(self, Journal); is(number, Number); is(held, List(edits.Held)); is(at, Number)
+	--: returns()
 	if #held == 0 or not self.disk.part then return end
 	self:settled(number, function(ok)
 		if not ok then return end
@@ -144,23 +145,23 @@ local function let_go(self, number, held, at)
 		if freed then freed() end
 	end)
 end
---: is_function(let_go, { Journal, Number, List(edits.Held), Number }, {})
 
 function Journal:settled(number, done)
 	--: is(number, Number); is(done, Function({ Boolean }, {}))
+	--: returns()
 	local writer = self.writers[number]
 	if writer then writer.settled(done) else done(false) end
 end
---: is_function(Journal.settled, { Journal, Number, Function({ Boolean }, {}) }, {})
 
 function Journal:is_behind()
+	--: returns(Boolean)
 	local is_behind = self.disk.is_behind
 	return is_behind ~= nil and is_behind()
 end
---: is_function(Journal.is_behind, { Journal }, { Boolean })
 
 function Journal:begin(of, name, state, failed)
 	--: is(of, String); is(name, String); is(state, edits.State); is(failed, Function({ String }, {}))
+	--: returns(Optional(Number), Optional(String), Optional(GoOn))
 	local number = self.last + 1
 	-- A long text comes after the rest, as it is: as JSON, reading it would make many times its size of small strings.
 	local content = state.content
@@ -196,10 +197,10 @@ function Journal:begin(of, name, state, failed)
 		return true, nil, is_last
 	end
 end
---: is_function(Journal.begin, { Journal, String, String, edits.State, Function({ String }, {}) }, { Optional(Number), Optional(String), Optional(GoOn) })
 
 function Journal:add(number, step)
 	--: is(number, Number); is(step, Step)
+	--: returns(Boolean, Optional(String))
 	local writer = self.writers[number]
 	if not writer then return false, "the journal file isn't open" end
 	local fields = { is = step.is } --: is(fields, Map(String, Json))
@@ -225,12 +226,12 @@ function Journal:add(number, step)
 	end
 	return true, nil
 end
---: is_function(Journal.add, { Journal, Number, Step }, { Boolean, Optional(String) })
 
 -- take: as kept_json.read_edits has it.
 --: Take = Function({ Number }, { edits.Held })
 local function read_step(line, take)
 	--: is(line, String); is(take, Take)
+	--: returns(Step)
 	local f = values.fields(json.read_any(line))
 	local kind = values.text(f.is)
 	if kind == "undo" then return { is = "undo" } elseif kind == "redo" then return { is = "redo" } end
@@ -239,10 +240,10 @@ local function read_step(line, take)
 	if kind == "more" then return { is = "more", edit = edit } end
 	return { is = "new", edit = edit }
 end
---: is_function(read_step, { String, Take }, { Step })
 
 local function do_again(on, step)
 	--: is(on, edits.Text); is(step, Step)
+	--: returns()
 	if step.is == "new" then on:again(step.edit)
 	elseif step.is == "more" then
 		on:undo()
@@ -250,13 +251,13 @@ local function do_again(on, step)
 	elseif step.is == "undo" then on:undo()
 	else on:redo() end
 end
---: is_function(do_again, { edits.Text, Step }, {})
 
 -- A file, read in parts where that's possible, as it can be some hundred MB.
 --   bytes(from, count): fewer at its end. line(from) -> the line that begins there, without its "\n", and where the next one begins; nil if there is no whole one
 --: Source = { bytes = Function({ Number, Number }, { String }), line = Function({ Number }, { Optional(String), Number }) }
 local function opened(self, number)
 	--: is(self, Journal); is(number, Number)
+	--: returns(Optional(Source))
 	local name, part = PREFIX .. number, self.disk.part
 	local all = nil --: is(all, Optional(String))
 	if part then all = part(name, 0, 0) else all = self.disk.read(name) end
@@ -264,10 +265,10 @@ local function opened(self, number)
 	if not whole then return nil end
 	local function bytes(from, count)
 		--: is(from, Number); is(count, Number)
+		--: returns(String)
 		if part then return part(name, from, count) or "" end
 		return whole:sub(from + 1, from + count)
 	end
-	--: is_function(bytes, { Number, Number }, { String })
 	return { bytes = bytes, line = function(from)
 		local parts, size = {}, 4096 --: is(parts, List(String))
 		while true do
@@ -282,11 +283,11 @@ local function opened(self, number)
 		end
 	end }
 end
---: is_function(opened, { Journal, Number }, { Optional(Source) })
 
 -- The first line, and where what follows it begins; nil if the program ended before it and the long text after it were written.
 local function first_line(source)
 	--: is(source, Source)
+	--: returns(String, Optional(Number))
 	local first, after = source.line(0)
 	if not first then return "", nil end
 	-- Only that of a long text says so.
@@ -296,12 +297,12 @@ local function first_line(source)
 	end
 	return first, after
 end
---: is_function(first_line, { Source }, { String, Optional(Number) })
 
 -- In parts, as reading takes twice the memory of each for a moment.
 local READ = 8 * 2 ^ 20
 local function long_text(source, from, bytes)
 	--: is(source, Source); is(from, Number); is(bytes, Number)
+	--: returns(pieces.Pieces)
 	local all, at = pieces.of(""), 0
 	while at < bytes do
 		local text = source.bytes(from + at, math.min(READ, bytes - at))
@@ -310,10 +311,10 @@ local function long_text(source, from, bytes)
 	end
 	return all
 end
---: is_function(long_text, { Source, Number, Number }, { pieces.Pieces })
 
 function Journal:text(number)
 	--: is(number, Number)
+	--: returns(Optional(Written))
 	local source = opened(self, number)
 	if not source then return nil end
 	local first, from = first_line(source)
@@ -356,7 +357,6 @@ function Journal:text(number)
 		return out
 	end))
 end
---: is_function(Journal.text, { Journal, Number }, { Optional(Written) })
 
 function Journal:forget(number)
 	--: is(number, Number)
@@ -368,6 +368,7 @@ end
 
 function Journal:others(known)
 	--: is(known, Set(Number))
+	--: returns(List(Other))
 	local out = {} --: is(out, List(Other))
 	for _, name in ipairs(self.disk.list()) do
 		local number = number_of(name)
@@ -385,7 +386,6 @@ function Journal:others(known)
 	end
 	return out
 end
---: is_function(Journal.others, { Journal, Set(Number) }, { List(Other) })
 
 M.Journal = Journal
 

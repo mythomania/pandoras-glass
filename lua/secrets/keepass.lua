@@ -26,6 +26,7 @@ return function(options)
 
 	local function secrets_with(password)
 		--: is(password, String)
+		--: returns(secrets.OpenSecrets)
 		local is_locked = false
 		local function run(steps, call, is_change, more, fail, next_)
 			--: is(steps, results.Steps)
@@ -43,11 +44,13 @@ return function(options)
 
 		local function secret_of(name)
 			--: is(name, String)
+			--: returns(secrets.Secret)
 			return { name = name, find_notes = function(told)
 				local steps, notes, at = results.steps(), {}, 0
 				--: is(notes, List(secrets.Note))
 				-- One by one, as a note can have lines.
 				local function next_one()
+					--: returns()
 					at = at + 1
 					local own = NOTES[at]
 					if not own then return told(results.done(notes)) end
@@ -57,7 +60,6 @@ return function(options)
 						next_one()
 					end)
 				end
-				--: is_function(next_one, {}, {})
 				next_one()
 				return steps.running
 			end, read_secret = function(told)
@@ -78,7 +80,6 @@ return function(options)
 				return steps.running
 			end }
 		end
-		--: is_function(secret_of, { String }, { secrets.Secret })
 
 		return { list = function(told)
 			local steps = results.steps()
@@ -108,10 +109,10 @@ return function(options)
 			return results.later(tools, told, results.nothing)
 		end }
 	end
-	--: is_function(secrets_with, { String }, { secrets.OpenSecrets })
 
 	local function ask(is_first)
 		--: is(is_first, Boolean)
+		--: returns(secrets.NeedsPassword)
 		return { is = "needs password", is_first = is_first, go_on = function(given, told)
 			--: is(given, secrets.KeptSecret)
 			--: is(told, results.Told(secrets.Opening))
@@ -124,7 +125,6 @@ return function(options)
 			end)
 		end }
 	end
-	--: is_function(ask, { Boolean }, { secrets.NeedsPassword })
 	return { open = function(told)
 		--: is(told, results.Told(secrets.Opening))
 		local needed = ask(true) --: is(needed, secrets.Opening)

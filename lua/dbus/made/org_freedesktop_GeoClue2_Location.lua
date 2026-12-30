@@ -25,12 +25,12 @@ local reading = {}
 
 function reading.SttE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_tt)
 	from:struct()
 	local struct = { item1 = from:t(), item2 = from:t() }
 	--: is(struct, Struct_tt)
 	return struct
 end
---: is_function(reading.SttE, { wire.Reader }, { Struct_tt })
 
 function read.Latitude(object, options, done)
 	--: is(object, services.Object)
@@ -135,6 +135,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -154,7 +155,6 @@ local function read_onto(old, from)
 		Timestamp = calls.newer(all.Timestamp, old.Timestamp)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

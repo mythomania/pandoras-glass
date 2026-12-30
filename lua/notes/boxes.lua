@@ -21,10 +21,11 @@ local AGAIN = "🔁"
 local DATE = "%s*(%d%d%d%d)%-(%d%d)%-(%d%d)"
 
 local function day_of(year, month, day)
+	--: is(year, Optional(String)); is(month, Optional(String)); is(day, Optional(String))
+	--: returns(Optional(days.Day))
 	local own = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(day or "") or 0 } --: is(own, days.Day)
 	return days.is_real(own) and own or nil
 end
---: is_function(day_of, { Optional(String), Optional(String), Optional(String) }, { Optional(days.Day) })
 local function date_written(day)
 	--: is(day, days.Day)
 	return ("%04d-%02d-%02d"):format(day.year, day.month, day.day)
@@ -32,6 +33,7 @@ end
 -- The date behind such a sign, and the text without both.
 local function take_date(text, name)
 	--: is(text, String); is(name, String)
+	--: returns(Optional(days.Day), String)
 	local found = nil
 	--: is(found, Optional(days.Day))
 	for _, one in ipairs(DATES) do
@@ -44,10 +46,10 @@ local function take_date(text, name)
 	end
 	return found, text
 end
---: is_function(take_date, { String, String }, { Optional(days.Day), String })
 
 function M.read(box, parts, take_tag)
 	--: is(box, noted.Box); is(parts, markdown.Parts); is(take_tag, Take)
+	--: returns(keepings.RawTask)
 	local due, rest = take_date(box.text, "due")
 	local done, again = nil, rest:find(AGAIN, 1, true) ~= nil
 	--: is(done, Optional(days.Day))
@@ -75,10 +77,10 @@ function M.read(box, parts, take_tag)
 	return { block = box.block, title = noted.said(rest:gsub("%s+", " "):match("^ ?(.-) ?$") or "", parts), due = due and { is = "day", day = due } or nil, priority = priority, labels = labels, is_done = box.is_done,
 		done_at_unix_seconds = done and days.number(done) * 86400 or nil, comes_back = again, can_finish = not again, from_source = box.from_source, to_source = box.to_source }
 end
---: is_function(M.read, { noted.Box, markdown.Parts, Take }, { keepings.RawTask })
 
 function M.changed(content, task, doing, own, take_tag, clock)
 	--: is(content, String); is(task, keepings.RawTask); is(doing, keepings.Doing); is(own, markdown.Own); is(take_tag, Take); is(clock, day_names.Clock)
+	--: returns(Optional(String), Optional(String))
 	local line = content:sub(task.from_source + 1, task.to_source)
 	local before, text = line:match("^(.-%[)[ xX]%][ \t]+(.*)$")
 	if not before or not text then return nil, "this isn't a task" end
@@ -136,6 +138,5 @@ function M.changed(content, task, doing, own, take_tag, clock)
 	end
 	return finished(before .. box .. "] " .. text .. name), nil
 end
---: is_function(M.changed, { String, keepings.RawTask, keepings.Doing, markdown.Own, Take, day_names.Clock }, { Optional(String), Optional(String) })
 
 return M

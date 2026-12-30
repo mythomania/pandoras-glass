@@ -89,6 +89,7 @@ return function(opts)
 
 	function M.file(path, heard)
 		--: is(path, String); is(heard, Heard)
+		--: returns(Optional(Function({}, {})), Optional(String))
 		if path:find("\0", 1, true) then return nil, "no file has a zero in its name" end
 		if not fd then
 			local new, reason = c.inotify_init1(c.IN_CLOEXEC)
@@ -115,7 +116,6 @@ return function(opts)
 			end
 		end
 	end
-	--: is_function(M.file, { String, Heard }, { Optional(Function({}, {})), Optional(String) })
 
 	local ends = {}
 	--: is(ends, Map(Descriptor, Boolean))
@@ -128,6 +128,7 @@ return function(opts)
 	end
 	function M.process(pid, ended)
 		--: is(pid, Number); is(ended, Function({}, {}))
+		--: returns(Optional(Function({}, {})), Optional(String))
 		local own, reason = c.syscall_SYS_pidfd_open(pid, 0)
 		if not own then return nil, reason and c.strerror(reason) or "" end
 		ends[own] = true
@@ -137,7 +138,6 @@ return function(opts)
 		end)
 		return function() let_go(own) end
 	end
-	--: is_function(M.process, { Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })
 
 	function M.close()
 		local own = fd

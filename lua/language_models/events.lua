@@ -21,26 +21,27 @@ local M = {}
 
 local function read(text)
 	--: is(text, String)
+	--: returns(Optional(Fields))
 	local value = attempt(function() return json.read(text) end)
 	return value ~= nil and schema.fields(value) or nil
 end
---: is_function(read, { String }, { Optional(Fields) })
 
 function M.trouble(status, fields, headers)
 	--: is(status, Number)
 	--: is(fields, Optional(Fields))
 	--: is(headers, Map(String, String))
+	--: returns(results.Trouble)
 	local problem = fields and schema.fields(fields.error)
 	local why = problem and schema.text(problem.message) or ("it answered %d"):format(status)
 	if status == 429 or status == 408 or status >= 500 then return { is = "not now", why = why, again_in_ms = http.after_ms(headers, 0) } end
 	return results.failed(why)
 end
---: is_function(M.trouble, { Number, Optional(Fields), Map(String, String) }, { results.Trouble })
 
 function M.get(options, path, told)
 	--: is(options, Options)
 	--: is(path, String)
 	--: is(told, results.Told(Fields))
+	--: returns(Running)
 	local steps, status, headers, parts = results.steps(), 0, {}, {}
 	--: is(headers, Map(String, String)); is(parts, List(String))
 	local stop = http.ask(options.tools, options.reach, { method = "GET", target = path, headers = options.headers, body = "", silent_ms = options.silent_ms }, { head = function(head) status, headers = head.status, head.headers end, body = function(piece) parts[#parts + 1] = piece end,
@@ -56,13 +57,13 @@ function M.get(options, path, told)
 	end })
 	return steps.running
 end
---: is_function(M.get, { Options, String, results.Told(Fields) }, { Running })
 
 function M.ask(options, body, understand, told)
 	--: is(options, Options)
 	--: is(body, Fields)
 	--: is(understand, Function({ Fields }, { Heard }))
 	--: is(told, Told)
+	--: returns(Running)
 	local tools = options.tools
 	-- Who waits for the next part, what came while nobody did, and how it ended.
 	local waiting, pieces, over, headers, status, buffer, is_done = told, {}, nil, {}, 0, "", false
@@ -70,6 +71,7 @@ function M.ask(options, body, understand, told)
 	local running = nil
 	--: is(running, Optional(Running))
 	local function tell()
+		--: returns()
 		local own, trouble = waiting, over
 		if not own then return end
 		if #pieces == 0 and not is_done and not trouble then return end
@@ -87,9 +89,9 @@ function M.ask(options, body, understand, told)
 			end }
 		end))
 	end
-	--: is_function(tell, {}, {})
 	local function hear(text)
 		--: is(text, String)
+		--: returns()
 		local fields = read(text)
 		if not fields or over or is_done then return end
 		local heard = understand(fields)
@@ -108,7 +110,6 @@ function M.ask(options, body, understand, told)
 		end
 		tell()
 	end
-	--: is_function(hear, { String }, {})
 	local sent = { { "Content-Type", "application/json" }, { "Accept", "text/event-stream" } }
 	--: is(sent, List(http.Header))
 	for _, one in ipairs(options.headers) do sent[#sent + 1] = one end
@@ -137,6 +138,5 @@ function M.ask(options, body, understand, told)
 	running = own
 	return own
 end
---: is_function(M.ask, { Options, Fields, Function({ Fields }, { Heard }), Told }, { Running })
 
 return M

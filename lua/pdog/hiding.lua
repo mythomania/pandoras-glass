@@ -20,6 +20,7 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Hiding)
 	-- Plays again what was paused for hiding.
 	local resume = nil --: is(resume, Optional(Function({}, {})))
 	local own = { set = function(is_hidden, done)
@@ -37,6 +38,5 @@ function M.new(o)
 	end } --: is(own, Hiding)
 	return own
 end
---: is_function(M.new, { Options }, { Hiding })
 
 return M

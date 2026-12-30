@@ -38,6 +38,7 @@ local function style_of(key, look, may_stay)
 	--: is(key, String)
 	--: is(look, Look)
 	--: is(may_stay, Boolean)
+	--: returns(Style)
 	local one = known[key]
 	if one then return one end
 	if count >= MOST_KNOWN then
@@ -49,7 +50,6 @@ local function style_of(key, look, may_stay)
 	count = count + 1
 	return style
 end
---: is_function(style_of, { String, Look, Boolean }, { Style })
 
 M.PLAIN = { is_bold = false, is_faint = false, is_italic = false, underline = "none", is_blinking = false, is_inverse = false, is_hidden = false, is_struck = false,
 	is_overlined = false, text_color = nil, back_color = nil, underline_color = nil, link = nil }
@@ -57,21 +57,21 @@ M.PLAIN = { is_bold = false, is_faint = false, is_italic = false, underline = "n
 
 local function color_key(color)
 	--: is(color, Optional(Color))
+	--: returns(String)
 	if not color then return "" end
 	if color.is == "numbered" then return "n" .. color.number end
 	return ("e%d.%d.%d"):format(color.red, color.green, color.blue)
 end
---: is_function(color_key, { Optional(Color) }, { String })
 
 local function key_of(look, may_stay)
 	--: is(look, Look)
 	--: is(may_stay, Boolean)
+	--: returns(String)
 	return (look.is_bold and "b" or "") .. (look.is_faint and "f" or "") .. (look.is_italic and "i" or "") .. (look.is_blinking and "k" or "")
 		.. (look.is_inverse and "v" or "") .. (look.is_hidden and "h" or "") .. (look.is_struck and "s" or "") .. (look.is_overlined and "o" or "")
 		.. (may_stay and "p" or "") .. ";" .. look.underline .. ";" .. color_key(look.text_color) .. ";" .. color_key(look.back_color) .. ";"
 		.. color_key(look.underline_color) .. ";" .. (look.link or "")
 end
---: is_function(key_of, { Look, Boolean }, { String })
 
 function M.is_same(a, b)
 	--: is(a, Look)
@@ -89,6 +89,7 @@ function M.plain() return style_of(key_of(M.PLAIN, false), M.PLAIN, false) end
 
 function M.numbers(text)
 	--: is(text, String)
+	--: returns(Numbers)
 	local all = {}
 	--: is(all, Numbers)
 	for part in (text .. ";"):gmatch("([^;]*);") do
@@ -102,19 +103,19 @@ function M.numbers(text)
 	end
 	return all
 end
---: is_function(M.numbers, { String }, { Numbers })
 
 local function numbered(number)
 	--: is(number, Number)
+	--: returns(Color)
 	return { is = "numbered", number = number }
 end
---: is_function(numbered, { Number }, { Color })
 
 -- The color that begins at all[at], which is 38, 48 or 58, and where the next number is. Both ways of writing it: 38;2;r;g;b as programs do, and
 -- 38:2:space:r:g:b as ISO 8613-6 has it, also without the space.
 local function color_at(all, at)
 	--: is(all, Numbers)
 	--: is(at, Number)
+	--: returns(Optional(Color), Number)
 	local own = all[at] or {}
 	if #own > 1 then
 		local kind = own[2]
@@ -129,26 +130,25 @@ local function color_at(all, at)
 	end
 	local function number(i)
 		--: is(i, Number)
+		--: returns(Number)
 		local one = all[at + i]
 		return one and max(0, one[1] or 0) or 0
 	end
-	--: is_function(number, { Number }, { Number })
 	if number(1) == 5 then return number(2) <= 255 and numbered(number(2)) or nil, at + 3 end
 	if number(1) ~= 2 then return nil, at + 2 end
 	return { is = "exact", red = min(255, number(2)), green = min(255, number(3)), blue = min(255, number(4)) }, at + 5
 end
---: is_function(color_at, { Numbers, Number }, { Optional(Color), Number })
 
 local Pen = {}
 Pen.__index = Pen
 
 local function copied(look)
 	--: is(look, Look)
+	--: returns(Look)
 	return { is_bold = look.is_bold, is_faint = look.is_faint, is_italic = look.is_italic, underline = look.underline, is_blinking = look.is_blinking,
 		is_inverse = look.is_inverse, is_hidden = look.is_hidden, is_struck = look.is_struck, is_overlined = look.is_overlined, text_color = look.text_color,
 		back_color = look.back_color, underline_color = look.underline_color, link = look.link }
 end
---: is_function(copied, { Look }, { Look })
 
 function M.pen()
 	local self = setmetatable({ look = copied(M.PLAIN), is_shared = false, may_stay = false, made = nil, bare = nil }, Pen)
@@ -280,6 +280,7 @@ function M.altered(style, all, turns)
 	--: is(style, Style)
 	--: is(all, Numbers)
 	--: is(turns, Boolean)
+	--: returns(Style)
 	local pen = M.pen()
 	pen.look, pen.may_stay = copied(style.look), style.may_stay
 	if not turns then
@@ -307,13 +308,13 @@ function M.altered(style, all, turns)
 	end
 	return pen:style()
 end
---: is_function(M.altered, { Style, Numbers, Boolean }, { Style })
 
 local function described(color, from, bright, exact)
 	--: is(color, Optional(Color))
 	--: is(from, Number)
 	--: is(bright, Number)
 	--: is(exact, Number)
+	--: returns(String)
 	if not color then return "" end
 	if color.is == "exact" then return (";%d:2::%d:%d:%d"):format(exact, color.red, color.green, color.blue) end
 	local n = color.number
@@ -321,11 +322,11 @@ local function described(color, from, bright, exact)
 	if n < 16 and bright > 0 then return ";" .. bright + n - 8 end
 	return (";%d:5:%d"):format(exact, floor(n))
 end
---: is_function(described, { Optional(Color), Number, Number, Number }, { String })
 
 -- The numbers that make this look of a plain one.
 function M.described(look)
 	--: is(look, Look)
+	--: returns(String)
 	local out = "0"
 	if look.is_bold then out = out .. ";1" end
 	if look.is_faint then out = out .. ";2" end
@@ -340,7 +341,6 @@ function M.described(look)
 	if look.is_overlined then out = out .. ";53" end
 	return out .. described(look.text_color, 30, 90, 38) .. described(look.back_color, 40, 100, 48) .. described(look.underline_color, 0, 0, 58)
 end
---: is_function(M.described, { Look }, { String })
 
 function Pen:describe() return M.described(self.look) end
 

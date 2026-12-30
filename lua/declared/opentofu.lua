@@ -22,40 +22,41 @@ local schema = require("net.schema")
 local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(schema.Fields)
 	return schema.fields(value) or NONE
 end
---: is_function(fields_of, { Optional(json.Json) }, { schema.Fields })
 
 local function is_nothing(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Boolean)
 	return value == nil or type(value) == "table" and value.is == "null"
 end
---: is_function(is_nothing, { Optional(json.Json) }, { Boolean })
 
 -- Whether something in it is marked: true, or an object or list with a true in it.
 local function is_marked(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Boolean)
 	if value == true then return true end
 	for _, one in pairs(fields_of(value)) do if is_marked(one) then return true end end
 	for _, one in ipairs(schema.items(value) or {}) do if is_marked(one) then return true end end
 	return false
 end
---: is_function(is_marked, { Optional(json.Json) }, { Boolean })
 
 local function written(value, sensitive, unknown)
 	--: is(value, Optional(json.Json))
 	--: is(sensitive, Optional(json.Json))
 	--: is(unknown, Optional(json.Json))
+	--: returns(Optional(String))
 	if is_marked(sensitive) then return "(sensitive)" end
 	if is_marked(unknown) then return "(known afterwards)" end
 	if value == nil or is_nothing(value) then return nil end
 	return json.write(value)
 end
---: is_function(written, { Optional(json.Json), Optional(json.Json), Optional(json.Json) }, { Optional(String) })
 
 -- The attributes that aren't the same, one in each line: before and after. nil where there is none.
 local function differences(change)
 	--: is(change, schema.Fields)
+	--: returns(Optional(String), Optional(String))
 	local before, after, unknown = schema.fields(change.before), schema.fields(change.after), fields_of(change.after_unknown)
 	local hidden_before, hidden_after = change.before_sensitive, change.after_sensitive
 	if not before and not after then
@@ -89,7 +90,6 @@ local function differences(change)
 	end
 	return before and table.concat(from, "\n") or nil, after and table.concat(to, "\n") or nil
 end
---: is_function(differences, { schema.Fields }, { Optional(String), Optional(String) })
 
 return function(options)
 	--: is(options, Options)
@@ -117,11 +117,11 @@ return function(options)
 			kept = file
 			local function told_(result)
 				--: is(result, results.Result(plans.Plan))
+				--: returns()
 				if result.is == "done" then return told_plan(result) end
 				forget(file)
 				told_plan(result)
 			end
-			--: is_function(told_, { results.Result(plans.Plan) }, {})
 			running.ask(runner, steps, tofu.plan.call({ tofu.plan.input("false"), tofu.plan.no_color(), tofu.plan.raw("-out=" .. file.path) }), { is_change = false, network = true }, told_, function()
 				running.look(runner, steps, tofu.show.call({ tofu.show.json(), tofu.show.no_color(), tofu.show.text(file.path) }), told_, function(shown)
 					local value, why = json.read(shown)
@@ -133,6 +133,7 @@ return function(options)
 						--: is(what, String)
 						--: is(change, schema.Fields)
 						--: is(is_resource, Boolean)
+						--: returns()
 						local does = {} --: is(does, Set(String))
 						for _, one in ipairs(schema.items(change.actions) or {}) do does[schema.text(one) or ""] = true end
 						if does["no-op"] then return end
@@ -147,7 +148,6 @@ return function(options)
 						changes[#changes + 1] = { is = kind, what = what, from = from, to = to, waits_for_restart = false }
 						if is_resource and does.delete then losses[#losses + 1] = { what = what, why = does.create and "it's deleted and created again" or "it's deleted" } end
 					end
-					--: is_function(add, { String, schema.Fields, Boolean }, {})
 					for _, one in ipairs(schema.items(top.resource_changes) or {}) do
 						local fields = fields_of(one)
 						add(schema.text(fields.address) or "?", fields_of(fields.change), true)

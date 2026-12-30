@@ -14,6 +14,7 @@ local MOST_LINKS = 40
 
 function M.places(files, path)
 	--: is(files, Files); is(path, String)
+	--: returns(List(Place))
 	local out, rest, at, count = {}, {}, "", 0 --: is(out, List(Place)); is(rest, List(String))
 	-- The names still to go, the next one at the end.
 	local function add(names)
@@ -41,7 +42,6 @@ function M.places(files, path)
 	end
 	return out
 end
---: is_function(M.places, { Files, String }, { List(Place) })
 
 --: Watched = { directory = String, name = String, is_above = Boolean }
 --: WatchedFiles = { is_link = Function({ String }, { Boolean }), read_link = Function({ String }, { Optional(String), Optional(String) }), can_write = Function({ String }, { Boolean }), kind = Function({ String }, { Optional(String) }) }
@@ -49,15 +49,16 @@ end
 
 function M.watched(files, path)
 	--: is(files, WatchedFiles); is(path, String)
+	--: returns(List(Watched))
 	local out, known = {}, {} --: is(out, List(Watched)); is(known, Set(String))
 	local function add(directory, name, is_above)
 		--: is(directory, String); is(name, String); is(is_above, Boolean)
+		--: returns()
 		local key = directory .. "\0" .. name
 		if known[key] or files.kind(directory) ~= "dir" then return end
 		known[key] = true
 		out[#out + 1] = { directory = directory, name = name, is_above = is_above }
 	end
-	--: is_function(add, { String, String, Boolean }, {})
 	for _, place in ipairs(M.places(files, path)) do
 		add(place.directory, place.name, false)
 		local at = place.directory
@@ -72,6 +73,5 @@ function M.watched(files, path)
 	end
 	return out
 end
---: is_function(M.watched, { WatchedFiles, String }, { List(Watched) })
 
 return M

@@ -45,13 +45,13 @@ return function(tools, bus, radio)
 		--: is(own, Going)
 		--: is(answer, Function({}, {}))
 		--: is(told, results.Told(nearby.Pairing))
+		--: returns(results.Running)
 		local ended = own.ended
 		if ended then return results.later(tools, told, ended) end
 		own.tell = told
 		answer()
 		return { stop = function() own.stop() end }
 	end
-	--: is_function(go_on, { Going, Function({}, {}), results.Told(nearby.Pairing) }, { results.Running })
 
 	bus.answer(function(call)
 		--: is(call, connections.Call)
@@ -95,18 +95,19 @@ return function(tools, bus, radio)
 	local function pair(path, told)
 		--: is(path, String)
 		--: is(told, results.Told(nearby.Pairing))
+		--: returns(results.Running)
 		if going[path] then return results.later(tools, told, { is = "not now", why = "it's being paired already", again_in_ms = nil }) end
 		local device, stop_call = service.object(path), function() end
 		local own = { tell = told, ended = nil, stop = function() end } --: is(own, Going)
 		local function finish(result)
 			--: is(result, results.Result(nearby.Pairing))
+			--: returns()
 			if own.ended then return end
 			own.ended, going[path] = result, nil
 			local tell = own.tell
 			own.tell = nil
 			if tell then tell(result) end
 		end
-		--: is_function(finish, { results.Result(nearby.Pairing) }, {})
 		own.stop = function()
 			if own.ended then return end
 			stop_call()
@@ -123,11 +124,11 @@ return function(tools, bus, radio)
 		end)
 		return { stop = function() own.stop() end }
 	end
-	--: is_function(pair, { String, results.Told(nearby.Pairing) }, { results.Running })
 
 	local function device_of(path, all)
 		--: is(path, String)
 		--: is(all, Map(String, bus_objects.Properties))
+		--: returns(nearby.NearbyDevice)
 		local own, battery, object = all[device_made.NAME], all[battery_made.NAME], service.object(path)
 		local icon, charge = bus_objects.text(own, "Icon"), bus_objects.number(battery, "Percentage")
 		local is_paired, is_connected = bus_objects.flag(own, "Paired"), bus_objects.flag(own, "Connected")
@@ -137,7 +138,6 @@ return function(tools, bus, radio)
 			disconnect = is_connected and function(told) return bus_outcomes.tell_done(function(done) return device_made.call.Disconnect(object, OPTIONS, done) end, told) end or nil,
 			forget = is_paired and function(told) return bus_outcomes.tell_done(function(done) return adapter_made.call.RemoveDevice(adapter, path, OPTIONS, done) end, told) end or nil }
 	end
-	--: is_function(device_of, { String, Map(String, bus_objects.Properties) }, { nearby.NearbyDevice })
 	local function is_ours(own)
 		--: is(own, bus_objects.Properties)
 		return bus_objects.text(own, "Adapter") == adapter.path

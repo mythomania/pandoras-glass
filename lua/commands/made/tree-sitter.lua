@@ -13,71 +13,142 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfTreeSitterParse)
 		return { is = "tree-sitter parse", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfTreeSitterParse })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfTreeSitterParse))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("tree-sitter", { "parse" }, list)
-	 end
-	--: is_function(command.call, { List(OfTreeSitterParse) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfTreeSitterParse })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfTreeSitterParse })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfTreeSitterParse })
-	function command.paths(value) return made({ "--paths", value.path }, { value }) end
-	--: is_function(command.paths, { Place }, { OfTreeSitterParse })
-	function command.grammar_path(value) return made({ "--grammar-path", value.path }, { value }) end
-	--: is_function(command.grammar_path, { Place }, { OfTreeSitterParse })
-	function command.lib_path(value) return made({ "--lib-path", value.path }, { value }) end
-	--: is_function(command.lib_path, { Place }, { OfTreeSitterParse })
-	function command.lang_name(value) return made({ "--lang-name", words.text(value) }, {  }) end
-	--: is_function(command.lang_name, { String }, { OfTreeSitterParse })
-	function command.scope(value) return made({ "--scope", words.text(value) }, {  }) end
-	--: is_function(command.scope, { String }, { OfTreeSitterParse })
-	function command.debug(value) if value then return made({ "--debug", value }, {  }) end return made({ "--debug" }, {}) end
-	--: is_function(command.debug, { Optional(OneOf("quiet", "normal", "pretty")) }, { OfTreeSitterParse })
-	function command.debug_build() return made({ "--debug-build" }, {}) end
-	--: is_function(command.debug_build, {  }, { OfTreeSitterParse })
-	function command.debug_graph() return made({ "--debug-graph" }, {}) end
-	--: is_function(command.debug_graph, {  }, { OfTreeSitterParse })
-	function command.dot() return made({ "--dot" }, {}) end
-	--: is_function(command.dot, {  }, { OfTreeSitterParse })
-	function command.xml() return made({ "--xml" }, {}) end
-	--: is_function(command.xml, {  }, { OfTreeSitterParse })
-	function command.cst() return made({ "--cst" }, {}) end
-	--: is_function(command.cst, {  }, { OfTreeSitterParse })
-	function command.stat() return made({ "--stat" }, {}) end
-	--: is_function(command.stat, {  }, { OfTreeSitterParse })
-	function command.timeout(value) return made({ "--timeout", words.text(value) }, {  }) end
-	--: is_function(command.timeout, { String }, { OfTreeSitterParse })
-	function command.time() return made({ "--time" }, {}) end
-	--: is_function(command.time, {  }, { OfTreeSitterParse })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfTreeSitterParse })
-	function command.edits(value) return made({ "--edits", words.text(value) }, {  }) end
-	--: is_function(command.edits, { String }, { OfTreeSitterParse })
-	function command.encoding(value) return made({ "--encoding", value }, {  }) end
-	--: is_function(command.encoding, { OneOf("utf8", "utf16-le", "utf16-be") }, { OfTreeSitterParse })
-	function command.open_log() return made({ "--open-log" }, {}) end
-	--: is_function(command.open_log, {  }, { OfTreeSitterParse })
-	function command.json() return made({ "--json" }, {}) end
-	--: is_function(command.json, {  }, { OfTreeSitterParse })
-	function command.json_summary() return made({ "--json-summary" }, {}) end
-	--: is_function(command.json_summary, {  }, { OfTreeSitterParse })
-	function command.config_path(value) return made({ "--config-path", value.path }, { value }) end
-	--: is_function(command.config_path, { Place }, { OfTreeSitterParse })
-	function command.test_number(value) return made({ "--test-number", words.number(value) }, {  }) end
-	--: is_function(command.test_number, { Number }, { OfTreeSitterParse })
-	function command.rebuild() return made({ "--rebuild" }, {}) end
-	--: is_function(command.rebuild, {  }, { OfTreeSitterParse })
-	function command.no_ranges() return made({ "--no-ranges" }, {}) end
-	--: is_function(command.no_ranges, {  }, { OfTreeSitterParse })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfTreeSitterParse })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfTreeSitterParse)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfTreeSitterParse)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfTreeSitterParse)
+		return made({ words.text(value) }, {})
+	end
+	function command.paths(value)
+		--: is(value, Place)
+		--: returns(OfTreeSitterParse)
+		return made({ "--paths", value.path }, { value })
+	end
+	function command.grammar_path(value)
+		--: is(value, Place)
+		--: returns(OfTreeSitterParse)
+		return made({ "--grammar-path", value.path }, { value })
+	end
+	function command.lib_path(value)
+		--: is(value, Place)
+		--: returns(OfTreeSitterParse)
+		return made({ "--lib-path", value.path }, { value })
+	end
+	function command.lang_name(value)
+		--: is(value, String)
+		--: returns(OfTreeSitterParse)
+		return made({ "--lang-name", words.text(value) }, {  })
+	end
+	function command.scope(value)
+		--: is(value, String)
+		--: returns(OfTreeSitterParse)
+		return made({ "--scope", words.text(value) }, {  })
+	end
+	function command.debug(value)
+		--: is(value, Optional(OneOf("quiet", "normal", "pretty")))
+		--: returns(OfTreeSitterParse)
+		if value then return made({ "--debug", value }, {  }) end return made({ "--debug" }, {})
+	end
+	function command.debug_build()
+		--: returns(OfTreeSitterParse)
+		return made({ "--debug-build" }, {})
+	end
+	function command.debug_graph()
+		--: returns(OfTreeSitterParse)
+		return made({ "--debug-graph" }, {})
+	end
+	function command.dot()
+		--: returns(OfTreeSitterParse)
+		return made({ "--dot" }, {})
+	end
+	function command.xml()
+		--: returns(OfTreeSitterParse)
+		return made({ "--xml" }, {})
+	end
+	function command.cst()
+		--: returns(OfTreeSitterParse)
+		return made({ "--cst" }, {})
+	end
+	function command.stat()
+		--: returns(OfTreeSitterParse)
+		return made({ "--stat" }, {})
+	end
+	function command.timeout(value)
+		--: is(value, String)
+		--: returns(OfTreeSitterParse)
+		return made({ "--timeout", words.text(value) }, {  })
+	end
+	function command.time()
+		--: returns(OfTreeSitterParse)
+		return made({ "--time" }, {})
+	end
+	function command.quiet()
+		--: returns(OfTreeSitterParse)
+		return made({ "--quiet" }, {})
+	end
+	function command.edits(value)
+		--: is(value, String)
+		--: returns(OfTreeSitterParse)
+		return made({ "--edits", words.text(value) }, {  })
+	end
+	function command.encoding(value)
+		--: is(value, OneOf("utf8", "utf16-le", "utf16-be"))
+		--: returns(OfTreeSitterParse)
+		return made({ "--encoding", value }, {  })
+	end
+	function command.open_log()
+		--: returns(OfTreeSitterParse)
+		return made({ "--open-log" }, {})
+	end
+	function command.json()
+		--: returns(OfTreeSitterParse)
+		return made({ "--json" }, {})
+	end
+	function command.json_summary()
+		--: returns(OfTreeSitterParse)
+		return made({ "--json-summary" }, {})
+	end
+	function command.config_path(value)
+		--: is(value, Place)
+		--: returns(OfTreeSitterParse)
+		return made({ "--config-path", value.path }, { value })
+	end
+	function command.test_number(value)
+		--: is(value, Number)
+		--: returns(OfTreeSitterParse)
+		return made({ "--test-number", words.number(value) }, {  })
+	end
+	function command.rebuild()
+		--: returns(OfTreeSitterParse)
+		return made({ "--rebuild" }, {})
+	end
+	function command.no_ranges()
+		--: returns(OfTreeSitterParse)
+		return made({ "--no-ranges" }, {})
+	end
+	function command.help()
+		--: returns(OfTreeSitterParse)
+		return made({ "--help" }, {})
+	end
 	M.parse = command
 end
 

@@ -35,6 +35,7 @@ return function(options)
 		--: is(finish, results.Told(Json))
 		local function go(is_again)
 			--: is(is_again, Boolean)
+			--: returns()
 			local headers, status, parts, fresh = { { "Content-Type", "application/json" } }, 0, {}, nil
 			--: is(headers, List(http.Header)); is(parts, List(String)); is(fresh, Optional(String))
 			for _, one in ipairs(options.headers) do headers[#headers + 1] = one end
@@ -67,7 +68,6 @@ return function(options)
 				tools.wake(function() finish(is_change and { is = "unclear", why = "it was stopped on the way" } or { is = "stopped" }) end, tools.now_ms())
 			end })
 		end
-		--: is_function(go, { Boolean }, {})
 		go(false)
 		return steps.running
 	end

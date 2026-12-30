@@ -17,6 +17,7 @@ return function(c, memory, turns)
 
 	function Stream:read(max)
 		--: is(max, Number)
+		--: returns(Optional(String), Optional(String))
 		local own = self.own
 		if not own then return nil, "the connection is closed" end
 		local room = memory.Bytes(max)
@@ -26,10 +27,10 @@ return function(c, memory, turns)
 		if code == c.WIN_NOT_YET then return "" end
 		return nil, "read: " .. why(code)
 	end
-	--: is_function(Stream.read, { Stream, Number }, { Optional(String), Optional(String) })
 
 	function Stream:write(data)
 		--: is(data, String)
+		--: returns(Optional(Number), Optional(String))
 		local own = self.own
 		if not own then return nil, "send: the connection is closed" end
 		local n, code = c.win_stream_write(own, memory.view(data))
@@ -37,7 +38,6 @@ return function(c, memory, turns)
 		if code == c.WIN_NOT_YET then return 0 end
 		return nil, "send: " .. why(code)
 	end
-	--: is_function(Stream.write, { Stream, String }, { Optional(Number), Optional(String) })
 
 	function Stream:watch(handler, mode)
 		--: is(handler, Optional(Function({}, {})))

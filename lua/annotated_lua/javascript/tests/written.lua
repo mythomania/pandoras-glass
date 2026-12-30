@@ -44,9 +44,10 @@ M.C = C
 return M
 ]]
 local function in_class(text)
+	--: is(text, String)
+	--: returns(String)
 	return (CLASS:gsub("%%s", function() return text end))
 end
---: is_function(in_class, { String }, { String })
 
 M.refused = {
 	{ "text_length", "return #text", "#text", fixed = [=[return text == ""]=] },
@@ -73,8 +74,8 @@ return a < b end return less]=] },
 	{ "class_function", "local two = require(\"two\")\nlocal M = {}\nfunction M.f() return two.new().make(\"x\") end\nreturn M\n", "two.new().make", "local M = {}\nlocal C = {}\nC.__index = C\nfunction M.new() return setmetatable({ n = 1 }, C) end\nfunction C.make(x) --: is(x, String)\nreturn x end\nM.C = C\nreturn M\n", fixed = "local two = require(\"two\")\nlocal M = {}\nfunction M.f() return two.C.make(\"x\") end\nreturn M\n" },
 	{ "method_call", "local o = {} o.f = function(a, b) return b or \"none\" end call(o:f(\"x\"))", "o:f(\"x\")", fixed = [=[local o = {} o.f = function(a, b) return b or "none" end call(o.f(nil, "x"))]=] },
 	{ "unknown_table", "local function f(m) --: is(m, Number)\nif m > 1 then return { m } end return {} end return #f(n)", "{}", fixed = [=[local function f(m) --: is(m, Number)
+	--: returns(List(Number))
 if m > 1 then return { m } end return {} end
---: is_function(f, { Number }, { List(Number) })
 return #f(n)]=] },
 	{ "unknown_table", "local function at(t, k) return t[k] end return at", "t[k]", fixed = [=[local function at(t, k) --: is(t, Map(String, Number))
 return t[k] end return at]=] },
@@ -212,16 +213,16 @@ return M
 local M = {}
 function M.even(n)
 	--: is(n, Number)
+	--: returns(Boolean)
 	if n == 0 then return true end
 	return M.odd(n - 1)
 end
---: is_function(M.even, { Number }, { Boolean })
 function M.odd(n)
 	--: is(n, Number)
+	--: returns(Boolean)
 	if n == 0 then return false end
 	return M.even(n - 1)
 end
---: is_function(M.odd, { Number }, { Boolean })
 return M
 ]], "return M.even(n - 1)", fixed = [=[while n > 1 do n = n - 2 end return n == 0]=] },
 	{ "class_inside", "local C = {} C.__index = C return setmetatable({ n = n }, C)", "{}", fixed = in_class("function M.f(n) --: is(n, Number)\nreturn M.new(n) end") },

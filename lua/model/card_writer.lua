@@ -19,34 +19,34 @@ local Writer = {}
 Writer.__index = Writer
 
 function Writer:new_id()
+	--: returns(Number)
 	self.last = self.last + 1
 	return self.last
 end
---: is_function(Writer.new_id, { Writer }, { Number })
 
 function Writer:give(words)
 	--: is(words, memories.UInt32s)
+	--: returns(Number)
 	local at = self.size
 	self.given[#self.given + 1], self.size = words, at + words:size()
 	return at
 end
---: is_function(Writer.give, { Writer, memories.UInt32s }, { Number })
 
 function Writer:finish()
+	--: returns(List(memories.Bytes))
 	local order = orders.pack(self.memory, self.own, 1, self.steps, self.given)
 	self.steps, self.given, self.size = {}, {}, 1
 	return order
 end
---: is_function(Writer.finish, { Writer }, { List(memories.Bytes) })
 
 function M.new(memory, costs)
 	--: is(memory, memories.Memory); is(costs, solid.Costs)
+	--: returns(Writer)
 	-- own: an order has at least one word of its own, so what is given begins at word 1.
 	local self = setmetatable({ memory = memory, own = memory.UInt32s(1), steps = {}, given = {}, size = 1, last = 0, costs = costs }, Writer)
 	--: is(self.steps, List(Number)); is(self.given, List(memories.UInt32s))
 	return self
 end
---: is_function(M.new, { memories.Memory, solid.Costs }, { Writer })
 
 M.Writer = Writer
 return M

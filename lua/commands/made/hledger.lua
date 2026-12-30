@@ -13,113 +13,234 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfHledger)
 		return { is = "hledger", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfHledger })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfHledger))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("hledger", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfHledger) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfHledger })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfHledger })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfHledger })
-	function command.conf(value) return made({ "--conf=" .. words.text(value) }, {  }) end
-	--: is_function(command.conf, { String }, { OfHledger })
-	function command.no_conf() return made({ "--no-conf" }, {}) end
-	--: is_function(command.no_conf, {  }, { OfHledger })
-	function command.file(value) return made({ "--file=" .. words.text(value) }, {  }) end
-	--: is_function(command.file, { String }, { OfHledger })
-	function command.rules(value) return made({ "--rules=" .. words.text(value) }, {  }) end
-	--: is_function(command.rules, { String }, { OfHledger })
-	function command.alias(value) return made({ "--alias=" .. words.text(value) }, {  }) end
-	--: is_function(command.alias, { String }, { OfHledger })
-	function command.auto() return made({ "--auto" }, {}) end
-	--: is_function(command.auto, {  }, { OfHledger })
-	function command.forecast(value) if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {}) end
-	--: is_function(command.forecast, { Optional(String) }, { OfHledger })
-	function command.ignore_assertions() return made({ "--ignore-assertions" }, {}) end
-	--: is_function(command.ignore_assertions, {  }, { OfHledger })
-	function command.txn_balancing(value) return made({ "--txn-balancing=" .. words.text(value) }, {  }) end
-	--: is_function(command.txn_balancing, { String }, { OfHledger })
-	function command.infer_costs() return made({ "--infer-costs" }, {}) end
-	--: is_function(command.infer_costs, {  }, { OfHledger })
-	function command.infer_equity() return made({ "--infer-equity" }, {}) end
-	--: is_function(command.infer_equity, {  }, { OfHledger })
-	function command.infer_market_prices() return made({ "--infer-market-prices" }, {}) end
-	--: is_function(command.infer_market_prices, {  }, { OfHledger })
-	function command.pivot(value) return made({ "--pivot=" .. words.text(value) }, {  }) end
-	--: is_function(command.pivot, { String }, { OfHledger })
-	function command.strict() return made({ "--strict" }, {}) end
-	--: is_function(command.strict, {  }, { OfHledger })
-	function command.verbose_tags() return made({ "--verbose-tags" }, {}) end
-	--: is_function(command.verbose_tags, {  }, { OfHledger })
-	function command.begin(value) return made({ "--begin=" .. words.text(value) }, {  }) end
-	--: is_function(command.begin, { String }, { OfHledger })
-	function command.end_(value) return made({ "--end=" .. words.text(value) }, {  }) end
-	--: is_function(command.end_, { String }, { OfHledger })
-	function command.daily() return made({ "--daily" }, {}) end
-	--: is_function(command.daily, {  }, { OfHledger })
-	function command.weekly() return made({ "--weekly" }, {}) end
-	--: is_function(command.weekly, {  }, { OfHledger })
-	function command.monthly() return made({ "--monthly" }, {}) end
-	--: is_function(command.monthly, {  }, { OfHledger })
-	function command.quarterly() return made({ "--quarterly" }, {}) end
-	--: is_function(command.quarterly, {  }, { OfHledger })
-	function command.yearly() return made({ "--yearly" }, {}) end
-	--: is_function(command.yearly, {  }, { OfHledger })
-	function command.period(value) return made({ "--period=" .. words.text(value) }, {  }) end
-	--: is_function(command.period, { String }, { OfHledger })
-	function command.today(value) return made({ "--today=" .. words.text(value) }, {  }) end
-	--: is_function(command.today, { String }, { OfHledger })
-	function command.date2() return made({ "--date2" }, {}) end
-	--: is_function(command.date2, {  }, { OfHledger })
-	function command.unmarked() return made({ "--unmarked" }, {}) end
-	--: is_function(command.unmarked, {  }, { OfHledger })
-	function command.pending() return made({ "--pending" }, {}) end
-	--: is_function(command.pending, {  }, { OfHledger })
-	function command.cleared() return made({ "--cleared" }, {}) end
-	--: is_function(command.cleared, {  }, { OfHledger })
-	function command.real() return made({ "--real" }, {}) end
-	--: is_function(command.real, {  }, { OfHledger })
-	function command.empty() return made({ "--empty" }, {}) end
-	--: is_function(command.empty, {  }, { OfHledger })
-	function command.depth(value) return made({ "--depth=" .. words.text(value) }, {  }) end
-	--: is_function(command.depth, { String }, { OfHledger })
-	function command.cost() return made({ "--cost" }, {}) end
-	--: is_function(command.cost, {  }, { OfHledger })
-	function command.market() return made({ "--market" }, {}) end
-	--: is_function(command.market, {  }, { OfHledger })
-	function command.exchange(value) return made({ "--exchange=" .. words.text(value) }, {  }) end
-	--: is_function(command.exchange, { String }, { OfHledger })
-	function command.value(value) return made({ "--value=" .. words.text(value) }, {  }) end
-	--: is_function(command.value, { String }, { OfHledger })
-	function command.commodity_style(value) return made({ "--commodity-style=" .. words.text(value) }, {  }) end
-	--: is_function(command.commodity_style, { String }, { OfHledger })
-	function command.pretty(value) if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {}) end
-	--: is_function(command.pretty, { Optional(String) }, { OfHledger })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfHledger })
-	function command.tldr() return made({ "--tldr" }, {}) end
-	--: is_function(command.tldr, {  }, { OfHledger })
-	function command.info() return made({ "--info" }, {}) end
-	--: is_function(command.info, {  }, { OfHledger })
-	function command.man() return made({ "--man" }, {}) end
-	--: is_function(command.man, {  }, { OfHledger })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfHledger })
-	function command.debug(value) if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {}) end
-	--: is_function(command.debug, { Optional(String) }, { OfHledger })
-	function command.pager(value) return made({ "--pager=" .. words.text(value) }, {  }) end
-	--: is_function(command.pager, { String }, { OfHledger })
-	function command.color(value) return made({ "--color=" .. words.text(value) }, {  }) end
-	--: is_function(command.color, { String }, { OfHledger })
-	function command.colour() return made({ "--colour" }, {}) end
-	--: is_function(command.colour, {  }, { OfHledger })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfHledger)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ words.text(value) }, {})
+	end
+	function command.conf(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--conf=" .. words.text(value) }, {  })
+	end
+	function command.no_conf()
+		--: returns(OfHledger)
+		return made({ "--no-conf" }, {})
+	end
+	function command.file(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--file=" .. words.text(value) }, {  })
+	end
+	function command.rules(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--rules=" .. words.text(value) }, {  })
+	end
+	function command.alias(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--alias=" .. words.text(value) }, {  })
+	end
+	function command.auto()
+		--: returns(OfHledger)
+		return made({ "--auto" }, {})
+	end
+	function command.forecast(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledger)
+		if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {})
+	end
+	function command.ignore_assertions()
+		--: returns(OfHledger)
+		return made({ "--ignore-assertions" }, {})
+	end
+	function command.txn_balancing(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--txn-balancing=" .. words.text(value) }, {  })
+	end
+	function command.infer_costs()
+		--: returns(OfHledger)
+		return made({ "--infer-costs" }, {})
+	end
+	function command.infer_equity()
+		--: returns(OfHledger)
+		return made({ "--infer-equity" }, {})
+	end
+	function command.infer_market_prices()
+		--: returns(OfHledger)
+		return made({ "--infer-market-prices" }, {})
+	end
+	function command.pivot(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--pivot=" .. words.text(value) }, {  })
+	end
+	function command.strict()
+		--: returns(OfHledger)
+		return made({ "--strict" }, {})
+	end
+	function command.verbose_tags()
+		--: returns(OfHledger)
+		return made({ "--verbose-tags" }, {})
+	end
+	function command.begin(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--begin=" .. words.text(value) }, {  })
+	end
+	function command.end_(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--end=" .. words.text(value) }, {  })
+	end
+	function command.daily()
+		--: returns(OfHledger)
+		return made({ "--daily" }, {})
+	end
+	function command.weekly()
+		--: returns(OfHledger)
+		return made({ "--weekly" }, {})
+	end
+	function command.monthly()
+		--: returns(OfHledger)
+		return made({ "--monthly" }, {})
+	end
+	function command.quarterly()
+		--: returns(OfHledger)
+		return made({ "--quarterly" }, {})
+	end
+	function command.yearly()
+		--: returns(OfHledger)
+		return made({ "--yearly" }, {})
+	end
+	function command.period(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--period=" .. words.text(value) }, {  })
+	end
+	function command.today(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--today=" .. words.text(value) }, {  })
+	end
+	function command.date2()
+		--: returns(OfHledger)
+		return made({ "--date2" }, {})
+	end
+	function command.unmarked()
+		--: returns(OfHledger)
+		return made({ "--unmarked" }, {})
+	end
+	function command.pending()
+		--: returns(OfHledger)
+		return made({ "--pending" }, {})
+	end
+	function command.cleared()
+		--: returns(OfHledger)
+		return made({ "--cleared" }, {})
+	end
+	function command.real()
+		--: returns(OfHledger)
+		return made({ "--real" }, {})
+	end
+	function command.empty()
+		--: returns(OfHledger)
+		return made({ "--empty" }, {})
+	end
+	function command.depth(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--depth=" .. words.text(value) }, {  })
+	end
+	function command.cost()
+		--: returns(OfHledger)
+		return made({ "--cost" }, {})
+	end
+	function command.market()
+		--: returns(OfHledger)
+		return made({ "--market" }, {})
+	end
+	function command.exchange(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--exchange=" .. words.text(value) }, {  })
+	end
+	function command.value(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--value=" .. words.text(value) }, {  })
+	end
+	function command.commodity_style(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--commodity-style=" .. words.text(value) }, {  })
+	end
+	function command.pretty(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledger)
+		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+	end
+	function command.help()
+		--: returns(OfHledger)
+		return made({ "--help" }, {})
+	end
+	function command.tldr()
+		--: returns(OfHledger)
+		return made({ "--tldr" }, {})
+	end
+	function command.info()
+		--: returns(OfHledger)
+		return made({ "--info" }, {})
+	end
+	function command.man()
+		--: returns(OfHledger)
+		return made({ "--man" }, {})
+	end
+	function command.version()
+		--: returns(OfHledger)
+		return made({ "--version" }, {})
+	end
+	function command.debug(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledger)
+		if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {})
+	end
+	function command.pager(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--pager=" .. words.text(value) }, {  })
+	end
+	function command.color(value)
+		--: is(value, String)
+		--: returns(OfHledger)
+		return made({ "--color=" .. words.text(value) }, {  })
+	end
+	function command.colour()
+		--: returns(OfHledger)
+		return made({ "--colour" }, {})
+	end
 	M.itself = command
 end
 
@@ -130,131 +251,270 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfHledgerAccounts)
 		return { is = "hledger accounts", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfHledgerAccounts })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfHledgerAccounts))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("hledger", { "accounts" }, list)
-	 end
-	--: is_function(command.call, { List(OfHledgerAccounts) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfHledgerAccounts })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfHledgerAccounts })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfHledgerAccounts })
-	function command.used() return made({ "--used" }, {}) end
-	--: is_function(command.used, {  }, { OfHledgerAccounts })
-	function command.declared() return made({ "--declared" }, {}) end
-	--: is_function(command.declared, {  }, { OfHledgerAccounts })
-	function command.undeclared() return made({ "--undeclared" }, {}) end
-	--: is_function(command.undeclared, {  }, { OfHledgerAccounts })
-	function command.unused() return made({ "--unused" }, {}) end
-	--: is_function(command.unused, {  }, { OfHledgerAccounts })
-	function command.find() return made({ "--find" }, {}) end
-	--: is_function(command.find, {  }, { OfHledgerAccounts })
-	function command.directives() return made({ "--directives" }, {}) end
-	--: is_function(command.directives, {  }, { OfHledgerAccounts })
-	function command.locations() return made({ "--locations" }, {}) end
-	--: is_function(command.locations, {  }, { OfHledgerAccounts })
-	function command.types() return made({ "--types" }, {}) end
-	--: is_function(command.types, {  }, { OfHledgerAccounts })
-	function command.flat() return made({ "--flat" }, {}) end
-	--: is_function(command.flat, {  }, { OfHledgerAccounts })
-	function command.tree() return made({ "--tree" }, {}) end
-	--: is_function(command.tree, {  }, { OfHledgerAccounts })
-	function command.drop(value) return made({ "--drop=" .. words.number(value) }, {  }) end
-	--: is_function(command.drop, { Number }, { OfHledgerAccounts })
-	function command.file(value) return made({ "--file=" .. words.text(value) }, {  }) end
-	--: is_function(command.file, { String }, { OfHledgerAccounts })
-	function command.rules(value) return made({ "--rules=" .. words.text(value) }, {  }) end
-	--: is_function(command.rules, { String }, { OfHledgerAccounts })
-	function command.alias(value) return made({ "--alias=" .. words.text(value) }, {  }) end
-	--: is_function(command.alias, { String }, { OfHledgerAccounts })
-	function command.auto() return made({ "--auto" }, {}) end
-	--: is_function(command.auto, {  }, { OfHledgerAccounts })
-	function command.forecast(value) if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {}) end
-	--: is_function(command.forecast, { Optional(String) }, { OfHledgerAccounts })
-	function command.ignore_assertions() return made({ "--ignore-assertions" }, {}) end
-	--: is_function(command.ignore_assertions, {  }, { OfHledgerAccounts })
-	function command.txn_balancing(value) return made({ "--txn-balancing=" .. words.text(value) }, {  }) end
-	--: is_function(command.txn_balancing, { String }, { OfHledgerAccounts })
-	function command.infer_costs() return made({ "--infer-costs" }, {}) end
-	--: is_function(command.infer_costs, {  }, { OfHledgerAccounts })
-	function command.infer_equity() return made({ "--infer-equity" }, {}) end
-	--: is_function(command.infer_equity, {  }, { OfHledgerAccounts })
-	function command.infer_market_prices() return made({ "--infer-market-prices" }, {}) end
-	--: is_function(command.infer_market_prices, {  }, { OfHledgerAccounts })
-	function command.pivot(value) return made({ "--pivot=" .. words.text(value) }, {  }) end
-	--: is_function(command.pivot, { String }, { OfHledgerAccounts })
-	function command.strict() return made({ "--strict" }, {}) end
-	--: is_function(command.strict, {  }, { OfHledgerAccounts })
-	function command.verbose_tags() return made({ "--verbose-tags" }, {}) end
-	--: is_function(command.verbose_tags, {  }, { OfHledgerAccounts })
-	function command.begin(value) return made({ "--begin=" .. words.text(value) }, {  }) end
-	--: is_function(command.begin, { String }, { OfHledgerAccounts })
-	function command.end_(value) return made({ "--end=" .. words.text(value) }, {  }) end
-	--: is_function(command.end_, { String }, { OfHledgerAccounts })
-	function command.daily() return made({ "--daily" }, {}) end
-	--: is_function(command.daily, {  }, { OfHledgerAccounts })
-	function command.weekly() return made({ "--weekly" }, {}) end
-	--: is_function(command.weekly, {  }, { OfHledgerAccounts })
-	function command.monthly() return made({ "--monthly" }, {}) end
-	--: is_function(command.monthly, {  }, { OfHledgerAccounts })
-	function command.quarterly() return made({ "--quarterly" }, {}) end
-	--: is_function(command.quarterly, {  }, { OfHledgerAccounts })
-	function command.yearly() return made({ "--yearly" }, {}) end
-	--: is_function(command.yearly, {  }, { OfHledgerAccounts })
-	function command.period(value) return made({ "--period=" .. words.text(value) }, {  }) end
-	--: is_function(command.period, { String }, { OfHledgerAccounts })
-	function command.today(value) return made({ "--today=" .. words.text(value) }, {  }) end
-	--: is_function(command.today, { String }, { OfHledgerAccounts })
-	function command.date2() return made({ "--date2" }, {}) end
-	--: is_function(command.date2, {  }, { OfHledgerAccounts })
-	function command.unmarked() return made({ "--unmarked" }, {}) end
-	--: is_function(command.unmarked, {  }, { OfHledgerAccounts })
-	function command.pending() return made({ "--pending" }, {}) end
-	--: is_function(command.pending, {  }, { OfHledgerAccounts })
-	function command.cleared() return made({ "--cleared" }, {}) end
-	--: is_function(command.cleared, {  }, { OfHledgerAccounts })
-	function command.real() return made({ "--real" }, {}) end
-	--: is_function(command.real, {  }, { OfHledgerAccounts })
-	function command.empty() return made({ "--empty" }, {}) end
-	--: is_function(command.empty, {  }, { OfHledgerAccounts })
-	function command.depth(value) return made({ "--depth=" .. words.text(value) }, {  }) end
-	--: is_function(command.depth, { String }, { OfHledgerAccounts })
-	function command.cost() return made({ "--cost" }, {}) end
-	--: is_function(command.cost, {  }, { OfHledgerAccounts })
-	function command.market() return made({ "--market" }, {}) end
-	--: is_function(command.market, {  }, { OfHledgerAccounts })
-	function command.exchange(value) return made({ "--exchange=" .. words.text(value) }, {  }) end
-	--: is_function(command.exchange, { String }, { OfHledgerAccounts })
-	function command.value(value) return made({ "--value=" .. words.text(value) }, {  }) end
-	--: is_function(command.value, { String }, { OfHledgerAccounts })
-	function command.commodity_style(value) return made({ "--commodity-style=" .. words.text(value) }, {  }) end
-	--: is_function(command.commodity_style, { String }, { OfHledgerAccounts })
-	function command.pretty(value) if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {}) end
-	--: is_function(command.pretty, { Optional(String) }, { OfHledgerAccounts })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfHledgerAccounts })
-	function command.tldr() return made({ "--tldr" }, {}) end
-	--: is_function(command.tldr, {  }, { OfHledgerAccounts })
-	function command.info() return made({ "--info" }, {}) end
-	--: is_function(command.info, {  }, { OfHledgerAccounts })
-	function command.man() return made({ "--man" }, {}) end
-	--: is_function(command.man, {  }, { OfHledgerAccounts })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfHledgerAccounts })
-	function command.debug(value) if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {}) end
-	--: is_function(command.debug, { Optional(String) }, { OfHledgerAccounts })
-	function command.pager(value) return made({ "--pager=" .. words.text(value) }, {  }) end
-	--: is_function(command.pager, { String }, { OfHledgerAccounts })
-	function command.color(value) return made({ "--color=" .. words.text(value) }, {  }) end
-	--: is_function(command.color, { String }, { OfHledgerAccounts })
-	function command.colour() return made({ "--colour" }, {}) end
-	--: is_function(command.colour, {  }, { OfHledgerAccounts })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfHledgerAccounts)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ words.text(value) }, {})
+	end
+	function command.used()
+		--: returns(OfHledgerAccounts)
+		return made({ "--used" }, {})
+	end
+	function command.declared()
+		--: returns(OfHledgerAccounts)
+		return made({ "--declared" }, {})
+	end
+	function command.undeclared()
+		--: returns(OfHledgerAccounts)
+		return made({ "--undeclared" }, {})
+	end
+	function command.unused()
+		--: returns(OfHledgerAccounts)
+		return made({ "--unused" }, {})
+	end
+	function command.find()
+		--: returns(OfHledgerAccounts)
+		return made({ "--find" }, {})
+	end
+	function command.directives()
+		--: returns(OfHledgerAccounts)
+		return made({ "--directives" }, {})
+	end
+	function command.locations()
+		--: returns(OfHledgerAccounts)
+		return made({ "--locations" }, {})
+	end
+	function command.types()
+		--: returns(OfHledgerAccounts)
+		return made({ "--types" }, {})
+	end
+	function command.flat()
+		--: returns(OfHledgerAccounts)
+		return made({ "--flat" }, {})
+	end
+	function command.tree()
+		--: returns(OfHledgerAccounts)
+		return made({ "--tree" }, {})
+	end
+	function command.drop(value)
+		--: is(value, Number)
+		--: returns(OfHledgerAccounts)
+		return made({ "--drop=" .. words.number(value) }, {  })
+	end
+	function command.file(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--file=" .. words.text(value) }, {  })
+	end
+	function command.rules(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--rules=" .. words.text(value) }, {  })
+	end
+	function command.alias(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--alias=" .. words.text(value) }, {  })
+	end
+	function command.auto()
+		--: returns(OfHledgerAccounts)
+		return made({ "--auto" }, {})
+	end
+	function command.forecast(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledgerAccounts)
+		if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {})
+	end
+	function command.ignore_assertions()
+		--: returns(OfHledgerAccounts)
+		return made({ "--ignore-assertions" }, {})
+	end
+	function command.txn_balancing(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--txn-balancing=" .. words.text(value) }, {  })
+	end
+	function command.infer_costs()
+		--: returns(OfHledgerAccounts)
+		return made({ "--infer-costs" }, {})
+	end
+	function command.infer_equity()
+		--: returns(OfHledgerAccounts)
+		return made({ "--infer-equity" }, {})
+	end
+	function command.infer_market_prices()
+		--: returns(OfHledgerAccounts)
+		return made({ "--infer-market-prices" }, {})
+	end
+	function command.pivot(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--pivot=" .. words.text(value) }, {  })
+	end
+	function command.strict()
+		--: returns(OfHledgerAccounts)
+		return made({ "--strict" }, {})
+	end
+	function command.verbose_tags()
+		--: returns(OfHledgerAccounts)
+		return made({ "--verbose-tags" }, {})
+	end
+	function command.begin(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--begin=" .. words.text(value) }, {  })
+	end
+	function command.end_(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--end=" .. words.text(value) }, {  })
+	end
+	function command.daily()
+		--: returns(OfHledgerAccounts)
+		return made({ "--daily" }, {})
+	end
+	function command.weekly()
+		--: returns(OfHledgerAccounts)
+		return made({ "--weekly" }, {})
+	end
+	function command.monthly()
+		--: returns(OfHledgerAccounts)
+		return made({ "--monthly" }, {})
+	end
+	function command.quarterly()
+		--: returns(OfHledgerAccounts)
+		return made({ "--quarterly" }, {})
+	end
+	function command.yearly()
+		--: returns(OfHledgerAccounts)
+		return made({ "--yearly" }, {})
+	end
+	function command.period(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--period=" .. words.text(value) }, {  })
+	end
+	function command.today(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--today=" .. words.text(value) }, {  })
+	end
+	function command.date2()
+		--: returns(OfHledgerAccounts)
+		return made({ "--date2" }, {})
+	end
+	function command.unmarked()
+		--: returns(OfHledgerAccounts)
+		return made({ "--unmarked" }, {})
+	end
+	function command.pending()
+		--: returns(OfHledgerAccounts)
+		return made({ "--pending" }, {})
+	end
+	function command.cleared()
+		--: returns(OfHledgerAccounts)
+		return made({ "--cleared" }, {})
+	end
+	function command.real()
+		--: returns(OfHledgerAccounts)
+		return made({ "--real" }, {})
+	end
+	function command.empty()
+		--: returns(OfHledgerAccounts)
+		return made({ "--empty" }, {})
+	end
+	function command.depth(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--depth=" .. words.text(value) }, {  })
+	end
+	function command.cost()
+		--: returns(OfHledgerAccounts)
+		return made({ "--cost" }, {})
+	end
+	function command.market()
+		--: returns(OfHledgerAccounts)
+		return made({ "--market" }, {})
+	end
+	function command.exchange(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--exchange=" .. words.text(value) }, {  })
+	end
+	function command.value(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--value=" .. words.text(value) }, {  })
+	end
+	function command.commodity_style(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--commodity-style=" .. words.text(value) }, {  })
+	end
+	function command.pretty(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledgerAccounts)
+		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+	end
+	function command.help()
+		--: returns(OfHledgerAccounts)
+		return made({ "--help" }, {})
+	end
+	function command.tldr()
+		--: returns(OfHledgerAccounts)
+		return made({ "--tldr" }, {})
+	end
+	function command.info()
+		--: returns(OfHledgerAccounts)
+		return made({ "--info" }, {})
+	end
+	function command.man()
+		--: returns(OfHledgerAccounts)
+		return made({ "--man" }, {})
+	end
+	function command.version()
+		--: returns(OfHledgerAccounts)
+		return made({ "--version" }, {})
+	end
+	function command.debug(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledgerAccounts)
+		if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {})
+	end
+	function command.pager(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--pager=" .. words.text(value) }, {  })
+	end
+	function command.color(value)
+		--: is(value, String)
+		--: returns(OfHledgerAccounts)
+		return made({ "--color=" .. words.text(value) }, {  })
+	end
+	function command.colour()
+		--: returns(OfHledgerAccounts)
+		return made({ "--colour" }, {})
+	end
 	M.accounts = command
 end
 
@@ -265,165 +525,345 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfHledgerBalance)
 		return { is = "hledger balance", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfHledgerBalance })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfHledgerBalance))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("hledger", { "balance" }, list)
-	 end
-	--: is_function(command.call, { List(OfHledgerBalance) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfHledgerBalance })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfHledgerBalance })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfHledgerBalance })
-	function command.sum() return made({ "--sum" }, {}) end
-	--: is_function(command.sum, {  }, { OfHledgerBalance })
-	function command.valuechange() return made({ "--valuechange" }, {}) end
-	--: is_function(command.valuechange, {  }, { OfHledgerBalance })
-	function command.gain() return made({ "--gain" }, {}) end
-	--: is_function(command.gain, {  }, { OfHledgerBalance })
-	function command.budget(value) if value then return made({ "--budget=" .. words.text(value) }, {  }) end return made({ "--budget" }, {}) end
-	--: is_function(command.budget, { Optional(String) }, { OfHledgerBalance })
-	function command.count() return made({ "--count" }, {}) end
-	--: is_function(command.count, {  }, { OfHledgerBalance })
-	function command.change() return made({ "--change" }, {}) end
-	--: is_function(command.change, {  }, { OfHledgerBalance })
-	function command.cumulative() return made({ "--cumulative" }, {}) end
-	--: is_function(command.cumulative, {  }, { OfHledgerBalance })
-	function command.historical() return made({ "--historical" }, {}) end
-	--: is_function(command.historical, {  }, { OfHledgerBalance })
-	function command.flat() return made({ "--flat" }, {}) end
-	--: is_function(command.flat, {  }, { OfHledgerBalance })
-	function command.tree() return made({ "--tree" }, {}) end
-	--: is_function(command.tree, {  }, { OfHledgerBalance })
-	function command.drop(value) return made({ "--drop=" .. words.number(value) }, {  }) end
-	--: is_function(command.drop, { Number }, { OfHledgerBalance })
-	function command.declared() return made({ "--declared" }, {}) end
-	--: is_function(command.declared, {  }, { OfHledgerBalance })
-	function command.average() return made({ "--average" }, {}) end
-	--: is_function(command.average, {  }, { OfHledgerBalance })
-	function command.row_total() return made({ "--row-total" }, {}) end
-	--: is_function(command.row_total, {  }, { OfHledgerBalance })
-	function command.summary_only() return made({ "--summary-only" }, {}) end
-	--: is_function(command.summary_only, {  }, { OfHledgerBalance })
-	function command.no_total() return made({ "--no-total" }, {}) end
-	--: is_function(command.no_total, {  }, { OfHledgerBalance })
-	function command.no_elide() return made({ "--no-elide" }, {}) end
-	--: is_function(command.no_elide, {  }, { OfHledgerBalance })
-	function command.format(value) return made({ "--format=" .. words.text(value) }, {  }) end
-	--: is_function(command.format, { String }, { OfHledgerBalance })
-	function command.sort_amount() return made({ "--sort-amount" }, {}) end
-	--: is_function(command.sort_amount, {  }, { OfHledgerBalance })
-	function command.percent() return made({ "--percent" }, {}) end
-	--: is_function(command.percent, {  }, { OfHledgerBalance })
-	function command.related() return made({ "--related" }, {}) end
-	--: is_function(command.related, {  }, { OfHledgerBalance })
-	function command.invert() return made({ "--invert" }, {}) end
-	--: is_function(command.invert, {  }, { OfHledgerBalance })
-	function command.transpose() return made({ "--transpose" }, {}) end
-	--: is_function(command.transpose, {  }, { OfHledgerBalance })
-	function command.layout(value) return made({ "--layout=" .. words.text(value) }, {  }) end
-	--: is_function(command.layout, { String }, { OfHledgerBalance })
-	function command.base_url(value) return made({ "--base-url=" .. words.text(value) }, {  }) end
-	--: is_function(command.base_url, { String }, { OfHledgerBalance })
-	function command.output_format(value) return made({ "--output-format=" .. words.text(value) }, {  }) end
-	--: is_function(command.output_format, { String }, { OfHledgerBalance })
-	function command.output_file(value) return made({ "--output-file=" .. value.path }, { value }) end
-	--: is_function(command.output_file, { Place }, { OfHledgerBalance })
-	function command.file(value) return made({ "--file=" .. words.text(value) }, {  }) end
-	--: is_function(command.file, { String }, { OfHledgerBalance })
-	function command.rules(value) return made({ "--rules=" .. words.text(value) }, {  }) end
-	--: is_function(command.rules, { String }, { OfHledgerBalance })
-	function command.alias(value) return made({ "--alias=" .. words.text(value) }, {  }) end
-	--: is_function(command.alias, { String }, { OfHledgerBalance })
-	function command.auto() return made({ "--auto" }, {}) end
-	--: is_function(command.auto, {  }, { OfHledgerBalance })
-	function command.forecast(value) if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {}) end
-	--: is_function(command.forecast, { Optional(String) }, { OfHledgerBalance })
-	function command.ignore_assertions() return made({ "--ignore-assertions" }, {}) end
-	--: is_function(command.ignore_assertions, {  }, { OfHledgerBalance })
-	function command.txn_balancing(value) return made({ "--txn-balancing=" .. words.text(value) }, {  }) end
-	--: is_function(command.txn_balancing, { String }, { OfHledgerBalance })
-	function command.infer_costs() return made({ "--infer-costs" }, {}) end
-	--: is_function(command.infer_costs, {  }, { OfHledgerBalance })
-	function command.infer_equity() return made({ "--infer-equity" }, {}) end
-	--: is_function(command.infer_equity, {  }, { OfHledgerBalance })
-	function command.infer_market_prices() return made({ "--infer-market-prices" }, {}) end
-	--: is_function(command.infer_market_prices, {  }, { OfHledgerBalance })
-	function command.pivot(value) return made({ "--pivot=" .. words.text(value) }, {  }) end
-	--: is_function(command.pivot, { String }, { OfHledgerBalance })
-	function command.strict() return made({ "--strict" }, {}) end
-	--: is_function(command.strict, {  }, { OfHledgerBalance })
-	function command.verbose_tags() return made({ "--verbose-tags" }, {}) end
-	--: is_function(command.verbose_tags, {  }, { OfHledgerBalance })
-	function command.begin(value) return made({ "--begin=" .. words.text(value) }, {  }) end
-	--: is_function(command.begin, { String }, { OfHledgerBalance })
-	function command.end_(value) return made({ "--end=" .. words.text(value) }, {  }) end
-	--: is_function(command.end_, { String }, { OfHledgerBalance })
-	function command.daily() return made({ "--daily" }, {}) end
-	--: is_function(command.daily, {  }, { OfHledgerBalance })
-	function command.weekly() return made({ "--weekly" }, {}) end
-	--: is_function(command.weekly, {  }, { OfHledgerBalance })
-	function command.monthly() return made({ "--monthly" }, {}) end
-	--: is_function(command.monthly, {  }, { OfHledgerBalance })
-	function command.quarterly() return made({ "--quarterly" }, {}) end
-	--: is_function(command.quarterly, {  }, { OfHledgerBalance })
-	function command.yearly() return made({ "--yearly" }, {}) end
-	--: is_function(command.yearly, {  }, { OfHledgerBalance })
-	function command.period(value) return made({ "--period=" .. words.text(value) }, {  }) end
-	--: is_function(command.period, { String }, { OfHledgerBalance })
-	function command.today(value) return made({ "--today=" .. words.text(value) }, {  }) end
-	--: is_function(command.today, { String }, { OfHledgerBalance })
-	function command.date2() return made({ "--date2" }, {}) end
-	--: is_function(command.date2, {  }, { OfHledgerBalance })
-	function command.unmarked() return made({ "--unmarked" }, {}) end
-	--: is_function(command.unmarked, {  }, { OfHledgerBalance })
-	function command.pending() return made({ "--pending" }, {}) end
-	--: is_function(command.pending, {  }, { OfHledgerBalance })
-	function command.cleared() return made({ "--cleared" }, {}) end
-	--: is_function(command.cleared, {  }, { OfHledgerBalance })
-	function command.real() return made({ "--real" }, {}) end
-	--: is_function(command.real, {  }, { OfHledgerBalance })
-	function command.empty() return made({ "--empty" }, {}) end
-	--: is_function(command.empty, {  }, { OfHledgerBalance })
-	function command.depth(value) return made({ "--depth=" .. words.text(value) }, {  }) end
-	--: is_function(command.depth, { String }, { OfHledgerBalance })
-	function command.cost() return made({ "--cost" }, {}) end
-	--: is_function(command.cost, {  }, { OfHledgerBalance })
-	function command.market() return made({ "--market" }, {}) end
-	--: is_function(command.market, {  }, { OfHledgerBalance })
-	function command.exchange(value) return made({ "--exchange=" .. words.text(value) }, {  }) end
-	--: is_function(command.exchange, { String }, { OfHledgerBalance })
-	function command.value(value) return made({ "--value=" .. words.text(value) }, {  }) end
-	--: is_function(command.value, { String }, { OfHledgerBalance })
-	function command.commodity_style(value) return made({ "--commodity-style=" .. words.text(value) }, {  }) end
-	--: is_function(command.commodity_style, { String }, { OfHledgerBalance })
-	function command.pretty(value) if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {}) end
-	--: is_function(command.pretty, { Optional(String) }, { OfHledgerBalance })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfHledgerBalance })
-	function command.tldr() return made({ "--tldr" }, {}) end
-	--: is_function(command.tldr, {  }, { OfHledgerBalance })
-	function command.info() return made({ "--info" }, {}) end
-	--: is_function(command.info, {  }, { OfHledgerBalance })
-	function command.man() return made({ "--man" }, {}) end
-	--: is_function(command.man, {  }, { OfHledgerBalance })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfHledgerBalance })
-	function command.debug(value) if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {}) end
-	--: is_function(command.debug, { Optional(String) }, { OfHledgerBalance })
-	function command.pager(value) return made({ "--pager=" .. words.text(value) }, {  }) end
-	--: is_function(command.pager, { String }, { OfHledgerBalance })
-	function command.color(value) return made({ "--color=" .. words.text(value) }, {  }) end
-	--: is_function(command.color, { String }, { OfHledgerBalance })
-	function command.colour() return made({ "--colour" }, {}) end
-	--: is_function(command.colour, {  }, { OfHledgerBalance })
-	function command._11_00(value) return made({ "-11.00", words.text(value) }, {  }) end
-	--: is_function(command._11_00, { String }, { OfHledgerBalance })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfHledgerBalance)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ words.text(value) }, {})
+	end
+	function command.sum()
+		--: returns(OfHledgerBalance)
+		return made({ "--sum" }, {})
+	end
+	function command.valuechange()
+		--: returns(OfHledgerBalance)
+		return made({ "--valuechange" }, {})
+	end
+	function command.gain()
+		--: returns(OfHledgerBalance)
+		return made({ "--gain" }, {})
+	end
+	function command.budget(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledgerBalance)
+		if value then return made({ "--budget=" .. words.text(value) }, {  }) end return made({ "--budget" }, {})
+	end
+	function command.count()
+		--: returns(OfHledgerBalance)
+		return made({ "--count" }, {})
+	end
+	function command.change()
+		--: returns(OfHledgerBalance)
+		return made({ "--change" }, {})
+	end
+	function command.cumulative()
+		--: returns(OfHledgerBalance)
+		return made({ "--cumulative" }, {})
+	end
+	function command.historical()
+		--: returns(OfHledgerBalance)
+		return made({ "--historical" }, {})
+	end
+	function command.flat()
+		--: returns(OfHledgerBalance)
+		return made({ "--flat" }, {})
+	end
+	function command.tree()
+		--: returns(OfHledgerBalance)
+		return made({ "--tree" }, {})
+	end
+	function command.drop(value)
+		--: is(value, Number)
+		--: returns(OfHledgerBalance)
+		return made({ "--drop=" .. words.number(value) }, {  })
+	end
+	function command.declared()
+		--: returns(OfHledgerBalance)
+		return made({ "--declared" }, {})
+	end
+	function command.average()
+		--: returns(OfHledgerBalance)
+		return made({ "--average" }, {})
+	end
+	function command.row_total()
+		--: returns(OfHledgerBalance)
+		return made({ "--row-total" }, {})
+	end
+	function command.summary_only()
+		--: returns(OfHledgerBalance)
+		return made({ "--summary-only" }, {})
+	end
+	function command.no_total()
+		--: returns(OfHledgerBalance)
+		return made({ "--no-total" }, {})
+	end
+	function command.no_elide()
+		--: returns(OfHledgerBalance)
+		return made({ "--no-elide" }, {})
+	end
+	function command.format(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--format=" .. words.text(value) }, {  })
+	end
+	function command.sort_amount()
+		--: returns(OfHledgerBalance)
+		return made({ "--sort-amount" }, {})
+	end
+	function command.percent()
+		--: returns(OfHledgerBalance)
+		return made({ "--percent" }, {})
+	end
+	function command.related()
+		--: returns(OfHledgerBalance)
+		return made({ "--related" }, {})
+	end
+	function command.invert()
+		--: returns(OfHledgerBalance)
+		return made({ "--invert" }, {})
+	end
+	function command.transpose()
+		--: returns(OfHledgerBalance)
+		return made({ "--transpose" }, {})
+	end
+	function command.layout(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--layout=" .. words.text(value) }, {  })
+	end
+	function command.base_url(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--base-url=" .. words.text(value) }, {  })
+	end
+	function command.output_format(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--output-format=" .. words.text(value) }, {  })
+	end
+	function command.output_file(value)
+		--: is(value, Place)
+		--: returns(OfHledgerBalance)
+		return made({ "--output-file=" .. value.path }, { value })
+	end
+	function command.file(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--file=" .. words.text(value) }, {  })
+	end
+	function command.rules(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--rules=" .. words.text(value) }, {  })
+	end
+	function command.alias(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--alias=" .. words.text(value) }, {  })
+	end
+	function command.auto()
+		--: returns(OfHledgerBalance)
+		return made({ "--auto" }, {})
+	end
+	function command.forecast(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledgerBalance)
+		if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {})
+	end
+	function command.ignore_assertions()
+		--: returns(OfHledgerBalance)
+		return made({ "--ignore-assertions" }, {})
+	end
+	function command.txn_balancing(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--txn-balancing=" .. words.text(value) }, {  })
+	end
+	function command.infer_costs()
+		--: returns(OfHledgerBalance)
+		return made({ "--infer-costs" }, {})
+	end
+	function command.infer_equity()
+		--: returns(OfHledgerBalance)
+		return made({ "--infer-equity" }, {})
+	end
+	function command.infer_market_prices()
+		--: returns(OfHledgerBalance)
+		return made({ "--infer-market-prices" }, {})
+	end
+	function command.pivot(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--pivot=" .. words.text(value) }, {  })
+	end
+	function command.strict()
+		--: returns(OfHledgerBalance)
+		return made({ "--strict" }, {})
+	end
+	function command.verbose_tags()
+		--: returns(OfHledgerBalance)
+		return made({ "--verbose-tags" }, {})
+	end
+	function command.begin(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--begin=" .. words.text(value) }, {  })
+	end
+	function command.end_(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--end=" .. words.text(value) }, {  })
+	end
+	function command.daily()
+		--: returns(OfHledgerBalance)
+		return made({ "--daily" }, {})
+	end
+	function command.weekly()
+		--: returns(OfHledgerBalance)
+		return made({ "--weekly" }, {})
+	end
+	function command.monthly()
+		--: returns(OfHledgerBalance)
+		return made({ "--monthly" }, {})
+	end
+	function command.quarterly()
+		--: returns(OfHledgerBalance)
+		return made({ "--quarterly" }, {})
+	end
+	function command.yearly()
+		--: returns(OfHledgerBalance)
+		return made({ "--yearly" }, {})
+	end
+	function command.period(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--period=" .. words.text(value) }, {  })
+	end
+	function command.today(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--today=" .. words.text(value) }, {  })
+	end
+	function command.date2()
+		--: returns(OfHledgerBalance)
+		return made({ "--date2" }, {})
+	end
+	function command.unmarked()
+		--: returns(OfHledgerBalance)
+		return made({ "--unmarked" }, {})
+	end
+	function command.pending()
+		--: returns(OfHledgerBalance)
+		return made({ "--pending" }, {})
+	end
+	function command.cleared()
+		--: returns(OfHledgerBalance)
+		return made({ "--cleared" }, {})
+	end
+	function command.real()
+		--: returns(OfHledgerBalance)
+		return made({ "--real" }, {})
+	end
+	function command.empty()
+		--: returns(OfHledgerBalance)
+		return made({ "--empty" }, {})
+	end
+	function command.depth(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--depth=" .. words.text(value) }, {  })
+	end
+	function command.cost()
+		--: returns(OfHledgerBalance)
+		return made({ "--cost" }, {})
+	end
+	function command.market()
+		--: returns(OfHledgerBalance)
+		return made({ "--market" }, {})
+	end
+	function command.exchange(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--exchange=" .. words.text(value) }, {  })
+	end
+	function command.value(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--value=" .. words.text(value) }, {  })
+	end
+	function command.commodity_style(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--commodity-style=" .. words.text(value) }, {  })
+	end
+	function command.pretty(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledgerBalance)
+		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+	end
+	function command.help()
+		--: returns(OfHledgerBalance)
+		return made({ "--help" }, {})
+	end
+	function command.tldr()
+		--: returns(OfHledgerBalance)
+		return made({ "--tldr" }, {})
+	end
+	function command.info()
+		--: returns(OfHledgerBalance)
+		return made({ "--info" }, {})
+	end
+	function command.man()
+		--: returns(OfHledgerBalance)
+		return made({ "--man" }, {})
+	end
+	function command.version()
+		--: returns(OfHledgerBalance)
+		return made({ "--version" }, {})
+	end
+	function command.debug(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledgerBalance)
+		if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {})
+	end
+	function command.pager(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--pager=" .. words.text(value) }, {  })
+	end
+	function command.color(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "--color=" .. words.text(value) }, {  })
+	end
+	function command.colour()
+		--: returns(OfHledgerBalance)
+		return made({ "--colour" }, {})
+	end
+	function command._11_00(value)
+		--: is(value, String)
+		--: returns(OfHledgerBalance)
+		return made({ "-11.00", words.text(value) }, {  })
+	end
 	M.balance = command
 end
 
@@ -434,127 +874,266 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfHledgerPrint)
 		return { is = "hledger print", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfHledgerPrint })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfHledgerPrint))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("hledger", { "print" }, list)
-	 end
-	--: is_function(command.call, { List(OfHledgerPrint) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfHledgerPrint })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfHledgerPrint })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfHledgerPrint })
-	function command.explicit() return made({ "--explicit" }, {}) end
-	--: is_function(command.explicit, {  }, { OfHledgerPrint })
-	function command.invert() return made({ "--invert" }, {}) end
-	--: is_function(command.invert, {  }, { OfHledgerPrint })
-	function command.locations() return made({ "--locations" }, {}) end
-	--: is_function(command.locations, {  }, { OfHledgerPrint })
-	function command.match(value) return made({ "--match=" .. words.text(value) }, {  }) end
-	--: is_function(command.match, { String }, { OfHledgerPrint })
-	function command.new() return made({ "--new" }, {}) end
-	--: is_function(command.new, {  }, { OfHledgerPrint })
-	function command.round(value) return made({ "--round=" .. words.text(value) }, {  }) end
-	--: is_function(command.round, { String }, { OfHledgerPrint })
-	function command.base_url(value) return made({ "--base-url=" .. words.text(value) }, {  }) end
-	--: is_function(command.base_url, { String }, { OfHledgerPrint })
-	function command.output_format(value) return made({ "--output-format=" .. words.text(value) }, {  }) end
-	--: is_function(command.output_format, { String }, { OfHledgerPrint })
-	function command.output_file(value) return made({ "--output-file=" .. value.path }, { value }) end
-	--: is_function(command.output_file, { Place }, { OfHledgerPrint })
-	function command.file(value) return made({ "--file=" .. words.text(value) }, {  }) end
-	--: is_function(command.file, { String }, { OfHledgerPrint })
-	function command.rules(value) return made({ "--rules=" .. words.text(value) }, {  }) end
-	--: is_function(command.rules, { String }, { OfHledgerPrint })
-	function command.alias(value) return made({ "--alias=" .. words.text(value) }, {  }) end
-	--: is_function(command.alias, { String }, { OfHledgerPrint })
-	function command.auto() return made({ "--auto" }, {}) end
-	--: is_function(command.auto, {  }, { OfHledgerPrint })
-	function command.forecast(value) if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {}) end
-	--: is_function(command.forecast, { Optional(String) }, { OfHledgerPrint })
-	function command.ignore_assertions() return made({ "--ignore-assertions" }, {}) end
-	--: is_function(command.ignore_assertions, {  }, { OfHledgerPrint })
-	function command.txn_balancing(value) return made({ "--txn-balancing=" .. words.text(value) }, {  }) end
-	--: is_function(command.txn_balancing, { String }, { OfHledgerPrint })
-	function command.infer_costs() return made({ "--infer-costs" }, {}) end
-	--: is_function(command.infer_costs, {  }, { OfHledgerPrint })
-	function command.infer_equity() return made({ "--infer-equity" }, {}) end
-	--: is_function(command.infer_equity, {  }, { OfHledgerPrint })
-	function command.infer_market_prices() return made({ "--infer-market-prices" }, {}) end
-	--: is_function(command.infer_market_prices, {  }, { OfHledgerPrint })
-	function command.pivot(value) return made({ "--pivot=" .. words.text(value) }, {  }) end
-	--: is_function(command.pivot, { String }, { OfHledgerPrint })
-	function command.strict() return made({ "--strict" }, {}) end
-	--: is_function(command.strict, {  }, { OfHledgerPrint })
-	function command.verbose_tags() return made({ "--verbose-tags" }, {}) end
-	--: is_function(command.verbose_tags, {  }, { OfHledgerPrint })
-	function command.begin(value) return made({ "--begin=" .. words.text(value) }, {  }) end
-	--: is_function(command.begin, { String }, { OfHledgerPrint })
-	function command.end_(value) return made({ "--end=" .. words.text(value) }, {  }) end
-	--: is_function(command.end_, { String }, { OfHledgerPrint })
-	function command.daily() return made({ "--daily" }, {}) end
-	--: is_function(command.daily, {  }, { OfHledgerPrint })
-	function command.weekly() return made({ "--weekly" }, {}) end
-	--: is_function(command.weekly, {  }, { OfHledgerPrint })
-	function command.monthly() return made({ "--monthly" }, {}) end
-	--: is_function(command.monthly, {  }, { OfHledgerPrint })
-	function command.quarterly() return made({ "--quarterly" }, {}) end
-	--: is_function(command.quarterly, {  }, { OfHledgerPrint })
-	function command.yearly() return made({ "--yearly" }, {}) end
-	--: is_function(command.yearly, {  }, { OfHledgerPrint })
-	function command.period(value) return made({ "--period=" .. words.text(value) }, {  }) end
-	--: is_function(command.period, { String }, { OfHledgerPrint })
-	function command.today(value) return made({ "--today=" .. words.text(value) }, {  }) end
-	--: is_function(command.today, { String }, { OfHledgerPrint })
-	function command.date2() return made({ "--date2" }, {}) end
-	--: is_function(command.date2, {  }, { OfHledgerPrint })
-	function command.unmarked() return made({ "--unmarked" }, {}) end
-	--: is_function(command.unmarked, {  }, { OfHledgerPrint })
-	function command.pending() return made({ "--pending" }, {}) end
-	--: is_function(command.pending, {  }, { OfHledgerPrint })
-	function command.cleared() return made({ "--cleared" }, {}) end
-	--: is_function(command.cleared, {  }, { OfHledgerPrint })
-	function command.real() return made({ "--real" }, {}) end
-	--: is_function(command.real, {  }, { OfHledgerPrint })
-	function command.empty() return made({ "--empty" }, {}) end
-	--: is_function(command.empty, {  }, { OfHledgerPrint })
-	function command.depth(value) return made({ "--depth=" .. words.text(value) }, {  }) end
-	--: is_function(command.depth, { String }, { OfHledgerPrint })
-	function command.cost() return made({ "--cost" }, {}) end
-	--: is_function(command.cost, {  }, { OfHledgerPrint })
-	function command.market() return made({ "--market" }, {}) end
-	--: is_function(command.market, {  }, { OfHledgerPrint })
-	function command.exchange(value) return made({ "--exchange=" .. words.text(value) }, {  }) end
-	--: is_function(command.exchange, { String }, { OfHledgerPrint })
-	function command.value(value) return made({ "--value=" .. words.text(value) }, {  }) end
-	--: is_function(command.value, { String }, { OfHledgerPrint })
-	function command.commodity_style(value) return made({ "--commodity-style=" .. words.text(value) }, {  }) end
-	--: is_function(command.commodity_style, { String }, { OfHledgerPrint })
-	function command.pretty(value) if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {}) end
-	--: is_function(command.pretty, { Optional(String) }, { OfHledgerPrint })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfHledgerPrint })
-	function command.tldr() return made({ "--tldr" }, {}) end
-	--: is_function(command.tldr, {  }, { OfHledgerPrint })
-	function command.info() return made({ "--info" }, {}) end
-	--: is_function(command.info, {  }, { OfHledgerPrint })
-	function command.man() return made({ "--man" }, {}) end
-	--: is_function(command.man, {  }, { OfHledgerPrint })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfHledgerPrint })
-	function command.debug(value) if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {}) end
-	--: is_function(command.debug, { Optional(String) }, { OfHledgerPrint })
-	function command.pager(value) return made({ "--pager=" .. words.text(value) }, {  }) end
-	--: is_function(command.pager, { String }, { OfHledgerPrint })
-	function command.color(value) return made({ "--color=" .. words.text(value) }, {  }) end
-	--: is_function(command.color, { String }, { OfHledgerPrint })
-	function command.colour() return made({ "--colour" }, {}) end
-	--: is_function(command.colour, {  }, { OfHledgerPrint })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfHledgerPrint)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ words.text(value) }, {})
+	end
+	function command.explicit()
+		--: returns(OfHledgerPrint)
+		return made({ "--explicit" }, {})
+	end
+	function command.invert()
+		--: returns(OfHledgerPrint)
+		return made({ "--invert" }, {})
+	end
+	function command.locations()
+		--: returns(OfHledgerPrint)
+		return made({ "--locations" }, {})
+	end
+	function command.match(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--match=" .. words.text(value) }, {  })
+	end
+	function command.new()
+		--: returns(OfHledgerPrint)
+		return made({ "--new" }, {})
+	end
+	function command.round(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--round=" .. words.text(value) }, {  })
+	end
+	function command.base_url(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--base-url=" .. words.text(value) }, {  })
+	end
+	function command.output_format(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--output-format=" .. words.text(value) }, {  })
+	end
+	function command.output_file(value)
+		--: is(value, Place)
+		--: returns(OfHledgerPrint)
+		return made({ "--output-file=" .. value.path }, { value })
+	end
+	function command.file(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--file=" .. words.text(value) }, {  })
+	end
+	function command.rules(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--rules=" .. words.text(value) }, {  })
+	end
+	function command.alias(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--alias=" .. words.text(value) }, {  })
+	end
+	function command.auto()
+		--: returns(OfHledgerPrint)
+		return made({ "--auto" }, {})
+	end
+	function command.forecast(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledgerPrint)
+		if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {})
+	end
+	function command.ignore_assertions()
+		--: returns(OfHledgerPrint)
+		return made({ "--ignore-assertions" }, {})
+	end
+	function command.txn_balancing(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--txn-balancing=" .. words.text(value) }, {  })
+	end
+	function command.infer_costs()
+		--: returns(OfHledgerPrint)
+		return made({ "--infer-costs" }, {})
+	end
+	function command.infer_equity()
+		--: returns(OfHledgerPrint)
+		return made({ "--infer-equity" }, {})
+	end
+	function command.infer_market_prices()
+		--: returns(OfHledgerPrint)
+		return made({ "--infer-market-prices" }, {})
+	end
+	function command.pivot(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--pivot=" .. words.text(value) }, {  })
+	end
+	function command.strict()
+		--: returns(OfHledgerPrint)
+		return made({ "--strict" }, {})
+	end
+	function command.verbose_tags()
+		--: returns(OfHledgerPrint)
+		return made({ "--verbose-tags" }, {})
+	end
+	function command.begin(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--begin=" .. words.text(value) }, {  })
+	end
+	function command.end_(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--end=" .. words.text(value) }, {  })
+	end
+	function command.daily()
+		--: returns(OfHledgerPrint)
+		return made({ "--daily" }, {})
+	end
+	function command.weekly()
+		--: returns(OfHledgerPrint)
+		return made({ "--weekly" }, {})
+	end
+	function command.monthly()
+		--: returns(OfHledgerPrint)
+		return made({ "--monthly" }, {})
+	end
+	function command.quarterly()
+		--: returns(OfHledgerPrint)
+		return made({ "--quarterly" }, {})
+	end
+	function command.yearly()
+		--: returns(OfHledgerPrint)
+		return made({ "--yearly" }, {})
+	end
+	function command.period(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--period=" .. words.text(value) }, {  })
+	end
+	function command.today(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--today=" .. words.text(value) }, {  })
+	end
+	function command.date2()
+		--: returns(OfHledgerPrint)
+		return made({ "--date2" }, {})
+	end
+	function command.unmarked()
+		--: returns(OfHledgerPrint)
+		return made({ "--unmarked" }, {})
+	end
+	function command.pending()
+		--: returns(OfHledgerPrint)
+		return made({ "--pending" }, {})
+	end
+	function command.cleared()
+		--: returns(OfHledgerPrint)
+		return made({ "--cleared" }, {})
+	end
+	function command.real()
+		--: returns(OfHledgerPrint)
+		return made({ "--real" }, {})
+	end
+	function command.empty()
+		--: returns(OfHledgerPrint)
+		return made({ "--empty" }, {})
+	end
+	function command.depth(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--depth=" .. words.text(value) }, {  })
+	end
+	function command.cost()
+		--: returns(OfHledgerPrint)
+		return made({ "--cost" }, {})
+	end
+	function command.market()
+		--: returns(OfHledgerPrint)
+		return made({ "--market" }, {})
+	end
+	function command.exchange(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--exchange=" .. words.text(value) }, {  })
+	end
+	function command.value(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--value=" .. words.text(value) }, {  })
+	end
+	function command.commodity_style(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--commodity-style=" .. words.text(value) }, {  })
+	end
+	function command.pretty(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledgerPrint)
+		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+	end
+	function command.help()
+		--: returns(OfHledgerPrint)
+		return made({ "--help" }, {})
+	end
+	function command.tldr()
+		--: returns(OfHledgerPrint)
+		return made({ "--tldr" }, {})
+	end
+	function command.info()
+		--: returns(OfHledgerPrint)
+		return made({ "--info" }, {})
+	end
+	function command.man()
+		--: returns(OfHledgerPrint)
+		return made({ "--man" }, {})
+	end
+	function command.version()
+		--: returns(OfHledgerPrint)
+		return made({ "--version" }, {})
+	end
+	function command.debug(value)
+		--: is(value, Optional(String))
+		--: returns(OfHledgerPrint)
+		if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {})
+	end
+	function command.pager(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--pager=" .. words.text(value) }, {  })
+	end
+	function command.color(value)
+		--: is(value, String)
+		--: returns(OfHledgerPrint)
+		return made({ "--color=" .. words.text(value) }, {  })
+	end
+	function command.colour()
+		--: returns(OfHledgerPrint)
+		return made({ "--colour" }, {})
+	end
 	M.print = command
 end
 

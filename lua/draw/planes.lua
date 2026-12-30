@@ -45,6 +45,7 @@ M.MOST_SIDE = 2 ^ 16 - 1
 
 function M.layout(p)
 	--: is(p, Format)
+	--: returns(Layout)
 	local bytes = p.depth + p.shift > 8 and 2 or 1
 	local w, h = ceil(p.w / 2 ^ p.shift_x), ceil(p.h / 2 ^ p.shift_y)
 	local pitch, color = p.w * bytes, w * bytes * p.step
@@ -52,7 +53,6 @@ function M.layout(p)
 	return { bytes = bytes, pitch = pitch, at_u = at_u, at_v = p.step == 2 and at_u + bytes or at_u + color * h, pitch_color = color, color_w = w, color_h = h,
 		size = at_u + color * h * (p.step == 2 and 1 or 2) }
 end
---: is_function(M.layout, { Format }, { Layout })
 
 -- The fields in the order in which pack writes them, with the smallest and the largest value.
 local FIELDS = { { 8, 16 }, { 0, 8 }, { 1, 2 }, { 0, 2 }, { 0, 2 }, { 0, 1 }, { 0, 1 }, { 1, #M.MATRICES }, { 0, 1 } }
@@ -60,16 +60,17 @@ local FIELDS = { { 8, 16 }, { 0, 8 }, { 1, 2 }, { 0, 2 }, { 0, 2 }, { 0, 1 }, { 
 
 function M.pack(p)
 	--: is(p, Format)
+	--: returns(Number, Number)
 	local format = 0
 	for index, value in ipairs({ p.depth, p.shift, p.step, p.shift_x, p.shift_y, p.siting_x, p.siting_y, p.matrix, p.is_full and 1 or 0 }) do
 		format = format + value * 32 ^ (index - 1)
 	end
 	return format, p.w * 2 ^ 16 + p.h
 end
---: is_function(M.pack, { Format }, { Number, Number })
 
 function M.unpack(format, size)
 	--: is(format, Number); is(size, Number)
+	--: returns(Optional(Format))
 	local values = {} --: is(values, List(Number))
 	for index, field in ipairs(FIELDS) do
 		local value = floor(format / 32 ^ (index - 1)) % 32
@@ -83,10 +84,10 @@ function M.unpack(format, size)
 	return { w = w, h = h, depth = depth, shift = shift, step = values[3] or 1, shift_x = values[4] or 0, shift_y = values[5] or 0, siting_x = values[6] or 0,
 		siting_y = values[7] or 0, matrix = values[8] or 1, is_full = values[9] == 1 }
 end
---: is_function(M.unpack, { Number, Number }, { Optional(Format) })
 
 function M.coefficients(p)
 	--: is(p, Format)
+	--: returns(List(Number))
 	local own = M.MATRICES[p.matrix] or { 0.2126, 0.0722 }
 	local kr, kb = own[1], own[2]
 	local kg = 1 - kr - kb
@@ -103,27 +104,27 @@ function M.coefficients(p)
 	end
 	return out
 end
---: is_function(M.coefficients, { Format }, { List(Number) })
 
 function M.fit(p, ratio)
 	--: is(p, Planes); is(ratio, Number)
+	--: returns(Number, Number)
 	-- The tolerance is for boxes that were rounded to whole pixels.
 	local n = max(1, min(MOST, floor(ratio * 1.005)))
 	local w, h = ceil(p.w / n), ceil(p.h / n)
 	if p.turned % 2 == 1 then return h, w end
 	return w, h
 end
---: is_function(M.fit, { Planes, Number }, { Number, Number })
 
 function M.image(memory, p, across, down)
 	--: is(memory, memories.Memory); is(p, Planes); is(across, Number); is(down, Number)
+	--: returns(Image)
 	local layout, all, bytes = M.layout(p), M.coefficients(p), p.words:bytes()
 	local wide = layout.bytes == 2
 	local function sample(at)
 		--: is(at, Number)
+		--: returns(Number)
 		return wide and bytes:get(at) + 256 * bytes:get(at + 1) or bytes:get(at)
 	end
-	--: is_function(sample, { Number }, { Number })
 	local ya, r0, g0, b0 = all[1] or 0, all[4] or 0, all[8] or 0, all[12] or 0
 	local rv, gu, gv, bu = all[3] or 0, all[6] or 0, all[7] or 0, all[10] or 0
 	local w, h, turned = across, down, p.turned
@@ -134,8 +135,11 @@ function M.image(memory, p, across, down)
 	if turned == 1 then first, right, below = h - 1, h, -1
 	elseif turned == 2 then first, right, below = w * h - 1, -1, -w
 	elseif turned == 3 then first, right, below = (w - 1) * h, -h, 1 end
-	local function level(v) return v <= 0 and 0 or v >= 1 and 255 or floor(v * 255 + 0.5) end
-	--: is_function(level, { Number }, { Number })
+	local function level(v)
+		--: is(v, Number)
+		--: returns(Number)
+		return v <= 0 and 0 or v >= 1 and 255 or floor(v * 255 + 0.5)
+	end
 	local size, wider, higher = layout.bytes * p.step, p.w / w, p.h / h
 	for y = 0, h - 1 do
 		-- Whole pixels, and the nearest chroma sample, which is faster than interpolating.
@@ -156,6 +160,5 @@ function M.image(memory, p, across, down)
 	end
 	return { px = px, w = across, h = down }
 end
---: is_function(M.image, { memories.Memory, Planes, Number, Number }, { Image })
 
 return M

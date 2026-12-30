@@ -15,6 +15,7 @@ local services = require("net.service")
 -- WMO code table 4677, as Open-Meteo uses it.
 local function sky_of(code)
 	--: is(code, Optional(Number))
+	--: returns(OneOf("clear", "cloudy", "fog", "rain", "snow", "thunder", "unknown"))
 	if not code then return "unknown" end
 	if code <= 1 then return "clear" end
 	if code <= 3 then return "cloudy" end
@@ -23,13 +24,12 @@ local function sky_of(code)
 	if code >= 51 and code <= 67 or code >= 80 and code <= 82 then return "rain" end
 	return code >= 95 and code <= 99 and "thunder" or "unknown"
 end
---: is_function(sky_of, { Optional(Number) }, { OneOf("clear", "cloudy", "fog", "rain", "snow", "thunder", "unknown") })
 
 local function rough(degrees)
 	--: is(degrees, Number)
+	--: returns(Number)
 	return math.floor(degrees * 100 + 0.5) / 100
 end
---: is_function(rough, { Number }, { Number })
 
 return function(options)
 	--: is(options, Options)
@@ -44,9 +44,9 @@ return function(options)
 				local function value(list, i)
 					--: is(list, Optional(List(json.Json)))
 					--: is(i, Number)
+					--: returns(Optional(Number))
 					return schema.number(list and list[i])
 				end
-				--: is_function(value, { Optional(List(json.Json)), Number }, { Optional(Number) })
 				for i, at in ipairs(own.time) do
 					local celsius = value(own.temperature_2m, i)
 					-- Its rain is that of the hour before.

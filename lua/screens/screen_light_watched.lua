@@ -21,13 +21,15 @@ local ScreenLights_originals = weak_map() --: is(ScreenLights_originals, Map(scr
 
 function kinds.Contrast(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(screen_light.Contrast, screen_light.Contrast))
 	local function unwrap(value)
 		--: is(value, screen_light.Contrast)
+		--: returns(screen_light.Contrast)
 		return Contrast_originals[value] or value
 	end
-	--: is_function(unwrap, { screen_light.Contrast }, { screen_light.Contrast })
 	local function wrap(value)
 		--: is(value, screen_light.Contrast)
+		--: returns(screen_light.Contrast)
 		local own_find_share = value.find_share
 		local own_change = value.change
 		local kept = {} --: is(kept, List(screen_light.Contrast))
@@ -49,10 +51,8 @@ function kinds.Contrast(watcher)
 		Contrast_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { screen_light.Contrast }, { screen_light.Contrast })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Contrast, { Watcher }, { watching.Kind(screen_light.Contrast, screen_light.Contrast) })
 function texts.Contrast(_)
 	--: is(_, screen_light.Contrast)
 	return "Contrast"
@@ -66,13 +66,15 @@ end
 
 function kinds.ScreenLight(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(screen_light.ScreenLight, screen_light.ScreenLight))
 	local function unwrap(value)
 		--: is(value, screen_light.ScreenLight)
+		--: returns(screen_light.ScreenLight)
 		return ScreenLight_originals[value] or value
 	end
-	--: is_function(unwrap, { screen_light.ScreenLight }, { screen_light.ScreenLight })
 	local function wrap(value)
 		--: is(value, screen_light.ScreenLight)
+		--: returns(screen_light.ScreenLight)
 		local own_find_brightness = value.find_brightness
 		local own_change_brightness = value.change_brightness
 		local own_follow = value.follow
@@ -102,10 +104,8 @@ function kinds.ScreenLight(watcher)
 		ScreenLight_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { screen_light.ScreenLight }, { screen_light.ScreenLight })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.ScreenLight, { Watcher }, { watching.Kind(screen_light.ScreenLight, screen_light.ScreenLight) })
 function texts.ScreenLight(value)
 	--: is(value, screen_light.ScreenLight)
 	return watching.fields("ScreenLight", watching.field("screen_name", watching.quoted(value.screen_name)) .. watching.field("plug_name", watching.optional_text(watching.quoted)(value.plug_name)) .. watching.field("contrast", watching.optional_text(texts.Contrast)(value.contrast)))
@@ -120,13 +120,15 @@ end
 
 function kinds.ScreenLights(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(screen_light.ScreenLights, screen_light.ScreenLights))
 	local function unwrap(value)
 		--: is(value, screen_light.ScreenLights)
+		--: returns(screen_light.ScreenLights)
 		return ScreenLights_originals[value] or value
 	end
-	--: is_function(unwrap, { screen_light.ScreenLights }, { screen_light.ScreenLights })
 	local function wrap(value)
 		--: is(value, screen_light.ScreenLights)
+		--: returns(screen_light.ScreenLights)
 		local own_list = value.list
 		local kept = {} --: is(kept, List(screen_light.ScreenLights))
 		local function on() return kept[1] or value end
@@ -140,10 +142,8 @@ function kinds.ScreenLights(watcher)
 		ScreenLights_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { screen_light.ScreenLights }, { screen_light.ScreenLights })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.ScreenLights, { Watcher }, { watching.Kind(screen_light.ScreenLights, screen_light.ScreenLights) })
 function texts.ScreenLights(_)
 	--: is(_, screen_light.ScreenLights)
 	return "ScreenLights"
@@ -158,23 +158,23 @@ end
 function M.Contrast(value, watcher)
 	--: is(value, screen_light.Contrast)
 	--: is(watcher, Watcher)
+	--: returns(screen_light.Contrast)
 	return kinds.Contrast(watcher).wrap(value)
 end
---: is_function(M.Contrast, { screen_light.Contrast, Watcher }, { screen_light.Contrast })
 
 function M.ScreenLight(value, watcher)
 	--: is(value, screen_light.ScreenLight)
 	--: is(watcher, Watcher)
+	--: returns(screen_light.ScreenLight)
 	return kinds.ScreenLight(watcher).wrap(value)
 end
---: is_function(M.ScreenLight, { screen_light.ScreenLight, Watcher }, { screen_light.ScreenLight })
 
 function M.ScreenLights(value, watcher)
 	--: is(value, screen_light.ScreenLights)
 	--: is(watcher, Watcher)
+	--: returns(screen_light.ScreenLights)
 	return kinds.ScreenLights(watcher).wrap(value)
 end
---: is_function(M.ScreenLights, { screen_light.ScreenLights, Watcher }, { screen_light.ScreenLights })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -197,6 +197,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "screen_light.Contrast.find_share" then
 		return texts.Contrast(call.on) .. ": find_share()" .. watching.result_text(watching.number_text)(call.result)
 	elseif call.does == "screen_light.Contrast.change" then
@@ -211,7 +212,6 @@ function M.to_text(call)
 		return texts.ScreenLights(call.on) .. ": list()" .. watching.result_text(watching.list_text(texts.ScreenLight))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

@@ -23,6 +23,7 @@ return function(o)
 	--: is(o, Options)
 	local function side_of(at)
 		--: is(at, String)
+		--: returns(Optional(Side), Boolean)
 		local path, place = disk.path_of(at), disk.place_of(at)
 		if path then
 			local names = {} --: is(names, List(String))
@@ -39,14 +40,15 @@ return function(o)
 		local side = { open = function(told) return o.place(address, told) end, names = place.names, written = read and addresses.write(addresses.below(read, place.names)) or nil } --: is(side, Side)
 		return side, true
 	end
-	--: is_function(side_of, { String }, { Optional(Side), Boolean })
 
 	-- The entry at the end of the names; next_(nil, folder) for the opened folder itself. seen: what the last one was told by, or nil for any.
 	local function find_below(steps, folder, names, seen, fail, next_)
 		--: is(steps, results.Steps); is(folder, folders.Folder); is(names, List(String)); is(seen, Optional(String))
 		--: is(fail, Function({ String }, {})); is(next_, Function({ Optional(folders.Entry), folders.Folder }, {}))
+		--: returns()
 		local function go_on(from, i)
 			--: is(from, folders.Folder); is(i, Number)
+			--: returns()
 			local name = names[i]
 			if not name then return next_(nil, from) end
 			local is_last = not names[i + 1]
@@ -58,10 +60,8 @@ return function(o)
 				go_on(entry, i + 1)
 			end))
 		end
-		--: is_function(go_on, { folders.Folder, Number }, {})
 		go_on(folder, 1)
 	end
-	--: is_function(find_below, { results.Steps, folders.Folder, List(String), Optional(String), Function({ String }, {}), Function({ Optional(folders.Entry), folders.Folder }, {}) }, {})
 
 	local function transfer(one, folder_at, name, takes, told)
 		--: is(one, thing.Thing); is(folder_at, String); is(name, String); is(takes, Boolean); is(told, doing.Copied)
@@ -71,9 +71,9 @@ return function(o)
 		local steps = results.steps_with_progress()
 		local function fail(why)
 			--: is(why, String)
+			--: returns()
 			told(why, {}, nil)
 		end
-		--: is_function(fail, { String }, {})
 		local here, there = from.written, to.written
 		if here and there and (there .. "/"):sub(1, #here + 1) == here .. "/" then
 			fail(takes and "A folder can't be moved into itself." or "A folder can't be copied into itself.")
@@ -82,11 +82,11 @@ return function(o)
 		local seen = thing.told_by(one)
 		local function follow(running)
 			--: is(running, results.Running)
+			--: returns()
 			local hear = running.follow_progress
 			if hear then hear(steps.tell_progress) end
 			steps.now(running)
 		end
-		--: is_function(follow, { results.Running }, {})
 		steps.now(to.open(function(target_opened)
 			if target_opened.is ~= "done" then return fail(results.why(target_opened)) end
 			find_below(steps, target_opened.value, to.names, nil, fail, function(into, top)

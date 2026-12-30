@@ -60,33 +60,33 @@ Beside.__index = Beside
 -- Whether one lies on the other, by more than the pixel that rounding can give.
 local function covers(a, b)
 	--: is(a, popups.Rect); is(b, popups.Rect)
+	--: returns(Boolean)
 	return a.x + 1 < b.x + b.w and b.x + 1 < a.x + a.w and a.y + 1 < b.y + b.h and b.y + 1 < a.y + a.h
 end
---: is_function(covers, { popups.Rect, popups.Rect }, { Boolean })
 
 -- The box around both.
 local function joined(a, b)
 	--: is(a, Optional(popups.Rect)); is(b, popups.Rect)
+	--: returns(popups.Rect)
 	if not a then return b end
 	local x, y = min(a.x, b.x), min(a.y, b.y)
 	return { x = x, y = y, w = max(a.x + a.w, b.x + b.w) - x, h = max(a.y + a.h, b.y + b.h) - y }
 end
---: is_function(joined, { Optional(popups.Rect), popups.Rect }, { popups.Rect })
 
 -- how: as One's line. span: the box around those before it on its side.
 local function place_of(self, control, before, above, span, how, no_room)
 	--: is(self, Beside); is(control, Control); is(before, Optional(popups.Rect)); is(above, Optional(popups.Rect)); is(span, Optional(popups.Rect)); is(how, Optional(String)); is(no_room, Boolean)
+	--: returns(nears.Place)
 	if not how or not span then return self.o.place(control, before, above, no_room, nil, false) end
 	-- Back from all that is on that side of the window.
 	return self.o.place(control, nil, above, no_room, how == "back" and above and joined(above, span) or span, how == "back")
 end
---: is_function(place_of, { Beside, Control, Optional(popups.Rect), Optional(popups.Rect), Optional(popups.Rect), Optional(String), Boolean }, { nears.Place })
 
 local function differs(one, place)
 	--: is(one, One); is(place, nears.Place)
+	--: returns(Boolean)
 	return one.dx ~= (place.dx or 0) or one.dy ~= (place.dy or 0) or one.gravity ~= place.gravity
 end
---: is_function(differs, { One, nears.Place }, { Boolean })
 
 function M.new(o)
 	--: is(o, Options)
@@ -101,13 +101,14 @@ end
 -- With a box of its own, a control has nothing to do with those of the window.
 local function row_of(control)
 	--: is(control, Control)
+	--: returns(String)
 	local at = control.at
 	return at and ("%s %d %d"):format(control.side, at.x, at.y) or control.side
 end
---: is_function(row_of, { Control }, { String })
 
 local function thaw(self)
 	--: is(self, Beside)
+	--: returns()
 	local frozen = self.frozen
 	if not frozen then return end
 	for _, key in ipairs(frozen.keys) do
@@ -116,11 +117,11 @@ local function thaw(self)
 	end
 	self.frozen = nil
 end
---: is_function(thaw, { Beside }, {})
 
 -- The pointer has come onto a control.
 local function freeze(self, key)
 	--: is(self, Beside); is(key, String)
+	--: returns()
 	local frozen, row = self.frozen, nil --: is(row, Optional(String))
 	for _, control in ipairs(self.placed) do if control.key == key then row = row_of(control) end end
 	if not row then return end
@@ -135,11 +136,11 @@ local function freeze(self, key)
 	end
 	self.frozen = new
 end
---: is_function(freeze, { Beside, String }, {})
 
 -- The controls to place: those that are asked for, and for the row that the pointer is in, those that were there, in the order they had, and of the new ones only those after them.
 local function hold_row(self)
 	--: is(self, Beside)
+	--: returns(List(Control))
 	local frozen = self.frozen
 	if not frozen then return self.controls end
 	local now, last = {}, 0 --: is(now, Map(String, Control))
@@ -162,10 +163,12 @@ local function hold_row(self)
 	end
 	return out
 end
---: is_function(hold_row, { Beside }, { List(Control) })
 
-local function wants(self) return self.are_shown and self.o.is_open() or not self.is_hidden and (self.is_over or self.on ~= nil or self.is_called or self.pressed ~= nil) end
---: is_function(wants, { Beside }, { Boolean })
+local function wants(self)
+	--: is(self, Beside)
+	--: returns(Boolean)
+	return self.are_shown and self.o.is_open() or not self.is_hidden and (self.is_over or self.on ~= nil or self.is_called or self.pressed ~= nil)
+end
 
 function Beside:over(is_over)
 	--: is(is_over, Boolean)
@@ -187,14 +190,15 @@ function Beside:call() self.is_hidden, self.is_called, self.are_shown = false, t
 
 function Beside:near(key)
 	--: is(key, String)
+	--: returns(Optional(nears.Near))
 	local one = self.all[key]
 	return one and one.near or nil
 end
---: is_function(Beside.near, { Beside, String }, { Optional(nears.Near) })
 
 local function pointer_of(self, key)
 	--: is(self, Beside)
 	--: is(key, String)
+	--: returns(nears.Pointer)
 	return function(what, x, y, e)
 		--: is(e, windows.Event)
 		local pressed = self.pressed
@@ -232,7 +236,6 @@ local function pointer_of(self, key)
 		return false
 	end
 end
---: is_function(pointer_of, { Beside, String }, { nears.Pointer })
 
 -- Has to be called when the system takes over the drag.
 function Beside:let_go()
@@ -437,6 +440,7 @@ function Beside:is_drawn()
 end
 
 function Beside:next_ms()
+	--: returns(Optional(Number))
 	local least = nil --: is(least, Optional(Number))
 	local wanted = wants(self)
 	if wanted ~= self.are_shown then least = max(0, self.since + (wanted and COME_MS or GO_MS) - self.o.now_ms()) end
@@ -451,7 +455,6 @@ function Beside:next_ms()
 	end
 	return least
 end
---: is_function(Beside.next_ms, { Beside }, { Optional(Number) })
 
 function Beside:close() self:moved() end
 

@@ -20,45 +20,50 @@ local Screens_originals = weak_map() --: is(Screens_originals, Map(screens.Scree
 local Trial_originals = weak_map() --: is(Trial_originals, Map(screens.Trial, screens.Trial))
 
 function kinds.Turn(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(screens.Turn, screens.Turn))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Turn, { Watcher }, { watching.Kind(screens.Turn, screens.Turn) })
 function texts.Turn(value)
 	--: is(value, screens.Turn)
 	return watching.quoted(value)
 end
 
 function kinds.Mode(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(screens.Mode, screens.Mode))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Mode, { Watcher }, { watching.Kind(screens.Mode, screens.Mode) })
 function texts.Mode(value)
 	--: is(value, screens.Mode)
 	return watching.fields("Mode", watching.field("width_pixels", watching.number_text(value.width_pixels)) .. watching.field("height_pixels", watching.number_text(value.height_pixels)) .. watching.field("refreshes_per_second", watching.number_text(value.refreshes_per_second)))
 end
 
 function kinds.Shown(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(screens.Shown, screens.Shown))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Shown, { Watcher }, { watching.Kind(screens.Shown, screens.Shown) })
 function texts.Shown(value)
 	--: is(value, screens.Shown)
 	return watching.fields("Shown", watching.field("mode", texts.Mode(value.mode)) .. watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("scale", watching.number_text(value.scale)) .. watching.field("turned", texts.Turn(value.turned)) .. watching.field("is_mirrored", watching.boolean_text(value.is_mirrored)))
 end
 
 function kinds.Screen(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(screens.Screen, screens.Screen))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Screen, { Watcher }, { watching.Kind(screens.Screen, screens.Screen) })
 function texts.Screen(value)
 	--: is(value, screens.Screen)
 	return watching.fields("Screen", watching.field("name", watching.quoted(value.name)) .. watching.field("model", watching.optional_text(watching.quoted)(value.model)) .. watching.field("width_mm", watching.optional_text(watching.number_text)(value.width_mm)) .. watching.field("height_mm", watching.optional_text(watching.number_text)(value.height_mm)) .. watching.field("modes", watching.list_text(texts.Mode)(value.modes)) .. watching.field("shown", watching.optional_text(texts.Shown)(value.shown)) .. watching.field("is_asleep", watching.optional_text(watching.boolean_text)(value.is_asleep)))
 end
 
 function kinds.Placement(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(screens.Placement, screens.Placement))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Placement, { Watcher }, { watching.Kind(screens.Placement, screens.Placement) })
 function texts.Placement(value)
 	--: is(value, screens.Placement)
 	return watching.fields("Placement", watching.field("screen", texts.Screen(value.screen)) .. watching.field("shown", watching.optional_text(texts.Shown)(value.shown)))
@@ -66,13 +71,15 @@ end
 
 function kinds.Screens(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(screens.Screens, screens.Screens))
 	local function unwrap(value)
 		--: is(value, screens.Screens)
+		--: returns(screens.Screens)
 		return Screens_originals[value] or value
 	end
-	--: is_function(unwrap, { screens.Screens }, { screens.Screens })
 	local function wrap(value)
 		--: is(value, screens.Screens)
+		--: returns(screens.Screens)
 		local own_list = value.list
 		local own_arrange = value.arrange
 		local own_check = value.check
@@ -115,10 +122,8 @@ function kinds.Screens(watcher)
 		Screens_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { screens.Screens }, { screens.Screens })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Screens, { Watcher }, { watching.Kind(screens.Screens, screens.Screens) })
 function texts.Screens(_)
 	--: is(_, screens.Screens)
 	return "Screens"
@@ -132,13 +137,15 @@ end
 
 function kinds.Trial(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(screens.Trial, screens.Trial))
 	local function unwrap(value)
 		--: is(value, screens.Trial)
+		--: returns(screens.Trial)
 		return Trial_originals[value] or value
 	end
-	--: is_function(unwrap, { screens.Trial }, { screens.Trial })
 	local function wrap(value)
 		--: is(value, screens.Trial)
+		--: returns(screens.Trial)
 		local own_keep = value.keep
 		local own_put_back = value.put_back
 		local kept = {} --: is(kept, List(screens.Trial))
@@ -157,10 +164,8 @@ function kinds.Trial(watcher)
 		Trial_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { screens.Trial }, { screens.Trial })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Trial, { Watcher }, { watching.Kind(screens.Trial, screens.Trial) })
 function texts.Trial(_)
 	--: is(_, screens.Trial)
 	return "Trial"
@@ -175,16 +180,16 @@ end
 function M.Screens(value, watcher)
 	--: is(value, screens.Screens)
 	--: is(watcher, Watcher)
+	--: returns(screens.Screens)
 	return kinds.Screens(watcher).wrap(value)
 end
---: is_function(M.Screens, { screens.Screens, Watcher }, { screens.Screens })
 
 function M.Trial(value, watcher)
 	--: is(value, screens.Trial)
 	--: is(watcher, Watcher)
+	--: returns(screens.Trial)
 	return kinds.Trial(watcher).wrap(value)
 end
---: is_function(M.Trial, { screens.Trial, Watcher }, { screens.Trial })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -208,6 +213,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "screens.Screens.list" then
 		return texts.Screens(call.on) .. ": list()" .. watching.result_text(watching.list_text(texts.Screen))(call.result)
 	elseif call.does == "screens.Screens.arrange" then
@@ -224,7 +230,6 @@ function M.to_text(call)
 		return texts.Trial(call.on) .. ": put_back()" .. watching.result_text(watching.nothing_text)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

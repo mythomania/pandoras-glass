@@ -19,21 +19,23 @@ local SAME = { ["×"] = "*", ["·"] = "*", ["÷"] = "/", ["−"] = "-" } --: is(
 
 local function value_of(text)
 	--: is(text, String)
+	--: returns(Optional(Number), Boolean)
 	local s = text
 	for from, to in pairs(SAME) do s = s:gsub(from, to) end
 	local at, computed = 1, false --: is(at, Number); is(computed, Boolean)
 	local function skip() at = s:find("%S", at) or #s + 1 end
 	local function take(sign)
 		--: is(sign, String)
+		--: returns(Boolean)
 		skip()
 		if s:sub(at, at) ~= sign then return false end
 		at = at + 1
 		return true
 	end
-	--: is_function(take, { String }, { Boolean })
 	local sum = nil --: is(sum, Optional(Function({}, { Optional(Number) })))
 	local sign = nil --: is(sign, Optional(Function({}, { Optional(Number) })))
 	local function atom()
+		--: returns(Optional(Number))
 		skip()
 		if take("(") then
 			local inner = sum and sum()
@@ -67,15 +69,14 @@ local function value_of(text)
 		end
 		return take(")") and value or nil
 	end
-	--: is_function(atom, {}, { Optional(Number) })
 	local function power()
+		--: returns(Optional(Number))
 		local base = atom()
 		if not base or not take("^") then return base end
 		local exponent = sign and sign()
 		computed = true
 		return exponent and base ^ exponent
 	end
-	--: is_function(power, {}, { Optional(Number) })
 	sign = function()
 		if take("-") then
 			local value = sign and sign()
@@ -85,6 +86,7 @@ local function value_of(text)
 		return power()
 	end
 	local function product()
+		--: returns(Optional(Number))
 		local value = sign and sign()
 		while value do
 			local by = take("*") and "*" or take("/") and "/" or take("%") and "%" or nil
@@ -96,7 +98,6 @@ local function value_of(text)
 		end
 		return value
 	end
-	--: is_function(product, {}, { Optional(Number) })
 	sum = function()
 		local value = product()
 		while value do
@@ -114,15 +115,14 @@ local function value_of(text)
 	if not value or at <= #s then return nil, false end
 	return value, computed
 end
---: is_function(value_of, { String }, { Optional(Number), Boolean })
 M.value = value_of
 
 local function shown(number)
 	--: is(number, Number)
+	--: returns(String)
 	if number == math.floor(number) and math.abs(number) < 2 ^ 53 then return (string.format("%.0f", number):gsub("^%-0$", "0")) end
 	return (string.format("%.12g", number))
 end
---: is_function(shown, { Number }, { String })
 M.shown = shown
 
 local reading = { read = function(text)

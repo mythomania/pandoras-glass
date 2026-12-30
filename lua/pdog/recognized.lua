@@ -43,22 +43,23 @@ for _, one in ipairs(M.FORMATS) do by_id[one.id] = one end
 
 function M.is(begins, id)
 	--: is(begins, String); is(id, String)
+	--: returns(Boolean)
 	local one = by_id[id]
 	if not one then error("no format " .. id .. " is recognized", 0) end
 	return one.check(begins)
 end
---: is_function(M.is, { String, String }, { Boolean })
 
 function M.of(begins)
 	--: is(begins, String)
+	--: returns(Set(String))
 	local out = {} --: is(out, Set(String))
 	for _, one in ipairs(M.FORMATS) do if one.check(begins) then out[one.id] = true end end
 	return out
 end
---: is_function(M.of, { String }, { Set(String) })
 
 function M.of_properties(properties)
 	--: is(properties, List(property.Property))
+	--: returns(Set(String))
 	local out = {} --: is(out, Set(String))
 	for _, one in ipairs(properties) do
 		local text = one.is == "text" and one.name == M.CONTAINS and one.text
@@ -66,15 +67,14 @@ function M.of_properties(properties)
 	end
 	return out
 end
---: is_function(M.of_properties, { List(property.Property) }, { Set(String) })
 
 function M.contains(id)
 	--: is(id, String)
+	--: returns(property.Text)
 	if not by_id[id] then error("no format " .. id .. " is recognized", 0) end
 	local one = { is = "text", name = M.CONTAINS, text = id } --: is(one, property.Text)
 	return one
 end
---: is_function(M.contains, { String }, { property.Text })
 
 -- The formats that a name doesn't tell, and the endings of the files that can be of them.
 local INSIDE = { "character_card", "sillytavern_chat" }
@@ -82,6 +82,7 @@ local ENDINGS = { json = true, jsonl = true, ndjson = true } --: is(ENDINGS, Set
 
 function M.found_by(others)
 	--: is(others, file_finding.ReadProperties)
+	--: returns(file_finding.ReadProperties)
 	local function read(file, name, told)
 		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
 		if not name or not ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] then return others.read(file, name, told) end
@@ -99,6 +100,5 @@ function M.found_by(others)
 	local own = { version = others.version .. ", recognized 1", read = read } --: is(own, file_finding.ReadProperties)
 	return own
 end
---: is_function(M.found_by, { file_finding.ReadProperties }, { file_finding.ReadProperties })
 
 return M

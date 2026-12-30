@@ -21,52 +21,52 @@ local writing = {}
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.av(from)
 	--: is(from, wire.Reader)
+	--: returns(List(values.Variant))
 	local list = wire.items(from, 1, values.read_variant)
 	--: is(list, List(values.Variant))
 	return list
 end
---: is_function(reading.av, { wire.Reader }, { List(values.Variant) })
 
 function reading.SbgavE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_bgav)
 	from:struct()
 	local struct = { item1 = from:b(), item2 = from:g(), item3 = reading.av(from) }
 	--: is(struct, Struct_bgav)
 	return struct
 end
---: is_function(reading.SbgavE, { wire.Reader }, { Struct_bgav })
 
 function reading.aDsSbgavEE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, Struct_bgav))
 	local map = wire.map(from, calls.reading.s, reading.SbgavE)
 	--: is(map, Map(String, Struct_bgav))
 	return map
 end
---: is_function(reading.aDsSbgavEE, { wire.Reader }, { Map(String, Struct_bgav) })
 
 function reading.aDsbE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, Boolean))
 	local map = wire.map(from, calls.reading.s, calls.reading.b)
 	--: is(map, Map(String, Boolean))
 	return map
 end
---: is_function(reading.aDsbE, { wire.Reader }, { Map(String, Boolean) })
 
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, values.Variant))
 	local map = wire.map(from, calls.reading.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
---: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
 
 function writing.av(to, value)
 	--: is(to, wire.Writer)

@@ -36,37 +36,37 @@ local reading = {}
 
 function reading.SsttE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_stt)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:t(), item3 = from:t() }
 	--: is(struct, Struct_stt)
 	return struct
 end
---: is_function(reading.SsttE, { wire.Reader }, { Struct_stt })
 
 function reading.aSsttE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_stt))
 	local list = wire.items(from, 8, reading.SsttE)
 	--: is(list, List(Struct_stt))
 	return list
 end
---: is_function(reading.aSsttE, { wire.Reader }, { List(Struct_stt) })
 
 function reading.SsstE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_sst)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:s(), item3 = from:t() }
 	--: is(struct, Struct_sst)
 	return struct
 end
---: is_function(reading.SsstE, { wire.Reader }, { Struct_sst })
 
 function reading.aSsstE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_sst))
 	local list = wire.items(from, 8, reading.SsstE)
 	--: is(list, List(Struct_sst))
 	return list
 end
---: is_function(reading.aSsstE, { wire.Reader }, { List(Struct_sst) })
 
 function read.Unit(object, options, done)
 	--: is(object, services.Object)
@@ -291,6 +291,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -320,7 +321,6 @@ local function read_onto(old, from)
 		DeferReactivation = calls.newer(all.DeferReactivation, old.DeferReactivation)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

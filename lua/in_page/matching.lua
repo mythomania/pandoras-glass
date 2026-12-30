@@ -27,25 +27,27 @@ M.guests = weak.create() --: is(M.guests, weak.Weak(Element, Boolean))
 -- That one, or the next that isn't a guest.
 local function own(node)
 	--: is(node, Optional(Element))
+	--: returns(Optional(Element))
 	while node and M.guests.get(node) do node = node.nextElementSibling end
 	return node
 end
---: is_function(own, { Optional(Element) }, { Optional(Element) })
 
 local function value_of(wanted, name)
 	--: is(wanted, Optional(Wanted)); is(name, String)
+	--: returns(Optional(String))
 	for _, one in ipairs(wanted and wanted.attributes or {}) do if one[1] == name then return one[2] end end
 	return nil
 end
---: is_function(value_of, { Optional(Wanted), String }, { Optional(String) })
 
 function M.new(browser, native)
 	--: is(browser, browsers.Window); is(native, Native)
+	--: returns(Matcher)
 	local document = browser.document
 
 	-- What the person can change is said by properties; the attributes are only what it begins with.
 	local function set_state(node, from)
 		--: is(node, Element); is(from, Optional(markup.From))
+		--: returns()
 		if not from then return end
 		local input = browser.HTMLInputElement.of(node)
 		if from.is == "one" then
@@ -75,10 +77,10 @@ function M.new(browser, native)
 			if choice then choice.value = thing.value or "" end
 		else end
 	end
-	--: is_function(set_state, { Element, Optional(markup.From) }, {})
 
 	local function set_attributes(node, piece, before)
 		--: is(node, Element); is(piece, Wanted); is(before, Optional(Wanted))
+		--: returns()
 		local wanted = {} --: is(wanted, Map(String, String))
 		for _, one in ipairs(piece.attributes) do wanted[one[1]] = one[2] end
 		-- One that can't be pressed any more keeps the focus as long as the person leaves it there, as in a window.
@@ -89,9 +91,9 @@ function M.new(browser, native)
 		-- Whether a dialog is open is said by showModal() and close(). And how large a plane is shown, by in_page.planes.
 		local function is_own(name)
 			--: is(name, String)
+			--: returns(Boolean)
 			return piece.tag == "dialog" and name == "open" or piece.tag == "figure" and name == "style"
 		end
-		--: is_function(is_own, { String }, { Boolean })
 		local names = {} --: is(names, List(String))
 		if before then for _, one in ipairs(before.attributes) do names[#names + 1] = one[1] end else names = node.getAttributeNames() end
 		for _, name in ipairs(names) do if not wanted[name] and not is_own(name) then node.removeAttribute(name) end end
@@ -102,7 +104,6 @@ function M.new(browser, native)
 			end
 		end
 	end
-	--: is_function(set_attributes, { Element, Wanted, Optional(Wanted) }, {})
 
 	local matcher = { match = function(_, _) end, match_all = function(_, _, _) end, origin = function(target)
 		local one = browser.Element.of(target)
@@ -162,6 +163,5 @@ function M.new(browser, native)
 	end
 	return matcher
 end
---: is_function(M.new, { browsers.Window, Native }, { Matcher })
 
 return M

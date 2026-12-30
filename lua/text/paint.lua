@@ -30,13 +30,13 @@ local band, rshift, lshift, bor = bit.band, bit.rshift, bit.lshift, bit.bor
 local function compose(m, n)
 	--: is(m, Affine)
 	--: is(n, Affine)
+	--: returns(Affine)
 	return {
 		a = m.a * n.a + m.c * n.b, b = m.b * n.a + m.d * n.b,
 		c = m.a * n.c + m.c * n.d, d = m.b * n.c + m.d * n.d,
 		e = m.a * n.e + m.c * n.f + m.e, f = m.b * n.e + m.d * n.f + m.f,
 	}
 end
---: is_function(compose, { Affine, Affine }, { Affine })
 
 local function invert(m)
 	--: is(m, Affine)
@@ -117,6 +117,7 @@ local function resolve_stops(memory, stops, fg)
 	--: is(memory, memories.Memory)
 	--: is(stops, harfbuzz.Stops)
 	--: is(fg, ForeGround)
+	--: returns(Line)
 	local out = {}
 	for i, s in ipairs(stops.list) do
 		local c = s.color
@@ -142,7 +143,6 @@ local function resolve_stops(memory, stops, fg)
 	end
 	return { count = #out, first = first, last = last, at = at, extend = stops.extend }
 end
---: is_function(resolve_stops, { memories.Memory, harfbuzz.Stops, ForeGround }, { Line })
 
 local function extend_t(t, t0, t1, mode)
 	if mode == "pad" or t1 <= t0 then return t end
@@ -210,6 +210,7 @@ return function(memory, outline, png)
 	-- An image at half its size, box-filtered.
 	local function half(img)
 		--: is(img, Picture)
+		--: returns(Picture)
 		local w, h = max(1, floor(img.w / 2)), max(1, floor(img.h / 2))
 		local px = memory.UInt32s(w * h)
 		for y = 0, h - 1 do
@@ -230,10 +231,10 @@ return function(memory, outline, png)
 		end
 		return { w = w, h = h, px = px }
 	end
-	--: is_function(half, { Picture }, { Picture })
 
 	local function decode_image(image)
 		--: is(image, harfbuzz.Picture)
+		--: returns(Optional(Picture))
 		local w, h = image.w, image.h
 		if image.format == "png " then
 			return (png.decode(image.data))
@@ -245,7 +246,6 @@ return function(memory, outline, png)
 		end
 		return nil
 	end
-	--: is_function(decode_image, { harfbuzz.Picture }, { Optional(Picture) })
 
 	-- The canvas of one glyph, and what the operations change.
 	-- clip: what is drawn of each pixel. dst: the group drawn into.
@@ -430,6 +430,8 @@ return function(memory, outline, png)
 	-- painted.
 	function M.glyph(face, gid, px, dx, fg)
 		--: is(face, fonts.Face)
+		--: is(gid, Number); is(px, Number); is(dx, Number); is(fg, Number)
+		--: returns(Optional(outlines.Image))
 		local ops = face.font:paint(gid, 0)
 		if not ops or #ops == 0 then return nil end
 		local s = px / face.units
@@ -461,7 +463,6 @@ return function(memory, outline, png)
 		end
 		return { w = w, h = h, left = left, top = top, px = out, fg = canvas.used_fg }
 	end
-	--: is_function(M.glyph, { fonts.Face, Number, Number, Number, Number }, { Optional(outlines.Image) })
 
 	return M
 end

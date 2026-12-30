@@ -39,16 +39,17 @@ local floor, max = math.floor, math.max
 -- Big-endian, of `count` bytes from `at` (1-based). nil if they aren't there.
 local function whole(s, at, count)
 	--: is(s, String); is(at, Number); is(count, Number)
+	--: returns(Optional(Number))
 	if at < 1 or at + count - 1 > #s then return nil end
 	local n = 0
 	for i = at, at + count - 1 do n = n * 256 + (s:byte(i) or 0) end
 	return n
 end
---: is_function(whole, { String, Number, Number }, { Optional(Number) })
 
 -- IEEE 754, big-endian, of 4 or 8 bytes.
 local function float(s, at, count)
 	--: is(s, String); is(at, Number); is(count, Number)
+	--: returns(Optional(Number))
 	local bits = whole(s, at, count)
 	if not bits or count ~= 4 and count ~= 8 then return nil end
 	local exponent_bits, fraction_bits = count == 4 and 8 or 11, count == 4 and 23 or 52
@@ -60,7 +61,6 @@ local function float(s, at, count)
 	if exponent == 0 then return sign * fraction * 2 ^ (1 - bias - fraction_bits) end
 	return sign * (1 + fraction / 2 ^ fraction_bits) * 2 ^ (exponent - bias)
 end
---: is_function(float, { String, Number, Number }, { Optional(Number) })
 
 -- Matroska -----------------------------------------------------------------------------------------------------------------
 
@@ -75,6 +75,7 @@ local MATROSKA_CODECS = { V_VP8 = "VP8", V_VP9 = "VP9", V_AV1 = "AV1", ["V_MPEG4
 -- An element's id, how many bytes its content has (nil: until the end of what it's in), and where that begins. nil where there is none.
 local function element(s, at)
 	--: is(s, String); is(at, Number)
+	--: returns(Optional(Number), Optional(Number), Optional(Number))
 	local first = s:byte(at)
 	if not first or first < 16 then return nil, nil, nil end
 	local id_bytes = first >= 128 and 1 or first >= 64 and 2 or first >= 32 and 3 or 4
@@ -88,11 +89,11 @@ local function element(s, at)
 	if size == 2 ^ (7 * size_bytes) - 1 then size = nil end
 	return id, size, at + id_bytes + size_bytes
 end
---: is_function(element, { String, Number }, { Optional(Number), Optional(Number), Optional(Number) })
 
 -- The elements in s[from, to]: each(id, at, size) with the content at s[at, at + size - 1]. One that isn't whole ends it.
 local function each_in(s, from, to, each)
 	--: is(s, String); is(from, Number); is(to, Number); is(each, Function({ Number, Number, Number }, {}))
+	--: returns()
 	local at = from
 	while at <= to do
 		local id, size, begins = element(s, at)
@@ -101,13 +102,13 @@ local function each_in(s, from, to, each)
 		at = begins + size
 	end
 end
---: is_function(each_in, { String, Number, Number, Function({ Number, Number, Number }, {}) }, {})
 
 --: Track = { number = Number, is_video = Boolean, is_audio = Boolean, codec = String, frame_ns = Optional(Number), width = Optional(Number), height = Optional(Number), shown_width = Optional(Number), shown_height = Optional(Number) }
 --: Head = { scale_ns = Number, length = Optional(Number), tracks = List(Track), first = Optional(Number), has_info = Boolean, has_tracks = Boolean, seeks = Map(Number, Number), data_at = Number, is_webm = Boolean }
 
 local function read_tracks(s, from, to, head)
 	--: is(s, String); is(from, Number); is(to, Number); is(head, Head)
+	--: returns()
 	head.has_tracks = true
 	each_in(s, from, to, function(id, at, size)
 		if id ~= 0xAE then return end
@@ -129,20 +130,20 @@ local function read_tracks(s, from, to, head)
 		head.tracks[#head.tracks + 1] = track
 	end)
 end
---: is_function(read_tracks, { String, Number, Number, Head }, {})
 
 local function read_info(s, from, to, head)
 	--: is(s, String); is(from, Number); is(to, Number); is(head, Head)
+	--: returns()
 	head.has_info = true
 	each_in(s, from, to, function(id, at, size)
 		if id == 0x2AD7B1 then head.scale_ns = whole(s, at, size) or head.scale_ns elseif id == 0x4489 then head.length = float(s, at, size) end
 	end)
 end
---: is_function(read_info, { String, Number, Number, Head }, {})
 
 -- What is before the first cluster. nil if it isn't Matroska.
 local function matroska_head(s)
 	--: is(s, String)
+	--: returns(Optional(Head))
 	local id, size, at = element(s, 1)
 	if id ~= 0x1A45DFA3 or not size or not at then return nil end
 	local head = { scale_ns = 1e6, tracks = {}, has_info = false, has_tracks = false, seeks = {}, data_at = 0, is_webm = false } --: is(head, Head)
@@ -179,24 +180,24 @@ local function matroska_head(s)
 	end
 	return head
 end
---: is_function(matroska_head, { String }, { Optional(Head) })
 
 -- Where the last block of the cluster at s[at] ends, in the film's ticks; nil if this isn't a cluster that reaches the end of `s`, or the next
 -- part of the file. frames: how long a block of each track is seen, in ticks.
 local function cluster_end(s, at, frames)
 	--: is(s, String); is(at, Number); is(frames, Map(Number, Number))
+	--: returns(Optional(Number))
 	local id, size, begins = element(s, at)
 	if id ~= CLUSTER or not begins then return nil end
 	local to, from, last = size and begins + size - 1 or #s, nil, nil --: is(from, Optional(Number)); is(last, Optional(Number))
 	local function block(there, length_ticks)
 		--: is(there, Number); is(length_ticks, Optional(Number))
+		--: returns()
 		local first = s:byte(there)
 		local relative = whole(s, there + 1, 2)
 		if not first or first < 128 or not relative or not from then return end
 		if relative >= 32768 then relative = relative - 65536 end
 		last = max(last or 0, from + relative + (length_ticks or frames[first - 128] or 0))
 	end
-	--: is_function(block, { Number, Optional(Number) }, {})
 	local now = begins
 	while now <= to and now <= #s do
 		local one, count, inside = element(s, now)
@@ -217,10 +218,10 @@ local function cluster_end(s, at, frames)
 	end
 	return last
 end
---: is_function(cluster_end, { String, Number, Map(Number, Number) }, { Optional(Number) })
 
 local function last_tick(tail, frames)
 	--: is(tail, String); is(frames, Map(Number, Number))
+	--: returns(Optional(Number))
 	local found, at = {}, 1 --: is(found, List(Number))
 	while true do
 		local next_ = tail:find(CLUSTER_ID, at, true)
@@ -235,15 +236,16 @@ local function last_tick(tail, frames)
 	end
 	return nil
 end
---: is_function(last_tick, { String, Map(Number, Number) }, { Optional(Number) })
 
 local function matroska(size, need, first, told)
 	--: is(size, Number); is(need, Need); is(first, String); is(told, Function({ Optional(Facts) }, {}))
+	--: returns()
 	local head = matroska_head(first)
 	if not head then return told(nil) end
 	local known = head
 	local function finish(length_ticks)
 		--: is(length_ticks, Optional(Number))
+		--: returns()
 		local out = { container = known.is_webm and "WebM" or "Matroska" } --: is(out, Facts)
 		if length_ticks and length_ticks > 0 then out.length_seconds = length_ticks * known.scale_ns / 1e9 end
 		for _, track in ipairs(known.tracks) do
@@ -262,8 +264,8 @@ local function matroska(size, need, first, told)
 		end
 		told(out)
 	end
-	--: is_function(finish, { Optional(Number) }, {})
 	local function from_end()
+		--: returns()
 		if known.length then return finish(known.length) end
 		local frames = {} --: is(frames, Map(Number, Number))
 		for _, track in ipairs(known.tracks) do
@@ -272,6 +274,7 @@ local function matroska(size, need, first, told)
 		end
 		local function try(bytes, again)
 			--: is(bytes, Number); is(again, Optional(Function({}, {})))
+			--: returns()
 			local from = max(0, size - bytes)
 			need(from, size - from, function(tail)
 				local last = last_tick(tail, frames)
@@ -280,13 +283,12 @@ local function matroska(size, need, first, told)
 				finish(nil)
 			end)
 		end
-		--: is_function(try, { Number, Optional(Function({}, {})) }, {})
 		try(TAIL, function() try(LONG_TAIL, nil) end)
 	end
-	--: is_function(from_end, {}, {})
 	-- Files that were written in one go can have these behind the clusters.
 	local function seek(id, read, next_)
 		--: is(id, Number); is(read, Function({ String, Number, Number, Head }, {})); is(next_, Function({}, {}))
+		--: returns()
 		local at = known.seeks[id]
 		if not at or at >= size then return next_() end
 		need(at, math.min(HEAD, size - at), function(part)
@@ -295,12 +297,12 @@ local function matroska(size, need, first, told)
 			next_()
 		end)
 	end
-	--: is_function(seek, { Number, Function({ String, Number, Number, Head }, {}), Function({}, {}) }, {})
-	local function tracks() if known.has_tracks then from_end() else seek(TRACKS, read_tracks, from_end) end end
-	--: is_function(tracks, {}, {})
+	local function tracks()
+		--: returns()
+		if known.has_tracks then from_end() else seek(TRACKS, read_tracks, from_end) end
+	end
 	if known.has_info then tracks() else seek(INFO, read_info, tracks) end
 end
---: is_function(matroska, { Number, Need, String, Function({ Optional(Facts) }, {}) }, {})
 
 -- MP4 ----------------------------------------------------------------------------------------------------------------------
 
@@ -311,6 +313,7 @@ local IS_AT_TOP = { ftyp = true, moov = true, mdat = true, free = true, skip = t
 -- The boxes in s[from, to]: each(type, at, to) with the content at s[at, to].
 local function boxes(s, from, to, each)
 	--: is(s, String); is(from, Number); is(to, Number); is(each, Function({ String, Number, Number }, {}))
+	--: returns()
 	local at = from
 	while at + 7 <= to do
 		local size, head = whole(s, at, 4) or 0, 8
@@ -320,21 +323,21 @@ local function boxes(s, from, to, each)
 		at = at + size
 	end
 end
---: is_function(boxes, { String, Number, Number, Function({ String, Number, Number }, {}) }, {})
 
 -- The time scale and the duration of an mvhd or mdhd, whose content begins at `at`.
 local function timed(s, at)
 	--: is(s, String); is(at, Number)
+	--: returns(Optional(Number), Optional(Number))
 	if s:byte(at) == 1 then return whole(s, at + 20, 4), whole(s, at + 24, 8) end
 	local length = whole(s, at + 16, 4)
 	-- All bits set: unknown.
 	if length == 2 ^ 32 - 1 then length = nil end
 	return whole(s, at + 12, 4), length
 end
---: is_function(timed, { String, Number }, { Optional(Number), Optional(Number) })
 
 local function mp4_of(moov, is_quicktime)
 	--: is(moov, String); is(is_quicktime, Boolean)
+	--: returns(Facts)
 	local out = { container = is_quicktime and "QuickTime" or "MP4" } --: is(out, Facts)
 	-- film_scale: ticks in a second, for the length of the fragments.
 	local longest, film_scale, fragments = nil, nil, nil --: is(longest, Optional(Number)); is(film_scale, Optional(Number)); is(fragments, Optional(Number))
@@ -399,14 +402,15 @@ local function mp4_of(moov, is_quicktime)
 	out.length_seconds = out.length_seconds or fragments and film_scale and film_scale > 0 and fragments / film_scale or longest
 	return out
 end
---: is_function(mp4_of, { String, Boolean }, { Facts })
 
 local function mp4(size, need, first, told)
 	--: is(size, Number); is(need, Need); is(first, String); is(told, Function({ Optional(Facts) }, {}))
+	--: returns()
 	local is_quicktime = first:sub(5, 8) ~= "ftyp" or first:sub(9, 12) == "qt  "
 	local count = 0
 	local function go(at)
 		--: is(at, Number)
+		--: returns()
 		count = count + 1
 		if at + 8 > size or count > MOST_BOXES then return told(nil) end
 		need(at, 16, function(start)
@@ -421,10 +425,8 @@ local function mp4(size, need, first, told)
 			end)
 		end)
 	end
-	--: is_function(go, { Number }, {})
 	go(0)
 end
---: is_function(mp4, { Number, Need, String, Function({ Optional(Facts) }, {}) }, {})
 
 -- Sound alone ----------------------------------------------------------------------------------------------------------------
 
@@ -437,16 +439,17 @@ local PLACE, PROBES, MOST_PLACES = 2 ^ 13, 3, 32
 -- Little-endian, of `count` bytes from `at` (1-based). nil if they aren't there.
 local function little(s, at, count)
 	--: is(s, String); is(at, Number); is(count, Number)
+	--: returns(Optional(Number))
 	if at < 1 or at + count - 1 > #s then return nil end
 	local n = 0
 	for i = at + count - 1, at, -1 do n = n * 256 + (s:byte(i) or 0) end
 	return n
 end
---: is_function(little, { String, Number, Number }, { Optional(Number) })
 
 -- How many bytes an ID3v2 tag at the beginning of `s` has (id3.org, ID3v2.4 "ID3v2 header"); 0 without one.
 local function id3_bytes(s)
 	--: is(s, String)
+	--: returns(Number)
 	if s:sub(1, 3) ~= "ID3" or #s < 10 then return 0 end
 	local size = 0
 	for i = 7, 10 do
@@ -457,11 +460,11 @@ local function id3_bytes(s)
 	local has_footer = floor((s:byte(6) or 0) / 16) % 2 == 1
 	return 10 + size + (has_footer and 10 or 0)
 end
---: is_function(id3_bytes, { String }, { Number })
 
 -- FLAC (RFC 9639): the STREAMINFO block comes first and has the sample rate and the number of samples.
 local function flac(s)
 	--: is(s, String)
+	--: returns(Optional(Facts))
 	local kind, rate_high, rate_low, mixed, rest = s:byte(5), whole(s, 19, 2), s:byte(21), s:byte(22), whole(s, 23, 4)
 	if s:sub(1, 4) ~= "fLaC" or not kind or kind % 128 ~= 0 or not rate_high or not rate_low or not mixed or not rest then return nil end
 	local out = { container = "FLAC", audio_codec = "FLAC" } --: is(out, Facts)
@@ -470,14 +473,15 @@ local function flac(s)
 	if rate > 0 and samples > 0 then out.length_seconds = samples / rate end
 	return out
 end
---: is_function(flac, { String }, { Optional(Facts) })
 
 -- WAV (RIFF): the bytes of "data" by the bytes per second of "fmt ". RF64, for files over 4 GB, isn't read.
 local function wav(size, need, told)
 	--: is(size, Number); is(need, Need); is(told, Function({ Optional(Facts) }, {}))
+	--: returns()
 	local per_second, format, count = nil, nil, 0 --: is(per_second, Optional(Number)); is(format, Optional(Number))
 	local function go(at)
 		--: is(at, Number)
+		--: returns()
 		count = count + 1
 		if at + 8 > size or count > MOST_CHUNKS then return told(nil) end
 		need(at, 24, function(start)
@@ -495,15 +499,14 @@ local function wav(size, need, told)
 			go(at + 8 + bytes + bytes % 2)
 		end)
 	end
-	--: is_function(go, { Number }, {})
 	go(12)
 end
---: is_function(wav, { Number, Need, Function({ Optional(Facts) }, {}) }, {})
 
 -- Ogg (RFC 3533) with Vorbis or Opus (RFC 7845): the first page says which and at what rate, and the last page of that stream how many samples there are up to
 -- its end. Of several streams one after the other, as an internet radio's recording has them, the first one's pages aren't at the end, and no length is told.
 local function ogg(size, need, first, told)
 	--: is(size, Number); is(need, Need); is(first, String); is(told, Function({ Optional(Facts) }, {}))
+	--: returns()
 	local segments, serial = first:byte(27), first:sub(15, 18)
 	if not segments then return told(nil) end
 	local packet = first:sub(28 + segments, 28 + segments + 31)
@@ -529,7 +532,6 @@ local function ogg(size, need, first, told)
 		told(out)
 	end)
 end
---: is_function(ogg, { Number, Need, String, Function({ Optional(Facts) }, {}) }, {})
 
 -- MP3 (ISO/IEC 11172-3 and 13818-3). Kilobits per second by the index in a frame's header: MPEG-1 layers 1, 2, 3, then MPEG-2 and 2.5 layer 1, and layers 2 and 3.
 local BIT_RATES = { { 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448 }, { 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384 }, { 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320 },
@@ -548,6 +550,7 @@ local SAMPLE_RATES = { 44100, 48000, 32000 } --: is(SAMPLE_RATES, List(Number))
 -- The frame whose header is at s[at]; nil if that isn't one.
 local function frame(s, at)
 	--: is(s, String); is(at, Number)
+	--: returns(Optional(Frame))
 	local a, b, c, d = s:byte(at), s:byte(at + 1), s:byte(at + 2), s:byte(at + 3)
 	if not a or not b or not c or not d or a ~= 255 or b < 224 then return nil end
 	-- 3: MPEG-1, 2: MPEG-2, 0: MPEG-2.5.
@@ -564,12 +567,12 @@ local function frame(s, at)
 	local out = { bytes = bytes, samples = samples, rate = rate, layer = layer, kilobits = kilobits, tag_at = 4 + (is_first and (is_mono and 17 or 32) or is_mono and 9 or 17) } --: is(out, Frame)
 	return out
 end
---: is_function(frame, { String, Number }, { Optional(Frame) })
 
 -- The frames that follow each other in `s`, from the first place where three do and the first is like `like` (a header is 4 bytes, which encoded sound can
 -- look like): their bytes, their seconds, and their bit rate in kbit/s if all have the same, else 0. 0, 0, 0 if there are none.
 local function run(s, like)
 	--: is(s, String); is(like, Frame)
+	--: returns(Number, Number, Number)
 	local at = s:find("\255", 1, true)
 	while at and at + 3 <= #s do
 		local one = frame(s, at)
@@ -586,7 +589,6 @@ local function run(s, like)
 	end
 	return bytes, seconds, same or 0
 end
---: is_function(run, { String, Frame }, { Number, Number, Number })
 
 -- from: where `part` is in the file. Its length is the number of frames in a Xing, Info or VBRI header, which is exact. Without one, as in most files of one
 -- bit rate, it's the file's bytes by the bytes per second of the frames in `part`, exact to a frame, if those frames and the ones at PROBES places further on
@@ -594,6 +596,7 @@ end
 -- says: 256 KiB are read whatever the file's size, and the length is off by as much as those frames differ from the rest of their span.
 local function mp3(size, need, from, part, told)
 	--: is(size, Number); is(need, Need); is(from, Number); is(part, String); is(told, Function({ Optional(Facts) }, {}))
+	--: returns()
 	local at, first = 1, nil --: is(first, Optional(Frame))
 	while at + 3 <= #part do
 		local one = frame(part, at)
@@ -624,6 +627,7 @@ local function mp3(size, need, from, part, told)
 			local span, sum, counted = sound / places, 0, 0
 			local function look(i)
 				--: is(i, Number)
+				--: returns()
 				if i > places then
 					-- A span without frames, such as a tag in the middle, counts as the average of the others.
 					out.length_seconds = counted > 0 and sound * sum / counted or sound * seconds / bytes
@@ -635,11 +639,11 @@ local function mp3(size, need, from, part, told)
 					look(i + 1)
 				end)
 			end
-			--: is_function(look, { Number }, {})
 			look(1)
 		end
 		local function probe(i)
 			--: is(i, Number)
+			--: returns()
 			if same == 0 then return sample() end
 			if i > PROBES then
 				out.length_seconds = sound * seconds / bytes
@@ -651,15 +655,14 @@ local function mp3(size, need, from, part, told)
 				probe(i + 1)
 			end)
 		end
-		--: is_function(probe, { Number }, {})
 		probe(1)
 	end)
 end
---: is_function(mp3, { Number, Need, Number, String, Function({ Optional(Facts) }, {}) }, {})
 
 -- A file that begins with an ID3v2 tag, which can have a cover of any size: what comes behind it is read.
 local function tagged(size, need, first, told)
 	--: is(size, Number); is(need, Need); is(first, String); is(told, Function({ Optional(Facts) }, {}))
+	--: returns()
 	local from = id3_bytes(first)
 	if from == 0 or from >= size then return told(nil) end
 	need(from, math.min(SOUND_HEAD, size - from), function(part)
@@ -667,12 +670,12 @@ local function tagged(size, need, first, told)
 		mp3(size, need, from, part, told)
 	end)
 end
---: is_function(tagged, { Number, Need, String, Function({ Optional(Facts) }, {}) }, {})
 
 -- Any --------------------------------------------------------------------------------------------------------------------
 
 function M.read(size, need, told)
 	--: is(size, Number); is(need, Need); is(told, Function({ Optional(Facts) }, {}))
+	--: returns()
 	if size < 16 then return told(nil) end
 	need(0, math.min(size, HEAD), function(first)
 		if first:sub(1, 4) == "\26\69\223\163" then return matroska(size, need, first, told) end
@@ -685,18 +688,18 @@ function M.read(size, need, told)
 		told(nil)
 	end)
 end
---: is_function(M.read, { Number, Need, Function({ Optional(Facts) }, {}) }, {})
 
 function M.of_text(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(Facts))
 	local out = nil --: is(out, Optional(Facts))
 	M.read(#bytes, function(at, count, give) give(bytes:sub(at + 1, at + count)) end, function(found) out = found end)
 	return out
 end
---: is_function(M.of_text, { String }, { Optional(Facts) })
 
 function M.of_file(file, told)
 	--: is(file, files.File); is(told, results.Told(Optional(Facts)))
+	--: returns(results.Running)
 	local steps, size, is_over = results.steps(), file.size_bytes, false
 	if not size then
 		told(results.done(nil))
@@ -713,28 +716,28 @@ function M.of_file(file, told)
 	end, function(found) if not is_over then told(results.done(found)) end end)
 	return steps.running
 end
---: is_function(M.of_file, { files.File, results.Told(Optional(Facts)) }, { results.Running })
 
 function M.bits_per_second(facts, size)
 	--: is(facts, Facts); is(size, Optional(Number))
+	--: returns(Optional(Number))
 	local seconds = facts.length_seconds
 	return size and seconds and seconds > 0 and size * 8 / seconds or nil
 end
---: is_function(M.bits_per_second, { Facts, Optional(Number) }, { Optional(Number) })
 
 function M.properties(facts, size)
 	--: is(facts, Facts); is(size, Optional(Number))
+	--: returns(List(property.Property))
 	local out = {} --: is(out, List(property.Property))
 	local function number(name, value)
 		--: is(name, String); is(value, Optional(Number))
+		--: returns()
 		if value then out[#out + 1] = { is = "number", name = name, number = value } end
 	end
-	--: is_function(number, { String, Optional(Number) }, {})
 	local function text(name, value)
 		--: is(name, String); is(value, Optional(String))
+		--: returns()
 		if value then out[#out + 1] = { is = "text", name = name, text = value } end
 	end
-	--: is_function(text, { String, Optional(String) }, {})
 	number("length_seconds", facts.length_seconds)
 	number("width_px", facts.width_px)
 	number("height_px", facts.height_px)
@@ -744,10 +747,10 @@ function M.properties(facts, size)
 	text("audio_codec", facts.audio_codec)
 	return out
 end
---: is_function(M.properties, { Facts, Optional(Number) }, { List(property.Property) })
 
 function M.found_by(others)
 	--: is(others, file_finding.ReadProperties)
+	--: returns(file_finding.ReadProperties)
 	local function read(file, name, told)
 		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
 		local kind = name and kinds.of(name) or ""
@@ -765,43 +768,46 @@ function M.found_by(others)
 	local own = { version = others.version .. ", film 3", read = read } --: is(own, file_finding.ReadProperties)
 	return own
 end
---: is_function(M.found_by, { file_finding.ReadProperties }, { file_finding.ReadProperties })
 
 function M.clock(seconds)
 	--: is(seconds, Number)
+	--: returns(String)
 	local all = floor(max(0, seconds) + 0.5)
 	local hours, minutes = floor(all / 3600), floor(all / 60) % 60
 	if hours > 0 then return ("%d:%02d:%02d"):format(hours, minutes, all % 60) end
 	return ("%d:%02d"):format(minutes, all % 60)
 end
---: is_function(M.clock, { Number }, { String })
 
 -- "29.97", "30", "23.976".
 local function rate(per_second)
 	--: is(per_second, Number)
+	--: returns(String)
 	local text = ("%.3f"):format(per_second):gsub("0+$", ""):gsub("%.$", "")
 	return text
 end
---: is_function(rate, { Number }, { String })
 
 function M.bit_rate(bits_per_second)
 	--: is(bits_per_second, Number)
+	--: returns(String)
 	if bits_per_second >= 1e6 then return ("%.1f Mbit/s"):format(bits_per_second / 1e6) end
 	return ("%d kbit/s"):format(floor(bits_per_second / 1e3 + 0.5))
 end
---: is_function(M.bit_rate, { Number }, { String })
 
-function M.frame_rate(per_second) return rate(per_second) .. " fps" end
---: is_function(M.frame_rate, { Number }, { String })
+function M.frame_rate(per_second)
+	--: is(per_second, Number)
+	--: returns(String)
+	return rate(per_second) .. " fps"
+end
 
 function M.lines(facts, size)
 	--: is(facts, Facts); is(size, Optional(Number))
+	--: returns(List(Line))
 	local out = {} --: is(out, List(Line))
 	local function add(label, text)
 		--: is(label, String); is(text, Optional(String))
+		--: returns()
 		if text then out[#out + 1] = { label = label, text = text } end
 	end
-	--: is_function(add, { String, Optional(String) }, {})
 	local seconds, wide, high, frames, bits = facts.length_seconds, facts.width_px, facts.height_px, facts.frames_per_second, M.bits_per_second(facts, size)
 	add("Length", seconds and M.clock(seconds) or nil)
 	add("Dimensions", wide and high and wide .. " × " .. high or nil)
@@ -812,6 +818,5 @@ function M.lines(facts, size)
 	add("Container", facts.container)
 	return out
 end
---: is_function(M.lines, { Facts, Optional(Number) }, { List(Line) })
 
 return M

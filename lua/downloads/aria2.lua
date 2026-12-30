@@ -29,19 +29,19 @@ local TRIES = 100
 local function field(value, name)
 	--: is(value, Optional(Json))
 	--: is(name, String)
+	--: returns(Optional(Json))
 	local own = value ~= nil and schema.fields(value) or nil
 	return own and own[name]
 end
---: is_function(field, { Optional(Json), String }, { Optional(Json) })
 -- For what has an answer in which nothing is of interest.
 local function done(told)
 	--: is(told, results.Told(Nothing))
+	--: returns(results.Told(Json))
 	return function(result)
 		--: is(result, results.Result(Json))
 		if result.is == "done" then told(results.nothing) else told(result) end
 	end
 end
---: is_function(done, { results.Told(Nothing) }, { results.Told(Json) })
 
 return function(options)
 	--: is(options, Options)
@@ -51,19 +51,20 @@ return function(options)
 		--: is(arguments, List(Json))
 		--: is(is_change, Boolean)
 		--: is(told, results.Told(Json))
+		--: returns(Running)
 		local all = { "token:" .. options.secret }
 		--: is(all, List(Json))
 		for _, one in ipairs(arguments) do all[#all + 1] = one end
 		return options.ask("aria2." .. method, { is = "list", items = all }, is_change, told)
 	end
-	--: is_function(ask, { String, List(Json), Boolean, results.Told(Json) }, { Running })
 	local function count(value)
 		--: is(value, Optional(Json))
+		--: returns(Number)
 		return tonumber(schema.text(value) or "") or 0
 	end
-	--: is_function(count, { Optional(Json) }, { Number })
 	local function known_of(value)
 		--: is(value, Json)
+		--: returns(Known)
 		local own = schema.fields(value) or {}
 		--: is(own, schema.Fields)
 		local files, first = {}, nil
@@ -91,14 +92,15 @@ return function(options)
 		return { id = schema.text(own.gid) or "", next_id = followers and schema.text(followers[1]), is_only_about = is_only_about, is_over = own.status == "complete" or own.status == "error" or own.status == "removed", state = { is = is, why = schema.text(own.errorMessage) or "",
 			name = info and schema.text(info.name) or one and one.path:match("[^/]*$") or first or "", done_bytes = is_only_about and 0 or done, total_bytes = total > 0 and not is_only_about and total or nil, is_shared = is_shared, files = files } }
 	end
-	--: is_function(known_of, { Json }, { Known })
 	-- The one that counts now: what follows a torrent's description.
 	local function look(id, told)
 		--: is(id, String)
 		--: is(told, results.Told(Known))
+		--: returns(Running)
 		local steps = results.steps()
 		local function go(at)
 			--: is(at, String)
+			--: returns()
 			steps.now(ask("tellStatus", { at }, false, function(result)
 				if result.is ~= "done" then return told(result) end
 				local known = known_of(result.value)
@@ -108,35 +110,35 @@ return function(options)
 				told(results.done(known))
 			end))
 		end
-		--: is_function(go, { String }, {})
 		go(id)
 		return steps.running
 	end
-	--: is_function(look, { String, results.Told(Known) }, { Running })
 
 	local function simple(method, id, told)
 		--: is(method, String)
 		--: is(id, String)
 		--: is(told, results.Told(Nothing))
+		--: returns(Running)
 		return ask(method, { id }, true, done(told))
 	end
-	--: is_function(simple, { String, String, results.Told(Nothing) }, { Running })
 	-- address: where it's from, as long as anybody knows: aria2 forgets it once it failed.
 	-- saved: the file in which it keeps the torrent that it was handed (--rpc-save-upload-metadata), if that's known.
 	local function download_of(first_id, address, saved)
 		--: is(first_id, String)
 		--: is(address, Optional(String))
 		--: is(saved, Optional(String))
+		--: returns(downloads.Download)
 		local function read_state(told)
 			--: is(told, results.Told(downloads.State))
+			--: returns(Running)
 			return look(first_id, function(result)
 				if result.is == "done" then told(results.done(result.value.state)) else told(result) end
 			end)
 		end
-		--: is_function(read_state, { results.Told(downloads.State) }, { Running })
 		local function changing(told, change)
 			--: is(told, results.Told(Nothing))
 			--: is(change, Function({ results.Steps, Known }, {}))
+			--: returns(Running)
 			local steps = results.steps()
 			steps.now(look(first_id, function(result)
 				if result.is ~= "done" then return told(result) end
@@ -145,7 +147,6 @@ return function(options)
 			end))
 			return steps.running
 		end
-		--: is_function(changing, { results.Told(Nothing), Function({ results.Steps, Known }, {}) }, { Running })
 		return { read_state = read_state, follow = function(follower) return downloads.following(tools, read_state, options.poll_ms, follower) end, pause = function(told)
 			return changing(told, function(steps, known)
 				local state = known.state
@@ -182,6 +183,7 @@ return function(options)
 			local function go(tries, why)
 				--: is(tries, Number)
 				--: is(why, String)
+				--: returns()
 				if tries == 0 then return told(results.failed(why)) end
 				local function again(result)
 					--: is(result, results.Result(Nothing))
@@ -208,24 +210,22 @@ return function(options)
 					end))
 				end))
 			end
-			--: is_function(go, { Number, String }, {})
 			go(TRIES, "")
 			return steps.running
 		end }
 	end
-	--: is_function(download_of, { String, Optional(String), Optional(String) }, { downloads.Download })
 	local function add(method, arguments, address, saved, told)
 		--: is(method, String)
 		--: is(arguments, List(Json))
 		--: is(address, Optional(String))
 		--: is(saved, Optional(String))
 		--: is(told, results.Told(downloads.Download))
+		--: returns(Running)
 		return ask(method, arguments, true, function(result)
 			if result.is ~= "done" then return told(result) end
 			told(results.done(download_of(schema.text(result.value) or "", address, saved)))
 		end)
 	end
-	--: is_function(add, { String, List(Json), Optional(String), Optional(String), results.Told(downloads.Download) }, { Running })
 	-- That a file with this name is there already isn't a reason to write into it.
 	local SETTINGS = { is = "object", fields = { dir = options.directory, ["auto-file-renaming"] = "true", ["allow-overwrite"] = "false" } } --: is(SETTINGS, Json)
 	return { start = function(address, told) return add("addUri", { { is = "list", items = { address } }, SETTINGS }, address, nil, told) end,
@@ -239,6 +239,7 @@ return function(options)
 			--: is(rows, List(Json))
 			local function go(i)
 				--: is(i, Number)
+				--: returns()
 				local kind = kinds[i]
 				if not kind then
 					for _, one in ipairs(rows) do for _, id in ipairs(schema.items(field(one, "followedBy")) or {}) do skipped[schema.text(id) or ""] = true end end
@@ -254,7 +255,6 @@ return function(options)
 					go(i + 1)
 				end))
 			end
-			--: is_function(go, { Number }, {})
 			go(1)
 			return steps.running
 		end,

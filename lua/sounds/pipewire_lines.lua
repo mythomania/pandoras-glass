@@ -19,6 +19,7 @@ local M = {}
 
 function M.server(options)
 	--: is(options, ServerOptions)
+	--: returns(alsa_library.Server)
 	local environment = { XDG_RUNTIME_DIR = options.directory, PIPEWIRE_ALSA = ('{ "application.name": "%s", "node.name": "%s" }'):format(options.name, options.name) } --: is(environment, Map(String, String))
 	local settings = options.settings
 	local read = { "/etc/pipewire", "/usr/share/pipewire" }
@@ -27,15 +28,14 @@ function M.server(options)
 	if home then read[#read + 1] = home .. "/.config/pipewire" end
 	return { socket = options.directory .. "/pipewire-0", read = read, write = {}, plugins = options.plugins, environment = environment, semaphores = false, may_be_open = options.may_be_open }
 end
---: is_function(M.server, { ServerOptions }, { alsa_library.Server })
 
 function M.lines(options)
 	--: is(options, Options)
+	--: returns(sound_lines.SoundLines)
 	local node = (options.node ?? "-1"):gsub('["\\%c]', "")
 	return alsa_streams({ alsa = options.alsa, name = options.name, is_server = true, is_recording = options.is_recording, tools = options.tools, memory = options.memory, recordings = nil, find_stream = function()
 		return { name = "line", definition = ('pcm.line { type pipewire server "pipewire-0" playback_node "%s" capture_node "%s" }'):format(node, node), ports = "" }, nil
 	end })
 end
---: is_function(M.lines, { Options }, { sound_lines.SoundLines })
 
 return M

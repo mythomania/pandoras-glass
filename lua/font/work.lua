@@ -66,9 +66,9 @@ function InMemory:close() end
 --: extends(InMemory, font_file.File)
 local function in_memory(view)
 	--: is(view, memories.View)
+	--: returns(font_file.File)
 	return setmetatable({ view = view }, InMemory)
 end
---: is_function(in_memory, { memories.View }, { font_file.File })
 
 local Film = {}
 Film.__index = Film
@@ -88,12 +88,13 @@ function Film:close() end
 --: extends(Film, font_file.File)
 local function of_film(memory, film, size)
 	--: is(memory, memories.Memory); is(film, child.Film); is(size, Number)
+	--: returns(font_file.File)
 	return setmetatable({ memory = memory, film = film, count = size }, Film)
 end
---: is_function(of_film, { memories.Memory, child.Film, Number }, { font_file.File })
 
 local function work(sys)
 	--: is(sys, System)
+	--: returns(child.Prepare)
 	local memory, place = sys.memory, sys.place
 	local hb, inflater = harfbuzz(sys.libraries.harfbuzz, memory), inflate(memory)
 	local outlines = outline(memory)
@@ -110,21 +111,22 @@ local function work(sys)
 
 	local function write(numbers)
 		--: is(numbers, List(Number))
+		--: returns()
 		local room = memory.Doubles(math.max(1, #numbers))
 		for i, value in ipairs(numbers) do room:set(i - 1, value) end
 		if #numbers > 0 and not place.write(0, room:part(0, #numbers):bytes()) then error("the shared memory can't be written", 0) end
 	end
-	--: is_function(write, { List(Number) }, {})
 
 	local function now()
+		--: returns(Own)
 		local one = own
 		if not one then error("no face is open", 0) end
 		return one
 	end
-	--: is_function(now, {}, { Own })
 	-- The face with the axes and features that it has now.
 	local function list_of(one)
 		--: is(one, Own)
+		--: returns(fonts.FontList)
 		local known, made = one.list, all_fonts
 		if known then return known end
 		if not made then error("no face is open", 0) end
@@ -135,10 +137,10 @@ local function work(sys)
 		one.list = list
 		return list
 	end
-	--: is_function(list_of, { Own }, { fonts.FontList })
 
 	local function add_outlines(out, one, glyphs)
 		--: is(out, List(Number)); is(one, Own); is(glyphs, List(Number))
+		--: returns()
 		local face, font = one.face, one.face.font
 		out[#out + 1] = 0
 		local at, count = #out, 0
@@ -162,12 +164,12 @@ local function work(sys)
 		end
 		out[at] = count
 	end
-	--: is_function(add_outlines, { List(Number), Own, List(Number) }, {})
 
 	-- family, style, version and so on as SHOWN has them; glyphs, units, ascender, descender, characters: how many. ranges: first and last code point of each. sample, letters: of font.samples
 	-- axes: { tag, name, min, default, max, is_hidden }. styles: { name, axes: value by tag }. features: { tag, name }. In English where the font has that
 	local function described(one)
 		--: is(one, Own)
+		--: returns(String)
 		local hb_face, names, by_id = one.face.hb, one.face.hb:names(), {} --: is(by_id, Map(Number, String))
 		for _, name in ipairs(names) do
 			local is_english = name.language == "" or name.language:find("^en") ~= nil
@@ -175,9 +177,9 @@ local function work(sys)
 		end
 		local function text(value)
 			--: is(value, String)
+			--: returns(String)
 			return json.is_utf8(value) and value or value:gsub("[\128-\255]", "?")
 		end
-		--: is_function(text, { String }, { String })
 		local families, style, languages = font_names.names(hb_face, hb_face:table("OS/2"))
 		local out = { family = text(families[1] or ""), style = text(style), glyphs = hb_face.glyph_count, units = one.face.units, ascender = one.face.ascender, descender = one.face.descender, characters = one.count, is_incomplete = false }
 		--: is(out, Map(String, Json))
@@ -216,28 +218,28 @@ local function work(sys)
 		out.sample, out.letters = samples.of(one.ranges, languages), samples.letters(one.ranges, languages)
 		return json.write({ is = "object", fields = out })
 	end
-	--: is_function(described, { Own }, { String })
 
 	local function bytes_of(hex)
 		--: is(hex, String)
+		--: returns(String)
 		if hex:find("[^%x]") or #hex % 2 ~= 0 then error("nobody asks that", 0) end
 		local out = {} --: is(out, List(String))
 		for i = 1, #hex, 2 do out[#out + 1] = string.char(tonumber(hex:sub(i, i + 1), 16) or 0) end
 		return table.concat(out)
 	end
-	--: is_function(bytes_of, { String }, { String })
 
 	-- Brotli's, from the first readable file.
 	local function dictionary()
+		--: returns(Optional(String))
 		local packed = sys.readable[1]
 		if not packed then return nil end
 		local room = memory.Bytes(packed.size)
 		return packed.read(0, room) == packed.size and (inflater.decompress(room:text(0, packed.size))) or nil
 	end
-	--: is_function(dictionary, {}, { Optional(String) })
 
 	local function load(size)
 		--: is(size, Number)
+		--: returns(Number)
 		local film = sys.film
 		if not film then return NO_FONT end
 		local whole = of_film(memory, film, size)
@@ -256,7 +258,6 @@ local function work(sys)
 		all_fonts = new_fonts()
 		return 0
 	end
-	--: is_function(load, { Number }, { Number })
 
 	local asked = {} --: is(asked, Map(String, Function({ List(Number), String }, { List(Number) })))
 	asked.open = function(numbers)
@@ -298,11 +299,11 @@ local function work(sys)
 	end
 	local function changed(is_outline)
 		--: is(is_outline, Boolean)
+		--: returns()
 		local one = now()
 		one.list = nil
 		if is_outline then one.given = {} end
 	end
-	--: is_function(changed, { Boolean }, {})
 	asked.axis = function(numbers, hex)
 		axes[bytes_of(hex)] = (numbers[1] or 0) / 65536
 		changed(true)
@@ -399,5 +400,4 @@ local function work(sys)
 	--: is(prepare, child.Prepare)
 	return prepare
 end
---: is_function(work, { System }, { child.Prepare })
 return work

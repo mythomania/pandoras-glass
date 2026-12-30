@@ -8,23 +8,27 @@ local M = {}
 
 local LAST = 5
 
-local function seconds_of(hours, minutes, seconds, thousandths) return (tonumber(hours) or 0) * 3600 + (tonumber(minutes) or 0) * 60 + (tonumber(seconds) or 0) + (tonumber(thousandths) or 0) / 1000 end
---: is_function(seconds_of, { String, String, String, String }, { Number })
+local function seconds_of(hours, minutes, seconds, thousandths)
+	--: is(hours, String); is(minutes, String); is(seconds, String); is(thousandths, String)
+	--: returns(Number)
+	return (tonumber(hours) or 0) * 3600 + (tonumber(minutes) or 0) * 60 + (tonumber(seconds) or 0) + (tonumber(thousandths) or 0) / 1000
+end
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(List(films.Line))
 	local lines, now, words = {}, nil, {}
 	--: is(lines, List(films.Line))
 	--: is(now, Optional(films.Line))
 	--: is(words, List(String))
 	local function finish()
+		--: returns()
 		local line = now
 		if not line then return end
 		-- The number of the next one, if there was no empty line before it, stays with this one: nobody can know.
 		line.text = table.concat(words, "\n"):gsub("<[/%a][^>]*>", ""):gsub("{\\[^}]*}", ""):gsub("%s+$", "")
 		lines[#lines + 1], now, words = line, nil, {}
 	end
-	--: is_function(finish, {}, {})
 	for line in (text:gsub("^\239\187\191", ""):gsub("\r\n?", "\n") .. "\n"):gmatch("([^\n]*)\n") do
 		local h1, m1, s1, t1, h2, m2, s2, t2 = line:match("^%s*(%d+):(%d%d):(%d%d)[,.](%d%d%d)%s*%-%->%s*(%d+):(%d%d):(%d%d)[,.](%d%d%d)")
 		if h1 and m1 and s1 and t1 and h2 and m2 and s2 and t2 then
@@ -37,17 +41,17 @@ function M.read(text)
 	finish()
 	return lines
 end
---: is_function(M.read, { String }, { List(films.Line) })
 
 local function written(seconds)
 	--: is(seconds, Number)
+	--: returns(String)
 	local whole = math.floor(math.max(0, seconds) * 1000 + 0.5)
 	return ("%02d:%02d:%02d,%03d"):format(math.floor(whole / 3600000), math.floor(whole / 60000) % 60, math.floor(whole / 1000) % 60, whole % 1000)
 end
---: is_function(written, { Number }, { String })
 
 function M.write(lines)
 	--: is(lines, List(films.Line))
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i, line in ipairs(lines) do
 		local following = lines[i + 1]
@@ -57,6 +61,5 @@ function M.write(lines)
 	end
 	return table.concat(out, "\n")
 end
---: is_function(M.write, { List(films.Line) }, { String })
 
 return M

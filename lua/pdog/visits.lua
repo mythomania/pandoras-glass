@@ -24,6 +24,7 @@ local MOST = 50
 
 local function read(saved)
 	--: is(saved, Json)
+	--: returns(List(Entry))
 	local out = {} --: is(out, List(Entry))
 	for _, one in ipairs(values.items(saved)) do
 		local fields = values.fields(one)
@@ -31,10 +32,10 @@ local function read(saved)
 	end
 	return out
 end
---: is_function(read, { Json }, { List(Entry) })
 
 local function written(list)
 	--: is(list, List(Entry))
+	--: returns(Json)
 	local items = {} --: is(items, List(Json))
 	for i, one in ipairs(list) do
 		local fields = { at = one.at, name = one.name } --: is(fields, Map(String, Json))
@@ -48,7 +49,6 @@ local function written(list)
 	end
 	return { is = "list", items = items }
 end
---: is_function(written, { List(Entry) }, { Json })
 
 function M.new(saved)
 	--: is(saved, Optional(Json))

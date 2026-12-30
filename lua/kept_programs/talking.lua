@@ -35,15 +35,16 @@ local MOST_LOST = 0.5
 
 function M.random_name(random)
 	--: is(random, Function({ Number }, { String }))
+	--: returns(String)
 	return (random(12):gsub(".", function(one)
 		--: is(one, String)
 		return ("%02x"):format(one:byte() or 0)
 	end))
 end
---: is_function(M.random_name, { Function({ Number }, { String }) }, { String })
 
 function M.new(tools, random, program, uses)
 	--: is(tools, results.Tools); is(random, Function({ Number }, { String })); is(program, kept_programs.KeptProgram); is(uses, TalkUses)
+	--: returns(ProgramTalk)
 	local waiting, losable, first_losable, last_losable = {}, {}, 1, 0
 	--: is(waiting, List(QueuedMessage)); is(losable, Map(Number, Losable))
 	local last, stale, sent, is_there, is_over, is_full, is_losing, was_in_vain = 0, -1, nil, false, false, false, false, false
@@ -93,6 +94,7 @@ function M.new(tools, random, program, uses)
 		end)
 	end
 	function pump()
+		--: returns()
 		while is_there and not is_over and not sent and last ~= stale do
 			local due = uses.next_due(last + 1)
 			if due then return send(due, nil) end
@@ -103,9 +105,9 @@ function M.new(tools, random, program, uses)
 			saying.said_to(results.failed(why or "it can't be said any more"))
 		end
 	end
-	--: is_function(pump, {}, {})
 
 	local function lose()
+		--: returns()
 		if not is_full or is_losing or is_over then return end
 		if not is_sure then
 			if last_heard < asks_after then return end
@@ -150,11 +152,11 @@ function M.new(tools, random, program, uses)
 			tools.wake(lose, tools.now_ms() + AGAIN_MS)
 		end)
 	end
-	--: is_function(lose, {}, {})
 
 	local following = nil --: is(following, Optional(results.Running))
 	local function finish(ending)
 		--: is(ending, Optional(kept_programs.ProgramEnded))
+		--: returns()
 		if is_over then return end
 		is_over = true
 		if following then following.stop() end
@@ -164,7 +166,6 @@ function M.new(tools, random, program, uses)
 		trouble(own and own.of_saying, { is = "unclear", why = "the program ended before it's known whether it got that" })
 		for _, one in ipairs(all) do one.said_to(results.failed("the program has ended")) end
 	end
-	--: is_function(finish, { Optional(kept_programs.ProgramEnded) }, {})
 	following = program.follow_happenings(0, { started = function() end, interrupted = function() end, heard = function(happening)
 		if is_over then return end
 		if happening.is == "message" then
@@ -203,6 +204,5 @@ function M.new(tools, random, program, uses)
 		if following then following.stop() end
 	end }
 end
---: is_function(M.new, { results.Tools, Function({ Number }, { String }), kept_programs.KeptProgram, TalkUses }, { ProgramTalk })
 
 return M

@@ -10,15 +10,16 @@ local M = {}
 
 local function measure(node)
 	--: is(node, Node(T))
+	--: returns(Node(T))
 	local left, right = node.left, node.right
 	node.furthest = math.max(node.to, left and left.furthest or -math.huge, right and right.furthest or -math.huge)
 	return node
 end
---: is_function(measure, { Node(T) }, { Node(T) })
 
 -- Merges two trees, where all of `left` sorts before all of `right`. The node with the higher priority becomes the root.
 local function joined(left, right)
 	--: is(left, Optional(Node(T))); is(right, Optional(Node(T)))
+	--: returns(Optional(Node(T)))
 	if not left then return right end
 	if not right then return left end
 	if left.weight > right.weight then
@@ -28,17 +29,17 @@ local function joined(left, right)
 	right.left = joined(left, right.left)
 	return measure(right)
 end
---: is_function(joined, { Optional(Node(T)), Optional(Node(T)) }, { Optional(Node(T)) })
 
 local function comes_before(from, to, node)
 	--: is(from, Number); is(to, Number); is(node, Node(T))
+	--: returns(Boolean)
 	return from < node.from or from == node.from and to < node.to
 end
---: is_function(comes_before, { Number, Number, Node(T) }, { Boolean })
 
 -- Splits the tree into what sorts before this range, and what sorts after it.
 local function cut(node, from, to)
 	--: is(node, Optional(Node(T))); is(from, Number); is(to, Number)
+	--: returns(Optional(Node(T)), Optional(Node(T)))
 	if not node then return nil, nil end
 	if comes_before(from, to, node) then
 		local before, after = cut(node.left, from, to)
@@ -49,29 +50,29 @@ local function cut(node, from, to)
 	node.right = before
 	return measure(node), after
 end
---: is_function(cut, { Optional(Node(T)), Number, Number }, { Optional(Node(T)), Optional(Node(T)) })
 
 local function without(node, from, to)
 	--: is(node, Optional(Node(T))); is(from, Number); is(to, Number)
+	--: returns(Optional(Node(T)))
 	if not node then return nil end
 	if node.from == from and node.to == to then return joined(node.left, node.right) end
 	if comes_before(from, to, node) then node.left = without(node.left, from, to) else node.right = without(node.right, from, to) end
 	return measure(node)
 end
---: is_function(without, { Optional(Node(T)), Number, Number }, { Optional(Node(T)) })
 
 local function each_around(node, number, f)
 	--: is(node, Optional(Node(T))); is(number, Number); is(f, Function({ T }, {}))
+	--: returns()
 	if not node or node.furthest < number then return end
 	each_around(node.left, number, f)
 	if node.from > number then return end
 	if node.to >= number then f(node.what) end
 	each_around(node.right, number, f)
 end
---: is_function(each_around, { Optional(Node(T)), Number, Function({ T }, {}) }, {})
 
 function M.new(make)
 	--: is(make, Function({}, { T }))
+	--: returns(Ranges(T))
 	local top, seed = nil, 1
 	--: is(top, Optional(Node(T)))
 	return { get = function(from, to)
@@ -88,6 +89,5 @@ function M.new(make)
 		return own.what
 	end, remove = function(from, to) top = without(top, from, to) end, around = function(number, f) each_around(top, number, f) end }
 end
---: is_function(M.new, { Function({}, { T }) }, { Ranges(T) })
 
 return M

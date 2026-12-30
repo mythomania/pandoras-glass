@@ -84,7 +84,7 @@ end
 return show(M.load("a"))
 ]] }, [[
 main.lua:4:22: error: this table is used as a Song, but isn't declared as one
-  help: write --: is_function(M.load, { ... }, { Song }) directly below the function
+  help: write --: returns(Song) at the top of 'M.load', behind what it says of its parameters
 ]] },
 	{ { main = [[
 --: Preedit = { text = String }
@@ -162,8 +162,11 @@ main.lua:3:12: error: 'String' is a local here, which hides the type 'String'
 	-- A nil that is handed to a parameter is the caller's mistake.
 	{ { main = [[
 --: Expr = { op = String, word = Optional(String), number = Optional(Number), a = Optional(Expr), b = Optional(Expr) }
-local function int(n) return { op = "int", number = n } end
---: is_function(int, { Number }, { Expr })
+local function int(n)
+	--: is(n, Number)
+	--: returns(Expr)
+	return { op = "int", number = n }
+end
 local function eval(e)
 	--: is(e, Expr)
 	if e.number then return e.number end
@@ -172,7 +175,7 @@ local function eval(e)
 end
 return eval({ op = "add", a = int(1), b = int(2) })
 ]] }, [[
-main.lua:7:64: error: 'eval' needs an Expr, but 'e.b' is possibly nil
+main.lua:10:64: error: 'eval' needs an Expr, but 'e.b' is possibly nil
   help: test a local instead, which nothing else can change: local b = e.b
 ]] },
 	-- A similar name in the library has nothing to do with it.

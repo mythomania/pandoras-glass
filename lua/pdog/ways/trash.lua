@@ -62,10 +62,10 @@ local way = require("pdog.way")
 
 local function split(path)
 	--: is(path, String)
+	--: returns(Optional(String), Optional(String))
 	local place, name = path:match("^(.*)/([^/]+)/*$")
 	return place == "" and "/" or place, name
 end
---: is_function(split, { String }, { Optional(String), Optional(String) })
 
 return function(o, of)
 	--: is(o, list_view.Options); is(of, Of)
@@ -85,6 +85,7 @@ return function(o, of)
 
 		local function take(row, into)
 			--: is(row, json.Json); is(into, Map(String, Item))
+			--: returns()
 			if type(row) ~= "table" or row.is ~= "object" then return end
 			local fields = row.fields
 			local key, seen, path, origin, time, elsewhere = fields.key, fields.at, nil, nil, nil, nil
@@ -109,25 +110,25 @@ return function(o, of)
 			local _, called = split(origin)
 			into[key] = { is_elsewhere = false, thing = nil, folder = folder, name = name, origin = origin, called = called or name, trashed = time, at = disk.at_of(reach, path), mark = type(seen) == "string" and seen or "" }
 		end
-		--: is_function(take, { json.Json, Map(String, Item) }, {})
 
 		-- The number that an item has in the list of its folder; 0: it isn't there.
 		local function number_of(item)
 			--: is(item, Optional(Item))
+			--: returns(Optional(listed.Listed), Number)
 			local all = item and folders[item.folder]
 			return all, item and all and all.index[item.name] or 0
 		end
-		--: is_function(number_of, { Optional(Item) }, { Optional(listed.Listed), Number })
 		local function kind_of(key)
 			--: is(key, String)
+			--: returns(String)
 			local item = items[key]
 			local all, i = number_of(item)
 			if item and item.is_elsewhere then return "other" end
 			return all and all.is_folder(i) and "folder" or kinds.of(item and item.called or key)
 		end
-		--: is_function(kind_of, { String }, { String })
 		local function value(key, part)
 			--: is(key, String); is(part, String)
+			--: returns(Optional(OneOf(String, Number)))
 			local item = items[key]
 			local all, i = number_of(item)
 			local elsewhere = of.elsewhere
@@ -140,10 +141,10 @@ return function(o, of)
 			elseif part == "origin" then return of.shown((split(item.origin)) or "") elseif part == "folder" then return elsewhere and elsewhere.where(item.at) or of.shown(item.folder) elseif part == "trashed" then return item.trashed end
 			return nil
 		end
-		--: is_function(value, { String, String }, { Optional(OneOf(String, Number)) })
 		-- A supply of its own for each time the rows come: the list view finds the rows that are gone by the keys that the one before had.
 		local function supply_of(own_keys)
 			--: is(own_keys, List(String))
+			--: returns(arranging.Supply)
 			local supply = { keys = function() return own_keys end, mark = function(key)
 			local item = items[key]
 			local all, i = number_of(item)
@@ -178,15 +179,14 @@ return function(o, of)
 			end } --: is(supply, arranging.Supply)
 			return supply
 		end
-		--: is_function(supply_of, { List(String) }, { arranging.Supply })
 		local function thing_of(key)
 			--: is(key, String)
+			--: returns(Optional(thing.Thing))
 			local item = items[key]
 			local all = number_of(item)
 			if item and item.is_elsewhere then return item.thing end
 			return item and all and all.thing(item.name) or nil
 		end
-		--: is_function(thing_of, { String }, { Optional(thing.Thing) })
 
 		local pace = nil --: is(pace, Optional(paced.Paced))
 		local shown = list_view.new(o, around, { kind = of.kind, at_of = function(key)
@@ -210,6 +210,7 @@ return function(o, of)
 
 		local function came(now, lists, trouble)
 			--: is(now, Map(String, Item)); is(lists, Map(String, listed.Listed)); is(trouble, Optional(String))
+			--: returns()
 			keys, items, by_at, folders = {}, now, {}, lists
 			for key, item in pairs(now) do
 				called_then[key] = item.called
@@ -224,17 +225,17 @@ return function(o, of)
 			is_told = true
 			told(shown.view)
 		end
-		--: is_function(came, { Map(String, Item), Map(String, listed.Listed), Optional(String) }, {})
 		local function read_all(done)
 			--: is(done, Function({}, {}))
+			--: returns()
 			token = token + 1
 			local mine, now = token, {} --: is(now, Map(String, Item))
 			local function is_old()
+				--: returns(Boolean)
 				if not shown.is_closed() and mine == token then return false end
 				done()
 				return true
 			end
-			--: is_function(is_old, {}, { Boolean })
 			-- Each folder of the trash that a row names, one after the other.
 			local function list_folders()
 				local paths, lists, is_taken = {}, {}, {} --: is(paths, List(String)); is(lists, Map(String, listed.Listed)); is(is_taken, Set(String))
@@ -246,6 +247,7 @@ return function(o, of)
 				-- Then what is in no folder, each looked for at its address.
 				local function find_others(i)
 					--: is(i, Number)
+					--: returns()
 					local elsewhere = of.elsewhere
 					if is_old() then return end
 					-- A web address isn't asked about: thousands of them are one loop.
@@ -272,9 +274,9 @@ return function(o, of)
 						find_others(i + 1)
 					end)
 				end
-				--: is_function(find_others, { Number }, {})
 				local function go_on(i)
 					--: is(i, Number)
+					--: returns()
 					local path = paths[i]
 					if is_old() then return end
 					if not path then return find_others(1) end
@@ -284,11 +286,11 @@ return function(o, of)
 						go_on(i + 1)
 					end, true)
 				end
-				--: is_function(go_on, { Number }, {})
 				go_on(1)
 			end
 			local function ask(from, name)
 				--: is(from, String); is(name, String)
+				--: returns()
 				reach.call(from, name, nil, function(found)
 					if is_old() then return end
 					if found.is ~= "done" then
@@ -302,10 +304,8 @@ return function(o, of)
 					list_folders()
 				end)
 			end
-			--: is_function(ask, { String, String }, {})
 			ask(at, "list")
 		end
-		--: is_function(read_all, { Function({}, {}) }, {})
 		local pacing = paced.new({ now_ms = around.now_ms, after = function(ms, run) around.timers:after(ms, run) end }, read_all)
 		pace = pacing
 

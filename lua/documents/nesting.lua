@@ -10,6 +10,7 @@ local M = {}
 
 function M.nested(text, marks, escape, how)
 	--: is(text, String); is(marks, List(Mark)); is(escape, Function({ String }, { String })); is(how, Function({ Mark, String }, { Optional(Written) }))
+	--: returns(String)
 	local order, sorted = {}, {}
 	--: is(order, Map(Mark, Number)); is(sorted, List(Mark))
 	for i, mark in ipairs(marks) do order[mark], sorted[i] = i, mark end
@@ -74,6 +75,5 @@ function M.nested(text, marks, escape, how)
 	if at < #text then out[#out + 1] = escape(text:sub(at + 1)) end
 	return table.concat(out)
 end
---: is_function(M.nested, { String, List(Mark), Function({ String }, { String }), Function({ Mark, String }, { Optional(Written) }) }, { String })
 
 return M

@@ -16,6 +16,7 @@ local STATES = { "warm", "late" }
 
 local function dice(seed)
 	--: is(seed, Number)
+	--: returns(Function({ Number }, { Number }))
 	local state = seed
 	-- A whole number from 1 to n.
 	return function(n)
@@ -24,15 +25,16 @@ local function dice(seed)
 		return state % n + 1
 	end
 end
---: is_function(dice, { Number }, { Function({ Number }, { Number }) })
 
-local function nothing() end
---: is_function(nothing, {}, {})
+local function nothing()
+	--: returns()
+end
 
 local function piece_text(piece, out, deep)
 	--: is(piece, markup.Piece)
 	--: is(out, List(String))
 	--: is(deep, String)
+	--: returns()
 	if piece.kind == "words" then
 		out[#out + 1] = deep .. "'" .. piece.text
 		return
@@ -42,29 +44,30 @@ local function piece_text(piece, out, deep)
 	out[#out + 1] = line .. (from and " from " .. from.is or "")
 	for _, child in ipairs(piece.children) do piece_text(child, out, deep .. " ") end
 end
---: is_function(piece_text, { markup.Piece, List(String), String }, {})
 
 local REFERS = { popovertarget = true, commandfor = true }
 --: is(REFERS, Map(String, Boolean))
 
 local function id_of(piece)
 	--: is(piece, Optional(markup.Piece))
+	--: returns(Optional(String))
 	for _, a in ipairs(piece and piece.kind == "element" and piece.attributes or {}) do
 		if a[1] == "id" then return a[2] end
 	end
 	return nil
 end
---: is_function(id_of, { Optional(markup.Piece) }, { Optional(String) })
 
 -- again: makes one of them alone, as it says it was made; nothing if it's none that can be.
 local function check_ids(pieces, again)
 	--: is(pieces, List(markup.Piece))
 	--: is(again, Function({ markup.From }, { List(markup.Piece) }))
+	--: returns()
 	local ids, refers = {}, {}
 	--: is(ids, Map(String, Boolean))
 	--: is(refers, List(String))
 	local function look(piece)
 		--: is(piece, markup.Piece)
+		--: returns()
 		if piece.kind == "words" then return end
 		local from, id = piece.from, id_of(piece)
 		for _, a in ipairs(piece.attributes) do
@@ -82,13 +85,11 @@ local function check_ids(pieces, again)
 		end
 		for _, child in ipairs(piece.children) do look(child) end
 	end
-	--: is_function(look, { markup.Piece }, {})
 	for _, piece in ipairs(pieces) do look(piece) end
 	for _, id in ipairs(refers) do
 		if not ids[id] then error("nothing has the id " .. id, 0) end
 	end
 end
---: is_function(check_ids, { List(markup.Piece), Function({ markup.From }, { List(markup.Piece) }) }, {})
 
 -- What `count` random things come to.
 function M.run(seed, count, line)
@@ -101,25 +102,28 @@ function M.run(seed, count, line)
 	--: is(looks_of_cell, looks.Rule)
 	local sheet = { several = { name = "several", spread = true }, plain = plain }
 	--: is(sheet, looks.Sheet)
-	local function text() return TEXTS[roll(#TEXTS)] or "" end
-	--: is_function(text, {}, { String })
+	local function text()
+		--: returns(String)
+		return TEXTS[roll(#TEXTS)] or ""
+	end
 	local function look()
+		--: returns(Optional(looks.Rule))
 		local n = roll(3)
 		if n == 1 then return sheet.several elseif n == 2 then return sheet.plain end
 		return nil
 	end
-	--: is_function(look, {}, { Optional(looks.Rule) })
 	local function states()
+		--: returns(Optional(List(String)))
 		if roll(2) == 1 then return nil end
 		local out = {}
 		--: is(out, List(String))
 		for i = 1, roll(2) do out[i] = STATES[i] or "" end
 		return out
 	end
-	--: is_function(states, {}, { Optional(List(String)) })
 	-- taken: the keys of those beside it.
 	local function name(taken)
 		--: is(taken, Map(String, Boolean))
+		--: returns(String)
 		local key = NAMES[roll(#NAMES + 5)]
 		if not key or taken[key] then
 			made = made + 1
@@ -128,22 +132,22 @@ function M.run(seed, count, line)
 		taken[key] = true
 		return key
 	end
-	--: is_function(name, { Map(String, Boolean) }, { String })
 	local function nobody()
+		--: returns(Map(String, Boolean))
 		local taken = {}
 		--: is(taken, Map(String, Boolean))
 		return taken
 	end
-	--: is_function(nobody, {}, { Map(String, Boolean) })
 	local function maybe(s)
 		--: is(s, String)
+		--: returns(Optional(String))
 		if roll(2) == 1 then return s end
 		return nil
 	end
-	--: is_function(maybe, { String }, { Optional(String) })
 
 	local function items(deep)
 		--: is(deep, Number)
+		--: returns(List(things.Item))
 		local out, taken = {}, nobody()
 		--: is(out, List(things.Item))
 		for i = 1, roll(3) do
@@ -153,24 +157,24 @@ function M.run(seed, count, line)
 		end
 		return out
 	end
-	--: is_function(items, { Number }, { List(things.Item) })
 	local function menu()
+		--: returns(Optional(Function({}, { List(things.Item) })))
 		if roll(2) == 1 then return nil end
 		local all = items(1)
 		return function() return all end
 	end
-	--: is_function(menu, {}, { Optional(Function({}, { List(things.Item) })) })
 	local function source()
+		--: returns(controls.Source)
 		local keys, taken = {}, nobody()
 		--: is(keys, List(String))
 		for i = 1, roll(4) - 1 do keys[i] = name(taken) end
 		return { count = function() return #keys end, key_at = function(i) return keys[i] end, index_of = function() return 1, false end, name = function(key) return key .. "!" end }
 	end
-	--: is_function(source, {}, { controls.Source })
 
 	local function thing(deep, taken)
 		--: is(deep, Number)
 		--: is(taken, Map(String, Boolean))
+		--: returns(things.Thing)
 		local kind = roll(deep > 3 and 7 or 10)
 		if kind == 9 and roll(5) == 1 then
 			local children = {}
@@ -205,7 +209,6 @@ function M.run(seed, count, line)
 		return { kind = "table", key = key, look = look(), row_look = look(), name = text(), columns = { { name = text() }, { name = text() } }, source = source(),
 			row = function() return { cell, { look = cell.look, thing = inner }, { look = looks_of_cell, thing = other } } end, menu = menu(), keys = maybe("x") and { "f2" } or nil }
 	end
-	--: is_function(thing, { Number, Map(String, Boolean) }, { things.Thing })
 
 	for _ = 1, count do
 		local out = {}

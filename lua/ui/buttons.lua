@@ -56,6 +56,7 @@ local ROW, BOTH = arranges.row(GAP), arranges.row(6)
 -- As ROW, but no wider than this. What doesn't fit is only cut off until the caller has left it out.
 local function limited(room, fits)
 	--: is(room, Number); is(fits, Function({ Number }, {}))
+	--: returns(elements.Arrange)
 	return { widths = function(children)
 		local narrow, wide = ROW.widths(children)
 		return math.min(room, narrow), math.min(room, wide)
@@ -73,10 +74,10 @@ local function limited(room, fits)
 		return math.min(room, within.w, x - GAP), high
 	end }
 end
---: is_function(limited, { Number, Function({ Number }, {}) }, { elements.Arrange })
 
 function M.row(o)
 	--: is(o, Options)
+	--: returns(elements.Element)
 	local colors, children, shows = o.colors, {}, o.shows or "icon" --: is(children, List(elements.Element))
 	for i, one in ipairs(o.buttons) do
 		local id, hint, is_on = one.id, one.hint, one.is_on
@@ -108,6 +109,5 @@ function M.row(o)
 	local room, fits = o.room, o.fits
 	return { kind = "group", key = o.label, is = { role = "toolbar", name = o.label }, arrange = room and fits and limited(room, fits) or ROW, children = children }
 end
---: is_function(M.row, { Options }, { elements.Element })
 
 return M

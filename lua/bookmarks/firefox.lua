@@ -31,17 +31,18 @@ local BOOKMARKS = "SELECT b.guid, p.url, b.title, b.dateAdded, b.parent, b.fk FR
 
 local function text_of(value)
 	--: is(value, Optional(tables.Value))
+	--: returns(Optional(String))
 	return type(value) == "string" and value or nil
 end
---: is_function(text_of, { Optional(tables.Value) }, { Optional(String) })
 local function number_of(value)
 	--: is(value, Optional(tables.Value))
+	--: returns(Optional(Number))
 	return type(value) == "number" and value or nil
 end
---: is_function(number_of, { Optional(tables.Value) }, { Optional(Number) })
 
 function M.read(ask, told)
 	--: is(ask, sqlite.Asking); is(told, results.Told(List(sources.Bookmark)))
+	--: returns(results.Running)
 	local steps = results.steps()
 	ask.ask("long", { FOLDERS, BOOKMARKS }, steps, function(trouble) told(trouble) end, function(answers)
 		local folders = {} --: is(folders, Map(Number, Folder))
@@ -55,6 +56,7 @@ function M.read(ask, told)
 		-- The names of the folders that this one is in, with its own, from the outermost; nil for what is below the folder of tags, or below none of those at the top.
 		local function path_of(id)
 			--: is(id, Optional(Number))
+			--: returns(Optional(List(String)))
 			local names, at = {}, id --: is(names, List(String)); is(at, Optional(Number))
 			for _ = 1, DEEPEST do
 				local folder = at and folders[at]
@@ -65,7 +67,6 @@ function M.read(ask, told)
 			end
 			return nil
 		end
-		--: is_function(path_of, { Optional(Number) }, { Optional(List(String)) })
 		local all, tags, places = {}, {}, {} --: is(all, List(sources.Bookmark)); is(tags, Map(Number, List(String))); is(places, List(Number))
 		while rows do
 			local row = rows.next()
@@ -92,6 +93,5 @@ function M.read(ask, told)
 	end)
 	return steps.running
 end
---: is_function(M.read, { sqlite.Asking, results.Told(List(sources.Bookmark)) }, { results.Running })
 
 return M

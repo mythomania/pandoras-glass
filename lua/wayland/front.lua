@@ -14,6 +14,7 @@ local ACTIVATED = 2
 
 function M.new(conn)
 	--: is(conn, selections.Connection)
+	--: returns(Optional(Function({}, { Optional(String) })))
 	local global = conn:global(MANAGER)
 	if not global then return nil end
 	local active, name = nil, nil --: is(active, Optional(Number)); is(name, Optional(String))
@@ -37,6 +38,5 @@ function M.new(conn)
 	end)
 	return function() return name ~= "" and name or nil end
 end
---: is_function(M.new, { selections.Connection }, { Optional(Function({}, { Optional(String) })) })
 
 return M

@@ -34,29 +34,30 @@ M.numbers = { length = { name = "length_seconds", slack = 0.5 }, width = { name 
 
 function M.is_known(key)
 	--: is(key, String)
+	--: returns(Boolean)
 	return M.texts[key] ~= nil or M.numbers[key] ~= nil or key == "codec"
 end
---: is_function(M.is_known, { String }, { Boolean })
 
 function M.listed()
+	--: returns(List(String))
 	local out = { "codec" } --: is(out, List(String))
 	for key in pairs(M.texts) do out[#out + 1] = key end
 	for key in pairs(M.numbers) do out[#out + 1] = key end
 	table.sort(out)
 	return out
 end
---: is_function(M.listed, {}, { List(String) })
 
 local NAME = "[%a_][%w_.%-]*"
 
 function M.is_typed(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return name:find("^" .. NAME .. "$") ~= nil
 end
---: is_function(M.is_typed, { String }, { Boolean })
 
 function M.pieces(text)
 	--: is(text, String)
+	--: returns(List(Piece))
 	local out, at = {}, 1 --: is(out, List(Piece))
 	while true do
 		local from = text:find("%S", at)
@@ -78,13 +79,12 @@ function M.pieces(text)
 		out[#out + 1] = { from = from, to = at, typed = typed, value = typed and value or text:sub(from, at - 1), value_from = after }
 	end
 end
---: is_function(M.pieces, { String }, { List(Piece) })
 
 function M.quoted(value)
 	--: is(value, String)
+	--: returns(Optional(String))
 	if value:find('"', 1, true) then return nil end
 	return (value:find("%s") or value == "") and '"' .. value .. '"' or value
 end
---: is_function(M.quoted, { String }, { Optional(String) })
 
 return M

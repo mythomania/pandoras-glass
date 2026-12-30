@@ -16,14 +16,14 @@ end
 
 function M.way_of(at, name, given)
 	--: is(at, String); is(name, String); is(given, Optional(Json))
+	--: returns(String)
 	return without_hash(at) .. (name == "list_more" and "" or "/" .. name .. (given ~= nil and "=" .. percent.key(json.write_any(given)) or ""))
 end
---: is_function(M.way_of, { String, String, Optional(Json) }, { String })
 
 function M.beside(at, key)
 	--: is(at, String); is(key, String)
+	--: returns(String)
 	return (without_hash(at):match("^(.*/)") or "") .. percent.key(key)
 end
---: is_function(M.beside, { String, String }, { String })
 
 return M

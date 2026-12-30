@@ -60,58 +60,59 @@ local MOVES = { up = true, down = true, left = true, right = true, page_up = tru
 -- How it was pressed. A screen reader's press comes without a pointer; those of keys don't get here, as keydown took them.
 local function press_of(e)
 	--: is(e, browsers.ClickEvent)
+	--: returns(controls.Press)
 	local device = e.pointerType or "mouse"
 	if device == "" then device = e.detail == 0 and "reader" or "mouse" end
 	return { x = 0, y = 0, w = 0, h = 0, count = e.detail, shift = e.shiftKey, ctrl = e.ctrlKey or e.metaKey, device = device }
 end
---: is_function(press_of, { browsers.ClickEvent }, { controls.Press })
 
 -- The active line, and how often it was asked to be in view.
 local function asked_of(el)
 	--: is(el, Table)
+	--: returns(Optional(String), Number)
 	local list = el.list
 	local is = list and list:grid()
 	return is and is.active, is and is.asked or 0
 end
---: is_function(asked_of, { Table }, { Optional(String), Number })
 
 local function shows_of(page)
 	--: is(page, things.Page)
+	--: returns(Optional(String))
 	local main = page.main
 	if main.kind == "table" then return main.shows end
 	return nil
 end
---: is_function(shows_of, { things.Page }, { Optional(String) })
 
 local function is_other_page(was, now)
 	--: is(was, Optional(things.Page)); is(now, things.Page)
+	--: returns(Boolean)
 	if not was or was.look ~= now.look or was.main.kind ~= now.main.kind or was.main.key ~= now.main.key or shows_of(was) ~= shows_of(now) then return true end
 	local main = now.main
 	-- Nothing is there that could stay where it is.
 	if main.kind == "table" then return main.source.count() == 0 end
 	return false
 end
---: is_function(is_other_page, { Optional(things.Page), things.Page }, { Boolean })
 
 local function is_text(node)
 	--: is(node, Optional(Element))
+	--: returns(Boolean)
 	return node ~= nil and (node.localName == "input" or node.localName == "textarea")
 end
---: is_function(is_text, { Optional(Element) }, { Boolean })
 
 function M.new(browser, native, o)
 	--: is(browser, browsers.Window); is(native, Native); is(o, Options)
+	--: returns(Showing)
 	local document, root, prefix, signal, kept = browser.document, o.root, o.prefix, o.signal, o.kept
 	local matcher, port, look_after = matching.new(browser, native), ports.new(browser, root, signal), place_shown.new(browser)
 	local origin, asking, timers, is_rtl = matcher.origin, kept:asking(), kept:timers(), document.dir == "rtl"
 	local function options_of(is_unseen)
 		--: is(is_unseen, Boolean)
+		--: returns(markup.Options)
 		return { prefix = prefix, pictures = o.pictures, documents = nil, is_stepped = function(name) return o.large(name) ~= nil end, is_drawn = function(name) return o.drawn(name) ~= nil end, is_written = function(name)
 			local one = o.drawn(name)
 			return one ~= nil and one.is().role == "document"
 		end, rows = function() return 1, 0 end, is_unseen = is_unseen }
 	end
-	--: is_function(options_of, { Boolean }, { markup.Options })
 	local options, unseen, tables = options_of(false), options_of(true), {} --: is(tables, Map(String, Shown))
 	local now, is_due, is_updating, is_by_key, timer = nil, false, false, false, nil --: is(now, Optional(things.Page)); is(timer, Optional(browsers.Timer))
 	-- What had the focus when it was kept, until it's there or the person goes elsewhere. A line can take a while to come.
@@ -129,71 +130,74 @@ function M.new(browser, native, o)
 	local reader, update_texts = changes.reader(soon), native.texts(signal)
 	local all_planes = planes.new({ browser = browser, native = native, matcher = matcher, root = root, prefix = prefix, signal = signal, kept = kept, soon = soon, settle = done, large = o.large, share = o.share, pictures = o.pictures })
 	local update_drawn = drawns.new({ browser = browser, matcher = matcher, root = root, find = o.drawn, settle = done, signal = signal })
-	local function page_now() return now or o.page() end
-	--: is_function(page_now, {}, { things.Page })
+	local function page_now()
+		--: returns(things.Page)
+		return now or o.page()
+	end
 	local all_menus = menus.new({ browser = browser, matcher = matcher, root = root, signal = signal, asking = asking, timers = timers, page = page_now, options = options, is_busy = function() return is_updating end, settle = done, other = o.menu })
 
 	local function thing_at(target)
 		--: is(target, Optional(browsers.EventTarget))
+		--: returns(Optional(things.Thing))
 		local at = origin(target)
 		local from = at and at.from
 		if from and from.is == "thing" then return from.thing end
 		return nil
 	end
-	--: is_function(thing_at, { Optional(browsers.EventTarget) }, { Optional(things.Thing) })
 	local function range_of(target)
 		--: is(target, Optional(Element))
+		--: returns(Optional(things.Range))
 		local thing = thing_at(target)
 		if thing and thing.kind == "range" then return thing end
 		return nil
 	end
-	--: is_function(range_of, { Optional(Element) }, { Optional(things.Range) })
 
 	local function field_of(target)
 		--: is(target, Optional(browsers.EventTarget))
+		--: returns(Optional(Field))
 		local thing = thing_at(target)
 		if thing and thing.kind == "field" then return thing.field end
 		return nil
 	end
-	--: is_function(field_of, { Optional(browsers.EventTarget) }, { Optional(Field) })
 	local function each(selector, act)
 		--: is(selector, String); is(act, Function({ Element }, {}))
+		--: returns()
 		local all = root.querySelectorAll(selector)
 		for i = 0, all.length - 1 do
 			local node = all.item(i)
 			if node then act(node) end
 		end
 	end
-	--: is_function(each, { String, Function({ Element }, {}) }, {})
 
 	-- Tables ------------------------------------------------------------------------------------------------------------------
 
 	local function place_name(id, shows)
 		--: is(id, String); is(shows, Optional(String))
+		--: returns(String)
 		return (texts.after(id, prefix) or id) .. " " .. (shows or "")
 	end
-	--: is_function(place_name, { String, Optional(String) }, { String })
 	-- Where one was in that of what a table shows; nil for its beginning.
 	local function kept_place(id, shows)
 		--: is(id, String); is(shows, Optional(String))
+		--: returns(Optional(rows.Place))
 		local at = kept:place(place_name(id, shows))
 		local key = at.key
 		if not key or at.index <= 1 then return nil end
 		return { id = key, index = at.index, top = at.offset, first = at.index }
 	end
-	--: is_function(kept_place, { String, Optional(String) }, { Optional(rows.Place) })
 	-- One that was left at its beginning begins there again, whatever is first by then.
 	local function keep_place(id, shows, place)
 		--: is(id, String); is(shows, Optional(String)); is(place, Optional(rows.Place))
+		--: returns()
 		local name = place_name(id, shows)
 		if place and place.index > 1 then kept:place(name):set({ key = place.id, index = place.index, offset = place.top, x = nil }) else kept:place(name):set({ key = nil, index = 1, offset = 0, x = nil }) end
 		kept:let_go(name)
 	end
-	--: is_function(keep_place, { String, Optional(String), Optional(rows.Place) }, {})
 
 	-- before: what comes before its key in its id. place: where it stood.
 	local function update_table(node, el, before, place)
 		--: is(node, Element); is(el, Table); is(before, String); is(place, Optional(rows.Place))
+		--: returns()
 		local id = node.id
 		local own = tables[id]
 		if not own then
@@ -220,7 +224,6 @@ function M.new(browser, native, o)
 		own.rows:go(there)
 		if not there then port.to(0) end
 	end
-	--: is_function(update_table, { Element, Table, String, Optional(rows.Place) }, {})
 
 	-- The active line of a list has the focus if the list has it, or the table itself while that line isn't there. It's brought into view when that is asked for.
 	local function update_active(own, had_focus)
@@ -243,12 +246,12 @@ function M.new(browser, native, o)
 	-- The table that has that in it, or whose menu has it and is closing.
 	local function list_around(node)
 		--: is(node, Optional(Element))
+		--: returns(Optional(String))
 		local id = all_menus.left_from(node)
 		if id then return id end
 		local whole = node and node.closest("table")
 		return whole and whole.id
 	end
-	--: is_function(list_around, { Optional(Element) }, { Optional(String) })
 
 	-- Bringing the page up to date --------------------------------------------------------------------------------------------
 
@@ -398,6 +401,7 @@ function M.new(browser, native, o)
 	-- The row that a press there is one on: what is in it can be pressed by itself only if it's a control. A link leads to what the row stands for.
 	local function row_at(target)
 		--: is(target, Optional(browsers.EventTarget))
+		--: returns(Optional(Row))
 		local at = origin(target)
 		while at do
 			local from = at.from
@@ -407,17 +411,16 @@ function M.new(browser, native, o)
 		end
 		return nil
 	end
-	--: is_function(row_at, { Optional(browsers.EventTarget) }, { Optional(Row) })
 	-- pressed: the button that a press began on, and where it was. What the press took the focus from can move it, and what others do.
 	local is_closing, pressed = false, nil --: is(pressed, Optional(Pressed))
 	local began_on = nil --: is(began_on, Optional(Element))
 	-- What has presses of its own, also in a line of a list.
 	local function is_control(at)
 		--: is(at, matching.Origin)
+		--: returns(Boolean)
 		local from = at.from
 		return from.is == "thing" and (from.thing.kind == "button" or from.thing.kind == "range")
 	end
-	--: is_function(is_control, { matching.Origin }, { Boolean })
 	root.listen.pointerdown(function(e)
 		if is_updating then return end
 		is_by_key, is_down = false, true
@@ -461,6 +464,7 @@ function M.new(browser, native, o)
 	-- Passes on a click.
 	local function click(e)
 		--: is(e, browsers.ClickEvent)
+		--: returns()
 		if is_closing or all_menus.is_held() then
 			is_closing = false
 			e.preventDefault()
@@ -505,7 +509,6 @@ function M.new(browser, native, o)
 		local plane = all_planes.at(node)
 		if plane then all_planes.press(plane, e, press_of(e)) end
 	end
-	--: is_function(click, { browsers.ClickEvent }, {})
 	root.listen.click(function(e)
 		if is_updating then return end
 		click(e)
@@ -523,11 +526,11 @@ function M.new(browser, native, o)
 	-- Sets what a slider stands for.
 	local function slide(node, is_dragged)
 		--: is(node, Optional(Element)); is(is_dragged, Boolean)
+		--: returns(Boolean)
 		local range, input = range_of(node), browser.HTMLInputElement.of(node)
 		if range and input then range.set(input.valueAsNumber / 100, is_dragged) end
 		return range ~= nil
 	end
-	--: is_function(slide, { Optional(Element), Boolean }, { Boolean })
 	root.listen.input(function(e)
 		local node = browser.Element.of(e.target)
 		if slide(node, true) then return settle() end
@@ -645,16 +648,17 @@ function M.new(browser, native, o)
 	-- How many items further the key goes in that table.
 	local function steps_of(id, el, name)
 		--: is(id, String); is(el, Table); is(name, String)
+		--: returns(Optional(Number))
 		local own, list = tables[id], el.list
 		if not own or not list or not MOVES[name] then return nil end
 		local active, index = list:grid().active, 0
 		if active then index = el.source.index_of(active) or 0 end
 		return steps(name, own.rows:across(), is_rtl, own.rows:seen(), index, el.source.count())
 	end
-	--: is_function(steps_of, { String, Table, String }, { Optional(Number) })
 	-- Whether it was taken here; and if not, whether nothing around it is asked any more, either.
 	local function press_on(node, thing, before, key)
 		--: is(node, Element); is(thing, things.Thing); is(before, String); is(key, controls.Key)
+		--: returns(Boolean, Boolean)
 		local name = key.key or ""
 		if thing.kind == "field" then
 			local tell, field = thing.done, thing.field
@@ -686,10 +690,10 @@ function M.new(browser, native, o)
 		if name == "enter" or name == "space" then return key.again, true end
 		return false, false
 	end
-	--: is_function(press_on, { Element, things.Thing, String, controls.Key }, { Boolean, Boolean })
 	-- The shortcut of a button anywhere in the page. Also taken if the button is off: a browser would undo in a field that somebody was in before.
 	local function shortcut(key)
 		--: is(key, controls.Key)
+		--: returns(Boolean)
 		local name, is_known = (key.ctrl and "ctrl+" or "") .. (key.alt and "alt+" or "") .. (key.shift and "shift+" or "") .. (key.super and "super+" or "") .. (key.key or ""), false
 		local all = (root.querySelector("dialog:modal") or root).querySelectorAll("[aria-keyshortcuts]")
 		for i = 0, all.length - 1 do
@@ -706,10 +710,10 @@ function M.new(browser, native, o)
 		end
 		return is_known
 	end
-	--: is_function(shortcut, { controls.Key }, { Boolean })
 	-- Hands a key to what has the focus, and on to what is around that. Whether anybody took it.
 	local function press_key(target, key)
 		--: is(target, Optional(browsers.EventTarget)); is(key, controls.Key)
+		--: returns(Boolean)
 		local node = browser.Element.of(target)
 		local inside = node and node.closest("menu")
 		if inside then
@@ -728,7 +732,6 @@ function M.new(browser, native, o)
 		end
 		return shortcut(key)
 	end
-	--: is_function(press_key, { Optional(browsers.EventTarget), controls.Key }, { Boolean })
 	root.listen.keydown(function(e)
 		if is_updating then return end
 		is_by_key = true
@@ -769,6 +772,5 @@ function M.new(browser, native, o)
 		if from and from.is == "thing" then all_menus.open(from.thing, id, from.before, x, y) else end
 	end }
 end
---: is_function(M.new, { browsers.Window, Native, Options }, { Showing })
 
 return M

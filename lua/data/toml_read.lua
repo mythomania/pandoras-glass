@@ -33,8 +33,11 @@ function M.is_number(source)
 	return more:gsub("^%.%d[%d_]*", ""):gsub("^[eE][-+]?%d[%d_]*", "") == ""
 end
 
-local function is_time(source) return find(source, "^%d%d:%d%d$") ~= nil or find(source, "^%d%d:%d%d:%d%d$") ~= nil or find(source, "^%d%d:%d%d:%d%d%.%d+$") ~= nil end
---: is_function(is_time, { String }, { Boolean })
+local function is_time(source)
+	--: is(source, String)
+	--: returns(Boolean)
+	return find(source, "^%d%d:%d%d$") ~= nil or find(source, "^%d%d:%d%d:%d%d$") ~= nil or find(source, "^%d%d:%d%d:%d%d%.%d+$") ~= nil
+end
 function M.is_date(source)
 	--: is(source, String)
 	if is_time(source) or find(source, "^%d%d%d%d%-%d%d%-%d%d$") then return true end
@@ -44,24 +47,25 @@ end
 
 local function line_end(text, p)
 	--: is(text, String); is(p, Number)
+	--: returns(Number)
 	local last = (find(text, "\n", p, true) or #text + 1) - 1
 	return byte(text, last) == 13 and last >= p and last - 1 or last
 end
---: is_function(line_end, { String, Number }, { Number })
 
 local function broken(text, from, to, why)
 	--: is(text, String); is(from, Number); is(to, Number); is(why, String)
+	--: returns(Node)
 	while to >= from and find(sub(text, to, to), "%s") do to = to - 1 end
 	local node = tree.new("mistake", from - 1, to)
 	node.value, node.entry.why = sub(text, from, to), why
 	return node
 end
---: is_function(broken, { String, Number, Number, String }, { Node })
 
 local ESCAPES = { b = "\b", t = "\t", n = "\n", f = "\f", r = "\r", e = "\27", ['"'] = '"', ["\\"] = "\\" } --: is(ESCAPES, Map(String, String))
 local HEX = { x = 2, u = 4, U = 8 } --: is(HEX, Map(String, Number))
 local function unescaped(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	local out, from = {}, 1
 	--: is(out, List(String))
 	while true do
@@ -84,11 +88,11 @@ local function unescaped(text)
 		end
 	end
 end
---: is_function(unescaped, { String }, { Optional(String) })
 
 -- The text in quotes at p, and what comes after it.
 local function quoted(text, p)
 	--: is(text, String); is(p, Number)
+	--: returns(Node, Number)
 	local mark = sub(text, p, p)
 	local is_long = sub(text, p, p + 2) == mark:rep(3)
 	local at, closed = p + (is_long and 3 or 1), nil
@@ -119,11 +123,11 @@ local function quoted(text, p)
 	node.value, node.style = value, is_long and mark:rep(3) or mark
 	return node, closed + 1
 end
---: is_function(quoted, { String, Number }, { Node, Number })
 
 -- `a."b c".d` at p, and what comes after it. nil and why.
 local function key_at(text, p)
 	--: is(text, String); is(p, Number)
+	--: returns(Optional(List(Key)), Number, Optional(String))
 	local out, at = {}, p
 	--: is(out, List(Key))
 	while true do
@@ -142,10 +146,10 @@ local function key_at(text, p)
 		at = dot
 	end
 end
---: is_function(key_at, { String, Number }, { Optional(List(Key)), Number, Optional(String) })
 
 local function put(r, over, key, node)
 	--: is(r, Reading); is(over, Node); is(key, Key); is(node, Node)
+	--: returns()
 	local names = r.names[over] or {}
 	if not names[key.name] then names[key.name] = node end
 	r.names[over] = names
@@ -157,20 +161,20 @@ local function put(r, over, key, node)
 	if not tree.is_holder(over) then over.items = { unpack(over.items) } end
 	over.items[#over.items + 1] = node
 end
---: is_function(put, { Reading, Node, Key, Node }, {})
 
 -- A record that is there because of a name in the way to another.
 local function between(key, style)
 	--: is(key, Key); is(style, String)
+	--: returns(Node)
 	local node = tree.new("record", key.to, key.to)
 	node.style = style
 	return node
 end
---: is_function(between, { Key, String }, { Node })
 
 local assign
 local function value_at(r, p)
 	--: is(r, Reading); is(p, Number)
+	--: returns(Node, Number)
 	local text = r.text
 	local c = byte(text, p) or 0
 	if c == 34 or c == 39 then return quoted(text, p) end
@@ -182,11 +186,11 @@ local function value_at(r, p)
 		node.style = "flow"
 		local function ended(last, why)
 			--: is(last, Number); is(why, Optional(String))
+			--: returns(Node, Number)
 			node.entry.value_to, node.entry.to, node.entry.last, node.entry.why = last, last, last, why
 			for _, one in ipairs(node.comments) do r.comments[#r.comments + 1] = one end
 			return node, last + 1
 		end
-		--: is_function(ended, { Number, Optional(String) }, { Node, Number })
 		while true do
 			at = find(text, "[^ \t\r\n]", at) or #text + 1
 			local mark = sub(text, at, at)
@@ -241,11 +245,11 @@ local function value_at(r, p)
 	node.value = source
 	return node, last + 1
 end
---: is_function(value_at, { Reading, Number }, { Node, Number })
 
 -- `a.b = 1` at p, into `over`. until: what ends it if it's broken.
 assign = function(r, over, p, until_)
 	--: is(r, Reading); is(over, Node); is(p, Number); is(until_, String)
+	--: returns(Node, Number)
 	local text = r.text
 	local function rest() return (find(text, until_, p) or #text + 1) - 1 end
 	local keys, after, why = key_at(text, p)
@@ -285,10 +289,10 @@ assign = function(r, over, p, until_)
 	end
 	return node, stop
 end
---: is_function(assign, { Reading, Node, Number, String }, { Node, Number })
 
 function M.read(text, pause)
 	--: is(text, String); is(pause, Optional(Function({}, {})))
+	--: returns(tree.Read)
 	local root, top, r = tree.new("file", 0, #text), tree.new("record", 0, #text), { text = text, comments = {}, names = {} }
 	--: is(r, Reading)
 	top.style = "root"
@@ -305,6 +309,7 @@ function M.read(text, pause)
 	-- Of the comments that wait, those that don't stand right above the line at `from` are of what the lines above are about. Where the others begin.
 	local function first_of(from)
 		--: is(from, Number)
+		--: returns(Number)
 		local first, attached = from, #waiting + 1
 		for i = #waiting, 1, -1 do
 			local one = waiting[i]
@@ -323,7 +328,6 @@ function M.read(text, pause)
 		end
 		return first
 	end
-	--: is_function(first_of, { Number }, { Number })
 	local function hand_out(over)
 		--: is(over, Node)
 		for _, one in ipairs(waiting) do over.comments[#over.comments + 1] = one end
@@ -333,6 +337,7 @@ function M.read(text, pause)
 	-- From behind something to the end of its line: the comment there, or why something else is.
 	local function finish_line(p, over)
 		--: is(p, Number); is(over, Node)
+		--: returns(Number, Optional(String), Number)
 		local q = find(text, "[^ \t]", p) or #text + 1
 		local last = line_end(text, p)
 		if q > last then return last, nil, p - 1 end
@@ -343,7 +348,6 @@ function M.read(text, pause)
 		end
 		return last, "Only one value is allowed here.", last
 	end
-	--: is_function(finish_line, { Number, Node }, { Number, Optional(String), Number })
 
 	local at = sub(text, 1, 3) == "\239\187\191" and 4 or 1
 	while true do
@@ -461,6 +465,5 @@ function M.read(text, pause)
 	table.sort(r.comments, function(a, b) return a.from < b.from end)
 	return tree.finish(text, root, r.comments, M.TWICE, pause)
 end
---: is_function(M.read, { String, Optional(Function({}, {})) }, { tree.Read })
 
 return M

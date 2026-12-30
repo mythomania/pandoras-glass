@@ -182,6 +182,7 @@ return function(opts)
 	--: is(opts, Options)
 	local function start(work)
 		--: is(work, Work)
+		--: returns(Optional(Process), Optional(String))
 		local other, why = opts.start(work)
 		if not other then return nil, why end
 		-- heard: of a message that isn't whole yet. is_leaving: it closed the connection, and its end is waited for. why: it's no longer there.
@@ -204,6 +205,5 @@ return function(opts)
 		give_time(self, work.start_ms)
 		return self
 	end
-	--: is_function(start, { Work }, { Optional(Process), Optional(String) })
 	return start
 end

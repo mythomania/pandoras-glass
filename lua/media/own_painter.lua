@@ -46,6 +46,7 @@ return function(tools, memory, hb)
 	--: is(lights, Optional(memories.Doubles))
 	-- The light of each of the 65536 numbers.
 	local function light_table()
+		--: returns(memories.Doubles)
 		local known = lights
 		if known then return known end
 		local all = memory.Doubles(65536)
@@ -53,13 +54,13 @@ return function(tools, memory, hb)
 		lights = all
 		return all
 	end
-	--: is_function(light_table, {}, { memories.Doubles })
 
 	-- Colors times opacity, as numbers that can be added up.
 	local function opened(image, mixing, pause)
 		--: is(image, Image)
 		--: is(mixing, pictures.Mixing)
 		--: is(pause, Function({}, {}))
+		--: returns(Floats)
 		local width, height, values, lit = image.frame.width_px, image.frame.height_px, image.values, light_table()
 		local out = memory.Floats(max(1, width * height * 4))
 		for y = 0, height - 1 do
@@ -75,11 +76,12 @@ return function(tools, memory, hb)
 		end
 		return out
 	end
-	--: is_function(opened, { Image, pictures.Mixing, Function({}, {}) }, { Floats })
 
 	local function put(values, i, red, green, blue, opacity, mixing)
 		--: is(values, memories.UInt16s)
 		--: is(mixing, pictures.Mixing)
+		--: is(i, Number); is(red, Number); is(green, Number); is(blue, Number); is(opacity, Number)
+		--: returns()
 		red, green, blue, opacity = max(0, min(1, red)), max(0, min(1, green)), max(0, min(1, blue)), max(0, min(1, opacity))
 		if mixing == "light" then red, green, blue = images.stored(red), images.stored(green), images.stored(blue) end
 		values:set(i, floor(red * 65535 + 0.5))
@@ -87,13 +89,13 @@ return function(tools, memory, hb)
 		values:set(i + 2, floor(blue * 65535 + 0.5))
 		values:set(i + 3, floor(opacity * 65535 + 0.5))
 	end
-	--: is_function(put, { memories.UInt16s, Number, Number, Number, Number, Number, pictures.Mixing }, {})
 
 	local function closed(colors, frame, mixing, pause)
 		--: is(colors, Floats)
 		--: is(frame, images.Frame)
 		--: is(mixing, pictures.Mixing)
 		--: is(pause, Function({}, {}))
+		--: returns(Image)
 		local out, width = images.new(memory, frame), frame.width_px
 		for y = 0, frame.height_px - 1 do
 			for i = y * width * 4, (y + 1) * width * 4 - 1, 4 do
@@ -104,7 +106,6 @@ return function(tools, memory, hb)
 		end
 		return out
 	end
-	--: is_function(closed, { Floats, images.Frame, pictures.Mixing, Function({}, {}) }, { Image })
 
 	-- Each of `count` rows of so many pixels: the new pixels along it, by the weights of the old ones. step: how far one pixel is from the next along it; row: from one
 	-- row to the next, in the old and the new.
@@ -113,6 +114,9 @@ return function(tools, memory, hb)
 		--: is(to, Floats)
 		--: is(spans, Function({ Number }, { kernels.Span }))
 		--: is(pause, Function({}, {}))
+		--: is(old_count, Number); is(old_step, Number); is(old_row, Number); is(new_count, Number); is(new_step, Number)
+		--: is(new_row, Number); is(count, Number)
+		--: returns()
 		for new = 0, new_count - 1 do
 			local span = spans(new)
 			for row = 0, count - 1 do
@@ -130,7 +134,6 @@ return function(tools, memory, hb)
 			pause()
 		end
 	end
-	--: is_function(mix_along, { Floats, Number, Number, Number, Floats, Number, Number, Number, Number, Function({ Number }, { kernels.Span }), Function({}, {}) }, {})
 
 	local function separate(image, frame, mixing, across, down, pause)
 		--: is(image, Image)
@@ -138,38 +141,43 @@ return function(tools, memory, hb)
 		--: is(across, Function({ Number }, { kernels.Span }))
 		--: is(down, Function({ Number }, { kernels.Span }))
 		--: is(pause, Function({}, {}))
+		--: is(mixing, pictures.Mixing)
+		--: returns(Image)
 		local w, h, width, height = image.frame.width_px, image.frame.height_px, frame.width_px, frame.height_px
 		local between, last = memory.Floats(width * h * 4), memory.Floats(width * height * 4)
 		mix_along(opened(image, mixing, pause), w, 4, w * 4, between, width, 4, width * 4, h, across, pause)
 		mix_along(between, h, width * 4, 4, last, height, width * 4, 4, width, down, pause)
 		return closed(last, frame, mixing, pause)
 	end
-	--: is_function(separate, { Image, images.Frame, pictures.Mixing, Function({ Number }, { kernels.Span }), Function({ Number }, { kernels.Span }), Function({}, {}) }, { Image })
 
 	local function blurred(step, pause)
 		--: is(step, painting.BlurredStep)
 		--: is(pause, Function({}, {}))
+		--: returns(Image)
 		local weights, reach = kernels.gaussian(step.standard_deviation_px)
 		local list = {} --: is(list, List(Number))
 		for i = -reach, reach do list[#list + 1] = weights[i] or 0 end
-		local function span(new) return { first = new - reach, weights = list } end
-		--: is_function(span, { Number }, { kernels.Span })
+		local function span(new)
+			--: is(new, Number)
+			--: returns(kernels.Span)
+			return { first = new - reach, weights = list }
+		end
 		return separate(step.image, step.frame, step.mixing, span, span, pause)
 	end
-	--: is_function(blurred, { painting.BlurredStep, Function({}, {}) }, { Image })
 
 	local function resized(step, pause)
 		--: is(step, painting.ResizedStep)
 		--: is(pause, Function({}, {}))
+		--: returns(Image)
 		local across, down = kernels.resizing(step.kernel, step.image.frame.width_px, step.frame.width_px), kernels.resizing(step.kernel, step.image.frame.height_px, step.frame.height_px)
 		local none = { first = 0, weights = {} } --: is(none, kernels.Span)
 		return separate(step.image, step.frame, step.mixing, function(new) return across[new] or none end, function(new) return down[new] or none end, pause)
 	end
-	--: is_function(resized, { painting.ResizedStep, Function({}, {}) }, { Image })
 
 	local function moved(step, pause)
 		--: is(step, painting.MovedStep)
 		--: is(pause, Function({}, {}))
+		--: returns(Image)
 		local own, frame, colors = step.image.frame, step.frame, opened(step.image, step.mixing, pause)
 		local out, width, height = memory.Floats(frame.width_px * frame.height_px * 4), own.width_px, own.height_px
 		local cos, sin = math.cos(math.rad(step.degrees_clockwise)), math.sin(math.rad(step.degrees_clockwise))
@@ -193,11 +201,11 @@ return function(tools, memory, hb)
 		end
 		return closed(out, frame, step.mixing, pause)
 	end
-	--: is_function(moved, { painting.MovedStep, Function({}, {}) }, { Image })
 
 	local function calculated(step, pause)
 		--: is(step, painting.CalculatedStep)
 		--: is(pause, Function({}, {}))
+		--: returns(Image)
 		local frame, out = step.frame, images.new(memory, step.frame)
 		local red, green, blue, opacity = formulas.compiled(step.red), formulas.compiled(step.green), formulas.compiled(step.blue), formulas.compiled(step.opacity)
 		local lit, colors = light_table(), {}
@@ -219,11 +227,11 @@ return function(tools, memory, hb)
 		end
 		return out
 	end
-	--: is_function(calculated, { painting.CalculatedStep, Function({}, {}) }, { Image })
 
 	local function mixed(step, pause)
 		--: is(step, painting.MixedStep)
 		--: is(pause, Function({}, {}))
+		--: returns(Image)
 		local from, to, mask, width = opened(step.from, step.mixing, pause), opened(step.to, step.mixing, pause), step.mask, step.frame.width_px
 		for y = 0, step.frame.height_px - 1 do
 			for i = y * width * 4, (y + 1) * width * 4 - 1, 4 do
@@ -238,11 +246,11 @@ return function(tools, memory, hb)
 		end
 		return closed(from, step.frame, step.mixing, pause)
 	end
-	--: is_function(mixed, { painting.MixedStep, Function({}, {}) }, { Image })
 
 	local function laid(step, pause)
 		--: is(step, painting.LaidStep)
 		--: is(pause, Function({}, {}))
+		--: returns(Image)
 		local below, above, blend, width = opened(step.below, step.mixing, pause), opened(step.above, step.mixing, pause), step.blend, step.frame.width_px
 		for y = 0, step.frame.height_px - 1 do
 			for i = y * width * 4, (y + 1) * width * 4 - 1, 4 do
@@ -262,11 +270,11 @@ return function(tools, memory, hb)
 		end
 		return closed(below, step.frame, step.mixing, pause)
 	end
-	--: is_function(laid, { painting.LaidStep, Function({}, {}) }, { Image })
 
 	local function noise(step, pause)
 		--: is(step, painting.NoiseStep)
 		--: is(pause, Function({}, {}))
+		--: returns(Image)
 		local out, width = images.new(memory, step.frame), step.frame.width_px
 		-- Park and Miller, "Random number generators: good ones are hard to find", 1988: no number is larger than 2^53.
 		local state = step.seed % 2147483646 + 1
@@ -288,12 +296,12 @@ return function(tools, memory, hb)
 		end
 		return out
 	end
-	--: is_function(noise, { painting.NoiseStep, Function({}, {}) }, { Image })
 
 	local function written(step, letters, pause)
 		--: is(step, painting.TextStep)
 		--: is(letters, harfbuzz.M)
 		--: is(pause, Function({}, {}))
+		--: returns(Image)
 		local file = held(memory.view(step.font.content))
 		local fonts = fonts_of({ hb = letters, locale = "C", system = nil, files = { open = function() return file, nil end } })
 		local face, why = fonts.face("the font")
@@ -340,19 +348,19 @@ return function(tools, memory, hb)
 		end
 		return out
 	end
-	--: is_function(written, { painting.TextStep, harfbuzz.M, Function({}, {}) }, { Image })
 
 	local function why_not(step)
 		--: is(step, painting.Step)
+		--: returns(Optional(String))
 		if step.is == "SVG" then return "it can't draw SVG" end
 		if step.is == "text" and not hb then return "it has nothing that knows fonts" end
 		return nil
 	end
-	--: is_function(why_not, { painting.Step }, { Optional(String) })
 
 	local function calculate(step, pause)
 		--: is(step, painting.Step)
 		--: is(pause, Function({}, {}))
+		--: returns(Image)
 		if step.is == "blurred" then return blurred(step, pause)
 		elseif step.is == "resized" then return resized(step, pause)
 		elseif step.is == "moved" then return moved(step, pause)
@@ -366,7 +374,6 @@ return function(tools, memory, hb)
 			error("it has nothing that knows fonts", 0)
 		else error("it can't draw SVG", 0) end
 	end
-	--: is_function(calculate, { painting.Step, Function({}, {}) }, { Image })
 
 	return { name = "our own", most_off = 1 / 65535, why_not = why_not, paint = function(step, told) return slices.run(tools, function(pause) return calculate(step, pause) end, told) end }
 end

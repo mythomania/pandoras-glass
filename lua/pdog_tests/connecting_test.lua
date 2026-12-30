@@ -70,6 +70,7 @@ function Listener:close() end
 
 local function start(origin)
 	--: is(origin, Optional(String))
+	--: returns(Started)
 	local clock, time, copied, count = { now = 0 }, { now = 1766600000 }, {}, 0
 	--: is(clock, trials.Clock); is(time, trials.Clock)
 	--: is(copied, List(String))
@@ -101,7 +102,6 @@ local function start(origin)
 		root = shown.new({ person = person, kept = kept, page = page, pictures = function(name) return view:picture(name) end }) })
 	return { trial = trial, handing = handing, copied = copied, picture = picture, time = time }
 end
---: is_function(start, { Optional(String) }, { Started })
 
 local function word_of(link)
 	--: is(link, String)

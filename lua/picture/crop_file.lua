@@ -61,18 +61,20 @@ local EFFORT = 5
 -- How large the parts are that something has where one color is put over another. Neither color is premultiplied.
 local function mix(under_alpha, alpha)
 	--: is(under_alpha, Number); is(alpha, Number)
+	--: returns(Number, Number)
 	local out = alpha + under_alpha * (1 - alpha)
 	return out, out > 0 and alpha / out or 0
 end
---: is_function(mix, { Number, Number }, { Number, Number })
 -- Puts what is drawn over a color of the picture: its red, green, blue and alpha, each from 0 to `most`.
 --: Paint = Function({ Number, Number, Number, Number, Number, Number }, { Number, Number, Number, Number })
 local function painter(map)
 	--: is(map, Optional(colors.Change))
+	--: returns(Paint)
 	local known = {} --: is(known, Map(Number, List(Number)))
 	-- A color of the drawing, in those of the picture.
 	local function color_of(r, g, b)
 		--: is(r, Number); is(g, Number); is(b, Number)
+		--: returns(List(Number))
 		local key = r * 65536 + g * 256 + b
 		local found = known[key]
 		if not found then
@@ -81,7 +83,6 @@ local function painter(map)
 		end
 		return found
 	end
-	--: is_function(color_of, { Number, Number, Number }, { List(Number) })
 	-- now: premultiplied, and not transparent.
 	return function(now, r, g, b, under, most)
 		local alpha = floor(now / 2 ^ 24)
@@ -90,17 +91,21 @@ local function painter(map)
 		return r + ((its[1] or 0) * most - r) * share, g + ((its[2] or 0) * most - g) * share, b + ((its[3] or 0) * most - b) * share, whole * most
 	end
 end
---: is_function(painter, { Optional(colors.Change) }, { Paint })
 
-local function is_jpeg(bytes) return bytes:sub(1, 3) == "\255\216\255" end
---: is_function(is_jpeg, { String }, { Boolean })
+local function is_jpeg(bytes)
+	--: is(bytes, String)
+	--: returns(Boolean)
+	return bytes:sub(1, 3) == "\255\216\255"
+end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Cropping)
 	local jpegs, agains, written, new_rows = jpeg_crops(o.memory), jpeg_agains(o.memory), jpeg_writing(o.memory), png_rows(o.memory)
 	-- Runs f a few ms at a time.
 	local function run(f, told)
 		--: is(f, Function({ Function({}, {}) }, {})); is(told, Function({ Optional(String) }, {}))
+		--: returns()
 		local go_on = in_pieces(f)
 		local function some()
 			local until_, is_over = o.now_ms() + SLICE, false
@@ -113,16 +118,16 @@ function M.new(o)
 		end
 		some()
 	end
-	--: is_function(run, { Function({ Function({}, {}) }, {}), Function({ Optional(String) }, {}) }, {})
 
 	local function grid(picture, jpeg)
 		--: is(picture, pictures.Picture); is(jpeg, jpeg_crops.Jpeg)
+		--: returns(turned.Step, turned.Step)
 		return turned.grid(picture.way, jpeg.width, jpeg.height, jpeg.step_x, jpeg.step_y)
 	end
-	--: is_function(grid, { pictures.Picture, jpeg_crops.Jpeg }, { turned.Step, turned.Step })
 	-- Calls each(image, pause) for the part, some rows at a time.
 	local function bands(picture, part, is_deep, each, told)
 		--: is(picture, pictures.Picture); is(part, pictures.Part); is(is_deep, Boolean); is(each, Function({ pictures.Image, Function({}, {}) }, {})); is(told, Function({ Optional(String) }, {}))
+		--: returns()
 		local rows = max(1, floor(BAND / part.width))
 		local function band(y)
 			--: is(y, Number)
@@ -139,10 +144,10 @@ function M.new(o)
 		end
 		band(0)
 	end
-	--: is_function(bands, { pictures.Picture, pictures.Part, Boolean, Function({ pictures.Image, Function({}, {}) }, {}), Function({ Optional(String) }, {}) }, {})
 
 	local function is_cmyk(wanted)
 		--: is(wanted, Wanted)
+		--: returns(Boolean)
 		local jpeg, bytes = wanted.jpeg, wanted.bytes
 		if jpeg then return #jpeg.components == 4 end
 		local kind = attempt(function()
@@ -152,10 +157,10 @@ function M.new(o)
 		end)
 		return kind == SEPARATED
 	end
-	--: is_function(is_cmyk, { Wanted }, { Boolean })
 	-- What says how the values of the pixels are meant.
 	local function colors_of(wanted)
 		--: is(wanted, Wanted)
+		--: returns(List(png_file.Chunk), List(String), Boolean)
 		local picture, out, lost = wanted.picture, {}, {} --: is(out, List(png_file.Chunk)); is(lost, List(String))
 		if picture.count > 1 then lost[1] = "Only the first frame of the animation is kept." end
 		if is_cmyk(wanted) then lost[#lost + 1] = "CMYK colors are converted to RGB." end
@@ -173,17 +178,17 @@ function M.new(o)
 		-- A profile for gray is only valid for a picture that has nothing else, and one for colors only for those.
 		return out, lost, space == "GRAY" or picture.is_gray and space ~= "RGB"
 	end
-	--: is_function(colors_of, { Wanted }, { List(png_file.Chunk), List(String), Boolean })
 
 	local function doubt_of(picture)
 		--: is(picture, pictures.Picture)
+		--: returns(Optional(String))
 		if not picture.numbers or picture.numbers == "1 13" or picture.profile then return nil end
 		return "Drawn colors can look different: the image's color space isn't sRGB."
 	end
-	--: is_function(doubt_of, { pictures.Picture }, { Optional(String) })
 
 	local function as_png(wanted, read, told)
 		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(told, Told)
+		--: returns()
 		local picture, part = wanted.picture, wanted.part
 		local chunks, lost, is_gray = colors_of(wanted)
 		local is_deep, has_color, over = picture.bits > 8, false, wanted.over
@@ -268,11 +273,11 @@ function M.new(o)
 			if why then told(nil, why) else write(not is_opaque) end
 		end)
 	end
-	--: is_function(as_png, { Wanted, Optional(readings.Read), Told }, {})
 
 	-- number: all of it is encoded with this quality; nil: as the file is, and blocks are copied where they can be.
 	local function as_jpeg(wanted, read, told, number)
 		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(told, Told); is(number, Optional(Number))
+		--: returns()
 		local picture, jpeg, over, way = wanted.picture, wanted.jpeg, wanted.over, wanted.picture.way
 		local header = jpeg or jpegs.describe(wanted.bytes)
 		local w, h = header and header.width or way > 4 and picture.height or picture.width, header and header.height or way > 4 and picture.width or picture.height
@@ -299,6 +304,7 @@ function M.new(o)
 		-- Encodes the blocks for which is_wanted(x, y, drawn) says so, by rows: x, y: which blocks, counted from the beginning of the area. drawn: whether something is drawn there. each(x, y): they are in `out` from to() on now
 		local function encode(form, is_wanted, out, to, each, done)
 			--: is(form, jpeg_agains.Form); is(is_wanted, Function({ Number, Number, Boolean }, { Boolean })); is(out, Function({}, { memories.Int16s })); is(to, Function({}, { Number })); is(each, Function({ Number, Number }, {})); is(done, Function({ Optional(String) }, {}))
+			--: returns()
 			local step_x, step_y, is_deep = form.step_x, form.step_y, picture.bits > 8
 			local across, rows = ceil(area.width / step_x), max(1, floor(BAND / area.width / step_y)) * step_y
 			local function band(top)
@@ -367,13 +373,13 @@ function M.new(o)
 			end
 			band(0)
 		end
-		--: is_function(encode, { jpeg_agains.Form, Function({ Number, Number, Boolean }, { Boolean }), Function({}, { memories.Int16s }), Function({}, { Number }), Function({ Number, Number }, {}), Function({ Optional(String) }, {}) }, {})
 
 		local function finish(bytes)
+			--: is(bytes, String)
+			--: returns()
 			if is_clear then lost[#lost + 1] = "Transparent areas become white." end
 			told({ bytes = bytes, is_png = false, lost = #lost > 0 and table.concat(lost, "\n") or nil })
 		end
-		--: is_function(finish, { String }, {})
 		local function all_again()
 			local keeps_profile = profile ~= nil and (count == 1 and not has_new_colors or count == 3 and space ~= "GRAY")
 			if count == 4 then lost[#lost + 1] = "CMYK colors are converted to RGB." elseif has_new_colors and profile then lost[#lost + 1] = "The grayscale color profile is removed." end
@@ -421,10 +427,12 @@ function M.new(o)
 		-- The rest of the blocks is copied.
 		local function some_again(form, is_wanted)
 			--: is(form, Optional(jpeg_agains.Form)); is(is_wanted, Function({ Number, Number, Boolean }, { Boolean }))
+			--: returns()
 			local size, room = form and form.size or 64, 1
 			local values, groups, across = o.memory.Int16s(size), {}, ceil(area.width / jpeg.step_x) --: is(groups, List(Number))
 			local function copy(why)
 				--: is(why, Optional(String))
+				--: returns()
 				if why then return told(nil, why) end
 				local bytes = ""
 				run(function(pause)
@@ -436,7 +444,6 @@ function M.new(o)
 					finish(bytes)
 				end)
 			end
-			--: is_function(copy, { Optional(String) }, {})
 			if not form then return copy(nil) end
 			encode(form, is_wanted, function() return values end, function() return #groups * size end, function(x, y)
 				groups[#groups + 1] = y * across + x
@@ -447,17 +454,16 @@ function M.new(o)
 				end
 			end, copy)
 		end
-		--: is_function(some_again, { Optional(jpeg_agains.Form), Function({ Number, Number, Boolean }, { Boolean }) }, {})
 		if not over and not clears then return some_again(nil, function() return false end) end
 		local last_x, last_y = ceil(area.width / jpeg.step_x) - 1, ceil(area.height / jpeg.step_y) - 1
 		-- Blocks that also have hidden pixels are made of what is seen of them.
 		some_again(agains.like(jpeg, { is_gray = picture.is_gray, has_new_colors = false, quality = nil }), function(x, y, has_drawn) return has_drawn or clears and (x == last_x or y == last_y) end)
 	end
-	--: is_function(as_jpeg, { Wanted, Optional(readings.Read), Told, Optional(Number) }, {})
 
 	-- In another format, with the encoders of o.write. number: its quality; nil: the usual one.
 	local function as_other(wanted, read, told, number)
 		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(told, Told); is(number, Optional(Number))
+		--: returns()
 		local picture, part, over, write, format = wanted.picture, wanted.part, wanted.over, o.write, wanted.format or ""
 		local other = OTHERS[format]
 		if not write or not other then return told(nil, "this format can't be written here") end
@@ -492,12 +498,13 @@ function M.new(o)
 		local pixels, rows = o.memory.Bytes(part.width * part.height * 4), max(1, floor(BAND / part.width))
 		local function fail(trouble)
 			--: is(trouble, Optional(String))
+			--: returns()
 			job.drop()
 			told(nil, trouble or "the image can't be read")
 		end
-		--: is_function(fail, { Optional(String) }, {})
 		local function image(number_)
 			--: is(number_, Number)
+			--: returns()
 			if number_ == count then
 				job.finish(function(bytes, trouble)
 					if not bytes then return told(nil, trouble) end
@@ -507,6 +514,7 @@ function M.new(o)
 			end
 			local function band(y)
 				--: is(y, Number)
+				--: returns()
 				if y >= part.height then
 					local added, trouble = job.add(pixels, (lengths and lengths[number_ + 1] or 0) * 1000)
 					if not added then return fail(trouble) end
@@ -538,20 +546,19 @@ function M.new(o)
 					end)
 				end)
 			end
-			--: is_function(band, { Number }, {})
 			band(0)
 		end
-		--: is_function(image, { Number }, {})
 		image(0)
 	end
-	--: is_function(as_other, { Wanted, Optional(readings.Read), Told, Optional(Number) }, {})
 
 	-- The closest one that isn't larger than this: as it would be anyway if that fits, and otherwise by halving the range of qualities, which takes 7 more.
 	-- encode(number, told): makes it with this quality, from low to high; nil: as it would be anyway.
 	local function at_most(encode, low, high, name, most, told)
 		--: is(encode, Function({ Optional(Number), Told }, {})); is(low, Number); is(high, Number); is(name, String); is(most, Number); is(told, Told)
+		--: returns()
 		local best, smallest = nil, nil --: is(best, Optional(New)); is(smallest, Optional(Number))
 		local function try()
+			--: returns()
 			if low > high then
 				if best then return told(best) end
 				return told(nil, ("no %s is that small: the smallest is %d bytes"):format(name, smallest or 0))
@@ -566,13 +573,11 @@ function M.new(o)
 				try()
 			end)
 		end
-		--: is_function(try, {}, {})
 		encode(nil, function(new, why)
 			if not new then return told(nil, why) end
 			if #new.bytes <= most then told(new) else try() end
 		end)
 	end
-	--: is_function(at_most, { Function({ Optional(Number), Told }, {}), Number, Number, String, Number, Told }, {})
 
 	local function crop(wanted, told)
 		--: is(wanted, Wanted); is(told, Told)
@@ -592,13 +597,12 @@ function M.new(o)
 		if wanted.is_bare then go(nil) else o.reading.read(wanted.bytes, go) end
 	end
 	local function formats()
+		--: returns(List(String))
 		local out, write = {}, o.write --: is(out, List(String))
 		for _, name in ipairs({ "webp", "avif", "gif" }) do if write and write.has(name) then out[#out + 1] = name end end
 		return out
 	end
-	--: is_function(formats, {}, { List(String) })
 	return { look = jpegs.look, grid = grid, is_jpeg = is_jpeg, formats = formats, crop = crop }
 end
---: is_function(M.new, { Options }, { Cropping })
 
 return M

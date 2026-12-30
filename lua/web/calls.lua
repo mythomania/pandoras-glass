@@ -52,19 +52,22 @@ end
 local function said(status, body)
 	--: is(status, Number)
 	--: is(body, String)
+	--: returns(Answer)
 	return { status = status, type = "application/json", body = body, holds = "nothing private", lasts = false }
 end
---: is_function(said, { Number, String }, { Answer })
 
-local function not_now(why) return said(503, '{"is":"not now","why":' .. json.text(why) .. "}") end
---: is_function(not_now, { String }, { Answer })
+local function not_now(why)
+	--: is(why, String)
+	--: returns(Answer)
+	return said(503, '{"is":"not now","why":' .. json.text(why) .. "}")
+end
 
 local function take_out(list, one)
 	--: is(list, List(T))
 	--: is(one, T)
+	--: returns()
 	for i = #list, 1, -1 do if list[i] == one then table.remove(list, i) end end
 end
---: is_function(take_out, { List(T), T }, {})
 
 -- Nobody listens to one that only reads: it needn't go on.
 local function look_after(self, call)
@@ -91,6 +94,7 @@ local function listen(self, call, is_patient, hear)
 	--: is(call, Call)
 	--: is(is_patient, Boolean)
 	--: is(hear, Hear)
+	--: returns(Function({}, {}))
 	local answer = call.answer
 	if answer then
 		if call.question then self.all[call.key] = nil end
@@ -109,7 +113,6 @@ local function listen(self, call, is_patient, hear)
 		if self.all[call.key] == call then look_after(self, call) end
 	end
 end
---: is_function(listen, { Calls, Call, Boolean, Hear }, { Function({}, {}) })
 
 -- begin(hear) -> its Running
 local function begin(self, key, question, is_patient, hear, start)
@@ -119,6 +122,7 @@ local function begin(self, key, question, is_patient, hear, start)
 	--: is(is_patient, Boolean)
 	--: is(hear, Hear)
 	--: is(start, Function({ Hear }, { Running }))
+	--: returns(Function({}, {}))
 	local count = 0
 	for _, one in pairs(self.all) do if not one.answer then count = count + 1 end end
 	if count >= MOST then
@@ -147,7 +151,6 @@ local function begin(self, key, question, is_patient, hear, start)
 	if follow then follow(function(progress) for _, one in ipairs(call.waiting) do one.progress(progress) end end) end
 	return leave
 end
---: is_function(begin, { Calls, String, Optional(String), Boolean, Hear, Function({ Hear }, { Running }) }, { Function({}, {}) })
 
 function Calls:read(at, name, query, is_patient, hear)
 	--: is(at, String)
@@ -155,13 +158,13 @@ function Calls:read(at, name, query, is_patient, hear)
 	--: is(query, String)
 	--: is(is_patient, Boolean)
 	--: is(hear, Hear)
+	--: returns(Function({}, {}))
 	local question = at .. "\n" .. name .. "\n" .. query
 	for _, one in pairs(self.all) do
 		if one.question == question and one.is_late then return listen(self, one, is_patient, hear) end
 	end
 	return begin(self, hash.hex(self.random(16)), question, is_patient, hear, function(told) return self.reached:get(at, name, query, told) end)
 end
---: is_function(Calls.read, { Calls, String, String, String, Boolean, Hear }, { Function({}, {}) })
 
 function Calls:change(key, at, name, given, is_patient, hear)
 	--: is(key, String)
@@ -170,16 +173,17 @@ function Calls:change(key, at, name, given, is_patient, hear)
 	--: is(given, Optional(Json))
 	--: is(is_patient, Boolean)
 	--: is(hear, Hear)
+	--: returns(Function({}, {}))
 	local before = self.all[key]
 	if before then return listen(self, before, is_patient, hear) end
 	return begin(self, key, nil, is_patient, hear, function(told) return self.reached:change(key, at, name, given, told) end)
 end
---: is_function(Calls.change, { Calls, String, String, String, Optional(Json), Boolean, Hear }, { Function({}, {}) })
 
 function Calls:find(key, is_patient, hear)
 	--: is(key, String)
 	--: is(is_patient, Boolean)
 	--: is(hear, Hear)
+	--: returns(Function({}, {}))
 	local before = self.all[key]
 	if before then return listen(self, before, is_patient, hear) end
 	local now = self.now_ms()
@@ -189,7 +193,6 @@ function Calls:find(key, is_patient, hear)
 	hear(said(404, '{"is":"unknown","knows_ms":' .. ("%d"):format(math.min(now - self.began_ms, KNOWN_MS)) .. "}"))
 	return function() end
 end
---: is_function(Calls.find, { Calls, String, Boolean, Hear }, { Function({}, {}) })
 
 function Calls:stop(key)
 	--: is(key, String)
@@ -201,6 +204,7 @@ end
 function Calls:wait(key, waiting)
 	--: is(key, String)
 	--: is(waiting, Waiting)
+	--: returns(Function({}, {}))
 	local call = self.all[key]
 	if not call or call.answer then
 		waiting.ready()
@@ -213,7 +217,6 @@ function Calls:wait(key, waiting)
 		if self.all[key] == call then look_after(self, call) end
 	end
 end
---: is_function(Calls.wait, { Calls, String, Waiting }, { Function({}, {}) })
 
 function Calls:follow(at, name, hear) return self.reached:follow(at, name, hear) end
 
@@ -222,6 +225,7 @@ function Calls:content(at, told) return self.reached:content(at, told) end
 function Calls:used() self.used_at = self.now_ms() end
 
 function Calls:turn()
+	--: returns(Optional(Number))
 	local now, next_time = self.now_ms(), nil
 	--: is(next_time, Optional(Number))
 	local all = {}
@@ -251,14 +255,13 @@ function Calls:turn()
 	if gone_at > now then next_time = next_time and math.min(next_time, gone_at) or gone_at end
 	return next_time and math.max(0, next_time - now)
 end
---: is_function(Calls.turn, { Calls }, { Optional(Number) })
 
 function Calls:is_gone()
+	--: returns(Boolean)
 	if self.now_ms() - self.used_at < KNOWN_MS then return false end
 	for _, one in pairs(self.all) do if not one.answer then return false end end
 	return true
 end
---: is_function(Calls.is_gone, { Calls }, { Boolean })
 
 function Calls:close()
 	for _, one in pairs(self.all) do

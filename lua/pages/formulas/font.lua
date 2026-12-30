@@ -31,22 +31,23 @@ Metrics.__index = Metrics
 -- The number of two bytes at an offset, or nil if the table ends before.
 local function number(view, at)
 	--: is(view, String); is(at, Number)
+	--: returns(Optional(Number))
 	local a, b = view:byte(at + 1, at + 2)
 	return a and b and a * 256 + b or nil
 end
---: is_function(number, { String, Number }, { Optional(Number) })
 
 local function signed(view, at)
 	--: is(view, String); is(at, Number)
+	--: returns(Optional(Number))
 	local v = number(view, at)
 	if not v then return nil end
 	return v >= 32768 and v - 65536 or v
 end
---: is_function(signed, { String, Number }, { Optional(Number) })
 
 -- The place of a glyph in a coverage table, from 0.
 local function covered(view, at, gid)
 	--: is(view, String); is(at, Number); is(gid, Number)
+	--: returns(Optional(Number))
 	local format, count = number(view, at), number(view, at + 2)
 	if not format or not count then return nil end
 	local size = format == 1 and 2 or 6
@@ -67,13 +68,13 @@ local function covered(view, at, gid)
 	end
 	return nil
 end
---: is_function(covered, { String, Number, Number }, { Optional(Number) })
 
 local known = weak_map()
 --: is(known, Map(Face, Metrics))
 
 function M.of(face)
 	--: is(face, Face)
+	--: returns(Metrics)
 	local before = known[face]
 	if before then return before end
 	local view = face.hb:table("MATH")
@@ -107,11 +108,11 @@ function M.of(face)
 	known[face] = made
 	return made
 end
---: is_function(M.of, { Face }, { Metrics })
 
 -- Where MathGlyphConstruction of a glyph is.
 local function construction(self, gid, is_across)
 	--: is(self, Metrics); is(gid, Number); is(is_across, Boolean)
+	--: returns(Optional(Number))
 	local view = self.view
 	local base = view and number(view, 8)
 	if not view or not base or base == 0 then return nil end
@@ -121,10 +122,10 @@ local function construction(self, gid, is_across)
 	local offset = index and number(view, base + 10 + 2 * (index + (is_across and upward or 0)))
 	return offset and offset ~= 0 and base + offset or nil
 end
---: is_function(construction, { Metrics, Number, Boolean }, { Optional(Number) })
 
 function Metrics:variants(gid, is_across)
 	--: is(gid, Number); is(is_across, Boolean)
+	--: returns(List(Number))
 	local out, view = { gid }, self.view
 	--: is(out, List(Number))
 	local at = construction(self, gid, is_across)
@@ -135,10 +136,10 @@ function Metrics:variants(gid, is_across)
 	end
 	return out
 end
---: is_function(Metrics.variants, { Metrics, Number, Boolean }, { List(Number) })
 
 function Metrics:parts(gid, is_across)
 	--: is(gid, Number); is(is_across, Boolean)
+	--: returns(Optional(Parts))
 	local view = self.view
 	local at = construction(self, gid, is_across)
 	local base, offset = view and number(view, 8), view and at and number(view, at)
@@ -155,17 +156,17 @@ function Metrics:parts(gid, is_across)
 	if #list == 0 then return nil end
 	return { list = list, italics = signed(view, from) or 0, overlap = number(view, base) or 0 }
 end
---: is_function(Metrics.parts, { Metrics, Number, Boolean }, { Optional(Parts) })
 
 function Metrics:advance(gid)
 	--: is(gid, Number)
+	--: returns(Number)
 	local widths, count = self.widths, self.width_count
 	return number(widths, 4 * math.min(gid, count - 1)) or 0
 end
---: is_function(Metrics.advance, { Metrics, Number }, { Number })
 
 function Metrics:italics(gid)
 	--: is(gid, Number)
+	--: returns(Number)
 	local view = self.view
 	local info = view and number(view, 6)
 	local offset = view and info and info ~= 0 and number(view, info)
@@ -175,6 +176,5 @@ function Metrics:italics(gid)
 	local index = coverage and coverage ~= 0 and covered(view, at + coverage, gid)
 	return index and signed(view, at + 4 + 4 * index) or 0
 end
---: is_function(Metrics.italics, { Metrics, Number }, { Number })
 
 return M

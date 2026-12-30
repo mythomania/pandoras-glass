@@ -32,6 +32,7 @@ return function(options)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Entry) }, {}))
+		--: returns()
 		running.look(runner, steps, git.config.call({ git.config.list(), git.config.show_scope(), git.config.null() }), fail, function(output)
 			local all, scope = {}, nil
 			--: is(all, List(Entry)); is(scope, Optional(String))
@@ -47,45 +48,45 @@ return function(options)
 			next_(all)
 		end)
 	end
-	--: is_function(read, { results.Steps, Function({ results.Trouble }, {}), Function({ List(Entry) }, {}) }, {})
 
 	-- The section and the last part of a name are the same in capitals or not.
 	local function known_as(name)
 		--: is(name, String)
+		--: returns(String)
 		local section, middle, last = name:match("^([^.]*)(.*)%.([^.]*)$")
 		return section and middle and last and section:lower() .. middle .. "." .. last:lower() or name
 	end
-	--: is_function(known_as, { String }, { String })
 	local function value_of(all)
 		--: is(all, List(String))
+		--: returns(Optional(settings.Value))
 		local first = all[1]
 		if not first then return nil end
 		if #all == 1 then return { is = "text", text = first } end
 		return { is = "texts", texts = all }
 	end
-	--: is_function(value_of, { List(String) }, { Optional(settings.Value) })
 	local function find_all(all, scope, name)
 		--: is(all, List(Entry))
 		--: is(scope, String)
 		--: is(name, String)
+		--: returns(List(String))
 		local out = {} --: is(out, List(String))
 		for _, one in ipairs(all) do if one.scope == scope and one.name == name then out[#out + 1] = one.content end end
 		return out
 	end
-	--: is_function(find_all, { List(Entry), String, String }, { List(String) })
 
 	local function written(value)
 		--: is(value, settings.Value)
+		--: returns(List(String))
 		if value.is == "texts" then return value.texts
 		elseif value.is == "text" then return { value.text }
 		elseif value.is == "yes or no" then return { value.yes and "true" or "false" }
 		elseif value.is == "number" then return { ("%.17g"):format(value.number) }
 		else return { value.written } end
 	end
-	--: is_function(written, { settings.Value }, { List(String) })
 
 	local function setting_of(called)
 		--: is(called, String)
+		--: returns(settings.Setting)
 		local name = known_as(called)
 		-- Git reads them each time it's run.
 		local function told_of(level, all)
@@ -100,6 +101,7 @@ return function(options)
 		end
 		local function forget_at(level)
 			--: is(level, Level)
+			--: returns(Function({ results.Told(settings.Changed) }, { results.Running }))
 			return function(told)
 				--: is(told, results.Told(settings.Changed))
 				return running.queued(runner, function(steps, told_)
@@ -110,9 +112,9 @@ return function(options)
 				end, told)
 			end
 		end
-		--: is_function(forget_at, { Level }, { Function({ results.Told(settings.Changed) }, { results.Running }) })
 		local function change_at(level)
 			--: is(level, Level)
+			--: returns(Function({ settings.Value, results.Told(settings.Changed) }, { results.Running }))
 			return function(value, told)
 				--: is(value, settings.Value)
 				--: is(told, results.Told(settings.Changed))
@@ -123,6 +125,7 @@ return function(options)
 						--: is(all, List(Entry))
 						local at = 0
 						local function next_text()
+							--: returns()
 							at = at + 1
 							local text = texts[at]
 							if not text then return told_(told_of(level, all)) end
@@ -132,13 +135,11 @@ return function(options)
 								told_(trouble)
 							end, function() next_text() end)
 						end
-						--: is_function(next_text, {}, {})
 						next_text()
 					end)
 				end, told)
 			end
 		end
-		--: is_function(change_at, { Level }, { Function({ settings.Value, results.Told(settings.Changed) }, { results.Running }) })
 		return { name = called, about = nil, allowed = { is = "anything" }, find_state = function(told)
 			--: is(told, results.Told(settings.State))
 			return running.queued(runner, function(steps, told_)
@@ -167,7 +168,6 @@ return function(options)
 			end, told)
 		end, change = change_at(own_level), reset = forget_at(own_level), follow = nil }
 	end
-	--: is_function(setting_of, { String }, { settings.Setting })
 
 	return { list = function(told)
 		--: is(told, results.Told(results.Part(settings.Setting)))

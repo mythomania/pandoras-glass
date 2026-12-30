@@ -43,6 +43,7 @@ end
 local function code_of(memory, link)
 	--: is(memory, memories.Memory)
 	--: is(link, String)
+	--: returns(paints.Image)
 	local code = qr.encode(link)
 	local all = code.size + 2 * QUIET
 	local cell = math.max(1, math.floor(WIDE / all))
@@ -57,7 +58,6 @@ local function code_of(memory, link)
 	end
 	return { px = px, w = w, h = w }
 end
---: is_function(code_of, { memories.Memory, String }, { paints.Image })
 
 local is_here = servers.is_here
 M.is_here = is_here
@@ -87,12 +87,12 @@ local SYSTEMS = { { "iPhone", "iPhone" }, { "iPad", "iPad" }, { "Android", "Andr
 local function found(list, says)
 	--: is(list, List(List(String)))
 	--: is(says, String)
+	--: returns(Optional(String))
 	for _, one in ipairs(list) do
 		if says:find(one[1] or "", 1, true) then return one[2] end
 	end
 	return nil
 end
---: is_function(found, { List(List(String)), String }, { Optional(String) })
 
 -- It says what it wants, so this is a help for people and nothing to rely on.
 local function name_of(says)
@@ -130,6 +130,7 @@ end
 
 function Connecting:things(look)
 	--: is(look, looks.Sheet)
+	--: returns(List(things.Thing))
 	local o, noted = self.o, self.noted
 	local connected, link = o.handing.devices:list(), current(self)
 	noted:read("copied")
@@ -163,13 +164,12 @@ function Connecting:things(look)
 	end
 	return all
 end
---: is_function(Connecting.things, { Connecting, looks.Sheet }, { List(things.Thing) })
 
 function Connecting:picture(name)
 	--: is(name, String)
+	--: returns(Optional(paints.Image))
 	return name == "code" and self.code or nil
 end
---: is_function(Connecting.picture, { Connecting, String }, { Optional(paints.Image) })
 
 M.Connecting = Connecting
 

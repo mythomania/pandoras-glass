@@ -31,11 +31,11 @@ end
 
 function M.reader(told)
 	--: is(told, Function({ Reader }, {}))
+	--: returns(Reader)
 	local reads = {}
 	--: is(reads, List(Noted))
 	return { changed = false, reads = reads, told = told }
 end
---: is_function(M.reader, { Function({ Reader }, {}) }, { Reader })
 
 function M.forget(reader)
 	--: is(reader, Reader)

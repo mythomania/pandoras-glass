@@ -166,6 +166,7 @@ end
 -- Returns the start and size of the window, and where the image begins in it.
 local function along(at, from, by, image, own, was, room_from, room_to, keeps)
 	--: is(at, Number); is(from, Number); is(by, Number); is(image, Number); is(own, Number); is(was, Number); is(room_from, Number); is(room_to, Number); is(keeps, Boolean)
+	--: returns(Number, Number, Number)
 	local start = at + (from - at) * by
 	-- If the user made the window smaller than the image although there was space, it stays that way until the whole image fits.
 	if keeps and was > own + 1 and own < room_to - room_from - AT_EDGE then room_from, room_to = 0, own end
@@ -174,12 +175,12 @@ local function along(at, from, by, image, own, was, room_from, room_to, keeps)
 	size = max(NARROW, floor(size + 0.5))
 	return first, size, min(0, max(start - first, size - image))
 end
---: is_function(along, { Number, Number, Number, Number, Number, Number, Number, Number, Boolean }, { Number, Number, Number })
 
 -- The window for a zoom: as large as the image if that fits the available area. So its size only depends on the scale, and zooming out reverses zooming in. The point under the pointer
 -- stays in place unless the area's edge prevents it. room: the area, relative to the window's top left corner.
 local function within_room(self, zooming, room)
 	--: is(self, Plane); is(zooming, Zooming); is(room, popups.Rect)
+	--: returns(Next, popups.Rect)
 	local scale, own = self.shown or 1, self.room
 	-- What is shown fits a window of whole pixels. Without the scale that was asked for, zooming in and out again would make it a little smaller each time.
 	if abs(self.scale - scale) * min(self.w, self.h) <= 1 then scale = self.scale end
@@ -191,17 +192,16 @@ local function within_room(self, zooming, room)
 	local box = { x = x, y = y, w = w, h = h } --: is(box, popups.Rect)
 	return wanted, box
 end
---: is_function(within_room, { Plane, Zooming, popups.Rect }, { Next, popups.Rect })
 
 function Plane:zoom_window(frame)
 	--: is(frame, Frame)
 	self.is_asked = true
 	local function taken()
+		--: returns(Optional(Zooming))
 		local zooming = self.zooming
 		self.is_asked, self.zooming = false, nil
 		return zooming
 	end
-	--: is_function(taken, {}, { Optional(Zooming) })
 	frame.reshape(function(room)
 		--: is(room, popups.Rect)
 		local zooming = taken()
@@ -310,30 +310,30 @@ end
 -- One direction: from and to on lines.
 local function on_lines(from, to, step, size)
 	--: is(from, Number); is(to, Number); is(step, Step); is(size, Number)
+	--: returns(Number, Number)
 	local function nearest(v)
 		--: is(v, Number)
+		--: returns(Number)
 		local line = floor((v - step.first) / step.every + 0.5) * step.every + step.first
 		local best = max(0, min(size, line))
 		if v < abs(best - v) then best = 0 end
 		if size - v < abs(best - v) then best = size end
 		return best
 	end
-	--: is_function(nearest, { Number }, { Number })
 	from, to = nearest(from), nearest(to)
 	if to > from then return from, to end
 	-- The line after it, or before it at the end of the plane.
 	if from >= size then return max(0, floor((size - 1 - step.first) / step.every) * step.every + step.first), size end
 	return from, min(size, floor((from - step.first) / step.every + 1) * step.every + step.first)
 end
---: is_function(on_lines, { Number, Number, Step, Number }, { Number, Number })
 
 local function on_grid(area, grid, w, h)
 	--: is(area, Area); is(grid, Grid); is(w, Number); is(h, Number)
+	--: returns(Area)
 	local left, right = on_lines(area.x, area.x + area.w, grid.x, w)
 	local top, bottom = on_lines(area.y, area.y + area.h, grid.y, h)
 	return { x = left, y = top, w = right - left, h = bottom - top }
 end
---: is_function(on_grid, { Area, Grid, Number, Number }, { Area })
 
 function Plane:give(done, area, grid, each)
 	--: is(grid, Optional(Grid)); is(each, Optional(Function({ Area }, {})))
@@ -407,6 +407,7 @@ function Plane:gives()
 end
 
 function Plane:area()
+	--: returns(Optional(Area))
 	self.changes:read("area")
 	local giving = self.giving
 	if not giving then return nil end
@@ -418,25 +419,25 @@ function Plane:area()
 	--: is(out, Area)
 	return out
 end
---: is_function(Plane.area, { Plane }, { Optional(Area) })
 
 -- Converts a point of the view to whole units of the plane, limited to its bounds.
 local function place_on(self, x, y)
 	--: is(self, Plane)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Point)
 	local scale = self.shown or 1
 	local at = { x = max(0, min(self.w, floor((x - self.left) / scale + 0.5))), y = max(0, min(self.h, floor((y - self.top) / scale + 0.5))) }
 	--: is(at, Point)
 	return at
 end
---: is_function(place_on, { Plane, Number, Number }, { Point })
 
 -- The area with these corners; nil if it's almost empty.
 local function between(self, a, b)
 	--: is(self, Plane)
 	--: is(a, Point)
 	--: is(b, Point)
+	--: returns(Optional(Area))
 	local tiny = TINY / (self.shown or 1)
 	local w, h = max(a.x, b.x) - min(a.x, b.x), max(a.y, b.y) - min(a.y, b.y)
 	if w < tiny and h < tiny then return nil end
@@ -444,7 +445,6 @@ local function between(self, a, b)
 	--: is(out, Area)
 	return out
 end
---: is_function(between, { Plane, Point, Point }, { Optional(Area) })
 
 -- What a press at this point grabs of an area, or nil.
 local function grip_at(self, area, at, near)
@@ -452,6 +452,7 @@ local function grip_at(self, area, at, near)
 	--: is(area, Area)
 	--: is(at, Point)
 	--: is(near, Number)
+	--: returns(Optional(Grip))
 	near = near / (self.shown or 1)
 	local right, bottom = area.x + area.w, area.y + area.h
 	if at.x < area.x - near or at.y < area.y - near or at.x > right + near or at.y > bottom + near then return nil end
@@ -464,7 +465,6 @@ local function grip_at(self, area, at, near)
 	end
 	return grip
 end
---: is_function(grip_at, { Plane, Area, Point, Number }, { Optional(Grip) })
 
 -- The area with the grabbed edges moved.
 local function pulled(self, area, grip, by_x, by_y)
@@ -473,6 +473,7 @@ local function pulled(self, area, grip, by_x, by_y)
 	--: is(grip, Grip)
 	--: is(by_x, Number)
 	--: is(by_y, Number)
+	--: returns(Area)
 	local x, y, right, bottom = area.x, area.y, area.x + area.w, area.y + area.h
 	if grip.left and grip.right then
 		x = max(0, min(self.w - area.w, x + by_x))
@@ -488,17 +489,16 @@ local function pulled(self, area, grip, by_x, by_y)
 	--: is(out, Area)
 	return out
 end
---: is_function(pulled, { Plane, Area, Grip, Number, Number }, { Area })
 
 -- What a press there grabs while there is `each`: only edges, and none of an area that is everything, as they would be in the way of drawing one that begins there.
 local function edge_at(self, giving, at, near)
 	--: is(self, Plane); is(giving, Giving); is(at, Point); is(near, Number)
+	--: returns(Optional(Grip))
 	local area = giving.area
 	if not area or area.w >= self.w and area.h >= self.h then return nil end
 	local grip = grip_at(self, area, at, near)
 	return grip and not (grip.left and grip.right and grip.top and grip.bottom) and grip or nil
 end
---: is_function(edge_at, { Plane, Giving, Point, Number }, { Optional(Grip) })
 
 -- Whether dragging changes an area instead of scrolling.
 local function drag_area(self, giving, d)
@@ -537,6 +537,7 @@ local function press_area(self, giving, x, y)
 	--: is(giving, Giving)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	if giving.each then return end
 	local at, corner = place_on(self, x, y), giving.corner
 	local area = corner and between(self, corner, at)
@@ -546,7 +547,6 @@ local function press_area(self, giving, x, y)
 	else giving.corner = at end
 	self.changes:wrote("area")
 end
---: is_function(press_area, { Plane, Giving, Number, Number }, {})
 
 local ARROWS = { left = { x = -1, y = 0 }, right = { x = 1, y = 0 }, up = { x = 0, y = -1 }, down = { x = 0, y = 1 } }
 --: is(ARROWS, Map(String, Point))
@@ -559,6 +559,7 @@ local function key_area(self, giving, e)
 	--: is(self, Plane)
 	--: is(giving, Giving)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	local arrow, area, scale, room = ARROWS[e.key or ""], giving.area, self.shown or 1, self.room
 	local each = giving.each
 	if e.key == "escape" then
@@ -592,11 +593,11 @@ local function key_area(self, giving, e)
 	if each then each(area) end
 	return true
 end
---: is_function(key_area, { Plane, Giving, controls.Key }, { Boolean })
 
 -- What the tool gets of raw pointer input; whether it used it.
 local function hand_points(self, hand, p)
 	--: is(self, Plane); is(hand, Hand); is(p, controls.Pointing)
+	--: returns(Boolean)
 	local scale = self.shown or 1
 	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, unit = 1 / scale, count = p.count, shift = p.shift, ctrl = p.ctrl, button = p.button or "", device = p.device } --: is(at, At)
 	local was_held, is_used = self.is_held, false
@@ -618,7 +619,6 @@ local function hand_points(self, hand, p)
 	end
 	return is_used
 end
---: is_function(hand_points, { Plane, Hand, controls.Pointing }, { Boolean })
 
 -- Display ----------------------------------------------------------------------------------------------
 
@@ -627,6 +627,7 @@ local function scale_in(self, w, h, room)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: is(room, Room)
+	--: returns(Number)
 	local inner = self.inner
 	if inner then w, h = max(1, inner.w), max(1, inner.h) end
 	if self.fits == "whole" then return min(1, room.w / w, room.h / h) end
@@ -635,7 +636,6 @@ local function scale_in(self, w, h, room)
 	if self.fits == "original" then return 1 end
 	return self.fits == "wide" and room.w / w or self.scale
 end
---: is_function(scale_in, { Plane, Number, Number, Room }, { Number })
 
 function Plane:size(w, h, room)
 	--: is(w, Number)
@@ -739,12 +739,12 @@ end
 
 -- Whether some of the plane isn't visible, or won't be after the requested resize.
 function Plane:is_part()
+	--: returns(Boolean)
 	self.changes:read("pans")
 	local wanted = self.next
 	if wanted then return not wanted.is_whole end
 	return self.pans
 end
---: is_function(Plane.is_part, { Plane }, { Boolean })
 
 function Plane:stands(left, top)
 	--: is(left, Number)
@@ -754,6 +754,7 @@ end
 
 function Plane:is(on)
 	--: is(on, On)
+	--: returns(controls.Is)
 	self.changes:read("asks")
 	self.changes:read("pans")
 	return {
@@ -828,7 +829,6 @@ function Plane:is(on)
 		end,
 	}
 end
---: is_function(Plane.is, { Plane, On }, { controls.Is })
 
 M.Plane, M.on_grid = Plane, on_grid
 

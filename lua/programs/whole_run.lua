@@ -15,9 +15,9 @@ local M = {}
 
 function M.plain(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("\27%[[%d;]*m", ""):gsub("%s+$", ""))
 end
---: is_function(M.plain, { String }, { String })
 
 function M.run(runner, steps, call, how, fail, next_)
 	--: is(runner, running.Runner)
@@ -26,6 +26,7 @@ function M.run(runner, steps, call, how, fail, next_)
 	--: is(how, How)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Whole }, {}))
+	--: returns()
 	local output, said = {}, {}
 	--: is(output, List(String)); is(said, List(String))
 	local own, why, refusal = runner.program:run(call, { directory = runner.place, environment = runner.environment, input = nil, network = how.network, notes_files = nil }, {
@@ -45,7 +46,6 @@ function M.run(runner, steps, call, how, fail, next_)
 		if refusal == "not_now" then fail({ is = "not now", why = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
 	end, runner.tools.now_ms())
 end
---: is_function(M.run, { running.Runner, results.Steps, words.Call, How, Function({ results.Trouble }, {}), Function({ Whole }, {}) }, {})
 
 function M.expect(runner, steps, call, how, fail, next_)
 	--: is(runner, running.Runner)
@@ -54,6 +54,7 @@ function M.expect(runner, steps, call, how, fail, next_)
 	--: is(how, How)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Whole }, {}))
+	--: returns()
 	M.run(runner, steps, call, how, fail, function(whole)
 		if whole.code == 0 then return next_(whole) end
 		local text = M.plain(whole.said:find("%S") and whole.said or whole.output)
@@ -61,6 +62,5 @@ function M.expect(runner, steps, call, how, fail, next_)
 		fail(results.failed(text ~= "" and text or ("%s ended with %d"):format(runner.program.name, whole.code)))
 	end)
 end
---: is_function(M.expect, { running.Runner, results.Steps, words.Call, How, Function({ results.Trouble }, {}), Function({ Whole }, {}) }, {})
 
 return M

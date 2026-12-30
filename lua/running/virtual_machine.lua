@@ -25,22 +25,24 @@ return function(tools, conversation, own_process)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ running.State }, {}))
+		--: returns()
 		conversation.ask(steps, "query-status", {}, false, fail, function(answer)
 			local fields = schema.fields(answer)
 			local status = schema.text(fields and fields.status) or ""
 			next_(ENDED[status] and "ended" or RUNS[status] and "running" or "paused")
 		end)
 	end
-	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ running.State }, {}) }, {})
 
 	local function machine(name, number)
 		--: is(name, String)
 		--: is(number, Number)
+		--: returns(running.RunningProgram)
 		-- Only while it's surely the same one. An unreachable one has ended.
 		local function same(steps, fail, next_)
 			--: is(steps, results.Steps)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ running.State }, {}))
+			--: returns()
 			look(steps, function(trouble)
 				--: is(trouble, results.Trouble)
 				if trouble.is == "not now" and trouble.why ~= "it doesn't answer" then return next_("ended") end
@@ -50,9 +52,9 @@ return function(tools, conversation, own_process)
 				next_(state)
 			end)
 		end
-		--: is_function(same, { results.Steps, Function({ results.Trouble }, {}), Function({ running.State }, {}) }, {})
 		local function doing(command)
 			--: is(command, String)
+			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 			return function(told)
 				--: is(told, results.Told(results.Nothing))
 				local steps = results.steps()
@@ -63,20 +65,20 @@ return function(tools, conversation, own_process)
 				return steps.running
 			end
 		end
-		--: is_function(doing, { String }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 		local function ending(command, told)
 			--: is(command, String)
 			--: is(told, results.Told(results.Nothing))
+			--: returns(results.Running)
 			local steps, is_over, was_asked = results.steps(), false, false
 			local stop_following = function() end
 			local function tell(result)
 				--: is(result, results.Result(results.Nothing))
+				--: returns()
 				if is_over then return end
 				is_over = true
 				stop_following()
 				told(result)
 			end
-			--: is_function(tell, { results.Result(results.Nothing) }, {})
 			stop_following = conversation.follow(function(event) if event == "SHUTDOWN" and was_asked then tell(results.nothing) end end, function()
 				-- When it ends, so does the conversation.
 				if was_asked then tell(results.nothing) end
@@ -95,7 +97,6 @@ return function(tools, conversation, own_process)
 				tell(was_asked and { is = "unclear", why = "it was asked to end, and may still do so" } or { is = "stopped" })
 			end }
 		end
-		--: is_function(ending, { String, results.Told(results.Nothing) }, { results.Running })
 
 		local program = { name = name, command = own_process and own_process.command, started_at_unix_seconds = own_process and own_process.started_at_unix_seconds, find_state = function(told)
 			local steps = results.steps()
@@ -128,7 +129,6 @@ return function(tools, conversation, own_process)
 		knowns[program] = number
 		return program
 	end
-	--: is_function(machine, { String, Number }, { running.RunningProgram })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(running.RunningProgram)))

@@ -52,14 +52,14 @@ local M = {}
 -- What writing told, as one of its cases.
 function M.written(number)
 	--: is(number, Number)
+	--: returns(results.Result(WriteOutcome))
 	local outcome = { is = "written", written_number = number } --: is(outcome, WriteOutcome)
 	return results.done(outcome)
 end
---: is_function(M.written, { Number }, { results.Result(WriteOutcome) })
 function M.others_wrote()
+	--: returns(results.Result(WriteOutcome))
 	local outcome = { is = "others wrote" } --: is(outcome, WriteOutcome)
 	return results.done(outcome)
 end
---: is_function(M.others_wrote, {}, { results.Result(WriteOutcome) })
 
 return M

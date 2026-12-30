@@ -18,6 +18,7 @@ local M = {}
 --: local Put = Function({ browsers.Style, String, List(kinds.Effect), Number }, {})
 function M.open(browser, bridge, put_backdrop, bound, log, options)
 	--: is(browser, browsers.Window); is(bridge, parts.Bridge); is(put_backdrop, Put); is(bound, bindings.Bound); is(log, Function({ String }, {})); is(options, presentations.PaletteOptions)
+	--: returns(Optional(presentations.PaletteWindow), Optional(String))
 	local document = browser.document
 	local dialog, root, gone = document.createElement("dialog"), document.createElement("article"), browser.AbortController.new()
 	local modal, signal = browser.HTMLDialogElement.of(dialog), gone.signal
@@ -55,6 +56,5 @@ function M.open(browser, bridge, put_backdrop, bound, log, options)
 		if not copying.offered(browser, offered, false) then log("The browser didn't allow copying.") end
 	end }, nil
 end
---: is_function(M.open, { browsers.Window, parts.Bridge, Put, bindings.Bound, Function({ String }, {}), presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) })
 
 return M

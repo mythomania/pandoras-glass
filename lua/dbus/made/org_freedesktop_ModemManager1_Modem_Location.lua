@@ -27,19 +27,19 @@ local reading = {}
 
 function reading.aDuvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(Number, values.Variant))
 	local map = wire.map(from, calls.reading.u, values.read_variant)
 	--: is(map, Map(Number, values.Variant))
 	return map
 end
---: is_function(reading.aDuvE, { wire.Reader }, { Map(Number, values.Variant) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function call.Setup(object, sources, signal_location, options, done)
 	--: is(object, services.Object)
@@ -207,6 +207,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -226,7 +227,6 @@ local function read_onto(old, from)
 		GpsRefreshRate = calls.newer(all.GpsRefreshRate, old.GpsRefreshRate)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

@@ -15,32 +15,33 @@ local M = {}
 
 local function record(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Map(String, Json)))
 	return type(value) == "table" and value.is == "object" and value.fields or nil
 end
---: is_function(record, { Optional(Json) }, { Optional(Map(String, Json)) })
 local function items(value)
 	--: is(value, Optional(Json))
+	--: returns(List(Json))
 	return type(value) == "table" and value.is == "list" and value.items or {}
 end
---: is_function(items, { Optional(Json) }, { List(Json) })
 local function text(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(String))
 	if type(value) == "string" then return value end
 	if type(value) == "number" then return json.number(value) end
 	return nil
 end
---: is_function(text, { Optional(Json) }, { Optional(String) })
 local function string_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(String))
 	return type(value) == "string" and value or nil
 end
---: is_function(string_of, { Optional(Json) }, { Optional(String) })
 
 -- sd-webui (AUTOMATIC1111, Forge, and others that write the same): infotext_utils.py ---------------------------------
 
 -- "Steps: 20, Sampler: Euler a, Lora hashes: "a: 1, b: 2"", after the last line break
 local function settings_of(line)
 	--: is(line, String)
+	--: returns(Optional(List(Entry)))
 	local out, at = {}, 1 --: is(out, List(Entry))
 	while at <= #line do
 		local name, after = line:match("^%s*(%w[%w _%-/%.%(%)]*):%s*()", at)
@@ -64,10 +65,10 @@ local function settings_of(line)
 	end
 	return #out > 0 and out or nil
 end
---: is_function(settings_of, { String }, { Optional(List(Entry)) })
 
 local function read_webui(fields, taken)
 	--: is(fields, Fields); is(taken, Set(String))
+	--: returns(Optional(List(Entry)))
 	local all = fields.parameters
 	if not all then return nil end
 	taken.parameters = true
@@ -90,7 +91,6 @@ local function read_webui(fields, taken)
 	entries.add(out, "Original text", all)
 	return out
 end
---: is_function(read_webui, { Fields, Set(String) }, { Optional(List(Entry)) })
 
 -- NovelAI --------------------------------------------------------------------------------------------------------------
 
@@ -98,6 +98,7 @@ local NOVELAI = { { "seed", "Seed" }, { "steps", "Steps" }, { "scale", "Guidance
 
 local function read_novelai(fields, taken)
 	--: is(fields, Fields); is(taken, Set(String))
+	--: returns(Optional(List(Entry)))
 	local comment = fields.Comment
 	if fields.Software ~= "NovelAI" or not comment then return nil end
 	local own, why = json.read(entries.exact(comment))
@@ -105,11 +106,11 @@ local function read_novelai(fields, taken)
 	if not p then error("the settings aren't valid JSON (" .. (why or "") .. ")", 0) end
 	local function captions(name)
 		--: is(name, String)
+		--: returns(Optional(String), List(Json))
 		local prompt = record(p[name])
 		local caption = record(prompt and prompt.caption)
 		return caption and string_of(caption.base_caption), items(caption and caption.char_captions)
 	end
-	--: is_function(captions, { String }, { Optional(String), List(Json) })
 	local positive, characters = captions("v4_prompt")
 	local negative, others = captions("v4_negative_prompt")
 	local out, settings = {}, {} --: is(out, List(Entry)); is(settings, List(Entry))
@@ -136,7 +137,6 @@ local function read_novelai(fields, taken)
 	for _, name in ipairs({ "Software", "Comment", "Description", "Source", "Generation time" }) do taken[name] = true end
 	return out
 end
---: is_function(read_novelai, { Fields, Set(String) }, { Optional(List(Entry)) })
 
 -- ComfyUI --------------------------------------------------------------------------------------------------------------
 --
@@ -148,15 +148,16 @@ local FOLLOWED = 30
 
 local function node_of(nodes, id)
 	--: is(nodes, Map(String, Json)); is(id, Optional(String))
+	--: returns(Optional(Node))
 	local one = id and record(nodes[id])
 	local inputs, class = record(one and one.inputs), string_of(one and one.class_type)
 	return inputs and class and { class = class, inputs = inputs } or nil
 end
---: is_function(node_of, { Map(String, Json), Optional(String) }, { Optional(Node) })
 
 -- The prompt that leads to this input, along the nodes between.
 local function prompt_at(nodes, value, name, depth)
 	--: is(nodes, Map(String, Json)); is(value, Optional(Json)); is(name, String); is(depth, Number)
+	--: returns(Optional(String))
 	if type(value) == "string" then return value end
 	local node = depth < FOLLOWED and node_of(nodes, text(items(value)[1])) or nil
 	if not node then return nil end
@@ -175,11 +176,11 @@ local function prompt_at(nodes, value, name, depth)
 	end
 	return nil
 end
---: is_function(prompt_at, { Map(String, Json), Optional(Json), String, Number }, { Optional(String) })
 
 -- From the graph alone: the first value of a node that is directly connected.
 local function prompt_in_graph(graph, name)
 	--: is(graph, Map(String, Json)); is(name, String)
+	--: returns(Optional(String))
 	local nodes, from = {}, {} --: is(nodes, Map(String, Map(String, Json))); is(from, Map(String, String))
 	for _, one in ipairs(items(graph.nodes)) do
 		local node = record(one)
@@ -203,13 +204,13 @@ local function prompt_in_graph(graph, name)
 	end
 	return nil
 end
---: is_function(prompt_in_graph, { Map(String, Json), String }, { Optional(String) })
 
 local MODELS = { { "ckpt_name", "Model" }, { "unet_name", "Model" }, { "lora_name", "LoRA" }, { "ipadapter_file", "IP-Adapter" }, { "vae_name", "VAE" } }
 local SAMPLING = { { "seed", "Seed" }, { "noise_seed", "Seed" }, { "steps", "Steps" }, { "cfg", "Guidance" }, { "sampler_name", "Sampler" }, { "scheduler", "Scheduler" }, { "denoise", "Denoising strength" } }
 
 local function read_comfyui(fields, taken)
 	--: is(fields, Fields); is(taken, Set(String))
+	--: returns(Optional(List(Entry)))
 	local prompt, workflow = fields.prompt, fields.workflow
 	local run, graph = prompt and entries.json_of(prompt) or nil, workflow and entries.json_of(workflow) or nil
 	local nodes, drawn = record(run and (json.read(entries.exact(run)))), record(graph and (json.read(graph)))
@@ -255,7 +256,6 @@ local function read_comfyui(fields, taken)
 	if graph then out[#out + 1], taken.workflow = entries.source("Workflow", graph), true end
 	return out
 end
---: is_function(read_comfyui, { Fields, Set(String) }, { Optional(List(Entry)) })
 
 -- In the order in which they are asked. NovelAI's fields have usual names, and are told by "Software".
 local programs = {
@@ -266,6 +266,7 @@ local programs = {
 
 function M.read(fields, taken)
 	--: is(fields, Fields); is(taken, Set(String))
+	--: returns(Optional(List(Entry)))
 	for _, one in ipairs(programs) do
 		local out = one.read(fields, taken)
 		if out then
@@ -275,10 +276,10 @@ function M.read(fields, taken)
 	end
 	return nil
 end
---: is_function(M.read, { Fields, Set(String) }, { Optional(List(Entry)) })
 
 function M.fields_in(said)
 	--: is(said, String)
+	--: returns(Optional(Fields))
 	local own = said:find("^%s*{") and record((json.read(entries.json_of(said) or "null"))) or nil
 	if not own then return said:find("Steps: %d") and { parameters = said } or nil end
 	local out = {} --: is(out, Fields)
@@ -287,7 +288,6 @@ function M.fields_in(said)
 	end
 	return out
 end
---: is_function(M.fields_in, { String }, { Optional(Fields) })
 
 -- Character cards (V1, V2: chara_card_v2; V3: chara_card_v3) ------------------------------------------------------------
 
@@ -297,6 +297,7 @@ local CARD = { { "name", "Name" }, { "nickname", "Nickname" }, { "description", 
 -- content: what the text stands for in Base64
 function M.card(content)
 	--: is(content, String)
+	--: returns(List(Entry))
 	local source = entries.json_of(content)
 	local all = record(source and (json.read(source)))
 	if not all then error("the character card isn't valid JSON", 0) end
@@ -319,6 +320,5 @@ function M.card(content)
 	for _, name in ipairs(rest) do add(name, words.split(name)) end
 	return out
 end
---: is_function(M.card, { String }, { List(Entry) })
 
 return M

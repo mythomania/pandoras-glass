@@ -34,6 +34,7 @@ return function(o)
 
 	-- One after the other. The process ends when there is nothing left.
 	function go_on()
+		--: returns()
 		if asked then return end
 		local question, own = table.remove(waiting, 1), link
 		if not question then
@@ -55,7 +56,6 @@ return function(o)
 		end
 		own:send(telling.packed({ telling.packed(question.words) }))
 	end
-	--: is_function(go_on, {}, {})
 
 	local function ask(words, told)
 		--: is(words, List(String)); is(told, Function({ String }, {}))
@@ -65,6 +65,7 @@ return function(o)
 	local sums, is_clean = {}, false --: is(sums, Map(String, Map(String, String)))
 	local function sums_beside(file)
 		--: is(file, String)
+		--: returns(Map(String, String))
 		local directory = path.dirname(file)
 		local known = sums[directory]
 		if known then return known end
@@ -73,7 +74,6 @@ return function(o)
 		sums[directory] = all
 		return all
 	end
-	--: is_function(sums_beside, { String }, { Map(String, String) })
 	local function name_of(name, sum)
 		--: is(name, String); is(sum, String)
 		local stem, ending = name:match("^(.*)(%.[^.]*)$")

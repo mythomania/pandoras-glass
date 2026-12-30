@@ -16,19 +16,19 @@ local writing = {}
 
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, values.Variant))
 	local map = wire.map(from, calls.reading.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
---: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
 
 function reading.aDsaDsvEE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, Map(String, values.Variant)))
 	local map = wire.map(from, calls.reading.s, reading.aDsvE)
 	--: is(map, Map(String, Map(String, values.Variant)))
 	return map
 end
---: is_function(reading.aDsaDsvEE, { wire.Reader }, { Map(String, Map(String, values.Variant)) })
 
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)

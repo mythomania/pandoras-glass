@@ -40,22 +40,23 @@ local MOST_NAMES, MOST_VALUES, LEAST = 5, 8, 2
 
 function M.tokens(text)
 	--: is(text, String)
+	--: returns(List(editors.Token))
 	local out = {} --: is(out, List(editors.Token))
 	for _, piece in ipairs(typed_names.pieces(text)) do if piece.typed then out[#out + 1] = { from = piece.from - 1, colon = piece.value_from - 1, to = piece.to - 1 } end end
 	return out
 end
---: is_function(M.tokens, { String }, { List(editors.Token) })
 
 
 local function day_text(day, letters)
 	--: is(day, days.Day); is(letters, Number)
+	--: returns(String)
 	return (("%04d-%02d-%02d"):format(day.year, day.month, day.day):sub(1, letters))
 end
---: is_function(day_text, { days.Day, Number }, { String })
 
 -- A day, a month and a year are all that a date is compared with (property_kind.conditions).
 local function days_from(today)
 	--: is(today, days.Day)
+	--: returns(List(Offered))
 	local before = days.from_number(days.number(today) - 1)
 	local last_month = today.month > 1 and { year = today.year, month = today.month - 1, day = 1 } or { year = today.year - 1, month = 12, day = 1 } --: is(last_month, days.Day)
 	local last_year = { year = today.year - 1, month = 1, day = 1 } --: is(last_year, days.Day)
@@ -63,10 +64,10 @@ local function days_from(today)
 		{ value = day_text(last_month, 7), note = "Last month" }, { value = day_text(today, 4), note = "This year" }, { value = day_text(last_year, 4), note = "Last year" } } --: is(out, List(Offered))
 	return out
 end
---: is_function(days_from, { days.Day }, { List(Offered) })
 
 local function values_of(o, name)
 	--: is(o, Options); is(name, String)
+	--: returns(List(Offered))
 	local out, key, today, scopes = {}, name:lower(), o.today, o.scopes --: is(out, List(Offered))
 	if scopes and key == "in" then
 		for i, word in ipairs(scopes()) do out[i] = { value = word, note = "Source" } end
@@ -88,10 +89,10 @@ local function values_of(o, name)
 	end
 	return out
 end
---: is_function(values_of, { Options, String }, { List(Offered) })
 
 local function names_of(o)
 	--: is(o, Options)
+	--: returns(List(Offered))
 	local out, has = {}, {} --: is(out, List(Offered)); is(has, Set(String))
 	for _, name in ipairs(o.names()) do
 		local kind = o.kind_of(name)
@@ -101,12 +102,13 @@ local function names_of(o)
 	if o.knows_metadata then for _, name in ipairs(typed_names.listed()) do if not has[name] then out[#out + 1], has[name] = { value = name, note = "Metadata" }, true end end end
 	return out
 end
---: is_function(names_of, { Options }, { List(Offered) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(finders.Conditions)
 	local function suggest(text, caret)
 		--: is(text, String); is(caret, Number)
+		--: returns(List(Suggestion))
 		local out, at = {}, nil --: is(out, List(Suggestion)); is(at, Optional(typed_names.Piece))
 		for _, piece in ipairs(typed_names.pieces(text)) do if piece.from - 1 <= caret and caret <= piece.to - 1 then at = piece end end
 		if not at then return out end
@@ -133,16 +135,14 @@ function M.new(o)
 		end
 		return out
 	end
-	--: is_function(suggest, { String, Number }, { List(Suggestion) })
 	local own = { suggest = suggest, tokens = M.tokens } --: is(own, finders.Conditions)
 	return own
 end
---: is_function(M.new, { Options }, { finders.Conditions })
 
 function M.plain(scopes)
 	--: is(scopes, Function({}, { List(String) }))
+	--: returns(finders.Conditions)
 	return M.new({ names = function() return {} end, kind_of = function() return nil end, recent = function() return {} end, today = nil, knows_metadata = true, scopes = scopes })
 end
---: is_function(M.plain, { Function({}, { List(String) }) }, { finders.Conditions })
 
 return M

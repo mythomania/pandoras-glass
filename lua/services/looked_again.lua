@@ -14,6 +14,7 @@ function M.follow(tools, look, listen, key, follower)
 	--: is(listen, Function({ Function({}, {}) }, { Function({}, {}) }))
 	--: is(key, Function({ T }, { String }))
 	--: is(follower, results.Follower(T))
+	--: returns(results.Running)
 	local steady, is_first, is_stopped, is_looking, wants_more, last = results.steady(follower), true, false, false, false, nil
 	--: is(last, Optional(String))
 	local own = { running = nil }
@@ -54,6 +55,5 @@ function M.follow(tools, look, listen, key, follower)
 		if is_looking and running then running.stop() end
 	end }
 end
---: is_function(M.follow, { results.Tools, Function({ results.Told(T) }, { results.Running }), Function({ Function({}, {}) }, { Function({}, {}) }), Function({ T }, { String }), results.Follower(T) }, { results.Running })
 
 return M

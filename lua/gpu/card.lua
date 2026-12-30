@@ -309,6 +309,7 @@ return function(vk, memory, shaders)
 		--: is(size, Number)
 		--: is(usage, Number)
 		--: is(wished, List(Number))
+		--: returns(Optional(Shared), Optional(String))
 		if size < 4 or size > min(MOST_BYTES, self.limits.maxStorageBufferRange) - 4 then return nil, "a buffer can't have " .. size .. " bytes" end
 		for index, one in ipairs(self.spare) do
 			local ticket = one.ticket
@@ -332,7 +333,6 @@ return function(vk, memory, shaders)
 		if not mapped then return nil, "no buffer: " .. (other or 0) end
 		return { buffer = buffer, memory = own, mapped = mapped, size = size, usage = usage, ticket = nil }
 	end
-	--: is_function(Card.shared, { Card, Number, Number, List(Number) }, { Optional(Shared), Optional(String) })
 
 	function Card:give_back(one)
 		--: is(one, OneOf(Buffer, Room))
@@ -435,6 +435,7 @@ return function(vk, memory, shaders)
 		--: is(w, Number)
 		--: is(h, Number)
 		--: is(wanted, List(Modifier))
+		--: returns(Optional(Picture), Optional(Export), Optional(String))
 		if not self.shares then return nil, nil, "it can't give pictures to other programs" end
 		local can, most_w, most_h = self:modifiers(w, h, wanted)
 		if #can == 0 then return nil, nil, "it knows none of the ways in which others read a picture of " .. w .. " x " .. h end
@@ -456,12 +457,12 @@ return function(vk, memory, shaders)
 		--: is(export, Export)
 		return picture, export
 	end
-	--: is_function(Card.exported, { Card, Number, Number, List(Modifier) }, { Optional(Picture), Optional(Export), Optional(String) })
 
 	-- What is there from the start ----------------------------------------------------------------------------------------
 
 	-- Returns why it can't be done, or nil.
 	function Card:prepare()
+		--: returns(Optional(String))
 		local device, stages = self.device, bor(vk.VK_SHADER_STAGE_VERTEX_BIT, vk.VK_SHADER_STAGE_FRAGMENT_BIT)
 		local bindings = {}
 		--: is(bindings, List(vulkan.VkDescriptorSetLayoutBinding))
@@ -519,7 +520,6 @@ return function(vk, memory, shaders)
 		if not ticket then return why_not end
 		return nil
 	end
-	--: is_function(Card.prepare, { Card }, { Optional(String) })
 
 	-- That an order uses this, which nobody else gets meanwhile.
 	local function uses(order, one)
@@ -596,6 +596,7 @@ return function(vk, memory, shaders)
 		--: is(masks, Picture)
 		--: is(picture, Picture)
 		--: is(behind, Picture)
+		--: returns(Optional(vulkan.VkDescriptorSet))
 		local layout = self.set_layout
 		if not layout then return nil end
 		for _, one in ipairs({ masks, picture, behind }) do
@@ -618,7 +619,6 @@ return function(vk, memory, shaders)
 		vk.vkUpdateDescriptorSets(self.device, writes)
 		return set
 	end
-	--: is_function(Card.bind, { Card, Order, Picture, Buffer, Picture, Picture, Picture }, { Optional(vulkan.VkDescriptorSet) })
 
 	-- Draws within a pass that has begun.
 	local function draw(card, commands, set, step, by, first, count, how)
@@ -760,6 +760,7 @@ return function(vk, memory, shaders)
 
 	-- Returns why triangles can't be drawn, or nil. Everything else works without them.
 	function Card:prepare_solid()
+		--: returns(Optional(String))
 		local device, set_layout = self.device, self.set_layout
 		local vertex_code, fragment_code, shrink_code = shaders.solid_vertex, shaders.solid_fragment, shaders.solid_shrink
 		if not self.most.depth or not set_layout or not vertex_code or not fragment_code or not shrink_code then return "there's no depth, or no shaders for it" end
@@ -801,7 +802,6 @@ return function(vk, memory, shaders)
 		self.solid_shrinks, self.solid_layout = pipeline, layout
 		return nil
 	end
-	--: is_function(Card.prepare_solid, { Card }, { Optional(String) })
 
 	function Card:solid_frame(picture, depth, keeps)
 		--: is(picture, Picture)

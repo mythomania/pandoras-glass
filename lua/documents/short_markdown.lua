@@ -13,6 +13,7 @@ local M = {}
 local language = nil --: is(language, Optional(Function({ String }, { List(documents.Block) })))
 function M.blocks(text)
 	--: is(text, String)
+	--: returns(List(documents.Block))
 	local known = language
 	if not known then
 		local own = markdown.language(markdown.usual)
@@ -24,10 +25,10 @@ function M.blocks(text)
 	end
 	return known((text:gsub("\r\n?", "\n")))
 end
---: is_function(M.blocks, { String }, { List(documents.Block) })
 
 function M.cut(text, most)
 	--: is(text, String); is(most, Number)
+	--: returns(String)
 	if #text <= most then return text end
 	most = math.max(0, most)
 	-- The byte after the cut tells whether it's within a character.
@@ -38,13 +39,12 @@ function M.cut(text, most)
 	end
 	return text:sub(1, most) .. "…"
 end
---: is_function(M.cut, { String, Number }, { String })
 
 function M.plain(text, most)
 	--: is(text, String); is(most, Number)
+	--: returns(String)
 	return M.cut(documents.plain(M.blocks(text)):gsub("%s+$", ""), most)
 end
---: is_function(M.plain, { String, Number }, { String })
 
 --: Run = { text = String, how = String }
 --: Part = { kind = OneOf("text", "heading", "code", "line"), depth = Number, sign = String, runs = List(Run) }
@@ -53,11 +53,13 @@ local HOW = { strong = "strong", emphasized = "emphasized" } --: is(HOW, Map(Str
 
 function M.parts(text, most)
 	--: is(text, String); is(most, Number)
+	--: returns(List(Part))
 	local out, left = {}, most --: is(out, List(Part)); is(left, Number)
 	-- What the next part begins with.
 	local sign = ""
 	local function add(kind, depth, words, marks)
 		--: is(kind, OneOf("text", "heading", "code", "line")); is(depth, Number); is(words, String); is(marks, List(documents.Mark))
+		--: returns()
 		if left <= 0 or kind ~= "line" and not words:find("%S") then return end
 		local shown, sorted, runs, at = M.cut(words, left), {}, {}, 0 --: is(sorted, List(documents.Mark)); is(runs, List(Run))
 		-- The marks of one that was cut could be about what is gone.
@@ -77,10 +79,12 @@ function M.parts(text, most)
 		out[#out + 1] = { kind = kind, depth = depth, sign = sign, runs = runs }
 		sign = ""
 	end
-	--: is_function(add, { OneOf("text", "heading", "code", "line"), Number, String, List(documents.Mark) }, {})
 	local go = nil --: is(go, Optional(Function({ List(documents.Block), Number }, {})))
-	local function inside(blocks, depth) if go then go(blocks, depth) end end
-	--: is_function(inside, { List(documents.Block), Number }, {})
+	local function inside(blocks, depth)
+		--: is(blocks, List(documents.Block)); is(depth, Number)
+		--: returns()
+		if go then go(blocks, depth) end
+	end
 	go = function(blocks, depth)
 		for _, one in ipairs(blocks) do
 			if left <= 0 then break end
@@ -108,6 +112,5 @@ function M.parts(text, most)
 	inside(M.blocks(text), 0)
 	return out
 end
---: is_function(M.parts, { String, Number }, { List(Part) })
 
 return M

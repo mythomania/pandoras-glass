@@ -34,6 +34,7 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Looks)
 	local settings = o.settings
 	local look = layered.new(o.first)
 	local followers = {} --: is(followers, Set(Function({}, {})))
@@ -46,6 +47,7 @@ function M.new(o)
 	end)
 	local function holds(names)
 		--: is(names, List(String))
+		--: returns(Optional(String))
 		local said = names[1] == "appearance" and look.holds(names) or nil
 		if said then return said end
 		local of_font = names[#names - 1]
@@ -53,10 +55,10 @@ function M.new(o)
 		if next(usual) == nil then declared.read(declared_settings.read, { settings.fields() }, {}, nil, usual) end
 		return usual[declared.path(names)]
 	end
-	--: is_function(holds, { List(String) }, { Optional(String) })
 	-- What the desktop or the browser draws behind windows only takes a part of the effects.
 	local function note(names, said)
 		--: is(names, List(String)); is(said, String)
+		--: returns(Optional(String))
 		local at = 0
 		for i, name in ipairs(names) do if name == "backdrop_effects" then at = i break end end
 		local surface, last = names[at + 1], names[#names]
@@ -72,13 +74,11 @@ function M.new(o)
 		if last == "radius" then return "Only used in web pages when " .. where .. ": the desktop decides how strong the blur is." end
 		return (last == "method" or last == "passes") and "Not used " .. where .. "." or nil
 	end
-	--: is_function(note, { List(String), String }, { Optional(String) })
 	return { seen = look.seen, seen_in = look.seen_in, is_dark = look.is_dark, blurs = look.blurs, by_desktop = look.by_desktop, redress = look.redress, holds = holds, note = note, follow = function(f)
 		--: is(f, Function({}, {}))
 		followers[f] = true
 		return function() followers[f] = nil end
 	end, changes = look_changes.new({ look = look, again = settings.again, fields = settings.fields, write = settings.change }) }
 end
---: is_function(M.new, { Options }, { Looks })
 
 return M

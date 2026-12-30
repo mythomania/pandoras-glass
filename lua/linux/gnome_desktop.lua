@@ -8,6 +8,7 @@ local services = require("dbus.service")
 
 local function gnome_desktop(o)
 	--: is(o, Options)
+	--: returns(scripted.Ask)
 	-- The extension's name on the bus.
 	local object = o.bus.service("pdog.Pinning").object("/pdog/Placing")
 	return function(request, told)
@@ -18,6 +19,5 @@ local function gnome_desktop(o)
 		end)
 	end
 end
---: is_function(gnome_desktop, { Options }, { scripted.Ask })
 
 return gnome_desktop

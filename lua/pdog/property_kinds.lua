@@ -16,21 +16,22 @@ local M = {}
 
 local function trimmed(text)
 	--: is(text, String)
+	--: returns(String)
 	return text:match("^%s*(.-)%s*$") or ""
 end
---: is_function(trimmed, { String }, { String })
 
 local function said_all(all)
 	--: is(all, List(property.Property))
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(all) do out[i] = property_kind.said(one) end
 	return table.concat(out, ", ")
 end
---: is_function(said_all, { List(property.Property) }, { String })
 M.said_all = said_all
 
 function M.value_param(kind, name, recent)
 	--: is(kind, property_kind.Kind); is(name, String); is(recent, List(property.Property))
+	--: returns(invoking.Param)
 	local choices, has = {}, {} --: is(choices, List(Choice)); is(has, Set(String))
 	if kind.is == "one of" and not kind.is_list then for i, one in ipairs(kind.choices) do choices[i] = { value = one, label = one } end
 	elseif kind.is == "yes or no" and not kind.is_list then choices = { { value = "yes", label = "Yes" }, { value = "no", label = "No" } }
@@ -50,12 +51,12 @@ function M.value_param(kind, name, recent)
 	end } --: is(own, invoking.Param)
 	return own
 end
---: is_function(M.value_param, { property_kind.Kind, String, List(property.Property) }, { invoking.Param })
 
 local OFFERED = { "String", "Number", "Boolean", "times.days.Day", "pdog.thing.Thing", "List(String)", "List(Number)", "List(times.days.Day)" }
 
 function M.action(kinds, names, told, changed)
 	--: is(kinds, kinds_in_store.Kinds); is(names, List(Choice)); is(told, doing.Done); is(changed, Function({}, {}))
+	--: returns(invoking.Action)
 	local named, has = {}, {} --: is(named, List(Choice)); is(has, Set(String))
 	for _, name in ipairs(kinds.names()) do
 		local kind = kinds.of(name)
@@ -67,6 +68,7 @@ function M.action(kinds, names, told, changed)
 	end
 	local function types_for(name)
 		--: is(name, String)
+		--: returns(invoking.Param)
 		local now = kinds.of(name)
 		local choices = {} --: is(choices, List(Choice))
 		for _, text in ipairs(OFFERED) do
@@ -93,7 +95,6 @@ function M.action(kinds, names, told, changed)
 		end } --: is(own, invoking.Param)
 		return own
 	end
-	--: is_function(types_for, { String }, { invoking.Param })
 	local action = { id = "set_property_kind", needs = { { name = "name", wants = "property name", label = "Property name", choices = named, typed = function(words)
 		local text = trimmed(words)
 		local out = {} --: is(out, List(Choice))
@@ -109,6 +110,7 @@ function M.action(kinds, names, told, changed)
 		local kind = after and property_kind.read(after) or nil
 		local function declare(new)
 			--: is(new, Optional(String))
+			--: returns(Function({ Function({ Optional(String) }, {}) }, {}))
 			return function(hear)
 				--: is(hear, Function({ Optional(String) }, {}))
 				kinds.declare(name, new, function(why)
@@ -117,7 +119,6 @@ function M.action(kinds, names, told, changed)
 				end)
 			end
 		end
-		--: is_function(declare, { Optional(String) }, { Function({ Function({ Optional(String) }, {}) }, {}) })
 		declare(after)(function(why)
 			local said = kind and "set the type of “" .. name .. "” to " .. property_kind.label(kind):sub(1, 1):lower() .. property_kind.label(kind):sub(2) or "remove the type of “" .. name .. "”"
 			if why then told(nil, "Can't set the type of “" .. name .. "”: " .. why .. ".") else told({ text = said, back = declare(before), forth = declare(after) }, "") end
@@ -126,6 +127,5 @@ function M.action(kinds, names, told, changed)
 	end } --: is(action, invoking.Action)
 	return action
 end
---: is_function(M.action, { kinds_in_store.Kinds, List(Choice), doing.Done, Function({}, {}) }, { invoking.Action })
 
 return M

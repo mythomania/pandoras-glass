@@ -26,15 +26,16 @@ local M = {}
 
 function M.of(one)
 	--: is(one, field.Field)
+	--: returns(editor.Editor)
 	local known = one.worn
 	if not known then error("nobody has said yet what this field looks like", 0) end
 	return known.editor
 end
---: is_function(M.of, { field.Field }, { editor.Editor })
 
 function M.wear(one, style)
 	--: is(one, field.Field)
 	--: is(style, layouts.Wanted)
+	--: returns(editor.Editor)
 	local known = one.worn
 	if not known then
 		local ed = editor.new(one.on, style)
@@ -57,7 +58,6 @@ function M.wear(one, style)
 	known.editor.help, known.editor.coloring, known.editor.emphasis, known.editor.pairs, known.editor.tokens = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.on.can_change, one.tokens
 	return known.editor
 end
---: is_function(M.wear, { field.Field, layouts.Wanted }, { editor.Editor })
 
 -- Keys -----------------------------------------------------------------------------------
 
@@ -68,27 +68,28 @@ local bound = bindings.bind(text_commands.bindings, {})
 
 function M.bind(own)
 	--: is(own, Map(String, List(String)))
+	--: returns()
 	bound = bindings.bind(text_commands.bindings, own)
 end
---: is_function(M.bind, { Map(String, List(String)) }, {})
 
 function M.key_of(id)
 	--: is(id, String)
+	--: returns(Optional(String))
 	return bindings.shown(bound, id)
 end
---: is_function(M.key_of, { String }, { Optional(String) })
 
 local function applies(command, of)
 	--: is(command, text_commands.Command); is(of, field.Field)
+	--: returns(Boolean)
 	local on, comparison, help = of.on, of.comparison, of.help
 	local helps = command.helps
 	if helps and not (help and help:can(helps)) then return false end
 	return (not command.swaps or comparison ~= nil and comparison.swap ~= nil) and (not command.changes or on.can_change) and (not command.moves or on.can_change or not on.multiline) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil) and (not command.compares or of.comparison ~= nil)
 end
---: is_function(applies, { text_commands.Command, field.Field }, { Boolean })
 
 local function command_key(ed, of, e)
 	--: is(ed, editor.Editor); is(of, field.Field); is(e, controls.Key)
+	--: returns(Boolean)
 	local press = bindings.of_key(e)
 	for _, one in ipairs(press and bound.by_press["text " .. press] or {}) do
 		local command = by_id[one.id]
@@ -96,10 +97,10 @@ local function command_key(ed, of, e)
 	end
 	return false
 end
---: is_function(command_key, { editor.Editor, field.Field, controls.Key }, { Boolean })
 
 function M.claims(of, e)
 	--: is(of, field.Field); is(e, controls.Key)
+	--: returns(Boolean)
 	local help, press = of.help, bindings.of_key(e)
 	if not help then return false end
 	if help:takes(e) then return true end
@@ -109,11 +110,11 @@ function M.claims(of, e)
 	end
 	return false
 end
---: is_function(M.claims, { field.Field, controls.Key }, { Boolean })
 
 --: Action = { id = String, label = String, run = Function({}, {}) }
 function M.actions(of)
 	--: is(of, field.Field)
+	--: returns(List(Action))
 	local out = {}
 	--: is(out, List(Action))
 	for _, command in ipairs(text_commands.list) do
@@ -127,7 +128,6 @@ function M.actions(of)
 	end
 	return out
 end
---: is_function(M.actions, { field.Field }, { List(Action) })
 
 -- The behavior of a text field with one or several lines. done(how): called once, with "enter" (only with one line), "escape", or "left" when it loses the focus.
 -- Without it, the elements around the field handle those keys.
@@ -136,16 +136,17 @@ end
 local function type_key(on, e)
 	--: is(on, edits.Text)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	if not on.can_change or not e.text or e.key == "enter" or e.key == "tab" or e.key == "escape" or e.ctrl or e.alt or e.super then return false end
 	on:type(e.text)
 	return true
 end
---: is_function(type_key, { edits.Text, controls.Key }, { Boolean })
 
 -- The first of the lines that are folded, as Markdown, without the indentation that all of them have.
 local MOST_LINES, MOST_BYTES = 12, 1000
 local function hidden_text(on, fold)
 	--: is(on, edits.Text); is(fold, foldings.Fold)
+	--: returns(String)
 	local text, lines, least = on:between(fold.from, math.min(fold.to, fold.from + MOST_BYTES)), {}, nil --: is(lines, List(String)); is(least, Optional(String))
 	for line in (text:gsub("\r\n?", "\n") .. "\n"):gmatch("([^\n]*)\n") do
 		local indent = line:match("^([ \t]*)%S")
@@ -157,10 +158,10 @@ local function hidden_text(on, fold)
 	if fold.lines > #lines then lines[#lines + 1] = "…" end
 	return "~~~~~~\n" .. table.concat(lines, "\n") .. "\n~~~~~~"
 end
---: is_function(hidden_text, { edits.Text, foldings.Fold }, { String })
 
 function M.edit(o)
 	--: is(o, FieldOptions)
+	--: returns(controls.Is)
 	local of, done = o.field, o.done
 	local ed, on, over = M.of(of), of.on, false
 	of:shown()
@@ -230,6 +231,5 @@ function M.edit(o)
 		end,
 	}
 end
---: is_function(M.edit, { FieldOptions }, { controls.Is })
 
 return M

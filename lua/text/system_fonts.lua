@@ -233,6 +233,8 @@ return function(opts)
 	-- drawn.
 	local function describe_face(tables, index)
 		--: is(tables, font_file.Tables)
+		--: is(index, Number)
+		--: returns(Optional(Record))
 		local outlines = tables.glyf and "TrueType" or tables["CFF "] and "CFF" or tables.CFF2 and "CFF2"
 		local bitmaps = (tables.CBDT and tables.CBLC) or tables.sbix
 		if not (outlines or bitmaps) or not tables.cmap or not tables.head then return nil end
@@ -264,7 +266,6 @@ return function(opts)
 			axes = face:axes(),
 		}
 	end
-	--: is_function(describe_face, { font_file.Tables, Number }, { Optional(Record) })
 
 	-- The faces of a font file (a list of records, empty for a file that
 	-- isn't a font that can be drawn).
@@ -349,6 +350,7 @@ return function(opts)
 	-- and has_any(first, last) answering coverage; by_family[text.font_names' family_key(name)] is the
 	-- faces of a family.
 	local function read_database()
+		--: returns(fonts.Database)
 		if database then return database end
 		local known = load_cache()
 		-- changed: whether a directory was read.
@@ -392,7 +394,6 @@ return function(opts)
 		database = read
 		return read
 	end
-	--: is_function(read_database, {}, { fonts.Database })
 
 	local preferences = {}
 

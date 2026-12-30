@@ -12,6 +12,7 @@ local M = {}
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Json), Optional(String))
 	local read = reader.read(text)
 	local top = read.root.items[1]
 	for _, one in ipairs(read.mistakes) do
@@ -22,15 +23,16 @@ function M.read(text)
 	if not top or text:find("^%s*$") then return { is = "null" } end
 	return M.value(top)
 end
---: is_function(M.read, { String }, { Optional(Json), Optional(String) })
 
 function M.value(top)
 	--: is(top, tree.Node)
+	--: returns(Json)
 	-- One that is used in many places is made once, as a short text could otherwise become any number of them.
 	local made = {} --: is(made, Map(tree.Node, Json))
 	local value
 	local function new(node)
 		--: is(node, tree.Node)
+		--: returns(Json)
 		if node.kind == "record" then
 			local fields = {} --: is(fields, Map(String, Json))
 			for _, one in ipairs(node.items) do fields[one.entry.name or ""] = value(one) end
@@ -48,9 +50,9 @@ function M.value(top)
 		elseif node.kind == "nothing" then return { is = "null" } end
 		return node.value
 	end
-	--: is_function(new, { tree.Node }, { Json })
 	value = function(node)
 		--: is(node, tree.Node)
+		--: returns(Json)
 		if node.kind == "same" then
 			local other = node.same
 			if not other then return { is = "null" } end
@@ -63,9 +65,7 @@ function M.value(top)
 		end
 		return new(node)
 	end
-	--: is_function(value, { tree.Node }, { Json })
 	return value(top)
 end
---: is_function(M.value, { tree.Node }, { Json })
 
 return M

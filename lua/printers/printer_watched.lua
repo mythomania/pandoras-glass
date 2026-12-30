@@ -26,54 +26,60 @@ local function keeps(watcher, place)
 end
 
 function kinds.Side(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(printer.Side, printer.Side))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Side, { Watcher }, { watching.Kind(printer.Side, printer.Side) })
 function texts.Side(value)
 	--: is(value, printer.Side)
 	return watching.quoted(value)
 end
 
 function kinds.State(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(printer.State, printer.State))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.State, { Watcher }, { watching.Kind(printer.State, printer.State) })
 function texts.State(value)
 	--: is(value, printer.State)
 	return watching.quoted(value)
 end
 
 function kinds.Paper(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(printer.Paper, printer.Paper))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Paper, { Watcher }, { watching.Kind(printer.Paper, printer.Paper) })
 function texts.Paper(value)
 	--: is(value, printer.Paper)
 	return watching.fields("Paper", watching.field("name", watching.quoted(value.name)) .. watching.field("width_mm", watching.number_text(value.width_mm)) .. watching.field("height_mm", watching.number_text(value.height_mm)) .. watching.field("is_there", watching.optional_text(watching.boolean_text)(value.is_there)))
 end
 
 function kinds.Tray(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(printer.Tray, printer.Tray))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Tray, { Watcher }, { watching.Kind(printer.Tray, printer.Tray) })
 function texts.Tray(value)
 	--: is(value, printer.Tray)
 	return watching.fields("Tray", watching.field("name", watching.quoted(value.name)))
 end
 
 function kinds.PageRange(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(printer.PageRange, printer.PageRange))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.PageRange, { Watcher }, { watching.Kind(printer.PageRange, printer.PageRange) })
 function texts.PageRange(value)
 	--: is(value, printer.PageRange)
 	return watching.fields("PageRange", watching.field("first", watching.number_text(value.first)) .. watching.field("last", watching.number_text(value.last)))
 end
 
 function kinds.Choices(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(printer.Choices, printer.Choices))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Choices, { Watcher }, { watching.Kind(printer.Choices, printer.Choices) })
 function texts.Choices(value)
 	--: is(value, printer.Choices)
 	return watching.fields("Choices", watching.field("most_copies", watching.number_text(value.most_copies)) .. watching.field("sides", watching.list_text(texts.Side)(value.sides)) .. watching.field("papers", watching.list_text(texts.Paper)(value.papers)) .. watching.field("trays", watching.list_text(texts.Tray)(value.trays)) .. watching.field("can_choose_pages", watching.boolean_text(value.can_choose_pages)))
@@ -81,15 +87,15 @@ end
 
 function kinds.Pdf(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(printer.Pdf, Pdf))
 	local function note(value)
 		--: is(value, printer.Pdf)
+		--: returns(Pdf)
 		local own = { title = value.title, content = watching.content(keeps(watcher, "Pdf.content")).note(value.content), copies = value.copies, sides = value.sides, paper = value.paper, tray = value.tray, pages = value.pages } --: is(own, Pdf)
 		return own
 	end
-	--: is_function(note, { printer.Pdf }, { Pdf })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Pdf, { Watcher }, { watching.Kind(printer.Pdf, Pdf) })
 function texts.Pdf(value)
 	--: is(value, Pdf)
 	return watching.fields("Pdf", watching.field("title", watching.quoted(value.title)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("copies", watching.optional_text(watching.number_text)(value.copies)) .. watching.field("sides", watching.optional_text(texts.Side)(value.sides)) .. watching.field("paper", watching.optional_text(texts.Paper)(value.paper)) .. watching.field("tray", watching.optional_text(texts.Tray)(value.tray)) .. watching.field("pages", watching.optional_text(watching.list_text(texts.PageRange))(value.pages)))
@@ -97,13 +103,15 @@ end
 
 function kinds.Job(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(printer.Job, printer.Job))
 	local function unwrap(value)
 		--: is(value, printer.Job)
+		--: returns(printer.Job)
 		return Job_originals[value] or value
 	end
-	--: is_function(unwrap, { printer.Job }, { printer.Job })
 	local function wrap(value)
 		--: is(value, printer.Job)
+		--: returns(printer.Job)
 		local own_cancel = value.cancel
 		local kept = {} --: is(kept, List(printer.Job))
 		local function on() return kept[1] or value end
@@ -120,10 +128,8 @@ function kinds.Job(watcher)
 		Job_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { printer.Job }, { printer.Job })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Job, { Watcher }, { watching.Kind(printer.Job, printer.Job) })
 function texts.Job(value)
 	--: is(value, printer.Job)
 	return watching.fields("Job", watching.field("title", watching.quoted(value.title)) .. watching.field("owner_name", watching.optional_text(watching.quoted)(value.owner_name)) .. watching.field("state", texts.State(value.state)))
@@ -137,13 +143,15 @@ end
 
 function kinds.Printer(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(printer.Printer, printer.Printer))
 	local function unwrap(value)
 		--: is(value, printer.Printer)
+		--: returns(printer.Printer)
 		return Printer_originals[value] or value
 	end
-	--: is_function(unwrap, { printer.Printer }, { printer.Printer })
 	local function wrap(value)
 		--: is(value, printer.Printer)
+		--: returns(printer.Printer)
 		local own_find_choices = value.find_choices
 		local own_print_pdf = value.print_pdf
 		local own_list_problems = value.list_problems
@@ -175,10 +183,8 @@ function kinds.Printer(watcher)
 		Printer_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { printer.Printer }, { printer.Printer })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Printer, { Watcher }, { watching.Kind(printer.Printer, printer.Printer) })
 function texts.Printer(_)
 	--: is(_, printer.Printer)
 	return "Printer"
@@ -193,16 +199,16 @@ end
 function M.Job(value, watcher)
 	--: is(value, printer.Job)
 	--: is(watcher, Watcher)
+	--: returns(printer.Job)
 	return kinds.Job(watcher).wrap(value)
 end
---: is_function(M.Job, { printer.Job, Watcher }, { printer.Job })
 
 function M.Printer(value, watcher)
 	--: is(value, printer.Printer)
 	--: is(watcher, Watcher)
+	--: returns(printer.Printer)
 	return kinds.Printer(watcher).wrap(value)
 end
---: is_function(M.Printer, { printer.Printer, Watcher }, { printer.Printer })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -223,6 +229,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "printer.Job.cancel" then
 		return texts.Job(call.on) .. ": cancel()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "printer.Printer.find_choices" then
@@ -235,7 +242,6 @@ function M.to_text(call)
 		return texts.Printer(call.on) .. ": list_jobs()" .. watching.result_text(watching.list_text(texts.Job))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

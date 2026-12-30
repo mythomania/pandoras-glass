@@ -37,6 +37,7 @@ end
 -- Inserts a timer at a free index and restores the heap order.
 local function settle(waiting, timer, place)
 	--: is(waiting, Map(Number, Timer)); is(timer, Timer); is(place, Number)
+	--: returns()
 	while place > 1 do
 		local above = floor(place / 2)
 		local other = waiting[above]
@@ -52,20 +53,20 @@ local function settle(waiting, timer, place)
 	end
 	waiting[place], timer.place = timer, place
 end
---: is_function(settle, { Map(Number, Timer), Timer, Number }, {})
 
 local function take_out(self, timer)
 	--: is(self, Timers); is(timer, Timer)
+	--: returns()
 	local place, last = timer.place, self.waiting[self.count]
 	self.waiting[self.count] = nil
 	self.count = self.count - 1
 	timer.place = 0
 	if last and last ~= timer then settle(self.waiting, last, place) end
 end
---: is_function(take_out, { Timers, Timer }, {})
 
 local function add(self, ms, due, f)
 	--: is(self, Timers); is(ms, Number); is(due, Optional(Number)); is(f, Function({}, {}))
+	--: returns(Timer)
 	self.made = self.made + 1
 	local timer = { ms = ms, due = due, at = 0, order = self.made, place = 0, is_over = false, run = f }
 	--: is(timer, Timer)
@@ -74,13 +75,18 @@ local function add(self, ms, due, f)
 	if added then added() end
 	return timer
 end
---: is_function(add, { Timers, Number, Optional(Number), Function({}, {}) }, { Timer })
 
-function Timers:after(ms, f) return add(self, ms, nil, f) end
---: is_function(Timers.after, { Timers, Number, Function({}, {}) }, { Timer })
+function Timers:after(ms, f)
+	--: is(ms, Number); is(f, Function({}, {}))
+	--: returns(Timer)
+	return add(self, ms, nil, f)
+end
 
-function Timers:at(time, f) return add(self, 0, time, f) end
---: is_function(Timers.at, { Timers, Number, Function({}, {}) }, { Timer })
+function Timers:at(time, f)
+	--: is(time, Number); is(f, Function({}, {}))
+	--: returns(Timer)
+	return add(self, 0, time, f)
+end
 
 function Timers:stop(timer)
 	--: is(timer, Timer)
@@ -104,6 +110,7 @@ end
 
 function Timers:run(now)
 	--: is(now, Number)
+	--: returns(Optional(Number))
 	self.now = now
 	begin_new(self, now)
 	local due, waiting = {}, self.waiting
@@ -125,7 +132,6 @@ function Timers:run(now)
 	local soonest = waiting[1]
 	return soonest and max(0, soonest.at - now)
 end
---: is_function(Timers.run, { Timers, Number }, { Optional(Number) })
 
 M.Timers = Timers
 

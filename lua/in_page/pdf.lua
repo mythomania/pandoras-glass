@@ -20,6 +20,7 @@ local WIDE, HIGH, SAYS_W, SAYS_H = 760, 900, 380, 110
 
 function M.new(browser, framed, types)
 	--: is(browser, browsers.Window); is(framed, Optional(NewFramed)); is(types, described.Types)
+	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		local name = around.thing.name
@@ -47,12 +48,12 @@ function M.new(browser, framed, types)
 	-- Instead of its source, which the Way for texts would show.
 	local function small(_, _, _, told, of)
 		--: is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: is(_, String); is(_, Function({ results.Told(String) }, {})); is(_, Number)
+		--: returns()
 		told(formatted.is_pdf(of.name) and { picture = nil, text = nil } or nil)
 	end
-	--: is_function(small, { String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})
 	local own = { id = "pdf", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
 	return own
 end
---: is_function(M.new, { browsers.Window, Optional(NewFramed), described.Types }, { way.Way })
 
 return M

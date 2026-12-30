@@ -26,12 +26,17 @@ local M = {}
 --: Collection = { find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(files.File)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(files.File) }, { Running })), add_file_in_pieces = Optional(Function({ List(property.Property), results.Told(files.Writing) }, { Running })), list_property_names = Optional(results.ReadOnly(Function({ results.Told(List(String)) }, { Running }))) }
 --: extends(Collection, finding.Findable(files.File))
 
-function M.filter(list, conditions, told) return file_finding.by_properties(list, nil).find(conditions, told) end
---: is_function(M.filter, { Function({ results.Told(results.Part(files.File)) }, { Running }), List(property.Condition), results.Told(results.Part(files.File)) }, { Running })
+function M.filter(list, conditions, told)
+	--: is(list, Function({ results.Told(results.Part(files.File)) }, { Running }))
+	--: is(conditions, List(property.Condition)); is(told, results.Told(results.Part(files.File)))
+	--: returns(Running)
+	return file_finding.by_properties(list, nil).find(conditions, told)
+end
 
 function M.list_names(list, told)
 	--: is(list, Function({ results.Told(results.Part(files.File)) }, { Running }))
 	--: is(told, results.Told(List(String)))
+	--: returns(Running)
 	local steps, names, seen = results.steps(), {}, {}
 	--: is(names, List(String)); is(seen, Set(String))
 	steps.now(results.list_all(list, function(listed)
@@ -39,6 +44,7 @@ function M.list_names(list, told)
 		if listed.is ~= "done" then return told(listed) end
 		local at = 0
 		local function next_one()
+			--: returns()
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			at = at + 1
 			local file = listed.value[at]
@@ -53,11 +59,9 @@ function M.list_names(list, told)
 				return next_one()
 			end)
 		end
-		--: is_function(next_one, {}, {})
 		next_one()
 	end))
 	return steps.running
 end
---: is_function(M.list_names, { Function({ results.Told(results.Part(files.File)) }, { Running }), results.Told(List(String)) }, { Running })
 
 return M

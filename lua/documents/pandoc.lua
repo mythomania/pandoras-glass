@@ -65,6 +65,7 @@ M.TEMPLATE = { name = "template of pandoc", file_extension = "template" } --: is
 
 local function all_formats(is_wanted)
 	--: is(is_wanted, Function({ Known }, { Boolean }))
+	--: returns(List(documents.Format))
 	local ids, list = {}, {}
 	--: is(ids, List(String)); is(list, List(documents.Format))
 	for id, one in pairs(KNOWN) do if is_wanted(one) then ids[#ids + 1] = id end end
@@ -72,16 +73,15 @@ local function all_formats(is_wanted)
 	for i, id in ipairs(ids) do list[i] = formats[id] end
 	return list
 end
---: is_function(all_formats, { Function({ Known }, { Boolean }) }, { List(documents.Format) })
 local function known(format)
 	--: is(format, documents.Format)
+	--: returns(Optional(Known), String)
 	for id, one in pairs(KNOWN) do
 		local own = formats[id]
 		if own and own.name == format.name then return one, id end
 	end
 	return nil, ""
 end
---: is_function(known, { documents.Format }, { Optional(Known), String })
 
 local function runner_of(options)
 	--: is(options, Options)
@@ -91,6 +91,7 @@ end
 -- What it says about a mistake has the text in which it is, and why something failed is for everyone to see. Only where it is comes along.
 local function without_text(fail)
 	--: is(fail, Function({ results.Trouble }, {}))
+	--: returns(Function({ results.Trouble }, {}))
 	return function(trouble)
 		--: is(trouble, results.Trouble)
 		if trouble.is ~= "failed" then return fail(trouble) end
@@ -98,21 +99,21 @@ local function without_text(fail)
 		fail(results.failed("pandoc can't do this" .. (where and " " .. where or "")))
 	end
 end
---: is_function(without_text, { Function({ results.Trouble }, {}) }, { Function({ results.Trouble }, {}) })
 
 -- What it said about what it left out.
 local function warnings(said, losses)
 	--: is(said, String); is(losses, List(results.Loss))
+	--: returns()
 	for line in (said .. "\n["):gmatch("%[WARNING%]%s*(.-)%s*%f[%[]") do
 		-- A page needs a title only for itself.
 		if not line:find("nonempty <title>", 1, true) and not line:find("^Deprecated") then losses[#losses + 1] = { what = "something", content = line:gsub("%s*\n%s*", " "), why = "pandoc warns of it" } end
 	end
 end
---: is_function(warnings, { String, List(results.Loss) }, {})
 
 local function read_tree(runner, steps, from, content, more, told, next_)
 	--: is(runner, running.Runner); is(steps, results.Steps); is(from, String); is(content, String); is(more, List(made_pandoc.OfPandoc)); is(told, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ tree.Read, String, String }, {}))
+	--: returns()
 	local arguments = { pandoc.sandbox(nil), pandoc.from(from), pandoc.to("json"), pandoc.track_changes("all") }
 	--: is(arguments, List(made_pandoc.OfPandoc))
 	for _, one in ipairs(more) do arguments[#arguments + 1] = one end
@@ -122,10 +123,10 @@ local function read_tree(runner, steps, from, content, more, told, next_)
 		next_(read, said, output)
 	end)
 end
---: is_function(read_tree, { running.Runner, results.Steps, String, String, List(made_pandoc.OfPandoc), Function({ results.Trouble }, {}), Function({ tree.Read, String, String }, {}) }, {})
 
 function M.reader(options)
 	--: is(options, Options)
+	--: returns(documents.Reader)
 	local runner = runner_of(options)
 	return { formats = all_formats(function(one) return one.reads ~= nil end), read = function(original, told)
 		--: is(original, documents.Original)
@@ -146,10 +147,10 @@ function M.reader(options)
 		end, told)
 	end }
 end
---: is_function(M.reader, { Options }, { documents.Reader })
 
 function M.writer(options)
 	--: is(options, Options)
+	--: returns(documents.Writer)
 	local runner = runner_of(options)
 	return { formats = all_formats(function(one) return one.writes ~= nil and one.writes ~= "pdf" end), write = function(new, told)
 		--: is(new, documents.New)
@@ -175,7 +176,6 @@ function M.writer(options)
 		end, told)
 	end }
 end
---: is_function(M.writer, { Options }, { documents.Writer })
 
 local TYPES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif = "image/gif", svg = "image/svg+xml", webp = "image/webp" } --: is(TYPES, Map(String, String))
 
@@ -184,9 +184,11 @@ local TYPES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif 
 -- Puts the pictures that a document only names into its tree: next(the JSON). Those that can't be had are only a text then. files: where they are put instead; nil: they are in the tree itself
 local function with_pictures(value, folder, files, steps, losses, fail, next_)
 	--: is(value, json.Json); is(folder, Optional(folders.Folder)); is(files, Optional(Beside)); is(steps, results.Steps); is(losses, List(results.Loss)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ json.Json }, {}))
+	--: returns()
 	local pictures = tree.pictures(value)
 	local function go(i)
 		--: is(i, Number)
+		--: returns()
 		local picture = pictures[i]
 		if not picture then return next_(value) end
 		local own = schema.items(picture.c) or {}
@@ -195,19 +197,19 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 		if address:find("^data:") then return go(i + 1) end
 		local function put(new)
 			--: is(new, String)
+			--: returns()
 			picture.c = { is = "list", items = { own[1] or "", own[2] or "", { is = "list", items = { new, target[2] or "" } } } }
 			go(i + 1)
 		end
-		--: is_function(put, { String }, {})
 		if files and address:sub(1, #files.path) == files.path then return put(files.before .. address:sub(#files.path + 1)) end
 		local function lose(why)
 			--: is(why, String)
+			--: returns()
 			losses[#losses + 1] = { what = "a picture", content = address, why = why }
 			picture.t = "Span"
 			picture.c = { is = "list", items = { own[1] or "", own[2] or "" } }
 			go(i + 1)
 		end
-		--: is_function(lose, { String }, {})
 		local path = address:gsub("%%(%x%x)", function(digits) return string.char(tonumber(digits, 16) or 0) end)
 		local kind = TYPES[(path:match("%.(%w+)$") or ""):lower()]
 		if address:find("^%a[%w+.%-]+:") then return lose("nothing is fetched from elsewhere") end
@@ -218,6 +220,7 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 		for name in path:gmatch("[^/]+") do if name ~= "." then names[#names + 1] = name end end
 		local function find(at, k)
 			--: is(at, folders.Folder); is(k, Number)
+			--: returns()
 			local name = names[k] or ""
 			if path:find("^/") or folders.problem_of_name(name) then return lose("it isn't in the folder that was handed over") end
 			steps.now(folders.find(at, name, function(found)
@@ -242,13 +245,10 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 				end))
 			end))
 		end
-		--: is_function(find, { folders.Folder, Number }, {})
 		find(folder, 1)
 	end
-	--: is_function(go, { Number }, {})
 	go(1)
 end
---: is_function(with_pictures, { json.Json, Optional(folders.Folder), Optional(Beside), results.Steps, List(results.Loss), Function({ results.Trouble }, {}), Function({ json.Json }, {}) }, {})
 
 -- Without the citations, when they were asked to be written out.
 local function without_citations(blocks)
@@ -263,6 +263,7 @@ end
 
 function M.converter(options)
 	--: is(options, Options)
+	--: returns(converters.Converter)
 	local runner, targets, typst = runner_of(options), {}, options.typst
 	--: is(targets, List(converters.Target))
 	for _, format in ipairs(all_formats(function(one) return one.writes ~= nil and (one.writes ~= "pdf" or typst ~= nil) end)) do
@@ -331,14 +332,15 @@ function M.converter(options)
 					if citing then without_citations(before.blocks) end
 					local function check(converted)
 						--: is(converted, converters.Converted)
+						--: returns()
 						local reader, again = options.reader, target and target.reads
 						local function compare(old, new)
 							--: is(old, List(documents.Block)); is(new, List(documents.Block))
+							--: returns()
 							for _, one in ipairs(comparing.lost(old, new)) do losses[#losses + 1] = one end
 							converted.is_checked = true
 							finish(results.with_losses(converted, losses))
 						end
-						--: is_function(compare, { List(documents.Block), List(documents.Block) }, {})
 						local function give_up(trouble)
 							--: is(trouble, results.Trouble)
 							if trouble.is == "stopped" then return finish(trouble) end
@@ -356,7 +358,6 @@ function M.converter(options)
 						if not again then return finish(results.with_losses(converted, losses)) end
 						read_tree(runner, steps, again, converted.content, {}, give_up, function(after) compare(before.blocks, after.blocks) end)
 					end
-					--: is_function(check, { converters.Converted }, {})
 					local function convert(input)
 						--: is(input, String)
 						running.ask(runner, steps, pandoc.call(arguments), { is_change = false, input = input }, without_text(finish), function(content, said)
@@ -382,6 +383,7 @@ function M.converter(options)
 					if target_id == "pdf" then beside = { folder = folder, path = place.path .. "/", before = (place.path:match("[^/]+$") or "") .. "/" } end
 					local function from_tree(text_of_tree)
 						--: is(text_of_tree, String)
+						--: returns()
 						local value, why = json.read(text_of_tree, tree.DEEPEST)
 					if not value then return finish(results.failed(why or "")) end
 					with_pictures(value, order.pictures, beside, steps, losses, finish, function(whole)
@@ -389,7 +391,6 @@ function M.converter(options)
 						convert(json.write(whole))
 					end)
 					end
-					--: is_function(from_tree, { String }, {})
 					local media = place:child("media")
 					if not HOLDS_PICTURES[source_id] or not media then return from_tree(text) end
 					-- Shut in, it doesn't hand the pictures in a document to Typst.
@@ -404,6 +405,5 @@ function M.converter(options)
 	converter = made
 	return made
 end
---: is_function(M.converter, { Options }, { converters.Converter })
 
 return M

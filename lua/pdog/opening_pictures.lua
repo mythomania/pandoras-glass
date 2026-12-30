@@ -41,35 +41,36 @@ local way = require("pdog.way")
 -- An animation (PNG, third edition, 5.6) would lose all images but the first.
 local function is_still_png(bytes)
 	--: is(bytes, String)
+	--: returns(Boolean)
 	return bytes:sub(1, 8) == in_png.BEGINS and not attempt(function()
 		for _, one in ipairs((in_png.chunks(bytes, 9, function() end))) do if one.kind == "acTL" then return true end end
 		return false
 	end)
 end
---: is_function(is_still_png, { String }, { Boolean })
 
 -- Alpha (of 255) below which a pixel counts as transparent, so that antialiased edges alone don't.
 local CLEAR = 128
 local function is_shaped(image)
 	--: is(image, pictures.Image)
+	--: returns(Boolean)
 	local px = image.px
 	for i = 0, image.w * image.h - 1 do if px:get(i) < CLEAR * 2 ^ 24 then return true end end
 	return false
 end
---: is_function(is_shaped, { pictures.Image }, { Boolean })
 
 return function(o)
 	--: is(o, Options)
 	local without = removing({ reading = o.reading, open = o.open, png = o.png, cropping = o.cropping })
 	local function over_of(shapes, by)
 		--: is(shapes, List(boards.Item)); is(by, Number)
+		--: returns(Optional(crop_files.Over))
 		if #shapes == 0 then return nil end
 		return function(area) return o.pixels(shapes, area, by) end
 	end
-	--: is_function(over_of, { List(boards.Item), Number }, { Optional(crop_files.Over) })
 	-- open: as of_content.
 	local function opened_of(picture, bytes, open)
 		--: is(picture, pictures.Picture); is(bytes, String); is(open, Function({ String, Function({ Optional(views.Opened) }, {}) }, {}))
+		--: returns(views.Opened)
 		local function show(part, timers, told)
 			--: is(part, Optional(pictures.Part))
 			local source = part and croppeds.new(picture, part) or picture --: is(source, larges.Source)
@@ -126,12 +127,12 @@ return function(o)
 		end, again = again, crop = function(part, as, shapes, by, give)
 			local function run(of, its, after)
 				--: is(of, pictures.Picture); is(its, pictures.Part); is(after, Function({}, {}))
+				--: returns()
 				o.cropping.crop({ picture = of, bytes = bytes, jpeg = jpeg, part = its, is_png = as ~= nil and as.format == "png", is_jpeg = as ~= nil and as.format == "jpeg", format = as and as.format, quality = as and { step = as.step, most_bytes = as.most_bytes, number = as.number }, is_bare = false, over = over_of(shapes, of.enlarged) }, function(made, why)
 					after()
 					give(made and { content = made.bytes, is_png = made.is_png, format = made.format, lost = made.lost }, why)
 				end)
 			end
-			--: is_function(run, { pictures.Picture, pictures.Part, Function({}, {}) }, {})
 			if by <= 1 then return run(picture, part, function() end) end
 			o.open({ bytes = bytes, enlarged = by }, function(new, why)
 				if not new then return give(nil, why) end
@@ -142,7 +143,6 @@ return function(o)
 		--: is(new, views.Opened)
 		return new
 	end
-	--: is_function(opened_of, { pictures.Picture, String, Function({ String, Function({ Optional(views.Opened) }, {}) }, {}) }, { views.Opened })
 	local function of_content(bytes, told)
 		--: is(bytes, String); is(told, Function({ Optional(views.Opened), Optional(String) }, {}))
 		o.open({ bytes = bytes }, function(picture, why) told(picture and opened_of(picture, bytes, of_content) or nil, why) end)
@@ -177,6 +177,7 @@ return function(o)
 	local behind = {} --: is(behind, Map(String, Shared))
 	local function share_behind(key, background)
 		--: is(key, String); is(background, seens.Background)
+		--: returns(Shared)
 		local file = background.file
 		local path, is_over = file:sub(1, 2) == "~/" and o.home .. file:sub(2) or file, false --: is(is_over, Boolean)
 		local new = { changes = changes.new(), users = 0, own = nil, why = nil, stop = function() end } --: is(new, Shared)
@@ -202,7 +203,6 @@ return function(o)
 		behind[key] = new
 		return new
 	end
-	--: is_function(share_behind, { String, seens.Background }, { Shared })
 	local function fill_behind(background)
 		--: is(background, seens.Background)
 		local key = (background.mode == "mirrored_tile" and "mirrored " or "") .. background.file

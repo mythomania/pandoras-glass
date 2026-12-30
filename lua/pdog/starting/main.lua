@@ -72,16 +72,16 @@ return function(outside, start)
 	-- Where each kind of thing is kept: on the disk, or where nothing can be written there, in memory (files.own_places). Everything below is handed the path and works the same in either.
 	local function place_for(which)
 		--: is(which, own_places.OwnFolder)
+		--: returns(own_places.OwnPlace)
 		local own = sys.own_places
 		return own and own.own_place(which) or own_places.here(sys.files, assert(sys.own_path(which)))
 	end
-	--: is_function(place_for, { own_places.OwnFolder }, { own_places.OwnPlace })
 	local function place_named(path)
 		--: is(path, String)
+		--: returns(own_places.OwnPlace)
 		local own = sys.own_places
 		return own and own.state_place_for(path) or own_places.here(sys.files, path)
 	end
-	--: is_function(place_named, { String }, { own_places.OwnPlace })
 	local state_place = own_state and place_named(assert(sys.files.written(own_state), "no folder can be called that")) or place_for("state")
 	local state = state_place.place_path
 	local function prepare(path)
@@ -98,11 +98,11 @@ return function(outside, start)
 	local asked = asks_in(state)
 	-- Another start looks for itself where it can write, and hands over what it asks for there.
 	local function asked_in()
+		--: returns(List(String))
 		local out = { state .. "/asked" } --: is(out, List(String))
 		for _, one in ipairs(state_place.other_paths()) do out[#out + 1] = one .. "/asked" end
 		return out
 	end
-	--: is_function(asked_in, {}, { List(String) })
 	local wanted, not_there = asks.files_in(named, sys.files)
 	for _, one in ipairs(not_there) do log(one) end
 	if #named > 0 and #wanted == 0 then return outside.exit(1) end
@@ -221,10 +221,10 @@ return function(outside, start)
 	local is_kept_for_good = state_place.is_lasting and place_for("data").is_lasting and place_for("settings").is_lasting
 	local unwritten, losing = {}, changes.new() --: is(unwritten, Set(String))
 	local function loses()
+		--: returns(Boolean)
 		losing:read("losing")
 		return not is_kept_for_good or next(unwritten) ~= nil
 	end
-	--: is_function(loses, {}, { Boolean })
 	local saving, MOST_WAITING = sys.saving(function(path, is_failing)
 		if path:sub(1, #state + 1) ~= state .. "/" then return end
 		unwritten[path] = is_failing or nil

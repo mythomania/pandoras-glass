@@ -39,31 +39,32 @@ end
 
 local function written(value)
 	--: is(value, Given)
+	--: returns(String, Optional(Place))
 	if type(value) == "string" then return M.text(value), nil end
 	if type(value) == "number" then return M.number(value), nil end
 	return value.path, value
 end
---: is_function(written, { Given }, { String, Optional(Place) })
 
 function M.raw(text)
 	--: is(text, String)
+	--: returns(Argument)
 	return { words = { M.text(text) }, places = {} }
 end
---: is_function(M.raw, { String }, { Argument })
 
 function M.operand(value)
 	--: is(value, Given)
+	--: returns(Optional(Argument), Optional(String))
 	if type(value) == "string" and value:find("^[%-%+]") and value ~= "-" then return nil, "'" .. value .. "' would be taken for an option" end
 	local text, place = written(value)
 	return { words = { text }, places = { place } }
 end
---: is_function(M.operand, { Given }, { Optional(Argument), Optional(String) })
 
 function M.option(command, name, values, suffix)
 	--: is(command, description.Command)
 	--: is(name, String)
 	--: is(values, List(Given))
 	--: is(suffix, Optional(String))
+	--: returns(Optional(Argument), Optional(String))
 	local called = table.concat(command.words, " ")
 	local _, found = description.find(command, name)
 	if not found then return nil, called .. " has no option " .. name end
@@ -95,12 +96,12 @@ function M.option(command, name, values, suffix)
 	end
 	return { words = words, places = given_places }
 end
---: is_function(M.option, { description.Command, String, List(Given), Optional(String) }, { Optional(Argument), Optional(String) })
 
 function M.call(program, first, arguments)
 	--: is(program, String)
 	--: is(first, List(String))
 	--: is(arguments, List(Argument))
+	--: returns(Call)
 	local words, given_places = {}, {} --: is(words, List(String)); is(given_places, List(Place))
 	for _, word in ipairs(first) do words[#words + 1] = word end
 	for _, argument in ipairs(arguments) do
@@ -109,6 +110,5 @@ function M.call(program, first, arguments)
 	end
 	return { program = program, words = words, places = given_places }
 end
---: is_function(M.call, { String, List(String), List(Argument) }, { Call })
 
 return M

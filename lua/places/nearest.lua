@@ -9,16 +9,16 @@ local places = require("places.place")
 
 local function point(number, position)
 	--: is(number, Number); is(position, Position)
+	--: returns(Point)
 	local north, east = math.rad(position.latitude), math.rad(position.longitude)
 	return { number = number, x = math.cos(north) * math.cos(east), y = math.cos(north) * math.sin(east), z = math.sin(north) }
 end
---: is_function(point, { Number, Position }, { Point })
 
 local function along(one, axis)
 	--: is(one, Point); is(axis, Number)
+	--: returns(Number)
 	if axis == 1 then return one.x elseif axis == 2 then return one.y else return one.z end
 end
---: is_function(along, { Point, Number }, { Number })
 
 return function(positions)
 	--: is(positions, List(Position))
@@ -28,6 +28,7 @@ return function(positions)
 	for i, one in ipairs(positions) do points[i] = point(i, one) end
 	local function sort(first, last, axis)
 		--: is(first, Number); is(last, Number); is(axis, Number)
+		--: returns()
 		if first >= last then return end
 		local middle, low, high = math.floor((first + last) / 2), first, last
 		while low < high do
@@ -48,7 +49,6 @@ return function(positions)
 		sort(first, middle - 1, axis % 3 + 1)
 		sort(middle + 1, last, axis % 3 + 1)
 	end
-	--: is_function(sort, { Number, Number, Number }, {})
 	sort(1, #points, 1)
 
 	return function(position)
@@ -57,6 +57,7 @@ return function(positions)
 		--: is(best, Optional(Number))
 		local function look(first, last, axis)
 			--: is(first, Number); is(last, Number); is(axis, Number)
+			--: returns()
 			local middle = math.floor((first + last) / 2)
 			local one = points[middle]
 			if first > last or not one then return end
@@ -68,7 +69,6 @@ return function(positions)
 			if beyond * beyond > least then return end
 			if beyond <= 0 then look(middle + 1, last, following) else look(first, middle - 1, following) end
 		end
-		--: is_function(look, { Number, Number, Number }, {})
 		look(1, #points, 1)
 		return best
 	end

@@ -88,6 +88,7 @@ local function is_lost(why)
 end
 
 function Lasting:lose()
+	--: returns(List(Event))
 	local inner, now = self.inner, self.system.now_ms()
 	self.lost_at, self.look_at = now, now
 	self.kept_w, self.kept_h = inner:own_size()
@@ -95,7 +96,6 @@ function Lasting:lose()
 	self:mirror()
 	return events
 end
---: is_function(Lasting.lose, { Lasting }, { List(Event) })
 
 -- Tries to reconnect. Returns whether it worked.
 function Lasting:come_back()
@@ -134,6 +134,7 @@ end
 
 function Lasting:poll(timeout_ms)
 	--: is(timeout_ms, Number)
+	--: returns(List(Event))
 	local lost_at, now = self.lost_at, self.system.now_ms()
 	if not lost_at then
 		local events = self.inner:poll(timeout_ms)
@@ -167,13 +168,12 @@ function Lasting:poll(timeout_ms)
 	self.system.wait(timeout_ms < 0 and left or math.min(timeout_ms, left))
 	return none
 end
---: is_function(Lasting.poll, { Lasting, Number }, { List(Event) })
 
 function Lasting:deadline()
+	--: returns(Optional(Number))
 	if self.lost_at then return self.look_at end
 	return self.inner:deadline()
 end
---: is_function(Lasting.deadline, { Lasting }, { Optional(Number) })
 
 function Lasting:ready() return not self.lost_at and self.inner:ready() end
 
@@ -231,19 +231,19 @@ local GONE = "the compositor is gone"
 
 function Lasting:put(where)
 	--: is(where, Where)
+	--: returns(Boolean, Optional(String))
 	if self.lost_at then return false, GONE end
 	local can, why = self.inner:put(where)
 	self:mirror()
 	return can, why
 end
---: is_function(Lasting.put, { Lasting, Where }, { Boolean, Optional(String) })
 
 function Lasting:problem_with(where)
 	--: is(where, Where)
+	--: returns(Optional(String))
 	if self.lost_at then return GONE end
 	return self.inner:problem_with(where)
 end
---: is_function(Lasting.problem_with, { Lasting, Where }, { Optional(String) })
 
 function Lasting:resize(w, h)
 	--: is(w, Number); is(h, Number)
@@ -255,16 +255,16 @@ end
 
 function Lasting:open_popup(place)
 	--: is(place, popups.Place)
+	--: returns(Optional(popups.Popup), Optional(String))
 	if self.lost_at then return nil, GONE end
 	return self.inner:open_popup(place)
 end
---: is_function(Lasting.open_popup, { Lasting, popups.Place }, { Optional(popups.Popup), Optional(String) })
 
 function Lasting:ask_to_show()
+	--: returns(Optional(String))
 	if self.lost_at then return nil end
 	return self.inner:ask_to_show()
 end
---: is_function(Lasting.ask_to_show, { Lasting }, { Optional(String) })
 
 function Lasting:blur(w, h, round)
 	--: is(w, Optional(Number)); is(h, Number); is(round, Number)
@@ -276,10 +276,10 @@ function Lasting:shift(left, top)
 	if not self.lost_at then self.inner:shift(left, top) end
 end
 function Lasting:popups_shown()
+	--: returns(List(windows.PopupShown))
 	if self.lost_at then return {} end
 	return self.inner:popups_shown()
 end
---: is_function(Lasting.popups_shown, { Lasting }, { List(windows.PopupShown) })
 
 function Lasting:begin_move() return not self.lost_at and self.inner:begin_move() end
 
@@ -290,10 +290,10 @@ end
 
 function Lasting:given(which)
 	--: is(which, String)
+	--: returns(Optional(selections.Given))
 	if self.lost_at then return nil end
 	return self.inner:given(which)
 end
---: is_function(Lasting.given, { Lasting, String }, { Optional(selections.Given) })
 
 function Lasting:get_clipboard(which, fn)
 	--: is(which, String); is(fn, Function({ Optional(String) }, {}))
@@ -316,12 +316,18 @@ function Lasting:offer(which, offered)
 	if not self.lost_at then self.inner:offer(which, offered) end
 end
 
-function Lasting:room() return self.inner:room() end
---: is_function(Lasting.room, { Lasting }, { Optional(Number), Optional(Number) })
-function Lasting:own_size() return self.inner:own_size() end
---: is_function(Lasting.own_size, { Lasting }, { Number, Number })
-function Lasting:modifiers() return self.inner:modifiers() end
---: is_function(Lasting.modifiers, { Lasting }, { Boolean, Boolean, Boolean, Boolean })
+function Lasting:room()
+	--: returns(Optional(Number), Optional(Number))
+	return self.inner:room()
+end
+function Lasting:own_size()
+	--: returns(Number, Number)
+	return self.inner:own_size()
+end
+function Lasting:modifiers()
+	--: returns(Boolean, Boolean, Boolean, Boolean)
+	return self.inner:modifiers()
+end
 function Lasting:forget() self.inner:forget() end
 function Lasting:tell_place()
 	if not self.lost_at then self.inner:tell_place() end

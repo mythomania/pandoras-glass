@@ -22,41 +22,42 @@ M.MOST_BLOCKS, M.MOST_TEXT = 5000, 16 * 2 ^ 20
 
 function M.new(format)
 	--: is(format, String)
+	--: returns(Found)
 	return { format = format, width = nil, height = nil, bits = nil, is_lossless = false, is_animated = false, blocks = {}, problems = {} }
 end
---: is_function(M.new, { String }, { Found })
 
 function M.add(found, kind, name, bytes)
 	--: is(found, Found); is(kind, String); is(name, String); is(bytes, String)
+	--: returns()
 	if #found.blocks >= M.MOST_BLOCKS then error("it has too many parts", 0) end
 	if kind == "iptc" then bytes = bytes:gsub("%z+$", "") end
 	-- Some programs write the same metadata in two places, or the same comment for every frame of a GIF.
 	for _, one in ipairs((kind == "iptc" or kind == "xmp" or kind == "exif" or kind == "text") and found.blocks or {}) do if one.kind == kind and one.bytes == bytes and (kind ~= "text" or one.name == name) then return end end
 	found.blocks[#found.blocks + 1] = { kind = kind, name = name, bytes = kind == "other" and "" or bytes, size = #bytes }
 end
---: is_function(M.add, { Found, String, String, String }, {})
 
 function M.fail(found, what, why)
 	--: is(found, Found); is(what, String); is(why, String)
+	--: returns()
 	if #found.problems < 100 then found.problems[#found.problems + 1] = { what = what, why = why } end
 end
---: is_function(M.fail, { Found, String, String }, {})
 
 function M.attempt_part(found, what, f)
 	--: is(found, Found); is(what, String); is(f, Function({}, {}))
+	--: returns()
 	local ok, why = attempt(function()
 		f()
 		return true
 	end)
 	if not ok then M.fail(found, what, why or "") end
 end
---: is_function(M.attempt_part, { Found, String, Function({}, {}) }, {})
 
 local IPTC = 0x0404
 local RESOURCES = { [0x0409] = "Thumbnail (Photoshop)", [0x040C] = "Thumbnail (Photoshop)" } --: is(RESOURCES, Map(Number, String))
 
 function M.resources(found, s)
 	--: is(found, Found); is(s, String)
+	--: returns()
 	local at = 1
 	while at + 11 <= #s and s:sub(at, at + 3) == "8BIM" do
 		local id, name = bytes_.number(s, at + 4, 2, false), bytes_.number(s, at + 6, 1, false)
@@ -68,10 +69,10 @@ function M.resources(found, s)
 		at = size_at + 4 + size + size % 2
 	end
 end
---: is_function(M.resources, { Found, String }, {})
 
 function M.profile(found, name, value)
 	--: is(found, Found); is(name, String); is(value, String)
+	--: returns()
 	local kind, digits = value:match("^%s*(%S+)%s+%d+%s+(.*)$")
 	if not kind or not digits then error("it isn't written as expected", 0) end
 	digits = digits:gsub("%s+", "")
@@ -91,10 +92,10 @@ function M.profile(found, name, value)
 	elseif name == "icc" or name == "icm" then M.add(found, "icc", "Color profile", data)
 	else M.add(found, "other", "Raw profile type " .. name, data) end
 end
---: is_function(M.profile, { Found, String, String }, {})
 
 function M.raw_profile(name, bytes)
 	--: is(name, String); is(bytes, String)
+	--: returns(String)
 	local digits = bytes:gsub(".", function(one)
 		--: is(one, String)
 		return ("%02x"):format(one:byte() or 0)
@@ -102,6 +103,5 @@ function M.raw_profile(name, bytes)
 	local lines = digits:gsub(("."):rep(72), "%0\n")
 	return "\n" .. name .. "\n" .. ("%8d"):format(#bytes) .. "\n" .. lines .. "\n"
 end
---: is_function(M.raw_profile, { String, String }, { String })
 
 return M

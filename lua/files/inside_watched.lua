@@ -31,25 +31,25 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 
 local function file_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(file_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(file_watcher, { Watcher }, { file_watched.Watcher })
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(file_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
 end
---: is_function(file_visitor, { Visitor }, { file_watched.Visitor })
 local function walk_file_File(value, visitor)
 	--: is(value, file.File)
 	--: is(visitor, Visitor)
@@ -62,14 +62,14 @@ end
 
 local function collection_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(collection_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(collection_watcher, { Watcher }, { collection_watched.Watcher })
 local function collection_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(collection_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, Collection = visitor.Collection }
 end
---: is_function(collection_visitor, { Visitor }, { collection_watched.Visitor })
 local function walk_collection_Collection(value, visitor)
 	--: is(value, collection.Collection)
 	--: is(visitor, Visitor)
@@ -82,14 +82,14 @@ end
 
 local function folder_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(folder_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(folder_watcher, { Watcher }, { folder_watched.Watcher })
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(folder_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, Other = visitor.Other, InAnother = visitor.InAnother }
 end
---: is_function(folder_visitor, { Visitor }, { folder_watched.Visitor })
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
 	--: is(visitor, Visitor)
@@ -102,22 +102,22 @@ end
 
 function kinds.OneContent(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(inside.OneContent, inside.OneContent))
 	local function unwrap(value)
 		--: is(value, inside.OneContent)
+		--: returns(inside.OneContent)
 		return { is = "one content", file = kind_file_File(watcher).unwrap(value.file) }
 	end
-	--: is_function(unwrap, { inside.OneContent }, { inside.OneContent })
 	local function wrap(value)
 		--: is(value, inside.OneContent)
+		--: returns(inside.OneContent)
 		return {
 			is = "one content",
 			file = kind_file_File(watcher).wrap(value.file),
 		}
 	end
-	--: is_function(wrap, { inside.OneContent }, { inside.OneContent })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.OneContent, { Watcher }, { watching.Kind(inside.OneContent, inside.OneContent) })
 function texts.OneContent(value)
 	--: is(value, inside.OneContent)
 	return watching.fields("OneContent", watching.field("file", file_watched.texts.File(value.file)))
@@ -130,13 +130,15 @@ end
 
 function kinds.FolderInside(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(inside.FolderInside, inside.FolderInside))
 	local function unwrap(value)
 		--: is(value, inside.FolderInside)
+		--: returns(inside.FolderInside)
 		return { is = "folder", folder = kind_folder_Folder(watcher).unwrap(value.folder), problems = value.problems, loses_if_changed = value.loses_if_changed }
 	end
-	--: is_function(unwrap, { inside.FolderInside }, { inside.FolderInside })
 	local function wrap(value)
 		--: is(value, inside.FolderInside)
+		--: returns(inside.FolderInside)
 		return {
 			is = "folder",
 			folder = kind_folder_Folder(watcher).wrap(value.folder),
@@ -144,10 +146,8 @@ function kinds.FolderInside(watcher)
 			loses_if_changed = value.loses_if_changed,
 		}
 	end
-	--: is_function(wrap, { inside.FolderInside }, { inside.FolderInside })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.FolderInside, { Watcher }, { watching.Kind(inside.FolderInside, inside.FolderInside) })
 function texts.FolderInside(value)
 	--: is(value, inside.FolderInside)
 	return watching.fields("FolderInside", watching.field("folder", folder_watched.texts.Folder(value.folder)) .. watching.field("problems", watching.list_text(watching.quoted)(value.problems)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.loses_if_changed)))
@@ -160,13 +160,15 @@ end
 
 function kinds.FilesInside(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(inside.FilesInside, inside.FilesInside))
 	local function unwrap(value)
 		--: is(value, inside.FilesInside)
+		--: returns(inside.FilesInside)
 		return { is = "files", collection = kind_collection_Collection(watcher).unwrap(value.collection), problems = value.problems, loses_if_changed = value.loses_if_changed }
 	end
-	--: is_function(unwrap, { inside.FilesInside }, { inside.FilesInside })
 	local function wrap(value)
 		--: is(value, inside.FilesInside)
+		--: returns(inside.FilesInside)
 		return {
 			is = "files",
 			collection = kind_collection_Collection(watcher).wrap(value.collection),
@@ -174,10 +176,8 @@ function kinds.FilesInside(watcher)
 			loses_if_changed = value.loses_if_changed,
 		}
 	end
-	--: is_function(wrap, { inside.FilesInside }, { inside.FilesInside })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.FilesInside, { Watcher }, { watching.Kind(inside.FilesInside, inside.FilesInside) })
 function texts.FilesInside(value)
 	--: is(value, inside.FilesInside)
 	return watching.fields("FilesInside", watching.field("collection", collection_watched.texts.Collection(value.collection)) .. watching.field("problems", watching.list_text(watching.quoted)(value.problems)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.loses_if_changed)))
@@ -190,6 +190,7 @@ end
 
 function kinds.Inside(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(inside.Inside, inside.Inside))
 	local function unwrap(value)
 		--: is(value, inside.Inside)
 		if value.is == "one content" then return kinds.OneContent(watcher).unwrap(value)
@@ -204,7 +205,6 @@ function kinds.Inside(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Inside, { Watcher }, { watching.Kind(inside.Inside, inside.Inside) })
 function texts.Inside(value)
 	--: is(value, inside.Inside)
 		if value.is == "one content" then return texts.OneContent(value)
@@ -221,13 +221,15 @@ end
 
 function kinds.Format(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(inside.Format, inside.Format))
 	local function unwrap(value)
 		--: is(value, inside.Format)
+		--: returns(inside.Format)
 		return Format_originals[value] or value
 	end
-	--: is_function(unwrap, { inside.Format }, { inside.Format })
 	local function wrap(value)
 		--: is(value, inside.Format)
+		--: returns(inside.Format)
 		local own_recognize = value.recognize
 		local own_look_inside = value.look_inside
 		local kept = {} --: is(kept, List(inside.Format))
@@ -253,10 +255,8 @@ function kinds.Format(watcher)
 		Format_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { inside.Format }, { inside.Format })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Format, { Watcher }, { watching.Kind(inside.Format, inside.Format) })
 function texts.Format(value)
 	--: is(value, inside.Format)
 	return watching.fields("Format", watching.field("name", watching.quoted(value.name)))
@@ -271,9 +271,9 @@ end
 function M.Format(value, watcher)
 	--: is(value, inside.Format)
 	--: is(watcher, Watcher)
+	--: returns(inside.Format)
 	return kinds.Format(watcher).wrap(value)
 end
---: is_function(M.Format, { inside.Format, Watcher }, { inside.Format })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -390,6 +390,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "file.Writing.write" then
@@ -496,7 +497,6 @@ function M.to_text(call)
 		return texts.Format(call.on) .. ": look_inside(" .. file_watched.texts.File(call.given) .. ")" .. watching.result_text(texts.Inside)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

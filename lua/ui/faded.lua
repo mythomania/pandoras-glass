@@ -17,16 +17,20 @@ local M = {}
 -- neighbors would show a line between them otherwise.
 local function parts_of(holes, w, h, scale)
 	--: is(holes, List(Hole)); is(w, Number); is(h, Number); is(scale, Number)
-	local function whole(at) return floor(at * scale + 0.5) end
-	--: is_function(whole, { Number }, { Number })
+	--: returns(List(Hole))
+	local function whole(at)
+		--: is(at, Number)
+		--: returns(Number)
+		return floor(at * scale + 0.5)
+	end
 	local parts = { { x = 0, y = 0, w = ceil(w * scale), h = ceil(h * scale), fade = 0 } } --: is(parts, List(Hole))
 	for _, hole in ipairs(holes) do
 		local left = {} --: is(left, List(Hole))
 		local function add(x0, y0, x1, y1, fade)
 			--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(fade, Number)
+			--: returns()
 			if x0 < x1 and y0 < y1 and fade < 1 then left[#left + 1] = { x = x0, y = y0, w = x1 - x0, h = y1 - y0, fade = fade } end
 		end
-		--: is_function(add, { Number, Number, Number, Number, Number }, {})
 		for _, one in ipairs(parts) do
 			local right, bottom = one.x + one.w, one.y + one.h
 			local x0, y0, x1, y1 = max(one.x, whole(hole.x)), max(one.y, whole(hole.y)), min(right, whole(hole.x + hole.w)), min(bottom, whole(hole.y + hole.h))
@@ -44,7 +48,6 @@ local function parts_of(holes, w, h, scale)
 	end
 	return parts
 end
---: is_function(parts_of, { List(Hole), Number, Number, Number }, { List(Hole) })
 
 local Faded = {}
 Faded.__index = Faded
@@ -56,6 +59,7 @@ end
 
 function Faded:put(holes)
 	--: is(holes, List(Hole))
+	--: returns(Boolean)
 	local now, parts = {}, {} --: is(now, List(Hole)); is(parts, List(String))
 	for _, one in ipairs(holes) do
 		if one.fade > 0 and one.w > 0 and one.h > 0 then
@@ -69,19 +73,19 @@ function Faded:put(holes)
 	self.known, self.key, self.is_new = now, key, true
 	return true
 end
---: is_function(Faded.put, { Faded, List(Hole) }, { Boolean })
 
 function Faded:wrap(list, changed, w, h, scale)
 	--: is(list, display.DisplayList); is(changed, List(Rect)); is(w, Number); is(h, Number); is(scale, Number)
+	--: returns(display.DisplayList, List(Rect))
 	if not self.is_new and #self.known == 0 then return list, changed end
 	local out = {} --: is(out, List(Rect))
 	for i, one in ipairs(changed) do out[i] = one end
 	local function add(hole)
 		--: is(hole, Hole)
+		--: returns()
 		local x0, y0, x1, y1 = max(0, floor(hole.x * scale) - 1), max(0, floor(hole.y * scale) - 1), min(w * scale, ceil((hole.x + hole.w) * scale) + 1), min(h * scale, ceil((hole.y + hole.h) * scale) + 1)
 		if x0 < x1 and y0 < y1 then out[#out + 1] = { x0, y0, x1, y1 } end
 	end
-	--: is_function(add, { Hole }, {})
 	if self.is_new then
 		for _, one in ipairs(self.gone) do add(one) end
 		for _, one in ipairs(self.known) do add(one) end
@@ -94,7 +98,6 @@ function Faded:wrap(list, changed, w, h, scale)
 	end
 	return new, out
 end
---: is_function(Faded.wrap, { Faded, display.DisplayList, List(Rect), Number, Number, Number }, { display.DisplayList, List(Rect) })
 
 M.Faded = Faded
 

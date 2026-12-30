@@ -36,48 +36,49 @@ function M.is_something(value)
 end
 function M.write_any(value)
 	--: is(value, Json)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_any, { Json }, { Json })
 function M.read_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Json))
 	return value
 end
---: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
 function M.write_text(value)
 	--: is(value, String)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_text, { String }, { Json })
 M.read_text = schema.text
 function M.write_number(value)
 	--: is(value, Number)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_number, { Number }, { Json })
 M.read_number = schema.number
 function M.write_boolean(value)
 	--: is(value, Boolean)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_boolean, { Boolean }, { Json })
 function M.read_boolean(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
 
 function M.write_List_of_text(value)
 	--: is(value, List(String))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_text, { List(String) }, { Json })
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(String)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(String))
 	if not items then return nil end
@@ -88,18 +89,18 @@ function M.read_List_of_text(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_text, { Optional(Json) }, { Optional(List(String)) })
 
 function M.write_Map_of_List_of_text(value)
 	--: is(value, Map(String, List(String)))
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_List_of_text(one) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Map_of_List_of_text, { Map(String, List(String)) }, { Json })
 function M.read_Map_of_List_of_text(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Map(String, List(String))))
 	local fields, own = schema.fields(value), {}
 	--: is(own, Map(String, List(String)))
 	if not fields then return nil end
@@ -110,29 +111,29 @@ function M.read_Map_of_List_of_text(value)
 	end
 	return own
 end
---: is_function(M.read_Map_of_List_of_text, { Optional(Json) }, { Optional(Map(String, List(String))) })
 
 function M.write_DeleteMessagesParams_body(value)
 	--: is(value, DeleteMessagesParams_body)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.IDs
 	if v1 ~= nil then fields.IDs = M.write_List_of_text(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DeleteMessagesParams_body, { DeleteMessagesParams_body }, { Json })
 function M.read_DeleteMessagesParams_body(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DeleteMessagesParams_body))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_text(fields.IDs)
 	if v1 == nil and M.is_something(fields.IDs) then return nil end
 	return { IDs = v1 }
 end
---: is_function(M.read_DeleteMessagesParams_body, { Optional(Json) }, { Optional(DeleteMessagesParams_body) })
 
 function M.write_Address(value)
 	--: is(value, Address)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.Address
@@ -141,9 +142,9 @@ function M.write_Address(value)
 	if v2 ~= nil then fields.Name = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Address, { Address }, { Json })
 function M.read_Address(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Address))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.Address)
@@ -152,18 +153,18 @@ function M.read_Address(value)
 	if v2 == nil and M.is_something(fields.Name) then return nil end
 	return { Address = v1, Name = v2 }
 end
---: is_function(M.read_Address, { Optional(Json) }, { Optional(Address) })
 
 function M.write_List_of_Address(value)
 	--: is(value, List(Address))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Address(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Address, { List(Address) }, { Json })
 function M.read_List_of_Address(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Address)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Address))
 	if not items then return nil end
@@ -174,10 +175,10 @@ function M.read_List_of_Address(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Address, { Optional(Json) }, { Optional(List(Address)) })
 
 function M.write_MessageSummary(value)
 	--: is(value, MessageSummary)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.Attachments
@@ -212,9 +213,9 @@ function M.write_MessageSummary(value)
 	if v15 ~= nil then fields.Username = M.write_text(v15) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_MessageSummary, { MessageSummary }, { Json })
 function M.read_MessageSummary(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(MessageSummary))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.Attachments)
@@ -249,18 +250,18 @@ function M.read_MessageSummary(value)
 	if v15 == nil and M.is_something(fields.Username) then return nil end
 	return { Attachments = v1, Bcc = v2, Cc = v3, Created = v4, From = v5, ID = v6, MessageID = v7, Read = v8, ReplyTo = v9, Size = v10, Snippet = v11, Subject = v12, Tags = v13, To = v14, Username = v15 }
 end
---: is_function(M.read_MessageSummary, { Optional(Json) }, { Optional(MessageSummary) })
 
 function M.write_List_of_MessageSummary(value)
 	--: is(value, List(MessageSummary))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_MessageSummary(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_MessageSummary, { List(MessageSummary) }, { Json })
 function M.read_List_of_MessageSummary(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(MessageSummary)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(MessageSummary))
 	if not items then return nil end
@@ -271,10 +272,10 @@ function M.read_List_of_MessageSummary(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_MessageSummary, { Optional(Json) }, { Optional(List(MessageSummary)) })
 
 function M.write_MessagesSummary(value)
 	--: is(value, MessagesSummary)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.messages
@@ -293,9 +294,9 @@ function M.write_MessagesSummary(value)
 	if v7 ~= nil then fields.unread = M.write_number(v7) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_MessagesSummary, { MessagesSummary }, { Json })
 function M.read_MessagesSummary(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(MessagesSummary))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_MessageSummary(fields.messages)
@@ -314,10 +315,10 @@ function M.read_MessagesSummary(value)
 	if v7 == nil and M.is_something(fields.unread) then return nil end
 	return { messages = v1, messages_count = v2, messages_unread = v3, start = v4, tags = v5, total = v6, unread = v7 }
 end
---: is_function(M.read_MessagesSummary, { Optional(Json) }, { Optional(MessagesSummary) })
 
 function M.write_SetReadStatusParams_body(value)
 	--: is(value, SetReadStatusParams_body)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.IDs
@@ -328,9 +329,9 @@ function M.write_SetReadStatusParams_body(value)
 	if v3 ~= nil then fields.Search = M.write_text(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SetReadStatusParams_body, { SetReadStatusParams_body }, { Json })
 function M.read_SetReadStatusParams_body(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SetReadStatusParams_body))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_text(fields.IDs)
@@ -341,10 +342,10 @@ function M.read_SetReadStatusParams_body(value)
 	if v3 == nil and M.is_something(fields.Search) then return nil end
 	return { IDs = v1, Read = v2, Search = v3 }
 end
---: is_function(M.read_SetReadStatusParams_body, { Optional(Json) }, { Optional(SetReadStatusParams_body) })
 
 function M.write_SendMessageParams_body_Attachments_item(value)
 	--: is(value, SendMessageParams_body_Attachments_item)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.Content = M.write_text(value.Content)
@@ -355,9 +356,9 @@ function M.write_SendMessageParams_body_Attachments_item(value)
 	fields.Filename = M.write_text(value.Filename)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SendMessageParams_body_Attachments_item, { SendMessageParams_body_Attachments_item }, { Json })
 function M.read_SendMessageParams_body_Attachments_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SendMessageParams_body_Attachments_item))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.Content)
@@ -370,18 +371,18 @@ function M.read_SendMessageParams_body_Attachments_item(value)
 	if v4 == nil then return nil end
 	return { Content = v1, ContentID = v2, ContentType = v3, Filename = v4 }
 end
---: is_function(M.read_SendMessageParams_body_Attachments_item, { Optional(Json) }, { Optional(SendMessageParams_body_Attachments_item) })
 
 function M.write_List_of_SendMessageParams_body_Attachments_item(value)
 	--: is(value, List(SendMessageParams_body_Attachments_item))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_SendMessageParams_body_Attachments_item(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_SendMessageParams_body_Attachments_item, { List(SendMessageParams_body_Attachments_item) }, { Json })
 function M.read_List_of_SendMessageParams_body_Attachments_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(SendMessageParams_body_Attachments_item)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(SendMessageParams_body_Attachments_item))
 	if not items then return nil end
@@ -392,10 +393,10 @@ function M.read_List_of_SendMessageParams_body_Attachments_item(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_SendMessageParams_body_Attachments_item, { Optional(Json) }, { Optional(List(SendMessageParams_body_Attachments_item)) })
 
 function M.write_SendMessageParams_body_Cc_item(value)
 	--: is(value, SendMessageParams_body_Cc_item)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.Email = M.write_text(value.Email)
@@ -403,9 +404,9 @@ function M.write_SendMessageParams_body_Cc_item(value)
 	if v2 ~= nil then fields.Name = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SendMessageParams_body_Cc_item, { SendMessageParams_body_Cc_item }, { Json })
 function M.read_SendMessageParams_body_Cc_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SendMessageParams_body_Cc_item))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.Email)
@@ -414,18 +415,18 @@ function M.read_SendMessageParams_body_Cc_item(value)
 	if v2 == nil and M.is_something(fields.Name) then return nil end
 	return { Email = v1, Name = v2 }
 end
---: is_function(M.read_SendMessageParams_body_Cc_item, { Optional(Json) }, { Optional(SendMessageParams_body_Cc_item) })
 
 function M.write_List_of_SendMessageParams_body_Cc_item(value)
 	--: is(value, List(SendMessageParams_body_Cc_item))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_SendMessageParams_body_Cc_item(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_SendMessageParams_body_Cc_item, { List(SendMessageParams_body_Cc_item) }, { Json })
 function M.read_List_of_SendMessageParams_body_Cc_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(SendMessageParams_body_Cc_item)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(SendMessageParams_body_Cc_item))
 	if not items then return nil end
@@ -436,10 +437,10 @@ function M.read_List_of_SendMessageParams_body_Cc_item(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_SendMessageParams_body_Cc_item, { Optional(Json) }, { Optional(List(SendMessageParams_body_Cc_item)) })
 
 function M.write_SendMessageParams_body_From(value)
 	--: is(value, SendMessageParams_body_From)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.Email = M.write_text(value.Email)
@@ -447,9 +448,9 @@ function M.write_SendMessageParams_body_From(value)
 	if v2 ~= nil then fields.Name = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SendMessageParams_body_From, { SendMessageParams_body_From }, { Json })
 function M.read_SendMessageParams_body_From(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SendMessageParams_body_From))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.Email)
@@ -458,18 +459,18 @@ function M.read_SendMessageParams_body_From(value)
 	if v2 == nil and M.is_something(fields.Name) then return nil end
 	return { Email = v1, Name = v2 }
 end
---: is_function(M.read_SendMessageParams_body_From, { Optional(Json) }, { Optional(SendMessageParams_body_From) })
 
 function M.write_Map_of_text(value)
 	--: is(value, Map(String, String))
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_text(one) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Map_of_text, { Map(String, String) }, { Json })
 function M.read_Map_of_text(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Map(String, String)))
 	local fields, own = schema.fields(value), {}
 	--: is(own, Map(String, String))
 	if not fields then return nil end
@@ -480,10 +481,10 @@ function M.read_Map_of_text(value)
 	end
 	return own
 end
---: is_function(M.read_Map_of_text, { Optional(Json) }, { Optional(Map(String, String)) })
 
 function M.write_SendMessageParams_body_ReplyTo_item(value)
 	--: is(value, SendMessageParams_body_ReplyTo_item)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.Email = M.write_text(value.Email)
@@ -491,9 +492,9 @@ function M.write_SendMessageParams_body_ReplyTo_item(value)
 	if v2 ~= nil then fields.Name = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SendMessageParams_body_ReplyTo_item, { SendMessageParams_body_ReplyTo_item }, { Json })
 function M.read_SendMessageParams_body_ReplyTo_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SendMessageParams_body_ReplyTo_item))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.Email)
@@ -502,18 +503,18 @@ function M.read_SendMessageParams_body_ReplyTo_item(value)
 	if v2 == nil and M.is_something(fields.Name) then return nil end
 	return { Email = v1, Name = v2 }
 end
---: is_function(M.read_SendMessageParams_body_ReplyTo_item, { Optional(Json) }, { Optional(SendMessageParams_body_ReplyTo_item) })
 
 function M.write_List_of_SendMessageParams_body_ReplyTo_item(value)
 	--: is(value, List(SendMessageParams_body_ReplyTo_item))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_SendMessageParams_body_ReplyTo_item(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_SendMessageParams_body_ReplyTo_item, { List(SendMessageParams_body_ReplyTo_item) }, { Json })
 function M.read_List_of_SendMessageParams_body_ReplyTo_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(SendMessageParams_body_ReplyTo_item)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(SendMessageParams_body_ReplyTo_item))
 	if not items then return nil end
@@ -524,10 +525,10 @@ function M.read_List_of_SendMessageParams_body_ReplyTo_item(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_SendMessageParams_body_ReplyTo_item, { Optional(Json) }, { Optional(List(SendMessageParams_body_ReplyTo_item)) })
 
 function M.write_SendMessageParams_body_To_item(value)
 	--: is(value, SendMessageParams_body_To_item)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.Email = M.write_text(value.Email)
@@ -535,9 +536,9 @@ function M.write_SendMessageParams_body_To_item(value)
 	if v2 ~= nil then fields.Name = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SendMessageParams_body_To_item, { SendMessageParams_body_To_item }, { Json })
 function M.read_SendMessageParams_body_To_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SendMessageParams_body_To_item))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.Email)
@@ -546,18 +547,18 @@ function M.read_SendMessageParams_body_To_item(value)
 	if v2 == nil and M.is_something(fields.Name) then return nil end
 	return { Email = v1, Name = v2 }
 end
---: is_function(M.read_SendMessageParams_body_To_item, { Optional(Json) }, { Optional(SendMessageParams_body_To_item) })
 
 function M.write_List_of_SendMessageParams_body_To_item(value)
 	--: is(value, List(SendMessageParams_body_To_item))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_SendMessageParams_body_To_item(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_SendMessageParams_body_To_item, { List(SendMessageParams_body_To_item) }, { Json })
 function M.read_List_of_SendMessageParams_body_To_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(SendMessageParams_body_To_item)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(SendMessageParams_body_To_item))
 	if not items then return nil end
@@ -568,10 +569,10 @@ function M.read_List_of_SendMessageParams_body_To_item(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_SendMessageParams_body_To_item, { Optional(Json) }, { Optional(List(SendMessageParams_body_To_item)) })
 
 function M.write_SendMessageParams_body(value)
 	--: is(value, SendMessageParams_body)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.Attachments
@@ -597,9 +598,9 @@ function M.write_SendMessageParams_body(value)
 	if v11 ~= nil then fields.To = M.write_List_of_SendMessageParams_body_To_item(v11) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SendMessageParams_body, { SendMessageParams_body }, { Json })
 function M.read_SendMessageParams_body(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SendMessageParams_body))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_SendMessageParams_body_Attachments_item(fields.Attachments)
@@ -626,38 +627,38 @@ function M.read_SendMessageParams_body(value)
 	if v11 == nil and M.is_something(fields.To) then return nil end
 	return { Attachments = v1, Bcc = v2, Cc = v3, From = v4, HTML = v5, Headers = v6, ReplyTo = v7, Subject = v8, Tags = v9, Text = v10, To = v11 }
 end
---: is_function(M.read_SendMessageParams_body, { Optional(Json) }, { Optional(SendMessageParams_body) })
 
 function M.write_SendMessageParams_gives(value)
 	--: is(value, SendMessageParams_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.ID
 	if v1 ~= nil then fields.ID = M.write_text(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SendMessageParams_gives, { SendMessageParams_gives }, { Json })
 function M.read_SendMessageParams_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SendMessageParams_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.ID)
 	if v1 == nil and M.is_something(fields.ID) then return nil end
 	return { ID = v1 }
 end
---: is_function(M.read_SendMessageParams_gives, { Optional(Json) }, { Optional(SendMessageParams_gives) })
 
 function M.write_SetTagsParams_body(value)
 	--: is(value, SetTagsParams_body)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.IDs = M.write_List_of_text(value.IDs)
 	fields.Tags = M.write_List_of_text(value.Tags)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SetTagsParams_body, { SetTagsParams_body }, { Json })
 function M.read_SetTagsParams_body(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SetTagsParams_body))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_text(fields.IDs)
@@ -666,13 +667,13 @@ function M.read_SetTagsParams_body(value)
 	if v2 == nil then return nil end
 	return { IDs = v1, Tags = v2 }
 end
---: is_function(M.read_SetTagsParams_body, { Optional(Json) }, { Optional(SetTagsParams_body) })
 
 function M.GetHeadersParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetHeadersParams_takes)
 	--: is(done, Function({ Optional(Map(String, List(String))), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.ID = M.write_text(arguments.ID)
@@ -680,13 +681,13 @@ function M.GetHeadersParams(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Map_of_List_of_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.GetHeadersParams, { services.Connection, GetHeadersParams_takes, Function({ Optional(Map(String, List(String))), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.DownloadRawParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, DownloadRawParams_takes)
 	--: is(done, Function({ Optional(String), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.ID = M.write_text(arguments.ID)
@@ -694,13 +695,13 @@ function M.DownloadRawParams(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.DownloadRawParams, { services.Connection, DownloadRawParams_takes, Function({ Optional(String), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.DeleteMessagesParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, DeleteMessagesParams_takes)
 	--: is(done, Function({ Optional(String), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.body
@@ -709,13 +710,13 @@ function M.DeleteMessagesParams(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.DeleteMessagesParams, { services.Connection, DeleteMessagesParams_takes, Function({ Optional(String), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.GetMessagesParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetMessagesParams_takes)
 	--: is(done, Function({ Optional(MessagesSummary), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.start
@@ -726,13 +727,13 @@ function M.GetMessagesParams(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_MessagesSummary(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.GetMessagesParams, { services.Connection, GetMessagesParams_takes, Function({ Optional(MessagesSummary), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.SetReadStatusParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SetReadStatusParams_takes)
 	--: is(done, Function({ Optional(String), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.body
@@ -743,13 +744,13 @@ function M.SetReadStatusParams(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.SetReadStatusParams, { services.Connection, SetReadStatusParams_takes, Function({ Optional(String), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.SearchParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SearchParams_takes)
 	--: is(done, Function({ Optional(MessagesSummary), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.query = M.write_text(arguments.query)
@@ -763,13 +764,13 @@ function M.SearchParams(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_MessagesSummary(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.SearchParams, { services.Connection, SearchParams_takes, Function({ Optional(MessagesSummary), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.SendMessageParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SendMessageParams_takes)
 	--: is(done, Function({ Optional(SendMessageParams_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.body
@@ -778,26 +779,26 @@ function M.SendMessageParams(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_SendMessageParams_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.SendMessageParams, { services.Connection, SendMessageParams_takes, Function({ Optional(SendMessageParams_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.GetAllTags(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetAllTags_takes)
 	--: is(done, Function({ Optional(List(String)), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	return connection.call("GetAllTags", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_of_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.GetAllTags, { services.Connection, GetAllTags_takes, Function({ Optional(List(String)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.SetTagsParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SetTagsParams_takes)
 	--: is(done, Function({ Optional(String), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.body
@@ -806,6 +807,5 @@ function M.SetTagsParams(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.SetTagsParams, { services.Connection, SetTagsParams_takes, Function({ Optional(String), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

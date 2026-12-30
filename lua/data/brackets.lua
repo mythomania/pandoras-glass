@@ -25,6 +25,7 @@ local byte, floor, huge, max, min = string.byte, math.floor, math.huge, math.max
 -- From the byte i of a piece to j, up to where the depth falls below `least`, or to the comma with number `target` at the lowest depth. Where it stopped, or nil; depth, lowest, commas, odd, state.
 local function scan(text, i, j, state, depth, lowest, commas, odd, least, target)
 	--: is(text, String); is(i, Number); is(j, Number); is(state, Number); is(depth, Number); is(lowest, Number); is(commas, Number); is(odd, Number); is(least, Number); is(target, Number)
+	--: returns(Optional(Number), Number, Number, Number, Number, Number)
 	local lines = state >= LINES and LINES or 0
 	local lex = state % 8
 	local last = (state - lines - lex) / 8
@@ -83,13 +84,13 @@ local function scan(text, i, j, state, depth, lowest, commas, odd, least, target
 	end
 	return nil, depth, lowest, commas, odd, lines + lex + 8 * last
 end
---: is_function(scan, { String, Number, Number, Number, Number, Number, Number, Number, Number, Number }, { Optional(Number), Number, Number, Number, Number, Number })
 
 local known = {} --: is(known, List(Map(Pieces, Sum)))
 for i = 1, 2 * LINES do known[i] = weak_map() end
 
 local function sum_of(all, state)
 	--: is(all, Pieces); is(state, Number)
+	--: returns(Sum)
 	local own = known[state + 1]
 	local found = own and own[all]
 	if found then return found end
@@ -108,11 +109,11 @@ local function sum_of(all, state)
 	if own then own[all] = sum end
 	return sum
 end
---: is_function(sum_of, { Pieces, Number }, { Sum })
 
 --: Walk = { from = Number, to = Number, target = Number, depth = Number, commas = Number, odd = Number, state = Number, at = Optional(Number) }
 local function go(all, start, walk)
 	--: is(all, Pieces); is(start, Number); is(walk, Walk)
+	--: returns()
 	if start + all.bytes <= walk.from or start >= walk.to then return end
 	if start >= walk.from and start + all.bytes <= walk.to then
 		local sum = sum_of(all, walk.state)
@@ -134,36 +135,35 @@ local function go(all, start, walk)
 	walk.depth, walk.commas, walk.odd, walk.state = depth, commas, odd, state
 	if at then walk.at = start + at - first end
 end
---: is_function(go, { Pieces, Number, Walk }, {})
 
 local function walked(content, from, to, target, has_lines)
 	--: is(content, Pieces); is(from, Number); is(to, Number); is(target, Number); is(has_lines, Boolean)
+	--: returns(Walk)
 	local walk = { from = from, to = to, target = target, depth = 0, commas = 0, odd = 0, state = has_lines and LINES or 0, at = nil } --: is(walk, Walk)
 	go(content, 0, walk)
 	return walk
 end
---: is_function(walked, { Pieces, Number, Number, Number, Boolean }, { Walk })
 
 function M.close(content, from, has_lines)
 	--: is(content, Pieces); is(from, Number); is(has_lines, Boolean)
+	--: returns(Close)
 	local walk = walked(content, from, huge, -1, has_lines)
 	local last = floor(walk.state % LINES / 8)
 	if has_lines then return { at = walk.at, count = walk.commas + (last == VALUE and 1 or 0), is_plain = not walk.at and walk.depth == 0 and walk.odd == 0 } end
 	return { at = walk.at, count = walk.commas + ((last == VALUE or not walk.at) and 1 or 0), is_plain = walk.at ~= nil and walk.odd == 0 and last == VALUE }
 end
---: is_function(M.close, { Pieces, Number, Boolean }, { Close })
 
 function M.comma(content, from, n, has_lines)
 	--: is(content, Pieces); is(from, Number); is(n, Number); is(has_lines, Boolean)
+	--: returns(Optional(Number))
 	local walk = walked(content, from, huge, n, has_lines)
 	return walk.commas == n and walk.at or nil
 end
---: is_function(M.comma, { Pieces, Number, Number, Boolean }, { Optional(Number) })
 
 function M.commas(content, from, to, has_lines)
 	--: is(content, Pieces); is(from, Number); is(to, Number); is(has_lines, Boolean)
+	--: returns(Number)
 	return walked(content, from, to, -1, has_lines).commas
 end
---: is_function(M.commas, { Pieces, Number, Number, Boolean }, { Number })
 
 return M

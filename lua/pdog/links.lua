@@ -27,16 +27,16 @@ M.OWN = "pdog:"
 local EARLIER_OWN = "everything:"
 function M.own(address)
 	--: is(address, String)
+	--: returns(Optional(String))
 	local at = texts.after(address, M.OWN) or texts.after(address, EARLIER_OWN)
 
 	return at ~= "" and at or nil
 end
---: is_function(M.own, { String }, { Optional(String) })
 function M.to(at)
 	--: is(at, String)
+	--: returns(String)
 	return M.is_web(at) and at or M.OWN .. at
 end
---: is_function(M.to, { String }, { String })
 
 function M.is_followed(address)
 	--: is(address, String)
@@ -49,37 +49,38 @@ end
 local OFFER = "?load="
 function M.loaded(address)
 	--: is(address, String)
+	--: returns(Optional(String))
 	if texts.starts(address, "//") then return "https:" .. address end
 	return M.is_web(address) and not texts.starts(texts.fold(address), "mailto:") and address or nil
 end
---: is_function(M.loaded, { String }, { Optional(String) })
 function M.offer(address)
 	--: is(address, String)
+	--: returns(Offer)
 	return { says = "Image from " .. (address:match("^[^/]*//([^/?#]*)") or address), to = OFFER .. address }
 end
---: is_function(M.offer, { String }, { Offer })
 function M.offered(to)
 	--: is(to, String)
+	--: returns(Optional(String))
 	return texts.starts(to, OFFER) and to:match("^%?load=(.*)$") or nil
 end
---: is_function(M.offered, { String }, { Optional(String) })
 
 local AGAIN = "?again="
 function M.failure(address, why)
 	--: is(address, String); is(why, String)
+	--: returns(Offer)
 	local host = address:match("^[^/]*//([^/?#]*)") or address
 	local first = texts.first(why, 1)
 	return { says = "Can't load the image from " .. host .. ". " .. texts.capital(first) .. (texts.after(why, first) or "") .. (texts.last(why, 1) == "." and "" or ".") .. " Try again", to = AGAIN .. address }
 end
---: is_function(M.failure, { String, String }, { Offer })
 function M.again(to)
 	--: is(to, String)
+	--: returns(Optional(String))
 	return texts.starts(to, AGAIN) and to:match("^%?again=(.*)$") or nil
 end
---: is_function(M.again, { String }, { Optional(String) })
 
 function M.names(address)
 	--: is(address, String)
+	--: returns(Optional(List(String)), Boolean)
 	-- Org writes "file:" before a path.
 	local after = texts.after(address, "file:")
 	if after and not texts.starts(after, "//") then address = after end
@@ -93,10 +94,10 @@ function M.names(address)
 	end
 	return out, texts.starts(path, "/")
 end
---: is_function(M.names, { String }, { Optional(List(String)), Boolean })
 
 function M.path(from, address)
 	--: is(from, String); is(address, String)
+	--: returns(Optional(String))
 	local names, is_rooted = M.names(address)
 	if not names then return nil end
 	local out = {} --: is(out, List(String))
@@ -104,6 +105,5 @@ function M.path(from, address)
 	for _, one in ipairs(names) do if one == ".." then out[#out] = nil else out[#out + 1] = one end end
 	return "/" .. table.concat(out, "/")
 end
---: is_function(M.path, { String, String }, { Optional(String) })
 
 return M

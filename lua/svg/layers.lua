@@ -14,13 +14,14 @@ Layers.__index = Layers
 
 function M.new(memory, most)
 	--: is(memory, memories.Memory); is(most, Number)
+	--: returns(Layers)
 	local free_ones = {} --: is(free_ones, List(memories.Floats))
 	return setmetatable({ memory = memory, most = most, used = 0, free_ones = free_ones }, Layers)
 end
---: is_function(M.new, { memories.Memory, Number }, { Layers })
 
 function Layers:take(x0, y0, x1, y1, numbers)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(numbers, Number)
+	--: returns(Layer)
 	local w, h = max(0, x1 - x0), max(0, y1 - y0)
 	local size = w * h * numbers
 	local found = nil --: is(found, Optional(memories.Floats))
@@ -37,12 +38,17 @@ function Layers:take(x0, y0, x1, y1, numbers)
 	if self.used > self.most then error("its filters, masks and groups need too much memory", 0) end
 	return { x0 = x0, y0 = y0, x1 = x0 + w, y1 = y0 + h, w = w, h = h, px = px }
 end
---: is_function(Layers.take, { Layers, Number, Number, Number, Number, Number }, { Layer })
 
-function Layers:layer(x0, y0, x1, y1) return self:take(x0, y0, x1, y1, 4) end
---: is_function(Layers.layer, { Layers, Number, Number, Number, Number }, { Layer })
-function Layers:mask(x0, y0, x1, y1) return self:take(x0, y0, x1, y1, 1) end
---: is_function(Layers.mask, { Layers, Number, Number, Number, Number }, { Layer })
+function Layers:layer(x0, y0, x1, y1)
+	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: returns(Layer)
+	return self:take(x0, y0, x1, y1, 4)
+end
+function Layers:mask(x0, y0, x1, y1)
+	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: returns(Layer)
+	return self:take(x0, y0, x1, y1, 1)
+end
 
 function Layers:free(layer)
 	--: is(layer, Layer)

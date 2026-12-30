@@ -31,16 +31,21 @@ local M = {}
 local SAY_MS, AGAIN_MS = 250, 5000
 local NOT_KEPT = "this index isn't kept up to date here"
 
-local function yes(so) return so and "yes" or "no" end
---: is_function(yes, { Boolean }, { String })
+local function yes(so)
+	--: is(so, Boolean)
+	--: returns(String)
+	return so and "yes" or "no"
+end
 
 function M.here(o)
 	--: is(o, Here)
+	--: returns(Function({ filing.Ask, Function({ List(String) }, {}) }, { filing.Keeping }))
 	return function(ask, say)
 		--: is(ask, filing.Ask); is(say, Function({ List(String) }, {}))
 		local kept = {} --: is(kept, Map(String, One))
 		local function put_state(one, out)
 			--: is(one, Optional(One)); is(out, List(String))
+			--: returns()
 			if not one then
 				out[#out + 1] = "none"
 				return
@@ -53,25 +58,25 @@ function M.here(o)
 				out[#out + 1], out[#out + 2], out[#out + 3] = loss.what, loss.why, since and ("%.0f"):format(since) or ""
 			end
 		end
-		--: is_function(put_state, { Optional(One), List(String) }, {})
 		local function changed(one)
 			--: is(one, One)
+			--: returns()
 			if one.is_due then return end
 			one.is_due = true
 			o.wake(one.say, o.now_ms() + SAY_MS)
 		end
-		--: is_function(changed, { One }, {})
 		local function stop(path)
 			--: is(path, String)
+			--: returns()
 			local one = kept[path]
 			if not one then return end
 			kept[path] = nil
 			o.wake(one.say, nil)
 			one.keeper.close()
 		end
-		--: is_function(stop, { String }, {})
 		local function start(path, given)
 			--: is(path, String); is(given, List(String))
+			--: returns(One)
 			local text, known = telling.packed(given), kept[path]
 			if known and known.given == text then return known end
 			stop(path)
@@ -90,7 +95,6 @@ function M.here(o)
 			kept[path] = one
 			return one
 		end
-		--: is_function(start, { String, List(String) }, { One })
 		return { ask = function(path, what, rest)
 			--: is(path, String); is(what, String); is(rest, List(String))
 			local out = {} --: is(out, List(String))
@@ -133,10 +137,10 @@ function M.here(o)
 		end }
 	end
 end
---: is_function(M.here, { Here }, { Function({ filing.Ask, Function({ List(String) }, {}) }, { filing.Keeping }) })
 
 function M.there(o)
 	--: is(o, There)
+	--: returns(indexed.Apart)
 	local tools, filed = o.tools, o.filed
 	local now = { is_whole = false, is_known = false, is_heard = false, is_working = true, why = nil, losses = {} } --: is(now, indexed.Kept)
 	local is_started, is_closed, is_held, early, mark, done, pass_why = false, false, nil, {}, nil, 0, ""
@@ -147,14 +151,15 @@ function M.there(o)
 
 	local function tell(one, result)
 		--: is(one, Asked); is(result, results.Result(Nothing))
+		--: returns()
 		if one.is_over then return end
 		one.is_over = true
 		one.told(result)
 	end
-	--: is_function(tell, { Asked, results.Result(Nothing) }, {})
 	-- Tells those whose look at everything has ended. with: what all of them are told instead, because nobody will know.
 	local function tell_asked(with)
 		--: is(with, Optional(results.Result(Nothing)))
+		--: returns()
 		local left, ended = {}, {}
 		--: is(left, List(Asked)); is(ended, List(Asked))
 		for _, one in ipairs(asked) do
@@ -165,20 +170,20 @@ function M.there(o)
 		asked = left
 		for _, one in ipairs(ended) do tell(one, with or pass_why == "" and results.nothing or results.failed(pass_why)) end
 	end
-	--: is_function(tell_asked, { Optional(results.Result(Nothing)) }, {})
 	local function ask_again(one)
 		--: is(one, Asked)
+		--: returns()
 		filed.kept("again", {}, function(answer)
 			if answer.is ~= "done" then return tell(one, answer) end
 			one.n = tonumber(answer.value[1]) or 0
 			tell_asked(nil)
 		end)
 	end
-	--: is_function(ask_again, { Asked }, {})
 
 	-- Takes the state from what the process said, from that place on. Whether there was one.
 	local function take(list, from)
 		--: is(list, List(String)); is(from, Number)
+		--: returns(Boolean)
 		local taker = telling.taker(list, from)
 		if taker.text() ~= "kept" then return false end
 		local new = { is_whole = taker.text() == "yes", is_known = taker.text() == "yes", is_heard = taker.text() == "yes", is_working = taker.text() == "yes", why = nil, losses = {} } --: is(new, indexed.Kept)
@@ -197,18 +202,18 @@ function M.there(o)
 		tell_asked(nil)
 		return true
 	end
-	--: is_function(take, { List(String), Number }, { Boolean })
 
 	local start
 	local function fail(why, again_in_ms)
 		--: is(why, String); is(again_in_ms, Number)
+		--: returns()
 		if why ~= now.why then o.log("the index isn't complete for now: " .. why) end
 		now = { is_whole = now.is_whole, is_known = false, is_heard = false, is_working = false, why = why, losses = now.losses }
 		tools.wake(start, tools.now_ms() + again_in_ms)
 		o.changed()
 	end
-	--: is_function(fail, { String, Number }, {})
 	start = function()
+		--: returns()
 		if is_closed or is_started then return end
 		filed.kept("start", o.given, function(answer)
 			if is_closed or is_started or answer.is == "stopped" then return end
@@ -222,7 +227,6 @@ function M.there(o)
 			o.changed()
 		end)
 	end
-	--: is_function(start, {}, {})
 	filed.heard(function(list)
 		if is_closed then return end
 		if list[3] == "ended" then
@@ -264,6 +268,5 @@ function M.there(o)
 		for _, one in ipairs(all) do tell(one, { is = "stopped" }) end
 	end }
 end
---: is_function(M.there, { There }, { indexed.Apart })
 
 return M

@@ -6,6 +6,7 @@ local M = {}
 --: function Weak(K, V) return { get = Function({ K }, { Optional(V) }), set = Function({ K, V }, {}) } end
 
 function M.create()
+	--: returns(Weak(K, V))
 	local all = weak_map() --: is(all, Map(K, V))
 	local function get(key)
 		if key == nil then return nil end
@@ -16,6 +17,5 @@ function M.create()
 	end
 	return { get = get, set = set }
 end
---: is_function(M.create, {}, { Weak(K, V) })
 
 return M

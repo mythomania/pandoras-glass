@@ -71,11 +71,11 @@ end
 -- The sign with that name, or as much empty space. halo: of the letters in that color.
 local function sign(name, color, halo)
 	--: is(name, String); is(color, Number); is(halo, Optional(display.Halo))
+	--: returns(elements.Element)
 	local outline = halo and halo.color or 0
 	if name == "dot" then return { kind = "drawing", w = SIGN, h = SIGN, draw = dot, args = { color, outline } } end
 	return signs.shown(name, color, outline) or { kind = "drawing", w = SIGN, h = SIGN, draw = function() end, args = {} }
 end
---: is_function(sign, { String, Number, Optional(display.Halo) }, { elements.Element })
 
 -- A round sample. args: the color, the line around it, and that around the line. Half of a color that can be seen through is shown without that; none is crossed out.
 local SAMPLE = 14
@@ -93,13 +93,14 @@ end
 --: is(sample, elements.Draw)
 local function sample_of(color, colors)
 	--: is(color, Number); is(colors, markings.Colors)
+	--: returns(elements.Element)
 	return { kind = "drawing", w = SAMPLE, h = SAMPLE, draw = sample, args = { color, colors.pale, colors.halo and colors.halo.color or 0 } }
 end
---: is_function(sample_of, { Number, markings.Colors }, { elements.Element })
 
 -- The second child, with room around it, on the first.
 local function around(across, down)
 	--: is(across, Number); is(down, Number)
+	--: returns(elements.Arrange)
 	return { widths = function(children)
 		local narrow, wide = children.at(2):widths()
 		return narrow + 2 * across, wide + 2 * across
@@ -112,7 +113,6 @@ local function around(across, down)
 		return max(room.w, w + 2 * across), h + 2 * down
 	end }
 end
---: is_function(around, { Number, Number }, { elements.Arrange })
 -- Of a sign without text, as high as one with text.
 local BRIEF = around(SEGMENT, SEGMENT)
 local CONTROL, SMALL, ENTRY, PANEL = around(ACROSS, DOWN), around(7, DOWN + 2), around(6, 4), around(ACROSS, ACROSS)
@@ -143,6 +143,7 @@ local ROW, BESIDE, PAIR, ROWS, PARTS = arranges.row(8, { [2] = 1 }), arranges.ro
 -- A sign with this much space beside it, as high as a control with text, on the first child.
 local function segment(beside)
 	--: is(beside, Number)
+	--: returns(elements.Arrange)
 	local wide, high = SIGN + 2 * beside, SIGN + 2 * SEGMENT
 	return { widths = function() return wide, wide end, place = function(children)
 		children.at(2):measure(SIGN, SIGN)
@@ -152,7 +153,6 @@ local function segment(beside)
 		return wide, high
 	end }
 end
---: is_function(segment, { Number }, { elements.Arrange })
 local ONE, OPENS, JOINED, WHOLE = segment(SEGMENT), segment(OPENER), arranges.row(0), around(0, 0)
 -- A segment: marked if it's the set one, and otherwise only under the pointer. args: 1 if it's set, the roundness, its fill and line when set, the fill under the pointer, the color of the focus.
 local function part_back(list, w, h, args, status)
@@ -166,6 +166,7 @@ end
 -- The group that stands as segments, if there is one and it can.
 local function segmented(own, o)
 	--: is(own, Chooser); is(o, Options)
+	--: returns(Optional(Group))
 	if (o.shows or "icon") ~= "icon" then return nil end
 	local room = o.room
 	for _, group in ipairs(own.groups()) do
@@ -178,13 +179,14 @@ local function segmented(own, o)
 	end
 	return nil
 end
---: is_function(segmented, { Chooser, Options }, { Optional(Group) })
 
 local function segments(own, group, o)
 	--: is(own, Chooser); is(group, Group); is(o, Options)
+	--: returns(elements.Element)
 	local colors, over, parts = o.colors, o.over, {} --: is(parts, List(elements.Element))
 	local function hinted(is, hint)
 		--: is(is, controls.Is); is(hint, String)
+		--: returns(controls.Is)
 		is.cursor = "pointer"
 		if over then
 			is.entered = function() over(hint) end
@@ -192,7 +194,6 @@ local function segments(own, group, o)
 		end
 		return is
 	end
-	--: is_function(hinted, { controls.Is, String }, { controls.Is })
 	for i, one in ipairs(group.choices) do
 		local id, hint = one.id, one.hint
 		local is = hinted(behaviors.button({ name = one.label, press = function() own.pick(id) end }), hint and one.label .. " · " .. hint or one.label)
@@ -207,10 +208,10 @@ local function segments(own, group, o)
 	return { kind = "group", key = "segments", arrange = WHOLE, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round }, ground = colors.round },
 		{ kind = "group", key = "choices", is = { role = "radiogroup", name = group.label ~= "" and group.label or own.label }, arrange = JOINED, children = parts } } }
 end
---: is_function(segments, { Chooser, Group, Options }, { elements.Element })
 
 function M.button(own, o)
 	--: is(own, Chooser); is(o, Options)
+	--: returns(elements.Element)
 	local colors, says, clear, shows, over = o.colors, own.says(), own.clear, o.shows or "icon", o.over
 	local args = { colors.fill, colors.line, colors.round, colors.active, colors.ink }
 	local group = segmented(own, o)
@@ -242,10 +243,10 @@ function M.button(own, o)
 	away.cursor = "pointer"
 	return { kind = "group", key = "both", arrange = PAIR, children = { shown, { kind = "group", key = "clear", is = away, arrange = SMALL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args, ground = colors.round }, sign("clear", colors.ink, colors.halo) } } } }
 end
---: is_function(M.button, { Chooser, Options }, { elements.Element })
 
 local function row_of(own, group, one, o)
 	--: is(own, Chooser); is(group, Group); is(one, Choice); is(o, Options)
+	--: returns(elements.Element)
 	local colors = o.colors
 	local is = behaviors.button({ name = one.label, press = function()
 		own.pick(one.id)
@@ -266,7 +267,6 @@ local function row_of(own, group, one, o)
 	if note then children[#children + 1] = { kind = "text", text = note, style = o.person.style(LETTERS - 2), color = colors.pale, halo = colors.halo } end
 	return { kind = "group", key = one.id, is = is, arrange = ENTRY, children = { { kind = "drawing", w = 0, h = 0, draw = row_back, args = { colors.round, colors.active, colors.ink } }, { kind = "group", arrange = ROW, children = children } } }
 end
---: is_function(row_of, { Chooser, Group, Choice, Options }, { elements.Element })
 
 -- The thumb of a panel that scrolls: its width, the least it's long, and how far it is from the panel's edge (logical pixels).
 local THUMB, LEAST_THUMB, THUMB_IN = 4, 24, 3
@@ -283,6 +283,7 @@ end
 local bounds = {} --: is(bounds, Map(String, elements.Arrange))
 local function bounded(most)
 	--: is(most, Most)
+	--: returns(elements.Arrange)
 	local sign = most.w .. " " .. most.h
 	local known = bounds[sign]
 	if known then return known end
@@ -303,10 +304,10 @@ local function bounded(most)
 	bounds[sign] = new
 	return new
 end
---: is_function(bounded, { Most }, { elements.Arrange })
 
 function M.panel(own, o)
 	--: is(own, Chooser); is(o, Options)
+	--: returns(elements.Element)
 	local colors, columns, children, field = o.colors, {}, {}, own.field
 	--: is(columns, List(elements.Element)); is(children, List(elements.Element))
 	if field then
@@ -359,6 +360,5 @@ function M.panel(own, o)
 	end)
 	return { kind = "group", key = "panel", arrange = bounded(most), children = { back, elements.only(all, arranges.lines, bar, true), shown } }
 end
---: is_function(M.panel, { Chooser, Options }, { elements.Element })
 
 return M

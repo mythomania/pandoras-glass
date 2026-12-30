@@ -77,6 +77,7 @@ local IN_USE = 32
 -- A file of the IANA database with nothing but a rule, as zones.lua takes it (RFC 9636, section 3).
 local function zone_file(rule)
 	--: is(rule, String)
+	--: returns(String)
 	local standard = rule:match("^<[^>]*>([-%d:]+)") or "0"
 	local sign, hours, minutes = standard:match("^(-?)(%d+):?(%d*)$")
 	local west = ((tonumber(hours or "") or 0) * 60 + (tonumber(minutes or "") or 0)) * 60
@@ -86,7 +87,6 @@ local function zone_file(rule)
 	local kind = string.char(math.floor(east / 2 ^ 24), math.floor(east / 2 ^ 16) % 256, math.floor(east / 2 ^ 8) % 256, east % 256) .. "\0\0" .. "STD\0"
 	return head .. kind .. head .. kind .. "\n" .. rule .. "\n"
 end
---: is_function(zone_file, { String }, { String })
 
 return function(opts)
 	--: is(opts, Options)
@@ -102,36 +102,37 @@ return function(opts)
 	-- https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid. Only settings go along to other computers.
 	local function own_path(which)
 		--: is(which, Which)
+		--: returns(Optional(String), Optional(String))
 		local base = files.about(which == "settings" and c.WIN_SHARED_DATA or c.WIN_LOCAL_DATA)
 		if not opts.name or not base then return nil, "this app has no directories of its own" end
 		local own = path.join(base, opts.name)
 		return which == "settings" and own or path.join(own, which)
 	end
-	--: is_function(own_path, { Which }, { Optional(String), Optional(String) })
 	local function own_directory(which)
 		--: is(which, Which)
+		--: returns(Optional(String), Optional(String))
 		local directory, trouble = own_path(which)
 		if not directory then return nil, trouble end
 		local ok, why = disk.make_private(directory)
 		return ok and directory or nil, why
 	end
-	--: is_function(own_directory, { Which }, { Optional(String), Optional(String) })
 	local function zone()
+		--: returns(Optional(String))
 		local rule = files.about(c.WIN_ZONE)
 		return rule and zone_file(rule) or nil
 	end
-	--: is_function(zone, {}, { Optional(String) })
 
 	local function open_font(p)
 		--: is(p, String)
+		--: returns(Optional(font_file.File), Optional(String))
 		local font, err = disk.open(p)
 		if not font then return nil, err end
 		return font
 	end
-	--: is_function(open_font, { String }, { Optional(font_file.File), Optional(String) })
 	local settings = path.join(opts.root, "data/windows/fonts.conf")
 	local function read_settings(p)
 		--: is(p, String)
+		--: returns(Optional(String), Optional(String))
 		local own, why = disk.read_file(p)
 		if not own or p ~= settings then return own, why end
 		local places = "<fontconfig>"
@@ -142,7 +143,6 @@ return function(opts)
 		end
 		return (own:gsub("<fontconfig>", (places:gsub("%%", "%%%%")), 1)), nil
 	end
-	--: is_function(read_settings, { String }, { Optional(String), Optional(String) })
 	local config, config_error = fontconfig.load({ cwd = nil, default_path = path.dirname(settings), getenv = function() return nil end,
 		files = { read_file = read_settings, kind = disk.kind, is_link = disk.is_link, list = disk.list, realpath = disk.realpath } })
 	local fonts_of_system = nil
@@ -188,6 +188,7 @@ return function(opts)
 	local function open_window(o, where)
 		--: is(o, windows.Options)
 		--: is(where, Optional(places.Where))
+		--: returns(Optional(windows.Window), Optional(String))
 		desk.own(0, function(event)
 			passing_of.heard(event)
 			if event.kind == c.WIN_PLACES then
@@ -196,7 +197,6 @@ return function(opts)
 		end)
 		return window.open(shown, o, where)
 	end
-	--: is_function(open_window, { windows.Options, Optional(places.Where) }, { Optional(windows.Window), Optional(String) })
 	local unpack_languages = unpacking({ start = start, files = disk, log = log, folder = function()
 		local own, why = own_directory("cache")
 		local folder = own and path.join(own, "languages")
@@ -207,13 +207,15 @@ return function(opts)
 		local is_let, code = c.win_let_ours_read(folder)
 		return is_let and folder or nil, why_of(code)
 	end })
-	local function standing_of() return standing({ c = c, memory = memory, desk = desk, windows = all }) end
-	--: is_function(standing_of, {}, { Optional(stands.Stands) })
+	local function standing_of()
+		--: returns(Optional(stands.Stands))
+		return standing({ c = c, memory = memory, desk = desk, windows = all })
+	end
 	local function problem_with_window(where)
 		--: is(where, places.Where)
+		--: returns(Optional(String))
 		return window.problem_with(shown, where)
 	end
-	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
 
 	-- On the same disk it's as well protected as what it's of, and gone with it. TODO: what another disk is: BitLocker, a stick, a server
 	local function place_of(from, directory, _)

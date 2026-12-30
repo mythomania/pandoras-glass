@@ -45,21 +45,21 @@ end
 
 local function values_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(values_watched.Watcher)
 	return {  }
 end
---: is_function(values_watcher, { Watcher }, { values_watched.Watcher })
 
 local function formulas_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(formulas_watched.Watcher)
 	return {  }
 end
---: is_function(formulas_watcher, { Watcher }, { formulas_watched.Watcher })
 
 local function images_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(images_watched.Watcher)
 	return { keeps_content = watcher.keeps_content }
 end
---: is_function(images_watcher, { Watcher }, { images_watched.Watcher })
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
 	return images_watched.kinds.Image(images_watcher(watcher))
@@ -67,36 +67,36 @@ end
 
 local function pictures_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(pictures_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(pictures_watcher, { Watcher }, { pictures_watched.Watcher })
 local function pictures_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(pictures_watched.Visitor)
 	return { PictureSource = visitor.PictureSource }
 end
---: is_function(pictures_visitor, { Visitor }, { pictures_watched.Visitor })
 
 local function sounds_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(sounds_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(sounds_watcher, { Watcher }, { sounds_watched.Watcher })
 local function sounds_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(sounds_watched.Visitor)
 	return { SoundSource = visitor.SoundSource }
 end
---: is_function(sounds_visitor, { Visitor }, { sounds_watched.Visitor })
 
 local function films_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(films_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(films_watcher, { Watcher }, { films_watched.Watcher })
 local function films_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(films_watched.Visitor)
 	return { PictureSource = visitor.PictureSource, SoundSource = visitor.SoundSource, GivenTexts = visitor.GivenTexts }
 end
---: is_function(films_visitor, { Visitor }, { films_watched.Visitor })
 local function kind_films_Line(watcher)
 	--: is(watcher, Watcher)
 	return films_watched.kinds.Line(films_watcher(watcher))
@@ -107,9 +107,10 @@ local function kind_films_Chapter(watcher)
 end
 
 function kinds.Choice(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(playing.Choice, playing.Choice))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Choice, { Watcher }, { watching.Kind(playing.Choice, playing.Choice) })
 function texts.Choice(value)
 	--: is(value, playing.Choice)
 	return watching.fields("Choice", watching.field("language", watching.optional_text(watching.quoted)(value.language)) .. watching.field("title", watching.optional_text(watching.quoted)(value.title)))
@@ -117,15 +118,15 @@ end
 
 function kinds.Seen(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(playing.Seen, Seen))
 	local function note(value)
 		--: is(value, playing.Seen)
+		--: returns(Seen)
 		local own = { image = watching.optional(kind_images_Image(watcher)).note(value.image), lines = watching.list(kind_films_Line(watcher)).note(value.lines), at_seconds = value.at_seconds, is_playing = value.is_playing, is_over = value.is_over, problem = value.problem } --: is(own, Seen)
 		return own
 	end
-	--: is_function(note, { playing.Seen }, { Seen })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Seen, { Watcher }, { watching.Kind(playing.Seen, Seen) })
 function texts.Seen(value)
 	--: is(value, Seen)
 	return watching.fields("Seen", watching.field("image", watching.optional_text(images_watched.texts.Image)(value.image)) .. watching.field("lines", watching.list_text(films_watched.texts.Line)(value.lines)) .. watching.field("at_seconds", watching.number_text(value.at_seconds)) .. watching.field("is_playing", watching.boolean_text(value.is_playing)) .. watching.field("is_over", watching.boolean_text(value.is_over)) .. watching.field("problem", watching.optional_text(watching.quoted)(value.problem)))
@@ -133,13 +134,15 @@ end
 
 function kinds.Player(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(playing.Player, playing.Player))
 	local function unwrap(value)
 		--: is(value, playing.Player)
+		--: returns(playing.Player)
 		return Player_originals[value] or value
 	end
-	--: is_function(unwrap, { playing.Player }, { playing.Player })
 	local function wrap(value)
 		--: is(value, playing.Player)
+		--: returns(playing.Player)
 		local own_look = value.look
 		local own_play = value.play
 		local own_pause = value.pause
@@ -226,10 +229,8 @@ function kinds.Player(watcher)
 		Player_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { playing.Player }, { playing.Player })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Player, { Watcher }, { watching.Kind(playing.Player, playing.Player) })
 function texts.Player(value)
 	--: is(value, playing.Player)
 	return watching.fields("Player", watching.field("seconds", watching.number_text(value.seconds)) .. watching.field("sounds", watching.list_text(texts.Choice)(value.sounds)) .. watching.field("subtitles", watching.list_text(texts.Choice)(value.subtitles)) .. watching.field("chapters", watching.list_text(films_watched.texts.Chapter)(value.chapters)))
@@ -244,9 +245,9 @@ end
 function M.Player(value, watcher)
 	--: is(value, playing.Player)
 	--: is(watcher, Watcher)
+	--: returns(playing.Player)
 	return kinds.Player(watcher).wrap(value)
 end
---: is_function(M.Player, { playing.Player, Watcher }, { playing.Player })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -284,6 +285,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "pictures.PictureSource.read" then
 		return pictures_watched.to_text(call)
 	elseif call.does == "sounds.SoundSource.read" then
@@ -314,7 +316,6 @@ function M.to_text(call)
 		return texts.Player(call.on) .. ": close" .. "()"
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

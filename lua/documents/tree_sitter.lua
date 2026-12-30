@@ -26,6 +26,7 @@ M.PYTHON = { module = "file", function_definition = "function", lambda = "functi
 
 local function read_tree(text, output, kinds)
 	--: is(text, String); is(output, String); is(kinds, Map(String, syntax.What))
+	--: returns(Optional(syntax.Syntax))
 	local starts, count = { [0] = 0 }, 0
 	--: is(starts, Map(Number, Number))
 	for at in text:gmatch("\n()") do
@@ -34,8 +35,11 @@ local function read_tree(text, output, kinds)
 			starts[count] = at - 1
 		end
 	end
-	local function byte_of(row, column) return math.min(#text, (starts[tonumber(row) or 0] or #text) + (tonumber(column) or 0)) end
-	--: is_function(byte_of, { Optional(String), Optional(String) }, { Number })
+	local function byte_of(row, column)
+		--: is(row, Optional(String)); is(column, Optional(String))
+		--: returns(Number)
+		return math.min(#text, (starts[tonumber(row) or 0] or #text) + (tonumber(column) or 0))
+	end
 	local open, top, problems = {}, nil, {}
 	--: is(open, List(Node)); is(top, Optional(Node)); is(problems, List(syntax.Problem))
 	for line in output:gmatch("[^\n]+") do
@@ -71,6 +75,7 @@ local function read_tree(text, output, kinds)
 	-- Of a variable the name stands deeper.
 	local function name(node)
 		--: is(node, Node)
+		--: returns()
 		if node.what == "variable" then
 			local at = node
 			while at do
@@ -81,15 +86,14 @@ local function read_tree(text, output, kinds)
 		end
 		for _, one in ipairs(node.nodes) do name(one) end
 	end
-	--: is_function(name, { Node }, {})
 	name(top)
 	table.sort(problems, function(a, b) return a.from_byte < b.from_byte end)
 	return { tree = top, problems = problems }
 end
---: is_function(read_tree, { String, String, Map(String, syntax.What) }, { Optional(syntax.Syntax) })
 
 function M.reader(options)
 	--: is(options, Options)
+	--: returns(syntax.SyntaxReader)
 	local language, tools = options.language, options.tools
 	return { language_name = language.name, read = function(text, told)
 		--: is(text, String); is(told, results.Told(syntax.Syntax))
@@ -116,6 +120,5 @@ function M.reader(options)
 		return { stop = function() running:stop() end }
 	end }
 end
---: is_function(M.reader, { Options }, { syntax.SyntaxReader })
 
 return M

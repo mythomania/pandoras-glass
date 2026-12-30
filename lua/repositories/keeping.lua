@@ -139,18 +139,19 @@ return function(options, program)
 	local function plain(start, told)
 		--: is(start, Function({ Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {}))
 		--: is(told, results.Told(Nothing))
+		--: returns(results.Running)
 		return running.queued(runner, function(steps, tell)
 			--: is(steps, Steps)
 			--: is(tell, results.Told(Nothing))
 			start(steps, tell, function() tell(results.nothing) end)
 		end, told)
 	end
-	--: is_function(plain, { Function({ Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {}), results.Told(Nothing) }, { results.Running })
 
 	-- id: nil for the file as it is in the folder.
 	function M.file(id, path)
 		--: is(id, Optional(String))
 		--: is(path, String)
+		--: returns(repositories.FileThen)
 		local lines, has_lines = program.lines, program.has_lines
 		return { path = path, read = function(told)
 			return running.queued(runner, function(steps, tell)
@@ -170,7 +171,6 @@ return function(options, program)
 			end, told)
 		end or nil }
 	end
-	--: is_function(M.file, { Optional(String), String }, { repositories.FileThen })
 
 	-- before, after: ids. after: nil for the folder.
 	local function changes_of(differing, before, after)
@@ -192,6 +192,7 @@ return function(options, program)
 
 	function M.version(found)
 		--: is(found, Found)
+		--: returns(Version)
 		local names = program.names
 		local version = { key = found.id, description = found.description:gsub("\n+$", ""), author_name = found.author_name, saved_at_unix_seconds = found.saved_at_unix_seconds, bring_back = function(description, told)
 			return running.queued(runner, function(steps, tell)
@@ -245,13 +246,13 @@ return function(options, program)
 		ids[version] = found.id
 		return version
 	end
-	--: is_function(M.version, { Found }, { Version })
 
 	-- first(steps, fail, next): next(the version that it begins with, or nil for the newest). after: the last that was told, which is where it goes on.
 	local function list(first, after, told)
 		--: is(first, Function({ Steps, Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {}))
 		--: is(after, Optional(String))
 		--: is(told, results.Told(results.Part(Version)))
+		--: returns(results.Running)
 		return running.queued(runner, function(steps, tell)
 			--: is(steps, Steps)
 			--: is(tell, results.Told(results.Part(Version)))
@@ -268,13 +269,13 @@ return function(options, program)
 			if after then from(after) else first(steps, tell, from) end
 		end, told)
 	end
-	--: is_function(list, { Function({ Steps, Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {}), Optional(String), results.Told(results.Part(Version)) }, { results.Running })
 
 	-- save(steps, paths of what isn't saved, fail, next), after all that has to be so for it.
 	local function saving(description, save, told)
 		--: is(description, String)
 		--: is(save, Function({ Steps, Set(String), Function({ results.Trouble }, {}), Function({}, {}) }, {}))
 		--: is(told, results.Told(Version))
+		--: returns(results.Running)
 		return running.queued(runner, function(steps, tell)
 			--: is(steps, Steps)
 			--: is(tell, results.Told(Version))
@@ -287,13 +288,13 @@ return function(options, program)
 			end) end) end)
 		end, told)
 	end
-	--: is_function(saving, { String, Function({ Steps, Set(String), Function({ results.Trouble }, {}), Function({}, {}) }, {}), results.Told(Version) }, { results.Running })
 	-- The path of a change that can be saved now; or nil, after fail.
 	local function chosen_path(change, unsaved, seen, fail)
 		--: is(change, repositories.Change)
 		--: is(unsaved, Set(String))
 		--: is(seen, Set(String))
 		--: is(fail, Function({ results.Trouble }, {}))
+		--: returns(Optional(String))
 		local file = change.after or change.before
 		local path = file and unsaved_paths[file]
 		if not path then
@@ -307,13 +308,13 @@ return function(options, program)
 		seen[path] = true
 		return path
 	end
-	--: is_function(chosen_path, { repositories.Change, Set(String), Set(String), Function({ results.Trouble }, {}) }, { Optional(String) })
 
 	-- What became of a merge, for whoever asked for it.
 	local function became(steps, how, tell)
 		--: is(steps, Steps)
 		--: is(how, Became)
 		--: is(tell, results.Told(repositories.Merged))
+		--: returns()
 		local function done(merged)
 			--: is(merged, repositories.Merged)
 			tell(results.done(merged))
@@ -331,11 +332,11 @@ return function(options, program)
 			done(M.conflicted(merges, open))
 		end)
 	end
-	--: is_function(became, { Steps, Became, results.Told(repositories.Merged) }, {})
 
 	function M.conflicted(merges, open)
 		--: is(merges, Merges)
 		--: is(open, OpenMerge)
+		--: returns(repositories.Conflicted)
 		-- What is settled since doesn't count as a conflict any more, but can be settled in another way.
 		local conflicts, own_paths = {}, {}
 		--: is(conflicts, List(repositories.Conflict)); is(own_paths, Set(String))
@@ -355,9 +356,9 @@ return function(options, program)
 			own_paths[path] = true
 			local function side(own)
 				--: is(own, Optional(Side))
+				--: returns(Optional(repositories.FileThen))
 				return own and M.file(own.id, own.path) or nil
 			end
-			--: is_function(side, { Optional(Side) }, { Optional(repositories.FileThen) })
 			local function settle(content, told)
 				--: is(content, Optional(String))
 				--: is(told, results.Told(Nothing))
@@ -380,11 +381,11 @@ return function(options, program)
 			return plain(function(steps, fail, next_) still(steps, fail, function() merges.give_up(results.steps(), fail, next_) end) end, told)
 		end or nil }
 	end
-	--: is_function(M.conflicted, { Merges, OpenMerge }, { repositories.Conflicted })
 
 	local function branch_of(branches, found)
 		--: is(branches, Branches)
 		--: is(found, FoundBranch)
+		--: returns(repositories.Branch)
 		local name = found.name
 		-- next_(its newest version now, and the branch as it is)
 		local function now(steps, fail, next_)
@@ -419,9 +420,9 @@ return function(options, program)
 			return plain(function(_, fail, next_) branches.remove(results.steps(), name, fail, next_) end, told)
 		end or nil }
 	end
-	--: is_function(branch_of, { Branches, FoundBranch }, { repositories.Branch })
 	local function branches_of(branches)
 		--: is(branches, Branches)
+		--: returns(repositories.Branches)
 		return { list = function(told)
 			return running.queued(runner, function(steps, tell)
 				--: is(steps, Steps)
@@ -448,15 +449,16 @@ return function(options, program)
 			end, told)
 		end }
 	end
-	--: is_function(branches_of, { Branches }, { repositories.Branches })
 
 	local function source_of(sources, address)
 		--: is(sources, Sources)
 		--: is(address, Address)
+		--: returns(repositories.Source)
 		local remove = sources.remove
 		local function asking(ask, login)
 			--: is(ask, Function({ Steps, Address, Optional(results.Login), Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {}))
 			--: is(login, Optional(results.Login))
+			--: returns(Function({ results.Told(repositories.Got) }, { results.Running }))
 			return function(told)
 				--: is(told, results.Told(repositories.Got))
 				return running.queued(runner, function(steps, tell)
@@ -471,14 +473,13 @@ return function(options, program)
 				end, told)
 			end
 		end
-		--: is_function(asking, { Function({ Steps, Address, Optional(results.Login), Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {}), Optional(results.Login) }, { Function({ results.Told(repositories.Got) }, { results.Running }) })
 		return { name = address.name, address = address.address, get_versions = asking(sources.get, nil), send_versions = asking(sources.send, nil), remove = remove and function(told)
 			return plain(function(_, fail, next_) remove(results.steps(), address.name, fail, next_) end, told)
 		end or nil }
 	end
-	--: is_function(source_of, { Sources, Address }, { repositories.Source })
 	local function sources_of(sources)
 		--: is(sources, Sources)
+		--: returns(repositories.Sources)
 		local add = sources.add
 		return { list = function(told)
 			return running.queued(runner, function(steps, tell)
@@ -501,7 +502,6 @@ return function(options, program)
 			end, told)
 		end or nil }
 	end
-	--: is_function(sources_of, { Sources }, { repositories.Sources })
 
 	local names, branches, sources, take_in, undo, save_parts = program.names, program.branches, program.sources, program.take_in, program.undo, program.save_parts
 	return { is_seen_by_others = options.is_seen_by_others, list_versions = function(told) return list(function(_, _, next_) next_(nil) end, nil, told) end, list_unsaved = function(told)

@@ -92,6 +92,7 @@ function M.pack(memory, words, count, steps, pictures)
 	--: is(count, Number)
 	--: is(steps, List(Number))
 	--: is(pictures, List(memories.UInt32s))
+	--: returns(List(Bytes))
 	local all, size = memory.UInt32s(HEAD + #steps), count
 	for _, picture in ipairs(pictures) do size = size + picture:size() end
 	all:set(0, SIGN)
@@ -103,13 +104,13 @@ function M.pack(memory, words, count, steps, pictures)
 	for _, picture in ipairs(pictures) do order[#order + 1] = picture:bytes() end
 	return order
 end
---: is_function(M.pack, { memories.Memory, memories.UInt32s, Number, List(Number), List(memories.UInt32s) }, { List(Bytes) })
 
 function M.run(card, memory, source, there)
 	--: is(card, Card)
 	--: is(memory, memories.Memory)
 	--: is(source, Source)
 	--: is(there, There)
+	--: returns(Optional(Ticket), Optional(OneOf(String, List(Answer))))
 	local pictures, kept = there.pictures, there.records
 	local head, size = memory.UInt32s(HEAD), math.floor(source.size / 4)
 	if size >= HEAD then source.read(head:bytes(), 0, 4 * HEAD) end
@@ -119,9 +120,10 @@ function M.run(card, memory, source, there)
 	source.read(all:bytes(), 0, 4 * stop)
 	-- The words from `from` on, on the card.
 	local function on_card(from, count)
+		--: is(from, Number); is(count, Number)
+		--: returns(Optional(gpu.Buffer), Optional(String))
 		return card:filled(4 * count, function(into) source.read(into, 4 * (stop + from), 4 * count) end)
 	end
-	--: is_function(on_card, { Number, Number }, { Optional(gpu.Buffer), Optional(String) })
 	local data, why = on_card(0, size - stop)
 	if not data then return nil, why end
 	local records, floats = data, all:floats()
@@ -224,6 +226,5 @@ function M.run(card, memory, source, there)
 	if not ticket then return nil, trouble end
 	return ticket, rooms
 end
---: is_function(M.run, { Card, memories.Memory, Source, There }, { Optional(Ticket), Optional(OneOf(String, List(Answer))) })
 
 return M

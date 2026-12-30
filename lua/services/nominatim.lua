@@ -18,40 +18,41 @@ function M.is_something(value)
 end
 function M.write_any(value)
 	--: is(value, Json)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_any, { Json }, { Json })
 function M.read_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Json))
 	return value
 end
---: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
 function M.write_text(value)
 	--: is(value, String)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_text, { String }, { Json })
 M.read_text = schema.text
 function M.write_number(value)
 	--: is(value, Number)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_number, { Number }, { Json })
 M.read_number = schema.number
 function M.write_boolean(value)
 	--: is(value, Boolean)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_boolean, { Boolean }, { Json })
 function M.read_boolean(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
 
 function M.write_Reverse_gives(value)
 	--: is(value, Reverse_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.category
@@ -70,9 +71,9 @@ function M.write_Reverse_gives(value)
 	if v7 ~= nil then fields.type = M.write_text(v7) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Reverse_gives, { Reverse_gives }, { Json })
 function M.read_Reverse_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Reverse_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.category)
@@ -91,10 +92,10 @@ function M.read_Reverse_gives(value)
 	if v7 == nil and M.is_something(fields.type) then return nil end
 	return { category = v1, display_name = v2, error = v3, lat = v4, lon = v5, name = v6, type = v7 }
 end
---: is_function(M.read_Reverse_gives, { Optional(Json) }, { Optional(Reverse_gives) })
 
 function M.write_Search_gives_item(value)
 	--: is(value, Search_gives_item)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.category
@@ -110,9 +111,9 @@ function M.write_Search_gives_item(value)
 	if v7 ~= nil then fields.type = M.write_text(v7) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Search_gives_item, { Search_gives_item }, { Json })
 function M.read_Search_gives_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Search_gives_item))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.category)
@@ -131,18 +132,18 @@ function M.read_Search_gives_item(value)
 	if v7 == nil and M.is_something(fields.type) then return nil end
 	return { category = v1, display_name = v2, importance = v3, lat = v4, lon = v5, name = v6, type = v7 }
 end
---: is_function(M.read_Search_gives_item, { Optional(Json) }, { Optional(Search_gives_item) })
 
 function M.write_List_of_Search_gives_item(value)
 	--: is(value, List(Search_gives_item))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Search_gives_item(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Search_gives_item, { List(Search_gives_item) }, { Json })
 function M.read_List_of_Search_gives_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Search_gives_item)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Search_gives_item))
 	if not items then return nil end
@@ -153,13 +154,13 @@ function M.read_List_of_Search_gives_item(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Search_gives_item, { Optional(Json) }, { Optional(List(Search_gives_item)) })
 
 function M.reverse(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Reverse_takes)
 	--: is(done, Function({ Optional(Reverse_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.lat = M.write_number(arguments.lat)
@@ -171,13 +172,13 @@ function M.reverse(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Reverse_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.reverse, { services.Connection, Reverse_takes, Function({ Optional(Reverse_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.search(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Search_takes)
 	--: is(done, Function({ Optional(List(Search_gives_item)), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.q = M.write_text(arguments.q)
@@ -192,6 +193,5 @@ function M.search(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_List_of_Search_gives_item(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.search, { services.Connection, Search_takes, Function({ Optional(List(Search_gives_item)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

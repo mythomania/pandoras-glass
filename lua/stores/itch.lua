@@ -18,6 +18,7 @@ return function(options)
 		--: is(words, String)
 		--: is(page, Number)
 		--: is(told, results.Told(results.Part(stores.Offer)))
+		--: returns(results.Running)
 		return itch_service.searchGames(options.connection, { query = words, page = page }, function(answer, outcome)
 			if not answer then return told(outcomes.trouble(outcome, false)) end
 			local all = {}
@@ -38,6 +39,5 @@ return function(options)
 			told(results.part(all, has_more and function(told_more) return list(words, page + 1, told_more) end or nil))
 		end)
 	end
-	--: is_function(list, { String, Number, results.Told(results.Part(stores.Offer)) }, { results.Running })
 	return { name = "itch.io", search = function(words, told) return list(words, 1, told) end }
 end

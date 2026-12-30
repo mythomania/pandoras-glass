@@ -39,17 +39,18 @@ local M = {}
 function M.with(own, others)
 	--: is(own, Types)
 	--: is(others, List(Types))
+	--: returns(Types)
 	local all = {} --: is(all, Types)
 	for _, one in ipairs(others) do for name, type_ in pairs(one) do all[name] = type_ end end
 	for name, type_ in pairs(own) do all[name] = type_ end
 	return all
 end
---: is_function(M.with, { Types, List(Types) }, { Types })
 
 function M.fits(types, name, wanted)
 	--: is(types, Types)
 	--: is(name, String)
 	--: is(wanted, String)
+	--: returns(Boolean)
 	if name == wanted then return true end
 	local wants, own = types[wanted], types[name]
 	if wants and wants.is == "cases" then
@@ -60,6 +61,5 @@ function M.fits(types, name, wanted)
 		return false
 	else return false end
 end
---: is_function(M.fits, { Types, String, String }, { Boolean })
 
 return M

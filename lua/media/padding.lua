@@ -14,6 +14,7 @@ local M = {}
 function M.padded(memory, step)
 	--: is(memory, memories.Memory)
 	--: is(step, painting.ResizedStep)
+	--: returns(images.Image, Number, Number, Number, Number)
 	local own, frame = step.image.frame, step.frame
 	local old_x, new_x = kernels.padding(step.kernel, own.width_px, frame.width_px)
 	local old_y, new_y = kernels.padding(step.kernel, own.height_px, frame.height_px)
@@ -21,6 +22,5 @@ function M.padded(memory, step)
 	local padded = images.copied(memory, step.image, wide, function(x, y) return max(0, min(own.width_px - 1, x - old_x)), max(0, min(own.height_px - 1, y - old_y)) end)
 	return padded, new_x, new_y, frame.width_px + 2 * new_x, frame.height_px + 2 * new_y
 end
---: is_function(M.padded, { memories.Memory, painting.ResizedStep }, { images.Image, Number, Number, Number, Number })
 
 return M

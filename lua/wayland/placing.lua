@@ -59,6 +59,7 @@ local DIGITS = 16
 
 function M.mark(n)
 	--: is(n, Number)
+	--: returns(String)
 	local out = {}
 	for i = 1, DIGITS do
 		out[i] = n % 2 == 1 and ONE or NONE
@@ -66,24 +67,24 @@ function M.mark(n)
 	end
 	return table.concat(out)
 end
---: is_function(M.mark, { Number }, { String })
 
 local function rounded(box)
 	--: is(box, Box)
+	--: returns(Box)
 	return { x = math.floor(box.x + 0.5), y = math.floor(box.y + 0.5), w = math.floor(box.w + 0.5), h = math.floor(box.h + 0.5) }
 end
---: is_function(rounded, { Box }, { Box })
 
 local function is_on(own, s)
 	--: is(own, Shown); is(s, Screen)
+	--: returns(Boolean)
 	if own.at then return own.at == s.name end
 	local x, y = own.x + own.w / 2, own.y + own.h / 2
 	return x >= s.x and y >= s.y and x < s.x + s.w and y < s.y + s.h
 end
---: is_function(is_on, { Shown, Screen }, { Boolean })
 
 function M.stands(desktop)
 	--: is(desktop, Desktop)
+	--: returns(stands.Stands)
 	-- The program's windows at the last look, by tag.
 	local ids = {} --: is(ids, Map(String, String))
 	return { pointer = nil, set_hidden = desktop.set_hidden, keeps_press = desktop.keeps_press, popups_above = desktop.popups_above, animates_gaps = false, look = function(told)
@@ -105,15 +106,16 @@ function M.stands(desktop)
 		if id then desktop.focus(id) end
 	end }
 end
---: is_function(M.stands, { Desktop }, { stands.Stands })
 
 function M.window(desktop, mark, found)
 	--: is(desktop, Desktop); is(mark, String); is(found, Function({}, {}))
+	--: returns(Placer)
 	local id, wanted = nil, nil --: is(id, Optional(String)); is(wanted, Optional(Place))
 
 	-- told(nil): it doesn't exist, or can't be identified.
 	local function look(told)
 		--: is(told, Function({ Optional(Shown), Optional(Seen) }, {}))
+		--: returns()
 		desktop.look(function(seen)
 			--: is(seen, Optional(Seen))
 			local own = nil --: is(own, Optional(Shown))
@@ -127,10 +129,10 @@ function M.window(desktop, mark, found)
 			told(own, seen)
 		end)
 	end
-	--: is_function(look, { Function({ Optional(Shown), Optional(Seen) }, {}) }, {})
 
 	local function put(done, told)
 		--: is(done, Function({}, {})); is(told, Function({ Optional(String) }, {}))
+		--: returns()
 		local goal = wanted
 		if not goal then return done() end
 		look(function(own, seen)
@@ -153,7 +155,6 @@ function M.window(desktop, mark, found)
 			end)
 		end)
 	end
-	--: is_function(put, { Function({}, {}), Function({ Optional(String) }, {}) }, {})
 
 	return { place = function(told)
 		look(function(own, seen)
@@ -196,6 +197,5 @@ function M.window(desktop, mark, found)
 		end)
 	end }
 end
---: is_function(M.window, { Desktop, String, Function({}, {}) }, { Placer })
 
 return M

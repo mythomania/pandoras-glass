@@ -95,6 +95,7 @@ end
 local function object_at(self, path)
 	--: is(self, Reader)
 	--: is(path, String)
+	--: returns(Optional(Object))
 	if path:sub(1, #BASE) ~= BASE then return nil end
 	local number, rest = path:sub(#BASE + 1):match("^(%d+)/?([A-Za-z0-9_]*)$")
 	local window = number and self.windows[tonumber(number) or 0]
@@ -105,14 +106,13 @@ local function object_at(self, path)
 	local about = window.meaning:about(id)
 	return about and { window = window, id = id, about = about }
 end
---: is_function(object_at, { Reader, String }, { Optional(Object) })
 
 local function reference(self, path)
 	--: is(self, Reader)
 	--: is(path, Optional(String))
+	--: returns(v.Items)
 	return v.items({ v.text(path and self.conn.name or ""), v.text(path or NULL) })
 end
---: is_function(reference, { Reader, Optional(String) }, { v.Items })
 
 local function role_of(is)
 	--: is(is, controls.Is)
@@ -175,13 +175,13 @@ end
 
 local function shown_of(object)
 	--: is(object, Object)
+	--: returns(Optional(Shown))
 	local field = object.about.is.edit
 	if not field then return nil end
 	local ed = typing.of(field)
 	local content = ed.on.content
 	return { on = ed.on, ed = ed, field = field, content = content, count = pieces.points_before(content, content.bytes) }
 end
---: is_function(shown_of, { Object }, { Optional(Shown) })
 
 local BULLET = "•"
 
@@ -192,13 +192,17 @@ local function point_of(shown, at)
 	return pieces.points_before(shown.content, at)
 end
 
-local function byte_of(shown, point) return pieces.point_start(shown.content, point) end
---: is_function(byte_of, { Shown, Number }, { Number })
+local function byte_of(shown, point)
+	--: is(shown, Shown); is(point, Number)
+	--: returns(Number)
+	return pieces.point_start(shown.content, point)
+end
 
 local function piece(shown, first, last)
 	--: is(shown, Shown)
 	--: is(first, Number)
 	--: is(last, Number)
+	--: returns(String)
 	local count = shown.count
 	if last < 0 then last = count end
 	first, last = max(0, min(first, count)), max(0, min(last, count))
@@ -206,7 +210,6 @@ local function piece(shown, first, last)
 	if shown.on.password then return BULLET:rep(last - first) end
 	return pieces.between(shown.content, byte_of(shown, first), byte_of(shown, last))
 end
---: is_function(piece, { Shown, Number, Number }, { String })
 
 -- How many code points around it are looked at for a word: a paragraph can be as long as the whole text.
 local AROUND = 2000
@@ -217,6 +220,7 @@ local function word_at(shown, at, first, last)
 	--: is(at, Number)
 	--: is(first, Number)
 	--: is(last, Number)
+	--: returns(Number, Number)
 	first, last = max(first, at - AROUND), min(last, at + AROUND)
 	local points = utf8.decode(pieces.between(shown.content, byte_of(shown, first), byte_of(shown, last)))
 	local breaks = segment.word_breaks(points)
@@ -233,13 +237,13 @@ local function word_at(shown, at, first, last)
 	end
 	return from, to
 end
---: is_function(word_at, { Shown, Number, Number, Number }, { Number, Number })
 
 -- How much is searched at once for the start of a line.
 local BACK = 65536
 -- The bytes of the line with the one at `at`, with its "\n".
 local function paragraph_at(shown, at)
 	--: is(shown, Shown); is(at, Number)
+	--: returns(Number, Number)
 	local content, before = shown.content, at
 	local from = 0
 	while before > 0 do
@@ -254,13 +258,13 @@ local function paragraph_at(shown, at)
 	local ends = pieces.search(content, "\n", at)
 	return from, ends and ends + 1 or content.bytes
 end
---: is_function(paragraph_at, { Shown, Number }, { Number, Number })
 
 -- unit: "char", "word", "line" or "paragraph"; -> the range of code points
 local function unit_at(shown, at, unit)
 	--: is(shown, Shown)
 	--: is(at, Number)
 	--: is(unit, String)
+	--: returns(Number, Number)
 	local count = shown.count
 	at = max(0, min(at, count))
 	if unit == "char" then return at, min(count, at + 1) end
@@ -275,7 +279,6 @@ local function unit_at(shown, at, unit)
 	if unit == "paragraph" then return first, last end
 	return word_at(shown, at, first, last)
 end
---: is_function(unit_at, { Shown, Number, String }, { Number, Number })
 
 local GRANULARITY = { [0] = "char", [1] = "word", [2] = "paragraph", [3] = "line", [4] = "paragraph" }
 --: is(GRANULARITY, Map(Number, String))
@@ -304,52 +307,52 @@ end
 local function answered(sig, values)
 	--: is(sig, String)
 	--: is(values, Values)
+	--: returns(Answered)
 	return { sig, values }
 end
---: is_function(answered, { String, Values }, { Answered })
 
 local function text(s)
 	--: is(s, String)
+	--: returns(Answered)
 	return { "s", { v.text(s) } }
 end
---: is_function(text, { String }, { Answered })
 local function flag(b)
 	--: is(b, Boolean)
+	--: returns(Answered)
 	return { "b", { v.flag(b) } }
 end
---: is_function(flag, { Boolean }, { Answered })
 local function numbers(sig, list)
 	--: is(sig, String)
 	--: is(list, List(Number))
+	--: returns(Answered)
 	local values = {}
 	--: is(values, Values)
 	for i, n in ipairs(list) do values[i] = v.number(floor(n + 0.5)) end
 	return { sig, values }
 end
---: is_function(numbers, { String, List(Number) }, { Answered })
 local function strings(list)
 	--: is(list, List(String))
+	--: returns(Answered)
 	local values = {}
 	--: is(values, Values)
 	for i, s in ipairs(list) do values[i] = v.text(s) end
 	return { "as", { v.items(values) } }
 end
---: is_function(strings, { List(String) }, { Answered })
 local function pairs_of(map)
 	--: is(map, Map(String, String))
+	--: returns(v.Items)
 	local values = {}
 	--: is(values, Values)
 	for key, value in pairs(map) do values[#values + 1] = v.items({ v.text(key), v.text(value) }) end
 	return v.items(values)
 end
---: is_function(pairs_of, { Map(String, String) }, { v.Items })
 local function part_of(shown, from, to)
 	--: is(shown, Shown)
 	--: is(from, Number)
 	--: is(to, Number)
+	--: returns(Answered)
 	return { "sii", { v.text(piece(shown, from, to)), v.number(from), v.number(to) } }
 end
---: is_function(part_of, { Shown, Number, Number }, { Answered })
 
 local function interfaces_of(object)
 	--: is(object, Object)
@@ -369,6 +372,7 @@ end
 -- Remembers that something was requested, so that sync reports its changes. Items that aren't created aren't checked again.
 local function know(object)
 	--: is(object, Object)
+	--: returns(Optional(Known))
 	local window, id = object.window, object.id
 	local known = window.known[id]
 	if known or id ~= "" and not window.ui.hub.by_path[id] then return known end
@@ -377,7 +381,6 @@ local function know(object)
 	window.known[id] = known
 	return known
 end
---: is_function(know, { Object }, { Optional(Known) })
 
 local function children_of(object)
 	--: is(object, Object)
@@ -443,21 +446,21 @@ local ACCESSIBLE = {
 local function origin(o, kind)
 	--: is(o, Object)
 	--: is(kind, Number)
+	--: returns(Number, Number)
 	local above = kind == 2 and o.window.meaning:parent(o.id) or nil
 	local about = above and o.window.meaning:about(above)
 	local box = about and about.box
 	return box and box.x or 0, box and box.y or 0
 end
---: is_function(origin, { Object, Number }, { Number, Number })
 
 local function extents(o, kind)
 	--: is(o, Object)
 	--: is(kind, Number)
+	--: returns(List(Number))
 	local box, x, y = o.about.box, origin(o, kind)
 	if not box then return { 0, 0, 0, 0 } end
 	return { box.x - x, box.y - y, box.w, box.h }
 end
---: is_function(extents, { Object, Number }, { List(Number) })
 
 local COMPONENT = {
 	GetExtents = function(_, o, args) return answered("(iiii)", { v.items(numbers("", extents(o, number_at(args, 1)))[2]) }) end,
@@ -499,10 +502,10 @@ local ACTION = {
 
 local function selected(shown)
 	--: is(shown, Shown)
+	--: returns(Number, Number)
 	local anchor, caret = point_of(shown, shown.on.anchor), point_of(shown, shown.on.caret)
 	return min(anchor, caret), max(anchor, caret)
 end
---: is_function(selected, { Shown }, { Number, Number })
 
 -- The bounding box of the code points from first up to last, in the window; nil if the field isn't visible.
 local function range_box(o, shown, first, last)
@@ -510,6 +513,7 @@ local function range_box(o, shown, first, last)
 	--: is(shown, Shown)
 	--: is(first, Number)
 	--: is(last, Number)
+	--: returns(List(Number))
 	local node = o.window.ui.hub.by_path[o.id]
 	if not node or not o.about.box then return { 0, 0, 0, 0 } end
 	local x0, y0, _, h0 = shown.ed.tl:caret_rect(byte_of(shown, first), "down")
@@ -517,7 +521,6 @@ local function range_box(o, shown, first, last)
 	if y1 ~= y0 then x0, x1 = 0, node.w end
 	return { node.sx - tree.slide_of(node) + min(x0, x1), node.sy + y0, math.abs(x1 - x0), y1 + h1 - y0 }
 end
---: is_function(range_box, { Object, Shown, Number, Number }, { List(Number) })
 
 local TEXT = {
 	GetText = function(_, s, args) return text(piece(s, number_at(args, 1), number_at(args, 2))) end,
@@ -599,6 +602,7 @@ local EDITABLE_TEXT = {
 
 local function chosen_in(o)
 	--: is(o, Object)
+	--: returns(List(String))
 	local window, choice = o.window, o.about.is.choice
 	if not choice then return {} end
 	local known = window.chosen
@@ -609,13 +613,13 @@ local function chosen_in(o)
 	window.chosen = { id = o.id, keys = keys, reader = reader, told = false }
 	return keys
 end
---: is_function(chosen_in, { Object }, { List(String) })
 
 -- Selects (on) or deselects the child at an index from 0.
 local function choose_child(o, at, on)
 	--: is(o, Object)
 	--: is(at, Number)
 	--: is(on, Boolean)
+	--: returns(Answered)
 	local choice, id = o.about.is.choice, o.window.meaning:child(o.id, at + 1)
 	if not choice or not id then return flag(false) end
 	local key, keys = tree.key_of(id:match("[^/]*$") or ""), {}
@@ -627,14 +631,13 @@ local function choose_child(o, at, on)
 	choice.choose(keys)
 	return flag(true)
 end
---: is_function(choose_child, { Object, Number, Boolean }, { Answered })
 
 local function key_id(o, key)
 	--: is(o, Object)
 	--: is(key, Optional(String))
+	--: returns(Optional(String))
 	return key and o.id .. "/" .. tree.step(key) or nil
 end
---: is_function(key_id, { Object, Optional(String) }, { Optional(String) })
 
 local SELECTION = {
 	GetSelectedChild = function(self, o, args)
@@ -678,6 +681,7 @@ local SELECTION = {
 local function cells_in(o, row)
 	--: is(o, Object)
 	--: is(row, String)
+	--: returns(List(String))
 	local meaning, found = o.window.meaning, {}
 	--: is(found, List(String))
 	local about = meaning:about(row)
@@ -689,23 +693,23 @@ local function cells_in(o, row)
 	end
 	return found
 end
---: is_function(cells_in, { Object, String }, { List(String) })
 
 local function columns_of(o)
 	--: is(o, Object)
+	--: returns(Number)
 	local columns = o.about.is.columns
 	if columns and #columns > 0 then return #columns end
 	local node = o.window.ui.hub.by_path[o.id]
 	local row = node and node.nodes[1]
 	return row and #cells_in(o, row.path) or 0
 end
---: is_function(columns_of, { Object }, { Number })
 
 -- row and column: from 0.
 local function cell_at(o, row, column)
 	--: is(o, Object)
 	--: is(row, Number)
 	--: is(column, Number)
+	--: returns(Optional(String))
 	-- Cells that the table draws itself are its direct children.
 	if o.about.is.cells then
 		local count = columns_of(o)
@@ -715,11 +719,11 @@ local function cell_at(o, row, column)
 	local id = o.window.meaning:child(o.id, row + 1)
 	return id and cells_in(o, id)[column + 1]
 end
---: is_function(cell_at, { Object, Number, Number }, { Optional(String) })
 
 -- For a cell: its table, row and column, the latter two from 0.
 local function place_in_table(o)
 	--: is(o, Object)
+	--: returns(Optional(String), Number, Number)
 	local meaning = o.window.meaning
 	local row = meaning:parent(o.id)
 	if not row then return nil, -1, -1 end
@@ -735,10 +739,10 @@ local function place_in_table(o)
 	end
 	return above, index - 1, -1
 end
---: is_function(place_in_table, { Object }, { Optional(String), Number, Number })
 
 local function rows_chosen(o)
 	--: is(o, Object)
+	--: returns(List(Number))
 	local rows = {}
 	--: is(rows, List(Number))
 	for _, key in ipairs(chosen_in(o)) do
@@ -747,25 +751,30 @@ local function rows_chosen(o)
 	end
 	return rows
 end
---: is_function(rows_chosen, { Object }, { List(Number) })
 
 -- The element with the header of a column in the table with this id. column: from 0.
 local function header_of(o, id, column)
 	--: is(o, Object)
 	--: is(id, Optional(String))
 	--: is(column, Number)
+	--: returns(Optional(String))
 	local about = id and o.window.meaning:about(id)
 	local columns = about and about.is.columns
 	return id and columns and columns[column + 1] and path_of(o.window, id .. "#" .. ("%d"):format(column + 1)) or nil
 end
---: is_function(header_of, { Object, Optional(String), Number }, { Optional(String) })
 
-local function none() return text("") end
---: is_function(none, { Reader, Object, Values }, { Optional(Answered) })
-local function one() return numbers("i", { 1 }) end
---: is_function(one, { Reader, Object, Values }, { Optional(Answered) })
-local function no() return flag(false) end
---: is_function(no, { Reader, Object, Values }, { Optional(Answered) })
+local function none()
+	--: returns(Optional(Answered))
+	return text("")
+end
+local function one()
+	--: returns(Optional(Answered))
+	return numbers("i", { 1 })
+end
+local function no()
+	--: returns(Optional(Answered))
+	return flag(false)
+end
 
 local TABLE = {
 	GetAccessibleAt = function(self, o, args)
@@ -832,6 +841,7 @@ local function property(self, o, interface, name)
 	--: is(o, Object)
 	--: is(interface, String)
 	--: is(name, String)
+	--: returns(Optional(Property))
 	local is, shown = o.about.is, shown_of(o)
 	if interface == "Accessible" then
 		if name == "Name" then
@@ -878,7 +888,6 @@ local function property(self, o, interface, name)
 	if name == "version" then return { "u", v.number(1) } end
 	return nil
 end
---: is_function(property, { Reader, Object, String, String }, { Optional(Property) })
 
 local NAMES = { Accessible = { "Name", "Description", "Parent", "ChildCount", "Locale", "AccessibleId", "HelpText" },
 	Text = { "CharacterCount", "CaretOffset" }, Action = { "NActions" }, Selection = { "NSelectedChildren" },
@@ -890,6 +899,7 @@ local NAMES = { Accessible = { "Name", "Description", "Parent", "ChildCount", "L
 local function variants(names, get)
 	--: is(names, List(String))
 	--: is(get, Function({ String }, { Optional(Property) }))
+	--: returns(Answered)
 	local values = {}
 	--: is(values, Values)
 	for _, name in ipairs(names) do
@@ -898,13 +908,13 @@ local function variants(names, get)
 	end
 	return answered("a{sv}", { v.items(values) })
 end
---: is_function(variants, { List(String), Function({ String }, { Optional(Property) }) }, { Answered })
 
 -- The root is the program itself, with its windows as children.
 local function root_property(self, interface, name)
 	--: is(self, Reader)
 	--: is(interface, String)
 	--: is(name, String)
+	--: returns(Optional(Property))
 	if interface == "Application" then
 		if name == "ToolkitName" then return { "s", v.text("pdog") }
 		elseif name == "Version" or name == "ToolkitVersion" then return { "s", v.text("1") }
@@ -920,12 +930,12 @@ local function root_property(self, interface, name)
 	if name == "version" then return { "u", v.number(1) } end
 	return nil
 end
---: is_function(root_property, { Reader, String, String }, { Optional(Property) })
 
 local function root_method(self, member, args)
 	--: is(self, Reader)
 	--: is(member, String)
 	--: is(args, Values)
+	--: returns(Optional(Answered))
 	local children = {}
 	--: is(children, Values)
 	for i, window in ipairs(self.order) do children[i] = reference(self, path_of(window, "")) end
@@ -942,14 +952,13 @@ local function root_method(self, member, args)
 	elseif member == "GetLocale" then return text("") end
 	return nil
 end
---: is_function(root_method, { Reader, String, Values }, { Optional(Answered) })
 
 local function error_answer(name, why)
 	--: is(name, String)
 	--: is(why, String)
+	--: returns(dbus.Answer)
 	return { signature = "s", body = { v.text(why) }, error = "org.freedesktop.DBus.Error." .. name }
 end
---: is_function(error_answer, { String, String }, { dbus.Answer })
 
 local function method(self, o, interface, member, args)
 	--: is(self, Reader)
@@ -957,6 +966,7 @@ local function method(self, o, interface, member, args)
 	--: is(interface, String)
 	--: is(member, String)
 	--: is(args, Values)
+	--: returns(Optional(Answered))
 	local plain = interface == "Accessible" and ACCESSIBLE[member] or interface == "Component" and COMPONENT[member]
 		or interface == "Action" and o.about.is.press and ACTION[member]
 		or interface == "Selection" and o.about.is.choice and SELECTION[member]
@@ -968,11 +978,11 @@ local function method(self, o, interface, member, args)
 	if shown and on_text then return on_text(o, shown, args) end
 	return nil
 end
---: is_function(method, { Reader, Object, String, String, Values }, { Optional(Answered) })
 
 local function serve(self, call)
 	--: is(self, Reader)
 	--: is(call, dbus.Call)
+	--: returns(dbus.Answer)
 	local path, member, args = call.path, call.member, call.body
 	local of = call.interface or ""
 	if member == "Introspect" then return { signature = "s", body = { v.text("<node/>") } } end
@@ -989,11 +999,11 @@ local function serve(self, call)
 	local function get(interface, name)
 		--: is(interface, String)
 		--: is(name, String)
+		--: returns(Optional(Property))
 		interface = interface:gsub("^org%.a11y%.atspi%.", "")
 		if o then return property(self, o, interface, name) end
 		return root_property(self, interface, name)
 	end
-	--: is_function(get, { String, String }, { Optional(Property) })
 	local answered = nil
 	--: is(answered, Optional(Answered))
 	if of == PROPERTIES then
@@ -1022,7 +1032,6 @@ local function serve(self, call)
 	if not answered then return error_answer("UnknownMethod", of .. "." .. member .. " isn't there") end
 	return { signature = answered[1], body = answered[2] }
 end
---: is_function(serve, { Reader, dbus.Call }, { dbus.Answer })
 
 -- Events --------------------------------------------------------------------------------------
 

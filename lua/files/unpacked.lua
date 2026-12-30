@@ -27,8 +27,10 @@ function M.slowly(tools, steps, text, take, next_)
 	--: is(text, String)
 	--: is(take, Function({ String }, { Optional(String) }))
 	--: is(next_, Function({ Optional(String) }, {}))
+	--: returns()
 	local at = 0
 	local function go_on()
+		--: returns()
 		if at >= #text then return next_(nil) end
 		local why = take(text:sub(at + 1, at + M.IN_A_ROW))
 		at = at + M.IN_A_ROW
@@ -36,10 +38,8 @@ function M.slowly(tools, steps, text, take, next_)
 		if steps.is_stopped() then return next_("it was stopped") end
 		tools.wake(go_on, tools.now_ms())
 	end
-	--: is_function(go_on, {}, {})
 	go_on()
 end
---: is_function(M.slowly, { results.Tools, results.Steps, String, Function({ String }, { Optional(String) }), Function({ Optional(String) }, {}) }, {})
 
 function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 	--: is(tools, Tools)
@@ -47,6 +47,7 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 	--: is(from_byte, Number)
 	--: is(count_bytes, Optional(Number))
 	--: is(head, String); is(tail, String)
+	--: returns(Stream)
 	local decoder, packed, packed_at, read, is_all, is_over = inflates(tools.memory).decoder(), head, 0, 0, false, false
 	return { close = function() is_over = true end, read = function(told)
 		local steps, parts = results.steps(), {}
@@ -56,6 +57,7 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 			parts[#parts + 1] = chunk
 		end
 		local function go_on()
+			--: returns()
 			if is_over then return told(results.done("")) end
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			if packed_at < #packed then
@@ -84,17 +86,16 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 			--: is(got, results.Told(String))
 			steps.now(file.read_part({ from_byte = from_byte + read, count_bytes = count }, got))
 		end
-		--: is_function(go_on, {}, {})
 		tools.wake(go_on, tools.now_ms())
 		return steps.running
 	end }
 end
---: is_function(M.inflating, { Tools, files.File, Number, Optional(Number), String, String }, { Stream })
 
 function M.reader(tools, start, size)
 	--: is(tools, results.Tools)
 	--: is(start, Function({}, { Stream }))
 	--: is(size, Optional(Number))
+	--: returns(Function({ files.Range, results.Told(String) }, { Running }))
 	-- rest: received but not yet read; it begins at `at`. came: the total number of bytes received
 	local stream, rest, at, came, is_all = nil, "", 0, 0, false
 	--: is(stream, Optional(Stream))
@@ -128,6 +129,7 @@ function M.reader(tools, start, size)
 			finish(trouble)
 		end
 		local function go_on()
+			--: returns()
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
 			-- Skips what precedes the range.
 			if at < from then
@@ -154,7 +156,6 @@ function M.reader(tools, start, size)
 				go_on()
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		local function first()
 			if from < at then begin() end
 			go_on()
@@ -169,6 +170,5 @@ function M.reader(tools, start, size)
 		return steps.running
 	end
 end
---: is_function(M.reader, { results.Tools, Function({}, { Stream }), Optional(Number) }, { Function({ files.Range, results.Told(String) }, { Running }) })
 
 return M

@@ -41,14 +41,15 @@ local ENVIRONMENT = { "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "GIT_LITE
 
 local function joined(folder, name)
 	--: is(folder, String); is(name, String)
+	--: returns(String)
 	if name:find("^/") then return name end
 	return (folder == "/" and "" or folder) .. "/" .. name
 end
---: is_function(joined, { String, String }, { String })
 
 -- The repository that a folder is in, from the nearest folder at or above it that has something called ".git"; nil: none.
 local function find(files, folder)
 	--: is(files, on_disk.Files); is(folder, String)
+	--: returns(Optional(Found))
 	local at = folder --: is(at, String)
 	while true do
 		local git = joined(at, ".git")
@@ -68,12 +69,12 @@ local function find(files, folder)
 		at = parent
 	end
 end
---: is_function(find, { on_disk.Files, String }, { Optional(Found) })
 
 -- Takes one record of `git status --porcelain=v2 -z --no-renames` into `found`, for a folder whose path in the repository is `prefix` ("" or ending in "/").
 -- -> what holds for everything in the folder, if the record says that of a folder around it.
 function M.take(record, prefix, found)
 	--: is(record, String); is(prefix, String); is(found, Map(String, states.Status))
+	--: returns(Optional(states.Status))
 	local kind = record:sub(1, 1)
 	local path, status = nil, nil --: is(path, Optional(String)); is(status, Optional(states.Status))
 	if kind == "?" then path, status = record:sub(3), "new"
@@ -98,18 +99,18 @@ function M.take(record, prefix, found)
 	found[name] = states.worse(found[name], status)
 	return nil
 end
---: is_function(M.take, { String, String, Map(String, states.Status) }, { Optional(states.Status) })
 
 -- "ahead 1, behind 2" of `%(upstream:track,nobracket)` -> both counts; of a branch that is level, 0 and 0; nil: the other branch is gone.
 function M.track(text)
 	--: is(text, String)
+	--: returns(Optional(Number), Optional(Number))
 	if text:find("gone", 1, true) then return nil, nil end
 	return tonumber(text:match("ahead (%d+)") or "0"), tonumber(text:match("behind (%d+)") or "0")
 end
---: is_function(M.track, { String }, { Optional(Number), Optional(Number) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(states.FolderStates)
 	local files = o.files
 	local own = { label = "Git", read = function(folder, heard)
 		local found = find(files, folder)
@@ -186,6 +187,5 @@ function M.new(o)
 	end } --: is(own, states.FolderStates)
 	return own
 end
---: is_function(M.new, { Options }, { states.FolderStates })
 
 return M

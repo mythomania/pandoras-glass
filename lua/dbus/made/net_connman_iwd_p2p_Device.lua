@@ -23,20 +23,20 @@ local reading = {}
 
 function reading.SonE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_on)
 	from:struct()
 	local struct = { item1 = from:o(), item2 = from:n() }
 	--: is(struct, Struct_on)
 	return struct
 end
---: is_function(reading.SonE, { wire.Reader }, { Struct_on })
 
 function reading.aSonE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_on))
 	local list = wire.items(from, 8, reading.SonE)
 	--: is(list, List(Struct_on))
 	return list
 end
---: is_function(reading.aSonE, { wire.Reader }, { List(Struct_on) })
 
 function call.GetPeers(object, options, done)
 	--: is(object, services.Object)
@@ -132,6 +132,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -146,7 +147,6 @@ local function read_onto(old, from)
 		AvailableConnections = calls.newer(all.AvailableConnections, old.AvailableConnections)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

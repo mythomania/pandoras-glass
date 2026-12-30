@@ -15,6 +15,7 @@ local M = {}
 
 local function price_of(fact)
 	--: is(fact, facts.Fact)
+	--: returns(Optional(stores.Price))
 	local offer = facts.thing(fact, "offers")
 	if not offer then return nil end
 	local currency, text = facts.text(offer, "priceCurrency"), facts.text(offer, "price") or facts.text(offer, "lowPrice")
@@ -22,26 +23,27 @@ local function price_of(fact)
 	local amount = amounts.read(currency, text)
 	return amount and { amount = amount, usual = nil } or nil
 end
---: is_function(price_of, { facts.Fact }, { Optional(stores.Price) })
 
 local function is_a(fact, kinds)
 	--: is(fact, facts.Fact)
 	--: is(kinds, Set(String))
+	--: returns(Boolean)
 	for _, one in ipairs(fact.kinds) do if kinds[one] then return true end end
 	return false
 end
---: is_function(is_a, { facts.Fact, Set(String) }, { Boolean })
 local THINGS = { Product = true, ProductGroup = true, IndividualProduct = true, Book = true, VideoGame = true, SoftwareApplication = true, Game = true }
 --: is(THINGS, Set(String))
 
 function M.offers(web, page)
 	--: is(web, pages.Web)
 	--: is(page, pages.Page)
+	--: returns(List(stores.Offer))
 	local all = {}
 	--: is(all, List(stores.Offer))
 	local function add(fact, depth)
 		--: is(fact, facts.Fact)
 		--: is(depth, Number)
+		--: returns()
 		if is_a(fact, THINGS) then
 			local maker = facts.thing(fact, "brand") or facts.thing(fact, "manufacturer") or facts.thing(fact, "author")
 			local by = maker and facts.text(maker, "name") or facts.text(fact, "brand")
@@ -71,17 +73,17 @@ function M.offers(web, page)
 			add(one.thing, depth + 1)
 		end
 	end
-	--: is_function(add, { facts.Fact, Number }, {})
 	for _, one in ipairs(page.facts) do add(one, 1) end
 	return all
 end
---: is_function(M.offers, { pages.Web, pages.Page }, { List(stores.Offer) })
 
 function M.store(options)
 	--: is(options, Options)
+	--: returns(stores.Store)
 	local web = options.web
 	local function part_of(page)
 		--: is(page, pages.Page)
+		--: returns(results.Done(results.Part(stores.Offer)))
 		local next_link = nil
 		--: is(next_link, Optional(pages.Link))
 		for _, link in ipairs(page.links) do if (" " .. link.relation .. " "):find(" next ", 1, true) then next_link = link end end
@@ -90,7 +92,6 @@ function M.store(options)
 			return following.open(function(result) if result.is == "done" then told(part_of(result.value)) else told(result) end end)
 		end or nil)
 	end
-	--: is_function(part_of, { pages.Page }, { results.Done(results.Part(stores.Offer)) })
 	return { name = options.name, search = function(words, told)
 		local steps = results.steps()
 		steps.now(web.open(options.search_page_address, function(result)
@@ -110,6 +111,5 @@ function M.store(options)
 		return steps.running
 	end }
 end
---: is_function(M.store, { Options }, { stores.Store })
 
 return M

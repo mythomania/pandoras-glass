@@ -66,9 +66,9 @@ local function named(names, name, what)
 	--: is(names, Map(String, Number))
 	--: is(name, String)
 	--: is(what, String)
+	--: returns(Number)
 	return names[name] or error("a popup has no " .. what .. " " .. tostring(name), 0)
 end
---: is_function(named, { Map(String, Number), String, String }, { Number })
 
 -- Converts a size from device to logical pixels, rounded up. The scale is a rounded
 -- fraction, so the result for a whole number can be slightly too large.
@@ -77,10 +77,11 @@ local function logical(size, scale) return max(1, ceil(size / scale - 1e-6)) end
 -- Converts the range [from, to) from device to logical pixels, limited to a parent of
 -- this size, and at least 1 long: otherwise the compositor ends the connection.
 local function inside(from, to, scale, size)
+	--: is(from, Number); is(to, Number); is(scale, Number); is(size, Number)
+	--: returns(Number, Number)
 	local a = max(0, min(floor(from / scale), size - 1))
 	return a, max(a + 1, min(ceil(to / scale), size))
 end
---: is_function(inside, { Number, Number, Number, Number }, { Number, Number })
 
 local NONE = { top = 0, right = 0, bottom = 0, left = 0 }
 --: is(NONE, Margin)
@@ -88,35 +89,37 @@ local NONE = { top = 0, right = 0, bottom = 0, left = 0 }
 -- Converts a margin to whole logical pixels.
 local function logical_margin(m, scale)
 	--: is(m, Optional(Margin))
+	--: is(scale, Number)
+	--: returns(Margin)
 	if not m then return NONE end
 	local function whole(v) return max(0, ceil(v / scale - 1e-6)) end
 	return { top = whole(m.top), right = whole(m.right), bottom = whole(m.bottom), left = whole(m.left) }
 end
---: is_function(logical_margin, { Optional(Margin), Number }, { Margin })
 
 -- Where a place is if nothing is in the way, in logical pixels, relative to what it belongs to.
 local function unhindered(place, w, h, scale)
 	--: is(place, Place); is(w, Number); is(h, Number); is(scale, Number)
+	--: returns(Number, Number)
 	local r, anchor, gravity = place.rect, place.anchor, place.gravity
 	local x = anchor:find("left") and r.x or anchor:find("right") and r.x + r.w or r.x + r.w / 2
 	local y = anchor:find("top") and r.y or anchor:find("bottom") and r.y + r.h or r.y + r.h / 2
 	x, y = (x + (place.dx or 0)) / scale, (y + (place.dy or 0)) / scale
 	return gravity:find("left") and x - w or gravity:find("right") and x or x - w / 2, gravity:find("top") and y - h or gravity:find("bottom") and y or y - h / 2
 end
---: is_function(unhindered, { Place, Number, Number, Number }, { Number, Number })
 
 -- The other side of an anchor or a gravity along one axis: a and b are "left" and "right", or "top" and "bottom".
 local function flipped(side, a, b)
 	--: is(side, String); is(a, String); is(b, String)
+	--: returns(String)
 	if side:find(a) then return (side:gsub(a, b)) end
 	return (side:gsub(b, a))
 end
---: is_function(flipped, { String, String, String }, { String })
 
 -- Where a place of this size is in `room`, by the rules of xdg_positioner: on the other side of its anchor if it has room only there, then slid into the room, each where the place
 -- allows it. What is larger than the room begins where the room does. Logical pixels, relative to the window; scale: the window's.
 local function fitted(place, w, h, scale, room)
 	--: is(place, Place); is(w, Number); is(h, Number); is(scale, Number); is(room, popups.Rect)
+	--: returns(Number, Number)
 	local can = {} --: is(can, Set(String))
 	for _, name in ipairs(place.adjust or {}) do can[name] = true end
 	local x, y = unhindered(place, w, h, scale)
@@ -133,7 +136,6 @@ local function fitted(place, w, h, scale, room)
 	if can.slide_y then y = max(room.y, min(y, bottom - h)) end
 	return floor(x + 0.5), floor(y + 0.5)
 end
---: is_function(fitted, { Place, Number, Number, Number, popups.Rect }, { Number, Number })
 
 -- Creates an xdg_positioner for a popup of surface `on`, whose margin is `around` in logical
 -- pixels. The caller has to destroy it.
@@ -141,6 +143,7 @@ function Popups:positioner(on, around, place)
 	--: is(on, Surface)
 	--: is(around, Margin)
 	--: is(place, Place)
+	--: returns(Number, Boolean)
 	local conn, wm, scale, r = self.shared.conn, self.wm, on.scale, place.rect
 	-- The protocol counts from its window geometry.
 	local w, h = (on.shown_w or on.logical_w) - around.left - around.right, (on.shown_h or on.logical_h) - around.top - around.bottom
@@ -163,11 +166,11 @@ function Popups:positioner(on, around, place)
 	if wm.version >= 3 then conn:send(id, 7) end -- set_reactive
 	return id, is_cut
 end
---: is_function(Popups.positioner, { Popups, Surface, Margin, Place }, { Number, Boolean })
 
 -- Opens what a place asks for as a part of the window: a wl_subsurface that draws by itself (desync). Its position counts from the window's top left corner and takes effect when the window commits.
 function Popups:open_attached(place, subcompositor)
 	--: is(place, Place); is(subcompositor, Number)
+	--: returns(Popup)
 	local shared, tell, on = self.shared, self.tell, self.surface
 	local conn = shared.conn
 	local surface = surfaces(shared, logical(place.w, on.scale), logical(place.h, on.scale), on.scale, place.translucent or false)
@@ -193,7 +196,6 @@ function Popups:open_attached(place, subcompositor)
 	surface:resized()
 	return popup
 end
---: is_function(Popups.open_attached, { Popups, Place, Number }, { Popup })
 
 function Popups:open(parent, place)
 	--: is(parent, Optional(Popup))
@@ -349,8 +351,10 @@ function Popups:run(now)
 	self.again_at = #self.list > 0 and (self.left > 0 or self.is_carried) and now + AGAIN_MS or is_hindered and now + RECHECK_MS or nil
 end
 
-function Popups:next_ms() return self.is_asked and 0 or self.again_at end
---: is_function(Popups.next_ms, { Popups }, { Optional(Number) })
+function Popups:next_ms()
+	--: returns(Optional(Number))
+	return self.is_asked and 0 or self.again_at
+end
 
 function Popups:close(told)
 	--: is(told, Optional(Boolean))
@@ -428,8 +432,10 @@ end
 
 function Popup:ready() return self.configured and not self.closed and self.surface:ready() end
 
-function Popup:is_placed() return self.configured and not self.later and self.answered == self.asked end
---: is_function(Popup.is_placed, { Popup }, { Boolean })
+function Popup:is_placed()
+	--: returns(Boolean)
+	return self.configured and not self.later and self.answered == self.asked
+end
 
 function Popup:show(list, changed)
 	--: is(list, lists.DisplayList)
@@ -440,6 +446,7 @@ end
 -- What is over the window is drawn with its effects by the window itself (backdrop.behind).
 function Popup:blur(parts)
 	--: is(parts, List(popups.Part))
+	--: returns(Boolean)
 	local all, surface = self.popups, self.surface
 	local of_window = all.blurred
 	if self.closed or not of_window or not self.blurred and (#parts == 0 or not of_window.can) then return false end
@@ -450,7 +457,6 @@ function Popup:blur(parts)
 	local but = { x = -x, y = -y, w = window.shown_w or window.logical_w, h = window.shown_h or window.logical_h } --: is(but, popups.Rect)
 	return own:set(surface.id, parts, but)
 end
---: is_function(Popup.blur, { Popup, List(popups.Part) }, { Boolean })
 
 function Popup:move_later()
 	local later = self.later
@@ -474,6 +480,7 @@ function Popup:open_popup(place) return self.popups:open(self, place) end
 
 -- Puts a part of the window where its place is in the room of the screen, with its place's size. Returns whether the window has to commit for it.
 function Popup:settle()
+	--: returns(Boolean)
 	local all, surface, place = self.popups, self.surface, self.place
 	local room, scale = all.around, all.surface.scale
 	local w, h = logical(place.w, scale), logical(place.h, scale)
@@ -486,7 +493,6 @@ function Popup:settle()
 	all.shared.conn:send(self.id, 1, u32(x) .. u32(y)) -- set_position
 	return true
 end
---: is_function(Popup.settle, { Popup }, { Boolean })
 
 function Popup:move(place)
 	--: is(place, Place)

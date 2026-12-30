@@ -30,6 +30,7 @@ local BEGINS = { ["\127ELF"] = true, ["\207\250\237\254"] = true, ["\206\250\237
 
 function M.find_inside(folder, told)
 	--: is(folder, folders.Folder); is(told, results.Told(folders.Folder))
+	--: returns(results.Running)
 	return folder.find_one("extension", function(found)
 		if found.is ~= "done" then return told(found) end
 		local entry = found.value
@@ -37,30 +38,32 @@ function M.find_inside(folder, told)
 		told(results.done(entry))
 	end)
 end
---: is_function(M.find_inside, { folders.Folder, results.Told(folders.Folder) }, { results.Running })
 
 function M.read(folder, told)
 	--: is(folder, folders.Folder); is(told, results.Told(ExtensionPackage))
+	--: returns(results.Running)
 	local steps = results.steps()
 
 	-- The text of a file, at most this much of it, and whether that is all.
 	local function read_text(file, most, next_)
 		--: is(file, files.File); is(most, Number); is(next_, Function({ String, Boolean }, {}))
+		--: returns()
 		steps.now(file.read_part({ from_byte = 0, count_bytes = most + 1 }, function(read)
 			if read.is ~= "done" then return told(read) end
 			next_(read.value:sub(1, most), #read.value <= most)
 		end))
 	end
-	--: is_function(read_text, { files.File, Number, Function({ String, Boolean }, {}) }, {})
 
 	local function count(manifest, readme)
 		--: is(manifest, manifests.ExtensionManifest); is(readme, Optional(String))
+		--: returns()
 		local package = { package_manifest = manifest, readme_text = readme, file_count = 0, content_bytes = 0, is_all_counted = true, compiled_files = {} } --: is(package, ExtensionPackage)
 		local waiting = { { unread_folder = folder, path_there = "" } } --: is(waiting, List({ unread_folder = folders.Folder, path_there = String }))
 		local nameless = {} --: is(nameless, List({ nameless_file = files.File, nameless_path = String }))
 		-- One that can't be read isn't what the page is for, so it's left out.
 		local function look_into(i)
 			--: is(i, Number)
+			--: returns()
 			local one = nameless[i]
 			if not one then
 				table.sort(package.compiled_files)
@@ -72,8 +75,8 @@ function M.read(folder, told)
 				look_into(i + 1)
 			end))
 		end
-		--: is_function(look_into, { Number }, {})
 		local function look()
+			--: returns()
 			local place = table.remove(waiting)
 			if not place then return look_into(1) end
 			steps.now(results.list_all(place.unread_folder.list, function(listed)
@@ -97,10 +100,8 @@ function M.read(folder, told)
 				look()
 			end))
 		end
-		--: is_function(look, {}, {})
 		look()
 	end
-	--: is_function(count, { manifests.ExtensionManifest, Optional(String) }, {})
 
 	steps.now(results.list_all(folder.list, function(listed)
 		if listed.is ~= "done" then return told(listed) end
@@ -118,6 +119,7 @@ function M.read(folder, told)
 			if not is_all then return told(results.failed("its package.json is too large")) end
 			local function go_on(translated)
 				--: is(translated, Optional(String))
+				--: returns()
 				local manifest, why = manifests.read(text, translated)
 				if not manifest then return told(results.failed(why or "its package.json can't be read")) end
 				local file = readme
@@ -127,7 +129,6 @@ function M.read(folder, told)
 					count(manifest, is_whole and read or read:match("^(.*)\n") or "")
 				end)
 			end
-			--: is_function(go_on, { Optional(String) }, {})
 			local file = translations
 			if not file then return go_on(nil) end
 			read_text(file.file, MOST_JSON, function(translated, is_whole) go_on(is_whole and translated or nil) end)
@@ -135,6 +136,5 @@ function M.read(folder, told)
 	end))
 	return steps.running
 end
---: is_function(M.read, { folders.Folder, results.Told(ExtensionPackage) }, { results.Running })
 
 return M

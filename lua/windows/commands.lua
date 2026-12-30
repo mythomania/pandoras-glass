@@ -39,9 +39,9 @@ local WHY = { [2] = "missing", [3] = "missing", [5] = "not_allowed", [8] = "not_
 --: is(WHY, Map(Number, Refusal))
 local function refusal(code)
 	--: is(code, Optional(Number))
+	--: returns(Refusal)
 	return WHY[math.abs(code or 0)] or "wrong"
 end
---: is_function(refusal, { Optional(Number) }, { Refusal })
 
 return function(opts)
 	--: is(opts, Options)
@@ -53,10 +53,12 @@ return function(opts)
 	-- What is there now, in the places that a program may write to.
 	local function snapshot(wanted)
 		--: is(wanted, List(Place))
+		--: returns(Snapshot)
 		local seen = {} --: is(seen, Map(String, Seen))
 		local count, is_whole = 0, true
 		local function look(at)
 			--: is(at, String)
+			--: returns()
 			local status = files.status(at)
 			if not status then return end
 			count = count + 1
@@ -70,13 +72,12 @@ return function(opts)
 				end
 			else seen[at] = { size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns } end
 		end
-		--: is_function(look, { String }, {})
 		for _, place in ipairs(wanted) do look(place.path) end
 		return { files = seen, is_whole = is_whole }
 	end
-	--: is_function(snapshot, { List(Place) }, { Snapshot })
 	local function compare(before, after)
 		--: is(before, Snapshot); is(after, Snapshot)
+		--: returns(Changes)
 		local list = {} --: is(list, List(Change))
 		for at, now in pairs(after.files) do
 			local was = before.files[at]
@@ -89,10 +90,10 @@ return function(opts)
 		table.sort(list, function(a, b) return a.path < b.path end)
 		return { list = list, is_whole = before.is_whole and after.is_whole }
 	end
-	--: is_function(compare, { Snapshot, Snapshot }, { Changes })
 
 	local function shut(program, handed, has_network)
 		--: is(program, String); is(handed, List(Place)); is(has_network, Boolean)
+		--: returns(Optional(win.win_container), Optional(String), Optional(Refusal))
 		local container, code = c.win_shut("pdog." .. hash.hex(opts.random(16)), has_network and 1 or 0, opts.notes)
 		if not container then return nil, "it can't be shut in: " .. why_of(code), refusal(code) end
 		-- What comes with it is usually beside it.
@@ -108,12 +109,12 @@ return function(opts)
 		end
 		return container, nil, nil
 	end
-	--: is_function(shut, { String, List(Place), Boolean }, { Optional(win.win_container), Optional(String), Optional(Refusal) })
 
 	local Run = {}
 	Run.__index = Run
 	local function send(self)
 		--: is(self, Run)
+		--: returns()
 		local to = self.program.to
 		while #self.queue > 0 do
 			local first = self.queue[1] or ""
@@ -131,7 +132,6 @@ return function(opts)
 		-- What was given to the pipe still arrives.
 		if self.is_input_done then to:close() end
 	end
-	--: is_function(send, { Run }, {})
 	function Run:write(bytes)
 		--: is(bytes, String)
 		if self.is_input_done or bytes == "" then return end
@@ -149,6 +149,7 @@ return function(opts)
 	-- Takes what a pipe has. told: nil if nobody wants it, but it has to be taken, or the program stands still.
 	local function take(self, which)
 		--: is(self, Run); is(which, Number)
+		--: returns()
 		local stream = which == 1 and self.program.from or self.program.said
 		local told, got = self.told[which], 0
 		while got < MOST_AT_ONCE and not self.is_held do
@@ -163,7 +164,6 @@ return function(opts)
 			if told then told(piece) end
 		end
 	end
-	--: is_function(take, { Run, Number }, {})
 	local function hear(self)
 		--: is(self, Run)
 		for which in pairs(self.is_open) do
@@ -193,6 +193,7 @@ return function(opts)
 	Program.__index = Program
 	function Program:run(call, how, on)
 		--: is(call, Call); is(how, How); is(on, On)
+		--: returns(Optional(Run), Optional(String), Optional(Refusal))
 		if call.program ~= self.name then return nil, "this is " .. self.name .. ", and the call is for " .. call.program, "wrong" end
 		local writable, handed = {}, { how.directory } --: is(writable, List(Place)); is(handed, List(Place))
 		for _, place in ipairs(call.places) do handed[#handed + 1] = place end
@@ -264,18 +265,17 @@ return function(opts)
 		run.look()
 		return run, nil, nil
 	end
-	--: is_function(Program.run, { Program, Call, How, On }, { Optional(Run), Optional(String), Optional(Refusal) })
 	--: extends(Program, running.Program)
 
 	-- The name of a program can go without its ending, as people write it.
 	local function open(where)
 		--: is(where, String)
+		--: returns(Optional(running.Program), Optional(String), Optional(Refusal))
 		if not path.is_abs(where) then return nil, "a program needs an absolute path", "wrong" end
 		-- What has no ending could be a script for another system beside it.
 		local own = files.kind(where .. ".exe") == "file" and where .. ".exe" or files.kind(where) == "file" and where or nil
 		if not own then return nil, where .. " isn't there", "missing" end
 		return setmetatable({ path = own, name = where:match("[^/]*$") or where, is_shut_in = opts.is_shut_in }, Program), nil, nil
 	end
-	--: is_function(open, { String }, { Optional(running.Program), Optional(String), Optional(Refusal) })
 	return { place = places.give, open = open }
 end

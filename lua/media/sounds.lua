@@ -50,6 +50,7 @@ local M = {}
 
 function M.seconds_of(sound)
 	--: is(sound, Sound)
+	--: returns(Optional(Number))
 	if sound.is == "given" then return sound.source.seconds
 	elseif sound.is == "silence" or sound.is == "tone" or sound.is == "noise" then return nil
 	elseif sound.is == "mixed" then
@@ -78,10 +79,10 @@ function M.seconds_of(sound)
 		else return seconds end
 	end
 end
---: is_function(M.seconds_of, { Sound }, { Optional(Number) })
 
 function M.channels_of(sound)
 	--: is(sound, Sound)
+	--: returns(Number)
 	if sound.is == "given" then return sound.source.channels
 	elseif sound.is == "silence" or sound.is == "tone" or sound.is == "noise" then return 1
 	elseif sound.is == "rearranged" then return #sound.channels
@@ -95,10 +96,12 @@ function M.channels_of(sound)
 		return most
 	else return M.channels_of(sound.sound) end
 end
---: is_function(M.channels_of, { Sound }, { Number })
 
-function M.of_decibels(decibels) return 10 ^ (decibels / 20) end
---: is_function(M.of_decibels, { Number }, { Number })
+function M.of_decibels(decibels)
+	--: is(decibels, Number)
+	--: returns(Number)
+	return 10 ^ (decibels / 20)
+end
 
 -- Straight lines between so many points of a sine are at most 0.0001 beside it.
 local POINTS = 64
@@ -108,6 +111,7 @@ function M.crossfaded(a, a_seconds, b, for_seconds)
 	--: is(a_seconds, Number)
 	--: is(b, Sound)
 	--: is(for_seconds, Number)
+	--: returns(Sound)
 	local start, down, up = max(0, a_seconds - for_seconds), {}, {}
 	--: is(down, List(values.Point))
 	--: is(up, List(values.Point))
@@ -121,24 +125,27 @@ function M.crossfaded(a, a_seconds, b, for_seconds)
 	local second = { is = "louder", sound = b, times = { is = "moving", points = up } } --: is(second, Louder)
 	return { is = "mixed", sounds = { first, { is = "sequence", parts = { { sound = { is = "silence" }, seconds = start }, { sound = second, seconds = nil } } } } }
 end
---: is_function(M.crossfaded, { Sound, Number, Sound, Number }, { Sound })
 
 function M.changed_only(from, to, from_seconds, to_seconds)
 	--: is(from, Sound)
 	--: is(to, Sound)
 	--: is(from_seconds, Number)
 	--: is(to_seconds, Number)
+	--: returns(Sound)
 	return { is = "sequence", parts = { { sound = from, seconds = from_seconds }, { sound = { is = "in time", sound = to, from_seconds = from_seconds, speed = nil }, seconds = to_seconds - from_seconds },
 		{ sound = { is = "in time", sound = from, from_seconds = to_seconds, speed = nil }, seconds = nil } } }
 end
---: is_function(M.changed_only, { Sound, Sound, Number, Number }, { Sound })
 
-local function is_number(value) return value == value and value ~= math.huge and value ~= -math.huge end
---: is_function(is_number, { Number }, { Boolean })
+local function is_number(value)
+	--: is(value, Number)
+	--: returns(Boolean)
+	return value == value and value ~= math.huge and value ~= -math.huge
+end
 
 -- What the sounds in it have is found by themselves.
 local function own_problem(sound)
 	--: is(sound, Sound)
+	--: returns(Optional(String))
 	if sound.is == "tone" then return not (is_number(sound.hz) and sound.hz > 0) and "a tone needs a frequency above 0" or nil
 	elseif sound.is == "noise" then return not (is_number(sound.seed) and is_number(sound.standard_deviation) and sound.standard_deviation >= 0) and "noise needs a seed, and a deviation that isn't below 0" or nil
 	elseif sound.is == "louder" then return values.problem_of(sound.times)
@@ -162,10 +169,10 @@ local function own_problem(sound)
 		return nil
 	else return nil end
 end
---: is_function(own_problem, { Sound }, { Optional(String) })
 
 function M.problem_of(sound)
 	--: is(sound, Sound)
+	--: returns(Optional(String))
 	local why = own_problem(sound)
 	if why then return why end
 	local inside = {} --: is(inside, List(Sound))
@@ -179,6 +186,5 @@ function M.problem_of(sound)
 	end
 	return nil
 end
---: is_function(M.problem_of, { Sound }, { Optional(String) })
 
 return M

@@ -34,12 +34,13 @@ local QUIET = { init = true, status = true, thinking_tokens = true, task_started
 
 function M.time(text)
 	--: is(text, Optional(String))
+	--: returns(Optional(Number))
 	return text and times.seconds(text) or nil
 end
---: is_function(M.time, { Optional(String) }, { Optional(Number) })
 
 local function text_in(value)
 	--: is(value, Optional(Json))
+	--: returns(String)
 	local whole = text_of(value)
 	if whole then return whole end
 	local all = {}
@@ -50,11 +51,11 @@ local function text_in(value)
 	end
 	return table.concat(all, "\n")
 end
---: is_function(text_in, { Optional(Json) }, { String })
 
 local function with_edits(path, edits)
 	--: is(path, String)
 	--: is(edits, List(Json))
+	--: returns(sessions.Doing)
 	local parts = {}
 	--: is(parts, List(sessions.Part))
 	for _, one in ipairs(edits) do
@@ -63,13 +64,13 @@ local function with_edits(path, edits)
 	end
 	return { is = "changes", files = { { is = "edited", path = path, parts = parts } } }
 end
---: is_function(with_edits, { String, List(Json) }, { sessions.Doing })
 
 function M.doing(tool_name, input, directory, session)
 	--: is(tool_name, String)
 	--: is(input, Json)
 	--: is(directory, Optional(String))
 	--: is(session, Optional(sessions.Session))
+	--: returns(sessions.Doing)
 	local own = fields_of(input) or NONE
 	local path, command, content, task = text_of(own.file_path), text_of(own.command), text_of(own.content), text_of(own.prompt)
 	if tool_name == "Bash" and command then return { is = "runs", command = command, directory = directory } end
@@ -80,23 +81,23 @@ function M.doing(tool_name, input, directory, session)
 	if (tool_name == "Agent" or tool_name == "Task") and task then return { is = "delegates", task = task, session = session } end
 	return { is = "other", name = tool_name, given = json.write(input) }
 end
---: is_function(M.doing, { String, Json, Optional(String), Optional(sessions.Session) }, { sessions.Doing })
 
 function M.finished(known, entry, ends)
 	--: is(known, known_ones.Known)
 	--: is(entry, sessions.Entry)
 	--: is(ends, Ends)
+	--: returns(sessions.Entry)
 	local id = known.entry_id(entry)
 	if entry.is ~= "action" or not id then return entry end
 	local files = ends.files
 	local changed = { is = "changes", files = files or {} } --: is(changed, sessions.Doing)
 	return known.action(id, files and entry.does.is == "changes" and ends.how == "done" and changed or entry.does, ends.how, ends.result)
 end
---: is_function(M.finished, { known_ones.Known, sessions.Entry, Ends }, { sessions.Entry })
 
 -- What a result says besides the text for the agent: only that has the change as it was made.
 local function files_in(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(sessions.FileChange)))
 	local own = fields_of(value) or NONE
 	local path, hunks, content = text_of(own.filePath), items_of(own.structuredPatch), text_of(own.content)
 	if not path or not hunks then return nil end
@@ -109,11 +110,11 @@ local function files_in(value)
 	end
 	return { { is = "edited", path = path, parts = patches.parts(lines) } }
 end
---: is_function(files_in, { Optional(Json) }, { Optional(List(sessions.FileChange)) })
 
 -- How the file and the program say it when somebody refused it.
 local function was_refused(line)
 	--: is(line, Fields)
+	--: returns(Boolean)
 	local decision = fields_of(line.permissionDecision)
 	if decision then return decision.decision == "reject" end
 	for _, one in ipairs(items_of(line.tool_result_meta) or {}) do
@@ -122,11 +123,11 @@ local function was_refused(line)
 	end
 	return false
 end
---: is_function(was_refused, { Fields }, { Boolean })
 
 function M.new(known, session_id)
 	--: is(known, known_ones.Known)
 	--: is(session_id, String)
+	--: returns(Function({ Fields, Function({ String }, { Optional(sessions.Session) }) }, { List(Piece) }))
 	return function(line, find_session)
 		--: is(line, Fields)
 		--: is(find_session, Function({ String }, { Optional(sessions.Session) }))
@@ -137,14 +138,14 @@ function M.new(known, session_id)
 		local function id(part, point)
 			--: is(part, Number)
 			--: is(point, Optional(String))
+			--: returns(known_ones.Id)
 			return { session = session_id, id = uuid .. " " .. part, point = point, at_unix_seconds = at }
 		end
-		--: is_function(id, { Number, Optional(String) }, { known_ones.Id })
 		local function tell(entry)
 			--: is(entry, sessions.Entry)
+			--: returns()
 			all[#all + 1] = { is = "entry", entry = entry }
 		end
-		--: is_function(tell, { sessions.Entry }, {})
 		if kind == "system" then
 			local what = text_of(line.subtype) or "system"
 			if what == "compact_boundary" then tell(known.notice(id(1), "What was said before was summed up for the agent", false))
@@ -193,6 +194,5 @@ function M.new(known, session_id)
 		return all
 	end
 end
---: is_function(M.new, { known_ones.Known, String }, { Function({ Fields, Function({ String }, { Optional(sessions.Session) }) }, { List(Piece) }) })
 
 return M

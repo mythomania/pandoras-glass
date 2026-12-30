@@ -12,11 +12,11 @@ local MARK, HEAD = "netscape%-bookmark%-file", 1024
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(List(sources.Bookmark)), Optional(String))
 	if not text:sub(1, HEAD):lower():find(MARK) then return nil, "not an exported bookmarks file" end
 	local all = {} --: is(all, List(sources.Bookmark))
 	for _, entry in ipairs((netscape.read(text))) do all[#all + 1] = { id = entry.note, address = entry.note, properties = entry.properties } end
 	return all, nil
 end
---: is_function(M.read, { String }, { Optional(List(sources.Bookmark)), Optional(String) })
 
 return M

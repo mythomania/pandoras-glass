@@ -252,6 +252,7 @@ end
 
 function M.open(options)
 	--: is(options, Options)
+	--: returns(Optional(Kept), Optional(String))
 	local database, why = rows.open(options.library, options.path)
 	if not database then return nil, why end
 	local db, version = database, 0
@@ -355,7 +356,6 @@ function M.open(options)
 	if options.is_helped then db:run(("pragma wal_autocheckpoint = %d"):format(LOG_PAGES)) end
 	return self
 end
---: is_function(M.open, { Options }, { Optional(Kept), Optional(String) })
 
 function Kept:close()
 	self.database:close()
@@ -397,6 +397,7 @@ end
 
 function Kept:name(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	local known = self.names[text]
 	if known then return known end
 	local query = self:query("name")
@@ -405,7 +406,6 @@ function Kept:name(text)
 	self.names[text], self.texts[n] = n, text
 	return n
 end
---: is_function(Kept.name, { Kept, String }, { Optional(Number) })
 
 function Kept:add_name(text)
 	--: is(text, String)
@@ -448,6 +448,7 @@ end
 
 function Kept:find(id)
 	--: is(id, String)
+	--: returns(Optional(Number))
 	local known = self.numbers[id]
 	if known then return known end
 	local query = self:query("find")
@@ -456,7 +457,6 @@ function Kept:find(id)
 	self.numbers[id], self.ids[n] = n, id
 	return n
 end
---: is_function(Kept.find, { Kept, String }, { Optional(Number) })
 
 -- Also one that nothing is said about yet, because something links to it.
 function Kept:add(id)
@@ -485,6 +485,7 @@ end
 function Kept:ids_of(things, count)
 	--: is(things, memories.UInt32s)
 	--: is(count, Number)
+	--: returns(List(String))
 	local ids, places, query, first, last = {}, {}, self:query("ids"), math.huge, 0
 	--: is(ids, List(String))
 	--: is(places, Map(Number, Number))
@@ -505,7 +506,6 @@ function Kept:ids_of(things, count)
 	end)
 	return ids
 end
---: is_function(Kept.ids_of, { Kept, memories.UInt32s, Number }, { List(String) })
 
 -- Whether anything was ever said about it.
 function Kept:is_known(thing)
@@ -540,12 +540,12 @@ end
 local function statement(self, thing, field, source)
 	--: is(self, Kept)
 	--: is(thing, Number); is(field, Number); is(source, Number)
+	--: returns(Optional(Statement), Optional(Number))
 	for i, one in ipairs(self:statements(thing)) do
 		if one.field == field and one.source == source then return one, i end
 	end
 	return nil
 end
---: is_function(statement, { Kept, Number, Number, Number }, { Optional(Statement), Optional(Number) })
 
 local function whole(self, thing, one)
 	--: is(self, Kept)
@@ -561,6 +561,7 @@ end
 local function present(self, thing, field, source, item)
 	--: is(self, Kept)
 	--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
+	--: returns(Optional(String), Optional(Number), Optional(Number))
 	if item == 0 then
 		local one = statement(self, thing, field, source)
 		if one then return whole(self, thing, one), one.made, one.steps end
@@ -570,13 +571,13 @@ local function present(self, thing, field, source, item)
 	end
 	return nil
 end
---: is_function(present, { Kept, Number, Number, Number, Number }, { Optional(String), Optional(Number), Optional(Number) })
 
 -- History -----------------------------------------------------------------------------------------------------------------
 
 function Kept:valid(thing, field, source, item, at)
 	--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
 	--: is(at, Optional(Number))
+	--: returns(Optional(String), Optional(Number))
 	if not at then
 		local value, made = present(self, thing, field, source, item)
 		return value, made
@@ -613,7 +614,6 @@ function Kept:valid(thing, field, source, item, at)
 	for i = #differences, 1, -1 do value = packed.undiffer(differences[i] or "", value) end
 	return value, made_then
 end
---: is_function(Kept.valid, { Kept, Number, Number, Number, Number, Optional(Number) }, { Optional(String), Optional(Number) })
 
 -- All that was ever said about a thing: each address once. field: only of that one.
 function Kept:addresses(thing, field)
@@ -673,6 +673,7 @@ end
 function Kept:heard(thing, field, item, at)
 	--: is(thing, Number); is(field, Number); is(item, Number)
 	--: is(at, Optional(Number))
+	--: returns(Optional(String), Number, Number)
 	local value, made, by = nil, -1, 0
 	--: is(value, Optional(String))
 	local own, own_made = self:valid(thing, field, 0, item, at)
@@ -704,7 +705,6 @@ function Kept:heard(thing, field, item, at)
 	end
 	return value, made, by
 end
---: is_function(Kept.heard, { Kept, Number, Number, Number, Optional(Number) }, { Optional(String), Number, Number })
 
 -- The things in a set, in no order, each with its place among them.
 function Kept:in_set(thing, field, at)
@@ -758,10 +758,10 @@ end
 local function beginning(text, most)
 	--: is(text, String)
 	--: is(most, Number)
+	--: returns(String)
 	while most < #text and (text:byte(most + 1) or 0) % 256 >= 128 and (text:byte(most + 1) or 0) < 192 do most = most - 1 end
 	return text:sub(1, most)
 end
---: is_function(beginning, { String, Number }, { String })
 
 M.beginning = beginning
 
@@ -769,13 +769,13 @@ M.beginning = beginning
 function Kept:sorted_by(thing, field, at)
 	--: is(thing, Number); is(field, Number)
 	--: is(at, Optional(Number))
+	--: returns(rows.Value)
 	local value = self:heard(thing, field, 0, at)
 	local plain = value and packed.plain(value)
 	if type(plain) == "number" then return plain end
 	if type(plain) == "string" then return fold(beginning(plain, SORTED_BY)) end
 	return rows.bytes("")
 end
---: is_function(Kept.sorted_by, { Kept, Number, Number, Optional(Number) }, { rows.Value })
 
 local function rank(value)
 	--: is(value, rows.Value)
@@ -803,6 +803,7 @@ end
 local function rows_of(self, thing)
 	--: is(self, Kept)
 	--: is(thing, Number)
+	--: returns(Rows)
 	local found = {}
 	--: is(found, Rows)
 	local list = self:statements(thing)
@@ -841,7 +842,6 @@ local function rows_of(self, thing)
 	end
 	return found
 end
---: is_function(rows_of, { Kept, Number }, { Rows })
 
 local function add_order(self, kind, field, is_made)
 	--: is(self, Kept)
@@ -985,8 +985,10 @@ function Kept:in_order(kind, field, after, most, f)
 	--: is(after, Optional(Sorted))
 	--: is(f, Function({ Number, Function({}, { rows.Value }) }, {}))
 	local query = self:query(after and "next_sorted" or "first_sorted")
-	local function by() return query:number(2) or query:is_bytes(2) and rows.bytes("") or query:text(2) or "" end
-	--: is_function(by, {}, { rows.Value })
+	local function by()
+		--: returns(rows.Value)
+		return query:number(2) or query:is_bytes(2) and rows.bytes("") or query:text(2) or ""
+	end
 	query:each(after and { kind, field, after.by, after.thing, most } or { kind, field, most }, function()
 		f(query:number(1) or 0, by)
 		return false
@@ -997,11 +999,11 @@ end
 function Kept:on(thing, at)
 	--: is(thing, Number)
 	--: is(at, Optional(Number))
+	--: returns(Optional(Number))
 	local of = self:name("of")
 	local value = of and self:heard(thing, of, 0, at)
 	return value and packed.linked(value) or nil
 end
---: is_function(Kept.on, { Kept, Number, Optional(Number) }, { Optional(Number) })
 
 -- What leads to a thing through a field: at most `most` things with larger numbers than `after`, by their numbers.
 function Kept:linking(field, target, after, most)
@@ -1023,6 +1025,7 @@ end
 -- What a thing says and somebody could look for.
 local function said(self, thing, at)
 	--: is(self, Kept); is(thing, Number); is(at, Optional(Number))
+	--: returns(List(property.Property))
 	local all, seen, kind, where = {}, {}, self:name("kind"), self:name("where")
 	--: is(all, List(property.Property))
 	--: is(seen, Map(Number, Boolean))
@@ -1050,11 +1053,11 @@ local function said(self, thing, at)
 	end
 	return all
 end
---: is_function(said, { Kept, Number, Optional(Number) }, { List(property.Property) })
 
 -- What somebody could find a thing by, after a change or now, for property.fits_folded.
 function Kept:says(thing, at)
 	--: is(thing, Number); is(at, Optional(Number))
+	--: returns(List(property.Property))
 	if at or self.current then return property.folded(said(self, thing, at)) end
 	local known = self.folded
 	if known and known.thing == thing then return known.properties end
@@ -1064,7 +1067,6 @@ function Kept:says(thing, at)
 	self.folded = folded
 	return properties
 end
---: is_function(Kept.says, { Kept, Number, Optional(Number) }, { List(property.Property) })
 
 function Kept:is_unread(thing)
 	--: is(thing, Number)
@@ -1207,12 +1209,12 @@ end
 -- The connection that is used, with all that belongs to it.
 local function side_of(self)
 	--: is(self, Kept)
+	--: returns(Side)
 	return { database = self.database, queries = self.queries, records = self.records, changed_at = self.changed_at, remembered = self.remembered,
 		waiting = self.waiting, before = self.before, items = self.items, written = self.written, waits = self.waits, ids = self.ids, numbers = self.numbers,
 		names = self.names, texts = self.texts, makers = self.makers, orders = self.orders, orders_read = self.orders_read, unmade = self.unmade,
 		folded = self.folded, current = self.current }
 end
---: is_function(side_of, { Kept }, { Side })
 
 local function use(self, side)
 	--: is(self, Kept)
@@ -1259,6 +1261,7 @@ end
 -- Goes on with the change that isn't done, for about so long. -> whether it's stored now; an error if it failed
 function Kept:go_on(ms)
 	--: is(ms, Number)
+	--: returns(Boolean)
 	local going = self.going
 	if not going then error("no change is under way", 0) end
 	going.until_ms = self.now_ms() + ms
@@ -1275,7 +1278,6 @@ function Kept:go_on(ms)
 	self.going = nil
 	return going.finish()
 end
---: is_function(Kept.go_on, { Kept, Number }, { Boolean })
 
 -- A change that takes long can stand still here for a while. Everybody else goes on, and sees nothing of it.
 function Kept:pause()
@@ -1285,11 +1287,11 @@ end
 
 -- How many values the change that is under way has written, and of how many, if that's known; nil if there is none.
 function Kept:progress()
+	--: returns(Optional(Number), Optional(Number))
 	local going = self.going
 	if not going then return nil end
 	return going.wrote, going.of
 end
---: is_function(Kept.progress, { Kept }, { Optional(Number), Optional(Number) })
 
 -- Whoever writes knows how many values it will be.
 function Kept:expect(count)
@@ -1304,6 +1306,7 @@ function Kept:change(making, f, is_again, ms)
 	--: is(f, Function({}, {}))
 	--: is(is_again, Optional(Boolean))
 	--: is(ms, Optional(Number))
+	--: returns(Boolean)
 	if self.current then error("a change inside of a change", 0) end
 	-- This process is the one that writes.
 	if self.going then return false end
@@ -1340,6 +1343,7 @@ function Kept:change(making, f, is_again, ms)
 		end)
 	end
 	local function finish()
+		--: returns(Boolean)
 		self.current = nil
 		if is_again then database:wait(WAIT_MS) end
 		if done == "locked" then return false end
@@ -1361,7 +1365,6 @@ function Kept:change(making, f, is_again, ms)
 		end
 		return true
 	end
-	--: is_function(finish, {}, { Boolean })
 	if is_again then database:wait(0) end
 	local function pause() end
 	local going = { go_on = function() return true end, pause = pause, until_ms = 0, wrote = 0, of = nil, side = nil, finish = finish }
@@ -1373,12 +1376,12 @@ function Kept:change(making, f, is_again, ms)
 	self.going = going
 	return self:go_on(ms or math.huge)
 end
---: is_function(Kept.change, { Kept, Making, Function({}, {}), Optional(Boolean), Optional(Number) }, { Boolean })
 
 -- Who made a change. What takes back another has no undo of its own.
 local function maker_of(self, n)
 	--: is(self, Kept)
 	--: is(n, Number)
+	--: returns(Maker)
 	local known = self.makers[n]
 	if known then return known end
 	local query = self:query("maker")
@@ -1389,13 +1392,13 @@ local function maker_of(self, n)
 	if self.made > MAKERS then self.makers, self.made = { [n] = maker }, 1 end
 	return maker
 end
---: is_function(maker_of, { Kept, Number }, { Maker })
 
 -- Whose word a value is that was written by the change `made`: whoever takes something back says again what somebody said before, and doesn't
 -- mean it themselves. -> the number of that change
 function Kept:whose(address, value, made)
 	--: is(address, Address)
 	--: is(value, String); is(made, Number)
+	--: returns(Number)
 	local by = made
 	while true do
 		local current = self.current
@@ -1406,7 +1409,6 @@ function Kept:whose(address, value, made)
 		by = when
 	end
 end
---: is_function(Kept.whose, { Kept, Address, String, Number }, { Number })
 
 -- Whether somebody else can take back what is said here already, so that whoever says the same has to be noted, too.
 local function is_others(self, address, value, made)
@@ -1549,6 +1551,7 @@ end
 -- whether nothing was done as another process is in the way
 function Kept:finish_erasing(remove)
 	--: is(remove, Function({ String, Number }, {}))
+	--: returns(Boolean, Boolean)
 	if self.current or self.going then return false, false end
 	local query = self:query("next_dropped")
 	if query:one({}) then
@@ -1569,7 +1572,6 @@ function Kept:finish_erasing(remove)
 	if is_locked or not at_once(self, function() self:query("set_erased"):run({ 0 }) end) then return true, true end
 	return false, false
 end
---: is_function(Kept.finish_erasing, { Kept, Function({ String, Number }, {}) }, { Boolean, Boolean })
 
 -- Whether a change ever named it. Whoever wants to be sure for longer has to ask inside of a change.
 function Kept:is_content(hash)
@@ -1585,18 +1587,19 @@ end
 
 function Kept:changed(n)
 	--: is(n, Number)
+	--: returns(Optional(Changed))
 	local query = self:query("change")
 	if not query:one({ n }) then return nil end
 	local time, says, program, version, wrote = query:number(1) or 0, query:text(2) or "", query:number(3) or 0, query:number(4) or 0, query:text(5) or ""
 	return { n = n, time = time, says = says, program = self:program(program), version = self:text(version), wrote = wrote }
 end
---: is_function(Kept.changed, { Kept, Number }, { Optional(Changed) })
 
 -- What each of at most `most` changes after n wrote to, until the change `last`: f(thing), a thing maybe several times. -> the last of them,
 -- nil if there was none
 function Kept:changed_since(n, last, most, f)
 	--: is(n, Number); is(last, Number); is(most, Number)
 	--: is(f, Function({ Number }, {}))
+	--: returns(Optional(Number))
 	local query, found = self:query("wrote_since"), nil
 	--: is(found, Optional(Number))
 	query:each({ n, last, most }, function()
@@ -1609,7 +1612,6 @@ function Kept:changed_since(n, last, most, f)
 	end)
 	return found
 end
---: is_function(Kept.changed_since, { Kept, Number, Number, Number, Function({ Number }, {}) }, { Optional(Number) })
 
 -- The last change until a time, 0 for none.
 function Kept:moment(time)
@@ -1631,12 +1633,12 @@ end
 function Kept:step(doing, forth)
 	--: is(doing, String)
 	--: is(forth, Boolean)
+	--: returns(Optional(Number))
 	local name = self:name(doing)
 	local query = self:query(forth and "forth" or "back")
 	if not name or not query:one({ name }) then return nil end
 	return query:number(1)
 end
---: is_function(Kept.step, { Kept, String, Boolean }, { Optional(Number) })
 
 -- The change that took back the change n, 0 for none.
 function Kept:undone_by(n)
@@ -1668,6 +1670,7 @@ end
 function Kept:last_doing(fits, forth)
 	--: is(fits, Function({ String }, { Boolean }))
 	--: is(forth, Boolean)
+	--: returns(Optional(String), Optional(Number))
 	local query, known, found, change = self:query(forth and "all_forth" or "all_back"), {}, nil, nil
 	--: is(known, Map(Number, Boolean))
 	--: is(found, Optional(String))
@@ -1682,7 +1685,6 @@ function Kept:last_doing(fits, forth)
 	end)
 	return found, change
 end
---: is_function(Kept.last_doing, { Kept, Function({ String }, { Boolean }), Boolean }, { Optional(String), Optional(Number) })
 
 -- What can be done about the change n from here on: "again", as this change takes it back; "back", as it was done again; "nothing". Only
 -- inside of a change.

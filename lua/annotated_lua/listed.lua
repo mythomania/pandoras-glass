@@ -7,7 +7,8 @@ local foreign = {}
 for _, folder in ipairs(require("pdog.conventions").foreign) do foreign[folder] = true end
 
 local function listed(files, root, is_wanted)
-	--: is_function(listed, { on_disk.Files, String, Function({ String }, { Boolean }) }, { String })
+	--: is(files, on_disk.Files); is(root, String); is(is_wanted, Function({ String }, { Boolean }))
+	--: returns(String)
 	local all = {}
 	local function look(below)
 		for _, entry in ipairs(assert((files.list(below == "" and root or root .. "/" .. below)))) do

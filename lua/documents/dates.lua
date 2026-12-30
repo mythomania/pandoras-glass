@@ -10,10 +10,10 @@ local floor = math.floor
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	if text:find("^%d%d%d%d%-%d%d%-%d%d$") then text = text .. "T00:00:00Z" elseif text:find("^%d%d%d%d%-%d%d%-%d%d[T ]%d%d:%d%d:%d%d%.?%d*$") then text = text .. "Z" end
 	return times.seconds(text)
 end
---: is_function(M.read, { String }, { Optional(Number) })
 
 -- Howard Hinnant, "chrono-Compatible Low-Level Date Algorithms", civil_from_days.
 function M.civil(days)
@@ -30,11 +30,11 @@ end
 
 function M.write(unix_seconds)
 	--: is(unix_seconds, Number)
+	--: returns(String)
 	local days = floor(unix_seconds / 86400)
 	local left = floor(unix_seconds - days * 86400)
 	local year, month, day = M.civil(days)
 	return ("%04d-%02d-%02dT%02d:%02d:%02dZ"):format(year, month, day, floor(left / 3600), floor(left / 60) % 60, left % 60)
 end
---: is_function(M.write, { Number }, { String })
 
 return M

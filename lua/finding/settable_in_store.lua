@@ -51,11 +51,11 @@ local AGAIN_MS = 8
 
 local function read(text)
 	--: is(text, Optional(String))
+	--: returns(List(property.Property))
 	local entries = lines.read(text or "")
 	local first = entries[1]
 	return first and first.properties or {}
 end
---: is_function(read, { Optional(String) }, { List(property.Property) })
 
 return function(o)
 	--: is(o, Options)
@@ -65,12 +65,13 @@ return function(o)
 	-- The one way in which what things have here changes. run(): sets it, inside the change. keys: of the things that it's about
 	local function change(keys, says, run, told)
 		--: is(keys, List(String)); is(says, String); is(run, Function({}, {})); is(told, results.Told(Nothing))
+		--: returns(Running)
 		local function tell()
+			--: returns()
 			local all = {} --: is(all, List(Function({ List(String) }, {})))
 			for hear in pairs(hearers) do all[#all + 1] = hear end
 			for _, hear in ipairs(all) do hear(keys) end
 		end
-		--: is_function(tell, {}, {})
 		local function ended(why)
 			--: is(why, Optional(String))
 			if not why then tell() end
@@ -83,30 +84,32 @@ return function(o)
 		end
 		return { stop = function() end }
 	end
-	--: is_function(change, { List(String), String, Function({}, {}), results.Told(Nothing) }, { Running })
 	local function set(key, all)
 		--: is(key, String); is(all, List(property.Property))
+		--: returns()
 		local thing = store.named("properties\0" .. key)
 		thing.set("kind", KIND)
 		thing.set("about", key)
 		thing.set("properties", #all > 0 and lines.write(key, all) or nil)
 	end
-	--: is_function(set, { String, List(property.Property) }, {})
 	local function held(key)
 		--: is(key, String)
+		--: returns(List(property.Property))
 		return read(store.named("properties\0" .. key).text("properties"))
 	end
-	--: is_function(held, { String }, { List(property.Property) })
 	local function write(key, all, says, told)
 		--: is(key, String); is(all, List(property.Property)); is(says, String); is(told, results.Told(Nothing))
+		--: returns(Running)
 		return change({ key }, says, function() set(key, all) end, told)
 	end
-	--: is_function(write, { String, List(property.Property), String, results.Told(Nothing) }, { Running })
 
 	local function of(key)
 		--: is(key, String)
-		local function now() return held(key) end
-		--: is_function(now, {}, { List(property.Property) })
+		--: returns(settable.Settable)
+		local function now()
+			--: returns(List(property.Property))
+			return held(key)
+		end
 		local own = { list = function(told) return results.later(tools, told, results.done(now())) end, set = function(this_property, told)
 			local all = {} --: is(all, List(property.Property))
 			for _, one in ipairs(now()) do if one.name ~= this_property.name then all[#all + 1] = one end end
@@ -125,11 +128,12 @@ return function(o)
 		end } --: is(own, settable.Settable)
 		return own
 	end
-	--: is_function(of, { String }, { settable.Settable })
 
 	local used = store.named(RECENT)
-	local function recent() return read(used.text("properties")) end
-	--: is_function(recent, {}, { List(property.Property) })
+	local function recent()
+		--: returns(List(property.Property))
+		return read(used.text("properties"))
+	end
 
 	local own = { of = of, list_all = function(told)
 		local result = store.find({ kind = KIND })

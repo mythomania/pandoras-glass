@@ -35,10 +35,10 @@ local MADE = {
 	"local all = {} all[k] = $b local x = all[k]", "local function f(g) return g(not on) end local x = f(function(q) if q then return $a end return $b end)",
 	"local x = attempt(function() if not on then return $a end return $b end)", "local x = $a local function f() x = $b end f()",
 	"local x = $b --: is(x, $T)\n",
-	"local function f(q) if q then return $a end return $b end\n--: is_function(f, { Boolean }, { $T })\nlocal x = f(not on)",
+	"local function f(q)\n--: is(q, Boolean)\n--: returns($T)\nif q then return $a end return $b end\nlocal x = f(not on)",
 	"local function f(p) --: is(p, $T)\nreturn p end local x = f($b)",
 	"local x = two.f_(false) @@ function M.f_(q) if q then return $a end return $b end", "local x = two.f_() @@ function M.f_() return $b end",
-	"local x = two.f_(false) @@ function M.f_(q) if q then return $a end return $b end\n--: is_function(M.f_, { Boolean }, { $T })\n",
+	"local x = two.f_(false) @@ function M.f_(q)\n--: is(q, Boolean)\n--: returns($T)\nif q then return $a end return $b end\n",
 	"local x = two.v_ @@ M.v_ = $b", "local x = two.o_.v @@ M.o_ = { v = $b }", "local x = two.f_($b) two.f_($a) @@ function M.f_(p) return p end",
 	"two.set_() local x = two.get_() @@ local h_ = $a function M.set_() h_ = $b end function M.get_() return h_ end",
 	"local x = two.new_():get() @@ local C_ = {} C_.__index = C_ function M.new_() return setmetatable({ v = $b }, C_) end function C_:get() return self.v end",
@@ -105,7 +105,7 @@ end
 
 local HELD = { "local x = $f", "local o = { x = $f } local x = o.x", "local o = { $f } local x = o[1]", "local x = on and $f or g2", "local x = not on and g2 or $f",
 	"local x = g1 local function set(v) x = v end set($f)", "local function make() return $f end local x = make()", "local x = g1 if on then x = $f end",
-	"local x = $f\n--: is_function(x, {}, { Optional(String) })\n", "local x = $f\n--: is_function(x, {}, { Optional(String), Optional(String) })\n",
+	"local x = g1\n--: is_function(x, {}, { Optional(String) })\nx = $f", "local x = g2\n--: is_function(x, {}, { Optional(String), Optional(String) })\nx = $f",
 	"local function through(v) --: is(v, Function({}, { Optional(String), Optional(String) }))\nreturn v end local x = through($f)",
 	"local function through(v) --: is(v, Function({}, { Optional(String) }))\nreturn v end local x = through($f)", "local x = two.x_ @@ M.x_ = $f",
 	"local x = two.x_() @@ function M.x_() return $f end" }
@@ -243,8 +243,8 @@ for i, x in ipairs(l) do if i < 3 then l[#l + 1] = x .. x end end call(table.con
 local a, b = string.match("k=v", "(%a)=(%a)") call((a or "-") .. (b or "-")) for x, y in string.gmatch("a=b,c=d", "(%a)=(%a)") do call(x .. y) end]=] },
 	{ [=[
 local function f(n) --: is(n, Number)
+	--: returns()
 if n > 0 then call(("%d"):format(n)) return f(n - 1) end call("end") end
---: is_function(f, { Number }, {})
 f(3)]=] },
 	{ [=[
 call(two.f_(30000))]=], [=[
@@ -274,8 +274,11 @@ if t == 1 then return false elseif t == 2 then return nil elseif t == 3 then ret
 local t = { a = 1, b = 2 } local keys = {} for name in pairs(t) do keys[#keys + 1] = name end table.sort(keys) call(table.concat(keys))]=] },
 	{ [=[
 local a, b = two.mk_() call(a({ "x", "y" }) .. "" .. b({ k = 1 }))]=], [=[
-function M.mk_() return function(l) return #l end, function(m) local n = 0 for _ in pairs(m) do n = n + 1 end return n end end
---: is_function(M.mk_, {}, { Function({ List(String) }, { Number }), Function({ Map(String, Number) }, { Number }) })]=] },
+function M.mk_()
+	--: returns(Function({ List(String) }, { Number }), Function({ Map(String, Number) }, { Number }))
+	return function(l) return #l end, function(m) local n = 0 for _ in pairs(m) do n = n + 1 end return n end
+end
+]=] },
 	{ [=[
 local a = two.new_() call(a:twice() .. "")]=], [=[
 local C_ = {} C_.__index = C_ local function up(self, by) --: is(self, C_) is(by, Number)
@@ -296,8 +299,8 @@ local x = math.floor(7 / 2) call(("%d"):format(x)) call(("%d"):format(math.max(1
 local a, b = two.new_(1), two.new_(2) call(tostring(a:is(two.new_(1)))) call(tostring(a:is(b)))]=], [=[
 local C_ = {} C_.__index = C_ local function same(self, other) --: is(self, C_)
 --: is(other, Optional(C_))
+--: returns(Boolean)
 if other then return other.n == self.n and not same(other) end return false end
---: is_function(same, { C_, Optional(C_) }, { Boolean })
 function M.new_(n) --: is(n, Number)
 return setmetatable({ n = n }, C_) end function C_:is(other) --: is(other, C_)
 return same(self, other) end M.C__ = C_]=] },

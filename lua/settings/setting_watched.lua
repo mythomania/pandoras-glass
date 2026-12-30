@@ -36,18 +36,20 @@ local function keeps(watcher, place)
 end
 
 function kinds.YesOrNoValue(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(setting.YesOrNoValue, setting.YesOrNoValue))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.YesOrNoValue, { Watcher }, { watching.Kind(setting.YesOrNoValue, setting.YesOrNoValue) })
 function texts.YesOrNoValue(value)
 	--: is(value, setting.YesOrNoValue)
 	return watching.fields("YesOrNoValue", watching.field("yes", watching.boolean_text(value.yes)))
 end
 
 function kinds.NumberValue(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(setting.NumberValue, setting.NumberValue))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.NumberValue, { Watcher }, { watching.Kind(setting.NumberValue, setting.NumberValue) })
 function texts.NumberValue(value)
 	--: is(value, setting.NumberValue)
 	return watching.fields("NumberValue", watching.field("number", watching.number_text(value.number)))
@@ -55,15 +57,15 @@ end
 
 function kinds.TextValue(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(setting.TextValue, TextValue))
 	local function note(value)
 		--: is(value, setting.TextValue)
+		--: returns(TextValue)
 		local own = { is = "text", text = watching.content(keeps(watcher, "TextValue.text")).note(value.text) } --: is(own, TextValue)
 		return own
 	end
-	--: is_function(note, { setting.TextValue }, { TextValue })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.TextValue, { Watcher }, { watching.Kind(setting.TextValue, TextValue) })
 function texts.TextValue(value)
 	--: is(value, TextValue)
 	return watching.fields("TextValue", watching.field("text", watching.content_text(value.text)))
@@ -71,15 +73,15 @@ end
 
 function kinds.TextsValue(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(setting.TextsValue, TextsValue))
 	local function note(value)
 		--: is(value, setting.TextsValue)
+		--: returns(TextsValue)
 		local own = { is = "texts", texts = watching.list(watching.content(keeps(watcher, "TextsValue.texts"))).note(value.texts) } --: is(own, TextsValue)
 		return own
 	end
-	--: is_function(note, { setting.TextsValue }, { TextsValue })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.TextsValue, { Watcher }, { watching.Kind(setting.TextsValue, TextsValue) })
 function texts.TextsValue(value)
 	--: is(value, TextsValue)
 	return watching.fields("TextsValue", watching.field("texts", watching.list_text(watching.content_text)(value.texts)))
@@ -87,15 +89,15 @@ end
 
 function kinds.OtherValue(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(setting.OtherValue, OtherValue))
 	local function note(value)
 		--: is(value, setting.OtherValue)
+		--: returns(OtherValue)
 		local own = { is = "other", written = watching.content(keeps(watcher, "OtherValue.written")).note(value.written) } --: is(own, OtherValue)
 		return own
 	end
-	--: is_function(note, { setting.OtherValue }, { OtherValue })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.OtherValue, { Watcher }, { watching.Kind(setting.OtherValue, OtherValue) })
 function texts.OtherValue(value)
 	--: is(value, OtherValue)
 	return watching.fields("OtherValue", watching.field("written", watching.content_text(value.written)))
@@ -103,6 +105,7 @@ end
 
 function kinds.Value(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(setting.Value, Value))
 	local function note(value)
 		--: is(value, setting.Value)
 		if value.is == "yes or no" then return kinds.YesOrNoValue(watcher).note(value)
@@ -113,7 +116,6 @@ function kinds.Value(watcher)
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Value, { Watcher }, { watching.Kind(setting.Value, Value) })
 function texts.Value(value)
 	--: is(value, Value)
 		if value.is == "yes or no" then return texts.YesOrNoValue(value)
@@ -124,63 +126,70 @@ function texts.Value(value)
 end
 
 function kinds.AllowedYesOrNo(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(setting.AllowedYesOrNo, setting.AllowedYesOrNo))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.AllowedYesOrNo, { Watcher }, { watching.Kind(setting.AllowedYesOrNo, setting.AllowedYesOrNo) })
 function texts.AllowedYesOrNo(_)
 	--: is(_, setting.AllowedYesOrNo)
 	return "AllowedYesOrNo"
 end
 
 function kinds.AllowedNumber(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(setting.AllowedNumber, setting.AllowedNumber))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.AllowedNumber, { Watcher }, { watching.Kind(setting.AllowedNumber, setting.AllowedNumber) })
 function texts.AllowedNumber(value)
 	--: is(value, setting.AllowedNumber)
 	return watching.fields("AllowedNumber", watching.field("least", watching.optional_text(watching.number_text)(value.least)) .. watching.field("most", watching.optional_text(watching.number_text)(value.most)) .. watching.field("is_whole", watching.boolean_text(value.is_whole)))
 end
 
 function kinds.AllowedChoice(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(setting.AllowedChoice, setting.AllowedChoice))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.AllowedChoice, { Watcher }, { watching.Kind(setting.AllowedChoice, setting.AllowedChoice) })
 function texts.AllowedChoice(value)
 	--: is(value, setting.AllowedChoice)
 	return watching.fields("AllowedChoice", watching.field("choices", watching.list_text(watching.quoted)(value.choices)))
 end
 
 function kinds.AllowedText(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(setting.AllowedText, setting.AllowedText))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.AllowedText, { Watcher }, { watching.Kind(setting.AllowedText, setting.AllowedText) })
 function texts.AllowedText(_)
 	--: is(_, setting.AllowedText)
 	return "AllowedText"
 end
 
 function kinds.AllowedTexts(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(setting.AllowedTexts, setting.AllowedTexts))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.AllowedTexts, { Watcher }, { watching.Kind(setting.AllowedTexts, setting.AllowedTexts) })
 function texts.AllowedTexts(value)
 	--: is(value, setting.AllowedTexts)
 	return watching.fields("AllowedTexts", watching.field("choices", watching.optional_text(watching.list_text(watching.quoted))(value.choices)))
 end
 
 function kinds.AllowedAnything(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(setting.AllowedAnything, setting.AllowedAnything))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.AllowedAnything, { Watcher }, { watching.Kind(setting.AllowedAnything, setting.AllowedAnything) })
 function texts.AllowedAnything(_)
 	--: is(_, setting.AllowedAnything)
 	return "AllowedAnything"
 end
 
 function kinds.Allowed(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(setting.Allowed, setting.Allowed))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Allowed, { Watcher }, { watching.Kind(setting.Allowed, setting.Allowed) })
 function texts.Allowed(value)
 	--: is(value, setting.Allowed)
 		if value.is == "yes or no" then return texts.AllowedYesOrNo(value)
@@ -192,18 +201,20 @@ function texts.Allowed(value)
 end
 
 function kinds.Moment(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(setting.Moment, setting.Moment))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Moment, { Watcher }, { watching.Kind(setting.Moment, setting.Moment) })
 function texts.Moment(value)
 	--: is(value, setting.Moment)
 	return watching.quoted(value)
 end
 
 function kinds.Changed(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(setting.Changed, setting.Changed))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Changed, { Watcher }, { watching.Kind(setting.Changed, setting.Changed) })
 function texts.Changed(value)
 	--: is(value, setting.Changed)
 	return watching.fields("Changed", watching.field("takes_effect", texts.Moment(value.takes_effect)) .. watching.field("is_overruled", watching.boolean_text(value.is_overruled)))
@@ -211,20 +222,22 @@ end
 
 function kinds.Place(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(setting.Place, Place))
 	local function note(value)
 		--: is(value, setting.Place)
+		--: returns(Place)
 		local own = { name = value.name, value = watching.optional(kinds.Value(watcher)).note(value.value), change = value.change, forget = value.forget } --: is(own, Place)
 		if keeps(watcher, "OtherValue.written") and keeps(watcher, "TextValue.text") and keeps(watcher, "TextsValue.texts") then Place_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { setting.Place }, { Place })
 	local function unwrap(value)
 		--: is(value, setting.Place)
+		--: returns(setting.Place)
 		return Place_originals[value] or value
 	end
-	--: is_function(unwrap, { setting.Place }, { setting.Place })
 	local function wrap(value)
 		--: is(value, setting.Place)
+		--: returns(setting.Place)
 		local own_change = value.change
 		local own_forget = value.forget
 		local kept = {} --: is(kept, List(setting.Place))
@@ -248,10 +261,8 @@ function kinds.Place(watcher)
 		Place_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { setting.Place }, { setting.Place })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Place, { Watcher }, { watching.Kind(setting.Place, Place) })
 function texts.Place(value)
 	--: is(value, Place)
 	return watching.fields("Place", watching.field("name", watching.quoted(value.name)) .. watching.field("value", watching.optional_text(texts.Value)(value.value)))
@@ -265,19 +276,21 @@ end
 
 function kinds.State(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(setting.State, State))
 	local function note(value)
 		--: is(value, setting.State)
+		--: returns(State)
 		local own = { in_effect = watching.optional(kinds.Value(watcher)).note(value.in_effect), default = watching.optional(kinds.Value(watcher)).note(value.default), places = watching.list(kinds.Place(watcher)).note(value.places), comes_from = watching.optional(kinds.Place(watcher)).note(value.comes_from), waits_for = value.waits_for } --: is(own, State)
 		return own
 	end
-	--: is_function(note, { setting.State }, { State })
 	local function unwrap(value)
 		--: is(value, setting.State)
+		--: returns(setting.State)
 		return { in_effect = value.in_effect, default = value.default, places = watching.list(kinds.Place(watcher)).unwrap(value.places), comes_from = watching.optional(kinds.Place(watcher)).unwrap(value.comes_from), waits_for = value.waits_for }
 	end
-	--: is_function(unwrap, { setting.State }, { setting.State })
 	local function wrap(value)
 		--: is(value, setting.State)
+		--: returns(setting.State)
 		return {
 			in_effect = value.in_effect,
 			default = value.default,
@@ -286,10 +299,8 @@ function kinds.State(watcher)
 			waits_for = value.waits_for,
 		}
 	end
-	--: is_function(wrap, { setting.State }, { setting.State })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.State, { Watcher }, { watching.Kind(setting.State, State) })
 function texts.State(value)
 	--: is(value, State)
 	return watching.fields("State", watching.field("in_effect", watching.optional_text(texts.Value)(value.in_effect)) .. watching.field("default", watching.optional_text(texts.Value)(value.default)) .. watching.field("places", watching.list_text(texts.Place)(value.places)) .. watching.field("comes_from", watching.optional_text(texts.Place)(value.comes_from)) .. watching.field("waits_for", watching.optional_text(texts.Moment)(value.waits_for)))
@@ -303,13 +314,15 @@ end
 
 function kinds.Setting(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(setting.Setting, setting.Setting))
 	local function unwrap(value)
 		--: is(value, setting.Setting)
+		--: returns(setting.Setting)
 		return Setting_originals[value] or value
 	end
-	--: is_function(unwrap, { setting.Setting }, { setting.Setting })
 	local function wrap(value)
 		--: is(value, setting.Setting)
+		--: returns(setting.Setting)
 		local own_find_state = value.find_state
 		local own_change = value.change
 		local own_reset = value.reset
@@ -344,10 +357,8 @@ function kinds.Setting(watcher)
 		Setting_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { setting.Setting }, { setting.Setting })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Setting, { Watcher }, { watching.Kind(setting.Setting, setting.Setting) })
 function texts.Setting(value)
 	--: is(value, setting.Setting)
 	return watching.fields("Setting", watching.field("name", watching.quoted(value.name)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("allowed", texts.Allowed(value.allowed)))
@@ -361,13 +372,15 @@ end
 
 function kinds.Settings(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(setting.Settings, setting.Settings))
 	local function unwrap(value)
 		--: is(value, setting.Settings)
+		--: returns(setting.Settings)
 		return Settings_originals[value] or value
 	end
-	--: is_function(unwrap, { setting.Settings }, { setting.Settings })
 	local function wrap(value)
 		--: is(value, setting.Settings)
+		--: returns(setting.Settings)
 		local own_list = value.list
 		local kept = {} --: is(kept, List(setting.Settings))
 		local function on() return kept[1] or value end
@@ -381,10 +394,8 @@ function kinds.Settings(watcher)
 		Settings_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { setting.Settings }, { setting.Settings })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Settings, { Watcher }, { watching.Kind(setting.Settings, setting.Settings) })
 function texts.Settings(_)
 	--: is(_, setting.Settings)
 	return "Settings"
@@ -399,29 +410,29 @@ end
 function M.Place(value, watcher)
 	--: is(value, setting.Place)
 	--: is(watcher, Watcher)
+	--: returns(setting.Place)
 	return kinds.Place(watcher).wrap(value)
 end
---: is_function(M.Place, { setting.Place, Watcher }, { setting.Place })
 
 function M.Setting(value, watcher)
 	--: is(value, setting.Setting)
 	--: is(watcher, Watcher)
+	--: returns(setting.Setting)
 	return kinds.Setting(watcher).wrap(value)
 end
---: is_function(M.Setting, { setting.Setting, Watcher }, { setting.Setting })
 
 function M.Settings(value, watcher)
 	--: is(value, setting.Settings)
 	--: is(watcher, Watcher)
+	--: returns(setting.Settings)
 	return kinds.Settings(watcher).wrap(value)
 end
---: is_function(M.Settings, { setting.Settings, Watcher }, { setting.Settings })
 
 function M.whole_Place(value)
 	--: is(value, Place)
+	--: returns(Optional(setting.Place))
 	return Place_whole[value]
 end
---: is_function(M.whole_Place, { Place }, { Optional(setting.Place) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -448,6 +459,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "setting.Place.change" then
 		return texts.Place(call.on) .. ": change(" .. texts.Value(call.given) .. ")" .. watching.result_text(texts.Changed)(call.result)
 	elseif call.does == "setting.Place.forget" then
@@ -464,7 +476,6 @@ function M.to_text(call)
 		return texts.Settings(call.on) .. ": list(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Setting))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

@@ -52,11 +52,11 @@ end
 
 local function all_text(element)
 	--: is(element, xml.Element)
+	--: returns(String)
 	local parts = { element.text }
 	for _, child in ipairs(element.children) do parts[#parts + 1] = all_text(child) end
 	return table.concat(parts, "\n")
 end
---: is_function(all_text, { xml.Element }, { String })
 
 -- Telepathy's docstring and the doc of others stand inside; the comments of gtk-doc and of GDBus before.
 local function docs_of(element)
@@ -134,6 +134,7 @@ end
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Description), Optional(String))
 	local root, why = xml.read(text)
 	if not root then return nil, why end
 	if root.name ~= "node" then return nil, "a description starts with <node>, not <" .. root.name .. ">" end
@@ -220,7 +221,6 @@ function M.read(text)
 	end
 	return { interfaces = interfaces, children = children, problems = problems }
 end
---: is_function(M.read, { String }, { Optional(Description), Optional(String) })
 
 function M.member(interface, name)
 	--: is(interface, Interface)
@@ -241,6 +241,7 @@ end
 local function args_with_docs(args, others)
 	--: is(args, List(Arg))
 	--: is(others, List(Arg))
+	--: returns(List(Arg))
 	local out = {}
 	--: is(out, List(Arg))
 	for place, arg in ipairs(args) do
@@ -251,7 +252,6 @@ local function args_with_docs(args, others)
 	end
 	return out
 end
---: is_function(args_with_docs, { List(Arg), List(Arg) }, { List(Arg) })
 
 local function longer(one, other)
 	--: is(one, String)
@@ -262,6 +262,7 @@ end
 function M.with_docs(live, others)
 	--: is(live, Description)
 	--: is(others, List(Interface))
+	--: returns(Description)
 	local interfaces = {}
 	--: is(interfaces, List(Interface))
 	for place, own in ipairs(live.interfaces) do
@@ -295,6 +296,5 @@ function M.with_docs(live, others)
 	end
 	return { interfaces = interfaces, children = live.children, problems = live.problems }
 end
---: is_function(M.with_docs, { Description, List(Interface) }, { Description })
 
 return M

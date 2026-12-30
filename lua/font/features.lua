@@ -27,6 +27,7 @@ local LABELS = {
 
 function M.shown(all)
 	--: is(all, List(faces.Feature))
+	--: returns(List(Shown))
 	local out = {} --: is(out, List(Shown))
 	for _, one in ipairs(all) do
 		if not needed[one.tag] then
@@ -37,6 +38,5 @@ function M.shown(all)
 	end
 	return out
 end
---: is_function(M.shown, { List(faces.Feature) }, { List(Shown) })
 
 return M

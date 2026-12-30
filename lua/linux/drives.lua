@@ -34,12 +34,13 @@ return function(o)
 
 	local function is_below(path, top)
 		--: is(path, Optional(String)); is(top, String)
+		--: returns(Boolean)
 		return path ~= nil and (path == top or path:sub(1, #top + 1) == top .. "/")
 	end
-	--: is_function(is_below, { Optional(String), String }, { Boolean })
 
 	local function users_of(top)
 		--: is(top, String)
+		--: returns(List(String))
 		local names, seen = {}, {} --: is(names, List(String)); is(seen, Set(String))
 		for _, entry in ipairs(files.list("/proc") or {}) do
 			local id = entry.name
@@ -69,7 +70,6 @@ return function(o)
 		end
 		return names
 	end
-	--: is_function(users_of, { String }, { List(String) })
 
 	return function(folder_at)
 		--: is(folder_at, Function({ String }, { folders.Folder }))

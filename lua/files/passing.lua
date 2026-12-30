@@ -16,6 +16,7 @@ local M = {}
 -- Removes characters that names can't have, and anything that would lead to another directory. ext4 and others allow 255 bytes.
 function M.name_for(name)
 	--: is(name, String)
+	--: returns(String)
 	local out = name:gsub("[/%c]", " "):gsub("^[%s.]+", ""):gsub("%s+$", "")
 	if #out > 200 then
 		local ending = out:match("%.%w+$") or ""
@@ -23,7 +24,6 @@ function M.name_for(name)
 	end
 	return out ~= "" and out or "Untitled"
 end
---: is_function(M.name_for, { String }, { String })
 
 function M.new(o)
 	--: is(o, Options)
@@ -35,6 +35,7 @@ function M.new(o)
 	-- The age of the newest file there in seconds; math.huge if it's empty.
 	local function age_of(place)
 		--: is(place, Number)
+		--: returns(Number)
 		local age = math.huge
 		for _, entry in ipairs(files.list(at(place)) or {}) do
 			local stat = files.stat(path.join(at(place), entry.name))
@@ -42,7 +43,6 @@ function M.new(o)
 		end
 		return age
 	end
-	--: is_function(age_of, { Number }, { Number })
 	local function empty(place)
 		--: is(place, Number)
 		for _, entry in ipairs(files.list(at(place)) or {}) do files.remove(path.join(at(place), entry.name)) end

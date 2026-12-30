@@ -31,23 +31,24 @@ local TOO_SHORT, INSTEAD = 10, 100
 -- Premultiplied, one over the other.
 local function mix(under, over)
 	--: is(under, Number); is(over, Number)
+	--: returns(Number)
 	local clear, out = 255 - floor(over / 2 ^ 24), 0
 	for k = 0, 3 do out = out + min(255, floor(over / 256 ^ k) % 256 + floor((floor(under / 256 ^ k) % 256 * clear + 127) / 255)) * 256 ^ k end
 	return out
 end
---: is_function(mix, { Number, Number }, { Number })
 
 local function without_marks(memory, image)
 	--: is(memory, memories.Memory); is(image, paints.Image)
+	--: returns(paints.Image)
 	local w, h = image.w - 2, image.h - 2
 	local px = memory.UInt32s(w * h)
 	for y = 0, h - 1 do for x = 0, w - 1 do px:set(y * w + x, image.px:get((y + 1) * image.w + x + 1)) end end
 	return { px = px, w = w, h = h }
 end
---: is_function(without_marks, { memories.Memory, paints.Image }, { paints.Image })
 
 local function mirrored(memory, image)
 	--: is(memory, memories.Memory); is(image, paints.Image)
+	--: returns(paints.Image)
 	local w, h = image.w * 2, image.h * 2
 	local px = memory.UInt32s(w * h)
 	for y = 0, image.h - 1 do
@@ -59,10 +60,10 @@ local function mirrored(memory, image)
 	end
 	return { px = px, w = w, h = h }
 end
---: is_function(mirrored, { memories.Memory, paints.Image }, { paints.Image })
 
 function M.new(picture, wanted)
 	--: is(picture, Source); is(wanted, Wanted)
+	--: returns(Filled)
 	local part, memory, over, is_mirrored = wanted.part or { x = 0, y = 0, width = picture.width, height = picture.height }, wanted.memory, wanted.over, wanted.mode == "mirrored_tile"
 	--: is(part, pictures.Part)
 	local image, number, is_over, request, timer, ends = nil, 0, false, nil, nil, nil
@@ -131,6 +132,5 @@ function M.new(picture, wanted)
 	read()
 	return own
 end
---: is_function(M.new, { Source, Wanted }, { Filled })
 
 return M

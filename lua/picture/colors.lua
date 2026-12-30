@@ -32,8 +32,11 @@ local function u16(s, at)
 	if not a or not b then error("its color profile is incomplete", 0) end
 	return a * 256 + b
 end
-local function u32(s, at) return u16(s, at) * 65536 + u16(s, at + 2) end
---: is_function(u32, { String, Number }, { Number })
+local function u32(s, at)
+	--: is(s, String); is(at, Number)
+	--: returns(Number)
+	return u16(s, at) * 65536 + u16(s, at + 2)
+end
 -- 16 bits before the point and 16 after it, with a sign.
 local function fixed(s, at)
 	--: is(s, String)
@@ -44,6 +47,7 @@ end
 
 local function curve(s)
 	--: is(s, String)
+	--: returns(Curve)
 	local kind = s:sub(1, 4)
 	if kind == "curv" then
 		local count = u32(s, 8)
@@ -78,7 +82,6 @@ local function curve(s)
 	end
 	error("its color profile has an unknown type of curve", 0)
 end
---: is_function(curve, { String }, { Curve })
 
 -- The light of sRGB from 0 to 1 as it's stored (IEC 61966-2-1).
 local function store(x) return x <= 0.0031308 and 12.92 * x or 1.055 * x ^ (1 / 2.4) - 0.055 end
@@ -86,15 +89,16 @@ local function store(x) return x <= 0.0031308 and 12.92 * x or 1.055 * x ^ (1 / 
 local function byte_of(map, light)
 	--: is(map, Change)
 	--: is(light, Number)
+	--: returns(Number)
 	return map.out:get(light > 0 and (light < 1 and floor(light * STEPS + 0.5) or STEPS) or 0)
 end
---: is_function(byte_of, { Change, Number }, { Number })
 
 local function apply(map, r, g, b)
 	--: is(map, Change)
 	--: is(r, Number)
 	--: is(g, Number)
 	--: is(b, Number)
+	--: returns(Number, Number, Number)
 	local curves, m = map.curves, map.matrix
 	local first = curves[1]
 	if not first then return r, g, b end
@@ -107,12 +111,12 @@ local function apply(map, r, g, b)
 		byte_of(map, red * (m[4] or 0) + green * (m[5] or 0) + blue * (m[6] or 0)),
 		byte_of(map, red * (m[7] or 0) + green * (m[8] or 0) + blue * (m[9] or 0))
 end
---: is_function(apply, { Change, Number, Number, Number }, { Number, Number, Number })
 
 -- The same for 0xRRGGBB. Photos have the same colors again and again, near each other, so the last ones are kept.
 local function of(map, color)
 	--: is(map, Change)
 	--: is(color, Number)
+	--: returns(Number)
 	local slot = band(bxor(color, rshift(color, 9)), KEPT - 1)
 	local known = map.known
 	if known:get(slot * 2) == color + 1 then return known:get(slot * 2 + 1) end
@@ -122,11 +126,11 @@ local function of(map, color)
 	known:set(slot * 2 + 1, new)
 	return new
 end
---: is_function(of, { Change, Number }, { Number })
 
 -- Whether nobody sees a difference.
 local function changes_nothing(map)
 	--: is(map, Change)
+	--: returns(Boolean)
 	for r = 0, 255, 51 do
 		for g = 0, 255, 51 do
 			for b = 0, 255, 51 do
@@ -138,11 +142,11 @@ local function changes_nothing(map)
 	end
 	return true
 end
---: is_function(changes_nothing, { Change }, { Boolean })
 
 local function read(profile, memory)
 	--: is(profile, String)
 	--: is(memory, memories.Memory)
+	--: returns(Change)
 	if profile:sub(37, 40) ~= "acsp" then error("its color profile is invalid", 0) end
 	local space, between = profile:sub(17, 20), profile:sub(21, 24)
 	local is_gray = space == "GRAY"
@@ -180,21 +184,21 @@ local function read(profile, memory)
 	end
 	return { curves = curves, matrix = matrix, out = out, is_gray = is_gray, known = memory.UInt32s(KEPT * 2) }
 end
---: is_function(read, { String, memories.Memory }, { Change })
 
 local function colors(profile, memory)
 	--: is(profile, String)
 	--: is(memory, memories.Memory)
+	--: returns(Optional(Change), Optional(String))
 	local map, why = attempt(function() return read(profile, memory) end)
 	if not map then return nil, why end
 	if changes_nothing(map) then return nil end
 	return map
 end
---: is_function(colors, { String, memories.Memory }, { Optional(Change), Optional(String) })
 
 -- Where in one of the profile's curves this light is, from 0 to 1. Curves never fall.
 local function place(own, light)
 	--: is(own, memories.Doubles); is(light, Number)
+	--: returns(Number)
 	local low, high = 0, 255
 	while high - low > 1 do
 		local middle = floor((low + high) / 2)
@@ -203,12 +207,12 @@ local function place(own, light)
 	local a, b = own:get(low), own:get(high)
 	return (low + (b > a and max(0, min(1, (light - a) / (b - a))) or 0)) / 255
 end
---: is_function(place, { memories.Doubles, Number }, { Number })
 local function light_of(value) return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4 end
 
 -- The other way: the values in the colors of the profile, from 0 to 1, for 0xRRGGBB of sRGB. Colors that it doesn't have become the nearest value of each channel.
 local function into(map, color)
 	--: is(map, Change); is(color, Number)
+	--: returns(Number, Number, Number)
 	local r, g, b = rshift(color, 16) % 256 / 255, band(rshift(color, 8), 255) / 255, band(color, 255) / 255
 	local curves, m = map.curves, map.matrix
 	local red, green, blue = curves[1], curves[2], curves[3]
@@ -223,6 +227,5 @@ local function into(map, color)
 		place(green, (r * c2 + g * (m1 * m9 - m3 * m7) + b * (m3 * m4 - m1 * m6)) / all),
 		place(blue, (r * c3 + g * (m2 * m7 - m1 * m8) + b * (m1 * m5 - m2 * m4)) / all)
 end
---: is_function(into, { Change, Number }, { Number, Number, Number })
 
 return { colors = colors, apply = apply, of = of, into = into }

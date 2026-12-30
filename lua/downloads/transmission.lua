@@ -24,38 +24,40 @@ local WAITING = { [1] = true, [2] = true, [3] = true }
 local function field(value, name)
 	--: is(value, Optional(Json))
 	--: is(name, String)
+	--: returns(Optional(Json))
 	local own = value ~= nil and schema.fields(value) or nil
 	return own and own[name]
 end
---: is_function(field, { Optional(Json), String }, { Optional(Json) })
 -- For what has an answer in which nothing is of interest.
 local function done(told)
 	--: is(told, results.Told(Nothing))
+	--: returns(results.Told(Json))
 	return function(result)
 		--: is(result, results.Result(Json))
 		if result.is == "done" then told(results.nothing) else told(result) end
 	end
 end
---: is_function(done, { results.Told(Nothing) }, { results.Told(Json) })
 
 return function(options)
 	--: is(options, Options)
 	local tools, ask = options.tools, options.ask
 	local function object(fields)
 		--: is(fields, schema.Fields)
+		--: returns(Json)
 		return { is = "object", fields = fields }
 	end
-	--: is_function(object, { schema.Fields }, { Json })
 	local function count(value)
 		--: is(value, Optional(Json))
+		--: returns(Number)
 		return type(value) == "number" and value or 0
 	end
-	--: is_function(count, { Optional(Json) }, { Number })
 	local function download_of(id)
 		--: is(id, String)
+		--: returns(downloads.Download)
 		local ids = { is = "list", items = { id } } --: is(ids, Json)
 		local function read_state(told)
 			--: is(told, results.Told(downloads.State))
+			--: returns(Running)
 			return ask("torrent_get", object({ ids = ids, fields = FIELDS }), false, function(result)
 				if result.is ~= "done" then return told(result) end
 				local own = schema.fields((schema.items(field(result.value, "torrents")) or {})[1])
@@ -74,15 +76,14 @@ return function(options)
 				told(results.done(state))
 			end)
 		end
-		--: is_function(read_state, { results.Told(downloads.State) }, { Running })
 		local function simple(method, more, told)
 			--: is(method, String)
 			--: is(more, schema.Fields)
 			--: is(told, results.Told(Nothing))
+			--: returns(Running)
 			more.ids = ids
 			return ask(method, object(more), true, done(told))
 		end
-		--: is_function(simple, { String, schema.Fields, results.Told(Nothing) }, { Running })
 		return { read_state = read_state, follow = function(follower) return downloads.following(tools, read_state, options.poll_ms, follower) end, pause = function(told) return simple("torrent_stop", {}, told) end,
 			go_on = function(told) return simple("torrent_start", {}, told) end, remove = function(told)
 				local steps = results.steps()
@@ -94,10 +95,10 @@ return function(options)
 				return steps.running
 			end }
 	end
-	--: is_function(download_of, { String }, { downloads.Download })
 	local function add(fields, told)
 		--: is(fields, schema.Fields)
 		--: is(told, results.Told(downloads.Download))
+		--: returns(Running)
 		fields.download_dir = options.directory
 		return ask("torrent_add", object(fields), true, function(result)
 			if result.is ~= "done" then return told(result) end
@@ -105,7 +106,6 @@ return function(options)
 			if id then told(results.done(download_of(id))) else told(results.failed("it didn't say which one it is")) end
 		end)
 	end
-	--: is_function(add, { schema.Fields, results.Told(downloads.Download) }, { Running })
 	return { start = function(address, told) return add({ filename = address }, told) end, start_torrent = function(content, told) return add({ metainfo = hash.base64(content) }, told) end, list = function(told)
 		return ask("torrent_get", object({ fields = { is = "list", items = { "hash_string" } } }), false, function(result)
 			if result.is ~= "done" then return told(result) end

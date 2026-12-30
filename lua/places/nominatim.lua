@@ -20,11 +20,11 @@ local function place_of(name, address, latitude, longitude, kind)
 	--: is(latitude, Optional(String))
 	--: is(longitude, Optional(String))
 	--: is(kind, Optional(String))
+	--: returns(Optional(places.Place))
 	local north, east = tonumber(latitude or ""), tonumber(longitude or "")
 	if not north or not east then return nil end
 	return { name = name or "", address = address or "", position = { latitude = north, longitude = east }, tags = kind and kind ~= "yes" and { kind } or {} }
 end
---: is_function(place_of, { Optional(String), Optional(String), Optional(String), Optional(String), Optional(String) }, { Optional(places.Place) })
 
 return function(options)
 	--: is(options, Options)

@@ -23,10 +23,10 @@ M.ATTRIBUTES = { sandbox = "allow-same-origin", referrerpolicy = "no-referrer" }
 M.OUTSIDE = "frame-src 'self'"
 
 function M.headers()
+	--: returns(Map(String, String))
 	return { ["Content-Type"] = "text/html; charset=utf-8", ["Referrer-Policy"] = "no-referrer", ["X-Content-Type-Options"] = "nosniff", ["Cache-Control"] = "no-store",
 		["Content-Security-Policy"] = "sandbox allow-same-origin; default-src 'none'; style-src 'unsafe-inline' data:; img-src data:; font-src data:; media-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'" }
 end
---: is_function(M.headers, {}, { Map(String, String) })
 
 local TYPES = { no = "<!DOCTYPE html>", limited = '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "">', quirks = "" }
 --: is(TYPES, Map(String, String))
@@ -36,6 +36,7 @@ local LEADS = { "href", "xlink:href", "target", "download", "action", "formactio
 function M.html(page, links_at)
 	--: is(page, tree.Page)
 	--: is(links_at, String)
+	--: returns(String, List(String))
 	local links = {} --: is(links, List(String))
 	for _, element in ipairs(tree.all(html.quieted(page).root, nil)) do
 		local name, attributes = element.name:lower(), element.attributes
@@ -51,6 +52,5 @@ function M.html(page, links_at)
 	end
 	return (TYPES[page.quirks] or "") .. html.written(page.root), links
 end
---: is_function(M.html, { tree.Page, String }, { String, List(String) })
 
 return M

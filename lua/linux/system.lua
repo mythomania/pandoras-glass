@@ -109,6 +109,7 @@ local BUS_MS = 250
 -- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
 local function watched_folders(about, start, now_ms, is_low, met)
 	--: is(about, watching.Options); is(start, starting.Start); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.Status }, {})))
+	--: returns(folders.DiskFolders)
 	local watch = watching(about)
 	local disk = folders({ start = start, wake = about.socket.wake, now_ms = now_ms, watch = watch.file, is_low = is_low, met = met })
 	return { at = disk.at, copy = disk.copy, outline = disk.outline, move_all = disk.move_all, glance = disk.glance, measure = disk.measure, close = function()
@@ -116,7 +117,6 @@ local function watched_folders(about, start, now_ms, is_low, met)
 		watch.close()
 	end }
 end
---: is_function(watched_folders, { watching.Options, starting.Start, Function({}, { Number }), Optional(Boolean), Optional(Function({ String, on_disk_files.Status }, {})) }, { folders.DiskFolders })
 
 return function(opts)
 	--: is(opts, Options)
@@ -148,29 +148,29 @@ return function(opts)
 	local base, own_place = own.folder_of_all, own.own_place
 	local function own_path(which)
 		--: is(which, Which)
+		--: returns(Optional(String), Optional(String))
 		local place, why = own_place(which)
 		return place and place.place_path, why
 	end
-	--: is_function(own_path, { Which }, { Optional(String), Optional(String) })
 
 	local function own_directory(which)
 		--: is(which, Which)
+		--: returns(Optional(String), Optional(String))
 		local directory, trouble = own_path(which)
 		if not directory then return nil, trouble end
 		local ok, why = file.make_private(directory)
 		return ok and directory or nil, why
 	end
-	--: is_function(own_directory, { Which }, { Optional(String), Optional(String) })
 
 	local on_disk = file.on_disk()
 
 	-- tzset(3)
 	local function zone()
+		--: returns(Optional(String))
 		local name = (env("TZ") or ""):gsub("^:", "")
 		local from = name == "" and "/etc/localtime" or path.is_abs(name) and name or "/usr/share/zoneinfo/" .. name
 		return (file.read_file(from))
 	end
-	--: is_function(zone, {}, { Optional(String) })
 
 	-- The locale of characters and the language of the text shown.
 	local locale = env("LC_ALL") or env("LC_CTYPE") or env("LANG") or "C"
@@ -188,22 +188,22 @@ return function(opts)
 		uid = process.uid(), now_ms = process.now_ms, memory = memory })
 	local function connect_bus(address)
 		--: is(address, Optional(String))
+		--: returns(Optional(dbus.Conn))
 		return address and (bus.connect(address, BUS_MS))
 	end
-	--: is_function(connect_bus, { Optional(String) }, { Optional(dbus.Conn) })
 	local function session_bus() return connect_bus(env("DBUS_SESSION_BUS_ADDRESS")) end
 
 	local connect_any = dbus_connection({ sockets = socket, now_ms = process.now_ms, uid = process.uid(), memory = memory, log = log,
 		close = function(fd) opts.c.close(fd) end })
 	local function open_bus(which)
 		--: is(which, OneOf("session", "system"))
+		--: returns(dbus_service.Bus)
 		-- "Well-known Message Bus Instances". Where nothing says where that of the session is, systemd has it there (sd_bus_open_user.3).
 		local runtime = env("XDG_RUNTIME_DIR")
 		local address = which == "system" and (env("DBUS_SYSTEM_BUS_ADDRESS") or "unix:path=/run/dbus/system_bus_socket;unix:path=/var/run/dbus/system_bus_socket")
 			or env("DBUS_SESSION_BUS_ADDRESS") or runtime and "unix:path=" .. runtime .. "/bus" or ""
 		return dbus_service(connect_any(address), dbus_notes)
 	end
-	--: is_function(open_bus, { OneOf("session", "system") }, { dbus_service.Bus })
 
 	-- The session bus knows its address, unless the environment has another.
 	local function accessibility_bus()
@@ -222,6 +222,7 @@ return function(opts)
 	end
 
 	local function connect_sound()
+		--: returns(Optional(sockets.Socket), Optional(String))
 		-- PulseAudio 17, src/pulse/context.c, try_next_connection, and src/pulsecore/parseaddr.c: servers separated by
 		-- spaces, of which the first that can be reached is taken, each maybe after the "{id}" of the machine it's for.
 		local servers = env("PULSE_SERVER")
@@ -242,11 +243,11 @@ return function(opts)
 		if not dir then return nil, "no sound server: XDG_RUNTIME_DIR isn't set" end
 		return socket.connect(path.join(dir, "native"), false, true)
 	end
-	--: is_function(connect_sound, {}, { Optional(sockets.Socket), Optional(String) })
 
 	-- A PulseAudio that has just accepted a connection doesn't yet see whose it is, and only a key lets it in for sure.
 	-- PulseAudio 17, src/pulse/client-conf.c, pa_client_conf_load_cookie, says where it is.
 	local function sound_key()
+		--: returns(Optional(String))
 		local places, config, home = {}, env("XDG_CONFIG_HOME"), env("HOME")
 		places[#places + 1] = env("PULSE_COOKIE")
 		if not config and home then config = path.join(home, ".config") end
@@ -258,10 +259,10 @@ return function(opts)
 		end
 		return nil
 	end
-	--: is_function(sound_key, {}, { Optional(String) })
 
 	-- PipeWire 1.6, src/modules/module-protocol-native/local-socket.c: PIPEWIRE_REMOTE is a path or a name in the runtime directory, which is the first that is set of these.
 	local function connect_pipewire()
+		--: returns(Optional(sockets.Socket), Optional(String))
 		local name = env("PIPEWIRE_REMOTE") or "pipewire-0"
 		if not path.is_abs(name) then
 			local dir = env("PIPEWIRE_RUNTIME_DIR") or env("XDG_RUNTIME_DIR")
@@ -272,9 +273,9 @@ return function(opts)
 		if not connection then return nil, "no PipeWire server found" end
 		return connection
 	end
-	--: is_function(connect_pipewire, {}, { Optional(sockets.Socket), Optional(String) })
 
 	local function connect_compositor()
+		--: returns(Optional(sockets.Socket), Optional(String))
 		local name = env("WAYLAND_DISPLAY")
 		if not name then return nil, "no Wayland compositor: WAYLAND_DISPLAY isn't set" end
 		if not path.is_abs(name) then
@@ -284,10 +285,10 @@ return function(opts)
 		end
 		return socket.connect(name)
 	end
-	--: is_function(connect_compositor, {}, { Optional(sockets.Socket), Optional(String) })
 
 	-- Whether GNOME's extension for that runs.
 	local function pins_by_tags()
+		--: returns(Boolean)
 		local bus, is_there, is_answered = session_bus(), false, false
 		if not bus then return false end
 		local asked = { dbus_value.text(tagged.BUS_NAME) } --: is(asked, List(dbus_value.Value))
@@ -299,31 +300,31 @@ return function(opts)
 		bus:close()
 		return is_there
 	end
-	--: is_function(pins_by_tags, {}, { Boolean })
 
 	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list = file.list, replace_file = file.replace_file, remove = file.remove }, is_alive = process.alive,
 		now_ms = process.now_ms, bus = function() return open_bus("session") end, scripts = opts.root .. "/data", log = log })
 	-- As popups.choose() has it.
 	local popups_way = "by_desktop"
 	local function attaches()
+		--: returns(Boolean)
 		local other = desktops.other()
 		return popups_way == "part_of_window" or popups_way == "by_desktop" and other ~= nil and other.popups_over_windows
 	end
-	--: is_function(attaches, {}, { Boolean })
 
 	local function problem_with_window(where)
 		--: is(where, places.Where)
+		--: returns(Optional(String))
 		local connection, err = connect_compositor()
 		if not connection then return err or "no Wayland compositor" end
 		return window.problem_with(connection, descriptor.close, pins_by_tags, where)
 	end
-	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
 
 	-- Its process starts with the first window.
 	local wanted = opts.getenv("DRAWS_ON")
 	local card, said = nil, function(_, _) end
 	--: is(card, Optional(cards.Card)); is(said, Function({ String, Boolean }, {}))
 	local function card_of_all()
+		--: returns(cards.Card)
 		local before = card
 		if before then return before end
 		local own = cards.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log, files = file,
@@ -337,12 +338,12 @@ return function(opts)
 		if wanted then own:choose(wanted) end
 		return own
 	end
-	--: is_function(card_of_all, {}, { cards.Card })
 
 
 	-- Every connection that may still be open: one outlives its window while something that was copied there is on the clipboard.
 	local connected = {} --: is(connected, List(connections_to.Connection))
 	local function start_connection()
+		--: returns(Optional(connections_to.Connection), Optional(String))
 		local connection, err = connect_compositor()
 		if not connection then return nil, err end
 		local conn = connections_to(connection, descriptor.close)
@@ -355,8 +356,8 @@ return function(opts)
 		connected[#connected + 1] = conn
 		return conn
 	end
-	--: is_function(start_connection, {}, { Optional(connections_to.Connection), Optional(String) })
 	local function is_lending()
+		--: returns(Boolean)
 		local is_so = false
 		for i = #connected, 1, -1 do
 			local conn = connected[i]
@@ -364,7 +365,6 @@ return function(opts)
 		end
 		return is_so
 	end
-	--: is_function(is_lending, {}, { Boolean })
 	local function open_once(conn, o, where, again)
 		--: is(conn, connections_to.Connection); is(again, Boolean)
 		--: is(o, windows.Options)

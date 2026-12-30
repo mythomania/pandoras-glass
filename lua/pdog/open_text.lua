@@ -72,22 +72,25 @@ local open
 -- What a step of a text is called, by the kind of its edit (text.edit): kinds of typing are single words, other kinds are descriptions.
 local function step_text(kind)
 	--: is(kind, String)
+	--: returns(String)
 	return kind:find(" ", 1, true) and kind or kind == "pasting" and "paste" or "typing"
 end
---: is_function(step_text, { String }, { String })
 M.step_text = step_text
 
 local function show(around, coloring, join, told, file, s, is_first, own, begins)
 	--: is(around, way.Around); is(coloring, Coloring); is(join, Optional(Join)); is(told, Function({ Optional(Text) }, {}))
 	--: is(file, File); is(s, State); is(is_first, Boolean); is(own, Map(String, json.Json)); is(begins, String)
+	--: returns()
 	local kept, noted = around.kept, s.noted
 	-- is_said: that it's saved is still to be read.
 	local is_said = false --: is(is_said, Boolean)
 	local field = nil --: is(field, Optional(fields.Field))
 	-- The window goes on with another file, which has all of this text.
 	local is_taken = false
-	local function typed() return field and field:version() or s.given end
-	--: is_function(typed, {}, { Version })
+	local function typed()
+		--: returns(Version)
+		return field and field:version() or s.given
+	end
 	-- since_commit: with that instead of the file.
 	local is_comparing, since_commit = false, false --: is(is_comparing, Boolean); is(since_commit, Boolean)
 	-- What the file had in the last commit, and followed_at: at which address that is followed; "": not.
@@ -106,13 +109,13 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	end
 	local function now_given(content)
 		--: is(content, Version)
+		--: returns()
 		s.given = content
 		for i, one in ipairs(file.views) do
 			if i == 1 then one.field:know(content) end
 			one.show()
 		end
 	end
-	--: is_function(now_given, { Version }, {})
 	-- Marks what has changed since the last commit, or nothing.
 	local function mark()
 		local now, on, bytes = since, field, commit_bytes
@@ -131,6 +134,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	end
 	local function follow_commit(at)
 		--: is(at, String)
+		--: returns()
 		local now = since
 		if not now or at == followed_at then return end
 		local is_begun = followed_at ~= ""
@@ -153,9 +157,10 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 			end)
 		end)
 	end
-	--: is_function(follow_commit, { String }, {})
-	local function is_changed() return field ~= nil and not field:is_at(s.given) end
-	--: is_function(is_changed, {}, { Boolean })
+	local function is_changed()
+		--: returns(Boolean)
+		return field ~= nil and not field:is_at(s.given)
+	end
 	local function wrong(why)
 		--: is(why, Optional(String))
 		s.trouble, s.is_unwritable = why, false
@@ -170,15 +175,16 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	end
 	local function conflict(content, said)
 		--: is(content, Version); is(said, Optional(String))
+		--: returns()
 		s.theirs = content
 		wrong(said or "Another app changed this file. Your changes aren't saved.")
 		for _, one in ipairs(file.views) do one.show() end
 	end
-	--: is_function(conflict, { Version, Optional(String) }, {})
 	local look_again
 	-- is_once_more: it failed before.
 	local function write(is_once_more)
 		--: is(is_once_more, Boolean)
+		--: returns()
 		local content, applying, known, knows = typed(), s.applying, s.version, around.knows
 		if s.coming then return end
 		-- Another window can have read or written the file since.
@@ -232,11 +238,11 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 			settled()
 		end)
 	end
-	--: is_function(write, { Boolean }, {})
 	-- why: writing has just failed.
 	-- is_read: it's another version by now.
 	look_again = function(why, is_once_more, is_read)
 		--: is(why, Optional(String)); is(is_once_more, Boolean); is(is_read, Optional(Boolean))
+		--: returns()
 		local other = file.views[1]
 		if is_closed and other then return other.look_again(why, is_once_more, is_read) end
 		if s.coming then
@@ -311,7 +317,6 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 			settled()
 		end)
 	end
-	--: is_function(look_again, { Optional(String), Boolean, Optional(Boolean) }, {})
 	local can_write = around.part.can.replace == true
 	local on = kept:field("text", { content = s.given, multiline = true, can_change = can_write, now_ms = around.now_ms, changed = function()
 		noted:wrote("unsaved")
@@ -337,9 +342,9 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	-- Whether that was what the file had when it was here the last time.
 	local function was(said, content)
 		--: is(said, Optional(json.Json)); is(content, Version)
+		--: returns(Boolean)
 		return type(said) == "string" and text_files.is_of(said, content)
 	end
-	--: is_function(was, { Optional(json.Json), Version }, { Boolean })
 	if is_first and is_changed() and not was(own.given, s.given) and not was(own.coming, s.given) then
 		if was(own.given, typed()) then on:become(s.given) else conflict(s.given, nil) end
 	end
@@ -385,13 +390,13 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	-- What differs from the file, shown in the text itself.
 	local function compare(so, is_since)
 		--: is(so, Boolean); is(is_since, Boolean)
+		--: returns()
 		is_comparing, since_commit = so, is_since
 		if so then show_difference() else on:compare(nil) end
 		-- What has the caret is never folded.
 		if so then on:go_to_change() end
 		noted:wrote("unsaved")
 	end
-	--: is_function(compare, { Boolean, Boolean }, {})
 	if against then
 		local is_first_time = true
 		stop_against = against.follow(function(bytes, why)
@@ -413,8 +418,10 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	end
 	local applied = around.applied
 	if applied and is_first then
-		local function live() return file.views[1] and file.views[1].field or on end
-		--: is_function(live, {}, { fields.Field })
+		local function live()
+			--: returns(fields.Field)
+			return file.views[1] and file.views[1].field or on
+		end
 		local now = applied.open({ text = function() return live():text() end, set = function(text) live():replace_with(text) end })
 		s.applying = now
 		local held = now.held
@@ -424,6 +431,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	local shows = nil --: is(shows, Optional(elements.Shows))
 	local function top(sheet)
 		--: is(sheet, looks.Sheet)
+		--: returns(List(things.Thing))
 		noted:read("trouble")
 		local out, now = s.encoding.top(sheet.trouble), s.trouble --: is(out, List(things.Thing))
 		local why = applied and applied.problem()
@@ -443,7 +451,6 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		end
 		return out
 	end
-	--: is_function(top, { looks.Sheet }, { List(things.Thing) })
 	told({ tools = can_write and { tool } or nil, is_shared = file.at ~= "", field = on, saved = own, top = top, page = function(sheet, more)
 		--: is(sheet, looks.Sheet); is(more, List(things.Thing))
 		local above, set = top(sheet), around.seen("text", around.thing).editor
@@ -589,12 +596,12 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		look_again(nil, false)
 	end })
 end
---: is_function(show, { way.Around, Coloring, Optional(Join), Function({ Optional(Text) }, {}), File, State, Boolean, Map(String, json.Json), String }, {})
 
 function open(around, coloring, join, told, given_encoding)
 	--: is(given_encoding, Optional(encoded.Encoded))
 	--: is(around, way.Around); is(coloring, Coloring)
 	--: is(join, Optional(Join)); is(told, Function({ Optional(Text) }, {}))
+	--: returns()
 	local size = around.part.value.size_bytes
 	if type(size) == "number" and size > MOST_BYTES then return told(nil) end
 	around.begins(function(begins) if begins.is ~= "done" or not text_files.recognized(begins.value, coloring.language, way.BEGINS) then return told(nil) end
@@ -644,7 +651,6 @@ function open(around, coloring, join, told, given_encoding)
 		go_on()
 	end) end)
 end
---: is_function(open, { way.Around, Coloring, Optional(Join), Function({ Optional(Text) }, {}), Optional(encoded.Encoded) }, {})
 
 M.open, M.MOST_BYTES = open, MOST_BYTES
 

@@ -41,8 +41,11 @@ local MATHML = {
 	"<math><semantics><mi>x</mi><annotation>no</annotation></semantics></math>", "<math><mo lspace='1em' rspace='50%'>+</mo><mi>x</mi></math>",
 }
 
-local function escaped(text) return (text:gsub("[&<\"]", { ["&"] = "&amp;", ["<"] = "&lt;", ["\""] = "&quot;" })) end
---: is_function(escaped, { String }, { String })
+local function escaped(text)
+	--: is(text, String)
+	--: returns(String)
+	return (text:gsub("[&<\"]", { ["&"] = "&amp;", ["<"] = "&lt;", ["\""] = "&quot;" }))
+end
 -- A slanted letter is written as such: Chromium draws "f" as 𝑓, but takes the height and depth of the upright one for it.
 local function written(node)
 	--: is(node, trees.Node)

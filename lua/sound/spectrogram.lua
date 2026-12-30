@@ -57,12 +57,13 @@ local SIZE, BINS, FLOOR, CLIPPED = M.SIZE, M.BINS, M.FLOOR, M.CLIPPED
 
 function M.strip(memory, columns)
 	--: is(memory, memories.Memory); is(columns, Number)
+	--: returns(Strip)
 	local strip = { columns = columns, levels = memory.Bytes(columns * BINS), clipped = memory.Bytes(columns), is_whole = false } --: is(strip, Strip)
 	return strip
 end
---: is_function(M.strip, { memories.Memory, Number }, { Strip })
 
 function M.reader()
+	--: returns(Reader)
 	local measure = spectrum.new(SIZE)
 	-- mono: what was taken, from 1. wave: the samples of one spectrum.
 	local mono, taken, wave = {}, 0, {} --: is(mono, List(Number)); is(wave, List(Number))
@@ -105,10 +106,10 @@ function M.reader()
 	local reader = { take = take, measure = measure_at } --: is(reader, Reader)
 	return reader
 end
---: is_function(M.reader, {}, { Reader })
 
 function M.rows(scale, rate, all, from, count)
 	--: is(scale, String); is(rate, Number); is(all, Number); is(from, Number); is(count, Number)
+	--: returns(List(Row))
 	local rows, per_bin = {}, rate / SIZE --: is(rows, List(Row))
 	for i = 0, count - 1 do
 		local low, high = scales.frequency(scale, rate, 1 - (from + i + 1) / all) / per_bin, scales.frequency(scale, rate, 1 - (from + i) / all) / per_bin
@@ -125,7 +126,6 @@ function M.rows(scale, rate, all, from, count)
 	end
 	return rows
 end
---: is_function(M.rows, { String, Number, Number, Number, Number }, { List(Row) })
 
 -- Ten colors each, evenly spaced from the lowest to the highest value: matplotlib's "magma" and "viridis" (van der Walt and Smith, 2015; CC0) as R's
 -- viridisLite gives them for magma(10) and viridis(10). What is between two of them is a straight line in sRGB, which is off by less than the eye tells.
@@ -139,6 +139,7 @@ local made = {} --: is(made, Map(String, List(Number)))
 
 function M.colors(name)
 	--: is(name, String)
+	--: returns(List(Number))
 	local known = made[name]
 	if known then return known end
 	local anchors = ANCHORS[name] or ANCHORS.magma or {}
@@ -157,17 +158,17 @@ function M.colors(name)
 	made[name] = out
 	return out
 end
---: is_function(M.colors, { String }, { List(Number) })
 
 function M.paint(strip, rows, colors, px, from, to, ticks, also)
 	--: is(strip, Strip); is(rows, List(Row)); is(colors, List(Number)); is(px, memories.UInt32s); is(from, Number); is(to, Number); is(ticks, Number)
 	--: is(also, Optional(memories.Bytes))
+	--: returns()
 	local levels, clipped, columns, tick = strip.levels, strip.clipped, strip.columns, M.TICK
 	local function is_marked(c)
 		--: is(c, Number)
+		--: returns(Boolean)
 		return c >= 0 and c < columns and (clipped:get(c) ~= 0 or also ~= nil and also:get(c) ~= 0)
 	end
-	--: is_function(is_marked, { Number }, { Boolean })
 	for r = from, to do
 		local row = rows[r + 1]
 		if not row then return end
@@ -185,6 +186,5 @@ function M.paint(strip, rows, colors, px, from, to, ticks, also)
 		end
 	end
 end
---: is_function(M.paint, { Strip, List(Row), List(Number), memories.UInt32s, Number, Number, Number, Optional(memories.Bytes) }, {})
 
 return M

@@ -25,6 +25,7 @@ local DEPTHS = { F16 = "16-bit float", F32 = "32-bit float", F64 = "64-bit float
 -- "RGBAF16" -> "RGB/Alpha", "16-bit float". Without a depth in it, an id is of 8 bits, but for "LABA", which is of 16.
 function M.name_color_space(id)
 	--: is(id, String)
+	--: returns(Optional(String), Optional(String))
 	local upper = id:upper()
 	for _, one in ipairs(MODELS) do
 		local begins, model = one[1] or "", one[2] or ""
@@ -36,41 +37,41 @@ function M.name_color_space(id)
 	end
 	return nil, nil
 end
---: is_function(M.name_color_space, { String }, { Optional(String), Optional(String) })
 
 -- "2024-07-04T18:30:05" as other metadata writes a time.
 function M.format_time(text)
 	--: is(text, String)
+	--: returns(String)
 	local year, month, day, clock = text:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)[T ](%d%d:%d%d:%d%d)")
 	if not year or not month or not day or not clock then return text end
 	return exif_tags.date(year .. ":" .. month .. ":" .. day .. " " .. clock)
 end
---: is_function(M.format_time, { String }, { String })
 
 local function format_duration(seconds)
 	--: is(seconds, Number)
+	--: returns(String)
 	local hours, minutes = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60)
 	if hours > 0 then return hours .. " h " .. minutes .. " min" end
 	if minutes > 0 then return minutes .. " min" end
 	return math.floor(seconds) .. " s"
 end
---: is_function(format_duration, { Number }, { String })
 
 -- "Paint layer · visible · 100% · normal". opacity: 0 to 1, or nil if the file doesn't say it.
 function M.describe(kind, is_visible, opacity, blend)
 	--: is(kind, String); is(is_visible, Boolean); is(opacity, Optional(Number)); is(blend, Optional(String))
+	--: returns(String)
 	local parts = { kind, is_visible and "visible" or "hidden" } --: is(parts, List(String))
 	if opacity then parts[#parts + 1] = math.floor(math.max(0, math.min(1, opacity)) * 100 + 0.5) .. "%" end
 	if blend and blend ~= "" then parts[#parts + 1] = blend end
 	return table.concat(parts, " · ")
 end
---: is_function(M.describe, { String, Boolean, Optional(Number), Optional(String) }, { String })
 
 --: Count = { left = Number, more = Number }
 
 -- The layers in `element`, and under each its masks and the layers in it, as they are in the file: the first one is on top.
 local function list_layers(element, count)
 	--: is(element, Element); is(count, Count)
+	--: returns(List(Entry))
 	local out = {} --: is(out, List(Entry))
 	for _, holder in ipairs({ "layers", "masks" }) do
 		local list = xml.child(element, holder, nil)
@@ -98,11 +99,11 @@ local function list_layers(element, count)
 	end
 	return out
 end
---: is_function(list_layers, { Element, Count }, { List(Entry) })
 
 -- The text of each element in `element` that has some, by its name.
 local function collect_texts(element)
 	--: is(element, Optional(Element))
+	--: returns(Map(String, String))
 	local out = {} --: is(out, Map(String, String))
 	for _, one in ipairs(element and xml.children(element, nil, nil) or {}) do
 		local said = xml.text(one):gsub("^%s+", ""):gsub("%s+$", "")
@@ -110,16 +111,16 @@ local function collect_texts(element)
 	end
 	return out
 end
---: is_function(collect_texts, { Optional(Element) }, { Map(String, String) })
 
 function M.read_facts(texts)
 	--: is(texts, Map(String, String))
+	--: returns(Facts)
 	local facts = { width = nil, height = nil, sections = {}, properties = {}, problems = {} } --: is(facts, Facts)
 	local function add_property(name, text)
 		--: is(name, String); is(text, Optional(String))
+		--: returns()
 		if text and text ~= "" then facts.properties[#facts.properties + 1] = { is = "text", name = name, text = text } end
 	end
-	--: is_function(add_property, { String, Optional(String) }, {})
 	local main = texts["maindoc.xml"]
 	local doc, why = nil, nil --: is(doc, Optional(Element)); is(why, Optional(String))
 	if main then doc, why = xml.read(main) end
@@ -185,6 +186,5 @@ function M.read_facts(texts)
 	if #layers > 0 then facts.sections[#facts.sections + 1] = entries.group("Layers", layers) end
 	return facts
 end
---: is_function(M.read_facts, { Map(String, String) }, { Facts })
 
 return M
