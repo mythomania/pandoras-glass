@@ -1,7 +1,7 @@
 -- A calendar made of cards (lua/icalendar_vcard/card.lua), each one iCalendar (RFC 5545) with one event and all its repetitions.
 --
 --   kept.calendar({ tools, cards, format, zones_of, here, name, poll_ms, my_addresses }) -> a calendar.Calendar. format: net.content_lines', of
---     data/net/icalendar.abnf. zones_of(name) -> a times.zones' Zone, or nil. here: the Zone where one is, which says which times whole days are.
+--     data/net/icalendar.abnf. zones_of(name) -> a times.time_zones' TimeZone, or nil. here: the Zone where one is, which says which times whole days are.
 --     my_addresses: for which guest is me. poll_ms: how often to look for changes while somebody follows
 --
 -- A change of one time of what repeats is kept beside the whole, as its RECURRENCE-ID says. A split into two series is two cards: the new one is added first,

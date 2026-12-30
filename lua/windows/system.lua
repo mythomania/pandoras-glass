@@ -74,7 +74,7 @@ local IN_USE = 32
 --: extends(on_disk.File, font_file.File)
 --: extends(inflate.Decoder, net_http.Decoder)
 
--- A file of the IANA database with nothing but a rule, as zones.lua takes it (RFC 9636, section 3).
+-- A file of the IANA database with nothing but a rule, as time_zones.lua takes it (RFC 9636, section 3).
 local function zone_file(rule)
 	--: is(rule, String)
 	--: returns(String)

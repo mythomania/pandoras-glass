@@ -179,33 +179,33 @@ tests.noting_how_runs_end = in_a_world(function(world, eq)
 	eq(tostring(list[1].noting_ends.is_noted) .. " " .. tostring(list[3].noting_ends), "false nil")
 
 	local shown = plan(list[1], true)
-	eq(#shown.changes .. " " .. #shown.losses .. " " .. #shown.unknowns .. " " .. shown.changes[1].discriminator, "1 0 1 changes")
+	eq(#shown.changes .. " " .. #shown.irreversible_losses .. " " .. #shown.unknown_effects .. " " .. shown.changes[1].discriminator, "1 0 1 changes")
 	eq(shown.changes[1].previous_value, "0 3 * * *   a 1\\%%b")
 	eq(shown.changes[1].new_value, "0 3 * * *   " .. report .. "a 1\\%%b")
 	eq(read("tab"), before)
-	world.value(shown.carry_out)
+	world.value(shown.apply_changes)
 	eq(read("tab"), "# above\n0 3 * * *   " .. report .. "a 1\\%%b\n#held# 0 4 * * * exec b\n-0 5 * * * c\n")
-	eq(world.ask(shown.carry_out).discriminator, "failed")
+	eq(world.ask(shown.apply_changes).discriminator, "failed")
 	local noted = world.value(tasks_of.list)[1]
 	eq(noted.name .. " " .. tostring(noted.noting_ends.is_noted), list[1].name .. " true")
 	eq(#plan(noted, true).changes, 0)
 
 	-- What is held stays held, and what can go wrong is said.
 	shown = plan(list[2], true)
-	eq(#shown.unknowns, 2)
-	world.value(shown.carry_out)
+	eq(#shown.unknown_effects, 2)
+	world.value(shown.apply_changes)
 	eq(read("tab"):match("#held#[^\n]*"), "#held# 0 4 * * * " .. report .. "exec b")
 	-- Held or let go since it was shown: it isn't the line that was shown any more.
 	local late = plan(noted, false)
 	world.value(noted.holding.hold)
-	eq(world.ask(late.carry_out).discriminator, "failed")
+	eq(world.ask(late.apply_changes).discriminator, "failed")
 	world.value(noted.holding.let_go)
-	for i = 1, 2 do world.value(plan(world.value(tasks_of.list)[i], false).carry_out) end
+	for i = 1, 2 do world.value(plan(world.value(tasks_of.list)[i], false).apply_changes) end
 	eq(read("tab"), before)
 
 	own.write("system", "0 3 * * * root a\n")
 	local of_all = require("schedules.cron_tasks")(options("system", true, true))
-	world.value(plan(world.value(of_all.list)[1], true).carry_out)
+	world.value(plan(world.value(of_all.list)[1], true).apply_changes)
 	eq(read("system"), "0 3 * * * root " .. report .. "a\n")
 	-- Nowhere to read it, and a shell that has no such trap.
 	eq(world.value(require("schedules.cron_tasks")(options("tab", false, false)).list)[1].noting_ends, nil)

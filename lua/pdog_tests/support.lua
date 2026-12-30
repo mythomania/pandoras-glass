@@ -80,7 +80,7 @@ function M.locked(sockets, log)
 		last = pid
 		return pid, why
 	end }, { __index = c })
-	local start = require("sandboxed_process.process")({ start = require("linux.sandboxed_process")({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket = sockets,
+	local start = require("sandboxed_process.process")({ start_process = require("linux.sandboxed_process")({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket = sockets,
 		read_file = function(path) return (M.files.read_file(path)) end, now_ms = M.now_ms }), schedule = sockets.schedule, now_ms = M.now_ms, log = log })
 	return function(work)
 		local process, why = start(work)

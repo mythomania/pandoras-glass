@@ -19,7 +19,7 @@ function T.opens_at_the_size_asked_for_or_given()
 	local comp = compositor.new()
 	local win = comp:open({ width = 300, height = 200 })
 	eq(win.w, 300) eq(win.h, 200) eq(win.scale, 1)
-	eq(win.csd, true, "without a decoration protocol the program draws its own")
+	eq(win.uses_client_side_decorations, true, "without a decoration protocol the program draws its own")
 	local e = pick(win:poll(0), "resize")
 	eq(e.w, 300) eq(e.h, 200)
 	win = compositor.new({ width = 640, height = 480, states = { 1 } }):open()
@@ -32,11 +32,11 @@ function T.frames_are_paced()
 	local win = comp:open()
 	win:poll(0)
 	draw(win)
-	eq(win:ready(), false, "a frame is on its way")
+	eq(win:can_draw_frame(), false, "a frame is on its way")
 	eq(#win:poll(0), 0)
 	comp:frame()
 	assert(pick(win:poll(-1), "frame"), "the compositor wants the next")
-	eq(win:ready(), true)
+	eq(win:can_draw_frame(), true)
 end
 
 -- All that is presented reaches the compositor, whichever buffer it is shown
@@ -51,7 +51,7 @@ function T.a_buffer_shows_the_picture()
 	end
 	for i = 1, 60 do
 		if i == 40 then comp:configure(5, 11) win:poll(0) end
-		if not win:ready() then
+		if not win:can_draw_frame() then
 			comp:release()
 			win:poll(0)
 		end
@@ -321,12 +321,12 @@ function T.waits_while_the_compositor_has_every_buffer()
 		comp:frame()
 		assert(pick(win:poll(-1), "frame"))
 	end
-	eq(win:ready(), false, "with every buffer in use")
+	eq(win:can_draw_frame(), false, "with every buffer in use")
 	eq(#win:poll(50), 0)
 	eq(comp.now, 50, "the time waited")
 	comp:release()
 	assert(pick(win:poll(-1), "frame"), "a buffer is free again")
-	eq(win:ready(), true)
+	eq(win:can_draw_frame(), true)
 end
 
 -- A keymap of four keys: A, a dead acute accent, Shift and Escape.
@@ -368,7 +368,7 @@ local function with_keyboard(opts)
 	comp:event(kb, 0, u32(1) .. u32(#KEYMAP + 1), { KEYMAP .. "\0" })
 	comp:event(kb, 5, u32(25) .. u32(600))
 	comp:event(kb, 1, u32(3) .. u32(comp:id("wl_surface")) .. u32(0))
-	eq(pick(win:poll(-1), "focus").focused, true)
+	eq(pick(win:poll(-1), "focus").is_window_focused, true)
 	return comp, win, function(code, down)
 		comp:event(kb, 3, u32(4) .. u32(comp.now) .. u32(code - 8) .. u32(down and 1 or 0))
 	end, kb
@@ -472,8 +472,8 @@ function T.the_connection_ending_closes_the_window()
 	win:poll(0)
 	comp:event(1, 0, u32(1) .. u32(3) .. wire.string("bad"))
 	assert(pick(win:poll(-1), "close"))
-	eq(win.dead, "Wayland error 3: bad")
-	eq(win:ready(), false)
+	eq(win.disconnect_reason, "Wayland error 3: bad")
+	eq(win:can_draw_frame(), false)
 end
 
 return T

@@ -9,7 +9,7 @@ function M.format(support, kind)
 end
 -- From data/tests/times/zoneinfo: some files of the IANA database, 2026f, as zic made them.
 function M.zones_of(support)
-	return require("times.time_zones").of(function(name) return support.read(support.root .. "/data/tests/times/zoneinfo/" .. name) end)
+	return require("times.time_zones").create_zone_finder(function(name) return support.read(support.root .. "/data/tests/times/zoneinfo/" .. name) end)
 end
 
 -- Each: (world, support, kind) -> { cards, put(name, text): as somebody else would }

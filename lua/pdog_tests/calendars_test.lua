@@ -377,7 +377,7 @@ function tests.zones_as_others_understand_them()
 	for line in support.read(support.root .. "/data/tests/times/zones.txt"):gmatch("[^\n]+") do
 		local name, unix, offset, clock, back = line:match("(%S+) (%S+) (%S+) (%S+) (%S+)")
 		local zone = assert(zones_of(name), name)
-		eq(zone.offset_seconds(tonumber(unix)), tonumber(offset), line)
+		eq(zone.get_offset_seconds(tonumber(unix)), tonumber(offset), line)
 		eq(zones.unix_seconds_from_clock(zone, tonumber(clock)), tonumber(back), line)
 	end
 	eq(zones_of("../../etc/passwd"), nil)

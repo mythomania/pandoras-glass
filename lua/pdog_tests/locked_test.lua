@@ -19,7 +19,7 @@ local noting = setmetatable({ posix_spawn = function(...)
 	last_pid = pid
 	return pid, why
 end }, { __index = c })
-local start_one = processes({ start = require("linux.sandboxed_process")({ c = noting, memory = memory, architecture = support.architecture, root = support.root, socket = sockets,
+local start_one = processes({ start_process = require("linux.sandboxed_process")({ c = noting, memory = memory, architecture = support.architecture, root = support.root, socket = sockets,
 	read_file = read_file, now_ms = support.now_ms }), schedule = sockets.schedule, now_ms = support.now_ms, log = function(text) log[#log + 1] = text end })
 
 local pids = setmetatable({}, { __mode = "k" })
@@ -30,8 +30,8 @@ local function start(one)
 end
 
 local function work(changes)
-	local one = { directory = support.root .. "/lua/pdog_tests/", module = "locked/work", libraries = {}, readable = {},
-		limits = { memory = 2 ^ 30, file = 2 ^ 20 }, start_ms = 20000 }
+	local one = { module_folder_path = support.root .. "/lua/pdog_tests/", module_name = "locked/work", libraries = {}, readable_file_paths = {},
+		limits = { max_memory_bytes = 2 ^ 30, max_shared_memory_bytes = 2 ^ 20 }, max_start_cpu_ms = 20000 }
 	for key, value in pairs(changes or {}) do one[key] = value end
 	return one
 end
@@ -47,7 +47,7 @@ end
 -- The answer to one question, or nil and why there is none.
 local function ask(process, numbers, text, most_ms)
 	local answer, why, is_done
-	process:ask(numbers, text, most_ms or 20000, function(...)
+	process:send_request(numbers, text, most_ms or 20000, function(...)
 		answer, why = ...
 		is_done = true
 	end)
@@ -66,7 +66,7 @@ T.messages = function()
 	local bytes = message.serialize("a", numbers, "some text")
 	eq(#bytes, message.SIZE_BYTES)
 	local got = message.parse(bytes)
-	eq(got.kind, "a")
+	eq(got.message_type_letter, "a")
 	eq(got.text, "some text")
 	for i, value in ipairs(numbers) do eq(got.numbers[i], value) end
 	eq(message.parse(message.serialize("e", { 7 }, "a\nb\0c\200")).text, "a?b?c?")
@@ -122,7 +122,7 @@ T.it_reads_what_it_was_given_and_we_read_what_it_writes = function()
 	local directory = support.directory()
 	directory.write("film", ("0123456789"):rep(1000))
 	local film = assert(support.files.open(directory.path .. "/film"))
-	local process = assert(start(work({ film = film })))
+	local process = assert(start(work({ input_file = film })))
 	eq(film:read(3), "012")
 	local answer = assert(ask(process, { 20, 5, 4000 }, "copy"))
 	-- Each has a place in the file of its own.
@@ -130,13 +130,13 @@ T.it_reads_what_it_was_given_and_we_read_what_it_writes = function()
 	eq(answer.numbers[1], 20)
 	eq(answer.numbers[2], 20)
 	local room = memory.Bytes(20)
-	eq(process:read(4000, room), true)
+	eq(process:read_from_shared_memory(4000, room), true)
 	eq(room:text(0, 20), "56789012345678901234")
 	-- What it hasn't written.
-	eq(process:read(4001, room), false)
-	eq(process:read(0, memory.Bytes(4000)), true)
+	eq(process:read_from_shared_memory(4001, room), false)
+	eq(process:read_from_shared_memory(0, memory.Bytes(4000)), true)
 	process:close()
-	eq(process:read(4000, room), false)
+	eq(process:read_from_shared_memory(4000, room), false)
 	film:close()
 	directory.remove()
 end
@@ -145,7 +145,7 @@ T.answers_come_in_order = function()
 	local process = assert(start(work()))
 	local got = {}
 	for i = 1, 200 do
-		process:ask({ i, -i }, "echo", 20000, function(answer) got[#got + 1] = answer and answer.numbers[1] + answer.numbers[2] == 0 and answer.numbers[1] end)
+		process:send_request({ i, -i }, "echo", 20000, function(answer) got[#got + 1] = answer and answer.numbers[1] + answer.numbers[2] == 0 and answer.numbers[1] end)
 	end
 	wait_for(function() return #got == 200 end)
 	for i = 1, 200 do eq(got[i], i) end
@@ -155,7 +155,7 @@ T.answers_come_in_order = function()
 	answer, why = ask(process, {}, "too_large")
 	eq(answer, nil)
 	assert(why:find("only takes whole numbers", 1, true), why)
-	eq(process:problem(), nil)
+	eq(process:get_error_message(), nil)
 	eq(assert(ask(process, { 5 }, "echo")).numbers[1], 5)
 	process:close()
 	eq(select(2, ask(process, {}, "echo")), "it was closed")
@@ -168,11 +168,11 @@ T.whoever_takes_too_long_is_ended = function()
 	assert(ask(process, {}, "echo"))
 	local later
 	local before = support.now_ms()
-	process:ask({}, "forever", 50, function(_, why) eq(why, "it took too long") end)
-	process:ask({}, "echo", 20000, function(answer, why) later = answer or why end)
+	process:send_request({}, "forever", 50, function(_, why) eq(why, "it took too long") end)
+	process:send_request({}, "echo", 20000, function(answer, why) later = answer or why end)
 	wait_for(function() return later end)
 	eq(later, "it took too long")
-	eq(process:problem(), "it took too long")
+	eq(process:get_error_message(), "it took too long")
 	assert(support.now_ms() - before >= 50)
 	wait_until_gone(process)
 	eq(#log, 0)
@@ -184,7 +184,7 @@ T.whoever_waits_is_not_ended = function()
 	assert(ask(process, {}, "echo"))
 	c.kill(pids[process], c.SIGSTOP)
 	local answer, why
-	process:ask({ 7 }, "echo", 50, function(...) answer, why = ... end)
+	process:send_request({ 7 }, "echo", 50, function(...) answer, why = ... end)
 	local go_on = support.now_ms() + 1300 -- longer than it takes until it's looked after
 	while support.now_ms() < go_on do idle:recv(16, 50) end
 	eq(answer, nil)
@@ -193,17 +193,17 @@ T.whoever_waits_is_not_ended = function()
 	wait_for(function() return answer or why end)
 	eq(why, nil)
 	eq(answer.numbers[1], 7)
-	assert(process:calculated_ms() < 1300)
+	assert(process:get_cpu_ms() < 1300)
 	process:close()
-	eq(process:calculated_ms(), 0)
+	eq(process:get_cpu_ms(), 0)
 end
 
 T.nonsense_ends_it = function()
 	for _, what in ipairs({ "nonsense", "unasked" }) do
 		local process = assert(start(work()))
 		ask(process, {}, what)
-		wait_for(function() return process:problem() end)
-		eq(process:problem(), "it sent nonsense")
+		wait_for(function() return process:get_error_message() end)
+		eq(process:get_error_message(), "it sent nonsense")
 		wait_until_gone(process)
 	end
 end
@@ -213,15 +213,15 @@ T.how_it_ends_by_itself = function()
 	local directory = support.directory()
 	directory.write("film", ("x"):rep(100))
 	local film = assert(support.files.open(directory.path .. "/film"))
-	local process = assert(start(work({ film = film })))
+	local process = assert(start(work({ input_file = film })))
 	local answer, why = ask(process, { 100, 0, 2 ^ 20 }, "copy")
 	eq(answer, nil)
 	eq(why, "signal 25 ended it")
-	eq(process:problem(), why)
+	eq(process:get_error_message(), why)
 	film:close()
 	directory.remove()
 	-- More memory than it may have is an error in it, or its end.
-	process = assert(start(work({ limits = { memory = 2 ^ 28, file = 0 } })))
+	process = assert(start(work({ limits = { max_memory_bytes = 2 ^ 28, max_shared_memory_bytes = 0 } })))
 	answer, why = ask(process, {}, "fill")
 	eq(answer, nil)
 	assert(why)
@@ -229,9 +229,9 @@ T.how_it_ends_by_itself = function()
 end
 
 T.what_cannot_start = function()
-	local process = assert(start(work({ module = "locked/nothing" })))
+	local process = assert(start(work({ module_name = "locked/nothing" })))
 	eq(select(2, ask(process, {}, "echo")), "it ended with 1")
-	process = assert(start(work({ start_ms = 0 })))
+	process = assert(start(work({ max_start_cpu_ms = 0 })))
 	eq(select(2, ask(process, {}, "echo")), "it took too long")
 	eq(#log, 0)
 end

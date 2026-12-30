@@ -28,7 +28,7 @@ local function check(kind)
 		local port, stamp, saved, devices, kept = 0, directory.read("stamp"):match("%x+"), nil, {}, nil
 		local function start(of)
 			kept = require("pdog_tests.noted").new(saved)
-			handing = assert(sys.web:hand_out({ name = "songs", port = port, get_shared_objects = function() return made({ songs = program.songs }) end, stamp = of or stamp, records = kept.records, devices = devices,
+			handing = assert(sys.web_server:hand_out({ name = "songs", port = port, get_shared_objects = function() return made({ songs = program.songs }) end, stamp = of or stamp, records = kept.records, devices = devices,
 				save_devices = function(list) devices = list end,
 				origins = function(at) return { "http://songs.localhost:" .. at } end, content = function(path)
 					if path == "/" then return { media_type = "text/html; charset=utf-8", body = PAGE } end

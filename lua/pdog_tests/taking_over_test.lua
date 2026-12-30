@@ -101,7 +101,7 @@ local function contents(folder)
 	return out
 end
 local function computer(files)
-	return { files = files, random = support.files.random, unix_time = function() return 86400 * 20000 end, move_database = function(from, to, coming) return require("object_store.replace_database_file")(support.sqlite, files, from, to, coming) end, memory = support.memory }
+	return { files = files, random = support.files.random, unix_time = function() return 86400 * 20000 end, replace_database_file = function(from, to, coming) return require("object_store.replace_database_file")(support.sqlite, files, from, to, coming) end, memory = support.memory }
 end
 
 -- A folder, the stand-in that was filled from it, and what each of the two had since.
