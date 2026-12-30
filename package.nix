@@ -27,6 +27,7 @@ stdenvNoCC.mkDerivation {
     Type=Application
     Name=Pandora's Glass
     Exec=$out/bin/pdog %F
+    Icon=$out/share/pdog/data/built_from_source/pdog.png
     END
     runHook postInstall
   '';

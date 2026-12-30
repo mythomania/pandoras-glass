@@ -102,7 +102,7 @@ The design is docs/launcher.md; section 5 there has the reasons.
 - **Passwords as a source.** Taken: no.
 - **The other actions of a result.** Taken: not built; planned as the menu of a right-click, for the selected result.
 - **What was typed and chosen is remembered,** to order results by use. Taken: yes, in the state file.
-- **An application entry for the app** (`pdog.desktop` among the user's applications). The desktop's portal gives a key from anywhere only to a program that has one, and the desktop's menu and "Open with" of other programs need it too. Taken: nothing writes one; without it the app says which command to set a key for.
+- **An application entry for the app** (`pdog.desktop` among the user's applications). The desktop's portal gives a key from anywhere only to a program that has one, and the desktop's menu and "Open with" of other programs need it too. Taken: “Add Pandora's Glass to the applications menu” writes it, and only that; without it the app says which command to set a key for.
 - **Which folders are notebooks.** Taken: the person names each in the search window, with the folder in front; nothing looks for vaults by itself. Only Markdown folders (Obsidian) so far.
 - **Which kind a notebook is** (Markdown as in Obsidian, a Logseq graph, Org files). Taken: found out from what is in the folder when it's named, and written into the settings (`notebooks`) where it can be corrected; the search window doesn't ask.
 - **Naming a notebook could index its folder, too,** so that the notes' text is found from the start. Taken: it doesn't; a folder is only indexed when somebody chooses that, and the message that names the notebook says how. An index is a readable copy of the notes' text in the app's cache folder.
@@ -413,11 +413,17 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **KDE:** the windows are minimized by a KWin script and unminimized by another (`data/kwin/placing.js`). They stay in the task bar and the task switcher while hidden; a click there brings one back alone. Should they leave the task bar too (`skipTaskbar`)? Not tried: KDE isn't installed here.
 - **GNOME:** only with the app's Shell extension (`data/gnome/pinning@pdog`), which minimizes and unminimizes; a copy of the extension installed before this has to be replaced. Without it the action says "Can't hide windows: needs the app's GNOME Shell extension." A program can minimize its window on GNOME by itself (`xdg_toplevel.set_minimized`) but can't bring it back, so that isn't used. Not tried: GNOME Shell isn't installed here.
 - **Other desktops** (labwc, niri, COSMIC, river): "Can't hide windows: not supported on this desktop." On Windows: "not supported on this system".
-- **The global shortcut through the portal needs `pdog.desktop`.** xdg-desktop-portal 1.22 refuses a program without one ("Could not register app ID: App info not found for '…'", then "An app id is required"), and the file has to name an `Exec` that exists. The app then tells which command to bind, as on a desktop without the portal. Nothing writes that file. Should the app write `~/.local/share/applications/pdog.desktop` itself, when the person turns a global shortcut on, or is that part of installing it?
+- **The global shortcut through the portal needs `pdog.desktop`.** xdg-desktop-portal 1.22 refuses a program without one ("Could not register app ID: App info not found for '…'", then "An app id is required"), and the file has to name an `Exec` that exists. The app then tells which command to bind, as on a desktop without the portal. “Add Pandora's Glass to the applications menu” writes it ([screens.md](screens.md), "The entry in the applications menu"), and the hint about the command names that action.
 - **On Hyprland the portal gives no key by itself:** the person binds one in Hyprland's configuration, either to the command the app tells (works without the portal) or to the portal's shortcut, `hl.dsp.global("pdog:hide_all_windows")`. The app only tells the first.
 - **Keys.** Taken: Ctrl+Alt+H inside the app, and the same proposed as the global shortcut, which is off until "Enable global shortcut for hiding all windows" (the desktop's portal asks the person; where there is none, the app says which command to bind: `pdog do hide_all_windows`).
 - **A window opened while the others are hidden** is shown, and the others stay hidden until the action is used again.
 - **Quit while hidden:** the windows are shown first, so the next start has them where they were.
+
+## The tray icon (December 30, 2026)
+
+- **One color or glass.** Decided: "nah the transparent stuff for the tray plz". Then, of variants with darker edges for the tray: "third it is". So the tray has the glass icon with darker edges, the same on every bar; everywhere else the approved icon stays as it is.
+- **What is in its menu.** Taken: “Search files and actions…”, “Shelf”, “Take a screenshot”, “Hide all windows” (or “Show all windows”), and below a line “Hide tray icon” and “Quit”. A press opens the search window, or closes it.
+- **On from the start.** Taken: yes, as the app "shouldn't it have a tray item". It doesn't make the app stay after its last window.
 
 ## Tabs (December 27, 2026)
 

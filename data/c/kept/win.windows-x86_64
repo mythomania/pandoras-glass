@@ -2,9 +2,9 @@ Made by lua/bind/from_headers/keep.lua. docs/c.md, "What is kept between starts"
 version win 1
 entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/win/looked-up.claims ; ;
 file a713143f305ce3ab
-input 5b326656fe7c5862 data/c/claims/win/looked-up.claims
+input beec2de3a85eed56 data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
-input 9567c4ee6d90582c data/c/win/win.h
+input 972d05b822cb1dfe data/c/win/win.h
 input 72faca084c790765 data/c/windows/stddef.h
 input 580ffd3eaed13f4d lua/bind/cells.lua
 input 0950cdbcc0663eb7 lua/bind/checks.lua
@@ -122,6 +122,10 @@ needs win_take	declare win_take;
 needs win_trash	declare release_win_trash_close;declare win_trash;kind win_trashing;release win_trash_close;
 needs win_trash_close	declare win_trash_close;kind win_trashing;
 needs win_trash_result	declare win_trash_result;kind win_trashing;
+needs win_tray_menu	declare win_tray_menu;
+needs win_tray_next	declare win_tray_next;
+needs win_tray_remove	declare win_tray_remove;
+needs win_tray_show	declare win_tray_show;
 needs win_unix_time	declare win_unix_time;
 needs win_unshut	declare win_unshut;kind win_container;
 needs win_version	declare win_version;
@@ -238,40 +242,44 @@ call win_take	45779 649
 call win_trash	46429 570
 call win_trash_close	47000 482
 call win_trash_result	47483 846
-call win_unix_time	48330 284
-call win_unshut	48615 462
-call win_version	49078 286
-call win_wait	49365 426
-call win_was_called	49792 286
-call win_watch_close	50079 467
-call win_watch_folder	50547 681
-call win_watch_next	51229 736
-call win_window_about	51966 728
-call win_window_close	52695 477
-call win_window_desktop	53173 840
-call win_window_draw	54014 1250
-call win_window_fill	55265 582
-call win_window_grab	55848 570
-call win_window_hide	56419 590
-call win_window_is_on_desktop	57010 446
-call win_window_keep_free	57457 937
-call win_window_least	58395 631
-call win_window_margin	59027 832
-call win_window_menu	59860 626
-call win_window_name	60487 555
-call win_window_number	61043 425
-call win_window_open	61469 857
-call win_window_pointer	62327 586
-call win_window_present	62914 499
-call win_window_put	63414 755
-call win_window_shape	64170 576
-call win_window_shift	64747 631
-call win_window_take_keyboard	65379 517
-call win_window_takes	65897 1025
-call win_window_to_desktop	66923 589
-call win_window_typing	67513 862
-call win_write	68376 765
-call win_written	69142 640
+call win_tray_menu	48330 412
+call win_tray_next	48743 284
+call win_tray_remove	49028 233
+call win_tray_show	49262 727
+call win_unix_time	49990 284
+call win_unshut	50275 462
+call win_version	50738 286
+call win_wait	51025 426
+call win_was_called	51452 286
+call win_watch_close	51739 467
+call win_watch_folder	52207 681
+call win_watch_next	52889 736
+call win_window_about	53626 728
+call win_window_close	54355 477
+call win_window_desktop	54833 840
+call win_window_draw	55674 1250
+call win_window_fill	56925 582
+call win_window_grab	57508 570
+call win_window_hide	58079 590
+call win_window_is_on_desktop	58670 446
+call win_window_keep_free	59117 937
+call win_window_least	60055 631
+call win_window_margin	60687 832
+call win_window_menu	61520 626
+call win_window_name	62147 555
+call win_window_number	62703 425
+call win_window_open	63129 857
+call win_window_pointer	63987 586
+call win_window_present	64574 499
+call win_window_put	65074 755
+call win_window_shape	65830 576
+call win_window_shift	66407 631
+call win_window_take_keyboard	67039 517
+call win_window_takes	67557 1025
+call win_window_to_desktop	68583 589
+call win_window_typing	69173 862
+call win_write	70036 765
+call win_written	70802 640
 declare release_win_close	void @release_win_close(void *) __asm__("win_close");
 declare release_win_list_close	void @release_win_list_close(void *) __asm__("win_list_close");
 declare release_win_listener_close	void @release_win_listener_close(void *) __asm__("win_listener_close");
@@ -364,6 +372,10 @@ declare win_take	int32_t @win_take(int32_t, void *, uint64_t) __asm__("win_take"
 declare win_trash	void * @win_trash(const char *) __asm__("win_trash");
 declare win_trash_close	void @win_trash_close(void *) __asm__("win_trash_close");
 declare win_trash_result	int32_t @win_trash_result(void *, void *, uint64_t) __asm__("win_trash_result");
+declare win_tray_menu	int32_t @win_tray_menu(const char *) __asm__("win_tray_menu");
+declare win_tray_next	int32_t @win_tray_next(void) __asm__("win_tray_next");
+declare win_tray_remove	void @win_tray_remove(void) __asm__("win_tray_remove");
+declare win_tray_show	int32_t @win_tray_show(void *, uint64_t, int32_t, const char *) __asm__("win_tray_show");
 declare win_unix_time	double @win_unix_time(void) __asm__("win_unix_time");
 declare win_unshut	void @win_unshut(void *) __asm__("win_unshut");
 declare win_version	const char * @win_version(void) __asm__("win_version");
@@ -418,7 +430,7 @@ release win_trash_close	release_win_trash_close
 release win_unshut	release_win_unshut
 release win_watch_close	release_win_watch_close
 release win_window_close	release_win_window_close
-values 69783
+values 71443
 
 -- win_about
 local core, library = ...
@@ -1988,6 +2000,70 @@ return function(trashing, room)
 	return o1
 end
 
+-- win_tray_menu
+local core, library = ...
+local C = library.find("win_tray_menu")
+
+return function(items)
+	core.text("win_tray_menu, items", items)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(items)) end
+	local result = call(items)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_tray_next
+local core, library = ...
+local C = library.find("win_tray_next")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_tray_remove
+local core, library = ...
+local C = library.find("win_tray_remove")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	call()
+	core.raise()
+end
+
+-- win_tray_show
+local core, library = ...
+local C = library.find("win_tray_show")
+
+return function(bytes, side, title)
+	core.memory("win_tray_show, bytes", library.layouts.Bytes, bytes, 0)
+	core.whole("win_tray_show, side", side, -2147483648, 2147483647)
+	core.text("win_tray_show, title", title)
+	local length_size = bytes.length
+	core.whole("win_tray_show, length", length_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or bytes.store.leads_back then call = core.calling(library, C, core.list(bytes, title)) end
+	local result = call(bytes.p, length_size, side, title)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- win_unix_time
 local core, library = ...
 local C = library.find("win_unix_time")
@@ -2724,6 +2800,10 @@ constant WIN_TEMPORARY	6
 constant WIN_THAW	9
 constant WIN_THROUGH	64
 constant WIN_TOPMOST	16
+constant WIN_TRAY_CHOSEN	16
+constant WIN_TRAY_MENU	2
+constant WIN_TRAY_NOTHING	0
+constant WIN_TRAY_PRESSED	1
 constant WIN_USUAL_PIPES	0
 constant WIN_WENT	20
 constant WIN_WHEEL	9
