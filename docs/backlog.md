@@ -60,20 +60,32 @@ Formatting the repository waits for 3 and 4, as they change the layout again.
 From December 30. Quotes are the user's, the rest is the assistant's.
 
 1. **The cleanup of names, comments, docs and interface texts,** in all folders, before anything else is built. First the names used across folders, then the folders in parallel.
-2. **Screenshots open immediately.** "the take a screenshot action is way too slow": today the app encodes a PNG in Lua before the window opens, and is blocked meanwhile.
+2. **Holes in the type checking,** as everything else relies on it.
+   - A function that other files get has a declared type. What the checker infers from a body, such as `{ stop = Function({}, {}) }`, is "not a type". On December 30, 14 functions returned that where an `Operation` with `cancel` was meant, without an error.
+     A function that is written where it's handed over is "fully contextually typed" and needs nothing. A separate one has its signature and says what it is, as in `is(title_comes_before, SongOrder)`; that its signature fits isn't enough.
+   - What a locked process is handed is compared with what it says it needs. `lua/locked/start.lua` isn't checked today, so seven modules could call a function that no longer existed.
+   - Planted mistakes that nothing noticed are gone through. Edge cases for Lua's own functions are written by hand (below).
+3. **Screenshots open immediately.** "the take a screenshot action is way too slow": today the app encodes a PNG in Lua before the window opens, and is blocked meanwhile.
    - The window shows the captured pixels from shared memory. Several screens are combined in shared memory too. Another process reads it and stores the unsaved screenshot as QOI, so it survives a restart. The raw pixels would take 33 MB for 3840×2160: "too big".
    - PNG only when it's saved, pasted or dragged out: "shouldnt we encode only at the end", "png is too slow". With a faster encoder: rows as differences to the row above, matches only with the previous pixel, one Huffman table.
    - Standard QOI. A marker for groups of incompressible pixels made strong noise smaller (25 instead of 31 to 33 MB) and nothing else: "idk if it's worth violating spec".
    - Measured with encoders written in Lua, one core, at 3840×2160. App windows: PNG today 0.91 s, fast PNG 0.35 s, QOI 0.06 s. A photo: 4.66 s, 1.42 s, 0.15 s. Sizes are similar, except for strong noise. They aren't in the repository.
-3. **An icon for Edit:** a pencil.
-4. **Things and their properties,** the foundation that the UI stands on. The assistant's place for it ("up to u"): the UI shows things and views of them, so built before this it would have to be built again.
+4. **An icon for Edit:** a pencil.
+5. **The rest of the type checking,** "also pretty critical". The order is the assistant's.
+   - **Subtyping instead of `OneOf` in our own code:** `Shape`, with `extends(Circle, Shape)` and `extends(Rectangle, Shape)`, and "exhaustiveness for subtyping": an error where a case is forgotten. The error comes first, then our code is changed. It doesn't wait longer because of "context poisoning": whoever reads our code writes more of it.
+     Open: fixed texts such as `OneOf("left", "right")`, which are most of them; subtypes that an extension adds after our code was checked.
+   - **One refactoring tool** that finds places by what they mean, instead of one each for names, files, `Mutable` and forms. What it can't decide it lists.
+   - **Types for the files that aren't checked:** 355 on December 29, of the checker, the tests and the tools. Refactoring gets stuck in them.
+   - **Newtypes, errors as types, and `Mutable`,** as things and properties are built from them.
+   - **Checking names** isn't designed yet.
+6. **Things and their properties,** the foundation that the UI stands on. The assistant's place for it ("up to u"): the UI shows things and views of them, so built before this it would have to be built again.
    - Code gets the thing, not its path or a typed name ("Older steps, from December 28").
    - Properties are statically typed, the same for every kind of thing, and a value can be a thing. Metadata on our own code is no different.
    - Views, searches and filters are one thing. These two are described under "Notes", but aren't about notes only.
    - It needs a design first, which begins with how the code does each of these today.
-5. **The UI is Lua that can be changed on the screen,** and automations: below.
+7. **The UI is Lua that can be changed on the screen,** and automations: below.
 
-**Vector instructions** don't depend on any of these and can be done at the same time as 2 to 5: "wouldn't be super low priority". See "Vectors" below.
+**Vector instructions** don't depend on any of these and can be done at the same time as anything after the cleanup: "wouldn't be super low priority". See "Vectors" below.
 
 
 ## Older steps, from December 29
@@ -459,7 +471,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   - Settled later on December 30, after "why do we have aliases at all": if a type gets a name, it's a type of its own, also a `String`, a `Number`, a `OneOf` or a type of another module.
     `--: local Foo = module.Foo` is only a short name in its file for the same type ("oh. yeah."). Such a name is `Foo` or `ModuleFoo`, the two cases that the user named.
     - Done for `String`, `Number` and `Boolean`. Missing: a `OneOf`, `List`, `Map`, `Set`, `Optional` or generic type that gets a name is still only short for what it stands for.
-    - In the way for `OneOf`: about 57,000 values arrive at a named one in 1,122 files, nearly all as one of its cases. Whether a case counts as its named `OneOf` by itself is for the user to say.
+    - In the way for `OneOf`: about 57,000 values arrive at a named one in 1,122 files, nearly all as one of its cases. This hardly matters once our own code has no `OneOf`.
   - Operators have signatures, for example `is_operator(Moment, "-", Moment, Duration)`. One without a signature is a type error, so there
     is no `Moment + Moment` and no `-Moment`. An operator or a function can have several signatures if one body fits all of them; it can't
     do something different for each, as the types are gone at runtime.
@@ -469,7 +481,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - Refactoring tools; other languages than Lua and JavaScript to compile to (a direction, not ordered).
 - **`OneOf`, enums, DUs and literal types** "can be a thing, HOWEVER we want to avoid using them ourselves imo", and "ideally sooner rather than later",
   like the names and the checker. So the checker keeps them, and our code should get rid of them: 490 places written by hand, 266 of them only fixed
-  texts, 151 only types of ours. What takes their place isn't settled. One candidate, "worth evaluating as one potential solution with tradeoffs":
+  texts, 151 only types of ours. What takes their place is subtyping ("Next, in this order"); for fixed texts it's open. An earlier candidate, "worth evaluating as one potential solution with tradeoffs":
   `BoardEdit = { add = , remove = , new_place = , }`, the interpreter pattern. It says the same as a DU of steps, so the change alone gains nothing;
   what counts is whether code has to know which kind it has at all ("possibly...").
 - **What is there from the start is declared like anything else.** "built into checker is very worrying"; what the checker does itself "can be
