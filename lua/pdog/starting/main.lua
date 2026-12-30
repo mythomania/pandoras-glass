@@ -132,12 +132,16 @@ return function(outside, start)
 	local function app() return assert(program, "the program isn't there yet") end
 	-- Where a start with `do` waits for its action's result: there once this is the one instance. nil where no system gives such a place.
 	local answers = nil --: is(answers, Optional(answers_of.Answers))
+	-- Whether the windows are gone and what is left is saved.
+	local is_finishing = false
 	-- done: called when the actions that were asked for allow other windows to open.
 	local function hear_asked(is_start, done)
+		-- An ending program can't do anything else any more, so that is for the next one: whoever asked for it starts that.
+		local only = (is_finishing or program ~= nil and program.is_ending()) and "quit" or nil
 		-- The same can have been asked for twice, such as by a start that failed.
 		local paths, by, is_given, is_in, acts = {}, nil, false, {}, {}
-		local all = asked.take()
-		for _, folder in ipairs(state_place.other_paths()) do for _, one in ipairs(asks_in(folder).take()) do all[#all + 1] = one end end
+		local all = asked.take(only)
+		for _, folder in ipairs(state_place.other_paths()) do for _, one in ipairs(asks_in(folder).take(only)) do all[#all + 1] = one end end
 		for _, one in ipairs(all) do
 			acts[#acts + 1] = one.action
 			for _, path in ipairs(one.paths) do
@@ -151,16 +155,21 @@ return function(outside, start)
 				if it then app().dropped(it.given, it.spot) else app().say("Can't open the dropped item: " .. tostring(trouble)) end
 			end
 		end
-		if #paths > 0 or not is_start and not is_given and #acts == 0 then app().asked(paths, by) end
+		if #paths > 0 or not only and not is_start and not is_given and #acts == 0 then app().asked(paths, by) end
+		-- All at once: the program can end before the last one's turn.
+		local expected = {} --: is(expected, Map(Number, asking.Asker))
+		local waited_for = answers
+		if waited_for then for i, one in ipairs(acts) do if one.ticket then expected[i] = waited_for.expect(one.ticket) end end end
 		local function go(i)
 			local one = acts[i]
 			if not one then return done() end
+			-- It isn't done, and whoever waits hears that the program ended.
+			if app().is_ending() and one.id ~= "quit" then return go(i + 1) end
 			-- Where nobody waits, what went wrong is said beside a window.
 			local waited = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(status, text)
 				if status == asks.EXIT.wrong then app().say(text) end
 			end } --: is(waited, asking.Asker)
-			if one.ticket and answers then waited = answers.expect(one.ticket) end
-			app().act(one.id, one.args, by, waited, function() go(i + 1) end)
+			app().act(one.id, one.args, by, expected[i] or waited, function() go(i + 1) end)
 		end
 		go(1)
 	end
@@ -213,7 +222,17 @@ return function(outside, start)
 	local answering = sys.answering
 	if answering then
 		prepare(state .. "/asked")
-		answers = require("pdog.starting.answers")({ serve = answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log, read_input = require("pdog.starting.asking")({ sys = sys, asked_folders = asked_in }).read_input, who_of = require("pdog.starting.asking")({ sys = sys, asked_folders = asked_in }).who_of })
+		asks.forget_results(sys.files, state .. "/asked", sys.unix_time())
+		answers = require("pdog.starting.answers")({ serve = answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log, read_input = require("pdog.starting.asking")({ sys = sys, asked_folders = asked_in }).read_input, who_of = require("pdog.starting.asking")({ sys = sys, asked_folders = asked_in }).who_of,
+			is_untaken = function(ticket)
+				if asked.has_ticket(ticket) then return true end
+				for _, folder in ipairs(state_place.other_paths()) do if asks_in(folder).has_ticket(ticket) then return true end end
+				return false
+			end, leave_result = function(ticket, result)
+				-- Whoever waits for it reads it now, so it needn't be on the disk.
+				local ok, why = sys.files.replace_file(asks.result_path(state .. "/asked", ticket), result, true)
+				if not ok then log("Can't leave the result of an action: " .. tostring(why)) end
+			end })
 	end
 
 	local described = require("web.described")
@@ -821,6 +840,7 @@ return function(outside, start)
 			if not is_over then log(trouble) end
 		end
 	until is_over
+	is_finishing = true
 	made_program.finish()
 	kept.on_disk.settle()
 	saving.finish()

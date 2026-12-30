@@ -173,6 +173,8 @@ might as well think carefully about it".
     - Also wanted by the user: "cron, `watch -n 1`, text find and replace, selecting files matching a certain pattern, naming batch converted files using e.g. %counter%_%originalfilename%_%MM%_%DD%_%YYYY%_%HH%:%mm%:%ss% etc etc".
       The assistant's thoughts on these: a counter depends on the order of the whole group, so it isn't a function of one file; a date has to say which one it is (today's, the file's, the photo's);
       a program can also be started by a time or by a file that arrives, not only by hand.
+    - Order, proposed by the assistant: after names and prose are cleaned up; then separate types for images, sounds and file formats, and `ConvertFrom`; then a small first version: drag files onto a conversion, split by size
+      with a line, see the results before Ctrl+S. The user tries it before loops, names for many files and schedules are added: "not sure/doubt it'll be 100% correct but feels somewhat correct".
     - Open: whether the interfaces are few enough to show all of them at first.
     - Open: a program that runs by itself writes without Ctrl+S. The assistant's proposal: setting it to run by itself is the permission, and undo works as always.
   - **Converting is an interface,** generic in two types, from the user's `ConvertFrom(T, U)` and `ConvertInto(T, U)`. Whoever writes a conversion declares it as one, so the app finds what something can become by its type.

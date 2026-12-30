@@ -11,7 +11,7 @@
 --   windows:when_used(fn): calls fn(win) once, before the next key or press in any of the windows is handled. Compositors only let a window set the clipboard in answer to one
 --   windows:clear_clipboard(): afterwards it's empty
 --   windows:run(): until the person has closed the last of them. windows:is_open(): whether there is one
---   windows:close_all(): each as if the person did
+--   windows:close_all(): each as if the person did. The program ends with it, so none can be opened afterwards: what was still being prepared would keep it running
 --   windows:insides() -> what somebody adds to a window has of each of them
 local bit = require("bit")
 local behinds = require("backdrop.behind")
@@ -705,7 +705,7 @@ function M.new(system, reader, heard_copy)
 	local all = {}
 	--: is(all, List(Shown))
 	local uses = { next = {} } --: is(uses, Uses)
-	return setmetatable({ system = system, reader = reader, heard = heard_copy, uses = uses, all = all, used = nil, passed = nil, heir = nil }, Windows)
+	return setmetatable({ system = system, reader = reader, heard = heard_copy, uses = uses, all = all, used = nil, passed = nil, heir = nil, are_all_closed = false }, Windows)
 end
 
 function Windows:problem_with(where)
@@ -846,6 +846,7 @@ function Windows:open(o, where)
 	--: is(o, Options)
 	--: is(where, Optional(places.Where))
 	--: returns(Optional(Opened), Optional(String))
+	if self.are_all_closed then return nil, "the app is ending" end
 	local shown, why = open_one(self.system, o, where, self.heard, self.uses, nil)
 	if not shown then return nil, why end
 	self.all[#self.all + 1] = shown
@@ -888,6 +889,7 @@ function Windows:tell_places()
 end
 
 function Windows:close_all()
+	self.are_all_closed = true
 	for _, one in ipairs(self.all) do one.close() end
 end
 
