@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfGm = { is = "gm", words = List(String), places = List(Place) }
+--: OfGm = { is = "gm", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGm, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGm)
-		return { is = "gm", words = list, places = places }
+		return { is = "gm", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGm))
@@ -952,7 +952,7 @@ do
 	M.itself = command
 end
 
---: OfGmAnimate = { is = "gm animate", words = List(String), places = List(Place) }
+--: OfGmAnimate = { is = "gm animate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmAnimate, words.Argument)
 do
 	local command = {}
@@ -960,7 +960,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmAnimate)
-		return { is = "gm animate", words = list, places = places }
+		return { is = "gm animate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmAnimate))
@@ -1228,7 +1228,7 @@ do
 	M.animate = command
 end
 
---: OfGmBatch = { is = "gm batch", words = List(String), places = List(Place) }
+--: OfGmBatch = { is = "gm batch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmBatch, words.Argument)
 do
 	local command = {}
@@ -1236,7 +1236,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmBatch)
-		return { is = "gm batch", words = list, places = places }
+		return { is = "gm batch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmBatch))
@@ -1302,7 +1302,7 @@ do
 	M.batch = command
 end
 
---: OfGmBenchmark = { is = "gm benchmark", words = List(String), places = List(Place) }
+--: OfGmBenchmark = { is = "gm benchmark", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmBenchmark, words.Argument)
 do
 	local command = {}
@@ -1310,7 +1310,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmBenchmark)
-		return { is = "gm benchmark", words = list, places = places }
+		return { is = "gm benchmark", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmBenchmark))
@@ -1360,7 +1360,7 @@ do
 	M.benchmark = command
 end
 
---: OfGmCompare = { is = "gm compare", words = List(String), places = List(Place) }
+--: OfGmCompare = { is = "gm compare", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmCompare, words.Argument)
 do
 	local command = {}
@@ -1368,7 +1368,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmCompare)
-		return { is = "gm compare", words = list, places = places }
+		return { is = "gm compare", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmCompare))
@@ -1519,7 +1519,7 @@ do
 	M.compare = command
 end
 
---: OfGmComposite = { is = "gm composite", words = List(String), places = List(Place) }
+--: OfGmComposite = { is = "gm composite", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmComposite, words.Argument)
 do
 	local command = {}
@@ -1527,7 +1527,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmComposite)
-		return { is = "gm composite", words = list, places = places }
+		return { is = "gm composite", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmComposite))
@@ -1852,7 +1852,7 @@ do
 	M.composite = command
 end
 
---: OfGmConjure = { is = "gm conjure", words = List(String), places = List(Place) }
+--: OfGmConjure = { is = "gm conjure", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmConjure, words.Argument)
 do
 	local command = {}
@@ -1860,7 +1860,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmConjure)
-		return { is = "gm conjure", words = list, places = places }
+		return { is = "gm conjure", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmConjure))
@@ -1914,7 +1914,7 @@ do
 	M.conjure = command
 end
 
---: OfGmConvert = { is = "gm convert", words = List(String), places = List(Place) }
+--: OfGmConvert = { is = "gm convert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmConvert, words.Argument)
 do
 	local command = {}
@@ -1922,7 +1922,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmConvert)
-		return { is = "gm convert", words = list, places = places }
+		return { is = "gm convert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmConvert))
@@ -2681,7 +2681,7 @@ do
 	M.convert = command
 end
 
---: OfGmDisplay = { is = "gm display", words = List(String), places = List(Place) }
+--: OfGmDisplay = { is = "gm display", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmDisplay, words.Argument)
 do
 	local command = {}
@@ -2689,7 +2689,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmDisplay)
-		return { is = "gm display", words = list, places = places }
+		return { is = "gm display", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmDisplay))
@@ -3103,7 +3103,7 @@ do
 	M.display = command
 end
 
---: OfGmIdentify = { is = "gm identify", words = List(String), places = List(Place) }
+--: OfGmIdentify = { is = "gm identify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmIdentify, words.Argument)
 do
 	local command = {}
@@ -3111,7 +3111,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmIdentify)
-		return { is = "gm identify", words = list, places = places }
+		return { is = "gm identify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmIdentify))
@@ -3209,7 +3209,7 @@ do
 	M.identify = command
 end
 
---: OfGmImport = { is = "gm import", words = List(String), places = List(Place) }
+--: OfGmImport = { is = "gm import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmImport, words.Argument)
 do
 	local command = {}
@@ -3217,7 +3217,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmImport)
-		return { is = "gm import", words = list, places = places }
+		return { is = "gm import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmImport))
@@ -3456,7 +3456,7 @@ do
 	M.import = command
 end
 
---: OfGmMogrify = { is = "gm mogrify", words = List(String), places = List(Place) }
+--: OfGmMogrify = { is = "gm mogrify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmMogrify, words.Argument)
 do
 	local command = {}
@@ -3464,7 +3464,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmMogrify)
-		return { is = "gm mogrify", words = list, places = places }
+		return { is = "gm mogrify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmMogrify))
@@ -4165,7 +4165,7 @@ do
 	M.mogrify = command
 end
 
---: OfGmMontage = { is = "gm montage", words = List(String), places = List(Place) }
+--: OfGmMontage = { is = "gm montage", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmMontage, words.Argument)
 do
 	local command = {}
@@ -4173,7 +4173,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmMontage)
-		return { is = "gm montage", words = list, places = places }
+		return { is = "gm montage", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmMontage))
@@ -4551,7 +4551,7 @@ do
 	M.montage = command
 end
 
---: OfGmTime = { is = "gm time", words = List(String), places = List(Place) }
+--: OfGmTime = { is = "gm time", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmTime, words.Argument)
 do
 	local command = {}
@@ -4559,7 +4559,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmTime)
-		return { is = "gm time", words = list, places = places }
+		return { is = "gm time", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmTime))
@@ -4586,7 +4586,7 @@ do
 	M.time = command
 end
 
---: OfGmVersion = { is = "gm version", words = List(String), places = List(Place) }
+--: OfGmVersion = { is = "gm version", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmVersion, words.Argument)
 do
 	local command = {}
@@ -4594,7 +4594,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmVersion)
-		return { is = "gm version", words = list, places = places }
+		return { is = "gm version", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmVersion))

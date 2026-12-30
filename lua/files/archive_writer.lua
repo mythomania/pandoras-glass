@@ -103,12 +103,12 @@ return function(o)
 			return put(parts.ENTRY .. two(new.version_needed_to_extract) .. two(new.flags) .. two(parts.DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra), nil
 		end, piece = function(text)
 			local now = assert(entry)
-			local packed = deflate.pack(text, false)
+			local packed = deflate.compress_chunk(text, false)
 			now.crc, now.size, now.packed_bytes = crc32(now.crc, text) % 2 ^ 32, now.size + #text, now.packed_bytes + #packed
 			return put(packed)
 		end, end_file = function()
 			local now = assert(entry)
-			local last = deflate.pack("", true)
+			local last = deflate.compress_chunk("", true)
 			now.packed_bytes = now.packed_bytes + #last
 			count = count + 1
 			listed[#listed + 1] = parts.encode_central_directory_header(now, now.path, from)
@@ -181,7 +181,7 @@ return function(o)
 		--: is(id, String)
 		--: returns(Optional(Writer))
 		if id == "zip" then return writer_of(zip(), true, nil) end
-		if id == "tar.gz" then return writer_of(tar(), false, gzip_packer(tools, deflate.pack, crc32, nil, nil)) end
+		if id == "tar.gz" then return writer_of(tar(), false, gzip_packer(tools, deflate.compress_chunk, crc32, nil, nil)) end
 		if id == "tar.zst" and libarchive and is_loaded then return writer_of(tar(), false, libarchive.packer("zstd")) end
 		return nil
 	end

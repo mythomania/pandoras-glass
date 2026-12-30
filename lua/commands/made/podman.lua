@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfPodman = { is = "podman", words = List(String), places = List(Place) }
+--: OfPodman = { is = "podman", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPodman, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPodman)
-		return { is = "podman", words = list, places = places }
+		return { is = "podman", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPodman))
@@ -196,7 +196,7 @@ do
 	M.itself = command
 end
 
---: OfPodmanInspect = { is = "podman inspect", words = List(String), places = List(Place) }
+--: OfPodmanInspect = { is = "podman inspect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPodmanInspect, words.Argument)
 do
 	local command = {}
@@ -204,7 +204,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPodmanInspect)
-		return { is = "podman inspect", words = list, places = places }
+		return { is = "podman inspect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPodmanInspect))
@@ -249,7 +249,7 @@ do
 	M.inspect = command
 end
 
---: OfPodmanKill = { is = "podman kill", words = List(String), places = List(Place) }
+--: OfPodmanKill = { is = "podman kill", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPodmanKill, words.Argument)
 do
 	local command = {}
@@ -257,7 +257,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPodmanKill)
-		return { is = "podman kill", words = list, places = places }
+		return { is = "podman kill", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPodmanKill))
@@ -302,7 +302,7 @@ do
 	M.kill = command
 end
 
---: OfPodmanPause = { is = "podman pause", words = List(String), places = List(Place) }
+--: OfPodmanPause = { is = "podman pause", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPodmanPause, words.Argument)
 do
 	local command = {}
@@ -310,7 +310,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPodmanPause)
-		return { is = "podman pause", words = list, places = places }
+		return { is = "podman pause", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPodmanPause))
@@ -355,7 +355,7 @@ do
 	M.pause = command
 end
 
---: OfPodmanPs = { is = "podman ps", words = List(String), places = List(Place) }
+--: OfPodmanPs = { is = "podman ps", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPodmanPs, words.Argument)
 do
 	local command = {}
@@ -363,7 +363,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPodmanPs)
-		return { is = "podman ps", words = list, places = places }
+		return { is = "podman ps", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPodmanPs))
@@ -455,7 +455,7 @@ do
 	M.ps = command
 end
 
---: OfPodmanStats = { is = "podman stats", words = List(String), places = List(Place) }
+--: OfPodmanStats = { is = "podman stats", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPodmanStats, words.Argument)
 do
 	local command = {}
@@ -463,7 +463,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPodmanStats)
-		return { is = "podman stats", words = list, places = places }
+		return { is = "podman stats", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPodmanStats))
@@ -520,7 +520,7 @@ do
 	M.stats = command
 end
 
---: OfPodmanStop = { is = "podman stop", words = List(String), places = List(Place) }
+--: OfPodmanStop = { is = "podman stop", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPodmanStop, words.Argument)
 do
 	local command = {}
@@ -528,7 +528,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPodmanStop)
-		return { is = "podman stop", words = list, places = places }
+		return { is = "podman stop", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPodmanStop))
@@ -582,7 +582,7 @@ do
 	M.stop = command
 end
 
---: OfPodmanUnpause = { is = "podman unpause", words = List(String), places = List(Place) }
+--: OfPodmanUnpause = { is = "podman unpause", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPodmanUnpause, words.Argument)
 do
 	local command = {}
@@ -590,7 +590,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPodmanUnpause)
-		return { is = "podman unpause", words = list, places = places }
+		return { is = "podman unpause", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPodmanUnpause))

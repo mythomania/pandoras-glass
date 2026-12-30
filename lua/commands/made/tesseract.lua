@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfTesseract = { is = "tesseract", words = List(String), places = List(Place) }
+--: OfTesseract = { is = "tesseract", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTesseract, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTesseract)
-		return { is = "tesseract", words = list, places = places }
+		return { is = "tesseract", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTesseract))

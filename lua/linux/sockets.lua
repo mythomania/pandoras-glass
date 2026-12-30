@@ -121,7 +121,7 @@ return function(c, memory, log)
 
 	-- Calls handler() once, while a recv or M.wait waits, when processes.now_ms has reached
 	-- time; time nil stops it. A handler has one time: a new one replaces it.
-	M.schedule = wakes.set
+	M.schedule = wakes.set_time
 
 	-- Returns what went wrong, or nil.
 	local function serve(handler)
@@ -195,7 +195,7 @@ return function(c, memory, log)
 			for other in pairs(refused) do
 				if other ~= fd then list[#list + 1] = other end
 			end
-			local time = wakes.first()
+			local time = wakes.get_earliest_time()
 			if time then
 				local left = math.max(0, math.ceil(time - now_ms()))
 				timeout_ms = timeout_ms < 0 and left or math.min(timeout_ms, left)
@@ -221,11 +221,11 @@ return function(c, memory, log)
 		end
 		if not in_handler then
 			local now = now_ms()
-			for _, handler in ipairs(wakes.due(now)) do
+			for _, handler in ipairs(wakes.list_due_handlers(now)) do
 				-- One before it may have stopped it, or given it a later time.
-				local time = wakes.time_of(handler)
+				local time = wakes.find_time(handler)
 				if time and time <= now then
-					wakes.set(handler, nil)
+					wakes.set_time(handler, nil)
 					served = true
 					local err = serve(handler)
 					if err then log(err) end

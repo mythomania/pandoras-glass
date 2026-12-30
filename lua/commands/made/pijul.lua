@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfPijul = { is = "pijul", words = List(String), places = List(Place) }
+--: OfPijul = { is = "pijul", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijul, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijul)
-		return { is = "pijul", words = list, places = places }
+		return { is = "pijul", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijul))
@@ -54,7 +54,7 @@ do
 	M.itself = command
 end
 
---: OfPijulAdd = { is = "pijul add", words = List(String), places = List(Place) }
+--: OfPijulAdd = { is = "pijul add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulAdd, words.Argument)
 do
 	local command = {}
@@ -62,7 +62,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulAdd)
-		return { is = "pijul add", words = list, places = places }
+		return { is = "pijul add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulAdd))
@@ -111,7 +111,7 @@ do
 	M.add = command
 end
 
---: OfPijulApply = { is = "pijul apply", words = List(String), places = List(Place) }
+--: OfPijulApply = { is = "pijul apply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulApply, words.Argument)
 do
 	local command = {}
@@ -119,7 +119,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulApply)
-		return { is = "pijul apply", words = list, places = places }
+		return { is = "pijul apply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulApply))
@@ -169,7 +169,7 @@ do
 	M.apply = command
 end
 
---: OfPijulArchive = { is = "pijul archive", words = List(String), places = List(Place) }
+--: OfPijulArchive = { is = "pijul archive", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulArchive, words.Argument)
 do
 	local command = {}
@@ -177,7 +177,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulArchive)
-		return { is = "pijul archive", words = list, places = places }
+		return { is = "pijul archive", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulArchive))
@@ -257,7 +257,7 @@ do
 	M.archive = command
 end
 
---: OfPijulChange = { is = "pijul change", words = List(String), places = List(Place) }
+--: OfPijulChange = { is = "pijul change", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulChange, words.Argument)
 do
 	local command = {}
@@ -265,7 +265,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulChange)
-		return { is = "pijul change", words = list, places = places }
+		return { is = "pijul change", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulChange))
@@ -310,7 +310,7 @@ do
 	M.change = command
 end
 
---: OfPijulChannel = { is = "pijul channel", words = List(String), places = List(Place) }
+--: OfPijulChannel = { is = "pijul channel", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulChannel, words.Argument)
 do
 	local command = {}
@@ -318,7 +318,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulChannel)
-		return { is = "pijul channel", words = list, places = places }
+		return { is = "pijul channel", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulChannel))
@@ -359,7 +359,7 @@ do
 	M.channel = command
 end
 
---: OfPijulChannelDelete = { is = "pijul channel delete", words = List(String), places = List(Place) }
+--: OfPijulChannelDelete = { is = "pijul channel delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulChannelDelete, words.Argument)
 do
 	local command = {}
@@ -367,7 +367,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulChannelDelete)
-		return { is = "pijul channel delete", words = list, places = places }
+		return { is = "pijul channel delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulChannelDelete))
@@ -403,7 +403,7 @@ do
 	M.channel_delete = command
 end
 
---: OfPijulChannelNew = { is = "pijul channel new", words = List(String), places = List(Place) }
+--: OfPijulChannelNew = { is = "pijul channel new", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulChannelNew, words.Argument)
 do
 	local command = {}
@@ -411,7 +411,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulChannelNew)
-		return { is = "pijul channel new", words = list, places = places }
+		return { is = "pijul channel new", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulChannelNew))
@@ -451,7 +451,7 @@ do
 	M.channel_new = command
 end
 
---: OfPijulChannelRename = { is = "pijul channel rename", words = List(String), places = List(Place) }
+--: OfPijulChannelRename = { is = "pijul channel rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulChannelRename, words.Argument)
 do
 	local command = {}
@@ -459,7 +459,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulChannelRename)
-		return { is = "pijul channel rename", words = list, places = places }
+		return { is = "pijul channel rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulChannelRename))
@@ -495,7 +495,7 @@ do
 	M.channel_rename = command
 end
 
---: OfPijulChannelSwitch = { is = "pijul channel switch", words = List(String), places = List(Place) }
+--: OfPijulChannelSwitch = { is = "pijul channel switch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulChannelSwitch, words.Argument)
 do
 	local command = {}
@@ -503,7 +503,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulChannelSwitch)
-		return { is = "pijul channel switch", words = list, places = places }
+		return { is = "pijul channel switch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulChannelSwitch))
@@ -539,7 +539,7 @@ do
 	M.channel_switch = command
 end
 
---: OfPijulClient = { is = "pijul client", words = List(String), places = List(Place) }
+--: OfPijulClient = { is = "pijul client", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulClient, words.Argument)
 do
 	local command = {}
@@ -547,7 +547,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulClient)
-		return { is = "pijul client", words = list, places = places }
+		return { is = "pijul client", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulClient))
@@ -583,7 +583,7 @@ do
 	M.client = command
 end
 
---: OfPijulClone = { is = "pijul clone", words = List(String), places = List(Place) }
+--: OfPijulClone = { is = "pijul clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulClone, words.Argument)
 do
 	local command = {}
@@ -591,7 +591,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulClone)
-		return { is = "pijul clone", words = list, places = places }
+		return { is = "pijul clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulClone))
@@ -656,7 +656,7 @@ do
 	M.clone = command
 end
 
---: OfPijulCompletion = { is = "pijul completion", words = List(String), places = List(Place) }
+--: OfPijulCompletion = { is = "pijul completion", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulCompletion, words.Argument)
 do
 	local command = {}
@@ -664,7 +664,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulCompletion)
-		return { is = "pijul completion", words = list, places = places }
+		return { is = "pijul completion", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulCompletion))
@@ -700,7 +700,7 @@ do
 	M.completion = command
 end
 
---: OfPijulCompletionBash = { is = "pijul completion bash", words = List(String), places = List(Place) }
+--: OfPijulCompletionBash = { is = "pijul completion bash", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulCompletionBash, words.Argument)
 do
 	local command = {}
@@ -708,7 +708,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulCompletionBash)
-		return { is = "pijul completion bash", words = list, places = places }
+		return { is = "pijul completion bash", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulCompletionBash))
@@ -744,7 +744,7 @@ do
 	M.completion_bash = command
 end
 
---: OfPijulCompletionElvish = { is = "pijul completion elvish", words = List(String), places = List(Place) }
+--: OfPijulCompletionElvish = { is = "pijul completion elvish", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulCompletionElvish, words.Argument)
 do
 	local command = {}
@@ -752,7 +752,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulCompletionElvish)
-		return { is = "pijul completion elvish", words = list, places = places }
+		return { is = "pijul completion elvish", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulCompletionElvish))
@@ -788,7 +788,7 @@ do
 	M.completion_elvish = command
 end
 
---: OfPijulCompletionFish = { is = "pijul completion fish", words = List(String), places = List(Place) }
+--: OfPijulCompletionFish = { is = "pijul completion fish", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulCompletionFish, words.Argument)
 do
 	local command = {}
@@ -796,7 +796,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulCompletionFish)
-		return { is = "pijul completion fish", words = list, places = places }
+		return { is = "pijul completion fish", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulCompletionFish))
@@ -832,7 +832,7 @@ do
 	M.completion_fish = command
 end
 
---: OfPijulCompletionPowerShell = { is = "pijul completion power-shell", words = List(String), places = List(Place) }
+--: OfPijulCompletionPowerShell = { is = "pijul completion power-shell", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulCompletionPowerShell, words.Argument)
 do
 	local command = {}
@@ -840,7 +840,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulCompletionPowerShell)
-		return { is = "pijul completion power-shell", words = list, places = places }
+		return { is = "pijul completion power-shell", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulCompletionPowerShell))
@@ -876,7 +876,7 @@ do
 	M.completion_power_shell = command
 end
 
---: OfPijulCompletionZsh = { is = "pijul completion zsh", words = List(String), places = List(Place) }
+--: OfPijulCompletionZsh = { is = "pijul completion zsh", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulCompletionZsh, words.Argument)
 do
 	local command = {}
@@ -884,7 +884,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulCompletionZsh)
-		return { is = "pijul completion zsh", words = list, places = places }
+		return { is = "pijul completion zsh", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulCompletionZsh))
@@ -920,7 +920,7 @@ do
 	M.completion_zsh = command
 end
 
---: OfPijulCredit = { is = "pijul credit", words = List(String), places = List(Place) }
+--: OfPijulCredit = { is = "pijul credit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulCredit, words.Argument)
 do
 	local command = {}
@@ -928,7 +928,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulCredit)
-		return { is = "pijul credit", words = list, places = places }
+		return { is = "pijul credit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulCredit))
@@ -979,7 +979,7 @@ do
 	M.credit = command
 end
 
---: OfPijulDebug = { is = "pijul debug", words = List(String), places = List(Place) }
+--: OfPijulDebug = { is = "pijul debug", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulDebug, words.Argument)
 do
 	local command = {}
@@ -987,7 +987,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulDebug)
-		return { is = "pijul debug", words = list, places = places }
+		return { is = "pijul debug", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulDebug))
@@ -1037,7 +1037,7 @@ do
 	M.debug = command
 end
 
---: OfPijulDependents = { is = "pijul dependents", words = List(String), places = List(Place) }
+--: OfPijulDependents = { is = "pijul dependents", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulDependents, words.Argument)
 do
 	local command = {}
@@ -1045,7 +1045,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulDependents)
-		return { is = "pijul dependents", words = list, places = places }
+		return { is = "pijul dependents", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulDependents))
@@ -1086,7 +1086,7 @@ do
 	M.dependents = command
 end
 
---: OfPijulDiff = { is = "pijul diff", words = List(String), places = List(Place) }
+--: OfPijulDiff = { is = "pijul diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulDiff, words.Argument)
 do
 	local command = {}
@@ -1094,7 +1094,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulDiff)
-		return { is = "pijul diff", words = list, places = places }
+		return { is = "pijul diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulDiff))
@@ -1162,7 +1162,7 @@ do
 	M.diff = command
 end
 
---: OfPijulFork = { is = "pijul fork", words = List(String), places = List(Place) }
+--: OfPijulFork = { is = "pijul fork", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulFork, words.Argument)
 do
 	local command = {}
@@ -1170,7 +1170,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulFork)
-		return { is = "pijul fork", words = list, places = places }
+		return { is = "pijul fork", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulFork))
@@ -1226,7 +1226,7 @@ do
 	M.fork = command
 end
 
---: OfPijulGit = { is = "pijul git", words = List(String), places = List(Place) }
+--: OfPijulGit = { is = "pijul git", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulGit, words.Argument)
 do
 	local command = {}
@@ -1234,7 +1234,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulGit)
-		return { is = "pijul git", words = list, places = places }
+		return { is = "pijul git", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulGit))
@@ -1270,7 +1270,7 @@ do
 	M.git = command
 end
 
---: OfPijulHooks = { is = "pijul hooks", words = List(String), places = List(Place) }
+--: OfPijulHooks = { is = "pijul hooks", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulHooks, words.Argument)
 do
 	local command = {}
@@ -1278,7 +1278,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulHooks)
-		return { is = "pijul hooks", words = list, places = places }
+		return { is = "pijul hooks", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulHooks))
@@ -1319,7 +1319,7 @@ do
 	M.hooks = command
 end
 
---: OfPijulHooksApprove = { is = "pijul hooks approve", words = List(String), places = List(Place) }
+--: OfPijulHooksApprove = { is = "pijul hooks approve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulHooksApprove, words.Argument)
 do
 	local command = {}
@@ -1327,7 +1327,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulHooksApprove)
-		return { is = "pijul hooks approve", words = list, places = places }
+		return { is = "pijul hooks approve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulHooksApprove))
@@ -1363,7 +1363,7 @@ do
 	M.hooks_approve = command
 end
 
---: OfPijulHooksRevoke = { is = "pijul hooks revoke", words = List(String), places = List(Place) }
+--: OfPijulHooksRevoke = { is = "pijul hooks revoke", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulHooksRevoke, words.Argument)
 do
 	local command = {}
@@ -1371,7 +1371,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulHooksRevoke)
-		return { is = "pijul hooks revoke", words = list, places = places }
+		return { is = "pijul hooks revoke", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulHooksRevoke))
@@ -1407,7 +1407,7 @@ do
 	M.hooks_revoke = command
 end
 
---: OfPijulHooksShow = { is = "pijul hooks show", words = List(String), places = List(Place) }
+--: OfPijulHooksShow = { is = "pijul hooks show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulHooksShow, words.Argument)
 do
 	local command = {}
@@ -1415,7 +1415,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulHooksShow)
-		return { is = "pijul hooks show", words = list, places = places }
+		return { is = "pijul hooks show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulHooksShow))
@@ -1451,7 +1451,7 @@ do
 	M.hooks_show = command
 end
 
---: OfPijulHttpToken = { is = "pijul http-token", words = List(String), places = List(Place) }
+--: OfPijulHttpToken = { is = "pijul http-token", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulHttpToken, words.Argument)
 do
 	local command = {}
@@ -1459,7 +1459,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulHttpToken)
-		return { is = "pijul http-token", words = list, places = places }
+		return { is = "pijul http-token", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulHttpToken))
@@ -1500,7 +1500,7 @@ do
 	M.http_token = command
 end
 
---: OfPijulIdentity = { is = "pijul identity", words = List(String), places = List(Place) }
+--: OfPijulIdentity = { is = "pijul identity", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulIdentity, words.Argument)
 do
 	local command = {}
@@ -1508,7 +1508,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulIdentity)
-		return { is = "pijul identity", words = list, places = places }
+		return { is = "pijul identity", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulIdentity))
@@ -1553,7 +1553,7 @@ do
 	M.identity = command
 end
 
---: OfPijulIdentityEdit = { is = "pijul identity edit", words = List(String), places = List(Place) }
+--: OfPijulIdentityEdit = { is = "pijul identity edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulIdentityEdit, words.Argument)
 do
 	local command = {}
@@ -1561,7 +1561,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulIdentityEdit)
-		return { is = "pijul identity edit", words = list, places = places }
+		return { is = "pijul identity edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulIdentityEdit))
@@ -1631,7 +1631,7 @@ do
 	M.identity_edit = command
 end
 
---: OfPijulIdentityList = { is = "pijul identity list", words = List(String), places = List(Place) }
+--: OfPijulIdentityList = { is = "pijul identity list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulIdentityList, words.Argument)
 do
 	local command = {}
@@ -1639,7 +1639,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulIdentityList)
-		return { is = "pijul identity list", words = list, places = places }
+		return { is = "pijul identity list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulIdentityList))
@@ -1675,7 +1675,7 @@ do
 	M.identity_list = command
 end
 
---: OfPijulIdentityNew = { is = "pijul identity new", words = List(String), places = List(Place) }
+--: OfPijulIdentityNew = { is = "pijul identity new", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulIdentityNew, words.Argument)
 do
 	local command = {}
@@ -1683,7 +1683,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulIdentityNew)
-		return { is = "pijul identity new", words = list, places = places }
+		return { is = "pijul identity new", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulIdentityNew))
@@ -1748,7 +1748,7 @@ do
 	M.identity_new = command
 end
 
---: OfPijulIdentityProve = { is = "pijul identity prove", words = List(String), places = List(Place) }
+--: OfPijulIdentityProve = { is = "pijul identity prove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulIdentityProve, words.Argument)
 do
 	local command = {}
@@ -1756,7 +1756,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulIdentityProve)
-		return { is = "pijul identity prove", words = list, places = places }
+		return { is = "pijul identity prove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulIdentityProve))
@@ -1797,7 +1797,7 @@ do
 	M.identity_prove = command
 end
 
---: OfPijulIdentityRemove = { is = "pijul identity remove", words = List(String), places = List(Place) }
+--: OfPijulIdentityRemove = { is = "pijul identity remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulIdentityRemove, words.Argument)
 do
 	local command = {}
@@ -1805,7 +1805,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulIdentityRemove)
-		return { is = "pijul identity remove", words = list, places = places }
+		return { is = "pijul identity remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulIdentityRemove))
@@ -1846,7 +1846,7 @@ do
 	M.identity_remove = command
 end
 
---: OfPijulIdentityRepair = { is = "pijul identity repair", words = List(String), places = List(Place) }
+--: OfPijulIdentityRepair = { is = "pijul identity repair", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulIdentityRepair, words.Argument)
 do
 	local command = {}
@@ -1854,7 +1854,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulIdentityRepair)
-		return { is = "pijul identity repair", words = list, places = places }
+		return { is = "pijul identity repair", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulIdentityRepair))
@@ -1890,7 +1890,7 @@ do
 	M.identity_repair = command
 end
 
---: OfPijulInit = { is = "pijul init", words = List(String), places = List(Place) }
+--: OfPijulInit = { is = "pijul init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulInit, words.Argument)
 do
 	local command = {}
@@ -1898,7 +1898,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulInit)
-		return { is = "pijul init", words = list, places = places }
+		return { is = "pijul init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulInit))
@@ -1944,7 +1944,7 @@ do
 	M.init = command
 end
 
---: OfPijulList = { is = "pijul list", words = List(String), places = List(Place) }
+--: OfPijulList = { is = "pijul list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulList, words.Argument)
 do
 	local command = {}
@@ -1952,7 +1952,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulList)
-		return { is = "pijul list", words = list, places = places }
+		return { is = "pijul list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulList))
@@ -1993,7 +1993,7 @@ do
 	M.list = command
 end
 
---: OfPijulLog = { is = "pijul log", words = List(String), places = List(Place) }
+--: OfPijulLog = { is = "pijul log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulLog, words.Argument)
 do
 	local command = {}
@@ -2001,7 +2001,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulLog)
-		return { is = "pijul log", words = list, places = places }
+		return { is = "pijul log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulLog))
@@ -2078,7 +2078,7 @@ do
 	M.log = command
 end
 
---: OfPijulMove = { is = "pijul move", words = List(String), places = List(Place) }
+--: OfPijulMove = { is = "pijul move", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulMove, words.Argument)
 do
 	local command = {}
@@ -2086,7 +2086,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulMove)
-		return { is = "pijul move", words = list, places = places }
+		return { is = "pijul move", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulMove))
@@ -2127,7 +2127,7 @@ do
 	M.move = command
 end
 
---: OfPijulPull = { is = "pijul pull", words = List(String), places = List(Place) }
+--: OfPijulPull = { is = "pijul pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulPull, words.Argument)
 do
 	local command = {}
@@ -2135,7 +2135,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulPull)
-		return { is = "pijul pull", words = list, places = places }
+		return { is = "pijul pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulPull))
@@ -2215,7 +2215,7 @@ do
 	M.pull = command
 end
 
---: OfPijulPush = { is = "pijul push", words = List(String), places = List(Place) }
+--: OfPijulPush = { is = "pijul push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulPush, words.Argument)
 do
 	local command = {}
@@ -2223,7 +2223,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulPush)
-		return { is = "pijul push", words = list, places = places }
+		return { is = "pijul push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulPush))
@@ -2295,7 +2295,7 @@ do
 	M.push = command
 end
 
---: OfPijulRecord = { is = "pijul record", words = List(String), places = List(Place) }
+--: OfPijulRecord = { is = "pijul record", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulRecord, words.Argument)
 do
 	local command = {}
@@ -2303,7 +2303,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulRecord)
-		return { is = "pijul record", words = list, places = places }
+		return { is = "pijul record", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulRecord))
@@ -2405,7 +2405,7 @@ do
 	M.record = command
 end
 
---: OfPijulRemote = { is = "pijul remote", words = List(String), places = List(Place) }
+--: OfPijulRemote = { is = "pijul remote", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulRemote, words.Argument)
 do
 	local command = {}
@@ -2413,7 +2413,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulRemote)
-		return { is = "pijul remote", words = list, places = places }
+		return { is = "pijul remote", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulRemote))
@@ -2454,7 +2454,7 @@ do
 	M.remote = command
 end
 
---: OfPijulRemoteDefault = { is = "pijul remote default", words = List(String), places = List(Place) }
+--: OfPijulRemoteDefault = { is = "pijul remote default", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulRemoteDefault, words.Argument)
 do
 	local command = {}
@@ -2462,7 +2462,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulRemoteDefault)
-		return { is = "pijul remote default", words = list, places = places }
+		return { is = "pijul remote default", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulRemoteDefault))
@@ -2498,7 +2498,7 @@ do
 	M.remote_default = command
 end
 
---: OfPijulRemoteDelete = { is = "pijul remote delete", words = List(String), places = List(Place) }
+--: OfPijulRemoteDelete = { is = "pijul remote delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulRemoteDelete, words.Argument)
 do
 	local command = {}
@@ -2506,7 +2506,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulRemoteDelete)
-		return { is = "pijul remote delete", words = list, places = places }
+		return { is = "pijul remote delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulRemoteDelete))
@@ -2550,7 +2550,7 @@ do
 	M.remote_delete = command
 end
 
---: OfPijulRemove = { is = "pijul remove", words = List(String), places = List(Place) }
+--: OfPijulRemove = { is = "pijul remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulRemove, words.Argument)
 do
 	local command = {}
@@ -2558,7 +2558,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulRemove)
-		return { is = "pijul remove", words = list, places = places }
+		return { is = "pijul remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulRemove))
@@ -2599,7 +2599,7 @@ do
 	M.remove = command
 end
 
---: OfPijulReset = { is = "pijul reset", words = List(String), places = List(Place) }
+--: OfPijulReset = { is = "pijul reset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulReset, words.Argument)
 do
 	local command = {}
@@ -2607,7 +2607,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulReset)
-		return { is = "pijul reset", words = list, places = places }
+		return { is = "pijul reset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulReset))
@@ -2657,7 +2657,7 @@ do
 	M.reset = command
 end
 
---: OfPijulSquash = { is = "pijul squash", words = List(String), places = List(Place) }
+--: OfPijulSquash = { is = "pijul squash", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulSquash, words.Argument)
 do
 	local command = {}
@@ -2665,7 +2665,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulSquash)
-		return { is = "pijul squash", words = list, places = places }
+		return { is = "pijul squash", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulSquash))
@@ -2754,7 +2754,7 @@ do
 	M.squash = command
 end
 
---: OfPijulStatus = { is = "pijul status", words = List(String), places = List(Place) }
+--: OfPijulStatus = { is = "pijul status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulStatus, words.Argument)
 do
 	local command = {}
@@ -2762,7 +2762,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulStatus)
-		return { is = "pijul status", words = list, places = places }
+		return { is = "pijul status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulStatus))
@@ -2813,7 +2813,7 @@ do
 	M.status = command
 end
 
---: OfPijulUnrecord = { is = "pijul unrecord", words = List(String), places = List(Place) }
+--: OfPijulUnrecord = { is = "pijul unrecord", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPijulUnrecord, words.Argument)
 do
 	local command = {}
@@ -2821,7 +2821,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPijulUnrecord)
-		return { is = "pijul unrecord", words = list, places = places }
+		return { is = "pijul unrecord", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPijulUnrecord))

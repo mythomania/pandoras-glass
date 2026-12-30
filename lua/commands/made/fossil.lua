@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfFossil = { is = "fossil", words = List(String), places = List(Place) }
+--: OfFossil = { is = "fossil", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossil, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossil)
-		return { is = "fossil", words = list, places = places }
+		return { is = "fossil", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossil))
@@ -41,7 +41,7 @@ do
 	M.itself = command
 end
 
---: OfFossil3WayMerge = { is = "fossil 3-way-merge", words = List(String), places = List(Place) }
+--: OfFossil3WayMerge = { is = "fossil 3-way-merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossil3WayMerge, words.Argument)
 do
 	local command = {}
@@ -49,7 +49,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossil3WayMerge)
-		return { is = "fossil 3-way-merge", words = list, places = places }
+		return { is = "fossil 3-way-merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossil3WayMerge))
@@ -76,7 +76,7 @@ do
 	M._3_way_merge = command
 end
 
---: OfFossilAdd = { is = "fossil add", words = List(String), places = List(Place) }
+--: OfFossilAdd = { is = "fossil add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAdd, words.Argument)
 do
 	local command = {}
@@ -84,7 +84,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAdd)
-		return { is = "fossil add", words = list, places = places }
+		return { is = "fossil add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAdd))
@@ -150,7 +150,7 @@ do
 	M.add = command
 end
 
---: OfFossilAddremove = { is = "fossil addremove", words = List(String), places = List(Place) }
+--: OfFossilAddremove = { is = "fossil addremove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAddremove, words.Argument)
 do
 	local command = {}
@@ -158,7 +158,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAddremove)
-		return { is = "fossil addremove", words = list, places = places }
+		return { is = "fossil addremove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAddremove))
@@ -216,7 +216,7 @@ do
 	M.addremove = command
 end
 
---: OfFossilAlerts = { is = "fossil alerts", words = List(String), places = List(Place) }
+--: OfFossilAlerts = { is = "fossil alerts", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAlerts, words.Argument)
 do
 	local command = {}
@@ -224,7 +224,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAlerts)
-		return { is = "fossil alerts", words = list, places = places }
+		return { is = "fossil alerts", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAlerts))
@@ -263,7 +263,7 @@ do
 	M.alerts = command
 end
 
---: OfFossilAlertsSend = { is = "fossil alerts send", words = List(String), places = List(Place) }
+--: OfFossilAlertsSend = { is = "fossil alerts send", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAlertsSend, words.Argument)
 do
 	local command = {}
@@ -271,7 +271,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAlertsSend)
-		return { is = "fossil alerts send", words = list, places = places }
+		return { is = "fossil alerts send", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAlertsSend))
@@ -310,7 +310,7 @@ do
 	M.alerts_send = command
 end
 
---: OfFossilAlertsSettings = { is = "fossil alerts settings", words = List(String), places = List(Place) }
+--: OfFossilAlertsSettings = { is = "fossil alerts settings", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAlertsSettings, words.Argument)
 do
 	local command = {}
@@ -318,7 +318,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAlertsSettings)
-		return { is = "fossil alerts settings", words = list, places = places }
+		return { is = "fossil alerts settings", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAlertsSettings))
@@ -345,7 +345,7 @@ do
 	M.alerts_settings = command
 end
 
---: OfFossilAlertsSubscribers = { is = "fossil alerts subscribers", words = List(String), places = List(Place) }
+--: OfFossilAlertsSubscribers = { is = "fossil alerts subscribers", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAlertsSubscribers, words.Argument)
 do
 	local command = {}
@@ -353,7 +353,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAlertsSubscribers)
-		return { is = "fossil alerts subscribers", words = list, places = places }
+		return { is = "fossil alerts subscribers", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAlertsSubscribers))
@@ -380,7 +380,7 @@ do
 	M.alerts_subscribers = command
 end
 
---: OfFossilAlertsTestMessage = { is = "fossil alerts test-message", words = List(String), places = List(Place) }
+--: OfFossilAlertsTestMessage = { is = "fossil alerts test-message", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAlertsTestMessage, words.Argument)
 do
 	local command = {}
@@ -388,7 +388,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAlertsTestMessage)
-		return { is = "fossil alerts test-message", words = list, places = places }
+		return { is = "fossil alerts test-message", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAlertsTestMessage))
@@ -433,7 +433,7 @@ do
 	M.alerts_test_message = command
 end
 
---: OfFossilAlertsUnsubscribe = { is = "fossil alerts unsubscribe", words = List(String), places = List(Place) }
+--: OfFossilAlertsUnsubscribe = { is = "fossil alerts unsubscribe", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAlertsUnsubscribe, words.Argument)
 do
 	local command = {}
@@ -441,7 +441,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAlertsUnsubscribe)
-		return { is = "fossil alerts unsubscribe", words = list, places = places }
+		return { is = "fossil alerts unsubscribe", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAlertsUnsubscribe))
@@ -468,7 +468,7 @@ do
 	M.alerts_unsubscribe = command
 end
 
---: OfFossilAll = { is = "fossil all", words = List(String), places = List(Place) }
+--: OfFossilAll = { is = "fossil all", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAll, words.Argument)
 do
 	local command = {}
@@ -476,7 +476,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAll)
-		return { is = "fossil all", words = list, places = places }
+		return { is = "fossil all", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAll))
@@ -519,7 +519,7 @@ do
 	M.all = command
 end
 
---: OfFossilAllGit = { is = "fossil all git", words = List(String), places = List(Place) }
+--: OfFossilAllGit = { is = "fossil all git", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAllGit, words.Argument)
 do
 	local command = {}
@@ -527,7 +527,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAllGit)
-		return { is = "fossil all git", words = list, places = places }
+		return { is = "fossil all git", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAllGit))
@@ -554,7 +554,7 @@ do
 	M.all_git = command
 end
 
---: OfFossilAllPull = { is = "fossil all pull", words = List(String), places = List(Place) }
+--: OfFossilAllPull = { is = "fossil all pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAllPull, words.Argument)
 do
 	local command = {}
@@ -562,7 +562,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAllPull)
-		return { is = "fossil all pull", words = list, places = places }
+		return { is = "fossil all pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAllPull))
@@ -589,7 +589,7 @@ do
 	M.all_pull = command
 end
 
---: OfFossilAmend = { is = "fossil amend", words = List(String), places = List(Place) }
+--: OfFossilAmend = { is = "fossil amend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAmend, words.Argument)
 do
 	local command = {}
@@ -597,7 +597,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAmend)
-		return { is = "fossil amend", words = list, places = places }
+		return { is = "fossil amend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAmend))
@@ -704,7 +704,7 @@ do
 	M.amend = command
 end
 
---: OfFossilAnnotate = { is = "fossil annotate", words = List(String), places = List(Place) }
+--: OfFossilAnnotate = { is = "fossil annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAnnotate, words.Argument)
 do
 	local command = {}
@@ -712,7 +712,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAnnotate)
-		return { is = "fossil annotate", words = list, places = places }
+		return { is = "fossil annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAnnotate))
@@ -778,7 +778,7 @@ do
 	M.annotate = command
 end
 
---: OfFossilArtifact = { is = "fossil artifact", words = List(String), places = List(Place) }
+--: OfFossilArtifact = { is = "fossil artifact", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilArtifact, words.Argument)
 do
 	local command = {}
@@ -786,7 +786,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilArtifact)
-		return { is = "fossil artifact", words = list, places = places }
+		return { is = "fossil artifact", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilArtifact))
@@ -818,7 +818,7 @@ do
 	M.artifact = command
 end
 
---: OfFossilAttachment = { is = "fossil attachment", words = List(String), places = List(Place) }
+--: OfFossilAttachment = { is = "fossil attachment", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilAttachment, words.Argument)
 do
 	local command = {}
@@ -826,7 +826,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilAttachment)
-		return { is = "fossil attachment", words = list, places = places }
+		return { is = "fossil attachment", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilAttachment))
@@ -858,7 +858,7 @@ do
 	M.attachment = command
 end
 
---: OfFossilBackoffice = { is = "fossil backoffice", words = List(String), places = List(Place) }
+--: OfFossilBackoffice = { is = "fossil backoffice", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilBackoffice, words.Argument)
 do
 	local command = {}
@@ -866,7 +866,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilBackoffice)
-		return { is = "fossil backoffice", words = list, places = places }
+		return { is = "fossil backoffice", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilBackoffice))
@@ -924,7 +924,7 @@ do
 	M.backoffice = command
 end
 
---: OfFossilBackup = { is = "fossil backup", words = List(String), places = List(Place) }
+--: OfFossilBackup = { is = "fossil backup", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilBackup, words.Argument)
 do
 	local command = {}
@@ -932,7 +932,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilBackup)
-		return { is = "fossil backup", words = list, places = places }
+		return { is = "fossil backup", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilBackup))
@@ -968,7 +968,7 @@ do
 	M.backup = command
 end
 
---: OfFossilBisect = { is = "fossil bisect", words = List(String), places = List(Place) }
+--: OfFossilBisect = { is = "fossil bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilBisect, words.Argument)
 do
 	local command = {}
@@ -976,7 +976,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilBisect)
-		return { is = "fossil bisect", words = list, places = places }
+		return { is = "fossil bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilBisect))
@@ -1003,7 +1003,7 @@ do
 	M.bisect = command
 end
 
---: OfFossilBisectBisect = { is = "fossil bisect bisect", words = List(String), places = List(Place) }
+--: OfFossilBisectBisect = { is = "fossil bisect bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilBisectBisect, words.Argument)
 do
 	local command = {}
@@ -1011,7 +1011,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilBisectBisect)
-		return { is = "fossil bisect bisect", words = list, places = places }
+		return { is = "fossil bisect bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilBisectBisect))
@@ -1042,7 +1042,7 @@ do
 	M.bisect_bisect = command
 end
 
---: OfFossilBlame = { is = "fossil blame", words = List(String), places = List(Place) }
+--: OfFossilBlame = { is = "fossil blame", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilBlame, words.Argument)
 do
 	local command = {}
@@ -1050,7 +1050,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilBlame)
-		return { is = "fossil blame", words = list, places = places }
+		return { is = "fossil blame", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilBlame))
@@ -1116,7 +1116,7 @@ do
 	M.blame = command
 end
 
---: OfFossilBranch = { is = "fossil branch", words = List(String), places = List(Place) }
+--: OfFossilBranch = { is = "fossil branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilBranch, words.Argument)
 do
 	local command = {}
@@ -1124,7 +1124,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilBranch)
-		return { is = "fossil branch", words = list, places = places }
+		return { is = "fossil branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilBranch))
@@ -1233,7 +1233,7 @@ do
 	M.branch = command
 end
 
---: OfFossilBundle = { is = "fossil bundle", words = List(String), places = List(Place) }
+--: OfFossilBundle = { is = "fossil bundle", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilBundle, words.Argument)
 do
 	local command = {}
@@ -1241,7 +1241,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilBundle)
-		return { is = "fossil bundle", words = list, places = places }
+		return { is = "fossil bundle", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilBundle))
@@ -1282,7 +1282,7 @@ do
 	M.bundle = command
 end
 
---: OfFossilCache = { is = "fossil cache", words = List(String), places = List(Place) }
+--: OfFossilCache = { is = "fossil cache", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilCache, words.Argument)
 do
 	local command = {}
@@ -1290,7 +1290,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilCache)
-		return { is = "fossil cache", words = list, places = places }
+		return { is = "fossil cache", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilCache))
@@ -1317,7 +1317,7 @@ do
 	M.cache = command
 end
 
---: OfFossilCat = { is = "fossil cat", words = List(String), places = List(Place) }
+--: OfFossilCat = { is = "fossil cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilCat, words.Argument)
 do
 	local command = {}
@@ -1325,7 +1325,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilCat)
-		return { is = "fossil cat", words = list, places = places }
+		return { is = "fossil cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilCat))
@@ -1367,7 +1367,7 @@ do
 	M.cat = command
 end
 
---: OfFossilCgi = { is = "fossil cgi", words = List(String), places = List(Place) }
+--: OfFossilCgi = { is = "fossil cgi", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilCgi, words.Argument)
 do
 	local command = {}
@@ -1375,7 +1375,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilCgi)
-		return { is = "fossil cgi", words = list, places = places }
+		return { is = "fossil cgi", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilCgi))
@@ -1402,7 +1402,7 @@ do
 	M.cgi = command
 end
 
---: OfFossilChanges = { is = "fossil changes", words = List(String), places = List(Place) }
+--: OfFossilChanges = { is = "fossil changes", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilChanges, words.Argument)
 do
 	local command = {}
@@ -1410,7 +1410,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilChanges)
-		return { is = "fossil changes", words = list, places = places }
+		return { is = "fossil changes", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilChanges))
@@ -1548,7 +1548,7 @@ do
 	M.changes = command
 end
 
---: OfFossilChat = { is = "fossil chat", words = List(String), places = List(Place) }
+--: OfFossilChat = { is = "fossil chat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilChat, words.Argument)
 do
 	local command = {}
@@ -1556,7 +1556,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilChat)
-		return { is = "fossil chat", words = list, places = places }
+		return { is = "fossil chat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilChat))
@@ -1605,7 +1605,7 @@ do
 	M.chat = command
 end
 
---: OfFossilChatChat = { is = "fossil chat chat", words = List(String), places = List(Place) }
+--: OfFossilChatChat = { is = "fossil chat chat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilChatChat, words.Argument)
 do
 	local command = {}
@@ -1613,7 +1613,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilChatChat)
-		return { is = "fossil chat chat", words = list, places = places }
+		return { is = "fossil chat chat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilChatChat))
@@ -1664,7 +1664,7 @@ do
 	M.chat_chat = command
 end
 
---: OfFossilCheckout = { is = "fossil checkout", words = List(String), places = List(Place) }
+--: OfFossilCheckout = { is = "fossil checkout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilCheckout, words.Argument)
 do
 	local command = {}
@@ -1672,7 +1672,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilCheckout)
-		return { is = "fossil checkout", words = list, places = places }
+		return { is = "fossil checkout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilCheckout))
@@ -1723,7 +1723,7 @@ do
 	M.checkout = command
 end
 
---: OfFossilCherrypick = { is = "fossil cherrypick", words = List(String), places = List(Place) }
+--: OfFossilCherrypick = { is = "fossil cherrypick", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilCherrypick, words.Argument)
 do
 	local command = {}
@@ -1731,7 +1731,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilCherrypick)
-		return { is = "fossil cherrypick", words = list, places = places }
+		return { is = "fossil cherrypick", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilCherrypick))
@@ -1808,7 +1808,7 @@ do
 	M.cherrypick = command
 end
 
---: OfFossilClean = { is = "fossil clean", words = List(String), places = List(Place) }
+--: OfFossilClean = { is = "fossil clean", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilClean, words.Argument)
 do
 	local command = {}
@@ -1816,7 +1816,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilClean)
-		return { is = "fossil clean", words = list, places = places }
+		return { is = "fossil clean", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilClean))
@@ -1911,7 +1911,7 @@ do
 	M.clean = command
 end
 
---: OfFossilClone = { is = "fossil clone", words = List(String), places = List(Place) }
+--: OfFossilClone = { is = "fossil clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilClone, words.Argument)
 do
 	local command = {}
@@ -1919,7 +1919,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilClone)
-		return { is = "fossil clone", words = list, places = places }
+		return { is = "fossil clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilClone))
@@ -2017,7 +2017,7 @@ do
 	M.clone = command
 end
 
---: OfFossilClose = { is = "fossil close", words = List(String), places = List(Place) }
+--: OfFossilClose = { is = "fossil close", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilClose, words.Argument)
 do
 	local command = {}
@@ -2025,7 +2025,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilClose)
-		return { is = "fossil close", words = list, places = places }
+		return { is = "fossil close", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilClose))
@@ -2056,7 +2056,7 @@ do
 	M.close = command
 end
 
---: OfFossilCommit = { is = "fossil commit", words = List(String), places = List(Place) }
+--: OfFossilCommit = { is = "fossil commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilCommit, words.Argument)
 do
 	local command = {}
@@ -2064,7 +2064,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilCommit)
-		return { is = "fossil commit", words = list, places = places }
+		return { is = "fossil commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilCommit))
@@ -2233,7 +2233,7 @@ do
 	M.commit = command
 end
 
---: OfFossilConfiguration = { is = "fossil configuration", words = List(String), places = List(Place) }
+--: OfFossilConfiguration = { is = "fossil configuration", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilConfiguration, words.Argument)
 do
 	local command = {}
@@ -2241,7 +2241,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilConfiguration)
-		return { is = "fossil configuration", words = list, places = places }
+		return { is = "fossil configuration", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilConfiguration))
@@ -2278,7 +2278,7 @@ do
 	M.configuration = command
 end
 
---: OfFossilDbstat = { is = "fossil dbstat", words = List(String), places = List(Place) }
+--: OfFossilDbstat = { is = "fossil dbstat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilDbstat, words.Argument)
 do
 	local command = {}
@@ -2286,7 +2286,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilDbstat)
-		return { is = "fossil dbstat", words = list, places = places }
+		return { is = "fossil dbstat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilDbstat))
@@ -2329,7 +2329,7 @@ do
 	M.dbstat = command
 end
 
---: OfFossilDeconstruct = { is = "fossil deconstruct", words = List(String), places = List(Place) }
+--: OfFossilDeconstruct = { is = "fossil deconstruct", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilDeconstruct, words.Argument)
 do
 	local command = {}
@@ -2337,7 +2337,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilDeconstruct)
-		return { is = "fossil deconstruct", words = list, places = places }
+		return { is = "fossil deconstruct", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilDeconstruct))
@@ -2386,7 +2386,7 @@ do
 	M.deconstruct = command
 end
 
---: OfFossilDelete = { is = "fossil delete", words = List(String), places = List(Place) }
+--: OfFossilDelete = { is = "fossil delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilDelete, words.Argument)
 do
 	local command = {}
@@ -2394,7 +2394,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilDelete)
-		return { is = "fossil delete", words = list, places = places }
+		return { is = "fossil delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilDelete))
@@ -2446,7 +2446,7 @@ do
 	M.delete = command
 end
 
---: OfFossilDescendants = { is = "fossil descendants", words = List(String), places = List(Place) }
+--: OfFossilDescendants = { is = "fossil descendants", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilDescendants, words.Argument)
 do
 	local command = {}
@@ -2454,7 +2454,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilDescendants)
-		return { is = "fossil descendants", words = list, places = places }
+		return { is = "fossil descendants", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilDescendants))
@@ -2491,7 +2491,7 @@ do
 	M.descendants = command
 end
 
---: OfFossilDescribe = { is = "fossil describe", words = List(String), places = List(Place) }
+--: OfFossilDescribe = { is = "fossil describe", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilDescribe, words.Argument)
 do
 	local command = {}
@@ -2499,7 +2499,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilDescribe)
-		return { is = "fossil describe", words = list, places = places }
+		return { is = "fossil describe", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilDescribe))
@@ -2543,7 +2543,7 @@ do
 	M.describe = command
 end
 
---: OfFossilDetach = { is = "fossil detach", words = List(String), places = List(Place) }
+--: OfFossilDetach = { is = "fossil detach", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilDetach, words.Argument)
 do
 	local command = {}
@@ -2551,7 +2551,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilDetach)
-		return { is = "fossil detach", words = list, places = places }
+		return { is = "fossil detach", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilDetach))
@@ -2578,7 +2578,7 @@ do
 	M.detach = command
 end
 
---: OfFossilDiff = { is = "fossil diff", words = List(String), places = List(Place) }
+--: OfFossilDiff = { is = "fossil diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilDiff, words.Argument)
 do
 	local command = {}
@@ -2586,7 +2586,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilDiff)
-		return { is = "fossil diff", words = list, places = places }
+		return { is = "fossil diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilDiff))
@@ -2772,7 +2772,7 @@ do
 	M.diff = command
 end
 
---: OfFossilExport = { is = "fossil export", words = List(String), places = List(Place) }
+--: OfFossilExport = { is = "fossil export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilExport, words.Argument)
 do
 	local command = {}
@@ -2780,7 +2780,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilExport)
-		return { is = "fossil export", words = list, places = places }
+		return { is = "fossil export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilExport))
@@ -2811,7 +2811,7 @@ do
 	M.export = command
 end
 
---: OfFossilExtras = { is = "fossil extras", words = List(String), places = List(Place) }
+--: OfFossilExtras = { is = "fossil extras", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilExtras, words.Argument)
 do
 	local command = {}
@@ -2819,7 +2819,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilExtras)
-		return { is = "fossil extras", words = list, places = places }
+		return { is = "fossil extras", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilExtras))
@@ -2876,7 +2876,7 @@ do
 	M.extras = command
 end
 
---: OfFossilFdiff = { is = "fossil fdiff", words = List(String), places = List(Place) }
+--: OfFossilFdiff = { is = "fossil fdiff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilFdiff, words.Argument)
 do
 	local command = {}
@@ -2884,7 +2884,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilFdiff)
-		return { is = "fossil fdiff", words = list, places = places }
+		return { is = "fossil fdiff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilFdiff))
@@ -2911,7 +2911,7 @@ do
 	M.fdiff = command
 end
 
---: OfFossilFinfo = { is = "fossil finfo", words = List(String), places = List(Place) }
+--: OfFossilFinfo = { is = "fossil finfo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilFinfo, words.Argument)
 do
 	local command = {}
@@ -2919,7 +2919,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilFinfo)
-		return { is = "fossil finfo", words = list, places = places }
+		return { is = "fossil finfo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilFinfo))
@@ -2995,7 +2995,7 @@ do
 	M.finfo = command
 end
 
---: OfFossilForget = { is = "fossil forget", words = List(String), places = List(Place) }
+--: OfFossilForget = { is = "fossil forget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilForget, words.Argument)
 do
 	local command = {}
@@ -3003,7 +3003,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilForget)
-		return { is = "fossil forget", words = list, places = places }
+		return { is = "fossil forget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilForget))
@@ -3055,7 +3055,7 @@ do
 	M.forget = command
 end
 
---: OfFossilFtsConfig = { is = "fossil fts-config", words = List(String), places = List(Place) }
+--: OfFossilFtsConfig = { is = "fossil fts-config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilFtsConfig, words.Argument)
 do
 	local command = {}
@@ -3063,7 +3063,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilFtsConfig)
-		return { is = "fossil fts-config", words = list, places = places }
+		return { is = "fossil fts-config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilFtsConfig))
@@ -3090,7 +3090,7 @@ do
 	M.fts_config = command
 end
 
---: OfFossilFtsConfigDisable = { is = "fossil fts-config disable", words = List(String), places = List(Place) }
+--: OfFossilFtsConfigDisable = { is = "fossil fts-config disable", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilFtsConfigDisable, words.Argument)
 do
 	local command = {}
@@ -3098,7 +3098,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilFtsConfigDisable)
-		return { is = "fossil fts-config disable", words = list, places = places }
+		return { is = "fossil fts-config disable", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilFtsConfigDisable))
@@ -3125,7 +3125,7 @@ do
 	M.fts_config_disable = command
 end
 
---: OfFossilFtsConfigEnable = { is = "fossil fts-config enable", words = List(String), places = List(Place) }
+--: OfFossilFtsConfigEnable = { is = "fossil fts-config enable", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilFtsConfigEnable, words.Argument)
 do
 	local command = {}
@@ -3133,7 +3133,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilFtsConfigEnable)
-		return { is = "fossil fts-config enable", words = list, places = places }
+		return { is = "fossil fts-config enable", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilFtsConfigEnable))
@@ -3160,7 +3160,7 @@ do
 	M.fts_config_enable = command
 end
 
---: OfFossilFtsConfigTokenizer = { is = "fossil fts-config tokenizer", words = List(String), places = List(Place) }
+--: OfFossilFtsConfigTokenizer = { is = "fossil fts-config tokenizer", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilFtsConfigTokenizer, words.Argument)
 do
 	local command = {}
@@ -3168,7 +3168,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilFtsConfigTokenizer)
-		return { is = "fossil fts-config tokenizer", words = list, places = places }
+		return { is = "fossil fts-config tokenizer", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilFtsConfigTokenizer))
@@ -3195,7 +3195,7 @@ do
 	M.fts_config_tokenizer = command
 end
 
---: OfFossilFusefs = { is = "fossil fusefs", words = List(String), places = List(Place) }
+--: OfFossilFusefs = { is = "fossil fusefs", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilFusefs, words.Argument)
 do
 	local command = {}
@@ -3203,7 +3203,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilFusefs)
-		return { is = "fossil fusefs", words = list, places = places }
+		return { is = "fossil fusefs", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilFusefs))
@@ -3234,7 +3234,7 @@ do
 	M.fusefs = command
 end
 
---: OfFossilGdiff = { is = "fossil gdiff", words = List(String), places = List(Place) }
+--: OfFossilGdiff = { is = "fossil gdiff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilGdiff, words.Argument)
 do
 	local command = {}
@@ -3242,7 +3242,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilGdiff)
-		return { is = "fossil gdiff", words = list, places = places }
+		return { is = "fossil gdiff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilGdiff))
@@ -3428,7 +3428,7 @@ do
 	M.gdiff = command
 end
 
---: OfFossilGet = { is = "fossil get", words = List(String), places = List(Place) }
+--: OfFossilGet = { is = "fossil get", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilGet, words.Argument)
 do
 	local command = {}
@@ -3436,7 +3436,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilGet)
-		return { is = "fossil get", words = list, places = places }
+		return { is = "fossil get", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilGet))
@@ -3485,7 +3485,7 @@ do
 	M.get = command
 end
 
---: OfFossilGit = { is = "fossil git", words = List(String), places = List(Place) }
+--: OfFossilGit = { is = "fossil git", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilGit, words.Argument)
 do
 	local command = {}
@@ -3493,7 +3493,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilGit)
-		return { is = "fossil git", words = list, places = places }
+		return { is = "fossil git", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilGit))
@@ -3524,7 +3524,7 @@ do
 	M.git = command
 end
 
---: OfFossilGitGit = { is = "fossil git git", words = List(String), places = List(Place) }
+--: OfFossilGitGit = { is = "fossil git git", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilGitGit, words.Argument)
 do
 	local command = {}
@@ -3532,7 +3532,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilGitGit)
-		return { is = "fossil git git", words = list, places = places }
+		return { is = "fossil git git", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilGitGit))
@@ -3595,7 +3595,7 @@ do
 	M.git_git = command
 end
 
---: OfFossilGrep = { is = "fossil grep", words = List(String), places = List(Place) }
+--: OfFossilGrep = { is = "fossil grep", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilGrep, words.Argument)
 do
 	local command = {}
@@ -3603,7 +3603,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilGrep)
-		return { is = "fossil grep", words = list, places = places }
+		return { is = "fossil grep", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilGrep))
@@ -3658,7 +3658,7 @@ do
 	M.grep = command
 end
 
---: OfFossilHashPolicy = { is = "fossil hash-policy", words = List(String), places = List(Place) }
+--: OfFossilHashPolicy = { is = "fossil hash-policy", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilHashPolicy, words.Argument)
 do
 	local command = {}
@@ -3666,7 +3666,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilHashPolicy)
-		return { is = "fossil hash-policy", words = list, places = places }
+		return { is = "fossil hash-policy", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilHashPolicy))
@@ -3693,7 +3693,7 @@ do
 	M.hash_policy = command
 end
 
---: OfFossilHook = { is = "fossil hook", words = List(String), places = List(Place) }
+--: OfFossilHook = { is = "fossil hook", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilHook, words.Argument)
 do
 	local command = {}
@@ -3701,7 +3701,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilHook)
-		return { is = "fossil hook", words = list, places = places }
+		return { is = "fossil hook", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilHook))
@@ -3732,7 +3732,7 @@ do
 	M.hook = command
 end
 
---: OfFossilHookHook = { is = "fossil hook hook", words = List(String), places = List(Place) }
+--: OfFossilHookHook = { is = "fossil hook hook", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilHookHook, words.Argument)
 do
 	local command = {}
@@ -3740,7 +3740,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilHookHook)
-		return { is = "fossil hook hook", words = list, places = places }
+		return { is = "fossil hook hook", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilHookHook))
@@ -3786,7 +3786,7 @@ do
 	M.hook_hook = command
 end
 
---: OfFossilHttp = { is = "fossil http", words = List(String), places = List(Place) }
+--: OfFossilHttp = { is = "fossil http", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilHttp, words.Argument)
 do
 	local command = {}
@@ -3794,7 +3794,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilHttp)
-		return { is = "fossil http", words = list, places = places }
+		return { is = "fossil http", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilHttp))
@@ -3940,7 +3940,7 @@ do
 	M.http = command
 end
 
---: OfFossilImport = { is = "fossil import", words = List(String), places = List(Place) }
+--: OfFossilImport = { is = "fossil import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilImport, words.Argument)
 do
 	local command = {}
@@ -3948,7 +3948,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilImport)
-		return { is = "fossil import", words = list, places = places }
+		return { is = "fossil import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilImport))
@@ -4087,7 +4087,7 @@ do
 	M.import = command
 end
 
---: OfFossilInfo = { is = "fossil info", words = List(String), places = List(Place) }
+--: OfFossilInfo = { is = "fossil info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilInfo, words.Argument)
 do
 	local command = {}
@@ -4095,7 +4095,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilInfo)
-		return { is = "fossil info", words = list, places = places }
+		return { is = "fossil info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilInfo))
@@ -4131,7 +4131,7 @@ do
 	M.info = command
 end
 
---: OfFossilInit = { is = "fossil init", words = List(String), places = List(Place) }
+--: OfFossilInit = { is = "fossil init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilInit, words.Argument)
 do
 	local command = {}
@@ -4139,7 +4139,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilInit)
-		return { is = "fossil init", words = list, places = places }
+		return { is = "fossil init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilInit))
@@ -4192,7 +4192,7 @@ do
 	M.init = command
 end
 
---: OfFossilInterwiki = { is = "fossil interwiki", words = List(String), places = List(Place) }
+--: OfFossilInterwiki = { is = "fossil interwiki", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilInterwiki, words.Argument)
 do
 	local command = {}
@@ -4200,7 +4200,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilInterwiki)
-		return { is = "fossil interwiki", words = list, places = places }
+		return { is = "fossil interwiki", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilInterwiki))
@@ -4227,7 +4227,7 @@ do
 	M.interwiki = command
 end
 
---: OfFossilJson = { is = "fossil json", words = List(String), places = List(Place) }
+--: OfFossilJson = { is = "fossil json", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilJson, words.Argument)
 do
 	local command = {}
@@ -4235,7 +4235,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilJson)
-		return { is = "fossil json", words = list, places = places }
+		return { is = "fossil json", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilJson))
@@ -4262,7 +4262,7 @@ do
 	M.json = command
 end
 
---: OfFossilLeaves = { is = "fossil leaves", words = List(String), places = List(Place) }
+--: OfFossilLeaves = { is = "fossil leaves", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilLeaves, words.Argument)
 do
 	local command = {}
@@ -4270,7 +4270,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilLeaves)
-		return { is = "fossil leaves", words = list, places = places }
+		return { is = "fossil leaves", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilLeaves))
@@ -4322,7 +4322,7 @@ do
 	M.leaves = command
 end
 
---: OfFossilLoginGroup = { is = "fossil login-group", words = List(String), places = List(Place) }
+--: OfFossilLoginGroup = { is = "fossil login-group", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilLoginGroup, words.Argument)
 do
 	local command = {}
@@ -4330,7 +4330,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilLoginGroup)
-		return { is = "fossil login-group", words = list, places = places }
+		return { is = "fossil login-group", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilLoginGroup))
@@ -4357,7 +4357,7 @@ do
 	M.login_group = command
 end
 
---: OfFossilLs = { is = "fossil ls", words = List(String), places = List(Place) }
+--: OfFossilLs = { is = "fossil ls", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilLs, words.Argument)
 do
 	local command = {}
@@ -4365,7 +4365,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilLs)
-		return { is = "fossil ls", words = list, places = places }
+		return { is = "fossil ls", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilLs))
@@ -4430,7 +4430,7 @@ do
 	M.ls = command
 end
 
---: OfFossilMd5sum = { is = "fossil md5sum", words = List(String), places = List(Place) }
+--: OfFossilMd5sum = { is = "fossil md5sum", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilMd5sum, words.Argument)
 do
 	local command = {}
@@ -4438,7 +4438,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilMd5sum)
-		return { is = "fossil md5sum", words = list, places = places }
+		return { is = "fossil md5sum", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilMd5sum))
@@ -4465,7 +4465,7 @@ do
 	M.md5sum = command
 end
 
---: OfFossilMerge = { is = "fossil merge", words = List(String), places = List(Place) }
+--: OfFossilMerge = { is = "fossil merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilMerge, words.Argument)
 do
 	local command = {}
@@ -4473,7 +4473,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilMerge)
-		return { is = "fossil merge", words = list, places = places }
+		return { is = "fossil merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilMerge))
@@ -4550,7 +4550,7 @@ do
 	M.merge = command
 end
 
---: OfFossilMergeBase = { is = "fossil merge-base", words = List(String), places = List(Place) }
+--: OfFossilMergeBase = { is = "fossil merge-base", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilMergeBase, words.Argument)
 do
 	local command = {}
@@ -4558,7 +4558,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilMergeBase)
-		return { is = "fossil merge-base", words = list, places = places }
+		return { is = "fossil merge-base", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilMergeBase))
@@ -4589,7 +4589,7 @@ do
 	M.merge_base = command
 end
 
---: OfFossilMergeInfo = { is = "fossil merge-info", words = List(String), places = List(Place) }
+--: OfFossilMergeInfo = { is = "fossil merge-info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilMergeInfo, words.Argument)
 do
 	local command = {}
@@ -4597,7 +4597,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilMergeInfo)
-		return { is = "fossil merge-info", words = list, places = places }
+		return { is = "fossil merge-info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilMergeInfo))
@@ -4670,7 +4670,7 @@ do
 	M.merge_info = command
 end
 
---: OfFossilMv = { is = "fossil mv", words = List(String), places = List(Place) }
+--: OfFossilMv = { is = "fossil mv", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilMv, words.Argument)
 do
 	local command = {}
@@ -4678,7 +4678,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilMv)
-		return { is = "fossil mv", words = list, places = places }
+		return { is = "fossil mv", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilMv))
@@ -4722,7 +4722,7 @@ do
 	M.mv = command
 end
 
---: OfFossilOpen = { is = "fossil open", words = List(String), places = List(Place) }
+--: OfFossilOpen = { is = "fossil open", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilOpen, words.Argument)
 do
 	local command = {}
@@ -4730,7 +4730,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilOpen)
-		return { is = "fossil open", words = list, places = places }
+		return { is = "fossil open", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilOpen))
@@ -4809,7 +4809,7 @@ do
 	M.open = command
 end
 
---: OfFossilPatch = { is = "fossil patch", words = List(String), places = List(Place) }
+--: OfFossilPatch = { is = "fossil patch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilPatch, words.Argument)
 do
 	local command = {}
@@ -4817,7 +4817,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilPatch)
-		return { is = "fossil patch", words = list, places = places }
+		return { is = "fossil patch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilPatch))
@@ -4861,7 +4861,7 @@ do
 	M.patch = command
 end
 
---: OfFossilPatchPatch = { is = "fossil patch patch", words = List(String), places = List(Place) }
+--: OfFossilPatchPatch = { is = "fossil patch patch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilPatchPatch, words.Argument)
 do
 	local command = {}
@@ -4869,7 +4869,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilPatchPatch)
-		return { is = "fossil patch patch", words = list, places = places }
+		return { is = "fossil patch patch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilPatchPatch))
@@ -4908,7 +4908,7 @@ do
 	M.patch_patch = command
 end
 
---: OfFossilPikchr = { is = "fossil pikchr", words = List(String), places = List(Place) }
+--: OfFossilPikchr = { is = "fossil pikchr", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilPikchr, words.Argument)
 do
 	local command = {}
@@ -4916,7 +4916,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilPikchr)
-		return { is = "fossil pikchr", words = list, places = places }
+		return { is = "fossil pikchr", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilPikchr))
@@ -4979,7 +4979,7 @@ do
 	M.pikchr = command
 end
 
---: OfFossilPraise = { is = "fossil praise", words = List(String), places = List(Place) }
+--: OfFossilPraise = { is = "fossil praise", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilPraise, words.Argument)
 do
 	local command = {}
@@ -4987,7 +4987,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilPraise)
-		return { is = "fossil praise", words = list, places = places }
+		return { is = "fossil praise", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilPraise))
@@ -5053,7 +5053,7 @@ do
 	M.praise = command
 end
 
---: OfFossilPublish = { is = "fossil publish", words = List(String), places = List(Place) }
+--: OfFossilPublish = { is = "fossil publish", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilPublish, words.Argument)
 do
 	local command = {}
@@ -5061,7 +5061,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilPublish)
-		return { is = "fossil publish", words = list, places = places }
+		return { is = "fossil publish", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilPublish))
@@ -5092,7 +5092,7 @@ do
 	M.publish = command
 end
 
---: OfFossilPull = { is = "fossil pull", words = List(String), places = List(Place) }
+--: OfFossilPull = { is = "fossil pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilPull, words.Argument)
 do
 	local command = {}
@@ -5100,7 +5100,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilPull)
-		return { is = "fossil pull", words = list, places = places }
+		return { is = "fossil pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilPull))
@@ -5194,7 +5194,7 @@ do
 	M.pull = command
 end
 
---: OfFossilPurge = { is = "fossil purge", words = List(String), places = List(Place) }
+--: OfFossilPurge = { is = "fossil purge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilPurge, words.Argument)
 do
 	local command = {}
@@ -5202,7 +5202,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilPurge)
-		return { is = "fossil purge", words = list, places = places }
+		return { is = "fossil purge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilPurge))
@@ -5237,7 +5237,7 @@ do
 	M.purge = command
 end
 
---: OfFossilPush = { is = "fossil push", words = List(String), places = List(Place) }
+--: OfFossilPush = { is = "fossil push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilPush, words.Argument)
 do
 	local command = {}
@@ -5245,7 +5245,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilPush)
-		return { is = "fossil push", words = list, places = places }
+		return { is = "fossil push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilPush))
@@ -5330,7 +5330,7 @@ do
 	M.push = command
 end
 
---: OfFossilRebuild = { is = "fossil rebuild", words = List(String), places = List(Place) }
+--: OfFossilRebuild = { is = "fossil rebuild", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilRebuild, words.Argument)
 do
 	local command = {}
@@ -5338,7 +5338,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilRebuild)
-		return { is = "fossil rebuild", words = list, places = places }
+		return { is = "fossil rebuild", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilRebuild))
@@ -5422,7 +5422,7 @@ do
 	M.rebuild = command
 end
 
---: OfFossilReconstruct = { is = "fossil reconstruct", words = List(String), places = List(Place) }
+--: OfFossilReconstruct = { is = "fossil reconstruct", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilReconstruct, words.Argument)
 do
 	local command = {}
@@ -5430,7 +5430,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilReconstruct)
-		return { is = "fossil reconstruct", words = list, places = places }
+		return { is = "fossil reconstruct", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilReconstruct))
@@ -5465,7 +5465,7 @@ do
 	M.reconstruct = command
 end
 
---: OfFossilRedo = { is = "fossil redo", words = List(String), places = List(Place) }
+--: OfFossilRedo = { is = "fossil redo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilRedo, words.Argument)
 do
 	local command = {}
@@ -5473,7 +5473,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilRedo)
-		return { is = "fossil redo", words = list, places = places }
+		return { is = "fossil redo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilRedo))
@@ -5504,7 +5504,7 @@ do
 	M.redo = command
 end
 
---: OfFossilRemote = { is = "fossil remote", words = List(String), places = List(Place) }
+--: OfFossilRemote = { is = "fossil remote", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilRemote, words.Argument)
 do
 	local command = {}
@@ -5512,7 +5512,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilRemote)
-		return { is = "fossil remote", words = list, places = places }
+		return { is = "fossil remote", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilRemote))
@@ -5539,7 +5539,7 @@ do
 	M.remote = command
 end
 
---: OfFossilRemoteRemote = { is = "fossil remote remote", words = List(String), places = List(Place) }
+--: OfFossilRemoteRemote = { is = "fossil remote remote", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilRemoteRemote, words.Argument)
 do
 	local command = {}
@@ -5547,7 +5547,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilRemoteRemote)
-		return { is = "fossil remote remote", words = list, places = places }
+		return { is = "fossil remote remote", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilRemoteRemote))
@@ -5574,7 +5574,7 @@ do
 	M.remote_remote = command
 end
 
---: OfFossilRemoteUrl = { is = "fossil remote-url", words = List(String), places = List(Place) }
+--: OfFossilRemoteUrl = { is = "fossil remote-url", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilRemoteUrl, words.Argument)
 do
 	local command = {}
@@ -5582,7 +5582,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilRemoteUrl)
-		return { is = "fossil remote-url", words = list, places = places }
+		return { is = "fossil remote-url", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilRemoteUrl))
@@ -5609,7 +5609,7 @@ do
 	M.remote_url = command
 end
 
---: OfFossilRemoteUrlRemote = { is = "fossil remote-url remote", words = List(String), places = List(Place) }
+--: OfFossilRemoteUrlRemote = { is = "fossil remote-url remote", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilRemoteUrlRemote, words.Argument)
 do
 	local command = {}
@@ -5617,7 +5617,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilRemoteUrlRemote)
-		return { is = "fossil remote-url remote", words = list, places = places }
+		return { is = "fossil remote-url remote", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilRemoteUrlRemote))
@@ -5644,7 +5644,7 @@ do
 	M.remote_url_remote = command
 end
 
---: OfFossilRename = { is = "fossil rename", words = List(String), places = List(Place) }
+--: OfFossilRename = { is = "fossil rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilRename, words.Argument)
 do
 	local command = {}
@@ -5652,7 +5652,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilRename)
-		return { is = "fossil rename", words = list, places = places }
+		return { is = "fossil rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilRename))
@@ -5696,7 +5696,7 @@ do
 	M.rename = command
 end
 
---: OfFossilRepack = { is = "fossil repack", words = List(String), places = List(Place) }
+--: OfFossilRepack = { is = "fossil repack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilRepack, words.Argument)
 do
 	local command = {}
@@ -5704,7 +5704,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilRepack)
-		return { is = "fossil repack", words = list, places = places }
+		return { is = "fossil repack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilRepack))
@@ -5731,7 +5731,7 @@ do
 	M.repack = command
 end
 
---: OfFossilReparent = { is = "fossil reparent", words = List(String), places = List(Place) }
+--: OfFossilReparent = { is = "fossil reparent", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilReparent, words.Argument)
 do
 	local command = {}
@@ -5739,7 +5739,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilReparent)
-		return { is = "fossil reparent", words = list, places = places }
+		return { is = "fossil reparent", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilReparent))
@@ -5784,7 +5784,7 @@ do
 	M.reparent = command
 end
 
---: OfFossilRevert = { is = "fossil revert", words = List(String), places = List(Place) }
+--: OfFossilRevert = { is = "fossil revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilRevert, words.Argument)
 do
 	local command = {}
@@ -5792,7 +5792,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilRevert)
-		return { is = "fossil revert", words = list, places = places }
+		return { is = "fossil revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilRevert))
@@ -5828,7 +5828,7 @@ do
 	M.revert = command
 end
 
---: OfFossilRm = { is = "fossil rm", words = List(String), places = List(Place) }
+--: OfFossilRm = { is = "fossil rm", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilRm, words.Argument)
 do
 	local command = {}
@@ -5836,7 +5836,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilRm)
-		return { is = "fossil rm", words = list, places = places }
+		return { is = "fossil rm", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilRm))
@@ -5888,7 +5888,7 @@ do
 	M.rm = command
 end
 
---: OfFossilRss = { is = "fossil rss", words = List(String), places = List(Place) }
+--: OfFossilRss = { is = "fossil rss", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilRss, words.Argument)
 do
 	local command = {}
@@ -5896,7 +5896,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilRss)
-		return { is = "fossil rss", words = list, places = places }
+		return { is = "fossil rss", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilRss))
@@ -5958,7 +5958,7 @@ do
 	M.rss = command
 end
 
---: OfFossilScrub = { is = "fossil scrub", words = List(String), places = List(Place) }
+--: OfFossilScrub = { is = "fossil scrub", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilScrub, words.Argument)
 do
 	local command = {}
@@ -5966,7 +5966,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilScrub)
-		return { is = "fossil scrub", words = list, places = places }
+		return { is = "fossil scrub", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilScrub))
@@ -6005,7 +6005,7 @@ do
 	M.scrub = command
 end
 
---: OfFossilSearch = { is = "fossil search", words = List(String), places = List(Place) }
+--: OfFossilSearch = { is = "fossil search", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilSearch, words.Argument)
 do
 	local command = {}
@@ -6013,7 +6013,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilSearch)
-		return { is = "fossil search", words = list, places = places }
+		return { is = "fossil search", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilSearch))
@@ -6087,7 +6087,7 @@ do
 	M.search = command
 end
 
---: OfFossilServer = { is = "fossil server", words = List(String), places = List(Place) }
+--: OfFossilServer = { is = "fossil server", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilServer, words.Argument)
 do
 	local command = {}
@@ -6095,7 +6095,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilServer)
-		return { is = "fossil server", words = list, places = places }
+		return { is = "fossil server", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilServer))
@@ -6284,7 +6284,7 @@ do
 	M.server = command
 end
 
---: OfFossilSettings = { is = "fossil settings", words = List(String), places = List(Place) }
+--: OfFossilSettings = { is = "fossil settings", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilSettings, words.Argument)
 do
 	local command = {}
@@ -6292,7 +6292,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilSettings)
-		return { is = "fossil settings", words = list, places = places }
+		return { is = "fossil settings", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilSettings))
@@ -6335,7 +6335,7 @@ do
 	M.settings = command
 end
 
---: OfFossilSha1sum = { is = "fossil sha1sum", words = List(String), places = List(Place) }
+--: OfFossilSha1sum = { is = "fossil sha1sum", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilSha1sum, words.Argument)
 do
 	local command = {}
@@ -6343,7 +6343,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilSha1sum)
-		return { is = "fossil sha1sum", words = list, places = places }
+		return { is = "fossil sha1sum", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilSha1sum))
@@ -6374,7 +6374,7 @@ do
 	M.sha1sum = command
 end
 
---: OfFossilSha3sum = { is = "fossil sha3sum", words = List(String), places = List(Place) }
+--: OfFossilSha3sum = { is = "fossil sha3sum", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilSha3sum, words.Argument)
 do
 	local command = {}
@@ -6382,7 +6382,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilSha3sum)
-		return { is = "fossil sha3sum", words = list, places = places }
+		return { is = "fossil sha3sum", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilSha3sum))
@@ -6434,7 +6434,7 @@ do
 	M.sha3sum = command
 end
 
---: OfFossilShell = { is = "fossil shell", words = List(String), places = List(Place) }
+--: OfFossilShell = { is = "fossil shell", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilShell, words.Argument)
 do
 	local command = {}
@@ -6442,7 +6442,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilShell)
-		return { is = "fossil shell", words = list, places = places }
+		return { is = "fossil shell", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilShell))
@@ -6469,7 +6469,7 @@ do
 	M.shell = command
 end
 
---: OfFossilSql = { is = "fossil sql", words = List(String), places = List(Place) }
+--: OfFossilSql = { is = "fossil sql", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilSql, words.Argument)
 do
 	local command = {}
@@ -6477,7 +6477,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilSql)
-		return { is = "fossil sql", words = list, places = places }
+		return { is = "fossil sql", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilSql))
@@ -6521,7 +6521,7 @@ do
 	M.sql = command
 end
 
---: OfFossilSqlar = { is = "fossil sqlar", words = List(String), places = List(Place) }
+--: OfFossilSqlar = { is = "fossil sqlar", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilSqlar, words.Argument)
 do
 	local command = {}
@@ -6529,7 +6529,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilSqlar)
-		return { is = "fossil sqlar", words = list, places = places }
+		return { is = "fossil sqlar", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilSqlar))
@@ -6580,7 +6580,7 @@ do
 	M.sqlar = command
 end
 
---: OfFossilSqlite3 = { is = "fossil sqlite3", words = List(String), places = List(Place) }
+--: OfFossilSqlite3 = { is = "fossil sqlite3", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilSqlite3, words.Argument)
 do
 	local command = {}
@@ -6588,7 +6588,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilSqlite3)
-		return { is = "fossil sqlite3", words = list, places = places }
+		return { is = "fossil sqlite3", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilSqlite3))
@@ -6632,7 +6632,7 @@ do
 	M.sqlite3 = command
 end
 
---: OfFossilSslConfig = { is = "fossil ssl-config", words = List(String), places = List(Place) }
+--: OfFossilSslConfig = { is = "fossil ssl-config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilSslConfig, words.Argument)
 do
 	local command = {}
@@ -6640,7 +6640,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilSslConfig)
-		return { is = "fossil ssl-config", words = list, places = places }
+		return { is = "fossil ssl-config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilSslConfig))
@@ -6667,7 +6667,7 @@ do
 	M.ssl_config = command
 end
 
---: OfFossilSslConfigRemoveException = { is = "fossil ssl-config remove-exception", words = List(String), places = List(Place) }
+--: OfFossilSslConfigRemoveException = { is = "fossil ssl-config remove-exception", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilSslConfigRemoveException, words.Argument)
 do
 	local command = {}
@@ -6675,7 +6675,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilSslConfigRemoveException)
-		return { is = "fossil ssl-config remove-exception", words = list, places = places }
+		return { is = "fossil ssl-config remove-exception", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilSslConfigRemoveException))
@@ -6702,7 +6702,7 @@ do
 	M.ssl_config_remove_exception = command
 end
 
---: OfFossilStash = { is = "fossil stash", words = List(String), places = List(Place) }
+--: OfFossilStash = { is = "fossil stash", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilStash, words.Argument)
 do
 	local command = {}
@@ -6710,7 +6710,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilStash)
-		return { is = "fossil stash", words = list, places = places }
+		return { is = "fossil stash", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilStash))
@@ -6747,7 +6747,7 @@ do
 	M.stash = command
 end
 
---: OfFossilStatus = { is = "fossil status", words = List(String), places = List(Place) }
+--: OfFossilStatus = { is = "fossil status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilStatus, words.Argument)
 do
 	local command = {}
@@ -6755,7 +6755,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilStatus)
-		return { is = "fossil status", words = list, places = places }
+		return { is = "fossil status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilStatus))
@@ -6893,7 +6893,7 @@ do
 	M.status = command
 end
 
---: OfFossilSync = { is = "fossil sync", words = List(String), places = List(Place) }
+--: OfFossilSync = { is = "fossil sync", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilSync, words.Argument)
 do
 	local command = {}
@@ -6901,7 +6901,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilSync)
-		return { is = "fossil sync", words = list, places = places }
+		return { is = "fossil sync", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilSync))
@@ -6998,7 +6998,7 @@ do
 	M.sync = command
 end
 
---: OfFossilSystem = { is = "fossil system", words = List(String), places = List(Place) }
+--: OfFossilSystem = { is = "fossil system", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilSystem, words.Argument)
 do
 	local command = {}
@@ -7006,7 +7006,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilSystem)
-		return { is = "fossil system", words = list, places = places }
+		return { is = "fossil system", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilSystem))
@@ -7033,7 +7033,7 @@ do
 	M.system = command
 end
 
---: OfFossilTag = { is = "fossil tag", words = List(String), places = List(Place) }
+--: OfFossilTag = { is = "fossil tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilTag, words.Argument)
 do
 	local command = {}
@@ -7041,7 +7041,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilTag)
-		return { is = "fossil tag", words = list, places = places }
+		return { is = "fossil tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilTag))
@@ -7122,7 +7122,7 @@ do
 	M.tag = command
 end
 
---: OfFossilTarball = { is = "fossil tarball", words = List(String), places = List(Place) }
+--: OfFossilTarball = { is = "fossil tarball", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilTarball, words.Argument)
 do
 	local command = {}
@@ -7130,7 +7130,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilTarball)
-		return { is = "fossil tarball", words = list, places = places }
+		return { is = "fossil tarball", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilTarball))
@@ -7181,7 +7181,7 @@ do
 	M.tarball = command
 end
 
---: OfFossilTicket = { is = "fossil ticket", words = List(String), places = List(Place) }
+--: OfFossilTicket = { is = "fossil ticket", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilTicket, words.Argument)
 do
 	local command = {}
@@ -7189,7 +7189,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilTicket)
-		return { is = "fossil ticket", words = list, places = places }
+		return { is = "fossil ticket", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilTicket))
@@ -7230,7 +7230,7 @@ do
 	M.ticket = command
 end
 
---: OfFossilTimeline = { is = "fossil timeline", words = List(String), places = List(Place) }
+--: OfFossilTimeline = { is = "fossil timeline", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilTimeline, words.Argument)
 do
 	local command = {}
@@ -7238,7 +7238,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilTimeline)
-		return { is = "fossil timeline", words = list, places = places }
+		return { is = "fossil timeline", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilTimeline))
@@ -7342,7 +7342,7 @@ do
 	M.timeline = command
 end
 
---: OfFossilTlsConfig = { is = "fossil tls-config", words = List(String), places = List(Place) }
+--: OfFossilTlsConfig = { is = "fossil tls-config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilTlsConfig, words.Argument)
 do
 	local command = {}
@@ -7350,7 +7350,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilTlsConfig)
-		return { is = "fossil tls-config", words = list, places = places }
+		return { is = "fossil tls-config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilTlsConfig))
@@ -7377,7 +7377,7 @@ do
 	M.tls_config = command
 end
 
---: OfFossilTlsConfigRemoveException = { is = "fossil tls-config remove-exception", words = List(String), places = List(Place) }
+--: OfFossilTlsConfigRemoveException = { is = "fossil tls-config remove-exception", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilTlsConfigRemoveException, words.Argument)
 do
 	local command = {}
@@ -7385,7 +7385,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilTlsConfigRemoveException)
-		return { is = "fossil tls-config remove-exception", words = list, places = places }
+		return { is = "fossil tls-config remove-exception", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilTlsConfigRemoveException))
@@ -7412,7 +7412,7 @@ do
 	M.tls_config_remove_exception = command
 end
 
---: OfFossilTouch = { is = "fossil touch", words = List(String), places = List(Place) }
+--: OfFossilTouch = { is = "fossil touch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilTouch, words.Argument)
 do
 	local command = {}
@@ -7420,7 +7420,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilTouch)
-		return { is = "fossil touch", words = list, places = places }
+		return { is = "fossil touch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilTouch))
@@ -7481,7 +7481,7 @@ do
 	M.touch = command
 end
 
---: OfFossilTree = { is = "fossil tree", words = List(String), places = List(Place) }
+--: OfFossilTree = { is = "fossil tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilTree, words.Argument)
 do
 	local command = {}
@@ -7489,7 +7489,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilTree)
-		return { is = "fossil tree", words = list, places = places }
+		return { is = "fossil tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilTree))
@@ -7526,7 +7526,7 @@ do
 	M.tree = command
 end
 
---: OfFossilUi = { is = "fossil ui", words = List(String), places = List(Place) }
+--: OfFossilUi = { is = "fossil ui", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUi, words.Argument)
 do
 	local command = {}
@@ -7534,7 +7534,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUi)
-		return { is = "fossil ui", words = list, places = places }
+		return { is = "fossil ui", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUi))
@@ -7723,7 +7723,7 @@ do
 	M.ui = command
 end
 
---: OfFossilUndo = { is = "fossil undo", words = List(String), places = List(Place) }
+--: OfFossilUndo = { is = "fossil undo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUndo, words.Argument)
 do
 	local command = {}
@@ -7731,7 +7731,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUndo)
-		return { is = "fossil undo", words = list, places = places }
+		return { is = "fossil undo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUndo))
@@ -7762,7 +7762,7 @@ do
 	M.undo = command
 end
 
---: OfFossilUnpublished = { is = "fossil unpublished", words = List(String), places = List(Place) }
+--: OfFossilUnpublished = { is = "fossil unpublished", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnpublished, words.Argument)
 do
 	local command = {}
@@ -7770,7 +7770,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnpublished)
-		return { is = "fossil unpublished", words = list, places = places }
+		return { is = "fossil unpublished", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnpublished))
@@ -7801,7 +7801,7 @@ do
 	M.unpublished = command
 end
 
---: OfFossilUnset = { is = "fossil unset", words = List(String), places = List(Place) }
+--: OfFossilUnset = { is = "fossil unset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnset, words.Argument)
 do
 	local command = {}
@@ -7809,7 +7809,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnset)
-		return { is = "fossil unset", words = list, places = places }
+		return { is = "fossil unset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnset))
@@ -7852,7 +7852,7 @@ do
 	M.unset = command
 end
 
---: OfFossilUnversioned = { is = "fossil unversioned", words = List(String), places = List(Place) }
+--: OfFossilUnversioned = { is = "fossil unversioned", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnversioned, words.Argument)
 do
 	local command = {}
@@ -7860,7 +7860,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnversioned)
-		return { is = "fossil unversioned", words = list, places = places }
+		return { is = "fossil unversioned", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnversioned))
@@ -7924,7 +7924,7 @@ do
 	M.unversioned = command
 end
 
---: OfFossilUnversionedAdd = { is = "fossil unversioned add", words = List(String), places = List(Place) }
+--: OfFossilUnversionedAdd = { is = "fossil unversioned add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnversionedAdd, words.Argument)
 do
 	local command = {}
@@ -7932,7 +7932,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnversionedAdd)
-		return { is = "fossil unversioned add", words = list, places = places }
+		return { is = "fossil unversioned add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnversionedAdd))
@@ -7963,7 +7963,7 @@ do
 	M.unversioned_add = command
 end
 
---: OfFossilUnversionedCat = { is = "fossil unversioned cat", words = List(String), places = List(Place) }
+--: OfFossilUnversionedCat = { is = "fossil unversioned cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnversionedCat, words.Argument)
 do
 	local command = {}
@@ -7971,7 +7971,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnversionedCat)
-		return { is = "fossil unversioned cat", words = list, places = places }
+		return { is = "fossil unversioned cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnversionedCat))
@@ -7998,7 +7998,7 @@ do
 	M.unversioned_cat = command
 end
 
---: OfFossilUnversionedEdit = { is = "fossil unversioned edit", words = List(String), places = List(Place) }
+--: OfFossilUnversionedEdit = { is = "fossil unversioned edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnversionedEdit, words.Argument)
 do
 	local command = {}
@@ -8006,7 +8006,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnversionedEdit)
-		return { is = "fossil unversioned edit", words = list, places = places }
+		return { is = "fossil unversioned edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnversionedEdit))
@@ -8038,7 +8038,7 @@ do
 	M.unversioned_edit = command
 end
 
---: OfFossilUnversionedExport = { is = "fossil unversioned export", words = List(String), places = List(Place) }
+--: OfFossilUnversionedExport = { is = "fossil unversioned export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnversionedExport, words.Argument)
 do
 	local command = {}
@@ -8046,7 +8046,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnversionedExport)
-		return { is = "fossil unversioned export", words = list, places = places }
+		return { is = "fossil unversioned export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnversionedExport))
@@ -8073,7 +8073,7 @@ do
 	M.unversioned_export = command
 end
 
---: OfFossilUnversionedList = { is = "fossil unversioned list", words = List(String), places = List(Place) }
+--: OfFossilUnversionedList = { is = "fossil unversioned list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnversionedList, words.Argument)
 do
 	local command = {}
@@ -8081,7 +8081,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnversionedList)
-		return { is = "fossil unversioned list", words = list, places = places }
+		return { is = "fossil unversioned list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnversionedList))
@@ -8122,7 +8122,7 @@ do
 	M.unversioned_list = command
 end
 
---: OfFossilUnversionedOf = { is = "fossil unversioned of", words = List(String), places = List(Place) }
+--: OfFossilUnversionedOf = { is = "fossil unversioned of", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnversionedOf, words.Argument)
 do
 	local command = {}
@@ -8130,7 +8130,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnversionedOf)
-		return { is = "fossil unversioned of", words = list, places = places }
+		return { is = "fossil unversioned of", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnversionedOf))
@@ -8170,7 +8170,7 @@ do
 	M.unversioned_of = command
 end
 
---: OfFossilUnversionedRevert = { is = "fossil unversioned revert", words = List(String), places = List(Place) }
+--: OfFossilUnversionedRevert = { is = "fossil unversioned revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnversionedRevert, words.Argument)
 do
 	local command = {}
@@ -8178,7 +8178,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnversionedRevert)
-		return { is = "fossil unversioned revert", words = list, places = places }
+		return { is = "fossil unversioned revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnversionedRevert))
@@ -8218,7 +8218,7 @@ do
 	M.unversioned_revert = command
 end
 
---: OfFossilUnversionedSync = { is = "fossil unversioned sync", words = List(String), places = List(Place) }
+--: OfFossilUnversionedSync = { is = "fossil unversioned sync", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnversionedSync, words.Argument)
 do
 	local command = {}
@@ -8226,7 +8226,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnversionedSync)
-		return { is = "fossil unversioned sync", words = list, places = places }
+		return { is = "fossil unversioned sync", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnversionedSync))
@@ -8266,7 +8266,7 @@ do
 	M.unversioned_sync = command
 end
 
---: OfFossilUnversionedTouch = { is = "fossil unversioned touch", words = List(String), places = List(Place) }
+--: OfFossilUnversionedTouch = { is = "fossil unversioned touch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUnversionedTouch, words.Argument)
 do
 	local command = {}
@@ -8274,7 +8274,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUnversionedTouch)
-		return { is = "fossil unversioned touch", words = list, places = places }
+		return { is = "fossil unversioned touch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUnversionedTouch))
@@ -8301,7 +8301,7 @@ do
 	M.unversioned_touch = command
 end
 
---: OfFossilUpdate = { is = "fossil update", words = List(String), places = List(Place) }
+--: OfFossilUpdate = { is = "fossil update", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUpdate, words.Argument)
 do
 	local command = {}
@@ -8309,7 +8309,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUpdate)
-		return { is = "fossil update", words = list, places = places }
+		return { is = "fossil update", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUpdate))
@@ -8383,7 +8383,7 @@ do
 	M.update = command
 end
 
---: OfFossilUser = { is = "fossil user", words = List(String), places = List(Place) }
+--: OfFossilUser = { is = "fossil user", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilUser, words.Argument)
 do
 	local command = {}
@@ -8391,7 +8391,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilUser)
-		return { is = "fossil user", words = list, places = places }
+		return { is = "fossil user", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilUser))
@@ -8431,7 +8431,7 @@ do
 	M.user = command
 end
 
---: OfFossilVersion = { is = "fossil version", words = List(String), places = List(Place) }
+--: OfFossilVersion = { is = "fossil version", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilVersion, words.Argument)
 do
 	local command = {}
@@ -8439,7 +8439,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilVersion)
-		return { is = "fossil version", words = list, places = places }
+		return { is = "fossil version", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilVersion))
@@ -8474,7 +8474,7 @@ do
 	M.version = command
 end
 
---: OfFossilWhatis = { is = "fossil whatis", words = List(String), places = List(Place) }
+--: OfFossilWhatis = { is = "fossil whatis", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilWhatis, words.Argument)
 do
 	local command = {}
@@ -8482,7 +8482,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilWhatis)
-		return { is = "fossil whatis", words = list, places = places }
+		return { is = "fossil whatis", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilWhatis))
@@ -8535,7 +8535,7 @@ do
 	M.whatis = command
 end
 
---: OfFossilWiki = { is = "fossil wiki", words = List(String), places = List(Place) }
+--: OfFossilWiki = { is = "fossil wiki", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilWiki, words.Argument)
 do
 	local command = {}
@@ -8543,7 +8543,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilWiki)
-		return { is = "fossil wiki", words = list, places = places }
+		return { is = "fossil wiki", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilWiki))
@@ -8614,7 +8614,7 @@ do
 	M.wiki = command
 end
 
---: OfFossilXdiff = { is = "fossil xdiff", words = List(String), places = List(Place) }
+--: OfFossilXdiff = { is = "fossil xdiff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilXdiff, words.Argument)
 do
 	local command = {}
@@ -8622,7 +8622,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilXdiff)
-		return { is = "fossil xdiff", words = list, places = places }
+		return { is = "fossil xdiff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilXdiff))
@@ -8649,7 +8649,7 @@ do
 	M.xdiff = command
 end
 
---: OfFossilZip = { is = "fossil zip", words = List(String), places = List(Place) }
+--: OfFossilZip = { is = "fossil zip", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfFossilZip, words.Argument)
 do
 	local command = {}
@@ -8657,7 +8657,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfFossilZip)
-		return { is = "fossil zip", words = list, places = places }
+		return { is = "fossil zip", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfFossilZip))

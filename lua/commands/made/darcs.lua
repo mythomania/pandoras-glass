@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfDarcs = { is = "darcs", words = List(String), places = List(Place) }
+--: OfDarcs = { is = "darcs", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcs, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcs)
-		return { is = "darcs", words = list, places = places }
+		return { is = "darcs", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcs))
@@ -41,7 +41,7 @@ do
 	M.itself = command
 end
 
---: OfDarcsAdd = { is = "darcs add", words = List(String), places = List(Place) }
+--: OfDarcsAdd = { is = "darcs add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsAdd, words.Argument)
 do
 	local command = {}
@@ -49,7 +49,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsAdd)
-		return { is = "darcs add", words = list, places = places }
+		return { is = "darcs add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsAdd))
@@ -204,7 +204,7 @@ do
 	M.add = command
 end
 
---: OfDarcsAmend = { is = "darcs amend", words = List(String), places = List(Place) }
+--: OfDarcsAmend = { is = "darcs amend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsAmend, words.Argument)
 do
 	local command = {}
@@ -212,7 +212,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsAmend)
-		return { is = "darcs amend", words = list, places = places }
+		return { is = "darcs amend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsAmend))
@@ -485,7 +485,7 @@ do
 	M.amend = command
 end
 
---: OfDarcsAnnotate = { is = "darcs annotate", words = List(String), places = List(Place) }
+--: OfDarcsAnnotate = { is = "darcs annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsAnnotate, words.Argument)
 do
 	local command = {}
@@ -493,7 +493,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsAnnotate)
-		return { is = "darcs annotate", words = list, places = places }
+		return { is = "darcs annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsAnnotate))
@@ -644,7 +644,7 @@ do
 	M.annotate = command
 end
 
---: OfDarcsApply = { is = "darcs apply", words = List(String), places = List(Place) }
+--: OfDarcsApply = { is = "darcs apply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsApply, words.Argument)
 do
 	local command = {}
@@ -652,7 +652,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsApply)
-		return { is = "darcs apply", words = list, places = places }
+		return { is = "darcs apply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsApply))
@@ -910,7 +910,7 @@ do
 	M.apply = command
 end
 
---: OfDarcsClean = { is = "darcs clean", words = List(String), places = List(Place) }
+--: OfDarcsClean = { is = "darcs clean", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsClean, words.Argument)
 do
 	local command = {}
@@ -918,7 +918,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsClean)
-		return { is = "darcs clean", words = list, places = places }
+		return { is = "darcs clean", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsClean))
@@ -1069,7 +1069,7 @@ do
 	M.clean = command
 end
 
---: OfDarcsClone = { is = "darcs clone", words = List(String), places = List(Place) }
+--: OfDarcsClone = { is = "darcs clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsClone, words.Argument)
 do
 	local command = {}
@@ -1077,7 +1077,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsClone)
-		return { is = "darcs clone", words = list, places = places }
+		return { is = "darcs clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsClone))
@@ -1295,7 +1295,7 @@ do
 	M.clone = command
 end
 
---: OfDarcsConvert = { is = "darcs convert", words = List(String), places = List(Place) }
+--: OfDarcsConvert = { is = "darcs convert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsConvert, words.Argument)
 do
 	local command = {}
@@ -1303,7 +1303,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsConvert)
-		return { is = "darcs convert", words = list, places = places }
+		return { is = "darcs convert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsConvert))
@@ -1342,7 +1342,7 @@ do
 	M.convert = command
 end
 
---: OfDarcsConvertDarcs2 = { is = "darcs convert darcs-2", words = List(String), places = List(Place) }
+--: OfDarcsConvertDarcs2 = { is = "darcs convert darcs-2", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsConvertDarcs2, words.Argument)
 do
 	local command = {}
@@ -1350,7 +1350,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsConvertDarcs2)
-		return { is = "darcs convert darcs-2", words = list, places = places }
+		return { is = "darcs convert darcs-2", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsConvertDarcs2))
@@ -1515,7 +1515,7 @@ do
 	M.convert_darcs_2 = command
 end
 
---: OfDarcsConvertExport = { is = "darcs convert export", words = List(String), places = List(Place) }
+--: OfDarcsConvertExport = { is = "darcs convert export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsConvertExport, words.Argument)
 do
 	local command = {}
@@ -1523,7 +1523,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsConvertExport)
-		return { is = "darcs convert export", words = list, places = places }
+		return { is = "darcs convert export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsConvertExport))
@@ -1648,7 +1648,7 @@ do
 	M.convert_export = command
 end
 
---: OfDarcsConvertImport = { is = "darcs convert import", words = List(String), places = List(Place) }
+--: OfDarcsConvertImport = { is = "darcs convert import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsConvertImport, words.Argument)
 do
 	local command = {}
@@ -1656,7 +1656,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsConvertImport)
-		return { is = "darcs convert import", words = list, places = places }
+		return { is = "darcs convert import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsConvertImport))
@@ -1832,7 +1832,7 @@ do
 	M.convert_import = command
 end
 
---: OfDarcsDiff = { is = "darcs diff", words = List(String), places = List(Place) }
+--: OfDarcsDiff = { is = "darcs diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsDiff, words.Argument)
 do
 	local command = {}
@@ -1840,7 +1840,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsDiff)
-		return { is = "darcs diff", words = list, places = places }
+		return { is = "darcs diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsDiff))
@@ -2077,7 +2077,7 @@ do
 	M.diff = command
 end
 
---: OfDarcsDist = { is = "darcs dist", words = List(String), places = List(Place) }
+--: OfDarcsDist = { is = "darcs dist", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsDist, words.Argument)
 do
 	local command = {}
@@ -2085,7 +2085,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsDist)
-		return { is = "darcs dist", words = list, places = places }
+		return { is = "darcs dist", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsDist))
@@ -2249,7 +2249,7 @@ do
 	M.dist = command
 end
 
---: OfDarcsFetch = { is = "darcs fetch", words = List(String), places = List(Place) }
+--: OfDarcsFetch = { is = "darcs fetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsFetch, words.Argument)
 do
 	local command = {}
@@ -2257,7 +2257,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsFetch)
-		return { is = "darcs fetch", words = list, places = places }
+		return { is = "darcs fetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsFetch))
@@ -2486,7 +2486,7 @@ do
 	M.fetch = command
 end
 
---: OfDarcsInitialize = { is = "darcs initialize", words = List(String), places = List(Place) }
+--: OfDarcsInitialize = { is = "darcs initialize", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsInitialize, words.Argument)
 do
 	local command = {}
@@ -2494,7 +2494,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsInitialize)
-		return { is = "darcs initialize", words = list, places = places }
+		return { is = "darcs initialize", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsInitialize))
@@ -2654,7 +2654,7 @@ do
 	M.initialize = command
 end
 
---: OfDarcsLog = { is = "darcs log", words = List(String), places = List(Place) }
+--: OfDarcsLog = { is = "darcs log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsLog, words.Argument)
 do
 	local command = {}
@@ -2662,7 +2662,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsLog)
-		return { is = "darcs log", words = list, places = places }
+		return { is = "darcs log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsLog))
@@ -2925,7 +2925,7 @@ do
 	M.log = command
 end
 
---: OfDarcsMarkConflicts = { is = "darcs mark-conflicts", words = List(String), places = List(Place) }
+--: OfDarcsMarkConflicts = { is = "darcs mark-conflicts", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsMarkConflicts, words.Argument)
 do
 	local command = {}
@@ -2933,7 +2933,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsMarkConflicts)
-		return { is = "darcs mark-conflicts", words = list, places = places }
+		return { is = "darcs mark-conflicts", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsMarkConflicts))
@@ -3064,7 +3064,7 @@ do
 	M.mark_conflicts = command
 end
 
---: OfDarcsMove = { is = "darcs move", words = List(String), places = List(Place) }
+--: OfDarcsMove = { is = "darcs move", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsMove, words.Argument)
 do
 	local command = {}
@@ -3072,7 +3072,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsMove)
-		return { is = "darcs move", words = list, places = places }
+		return { is = "darcs move", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsMove))
@@ -3203,7 +3203,7 @@ do
 	M.move = command
 end
 
---: OfDarcsObliterate = { is = "darcs obliterate", words = List(String), places = List(Place) }
+--: OfDarcsObliterate = { is = "darcs obliterate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsObliterate, words.Argument)
 do
 	local command = {}
@@ -3211,7 +3211,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsObliterate)
-		return { is = "darcs obliterate", words = list, places = places }
+		return { is = "darcs obliterate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsObliterate))
@@ -3458,7 +3458,7 @@ do
 	M.obliterate = command
 end
 
---: OfDarcsOptimize = { is = "darcs optimize", words = List(String), places = List(Place) }
+--: OfDarcsOptimize = { is = "darcs optimize", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimize, words.Argument)
 do
 	local command = {}
@@ -3466,7 +3466,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimize)
-		return { is = "darcs optimize", words = list, places = places }
+		return { is = "darcs optimize", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimize))
@@ -3505,7 +3505,7 @@ do
 	M.optimize = command
 end
 
---: OfDarcsOptimizeCache = { is = "darcs optimize cache", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeCache = { is = "darcs optimize cache", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeCache, words.Argument)
 do
 	local command = {}
@@ -3513,7 +3513,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeCache)
-		return { is = "darcs optimize cache", words = list, places = places }
+		return { is = "darcs optimize cache", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeCache))
@@ -3628,7 +3628,7 @@ do
 	M.optimize_cache = command
 end
 
---: OfDarcsOptimizeClean = { is = "darcs optimize clean", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeClean = { is = "darcs optimize clean", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeClean, words.Argument)
 do
 	local command = {}
@@ -3636,7 +3636,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeClean)
-		return { is = "darcs optimize clean", words = list, places = places }
+		return { is = "darcs optimize clean", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeClean))
@@ -3751,7 +3751,7 @@ do
 	M.optimize_clean = command
 end
 
---: OfDarcsOptimizeCompress = { is = "darcs optimize compress", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeCompress = { is = "darcs optimize compress", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeCompress, words.Argument)
 do
 	local command = {}
@@ -3759,7 +3759,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeCompress)
-		return { is = "darcs optimize compress", words = list, places = places }
+		return { is = "darcs optimize compress", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeCompress))
@@ -3874,7 +3874,7 @@ do
 	M.optimize_compress = command
 end
 
---: OfDarcsOptimizeDisablePatchIndex = { is = "darcs optimize disable-patch-index", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeDisablePatchIndex = { is = "darcs optimize disable-patch-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeDisablePatchIndex, words.Argument)
 do
 	local command = {}
@@ -3882,7 +3882,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeDisablePatchIndex)
-		return { is = "darcs optimize disable-patch-index", words = list, places = places }
+		return { is = "darcs optimize disable-patch-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeDisablePatchIndex))
@@ -3997,7 +3997,7 @@ do
 	M.optimize_disable_patch_index = command
 end
 
---: OfDarcsOptimizeEnablePatchIndex = { is = "darcs optimize enable-patch-index", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeEnablePatchIndex = { is = "darcs optimize enable-patch-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeEnablePatchIndex, words.Argument)
 do
 	local command = {}
@@ -4005,7 +4005,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeEnablePatchIndex)
-		return { is = "darcs optimize enable-patch-index", words = list, places = places }
+		return { is = "darcs optimize enable-patch-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeEnablePatchIndex))
@@ -4120,7 +4120,7 @@ do
 	M.optimize_enable_patch_index = command
 end
 
---: OfDarcsOptimizeHttp = { is = "darcs optimize http", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeHttp = { is = "darcs optimize http", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeHttp, words.Argument)
 do
 	local command = {}
@@ -4128,7 +4128,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeHttp)
-		return { is = "darcs optimize http", words = list, places = places }
+		return { is = "darcs optimize http", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeHttp))
@@ -4243,7 +4243,7 @@ do
 	M.optimize_http = command
 end
 
---: OfDarcsOptimizeRelink = { is = "darcs optimize relink", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeRelink = { is = "darcs optimize relink", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeRelink, words.Argument)
 do
 	local command = {}
@@ -4251,7 +4251,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeRelink)
-		return { is = "darcs optimize relink", words = list, places = places }
+		return { is = "darcs optimize relink", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeRelink))
@@ -4371,7 +4371,7 @@ do
 	M.optimize_relink = command
 end
 
---: OfDarcsOptimizeReorder = { is = "darcs optimize reorder", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeReorder = { is = "darcs optimize reorder", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeReorder, words.Argument)
 do
 	local command = {}
@@ -4379,7 +4379,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeReorder)
-		return { is = "darcs optimize reorder", words = list, places = places }
+		return { is = "darcs optimize reorder", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeReorder))
@@ -4502,7 +4502,7 @@ do
 	M.optimize_reorder = command
 end
 
---: OfDarcsOptimizeUncompress = { is = "darcs optimize uncompress", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeUncompress = { is = "darcs optimize uncompress", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeUncompress, words.Argument)
 do
 	local command = {}
@@ -4510,7 +4510,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeUncompress)
-		return { is = "darcs optimize uncompress", words = list, places = places }
+		return { is = "darcs optimize uncompress", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeUncompress))
@@ -4625,7 +4625,7 @@ do
 	M.optimize_uncompress = command
 end
 
---: OfDarcsOptimizeUpgrade = { is = "darcs optimize upgrade", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeUpgrade = { is = "darcs optimize upgrade", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeUpgrade, words.Argument)
 do
 	local command = {}
@@ -4633,7 +4633,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeUpgrade)
-		return { is = "darcs optimize upgrade", words = list, places = places }
+		return { is = "darcs optimize upgrade", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeUpgrade))
@@ -4748,7 +4748,7 @@ do
 	M.optimize_upgrade = command
 end
 
---: OfDarcsPull = { is = "darcs pull", words = List(String), places = List(Place) }
+--: OfDarcsPull = { is = "darcs pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsPull, words.Argument)
 do
 	local command = {}
@@ -4756,7 +4756,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsPull)
-		return { is = "darcs pull", words = list, places = places }
+		return { is = "darcs pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsPull))
@@ -5065,7 +5065,7 @@ do
 	M.pull = command
 end
 
---: OfDarcsPush = { is = "darcs push", words = List(String), places = List(Place) }
+--: OfDarcsPush = { is = "darcs push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsPush, words.Argument)
 do
 	local command = {}
@@ -5073,7 +5073,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsPush)
-		return { is = "darcs push", words = list, places = places }
+		return { is = "darcs push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsPush))
@@ -5335,7 +5335,7 @@ do
 	M.push = command
 end
 
---: OfDarcsRebase = { is = "darcs rebase", words = List(String), places = List(Place) }
+--: OfDarcsRebase = { is = "darcs rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebase, words.Argument)
 do
 	local command = {}
@@ -5343,7 +5343,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebase)
-		return { is = "darcs rebase", words = list, places = places }
+		return { is = "darcs rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebase))
@@ -5382,7 +5382,7 @@ do
 	M.rebase = command
 end
 
---: OfDarcsRebaseApply = { is = "darcs rebase apply", words = List(String), places = List(Place) }
+--: OfDarcsRebaseApply = { is = "darcs rebase apply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseApply, words.Argument)
 do
 	local command = {}
@@ -5390,7 +5390,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseApply)
-		return { is = "darcs rebase apply", words = list, places = places }
+		return { is = "darcs rebase apply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseApply))
@@ -5603,7 +5603,7 @@ do
 	M.rebase_apply = command
 end
 
---: OfDarcsRebaseEdit = { is = "darcs rebase edit", words = List(String), places = List(Place) }
+--: OfDarcsRebaseEdit = { is = "darcs rebase edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseEdit, words.Argument)
 do
 	local command = {}
@@ -5611,7 +5611,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseEdit)
-		return { is = "darcs rebase edit", words = list, places = places }
+		return { is = "darcs rebase edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseEdit))
@@ -5737,7 +5737,7 @@ do
 	M.rebase_edit = command
 end
 
---: OfDarcsRebaseLog = { is = "darcs rebase log", words = List(String), places = List(Place) }
+--: OfDarcsRebaseLog = { is = "darcs rebase log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseLog, words.Argument)
 do
 	local command = {}
@@ -5745,7 +5745,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseLog)
-		return { is = "darcs rebase log", words = list, places = places }
+		return { is = "darcs rebase log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseLog))
@@ -5870,7 +5870,7 @@ do
 	M.rebase_log = command
 end
 
---: OfDarcsRebaseObliterate = { is = "darcs rebase obliterate", words = List(String), places = List(Place) }
+--: OfDarcsRebaseObliterate = { is = "darcs rebase obliterate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseObliterate, words.Argument)
 do
 	local command = {}
@@ -5878,7 +5878,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseObliterate)
-		return { is = "darcs rebase obliterate", words = list, places = places }
+		return { is = "darcs rebase obliterate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseObliterate))
@@ -5996,7 +5996,7 @@ do
 	M.rebase_obliterate = command
 end
 
---: OfDarcsRebasePull = { is = "darcs rebase pull", words = List(String), places = List(Place) }
+--: OfDarcsRebasePull = { is = "darcs rebase pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebasePull, words.Argument)
 do
 	local command = {}
@@ -6004,7 +6004,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebasePull)
-		return { is = "darcs rebase pull", words = list, places = places }
+		return { is = "darcs rebase pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebasePull))
@@ -6289,7 +6289,7 @@ do
 	M.rebase_pull = command
 end
 
---: OfDarcsRebaseSuspend = { is = "darcs rebase suspend", words = List(String), places = List(Place) }
+--: OfDarcsRebaseSuspend = { is = "darcs rebase suspend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseSuspend, words.Argument)
 do
 	local command = {}
@@ -6297,7 +6297,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseSuspend)
-		return { is = "darcs rebase suspend", words = list, places = places }
+		return { is = "darcs rebase suspend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseSuspend))
@@ -6513,7 +6513,7 @@ do
 	M.rebase_suspend = command
 end
 
---: OfDarcsRebaseUnsuspend = { is = "darcs rebase unsuspend", words = List(String), places = List(Place) }
+--: OfDarcsRebaseUnsuspend = { is = "darcs rebase unsuspend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseUnsuspend, words.Argument)
 do
 	local command = {}
@@ -6521,7 +6521,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseUnsuspend)
-		return { is = "darcs rebase unsuspend", words = list, places = places }
+		return { is = "darcs rebase unsuspend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseUnsuspend))
@@ -6770,7 +6770,7 @@ do
 	M.rebase_unsuspend = command
 end
 
---: OfDarcsRebaseUpgrade = { is = "darcs rebase upgrade", words = List(String), places = List(Place) }
+--: OfDarcsRebaseUpgrade = { is = "darcs rebase upgrade", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseUpgrade, words.Argument)
 do
 	local command = {}
@@ -6778,7 +6778,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseUpgrade)
-		return { is = "darcs rebase upgrade", words = list, places = places }
+		return { is = "darcs rebase upgrade", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseUpgrade))
@@ -6888,7 +6888,7 @@ do
 	M.rebase_upgrade = command
 end
 
---: OfDarcsRecord = { is = "darcs record", words = List(String), places = List(Place) }
+--: OfDarcsRecord = { is = "darcs record", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRecord, words.Argument)
 do
 	local command = {}
@@ -6896,7 +6896,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRecord)
-		return { is = "darcs record", words = list, places = places }
+		return { is = "darcs record", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRecord))
@@ -7146,7 +7146,7 @@ do
 	M.record = command
 end
 
---: OfDarcsRemove = { is = "darcs remove", words = List(String), places = List(Place) }
+--: OfDarcsRemove = { is = "darcs remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRemove, words.Argument)
 do
 	local command = {}
@@ -7154,7 +7154,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRemove)
-		return { is = "darcs remove", words = list, places = places }
+		return { is = "darcs remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRemove))
@@ -7281,7 +7281,7 @@ do
 	M.remove = command
 end
 
---: OfDarcsRepair = { is = "darcs repair", words = List(String), places = List(Place) }
+--: OfDarcsRepair = { is = "darcs repair", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRepair, words.Argument)
 do
 	local command = {}
@@ -7289,7 +7289,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRepair)
-		return { is = "darcs repair", words = list, places = places }
+		return { is = "darcs repair", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRepair))
@@ -7416,7 +7416,7 @@ do
 	M.repair = command
 end
 
---: OfDarcsReplace = { is = "darcs replace", words = List(String), places = List(Place) }
+--: OfDarcsReplace = { is = "darcs replace", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsReplace, words.Argument)
 do
 	local command = {}
@@ -7424,7 +7424,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsReplace)
-		return { is = "darcs replace", words = list, places = places }
+		return { is = "darcs replace", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsReplace))
@@ -7552,7 +7552,7 @@ do
 	M.replace = command
 end
 
---: OfDarcsRevert = { is = "darcs revert", words = List(String), places = List(Place) }
+--: OfDarcsRevert = { is = "darcs revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRevert, words.Argument)
 do
 	local command = {}
@@ -7560,7 +7560,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRevert)
-		return { is = "darcs revert", words = list, places = places }
+		return { is = "darcs revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRevert))
@@ -7711,7 +7711,7 @@ do
 	M.revert = command
 end
 
---: OfDarcsRollback = { is = "darcs rollback", words = List(String), places = List(Place) }
+--: OfDarcsRollback = { is = "darcs rollback", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRollback, words.Argument)
 do
 	local command = {}
@@ -7719,7 +7719,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRollback)
-		return { is = "darcs rollback", words = list, places = places }
+		return { is = "darcs rollback", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRollback))
@@ -7899,7 +7899,7 @@ do
 	M.rollback = command
 end
 
---: OfDarcsSend = { is = "darcs send", words = List(String), places = List(Place) }
+--: OfDarcsSend = { is = "darcs send", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsSend, words.Argument)
 do
 	local command = {}
@@ -7907,7 +7907,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsSend)
-		return { is = "darcs send", words = list, places = places }
+		return { is = "darcs send", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsSend))
@@ -8232,7 +8232,7 @@ do
 	M.send = command
 end
 
---: OfDarcsSetpref = { is = "darcs setpref", words = List(String), places = List(Place) }
+--: OfDarcsSetpref = { is = "darcs setpref", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsSetpref, words.Argument)
 do
 	local command = {}
@@ -8240,7 +8240,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsSetpref)
-		return { is = "darcs setpref", words = list, places = places }
+		return { is = "darcs setpref", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsSetpref))
@@ -8355,7 +8355,7 @@ do
 	M.setpref = command
 end
 
---: OfDarcsShow = { is = "darcs show", words = List(String), places = List(Place) }
+--: OfDarcsShow = { is = "darcs show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShow, words.Argument)
 do
 	local command = {}
@@ -8363,7 +8363,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShow)
-		return { is = "darcs show", words = list, places = places }
+		return { is = "darcs show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShow))
@@ -8402,7 +8402,7 @@ do
 	M.show = command
 end
 
---: OfDarcsShowAuthors = { is = "darcs show authors", words = List(String), places = List(Place) }
+--: OfDarcsShowAuthors = { is = "darcs show authors", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowAuthors, words.Argument)
 do
 	local command = {}
@@ -8410,7 +8410,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowAuthors)
-		return { is = "darcs show authors", words = list, places = places }
+		return { is = "darcs show authors", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowAuthors))
@@ -8520,7 +8520,7 @@ do
 	M.show_authors = command
 end
 
---: OfDarcsShowContents = { is = "darcs show contents", words = List(String), places = List(Place) }
+--: OfDarcsShowContents = { is = "darcs show contents", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowContents, words.Argument)
 do
 	local command = {}
@@ -8528,7 +8528,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowContents)
-		return { is = "darcs show contents", words = list, places = places }
+		return { is = "darcs show contents", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowContents))
@@ -8663,7 +8663,7 @@ do
 	M.show_contents = command
 end
 
---: OfDarcsShowDependencies = { is = "darcs show dependencies", words = List(String), places = List(Place) }
+--: OfDarcsShowDependencies = { is = "darcs show dependencies", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowDependencies, words.Argument)
 do
 	local command = {}
@@ -8671,7 +8671,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowDependencies)
-		return { is = "darcs show dependencies", words = list, places = places }
+		return { is = "darcs show dependencies", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowDependencies))
@@ -8826,7 +8826,7 @@ do
 	M.show_dependencies = command
 end
 
---: OfDarcsShowFiles = { is = "darcs show files", words = List(String), places = List(Place) }
+--: OfDarcsShowFiles = { is = "darcs show files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowFiles, words.Argument)
 do
 	local command = {}
@@ -8834,7 +8834,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowFiles)
-		return { is = "darcs show files", words = list, places = places }
+		return { is = "darcs show files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowFiles))
@@ -8997,7 +8997,7 @@ do
 	M.show_files = command
 end
 
---: OfDarcsShowIndex = { is = "darcs show index", words = List(String), places = List(Place) }
+--: OfDarcsShowIndex = { is = "darcs show index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowIndex, words.Argument)
 do
 	local command = {}
@@ -9005,7 +9005,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowIndex)
-		return { is = "darcs show index", words = list, places = places }
+		return { is = "darcs show index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowIndex))
@@ -9119,7 +9119,7 @@ do
 	M.show_index = command
 end
 
---: OfDarcsShowPatchIndex = { is = "darcs show patch-index", words = List(String), places = List(Place) }
+--: OfDarcsShowPatchIndex = { is = "darcs show patch-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowPatchIndex, words.Argument)
 do
 	local command = {}
@@ -9127,7 +9127,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowPatchIndex)
-		return { is = "darcs show patch-index", words = list, places = places }
+		return { is = "darcs show patch-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowPatchIndex))
@@ -9241,7 +9241,7 @@ do
 	M.show_patch_index = command
 end
 
---: OfDarcsShowPristine = { is = "darcs show pristine", words = List(String), places = List(Place) }
+--: OfDarcsShowPristine = { is = "darcs show pristine", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowPristine, words.Argument)
 do
 	local command = {}
@@ -9249,7 +9249,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowPristine)
-		return { is = "darcs show pristine", words = list, places = places }
+		return { is = "darcs show pristine", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowPristine))
@@ -9363,7 +9363,7 @@ do
 	M.show_pristine = command
 end
 
---: OfDarcsShowRepo = { is = "darcs show repo", words = List(String), places = List(Place) }
+--: OfDarcsShowRepo = { is = "darcs show repo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowRepo, words.Argument)
 do
 	local command = {}
@@ -9371,7 +9371,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowRepo)
-		return { is = "darcs show repo", words = list, places = places }
+		return { is = "darcs show repo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowRepo))
@@ -9493,7 +9493,7 @@ do
 	M.show_repo = command
 end
 
---: OfDarcsShowTags = { is = "darcs show tags", words = List(String), places = List(Place) }
+--: OfDarcsShowTags = { is = "darcs show tags", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowTags, words.Argument)
 do
 	local command = {}
@@ -9501,7 +9501,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowTags)
-		return { is = "darcs show tags", words = list, places = places }
+		return { is = "darcs show tags", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowTags))
@@ -9611,7 +9611,7 @@ do
 	M.show_tags = command
 end
 
---: OfDarcsTag = { is = "darcs tag", words = List(String), places = List(Place) }
+--: OfDarcsTag = { is = "darcs tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsTag, words.Argument)
 do
 	local command = {}
@@ -9619,7 +9619,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsTag)
-		return { is = "darcs tag", words = list, places = places }
+		return { is = "darcs tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsTag))
@@ -9768,7 +9768,7 @@ do
 	M.tag = command
 end
 
---: OfDarcsTest = { is = "darcs test", words = List(String), places = List(Place) }
+--: OfDarcsTest = { is = "darcs test", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsTest, words.Argument)
 do
 	local command = {}
@@ -9776,7 +9776,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsTest)
-		return { is = "darcs test", words = list, places = places }
+		return { is = "darcs test", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsTest))
@@ -9930,7 +9930,7 @@ do
 	M.test = command
 end
 
---: OfDarcsUnrecord = { is = "darcs unrecord", words = List(String), places = List(Place) }
+--: OfDarcsUnrecord = { is = "darcs unrecord", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsUnrecord, words.Argument)
 do
 	local command = {}
@@ -9938,7 +9938,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsUnrecord)
-		return { is = "darcs unrecord", words = list, places = places }
+		return { is = "darcs unrecord", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsUnrecord))
@@ -10143,7 +10143,7 @@ do
 	M.unrecord = command
 end
 
---: OfDarcsUnrevert = { is = "darcs unrevert", words = List(String), places = List(Place) }
+--: OfDarcsUnrevert = { is = "darcs unrevert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsUnrevert, words.Argument)
 do
 	local command = {}
@@ -10151,7 +10151,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsUnrevert)
-		return { is = "darcs unrevert", words = list, places = places }
+		return { is = "darcs unrevert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsUnrevert))
@@ -10286,7 +10286,7 @@ do
 	M.unrevert = command
 end
 
---: OfDarcsWhatsnew = { is = "darcs whatsnew", words = List(String), places = List(Place) }
+--: OfDarcsWhatsnew = { is = "darcs whatsnew", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsWhatsnew, words.Argument)
 do
 	local command = {}
@@ -10294,7 +10294,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsWhatsnew)
-		return { is = "darcs whatsnew", words = list, places = places }
+		return { is = "darcs whatsnew", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsWhatsnew))

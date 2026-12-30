@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfTofuApply = { is = "tofu apply", words = List(String), places = List(Place) }
+--: OfTofuApply = { is = "tofu apply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTofuApply, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTofuApply)
-		return { is = "tofu apply", words = list, places = places }
+		return { is = "tofu apply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTofuApply))
@@ -161,7 +161,7 @@ do
 	M.apply = command
 end
 
---: OfTofuInit = { is = "tofu init", words = List(String), places = List(Place) }
+--: OfTofuInit = { is = "tofu init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTofuInit, words.Argument)
 do
 	local command = {}
@@ -169,7 +169,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTofuInit)
-		return { is = "tofu init", words = list, places = places }
+		return { is = "tofu init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTofuInit))
@@ -314,7 +314,7 @@ do
 	M.init = command
 end
 
---: OfTofuPlan = { is = "tofu plan", words = List(String), places = List(Place) }
+--: OfTofuPlan = { is = "tofu plan", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTofuPlan, words.Argument)
 do
 	local command = {}
@@ -322,7 +322,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTofuPlan)
-		return { is = "tofu plan", words = list, places = places }
+		return { is = "tofu plan", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTofuPlan))
@@ -475,7 +475,7 @@ do
 	M.plan = command
 end
 
---: OfTofuShow = { is = "tofu show", words = List(String), places = List(Place) }
+--: OfTofuShow = { is = "tofu show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTofuShow, words.Argument)
 do
 	local command = {}
@@ -483,7 +483,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTofuShow)
-		return { is = "tofu show", words = list, places = places }
+		return { is = "tofu show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTofuShow))

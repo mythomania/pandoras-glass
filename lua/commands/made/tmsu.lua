@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfTmsu = { is = "tmsu", words = List(String), places = List(Place) }
+--: OfTmsu = { is = "tmsu", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsu, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsu)
-		return { is = "tmsu", words = list, places = places }
+		return { is = "tmsu", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsu))
@@ -63,7 +63,7 @@ do
 	M.itself = command
 end
 
---: OfTmsuCopy = { is = "tmsu copy", words = List(String), places = List(Place) }
+--: OfTmsuCopy = { is = "tmsu copy", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuCopy, words.Argument)
 do
 	local command = {}
@@ -71,7 +71,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuCopy)
-		return { is = "tmsu copy", words = list, places = places }
+		return { is = "tmsu copy", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuCopy))
@@ -98,7 +98,7 @@ do
 	M.copy = command
 end
 
---: OfTmsuDelete = { is = "tmsu delete", words = List(String), places = List(Place) }
+--: OfTmsuDelete = { is = "tmsu delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuDelete, words.Argument)
 do
 	local command = {}
@@ -106,7 +106,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuDelete)
-		return { is = "tmsu delete", words = list, places = places }
+		return { is = "tmsu delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuDelete))
@@ -137,7 +137,7 @@ do
 	M.delete = command
 end
 
---: OfTmsuDupes = { is = "tmsu dupes", words = List(String), places = List(Place) }
+--: OfTmsuDupes = { is = "tmsu dupes", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuDupes, words.Argument)
 do
 	local command = {}
@@ -145,7 +145,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuDupes)
-		return { is = "tmsu dupes", words = list, places = places }
+		return { is = "tmsu dupes", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuDupes))
@@ -176,7 +176,7 @@ do
 	M.dupes = command
 end
 
---: OfTmsuFiles = { is = "tmsu files", words = List(String), places = List(Place) }
+--: OfTmsuFiles = { is = "tmsu files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuFiles, words.Argument)
 do
 	local command = {}
@@ -184,7 +184,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuFiles)
-		return { is = "tmsu files", words = list, places = places }
+		return { is = "tmsu files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuFiles))
@@ -245,7 +245,7 @@ do
 	M.files = command
 end
 
---: OfTmsuImply = { is = "tmsu imply", words = List(String), places = List(Place) }
+--: OfTmsuImply = { is = "tmsu imply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuImply, words.Argument)
 do
 	local command = {}
@@ -253,7 +253,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuImply)
-		return { is = "tmsu imply", words = list, places = places }
+		return { is = "tmsu imply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuImply))
@@ -284,7 +284,7 @@ do
 	M.imply = command
 end
 
---: OfTmsuInfo = { is = "tmsu info", words = List(String), places = List(Place) }
+--: OfTmsuInfo = { is = "tmsu info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuInfo, words.Argument)
 do
 	local command = {}
@@ -292,7 +292,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuInfo)
-		return { is = "tmsu info", words = list, places = places }
+		return { is = "tmsu info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuInfo))
@@ -327,7 +327,7 @@ do
 	M.info = command
 end
 
---: OfTmsuInit = { is = "tmsu init", words = List(String), places = List(Place) }
+--: OfTmsuInit = { is = "tmsu init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuInit, words.Argument)
 do
 	local command = {}
@@ -335,7 +335,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuInit)
-		return { is = "tmsu init", words = list, places = places }
+		return { is = "tmsu init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuInit))
@@ -362,7 +362,7 @@ do
 	M.init = command
 end
 
---: OfTmsuMerge = { is = "tmsu merge", words = List(String), places = List(Place) }
+--: OfTmsuMerge = { is = "tmsu merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuMerge, words.Argument)
 do
 	local command = {}
@@ -370,7 +370,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuMerge)
-		return { is = "tmsu merge", words = list, places = places }
+		return { is = "tmsu merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuMerge))
@@ -401,7 +401,7 @@ do
 	M.merge = command
 end
 
---: OfTmsuMount = { is = "tmsu mount", words = List(String), places = List(Place) }
+--: OfTmsuMount = { is = "tmsu mount", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuMount, words.Argument)
 do
 	local command = {}
@@ -409,7 +409,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuMount)
-		return { is = "tmsu mount", words = list, places = places }
+		return { is = "tmsu mount", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuMount))
@@ -440,7 +440,7 @@ do
 	M.mount = command
 end
 
---: OfTmsuRename = { is = "tmsu rename", words = List(String), places = List(Place) }
+--: OfTmsuRename = { is = "tmsu rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuRename, words.Argument)
 do
 	local command = {}
@@ -448,7 +448,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuRename)
-		return { is = "tmsu rename", words = list, places = places }
+		return { is = "tmsu rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuRename))
@@ -479,7 +479,7 @@ do
 	M.rename = command
 end
 
---: OfTmsuRepair = { is = "tmsu repair", words = List(String), places = List(Place) }
+--: OfTmsuRepair = { is = "tmsu repair", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuRepair, words.Argument)
 do
 	local command = {}
@@ -487,7 +487,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuRepair)
-		return { is = "tmsu repair", words = list, places = places }
+		return { is = "tmsu repair", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuRepair))
@@ -539,7 +539,7 @@ do
 	M.repair = command
 end
 
---: OfTmsuStatus = { is = "tmsu status", words = List(String), places = List(Place) }
+--: OfTmsuStatus = { is = "tmsu status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuStatus, words.Argument)
 do
 	local command = {}
@@ -547,7 +547,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuStatus)
-		return { is = "tmsu status", words = list, places = places }
+		return { is = "tmsu status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuStatus))
@@ -582,7 +582,7 @@ do
 	M.status = command
 end
 
---: OfTmsuTag = { is = "tmsu tag", words = List(String), places = List(Place) }
+--: OfTmsuTag = { is = "tmsu tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuTag, words.Argument)
 do
 	local command = {}
@@ -590,7 +590,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuTag)
-		return { is = "tmsu tag", words = list, places = places }
+		return { is = "tmsu tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuTag))
@@ -657,7 +657,7 @@ do
 	M.tag = command
 end
 
---: OfTmsuTags = { is = "tmsu tags", words = List(String), places = List(Place) }
+--: OfTmsuTags = { is = "tmsu tags", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuTags, words.Argument)
 do
 	local command = {}
@@ -665,7 +665,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuTags)
-		return { is = "tmsu tags", words = list, places = places }
+		return { is = "tmsu tags", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuTags))
@@ -717,7 +717,7 @@ do
 	M.tags = command
 end
 
---: OfTmsuUnmount = { is = "tmsu unmount", words = List(String), places = List(Place) }
+--: OfTmsuUnmount = { is = "tmsu unmount", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuUnmount, words.Argument)
 do
 	local command = {}
@@ -725,7 +725,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuUnmount)
-		return { is = "tmsu unmount", words = list, places = places }
+		return { is = "tmsu unmount", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuUnmount))
@@ -760,7 +760,7 @@ do
 	M.unmount = command
 end
 
---: OfTmsuUntag = { is = "tmsu untag", words = List(String), places = List(Place) }
+--: OfTmsuUntag = { is = "tmsu untag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuUntag, words.Argument)
 do
 	local command = {}
@@ -768,7 +768,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuUntag)
-		return { is = "tmsu untag", words = list, places = places }
+		return { is = "tmsu untag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuUntag))
@@ -812,7 +812,7 @@ do
 	M.untag = command
 end
 
---: OfTmsuUntagged = { is = "tmsu untagged", words = List(String), places = List(Place) }
+--: OfTmsuUntagged = { is = "tmsu untagged", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuUntagged, words.Argument)
 do
 	local command = {}
@@ -820,7 +820,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuUntagged)
-		return { is = "tmsu untagged", words = list, places = places }
+		return { is = "tmsu untagged", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuUntagged))
@@ -859,7 +859,7 @@ do
 	M.untagged = command
 end
 
---: OfTmsuValues = { is = "tmsu values", words = List(String), places = List(Place) }
+--: OfTmsuValues = { is = "tmsu values", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTmsuValues, words.Argument)
 do
 	local command = {}
@@ -867,7 +867,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTmsuValues)
-		return { is = "tmsu values", words = list, places = places }
+		return { is = "tmsu values", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTmsuValues))

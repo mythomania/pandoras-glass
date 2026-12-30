@@ -1149,7 +1149,7 @@ local function open_window(o, options, over, is_added)
 	local own = options.passing
 	local passing = { on_drag_moved = own.on_drag_moved, find_draggable_content = own.find_draggable_content, create_clipboard_data_source = own.copied, find_accepted_media_type = own.find_accepted_media_type, on_drag_over_changed = own.on_drag_over_changed, on_drop_or_paste = function(given, x, y)
 		local now = placed.placement_from_json(remembered.place)
-		own.on_drop_or_paste(given, now and x and y and { screen = now.monitor_connector_name, x = now.x + x, y = now.y + y } or nil)
+		own.on_drop_or_paste(given, now and x and y and { monitor_connector_name = now.monitor_connector_name, x = now.x + x, y = now.y + y } or nil)
 	end } --: is(passing, ui_windows.DataTransferCallbacks)
 	local content = shown.new({ person = options.person or person, ui_state = options.ui_state, page = options.page, find_large_image = view.find_large_image, pictures = view.pictures, documents = view.documents })
 	local wanted = { title = options.title, person = person, ui_state = options.ui_state, bare = true, floats = true, size = view.size, initial_size = options.initial_size, session = { id = type(id) == "string" and id or nil, on_session_id_received = function(new)

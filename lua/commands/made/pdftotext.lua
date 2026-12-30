@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfPdftotext = { is = "pdftotext", words = List(String), places = List(Place) }
+--: OfPdftotext = { is = "pdftotext", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPdftotext, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPdftotext)
-		return { is = "pdftotext", words = list, places = places }
+		return { is = "pdftotext", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPdftotext))

@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfApk = { is = "apk", words = List(String), places = List(Place) }
+--: OfApk = { is = "apk", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApk, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApk)
-		return { is = "apk", words = list, places = places }
+		return { is = "apk", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApk))
@@ -278,7 +278,7 @@ do
 	M.itself = command
 end
 
---: OfApkAdbdump = { is = "apk adbdump", words = List(String), places = List(Place) }
+--: OfApkAdbdump = { is = "apk adbdump", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkAdbdump, words.Argument)
 do
 	local command = {}
@@ -286,7 +286,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkAdbdump)
-		return { is = "apk adbdump", words = list, places = places }
+		return { is = "apk adbdump", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkAdbdump))
@@ -318,7 +318,7 @@ do
 	M.adbdump = command
 end
 
---: OfApkAdbgen = { is = "apk adbgen", words = List(String), places = List(Place) }
+--: OfApkAdbgen = { is = "apk adbgen", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkAdbgen, words.Argument)
 do
 	local command = {}
@@ -326,7 +326,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkAdbgen)
-		return { is = "apk adbgen", words = list, places = places }
+		return { is = "apk adbgen", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkAdbgen))
@@ -353,7 +353,7 @@ do
 	M.adbgen = command
 end
 
---: OfApkAdbsign = { is = "apk adbsign", words = List(String), places = List(Place) }
+--: OfApkAdbsign = { is = "apk adbsign", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkAdbsign, words.Argument)
 do
 	local command = {}
@@ -361,7 +361,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkAdbsign)
-		return { is = "apk adbsign", words = list, places = places }
+		return { is = "apk adbsign", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkAdbsign))
@@ -392,7 +392,7 @@ do
 	M.adbsign = command
 end
 
---: OfApkAdd = { is = "apk add", words = List(String), places = List(Place) }
+--: OfApkAdd = { is = "apk add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkAdd, words.Argument)
 do
 	local command = {}
@@ -400,7 +400,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkAdd)
-		return { is = "apk add", words = list, places = places }
+		return { is = "apk add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkAdd))
@@ -452,7 +452,7 @@ do
 	M.add = command
 end
 
---: OfApkAudit = { is = "apk audit", words = List(String), places = List(Place) }
+--: OfApkAudit = { is = "apk audit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkAudit, words.Argument)
 do
 	local command = {}
@@ -460,7 +460,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkAudit)
-		return { is = "apk audit", words = list, places = places }
+		return { is = "apk audit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkAudit))
@@ -524,7 +524,7 @@ do
 	M.audit = command
 end
 
---: OfApkCache = { is = "apk cache", words = List(String), places = List(Place) }
+--: OfApkCache = { is = "apk cache", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkCache, words.Argument)
 do
 	local command = {}
@@ -532,7 +532,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkCache)
-		return { is = "apk cache", words = list, places = places }
+		return { is = "apk cache", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkCache))
@@ -584,7 +584,7 @@ do
 	M.cache = command
 end
 
---: OfApkConvdb = { is = "apk convdb", words = List(String), places = List(Place) }
+--: OfApkConvdb = { is = "apk convdb", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkConvdb, words.Argument)
 do
 	local command = {}
@@ -592,7 +592,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkConvdb)
-		return { is = "apk convdb", words = list, places = places }
+		return { is = "apk convdb", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkConvdb))
@@ -619,7 +619,7 @@ do
 	M.convdb = command
 end
 
---: OfApkConvndx = { is = "apk convndx", words = List(String), places = List(Place) }
+--: OfApkConvndx = { is = "apk convndx", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkConvndx, words.Argument)
 do
 	local command = {}
@@ -627,7 +627,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkConvndx)
-		return { is = "apk convndx", words = list, places = places }
+		return { is = "apk convndx", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkConvndx))
@@ -654,7 +654,7 @@ do
 	M.convndx = command
 end
 
---: OfApkDel = { is = "apk del", words = List(String), places = List(Place) }
+--: OfApkDel = { is = "apk del", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkDel, words.Argument)
 do
 	local command = {}
@@ -662,7 +662,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkDel)
-		return { is = "apk del", words = list, places = places }
+		return { is = "apk del", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkDel))
@@ -693,7 +693,7 @@ do
 	M.del = command
 end
 
---: OfApkDot = { is = "apk dot", words = List(String), places = List(Place) }
+--: OfApkDot = { is = "apk dot", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkDot, words.Argument)
 do
 	local command = {}
@@ -701,7 +701,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkDot)
-		return { is = "apk dot", words = list, places = places }
+		return { is = "apk dot", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkDot))
@@ -732,7 +732,7 @@ do
 	M.dot = command
 end
 
---: OfApkExtract = { is = "apk extract", words = List(String), places = List(Place) }
+--: OfApkExtract = { is = "apk extract", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkExtract, words.Argument)
 do
 	local command = {}
@@ -740,7 +740,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkExtract)
-		return { is = "apk extract", words = list, places = places }
+		return { is = "apk extract", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkExtract))
@@ -776,7 +776,7 @@ do
 	M.extract = command
 end
 
---: OfApkFetch = { is = "apk fetch", words = List(String), places = List(Place) }
+--: OfApkFetch = { is = "apk fetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkFetch, words.Argument)
 do
 	local command = {}
@@ -784,7 +784,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkFetch)
-		return { is = "apk fetch", words = list, places = places }
+		return { is = "apk fetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkFetch))
@@ -843,7 +843,7 @@ do
 	M.fetch = command
 end
 
---: OfApkFix = { is = "apk fix", words = List(String), places = List(Place) }
+--: OfApkFix = { is = "apk fix", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkFix, words.Argument)
 do
 	local command = {}
@@ -851,7 +851,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkFix)
-		return { is = "apk fix", words = list, places = places }
+		return { is = "apk fix", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkFix))
@@ -898,7 +898,7 @@ do
 	M.fix = command
 end
 
---: OfApkIndex = { is = "apk index", words = List(String), places = List(Place) }
+--: OfApkIndex = { is = "apk index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkIndex, words.Argument)
 do
 	local command = {}
@@ -906,7 +906,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkIndex)
-		return { is = "apk index", words = list, places = places }
+		return { is = "apk index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkIndex))
@@ -965,7 +965,7 @@ do
 	M.index = command
 end
 
---: OfApkInfo = { is = "apk info", words = List(String), places = List(Place) }
+--: OfApkInfo = { is = "apk info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkInfo, words.Argument)
 do
 	local command = {}
@@ -973,7 +973,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkInfo)
-		return { is = "apk info", words = list, places = places }
+		return { is = "apk info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkInfo))
@@ -1069,7 +1069,7 @@ do
 	M.info = command
 end
 
---: OfApkList = { is = "apk list", words = List(String), places = List(Place) }
+--: OfApkList = { is = "apk list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkList, words.Argument)
 do
 	local command = {}
@@ -1077,7 +1077,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkList)
-		return { is = "apk list", words = list, places = places }
+		return { is = "apk list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkList))
@@ -1140,7 +1140,7 @@ do
 	M.list = command
 end
 
---: OfApkManifest = { is = "apk manifest", words = List(String), places = List(Place) }
+--: OfApkManifest = { is = "apk manifest", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkManifest, words.Argument)
 do
 	local command = {}
@@ -1148,7 +1148,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkManifest)
-		return { is = "apk manifest", words = list, places = places }
+		return { is = "apk manifest", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkManifest))
@@ -1175,7 +1175,7 @@ do
 	M.manifest = command
 end
 
---: OfApkMiscellaneous = { is = "apk miscellaneous", words = List(String), places = List(Place) }
+--: OfApkMiscellaneous = { is = "apk miscellaneous", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkMiscellaneous, words.Argument)
 do
 	local command = {}
@@ -1183,7 +1183,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkMiscellaneous)
-		return { is = "apk miscellaneous", words = list, places = places }
+		return { is = "apk miscellaneous", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkMiscellaneous))
@@ -1210,7 +1210,7 @@ do
 	M.miscellaneous = command
 end
 
---: OfApkMkndx = { is = "apk mkndx", words = List(String), places = List(Place) }
+--: OfApkMkndx = { is = "apk mkndx", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkMkndx, words.Argument)
 do
 	local command = {}
@@ -1218,7 +1218,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkMkndx)
-		return { is = "apk mkndx", words = list, places = places }
+		return { is = "apk mkndx", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkMkndx))
@@ -1275,7 +1275,7 @@ do
 	M.mkndx = command
 end
 
---: OfApkMkpkg = { is = "apk mkpkg", words = List(String), places = List(Place) }
+--: OfApkMkpkg = { is = "apk mkpkg", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkMkpkg, words.Argument)
 do
 	local command = {}
@@ -1283,7 +1283,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkMkpkg)
-		return { is = "apk mkpkg", words = list, places = places }
+		return { is = "apk mkpkg", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkMkpkg))
@@ -1354,7 +1354,7 @@ do
 	M.mkpkg = command
 end
 
---: OfApkPolicy = { is = "apk policy", words = List(String), places = List(Place) }
+--: OfApkPolicy = { is = "apk policy", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkPolicy, words.Argument)
 do
 	local command = {}
@@ -1362,7 +1362,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkPolicy)
-		return { is = "apk policy", words = list, places = places }
+		return { is = "apk policy", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkPolicy))
@@ -1389,7 +1389,7 @@ do
 	M.policy = command
 end
 
---: OfApkQuery = { is = "apk query", words = List(String), places = List(Place) }
+--: OfApkQuery = { is = "apk query", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkQuery, words.Argument)
 do
 	local command = {}
@@ -1397,7 +1397,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkQuery)
-		return { is = "apk query", words = list, places = places }
+		return { is = "apk query", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkQuery))
@@ -1478,7 +1478,7 @@ do
 	M.query = command
 end
 
---: OfApkSearch = { is = "apk search", words = List(String), places = List(Place) }
+--: OfApkSearch = { is = "apk search", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkSearch, words.Argument)
 do
 	local command = {}
@@ -1486,7 +1486,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkSearch)
-		return { is = "apk search", words = list, places = places }
+		return { is = "apk search", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkSearch))
@@ -1537,7 +1537,7 @@ do
 	M.search = command
 end
 
---: OfApkStats = { is = "apk stats", words = List(String), places = List(Place) }
+--: OfApkStats = { is = "apk stats", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkStats, words.Argument)
 do
 	local command = {}
@@ -1545,7 +1545,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkStats)
-		return { is = "apk stats", words = list, places = places }
+		return { is = "apk stats", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkStats))
@@ -1572,7 +1572,7 @@ do
 	M.stats = command
 end
 
---: OfApkUpdate = { is = "apk update", words = List(String), places = List(Place) }
+--: OfApkUpdate = { is = "apk update", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkUpdate, words.Argument)
 do
 	local command = {}
@@ -1580,7 +1580,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkUpdate)
-		return { is = "apk update", words = list, places = places }
+		return { is = "apk update", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkUpdate))
@@ -1607,7 +1607,7 @@ do
 	M.update = command
 end
 
---: OfApkUpgrade = { is = "apk upgrade", words = List(String), places = List(Place) }
+--: OfApkUpgrade = { is = "apk upgrade", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkUpgrade, words.Argument)
 do
 	local command = {}
@@ -1615,7 +1615,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkUpgrade)
-		return { is = "apk upgrade", words = list, places = places }
+		return { is = "apk upgrade", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkUpgrade))
@@ -1667,7 +1667,7 @@ do
 	M.upgrade = command
 end
 
---: OfApkVerify = { is = "apk verify", words = List(String), places = List(Place) }
+--: OfApkVerify = { is = "apk verify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkVerify, words.Argument)
 do
 	local command = {}
@@ -1675,7 +1675,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkVerify)
-		return { is = "apk verify", words = list, places = places }
+		return { is = "apk verify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkVerify))
@@ -1702,7 +1702,7 @@ do
 	M.verify = command
 end
 
---: OfApkVersion = { is = "apk version", words = List(String), places = List(Place) }
+--: OfApkVersion = { is = "apk version", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfApkVersion, words.Argument)
 do
 	local command = {}
@@ -1710,7 +1710,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfApkVersion)
-		return { is = "apk version", words = list, places = places }
+		return { is = "apk version", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfApkVersion))

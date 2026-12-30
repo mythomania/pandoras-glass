@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfMkfsFat = { is = "mkfs.fat", words = List(String), places = List(Place) }
+--: OfMkfsFat = { is = "mkfs.fat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfMkfsFat, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfMkfsFat)
-		return { is = "mkfs.fat", words = list, places = places }
+		return { is = "mkfs.fat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfMkfsFat))

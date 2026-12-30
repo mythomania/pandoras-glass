@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfWpctl = { is = "wpctl", words = List(String), places = List(Place) }
+--: OfWpctl = { is = "wpctl", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfWpctl, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfWpctl)
-		return { is = "wpctl", words = list, places = places }
+		return { is = "wpctl", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfWpctl))
@@ -45,7 +45,7 @@ do
 	M.itself = command
 end
 
---: OfWpctlSetDefault = { is = "wpctl set-default", words = List(String), places = List(Place) }
+--: OfWpctlSetDefault = { is = "wpctl set-default", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfWpctlSetDefault, words.Argument)
 do
 	local command = {}
@@ -53,7 +53,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfWpctlSetDefault)
-		return { is = "wpctl set-default", words = list, places = places }
+		return { is = "wpctl set-default", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfWpctlSetDefault))
@@ -84,7 +84,7 @@ do
 	M.set_default = command
 end
 
---: OfWpctlSetMute = { is = "wpctl set-mute", words = List(String), places = List(Place) }
+--: OfWpctlSetMute = { is = "wpctl set-mute", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfWpctlSetMute, words.Argument)
 do
 	local command = {}
@@ -92,7 +92,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfWpctlSetMute)
-		return { is = "wpctl set-mute", words = list, places = places }
+		return { is = "wpctl set-mute", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfWpctlSetMute))
@@ -127,7 +127,7 @@ do
 	M.set_mute = command
 end
 
---: OfWpctlSetRoute = { is = "wpctl set-route", words = List(String), places = List(Place) }
+--: OfWpctlSetRoute = { is = "wpctl set-route", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfWpctlSetRoute, words.Argument)
 do
 	local command = {}
@@ -135,7 +135,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfWpctlSetRoute)
-		return { is = "wpctl set-route", words = list, places = places }
+		return { is = "wpctl set-route", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfWpctlSetRoute))
@@ -166,7 +166,7 @@ do
 	M.set_route = command
 end
 
---: OfWpctlSetVolume = { is = "wpctl set-volume", words = List(String), places = List(Place) }
+--: OfWpctlSetVolume = { is = "wpctl set-volume", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfWpctlSetVolume, words.Argument)
 do
 	local command = {}
@@ -174,7 +174,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfWpctlSetVolume)
-		return { is = "wpctl set-volume", words = list, places = places }
+		return { is = "wpctl set-volume", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfWpctlSetVolume))

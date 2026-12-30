@@ -78,7 +78,7 @@ function M.new(o)
 		if #bytes <= PIECE then return told(hash.hex_from_bytes(hash.sha256(bytes))) end
 		local hashing, at = hash.create_sha256_digest(), 0
 		local function go_on()
-			hashing.add(bytes:sub(at + 1, at + PIECE))
+			hashing.add_bytes(bytes:sub(at + 1, at + PIECE))
 			at = at + PIECE
 			if at < #bytes then return o.schedule(go_on, o.now_ms()) end
 			told(hash.hex_from_bytes(hashing.finish()))

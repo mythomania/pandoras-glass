@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfDdcutil = { is = "ddcutil", words = List(String), places = List(Place) }
+--: OfDdcutil = { is = "ddcutil", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDdcutil, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDdcutil)
-		return { is = "ddcutil", words = list, places = places }
+		return { is = "ddcutil", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDdcutil))
@@ -326,7 +326,7 @@ do
 	M.itself = command
 end
 
---: OfDdcutilGetvcp = { is = "ddcutil getvcp", words = List(String), places = List(Place) }
+--: OfDdcutilGetvcp = { is = "ddcutil getvcp", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDdcutilGetvcp, words.Argument)
 do
 	local command = {}
@@ -334,7 +334,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDdcutilGetvcp)
-		return { is = "ddcutil getvcp", words = list, places = places }
+		return { is = "ddcutil getvcp", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDdcutilGetvcp))
@@ -361,7 +361,7 @@ do
 	M.getvcp = command
 end
 
---: OfDdcutilLoadvcp = { is = "ddcutil loadvcp", words = List(String), places = List(Place) }
+--: OfDdcutilLoadvcp = { is = "ddcutil loadvcp", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDdcutilLoadvcp, words.Argument)
 do
 	local command = {}
@@ -369,7 +369,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDdcutilLoadvcp)
-		return { is = "ddcutil loadvcp", words = list, places = places }
+		return { is = "ddcutil loadvcp", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDdcutilLoadvcp))

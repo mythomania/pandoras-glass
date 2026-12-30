@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfSfdisk = { is = "sfdisk", words = List(String), places = List(Place) }
+--: OfSfdisk = { is = "sfdisk", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSfdisk, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSfdisk)
-		return { is = "sfdisk", words = list, places = places }
+		return { is = "sfdisk", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSfdisk))
@@ -243,7 +243,7 @@ do
 	M.itself = command
 end
 
---: OfSfdiskDoes = { is = "sfdisk does", words = List(String), places = List(Place) }
+--: OfSfdiskDoes = { is = "sfdisk does", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSfdiskDoes, words.Argument)
 do
 	local command = {}
@@ -251,7 +251,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSfdiskDoes)
-		return { is = "sfdisk does", words = list, places = places }
+		return { is = "sfdisk does", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSfdiskDoes))

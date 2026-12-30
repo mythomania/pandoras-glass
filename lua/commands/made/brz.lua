@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfBrz = { is = "brz", words = List(String), places = List(Place) }
+--: OfBrz = { is = "brz", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrz, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrz)
-		return { is = "brz", words = list, places = places }
+		return { is = "brz", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrz))
@@ -41,7 +41,7 @@ do
 	M.itself = command
 end
 
---: OfBrzAdd = { is = "brz add", words = List(String), places = List(Place) }
+--: OfBrzAdd = { is = "brz add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzAdd, words.Argument)
 do
 	local command = {}
@@ -49,7 +49,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzAdd)
-		return { is = "brz add", words = list, places = places }
+		return { is = "brz add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzAdd))
@@ -105,7 +105,7 @@ do
 	M.add = command
 end
 
---: OfBrzAlias = { is = "brz alias", words = List(String), places = List(Place) }
+--: OfBrzAlias = { is = "brz alias", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzAlias, words.Argument)
 do
 	local command = {}
@@ -113,7 +113,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzAlias)
-		return { is = "brz alias", words = list, places = places }
+		return { is = "brz alias", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzAlias))
@@ -160,7 +160,7 @@ do
 	M.alias = command
 end
 
---: OfBrzAnnotate = { is = "brz annotate", words = List(String), places = List(Place) }
+--: OfBrzAnnotate = { is = "brz annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzAnnotate, words.Argument)
 do
 	local command = {}
@@ -168,7 +168,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzAnnotate)
-		return { is = "brz annotate", words = list, places = places }
+		return { is = "brz annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzAnnotate))
@@ -233,7 +233,7 @@ do
 	M.annotate = command
 end
 
---: OfBrzBashCompletion = { is = "brz bash-completion", words = List(String), places = List(Place) }
+--: OfBrzBashCompletion = { is = "brz bash-completion", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBashCompletion, words.Argument)
 do
 	local command = {}
@@ -241,7 +241,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBashCompletion)
-		return { is = "brz bash-completion", words = list, places = places }
+		return { is = "brz bash-completion", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBashCompletion))
@@ -298,7 +298,7 @@ do
 	M.bash_completion = command
 end
 
---: OfBrzBind = { is = "brz bind", words = List(String), places = List(Place) }
+--: OfBrzBind = { is = "brz bind", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBind, words.Argument)
 do
 	local command = {}
@@ -306,7 +306,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBind)
-		return { is = "brz bind", words = list, places = places }
+		return { is = "brz bind", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBind))
@@ -354,7 +354,7 @@ do
 	M.bind = command
 end
 
---: OfBrzBisect = { is = "brz bisect", words = List(String), places = List(Place) }
+--: OfBrzBisect = { is = "brz bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBisect, words.Argument)
 do
 	local command = {}
@@ -362,7 +362,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBisect)
-		return { is = "brz bisect", words = list, places = places }
+		return { is = "brz bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBisect))
@@ -420,7 +420,7 @@ do
 	M.bisect = command
 end
 
---: OfBrzBisectBisect = { is = "brz bisect bisect", words = List(String), places = List(Place) }
+--: OfBrzBisectBisect = { is = "brz bisect bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBisectBisect, words.Argument)
 do
 	local command = {}
@@ -428,7 +428,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBisectBisect)
-		return { is = "brz bisect bisect", words = list, places = places }
+		return { is = "brz bisect bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBisectBisect))
@@ -465,7 +465,7 @@ do
 	M.bisect_bisect = command
 end
 
---: OfBrzBranch = { is = "brz branch", words = List(String), places = List(Place) }
+--: OfBrzBranch = { is = "brz branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBranch, words.Argument)
 do
 	local command = {}
@@ -473,7 +473,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBranch)
-		return { is = "brz branch", words = list, places = places }
+		return { is = "brz branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBranch))
@@ -563,7 +563,7 @@ do
 	M.branch = command
 end
 
---: OfBrzBreakLock = { is = "brz break-lock", words = List(String), places = List(Place) }
+--: OfBrzBreakLock = { is = "brz break-lock", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBreakLock, words.Argument)
 do
 	local command = {}
@@ -571,7 +571,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBreakLock)
-		return { is = "brz break-lock", words = list, places = places }
+		return { is = "brz break-lock", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBreakLock))
@@ -622,7 +622,7 @@ do
 	M.break_lock = command
 end
 
---: OfBrzCat = { is = "brz cat", words = List(String), places = List(Place) }
+--: OfBrzCat = { is = "brz cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCat, words.Argument)
 do
 	local command = {}
@@ -630,7 +630,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCat)
-		return { is = "brz cat", words = list, places = places }
+		return { is = "brz cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCat))
@@ -691,7 +691,7 @@ do
 	M.cat = command
 end
 
---: OfBrzCheck = { is = "brz check", words = List(String), places = List(Place) }
+--: OfBrzCheck = { is = "brz check", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCheck, words.Argument)
 do
 	local command = {}
@@ -699,7 +699,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCheck)
-		return { is = "brz check", words = list, places = places }
+		return { is = "brz check", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCheck))
@@ -754,7 +754,7 @@ do
 	M.check = command
 end
 
---: OfBrzCheckout = { is = "brz checkout", words = List(String), places = List(Place) }
+--: OfBrzCheckout = { is = "brz checkout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCheckout, words.Argument)
 do
 	local command = {}
@@ -762,7 +762,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCheckout)
-		return { is = "brz checkout", words = list, places = places }
+		return { is = "brz checkout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCheckout))
@@ -823,7 +823,7 @@ do
 	M.checkout = command
 end
 
---: OfBrzCleanTree = { is = "brz clean-tree", words = List(String), places = List(Place) }
+--: OfBrzCleanTree = { is = "brz clean-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCleanTree, words.Argument)
 do
 	local command = {}
@@ -831,7 +831,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCleanTree)
-		return { is = "brz clean-tree", words = list, places = places }
+		return { is = "brz clean-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCleanTree))
@@ -899,7 +899,7 @@ do
 	M.clean_tree = command
 end
 
---: OfBrzClone = { is = "brz clone", words = List(String), places = List(Place) }
+--: OfBrzClone = { is = "brz clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzClone, words.Argument)
 do
 	local command = {}
@@ -907,7 +907,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzClone)
-		return { is = "brz clone", words = list, places = places }
+		return { is = "brz clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzClone))
@@ -959,7 +959,7 @@ do
 	M.clone = command
 end
 
---: OfBrzCommit = { is = "brz commit", words = List(String), places = List(Place) }
+--: OfBrzCommit = { is = "brz commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCommit, words.Argument)
 do
 	local command = {}
@@ -967,7 +967,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCommit)
-		return { is = "brz commit", words = list, places = places }
+		return { is = "brz commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCommit))
@@ -1065,7 +1065,7 @@ do
 	M.commit = command
 end
 
---: OfBrzCommitterStatistics = { is = "brz committer-statistics", words = List(String), places = List(Place) }
+--: OfBrzCommitterStatistics = { is = "brz committer-statistics", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCommitterStatistics, words.Argument)
 do
 	local command = {}
@@ -1073,7 +1073,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCommitterStatistics)
-		return { is = "brz committer-statistics", words = list, places = places }
+		return { is = "brz committer-statistics", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCommitterStatistics))
@@ -1125,7 +1125,7 @@ do
 	M.committer_statistics = command
 end
 
---: OfBrzConfig = { is = "brz config", words = List(String), places = List(Place) }
+--: OfBrzConfig = { is = "brz config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzConfig, words.Argument)
 do
 	local command = {}
@@ -1133,7 +1133,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzConfig)
-		return { is = "brz config", words = list, places = places }
+		return { is = "brz config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzConfig))
@@ -1194,7 +1194,7 @@ do
 	M.config = command
 end
 
---: OfBrzConflicts = { is = "brz conflicts", words = List(String), places = List(Place) }
+--: OfBrzConflicts = { is = "brz conflicts", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzConflicts, words.Argument)
 do
 	local command = {}
@@ -1202,7 +1202,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzConflicts)
-		return { is = "brz conflicts", words = list, places = places }
+		return { is = "brz conflicts", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzConflicts))
@@ -1254,7 +1254,7 @@ do
 	M.conflicts = command
 end
 
---: OfBrzCp = { is = "brz cp", words = List(String), places = List(Place) }
+--: OfBrzCp = { is = "brz cp", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCp, words.Argument)
 do
 	local command = {}
@@ -1262,7 +1262,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCp)
-		return { is = "brz cp", words = list, places = places }
+		return { is = "brz cp", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCp))
@@ -1305,7 +1305,7 @@ do
 	M.cp = command
 end
 
---: OfBrzCredits = { is = "brz credits", words = List(String), places = List(Place) }
+--: OfBrzCredits = { is = "brz credits", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCredits, words.Argument)
 do
 	local command = {}
@@ -1313,7 +1313,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCredits)
-		return { is = "brz credits", words = list, places = places }
+		return { is = "brz credits", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCredits))
@@ -1361,7 +1361,7 @@ do
 	M.credits = command
 end
 
---: OfBrzDeleted = { is = "brz deleted", words = List(String), places = List(Place) }
+--: OfBrzDeleted = { is = "brz deleted", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzDeleted, words.Argument)
 do
 	local command = {}
@@ -1369,7 +1369,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzDeleted)
-		return { is = "brz deleted", words = list, places = places }
+		return { is = "brz deleted", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzDeleted))
@@ -1421,7 +1421,7 @@ do
 	M.deleted = command
 end
 
---: OfBrzDiff = { is = "brz diff", words = List(String), places = List(Place) }
+--: OfBrzDiff = { is = "brz diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzDiff, words.Argument)
 do
 	local command = {}
@@ -1429,7 +1429,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzDiff)
-		return { is = "brz diff", words = list, places = places }
+		return { is = "brz diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzDiff))
@@ -1526,7 +1526,7 @@ do
 	M.diff = command
 end
 
---: OfBrzExport = { is = "brz export", words = List(String), places = List(Place) }
+--: OfBrzExport = { is = "brz export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzExport, words.Argument)
 do
 	local command = {}
@@ -1534,7 +1534,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzExport)
-		return { is = "brz export", words = list, places = places }
+		return { is = "brz export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzExport))
@@ -1613,7 +1613,7 @@ do
 	M.export = command
 end
 
---: OfBrzFastImport = { is = "brz fast-import", words = List(String), places = List(Place) }
+--: OfBrzFastImport = { is = "brz fast-import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzFastImport, words.Argument)
 do
 	local command = {}
@@ -1621,7 +1621,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzFastImport)
-		return { is = "brz fast-import", words = list, places = places }
+		return { is = "brz fast-import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzFastImport))
@@ -1721,7 +1721,7 @@ do
 	M.fast_import = command
 end
 
---: OfBrzFindMergeProposal = { is = "brz find-merge-proposal", words = List(String), places = List(Place) }
+--: OfBrzFindMergeProposal = { is = "brz find-merge-proposal", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzFindMergeProposal, words.Argument)
 do
 	local command = {}
@@ -1729,7 +1729,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzFindMergeProposal)
-		return { is = "brz find-merge-proposal", words = list, places = places }
+		return { is = "brz find-merge-proposal", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzFindMergeProposal))
@@ -1777,7 +1777,7 @@ do
 	M.find_merge_proposal = command
 end
 
---: OfBrzGitApply = { is = "brz git-apply", words = List(String), places = List(Place) }
+--: OfBrzGitApply = { is = "brz git-apply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzGitApply, words.Argument)
 do
 	local command = {}
@@ -1785,7 +1785,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzGitApply)
-		return { is = "brz git-apply", words = list, places = places }
+		return { is = "brz git-apply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzGitApply))
@@ -1836,7 +1836,7 @@ do
 	M.git_apply = command
 end
 
---: OfBrzGitImport = { is = "brz git-import", words = List(String), places = List(Place) }
+--: OfBrzGitImport = { is = "brz git-import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzGitImport, words.Argument)
 do
 	local command = {}
@@ -1844,7 +1844,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzGitImport)
-		return { is = "brz git-import", words = list, places = places }
+		return { is = "brz git-import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzGitImport))
@@ -1916,7 +1916,7 @@ do
 	M.git_import = command
 end
 
---: OfBrzGithubLogin = { is = "brz github-login", words = List(String), places = List(Place) }
+--: OfBrzGithubLogin = { is = "brz github-login", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzGithubLogin, words.Argument)
 do
 	local command = {}
@@ -1924,7 +1924,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzGithubLogin)
-		return { is = "brz github-login", words = list, places = places }
+		return { is = "brz github-login", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzGithubLogin))
@@ -1967,7 +1967,7 @@ do
 	M.github_login = command
 end
 
---: OfBrzGitlabLogin = { is = "brz gitlab-login", words = List(String), places = List(Place) }
+--: OfBrzGitlabLogin = { is = "brz gitlab-login", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzGitlabLogin, words.Argument)
 do
 	local command = {}
@@ -1975,7 +1975,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzGitlabLogin)
-		return { is = "brz gitlab-login", words = list, places = places }
+		return { is = "brz gitlab-login", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzGitlabLogin))
@@ -2027,7 +2027,7 @@ do
 	M.gitlab_login = command
 end
 
---: OfBrzGrep = { is = "brz grep", words = List(String), places = List(Place) }
+--: OfBrzGrep = { is = "brz grep", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzGrep, words.Argument)
 do
 	local command = {}
@@ -2035,7 +2035,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzGrep)
-		return { is = "brz grep", words = list, places = places }
+		return { is = "brz grep", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzGrep))
@@ -2139,7 +2139,7 @@ do
 	M.grep = command
 end
 
---: OfBrzIgnore = { is = "brz ignore", words = List(String), places = List(Place) }
+--: OfBrzIgnore = { is = "brz ignore", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzIgnore, words.Argument)
 do
 	local command = {}
@@ -2147,7 +2147,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzIgnore)
-		return { is = "brz ignore", words = list, places = places }
+		return { is = "brz ignore", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzIgnore))
@@ -2199,7 +2199,7 @@ do
 	M.ignore = command
 end
 
---: OfBrzIgnored = { is = "brz ignored", words = List(String), places = List(Place) }
+--: OfBrzIgnored = { is = "brz ignored", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzIgnored, words.Argument)
 do
 	local command = {}
@@ -2207,7 +2207,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzIgnored)
-		return { is = "brz ignored", words = list, places = places }
+		return { is = "brz ignored", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzIgnored))
@@ -2255,7 +2255,7 @@ do
 	M.ignored = command
 end
 
---: OfBrzImport = { is = "brz import", words = List(String), places = List(Place) }
+--: OfBrzImport = { is = "brz import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzImport, words.Argument)
 do
 	local command = {}
@@ -2263,7 +2263,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzImport)
-		return { is = "brz import", words = list, places = places }
+		return { is = "brz import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzImport))
@@ -2306,7 +2306,7 @@ do
 	M.import = command
 end
 
---: OfBrzInfo = { is = "brz info", words = List(String), places = List(Place) }
+--: OfBrzInfo = { is = "brz info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzInfo, words.Argument)
 do
 	local command = {}
@@ -2314,7 +2314,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzInfo)
-		return { is = "brz info", words = list, places = places }
+		return { is = "brz info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzInfo))
@@ -2357,7 +2357,7 @@ do
 	M.info = command
 end
 
---: OfBrzInit = { is = "brz init", words = List(String), places = List(Place) }
+--: OfBrzInit = { is = "brz init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzInit, words.Argument)
 do
 	local command = {}
@@ -2365,7 +2365,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzInit)
-		return { is = "brz init", words = list, places = places }
+		return { is = "brz init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzInit))
@@ -2445,7 +2445,7 @@ do
 	M.init = command
 end
 
---: OfBrzInitSharedRepository = { is = "brz init-shared-repository", words = List(String), places = List(Place) }
+--: OfBrzInitSharedRepository = { is = "brz init-shared-repository", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzInitSharedRepository, words.Argument)
 do
 	local command = {}
@@ -2453,7 +2453,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzInitSharedRepository)
-		return { is = "brz init-shared-repository", words = list, places = places }
+		return { is = "brz init-shared-repository", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzInitSharedRepository))
@@ -2525,7 +2525,7 @@ do
 	M.init_shared_repository = command
 end
 
---: OfBrzJoin = { is = "brz join", words = List(String), places = List(Place) }
+--: OfBrzJoin = { is = "brz join", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzJoin, words.Argument)
 do
 	local command = {}
@@ -2533,7 +2533,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzJoin)
-		return { is = "brz join", words = list, places = places }
+		return { is = "brz join", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzJoin))
@@ -2576,7 +2576,7 @@ do
 	M.join = command
 end
 
---: OfBrzLandMergeProposal = { is = "brz land-merge-proposal", words = List(String), places = List(Place) }
+--: OfBrzLandMergeProposal = { is = "brz land-merge-proposal", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLandMergeProposal, words.Argument)
 do
 	local command = {}
@@ -2584,7 +2584,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLandMergeProposal)
-		return { is = "brz land-merge-proposal", words = list, places = places }
+		return { is = "brz land-merge-proposal", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLandMergeProposal))
@@ -2632,7 +2632,7 @@ do
 	M.land_merge_proposal = command
 end
 
---: OfBrzLaunchpadLogin = { is = "brz launchpad-login", words = List(String), places = List(Place) }
+--: OfBrzLaunchpadLogin = { is = "brz launchpad-login", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLaunchpadLogin, words.Argument)
 do
 	local command = {}
@@ -2640,7 +2640,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLaunchpadLogin)
-		return { is = "brz launchpad-login", words = list, places = places }
+		return { is = "brz launchpad-login", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLaunchpadLogin))
@@ -2692,7 +2692,7 @@ do
 	M.launchpad_login = command
 end
 
---: OfBrzLaunchpadLogout = { is = "brz launchpad-logout", words = List(String), places = List(Place) }
+--: OfBrzLaunchpadLogout = { is = "brz launchpad-logout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLaunchpadLogout, words.Argument)
 do
 	local command = {}
@@ -2700,7 +2700,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLaunchpadLogout)
-		return { is = "brz launchpad-logout", words = list, places = places }
+		return { is = "brz launchpad-logout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLaunchpadLogout))
@@ -2743,7 +2743,7 @@ do
 	M.launchpad_logout = command
 end
 
---: OfBrzLaunchpadOpen = { is = "brz launchpad-open", words = List(String), places = List(Place) }
+--: OfBrzLaunchpadOpen = { is = "brz launchpad-open", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLaunchpadOpen, words.Argument)
 do
 	local command = {}
@@ -2751,7 +2751,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLaunchpadOpen)
-		return { is = "brz launchpad-open", words = list, places = places }
+		return { is = "brz launchpad-open", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLaunchpadOpen))
@@ -2798,7 +2798,7 @@ do
 	M.launchpad_open = command
 end
 
---: OfBrzLinkTree = { is = "brz link-tree", words = List(String), places = List(Place) }
+--: OfBrzLinkTree = { is = "brz link-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLinkTree, words.Argument)
 do
 	local command = {}
@@ -2806,7 +2806,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLinkTree)
-		return { is = "brz link-tree", words = list, places = places }
+		return { is = "brz link-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLinkTree))
@@ -2849,7 +2849,7 @@ do
 	M.link_tree = command
 end
 
---: OfBrzLog = { is = "brz log", words = List(String), places = List(Place) }
+--: OfBrzLog = { is = "brz log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLog, words.Argument)
 do
 	local command = {}
@@ -2857,7 +2857,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLog)
-		return { is = "brz log", words = list, places = places }
+		return { is = "brz log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLog))
@@ -3032,7 +3032,7 @@ do
 	M.log = command
 end
 
---: OfBrzLpFindProposal = { is = "brz lp-find-proposal", words = List(String), places = List(Place) }
+--: OfBrzLpFindProposal = { is = "brz lp-find-proposal", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLpFindProposal, words.Argument)
 do
 	local command = {}
@@ -3040,7 +3040,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLpFindProposal)
-		return { is = "brz lp-find-proposal", words = list, places = places }
+		return { is = "brz lp-find-proposal", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLpFindProposal))
@@ -3088,7 +3088,7 @@ do
 	M.lp_find_proposal = command
 end
 
---: OfBrzLs = { is = "brz ls", words = List(String), places = List(Place) }
+--: OfBrzLs = { is = "brz ls", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLs, words.Argument)
 do
 	local command = {}
@@ -3096,7 +3096,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLs)
-		return { is = "brz ls", words = list, places = places }
+		return { is = "brz ls", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLs))
@@ -3182,7 +3182,7 @@ do
 	M.ls = command
 end
 
---: OfBrzMerge = { is = "brz merge", words = List(String), places = List(Place) }
+--: OfBrzMerge = { is = "brz merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzMerge, words.Argument)
 do
 	local command = {}
@@ -3190,7 +3190,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzMerge)
-		return { is = "brz merge", words = list, places = places }
+		return { is = "brz merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzMerge))
@@ -3301,7 +3301,7 @@ do
 	M.merge = command
 end
 
---: OfBrzMissing = { is = "brz missing", words = List(String), places = List(Place) }
+--: OfBrzMissing = { is = "brz missing", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzMissing, words.Argument)
 do
 	local command = {}
@@ -3309,7 +3309,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzMissing)
-		return { is = "brz missing", words = list, places = places }
+		return { is = "brz missing", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzMissing))
@@ -3416,7 +3416,7 @@ do
 	M.missing = command
 end
 
---: OfBrzMkdir = { is = "brz mkdir", words = List(String), places = List(Place) }
+--: OfBrzMkdir = { is = "brz mkdir", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzMkdir, words.Argument)
 do
 	local command = {}
@@ -3424,7 +3424,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzMkdir)
-		return { is = "brz mkdir", words = list, places = places }
+		return { is = "brz mkdir", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzMkdir))
@@ -3471,7 +3471,7 @@ do
 	M.mkdir = command
 end
 
---: OfBrzMv = { is = "brz mv", words = List(String), places = List(Place) }
+--: OfBrzMv = { is = "brz mv", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzMv, words.Argument)
 do
 	local command = {}
@@ -3479,7 +3479,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzMv)
-		return { is = "brz mv", words = list, places = places }
+		return { is = "brz mv", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzMv))
@@ -3534,7 +3534,7 @@ do
 	M.mv = command
 end
 
---: OfBrzNick = { is = "brz nick", words = List(String), places = List(Place) }
+--: OfBrzNick = { is = "brz nick", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzNick, words.Argument)
 do
 	local command = {}
@@ -3542,7 +3542,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzNick)
-		return { is = "brz nick", words = list, places = places }
+		return { is = "brz nick", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzNick))
@@ -3590,7 +3590,7 @@ do
 	M.nick = command
 end
 
---: OfBrzPack = { is = "brz pack", words = List(String), places = List(Place) }
+--: OfBrzPack = { is = "brz pack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPack, words.Argument)
 do
 	local command = {}
@@ -3598,7 +3598,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPack)
-		return { is = "brz pack", words = list, places = places }
+		return { is = "brz pack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPack))
@@ -3645,7 +3645,7 @@ do
 	M.pack = command
 end
 
---: OfBrzPatch = { is = "brz patch", words = List(String), places = List(Place) }
+--: OfBrzPatch = { is = "brz patch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPatch, words.Argument)
 do
 	local command = {}
@@ -3653,7 +3653,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPatch)
-		return { is = "brz patch", words = list, places = places }
+		return { is = "brz patch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPatch))
@@ -3705,7 +3705,7 @@ do
 	M.patch = command
 end
 
---: OfBrzPing = { is = "brz ping", words = List(String), places = List(Place) }
+--: OfBrzPing = { is = "brz ping", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPing, words.Argument)
 do
 	local command = {}
@@ -3713,7 +3713,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPing)
-		return { is = "brz ping", words = list, places = places }
+		return { is = "brz ping", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPing))
@@ -3756,7 +3756,7 @@ do
 	M.ping = command
 end
 
---: OfBrzPlugins = { is = "brz plugins", words = List(String), places = List(Place) }
+--: OfBrzPlugins = { is = "brz plugins", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPlugins, words.Argument)
 do
 	local command = {}
@@ -3764,7 +3764,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPlugins)
-		return { is = "brz plugins", words = list, places = places }
+		return { is = "brz plugins", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPlugins))
@@ -3807,7 +3807,7 @@ do
 	M.plugins = command
 end
 
---: OfBrzProposeMerge = { is = "brz propose-merge", words = List(String), places = List(Place) }
+--: OfBrzProposeMerge = { is = "brz propose-merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzProposeMerge, words.Argument)
 do
 	local command = {}
@@ -3815,7 +3815,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzProposeMerge)
-		return { is = "brz propose-merge", words = list, places = places }
+		return { is = "brz propose-merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzProposeMerge))
@@ -3935,7 +3935,7 @@ do
 	M.propose_merge = command
 end
 
---: OfBrzPublishDerived = { is = "brz publish-derived", words = List(String), places = List(Place) }
+--: OfBrzPublishDerived = { is = "brz publish-derived", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPublishDerived, words.Argument)
 do
 	local command = {}
@@ -3943,7 +3943,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPublishDerived)
-		return { is = "brz publish-derived", words = list, places = places }
+		return { is = "brz publish-derived", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPublishDerived))
@@ -4019,7 +4019,7 @@ do
 	M.publish_derived = command
 end
 
---: OfBrzPull = { is = "brz pull", words = List(String), places = List(Place) }
+--: OfBrzPull = { is = "brz pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPull, words.Argument)
 do
 	local command = {}
@@ -4027,7 +4027,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPull)
-		return { is = "brz pull", words = list, places = places }
+		return { is = "brz pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPull))
@@ -4105,7 +4105,7 @@ do
 	M.pull = command
 end
 
---: OfBrzPush = { is = "brz push", words = List(String), places = List(Place) }
+--: OfBrzPush = { is = "brz push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPush, words.Argument)
 do
 	local command = {}
@@ -4113,7 +4113,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPush)
-		return { is = "brz push", words = list, places = places }
+		return { is = "brz push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPush))
@@ -4216,7 +4216,7 @@ do
 	M.push = command
 end
 
---: OfBrzRebase = { is = "brz rebase", words = List(String), places = List(Place) }
+--: OfBrzRebase = { is = "brz rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRebase, words.Argument)
 do
 	local command = {}
@@ -4224,7 +4224,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRebase)
-		return { is = "brz rebase", words = list, places = places }
+		return { is = "brz rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRebase))
@@ -4315,7 +4315,7 @@ do
 	M.rebase = command
 end
 
---: OfBrzRebaseAbort = { is = "brz rebase-abort", words = List(String), places = List(Place) }
+--: OfBrzRebaseAbort = { is = "brz rebase-abort", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRebaseAbort, words.Argument)
 do
 	local command = {}
@@ -4323,7 +4323,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRebaseAbort)
-		return { is = "brz rebase-abort", words = list, places = places }
+		return { is = "brz rebase-abort", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRebaseAbort))
@@ -4371,7 +4371,7 @@ do
 	M.rebase_abort = command
 end
 
---: OfBrzRebaseContinue = { is = "brz rebase-continue", words = List(String), places = List(Place) }
+--: OfBrzRebaseContinue = { is = "brz rebase-continue", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRebaseContinue, words.Argument)
 do
 	local command = {}
@@ -4379,7 +4379,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRebaseContinue)
-		return { is = "brz rebase-continue", words = list, places = places }
+		return { is = "brz rebase-continue", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRebaseContinue))
@@ -4448,7 +4448,7 @@ do
 	M.rebase_continue = command
 end
 
---: OfBrzRebaseForeign = { is = "brz rebase-foreign", words = List(String), places = List(Place) }
+--: OfBrzRebaseForeign = { is = "brz rebase-foreign", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRebaseForeign, words.Argument)
 do
 	local command = {}
@@ -4456,7 +4456,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRebaseForeign)
-		return { is = "brz rebase-foreign", words = list, places = places }
+		return { is = "brz rebase-foreign", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRebaseForeign))
@@ -4509,7 +4509,7 @@ do
 	M.rebase_foreign = command
 end
 
---: OfBrzRebaseTodo = { is = "brz rebase-todo", words = List(String), places = List(Place) }
+--: OfBrzRebaseTodo = { is = "brz rebase-todo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRebaseTodo, words.Argument)
 do
 	local command = {}
@@ -4517,7 +4517,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRebaseTodo)
-		return { is = "brz rebase-todo", words = list, places = places }
+		return { is = "brz rebase-todo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRebaseTodo))
@@ -4565,7 +4565,7 @@ do
 	M.rebase_todo = command
 end
 
---: OfBrzReconcile = { is = "brz reconcile", words = List(String), places = List(Place) }
+--: OfBrzReconcile = { is = "brz reconcile", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzReconcile, words.Argument)
 do
 	local command = {}
@@ -4573,7 +4573,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzReconcile)
-		return { is = "brz reconcile", words = list, places = places }
+		return { is = "brz reconcile", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzReconcile))
@@ -4616,7 +4616,7 @@ do
 	M.reconcile = command
 end
 
---: OfBrzReconfigure = { is = "brz reconfigure", words = List(String), places = List(Place) }
+--: OfBrzReconfigure = { is = "brz reconfigure", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzReconfigure, words.Argument)
 do
 	local command = {}
@@ -4624,7 +4624,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzReconfigure)
-		return { is = "brz reconfigure", words = list, places = places }
+		return { is = "brz reconfigure", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzReconfigure))
@@ -4717,7 +4717,7 @@ do
 	M.reconfigure = command
 end
 
---: OfBrzRemerge = { is = "brz remerge", words = List(String), places = List(Place) }
+--: OfBrzRemerge = { is = "brz remerge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRemerge, words.Argument)
 do
 	local command = {}
@@ -4725,7 +4725,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRemerge)
-		return { is = "brz remerge", words = list, places = places }
+		return { is = "brz remerge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRemerge))
@@ -4797,7 +4797,7 @@ do
 	M.remerge = command
 end
 
---: OfBrzRemove = { is = "brz remove", words = List(String), places = List(Place) }
+--: OfBrzRemove = { is = "brz remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRemove, words.Argument)
 do
 	local command = {}
@@ -4805,7 +4805,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRemove)
-		return { is = "brz remove", words = list, places = places }
+		return { is = "brz remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRemove))
@@ -4864,7 +4864,7 @@ do
 	M.remove = command
 end
 
---: OfBrzRemoveBranch = { is = "brz remove-branch", words = List(String), places = List(Place) }
+--: OfBrzRemoveBranch = { is = "brz remove-branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRemoveBranch, words.Argument)
 do
 	local command = {}
@@ -4872,7 +4872,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRemoveBranch)
-		return { is = "brz remove-branch", words = list, places = places }
+		return { is = "brz remove-branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRemoveBranch))
@@ -4924,7 +4924,7 @@ do
 	M.remove_branch = command
 end
 
---: OfBrzRemoveTree = { is = "brz remove-tree", words = List(String), places = List(Place) }
+--: OfBrzRemoveTree = { is = "brz remove-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRemoveTree, words.Argument)
 do
 	local command = {}
@@ -4932,7 +4932,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRemoveTree)
-		return { is = "brz remove-tree", words = list, places = places }
+		return { is = "brz remove-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRemoveTree))
@@ -4979,7 +4979,7 @@ do
 	M.remove_tree = command
 end
 
---: OfBrzRenames = { is = "brz renames", words = List(String), places = List(Place) }
+--: OfBrzRenames = { is = "brz renames", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRenames, words.Argument)
 do
 	local command = {}
@@ -4987,7 +4987,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRenames)
-		return { is = "brz renames", words = list, places = places }
+		return { is = "brz renames", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRenames))
@@ -5030,7 +5030,7 @@ do
 	M.renames = command
 end
 
---: OfBrzResolve = { is = "brz resolve", words = List(String), places = List(Place) }
+--: OfBrzResolve = { is = "brz resolve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzResolve, words.Argument)
 do
 	local command = {}
@@ -5038,7 +5038,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzResolve)
-		return { is = "brz resolve", words = list, places = places }
+		return { is = "brz resolve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzResolve))
@@ -5111,7 +5111,7 @@ do
 	M.resolve = command
 end
 
---: OfBrzRevert = { is = "brz revert", words = List(String), places = List(Place) }
+--: OfBrzRevert = { is = "brz revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRevert, words.Argument)
 do
 	local command = {}
@@ -5119,7 +5119,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRevert)
-		return { is = "brz revert", words = list, places = places }
+		return { is = "brz revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRevert))
@@ -5175,7 +5175,7 @@ do
 	M.revert = command
 end
 
---: OfBrzRevno = { is = "brz revno", words = List(String), places = List(Place) }
+--: OfBrzRevno = { is = "brz revno", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRevno, words.Argument)
 do
 	local command = {}
@@ -5183,7 +5183,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRevno)
-		return { is = "brz revno", words = list, places = places }
+		return { is = "brz revno", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRevno))
@@ -5235,7 +5235,7 @@ do
 	M.revno = command
 end
 
---: OfBrzRoot = { is = "brz root", words = List(String), places = List(Place) }
+--: OfBrzRoot = { is = "brz root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRoot, words.Argument)
 do
 	local command = {}
@@ -5243,7 +5243,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRoot)
-		return { is = "brz root", words = list, places = places }
+		return { is = "brz root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRoot))
@@ -5286,7 +5286,7 @@ do
 	M.root = command
 end
 
---: OfBrzSend = { is = "brz send", words = List(String), places = List(Place) }
+--: OfBrzSend = { is = "brz send", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzSend, words.Argument)
 do
 	local command = {}
@@ -5294,7 +5294,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzSend)
-		return { is = "brz send", words = list, places = places }
+		return { is = "brz send", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzSend))
@@ -5388,7 +5388,7 @@ do
 	M.send = command
 end
 
---: OfBrzServe = { is = "brz serve", words = List(String), places = List(Place) }
+--: OfBrzServe = { is = "brz serve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzServe, words.Argument)
 do
 	local command = {}
@@ -5396,7 +5396,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzServe)
-		return { is = "brz serve", words = list, places = places }
+		return { is = "brz serve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzServe))
@@ -5488,7 +5488,7 @@ do
 	M.serve = command
 end
 
---: OfBrzShelve = { is = "brz shelve", words = List(String), places = List(Place) }
+--: OfBrzShelve = { is = "brz shelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzShelve, words.Argument)
 do
 	local command = {}
@@ -5496,7 +5496,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzShelve)
-		return { is = "brz shelve", words = list, places = places }
+		return { is = "brz shelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzShelve))
@@ -5570,7 +5570,7 @@ do
 	M.shelve = command
 end
 
---: OfBrzSignMyCommits = { is = "brz sign-my-commits", words = List(String), places = List(Place) }
+--: OfBrzSignMyCommits = { is = "brz sign-my-commits", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzSignMyCommits, words.Argument)
 do
 	local command = {}
@@ -5578,7 +5578,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzSignMyCommits)
-		return { is = "brz sign-my-commits", words = list, places = places }
+		return { is = "brz sign-my-commits", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzSignMyCommits))
@@ -5625,7 +5625,7 @@ do
 	M.sign_my_commits = command
 end
 
---: OfBrzSplit = { is = "brz split", words = List(String), places = List(Place) }
+--: OfBrzSplit = { is = "brz split", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzSplit, words.Argument)
 do
 	local command = {}
@@ -5633,7 +5633,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzSplit)
-		return { is = "brz split", words = list, places = places }
+		return { is = "brz split", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzSplit))
@@ -5676,7 +5676,7 @@ do
 	M.split = command
 end
 
---: OfBrzStatus = { is = "brz status", words = List(String), places = List(Place) }
+--: OfBrzStatus = { is = "brz status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzStatus, words.Argument)
 do
 	local command = {}
@@ -5684,7 +5684,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzStatus)
-		return { is = "brz status", words = list, places = places }
+		return { is = "brz status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzStatus))
@@ -5757,7 +5757,7 @@ do
 	M.status = command
 end
 
---: OfBrzSwitch = { is = "brz switch", words = List(String), places = List(Place) }
+--: OfBrzSwitch = { is = "brz switch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzSwitch, words.Argument)
 do
 	local command = {}
@@ -5765,7 +5765,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzSwitch)
-		return { is = "brz switch", words = list, places = places }
+		return { is = "brz switch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzSwitch))
@@ -5830,7 +5830,7 @@ do
 	M.switch = command
 end
 
---: OfBrzTag = { is = "brz tag", words = List(String), places = List(Place) }
+--: OfBrzTag = { is = "brz tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzTag, words.Argument)
 do
 	local command = {}
@@ -5838,7 +5838,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzTag)
-		return { is = "brz tag", words = list, places = places }
+		return { is = "brz tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzTag))
@@ -5899,7 +5899,7 @@ do
 	M.tag = command
 end
 
---: OfBrzTags = { is = "brz tags", words = List(String), places = List(Place) }
+--: OfBrzTags = { is = "brz tags", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzTags, words.Argument)
 do
 	local command = {}
@@ -5907,7 +5907,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzTags)
-		return { is = "brz tags", words = list, places = places }
+		return { is = "brz tags", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzTags))
@@ -5969,7 +5969,7 @@ do
 	M.tags = command
 end
 
---: OfBrzTestament = { is = "brz testament", words = List(String), places = List(Place) }
+--: OfBrzTestament = { is = "brz testament", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzTestament, words.Argument)
 do
 	local command = {}
@@ -5977,7 +5977,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzTestament)
-		return { is = "brz testament", words = list, places = places }
+		return { is = "brz testament", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzTestament))
@@ -6033,7 +6033,7 @@ do
 	M.testament = command
 end
 
---: OfBrzUnbind = { is = "brz unbind", words = List(String), places = List(Place) }
+--: OfBrzUnbind = { is = "brz unbind", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUnbind, words.Argument)
 do
 	local command = {}
@@ -6041,7 +6041,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUnbind)
-		return { is = "brz unbind", words = list, places = places }
+		return { is = "brz unbind", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUnbind))
@@ -6089,7 +6089,7 @@ do
 	M.unbind = command
 end
 
---: OfBrzUncommit = { is = "brz uncommit", words = List(String), places = List(Place) }
+--: OfBrzUncommit = { is = "brz uncommit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUncommit, words.Argument)
 do
 	local command = {}
@@ -6097,7 +6097,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUncommit)
-		return { is = "brz uncommit", words = list, places = places }
+		return { is = "brz uncommit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUncommit))
@@ -6161,7 +6161,7 @@ do
 	M.uncommit = command
 end
 
---: OfBrzUnshelve = { is = "brz unshelve", words = List(String), places = List(Place) }
+--: OfBrzUnshelve = { is = "brz unshelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUnshelve, words.Argument)
 do
 	local command = {}
@@ -6169,7 +6169,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUnshelve)
-		return { is = "brz unshelve", words = list, places = places }
+		return { is = "brz unshelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUnshelve))
@@ -6237,7 +6237,7 @@ do
 	M.unshelve = command
 end
 
---: OfBrzUpdate = { is = "brz update", words = List(String), places = List(Place) }
+--: OfBrzUpdate = { is = "brz update", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUpdate, words.Argument)
 do
 	local command = {}
@@ -6245,7 +6245,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUpdate)
-		return { is = "brz update", words = list, places = places }
+		return { is = "brz update", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUpdate))
@@ -6297,7 +6297,7 @@ do
 	M.update = command
 end
 
---: OfBrzUpgrade = { is = "brz upgrade", words = List(String), places = List(Place) }
+--: OfBrzUpgrade = { is = "brz upgrade", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUpgrade, words.Argument)
 do
 	local command = {}
@@ -6305,7 +6305,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUpgrade)
-		return { is = "brz upgrade", words = list, places = places }
+		return { is = "brz upgrade", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUpgrade))
@@ -6381,7 +6381,7 @@ do
 	M.upgrade = command
 end
 
---: OfBrzUpload = { is = "brz upload", words = List(String), places = List(Place) }
+--: OfBrzUpload = { is = "brz upload", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUpload, words.Argument)
 do
 	local command = {}
@@ -6389,7 +6389,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUpload)
-		return { is = "brz upload", words = list, places = places }
+		return { is = "brz upload", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUpload))
@@ -6458,7 +6458,7 @@ do
 	M.upload = command
 end
 
---: OfBrzVerifySignatures = { is = "brz verify-signatures", words = List(String), places = List(Place) }
+--: OfBrzVerifySignatures = { is = "brz verify-signatures", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzVerifySignatures, words.Argument)
 do
 	local command = {}
@@ -6466,7 +6466,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzVerifySignatures)
-		return { is = "brz verify-signatures", words = list, places = places }
+		return { is = "brz verify-signatures", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzVerifySignatures))
@@ -6519,7 +6519,7 @@ do
 	M.verify_signatures = command
 end
 
---: OfBrzVersion = { is = "brz version", words = List(String), places = List(Place) }
+--: OfBrzVersion = { is = "brz version", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzVersion, words.Argument)
 do
 	local command = {}
@@ -6527,7 +6527,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzVersion)
-		return { is = "brz version", words = list, places = places }
+		return { is = "brz version", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzVersion))
@@ -6574,7 +6574,7 @@ do
 	M.version = command
 end
 
---: OfBrzVersionInfo = { is = "brz version-info", words = List(String), places = List(Place) }
+--: OfBrzVersionInfo = { is = "brz version-info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzVersionInfo, words.Argument)
 do
 	local command = {}
@@ -6582,7 +6582,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzVersionInfo)
-		return { is = "brz version-info", words = list, places = places }
+		return { is = "brz version-info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzVersionInfo))
@@ -6672,7 +6672,7 @@ do
 	M.version_info = command
 end
 
---: OfBrzVersionInfoVersionInfo = { is = "brz version-info version-info", words = List(String), places = List(Place) }
+--: OfBrzVersionInfoVersionInfo = { is = "brz version-info version-info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzVersionInfoVersionInfo, words.Argument)
 do
 	local command = {}
@@ -6680,7 +6680,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzVersionInfoVersionInfo)
-		return { is = "brz version-info version-info", words = list, places = places }
+		return { is = "brz version-info version-info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzVersionInfoVersionInfo))
@@ -6716,7 +6716,7 @@ do
 	M.version_info_version_info = command
 end
 
---: OfBrzView = { is = "brz view", words = List(String), places = List(Place) }
+--: OfBrzView = { is = "brz view", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzView, words.Argument)
 do
 	local command = {}
@@ -6724,7 +6724,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzView)
-		return { is = "brz view", words = list, places = places }
+		return { is = "brz view", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzView))
@@ -6785,7 +6785,7 @@ do
 	M.view = command
 end
 
---: OfBrzWebOpen = { is = "brz web-open", words = List(String), places = List(Place) }
+--: OfBrzWebOpen = { is = "brz web-open", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzWebOpen, words.Argument)
 do
 	local command = {}
@@ -6793,7 +6793,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzWebOpen)
-		return { is = "brz web-open", words = list, places = places }
+		return { is = "brz web-open", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzWebOpen))
@@ -6840,7 +6840,7 @@ do
 	M.web_open = command
 end
 
---: OfBrzWhoami = { is = "brz whoami", words = List(String), places = List(Place) }
+--: OfBrzWhoami = { is = "brz whoami", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzWhoami, words.Argument)
 do
 	local command = {}
@@ -6848,7 +6848,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzWhoami)
-		return { is = "brz whoami", words = list, places = places }
+		return { is = "brz whoami", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzWhoami))
@@ -6904,7 +6904,7 @@ do
 	M.whoami = command
 end
 
---: OfBrzZshCompletion = { is = "brz zsh-completion", words = List(String), places = List(Place) }
+--: OfBrzZshCompletion = { is = "brz zsh-completion", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzZshCompletion, words.Argument)
 do
 	local command = {}
@@ -6912,7 +6912,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzZshCompletion)
-		return { is = "brz zsh-completion", words = list, places = places }
+		return { is = "brz zsh-completion", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzZshCompletion))

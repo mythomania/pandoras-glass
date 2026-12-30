@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfSystemdAnalyze = { is = "systemd-analyze", words = List(String), places = List(Place) }
+--: OfSystemdAnalyze = { is = "systemd-analyze", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSystemdAnalyze, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSystemdAnalyze)
-		return { is = "systemd-analyze", words = list, places = places }
+		return { is = "systemd-analyze", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSystemdAnalyze))

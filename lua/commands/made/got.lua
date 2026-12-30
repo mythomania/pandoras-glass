@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfGot = { is = "got", words = List(String), places = List(Place) }
+--: OfGot = { is = "got", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGot, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGot)
-		return { is = "got", words = list, places = places }
+		return { is = "got", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGot))
@@ -49,7 +49,7 @@ do
 	M.itself = command
 end
 
---: OfGotAdd = { is = "got add", words = List(String), places = List(Place) }
+--: OfGotAdd = { is = "got add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotAdd, words.Argument)
 do
 	local command = {}
@@ -57,7 +57,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotAdd)
-		return { is = "got add", words = list, places = places }
+		return { is = "got add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotAdd))
@@ -92,7 +92,7 @@ do
 	M.add = command
 end
 
---: OfGotBackout = { is = "got backout", words = List(String), places = List(Place) }
+--: OfGotBackout = { is = "got backout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotBackout, words.Argument)
 do
 	local command = {}
@@ -100,7 +100,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotBackout)
-		return { is = "got backout", words = list, places = places }
+		return { is = "got backout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotBackout))
@@ -135,7 +135,7 @@ do
 	M.backout = command
 end
 
---: OfGotBlame = { is = "got blame", words = List(String), places = List(Place) }
+--: OfGotBlame = { is = "got blame", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotBlame, words.Argument)
 do
 	local command = {}
@@ -143,7 +143,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotBlame)
-		return { is = "got blame", words = list, places = places }
+		return { is = "got blame", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotBlame))
@@ -180,7 +180,7 @@ do
 	M.blame = command
 end
 
---: OfGotBranch = { is = "got branch", words = List(String), places = List(Place) }
+--: OfGotBranch = { is = "got branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotBranch, words.Argument)
 do
 	local command = {}
@@ -188,7 +188,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotBranch)
-		return { is = "got branch", words = list, places = places }
+		return { is = "got branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotBranch))
@@ -242,7 +242,7 @@ do
 	M.branch = command
 end
 
---: OfGotCat = { is = "got cat", words = List(String), places = List(Place) }
+--: OfGotCat = { is = "got cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotCat, words.Argument)
 do
 	local command = {}
@@ -250,7 +250,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotCat)
-		return { is = "got cat", words = list, places = places }
+		return { is = "got cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotCat))
@@ -291,7 +291,7 @@ do
 	M.cat = command
 end
 
---: OfGotCheckout = { is = "got checkout", words = List(String), places = List(Place) }
+--: OfGotCheckout = { is = "got checkout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotCheckout, words.Argument)
 do
 	local command = {}
@@ -299,7 +299,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotCheckout)
-		return { is = "got checkout", words = list, places = places }
+		return { is = "got checkout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotCheckout))
@@ -349,7 +349,7 @@ do
 	M.checkout = command
 end
 
---: OfGotCherrypick = { is = "got cherrypick", words = List(String), places = List(Place) }
+--: OfGotCherrypick = { is = "got cherrypick", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotCherrypick, words.Argument)
 do
 	local command = {}
@@ -357,7 +357,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotCherrypick)
-		return { is = "got cherrypick", words = list, places = places }
+		return { is = "got cherrypick", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotCherrypick))
@@ -392,7 +392,7 @@ do
 	M.cherrypick = command
 end
 
---: OfGotClone = { is = "got clone", words = List(String), places = List(Place) }
+--: OfGotClone = { is = "got clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotClone, words.Argument)
 do
 	local command = {}
@@ -400,7 +400,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotClone)
-		return { is = "got clone", words = list, places = places }
+		return { is = "got clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotClone))
@@ -467,7 +467,7 @@ do
 	M.clone = command
 end
 
---: OfGotCommit = { is = "got commit", words = List(String), places = List(Place) }
+--: OfGotCommit = { is = "got commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotCommit, words.Argument)
 do
 	local command = {}
@@ -475,7 +475,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotCommit)
-		return { is = "got commit", words = list, places = places }
+		return { is = "got commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotCommit))
@@ -533,7 +533,7 @@ do
 	M.commit = command
 end
 
---: OfGotDiff = { is = "got diff", words = List(String), places = List(Place) }
+--: OfGotDiff = { is = "got diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotDiff, words.Argument)
 do
 	local command = {}
@@ -541,7 +541,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotDiff)
-		return { is = "got diff", words = list, places = places }
+		return { is = "got diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotDiff))
@@ -603,7 +603,7 @@ do
 	M.diff = command
 end
 
---: OfGotFetch = { is = "got fetch", words = List(String), places = List(Place) }
+--: OfGotFetch = { is = "got fetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotFetch, words.Argument)
 do
 	local command = {}
@@ -611,7 +611,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotFetch)
-		return { is = "got fetch", words = list, places = places }
+		return { is = "got fetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotFetch))
@@ -691,7 +691,7 @@ do
 	M.fetch = command
 end
 
---: OfGotHistedit = { is = "got histedit", words = List(String), places = List(Place) }
+--: OfGotHistedit = { is = "got histedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotHistedit, words.Argument)
 do
 	local command = {}
@@ -699,7 +699,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotHistedit)
-		return { is = "got histedit", words = list, places = places }
+		return { is = "got histedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotHistedit))
@@ -767,7 +767,7 @@ do
 	M.histedit = command
 end
 
---: OfGotImport = { is = "got import", words = List(String), places = List(Place) }
+--: OfGotImport = { is = "got import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotImport, words.Argument)
 do
 	local command = {}
@@ -775,7 +775,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotImport)
-		return { is = "got import", words = list, places = places }
+		return { is = "got import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotImport))
@@ -822,7 +822,7 @@ do
 	M.import = command
 end
 
---: OfGotInfo = { is = "got info", words = List(String), places = List(Place) }
+--: OfGotInfo = { is = "got info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotInfo, words.Argument)
 do
 	local command = {}
@@ -830,7 +830,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotInfo)
-		return { is = "got info", words = list, places = places }
+		return { is = "got info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotInfo))
@@ -857,7 +857,7 @@ do
 	M.info = command
 end
 
---: OfGotInit = { is = "got init", words = List(String), places = List(Place) }
+--: OfGotInit = { is = "got init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotInit, words.Argument)
 do
 	local command = {}
@@ -865,7 +865,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotInit)
-		return { is = "got init", words = list, places = places }
+		return { is = "got init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotInit))
@@ -902,7 +902,7 @@ do
 	M.init = command
 end
 
---: OfGotLog = { is = "got log", words = List(String), places = List(Place) }
+--: OfGotLog = { is = "got log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotLog, words.Argument)
 do
 	local command = {}
@@ -910,7 +910,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotLog)
-		return { is = "got log", words = list, places = places }
+		return { is = "got log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotLog))
@@ -995,7 +995,7 @@ do
 	M.log = command
 end
 
---: OfGotMerge = { is = "got merge", words = List(String), places = List(Place) }
+--: OfGotMerge = { is = "got merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotMerge, words.Argument)
 do
 	local command = {}
@@ -1003,7 +1003,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotMerge)
-		return { is = "got merge", words = list, places = places }
+		return { is = "got merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotMerge))
@@ -1050,7 +1050,7 @@ do
 	M.merge = command
 end
 
---: OfGotPatch = { is = "got patch", words = List(String), places = List(Place) }
+--: OfGotPatch = { is = "got patch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotPatch, words.Argument)
 do
 	local command = {}
@@ -1058,7 +1058,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotPatch)
-		return { is = "got patch", words = list, places = places }
+		return { is = "got patch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotPatch))
@@ -1103,7 +1103,7 @@ do
 	M.patch = command
 end
 
---: OfGotRebase = { is = "got rebase", words = List(String), places = List(Place) }
+--: OfGotRebase = { is = "got rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotRebase, words.Argument)
 do
 	local command = {}
@@ -1111,7 +1111,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotRebase)
-		return { is = "got rebase", words = list, places = places }
+		return { is = "got rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotRebase))
@@ -1158,7 +1158,7 @@ do
 	M.rebase = command
 end
 
---: OfGotRef = { is = "got ref", words = List(String), places = List(Place) }
+--: OfGotRef = { is = "got ref", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotRef, words.Argument)
 do
 	local command = {}
@@ -1166,7 +1166,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotRef)
-		return { is = "got ref", words = list, places = places }
+		return { is = "got ref", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotRef))
@@ -1220,7 +1220,7 @@ do
 	M.ref = command
 end
 
---: OfGotRemove = { is = "got remove", words = List(String), places = List(Place) }
+--: OfGotRemove = { is = "got remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotRemove, words.Argument)
 do
 	local command = {}
@@ -1228,7 +1228,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotRemove)
-		return { is = "got remove", words = list, places = places }
+		return { is = "got remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotRemove))
@@ -1276,7 +1276,7 @@ do
 	M.remove = command
 end
 
---: OfGotRevert = { is = "got revert", words = List(String), places = List(Place) }
+--: OfGotRevert = { is = "got revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotRevert, words.Argument)
 do
 	local command = {}
@@ -1284,7 +1284,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotRevert)
-		return { is = "got revert", words = list, places = places }
+		return { is = "got revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotRevert))
@@ -1324,7 +1324,7 @@ do
 	M.revert = command
 end
 
---: OfGotSend = { is = "got send", words = List(String), places = List(Place) }
+--: OfGotSend = { is = "got send", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotSend, words.Argument)
 do
 	local command = {}
@@ -1332,7 +1332,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotSend)
-		return { is = "got send", words = list, places = places }
+		return { is = "got send", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotSend))
@@ -1409,7 +1409,7 @@ do
 	M.send = command
 end
 
---: OfGotStage = { is = "got stage", words = List(String), places = List(Place) }
+--: OfGotStage = { is = "got stage", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotStage, words.Argument)
 do
 	local command = {}
@@ -1417,7 +1417,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotStage)
-		return { is = "got stage", words = list, places = places }
+		return { is = "got stage", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotStage))
@@ -1461,7 +1461,7 @@ do
 	M.stage = command
 end
 
---: OfGotStatus = { is = "got status", words = List(String), places = List(Place) }
+--: OfGotStatus = { is = "got status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotStatus, words.Argument)
 do
 	local command = {}
@@ -1469,7 +1469,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotStatus)
-		return { is = "got status", words = list, places = places }
+		return { is = "got status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotStatus))
@@ -1510,7 +1510,7 @@ do
 	M.status = command
 end
 
---: OfGotTag = { is = "got tag", words = List(String), places = List(Place) }
+--: OfGotTag = { is = "got tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotTag, words.Argument)
 do
 	local command = {}
@@ -1518,7 +1518,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotTag)
-		return { is = "got tag", words = list, places = places }
+		return { is = "got tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotTag))
@@ -1581,7 +1581,7 @@ do
 	M.tag = command
 end
 
---: OfGotTree = { is = "got tree", words = List(String), places = List(Place) }
+--: OfGotTree = { is = "got tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotTree, words.Argument)
 do
 	local command = {}
@@ -1589,7 +1589,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotTree)
-		return { is = "got tree", words = list, places = places }
+		return { is = "got tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotTree))
@@ -1634,7 +1634,7 @@ do
 	M.tree = command
 end
 
---: OfGotUnstage = { is = "got unstage", words = List(String), places = List(Place) }
+--: OfGotUnstage = { is = "got unstage", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotUnstage, words.Argument)
 do
 	local command = {}
@@ -1642,7 +1642,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotUnstage)
-		return { is = "got unstage", words = list, places = places }
+		return { is = "got unstage", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotUnstage))
@@ -1678,7 +1678,7 @@ do
 	M.unstage = command
 end
 
---: OfGotUpdate = { is = "got update", words = List(String), places = List(Place) }
+--: OfGotUpdate = { is = "got update", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGotUpdate, words.Argument)
 do
 	local command = {}
@@ -1686,7 +1686,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGotUpdate)
-		return { is = "got update", words = list, places = places }
+		return { is = "got update", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGotUpdate))

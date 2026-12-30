@@ -351,7 +351,7 @@ return function(tools)
 			crc = inflate.crc32(crc, piece) % 2 ^ 32
 			-- Films and pictures are packed already: it's tried only as long as it helps.
 			if at == #piece or packed_bytes < (at - #piece) * 0.95 then
-				local part = deflate.pack(piece, at >= #whole)
+				local part = deflate.compress_chunk(piece, at >= #whole)
 				packed[#packed + 1], packed_bytes = part, packed_bytes + #part
 			else packed_bytes = math.huge end
 			return nil
@@ -420,11 +420,11 @@ return function(tools)
 			local from, ones = at, is_long and four(ALL_ONES) or four(0)
 			put(archives.text(ENTRY .. two(entry.version_needed_to_extract) .. two(entry.flags) .. two(DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra))
 			next_({ before = before, size_bytes = nil, piece = function(text)
-				local packed = deflate.pack(text, false)
+				local packed = deflate.compress_chunk(text, false)
 				entry.crc, entry.size, entry.packed_bytes = inflate.crc32(entry.crc, text) % 2 ^ 32, entry.size + #text, entry.packed_bytes + #packed
 				return packed
 			end, after = function()
-				local last = deflate.pack("", true)
+				local last = deflate.compress_chunk("", true)
 				entry.packed_bytes = entry.packed_bytes + #last
 				local sizes = is_long and eight(entry.packed_bytes) .. eight(entry.size) or four(entry.packed_bytes) .. four(entry.size)
 				local text = last .. AFTER .. four(entry.crc) .. sizes

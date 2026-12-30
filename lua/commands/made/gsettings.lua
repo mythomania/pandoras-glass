@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfGsettings = { is = "gsettings", words = List(String), places = List(Place) }
+--: OfGsettings = { is = "gsettings", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGsettings, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGsettings)
-		return { is = "gsettings", words = list, places = places }
+		return { is = "gsettings", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGsettings))

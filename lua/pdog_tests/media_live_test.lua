@@ -78,7 +78,7 @@ function CHECKS.is_kept(world, of)
 	local progressed = false
 	local both = world.value(function(told)
 		local keeping = live.record_to_memory({ tools = world.tools, memory = memory }, source, { seconds = 60, bytes = 2 ^ 28 }, told)
-		keeping.follow_progress(function(progress)
+		keeping.subscribe_to_progress(function(progress)
 			if progress.completed_count >= 1 and not progressed then
 				progressed = true
 				keeping.finish()

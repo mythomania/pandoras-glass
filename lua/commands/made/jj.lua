@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfJj = { is = "jj", words = List(String), places = List(Place) }
+--: OfJj = { is = "jj", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJj, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJj)
-		return { is = "jj", words = list, places = places }
+		return { is = "jj", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJj))
@@ -98,7 +98,7 @@ do
 	M.itself = command
 end
 
---: OfJjAbandon = { is = "jj abandon", words = List(String), places = List(Place) }
+--: OfJjAbandon = { is = "jj abandon", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjAbandon, words.Argument)
 do
 	local command = {}
@@ -106,7 +106,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjAbandon)
-		return { is = "jj abandon", words = list, places = places }
+		return { is = "jj abandon", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjAbandon))
@@ -194,7 +194,7 @@ do
 	M.abandon = command
 end
 
---: OfJjAbsorb = { is = "jj absorb", words = List(String), places = List(Place) }
+--: OfJjAbsorb = { is = "jj absorb", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjAbsorb, words.Argument)
 do
 	local command = {}
@@ -202,7 +202,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjAbsorb)
-		return { is = "jj absorb", words = list, places = places }
+		return { is = "jj absorb", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjAbsorb))
@@ -301,7 +301,7 @@ do
 	M.absorb = command
 end
 
---: OfJjArrange = { is = "jj arrange", words = List(String), places = List(Place) }
+--: OfJjArrange = { is = "jj arrange", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjArrange, words.Argument)
 do
 	local command = {}
@@ -309,7 +309,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjArrange)
-		return { is = "jj arrange", words = list, places = places }
+		return { is = "jj arrange", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjArrange))
@@ -389,7 +389,7 @@ do
 	M.arrange = command
 end
 
---: OfJjBisect = { is = "jj bisect", words = List(String), places = List(Place) }
+--: OfJjBisect = { is = "jj bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBisect, words.Argument)
 do
 	local command = {}
@@ -397,7 +397,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBisect)
-		return { is = "jj bisect", words = list, places = places }
+		return { is = "jj bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBisect))
@@ -477,7 +477,7 @@ do
 	M.bisect = command
 end
 
---: OfJjBisectRun = { is = "jj bisect run", words = List(String), places = List(Place) }
+--: OfJjBisectRun = { is = "jj bisect run", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBisectRun, words.Argument)
 do
 	local command = {}
@@ -485,7 +485,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBisectRun)
-		return { is = "jj bisect run", words = list, places = places }
+		return { is = "jj bisect run", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBisectRun))
@@ -582,7 +582,7 @@ do
 	M.bisect_run = command
 end
 
---: OfJjBookmark = { is = "jj bookmark", words = List(String), places = List(Place) }
+--: OfJjBookmark = { is = "jj bookmark", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmark, words.Argument)
 do
 	local command = {}
@@ -590,7 +590,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmark)
-		return { is = "jj bookmark", words = list, places = places }
+		return { is = "jj bookmark", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmark))
@@ -670,7 +670,7 @@ do
 	M.bookmark = command
 end
 
---: OfJjBookmarkAdvance = { is = "jj bookmark advance", words = List(String), places = List(Place) }
+--: OfJjBookmarkAdvance = { is = "jj bookmark advance", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkAdvance, words.Argument)
 do
 	local command = {}
@@ -678,7 +678,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkAdvance)
-		return { is = "jj bookmark advance", words = list, places = places }
+		return { is = "jj bookmark advance", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkAdvance))
@@ -763,7 +763,7 @@ do
 	M.bookmark_advance = command
 end
 
---: OfJjBookmarkCreate = { is = "jj bookmark create", words = List(String), places = List(Place) }
+--: OfJjBookmarkCreate = { is = "jj bookmark create", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkCreate, words.Argument)
 do
 	local command = {}
@@ -771,7 +771,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkCreate)
-		return { is = "jj bookmark create", words = list, places = places }
+		return { is = "jj bookmark create", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkCreate))
@@ -856,7 +856,7 @@ do
 	M.bookmark_create = command
 end
 
---: OfJjBookmarkDelete = { is = "jj bookmark delete", words = List(String), places = List(Place) }
+--: OfJjBookmarkDelete = { is = "jj bookmark delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkDelete, words.Argument)
 do
 	local command = {}
@@ -864,7 +864,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkDelete)
-		return { is = "jj bookmark delete", words = list, places = places }
+		return { is = "jj bookmark delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkDelete))
@@ -944,7 +944,7 @@ do
 	M.bookmark_delete = command
 end
 
---: OfJjBookmarkForget = { is = "jj bookmark forget", words = List(String), places = List(Place) }
+--: OfJjBookmarkForget = { is = "jj bookmark forget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkForget, words.Argument)
 do
 	local command = {}
@@ -952,7 +952,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkForget)
-		return { is = "jj bookmark forget", words = list, places = places }
+		return { is = "jj bookmark forget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkForget))
@@ -1036,7 +1036,7 @@ do
 	M.bookmark_forget = command
 end
 
---: OfJjBookmarkList = { is = "jj bookmark list", words = List(String), places = List(Place) }
+--: OfJjBookmarkList = { is = "jj bookmark list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkList, words.Argument)
 do
 	local command = {}
@@ -1044,7 +1044,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkList)
-		return { is = "jj bookmark list", words = list, places = places }
+		return { is = "jj bookmark list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkList))
@@ -1156,7 +1156,7 @@ do
 	M.bookmark_list = command
 end
 
---: OfJjBookmarkMove = { is = "jj bookmark move", words = List(String), places = List(Place) }
+--: OfJjBookmarkMove = { is = "jj bookmark move", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkMove, words.Argument)
 do
 	local command = {}
@@ -1164,7 +1164,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkMove)
-		return { is = "jj bookmark move", words = list, places = places }
+		return { is = "jj bookmark move", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkMove))
@@ -1258,7 +1258,7 @@ do
 	M.bookmark_move = command
 end
 
---: OfJjBookmarkRename = { is = "jj bookmark rename", words = List(String), places = List(Place) }
+--: OfJjBookmarkRename = { is = "jj bookmark rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkRename, words.Argument)
 do
 	local command = {}
@@ -1266,7 +1266,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkRename)
-		return { is = "jj bookmark rename", words = list, places = places }
+		return { is = "jj bookmark rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkRename))
@@ -1350,7 +1350,7 @@ do
 	M.bookmark_rename = command
 end
 
---: OfJjBookmarkSet = { is = "jj bookmark set", words = List(String), places = List(Place) }
+--: OfJjBookmarkSet = { is = "jj bookmark set", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkSet, words.Argument)
 do
 	local command = {}
@@ -1358,7 +1358,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkSet)
-		return { is = "jj bookmark set", words = list, places = places }
+		return { is = "jj bookmark set", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkSet))
@@ -1447,7 +1447,7 @@ do
 	M.bookmark_set = command
 end
 
---: OfJjBookmarkTrack = { is = "jj bookmark track", words = List(String), places = List(Place) }
+--: OfJjBookmarkTrack = { is = "jj bookmark track", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkTrack, words.Argument)
 do
 	local command = {}
@@ -1455,7 +1455,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkTrack)
-		return { is = "jj bookmark track", words = list, places = places }
+		return { is = "jj bookmark track", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkTrack))
@@ -1540,7 +1540,7 @@ do
 	M.bookmark_track = command
 end
 
---: OfJjBookmarkUntrack = { is = "jj bookmark untrack", words = List(String), places = List(Place) }
+--: OfJjBookmarkUntrack = { is = "jj bookmark untrack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkUntrack, words.Argument)
 do
 	local command = {}
@@ -1548,7 +1548,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkUntrack)
-		return { is = "jj bookmark untrack", words = list, places = places }
+		return { is = "jj bookmark untrack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkUntrack))
@@ -1633,7 +1633,7 @@ do
 	M.bookmark_untrack = command
 end
 
---: OfJjCommit = { is = "jj commit", words = List(String), places = List(Place) }
+--: OfJjCommit = { is = "jj commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjCommit, words.Argument)
 do
 	local command = {}
@@ -1641,7 +1641,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjCommit)
-		return { is = "jj commit", words = list, places = places }
+		return { is = "jj commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjCommit))
@@ -1739,7 +1739,7 @@ do
 	M.commit = command
 end
 
---: OfJjConfig = { is = "jj config", words = List(String), places = List(Place) }
+--: OfJjConfig = { is = "jj config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfig, words.Argument)
 do
 	local command = {}
@@ -1747,7 +1747,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfig)
-		return { is = "jj config", words = list, places = places }
+		return { is = "jj config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfig))
@@ -1827,7 +1827,7 @@ do
 	M.config = command
 end
 
---: OfJjConfigEdit = { is = "jj config edit", words = List(String), places = List(Place) }
+--: OfJjConfigEdit = { is = "jj config edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigEdit, words.Argument)
 do
 	local command = {}
@@ -1835,7 +1835,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigEdit)
-		return { is = "jj config edit", words = list, places = places }
+		return { is = "jj config edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigEdit))
@@ -1932,7 +1932,7 @@ do
 	M.config_edit = command
 end
 
---: OfJjConfigGc = { is = "jj config gc", words = List(String), places = List(Place) }
+--: OfJjConfigGc = { is = "jj config gc", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigGc, words.Argument)
 do
 	local command = {}
@@ -1940,7 +1940,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigGc)
-		return { is = "jj config gc", words = list, places = places }
+		return { is = "jj config gc", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigGc))
@@ -2020,7 +2020,7 @@ do
 	M.config_gc = command
 end
 
---: OfJjConfigGet = { is = "jj config get", words = List(String), places = List(Place) }
+--: OfJjConfigGet = { is = "jj config get", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigGet, words.Argument)
 do
 	local command = {}
@@ -2028,7 +2028,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigGet)
-		return { is = "jj config get", words = list, places = places }
+		return { is = "jj config get", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigGet))
@@ -2108,7 +2108,7 @@ do
 	M.config_get = command
 end
 
---: OfJjConfigList = { is = "jj config list", words = List(String), places = List(Place) }
+--: OfJjConfigList = { is = "jj config list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigList, words.Argument)
 do
 	local command = {}
@@ -2116,7 +2116,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigList)
-		return { is = "jj config list", words = list, places = places }
+		return { is = "jj config list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigList))
@@ -2221,7 +2221,7 @@ do
 	M.config_list = command
 end
 
---: OfJjConfigPath = { is = "jj config path", words = List(String), places = List(Place) }
+--: OfJjConfigPath = { is = "jj config path", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigPath, words.Argument)
 do
 	local command = {}
@@ -2229,7 +2229,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigPath)
-		return { is = "jj config path", words = list, places = places }
+		return { is = "jj config path", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigPath))
@@ -2321,7 +2321,7 @@ do
 	M.config_path = command
 end
 
---: OfJjConfigSet = { is = "jj config set", words = List(String), places = List(Place) }
+--: OfJjConfigSet = { is = "jj config set", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigSet, words.Argument)
 do
 	local command = {}
@@ -2329,7 +2329,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigSet)
-		return { is = "jj config set", words = list, places = places }
+		return { is = "jj config set", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigSet))
@@ -2426,7 +2426,7 @@ do
 	M.config_set = command
 end
 
---: OfJjConfigUnset = { is = "jj config unset", words = List(String), places = List(Place) }
+--: OfJjConfigUnset = { is = "jj config unset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigUnset, words.Argument)
 do
 	local command = {}
@@ -2434,7 +2434,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigUnset)
-		return { is = "jj config unset", words = list, places = places }
+		return { is = "jj config unset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigUnset))
@@ -2531,7 +2531,7 @@ do
 	M.config_unset = command
 end
 
---: OfJjConverge = { is = "jj converge", words = List(String), places = List(Place) }
+--: OfJjConverge = { is = "jj converge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConverge, words.Argument)
 do
 	local command = {}
@@ -2539,7 +2539,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConverge)
-		return { is = "jj converge", words = list, places = places }
+		return { is = "jj converge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConverge))
@@ -2628,7 +2628,7 @@ do
 	M.converge = command
 end
 
---: OfJjDescribe = { is = "jj describe", words = List(String), places = List(Place) }
+--: OfJjDescribe = { is = "jj describe", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjDescribe, words.Argument)
 do
 	local command = {}
@@ -2636,7 +2636,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjDescribe)
-		return { is = "jj describe", words = list, places = places }
+		return { is = "jj describe", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjDescribe))
@@ -2729,7 +2729,7 @@ do
 	M.describe = command
 end
 
---: OfJjDiff = { is = "jj diff", words = List(String), places = List(Place) }
+--: OfJjDiff = { is = "jj diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjDiff, words.Argument)
 do
 	local command = {}
@@ -2737,7 +2737,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjDiff)
-		return { is = "jj diff", words = list, places = places }
+		return { is = "jj diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjDiff))
@@ -2884,7 +2884,7 @@ do
 	M.diff = command
 end
 
---: OfJjDiffedit = { is = "jj diffedit", words = List(String), places = List(Place) }
+--: OfJjDiffedit = { is = "jj diffedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjDiffedit, words.Argument)
 do
 	local command = {}
@@ -2892,7 +2892,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjDiffedit)
-		return { is = "jj diffedit", words = list, places = places }
+		return { is = "jj diffedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjDiffedit))
@@ -2996,7 +2996,7 @@ do
 	M.diffedit = command
 end
 
---: OfJjDuplicate = { is = "jj duplicate", words = List(String), places = List(Place) }
+--: OfJjDuplicate = { is = "jj duplicate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjDuplicate, words.Argument)
 do
 	local command = {}
@@ -3004,7 +3004,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjDuplicate)
-		return { is = "jj duplicate", words = list, places = places }
+		return { is = "jj duplicate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjDuplicate))
@@ -3099,7 +3099,7 @@ do
 	M.duplicate = command
 end
 
---: OfJjEdit = { is = "jj edit", words = List(String), places = List(Place) }
+--: OfJjEdit = { is = "jj edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjEdit, words.Argument)
 do
 	local command = {}
@@ -3107,7 +3107,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjEdit)
-		return { is = "jj edit", words = list, places = places }
+		return { is = "jj edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjEdit))
@@ -3187,7 +3187,7 @@ do
 	M.edit = command
 end
 
---: OfJjEvolog = { is = "jj evolog", words = List(String), places = List(Place) }
+--: OfJjEvolog = { is = "jj evolog", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjEvolog, words.Argument)
 do
 	local command = {}
@@ -3195,7 +3195,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjEvolog)
-		return { is = "jj evolog", words = list, places = places }
+		return { is = "jj evolog", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjEvolog))
@@ -3349,7 +3349,7 @@ do
 	M.evolog = command
 end
 
---: OfJjFile = { is = "jj file", words = List(String), places = List(Place) }
+--: OfJjFile = { is = "jj file", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFile, words.Argument)
 do
 	local command = {}
@@ -3357,7 +3357,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFile)
-		return { is = "jj file", words = list, places = places }
+		return { is = "jj file", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFile))
@@ -3437,7 +3437,7 @@ do
 	M.file = command
 end
 
---: OfJjFileAnnotate = { is = "jj file annotate", words = List(String), places = List(Place) }
+--: OfJjFileAnnotate = { is = "jj file annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileAnnotate, words.Argument)
 do
 	local command = {}
@@ -3445,7 +3445,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileAnnotate)
-		return { is = "jj file annotate", words = list, places = places }
+		return { is = "jj file annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileAnnotate))
@@ -3535,7 +3535,7 @@ do
 	M.file_annotate = command
 end
 
---: OfJjFileChmod = { is = "jj file chmod", words = List(String), places = List(Place) }
+--: OfJjFileChmod = { is = "jj file chmod", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileChmod, words.Argument)
 do
 	local command = {}
@@ -3543,7 +3543,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileChmod)
-		return { is = "jj file chmod", words = list, places = places }
+		return { is = "jj file chmod", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileChmod))
@@ -3628,7 +3628,7 @@ do
 	M.file_chmod = command
 end
 
---: OfJjFileDelete = { is = "jj file delete", words = List(String), places = List(Place) }
+--: OfJjFileDelete = { is = "jj file delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileDelete, words.Argument)
 do
 	local command = {}
@@ -3636,7 +3636,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileDelete)
-		return { is = "jj file delete", words = list, places = places }
+		return { is = "jj file delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileDelete))
@@ -3725,7 +3725,7 @@ do
 	M.file_delete = command
 end
 
---: OfJjFileEdit = { is = "jj file edit", words = List(String), places = List(Place) }
+--: OfJjFileEdit = { is = "jj file edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileEdit, words.Argument)
 do
 	local command = {}
@@ -3733,7 +3733,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileEdit)
-		return { is = "jj file edit", words = list, places = places }
+		return { is = "jj file edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileEdit))
@@ -3822,7 +3822,7 @@ do
 	M.file_edit = command
 end
 
---: OfJjFileList = { is = "jj file list", words = List(String), places = List(Place) }
+--: OfJjFileList = { is = "jj file list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileList, words.Argument)
 do
 	local command = {}
@@ -3830,7 +3830,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileList)
-		return { is = "jj file list", words = list, places = places }
+		return { is = "jj file list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileList))
@@ -3920,7 +3920,7 @@ do
 	M.file_list = command
 end
 
---: OfJjFileSearch = { is = "jj file search", words = List(String), places = List(Place) }
+--: OfJjFileSearch = { is = "jj file search", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileSearch, words.Argument)
 do
 	local command = {}
@@ -3928,7 +3928,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileSearch)
-		return { is = "jj file search", words = list, places = places }
+		return { is = "jj file search", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileSearch))
@@ -4038,7 +4038,7 @@ do
 	M.file_search = command
 end
 
---: OfJjFileShow = { is = "jj file show", words = List(String), places = List(Place) }
+--: OfJjFileShow = { is = "jj file show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileShow, words.Argument)
 do
 	local command = {}
@@ -4046,7 +4046,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileShow)
-		return { is = "jj file show", words = list, places = places }
+		return { is = "jj file show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileShow))
@@ -4136,7 +4136,7 @@ do
 	M.file_show = command
 end
 
---: OfJjFileTrack = { is = "jj file track", words = List(String), places = List(Place) }
+--: OfJjFileTrack = { is = "jj file track", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileTrack, words.Argument)
 do
 	local command = {}
@@ -4144,7 +4144,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileTrack)
-		return { is = "jj file track", words = list, places = places }
+		return { is = "jj file track", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileTrack))
@@ -4228,7 +4228,7 @@ do
 	M.file_track = command
 end
 
---: OfJjFileUntrack = { is = "jj file untrack", words = List(String), places = List(Place) }
+--: OfJjFileUntrack = { is = "jj file untrack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileUntrack, words.Argument)
 do
 	local command = {}
@@ -4236,7 +4236,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileUntrack)
-		return { is = "jj file untrack", words = list, places = places }
+		return { is = "jj file untrack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileUntrack))
@@ -4316,7 +4316,7 @@ do
 	M.file_untrack = command
 end
 
---: OfJjFix = { is = "jj fix", words = List(String), places = List(Place) }
+--: OfJjFix = { is = "jj fix", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFix, words.Argument)
 do
 	local command = {}
@@ -4324,7 +4324,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFix)
-		return { is = "jj fix", words = list, places = places }
+		return { is = "jj fix", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFix))
@@ -4417,7 +4417,7 @@ do
 	M.fix = command
 end
 
---: OfJjGerrit = { is = "jj gerrit", words = List(String), places = List(Place) }
+--: OfJjGerrit = { is = "jj gerrit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGerrit, words.Argument)
 do
 	local command = {}
@@ -4425,7 +4425,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGerrit)
-		return { is = "jj gerrit", words = list, places = places }
+		return { is = "jj gerrit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGerrit))
@@ -4505,7 +4505,7 @@ do
 	M.gerrit = command
 end
 
---: OfJjGerritUpload = { is = "jj gerrit upload", words = List(String), places = List(Place) }
+--: OfJjGerritUpload = { is = "jj gerrit upload", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGerritUpload, words.Argument)
 do
 	local command = {}
@@ -4513,7 +4513,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGerritUpload)
-		return { is = "jj gerrit upload", words = list, places = places }
+		return { is = "jj gerrit upload", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGerritUpload))
@@ -4711,7 +4711,7 @@ do
 	M.gerrit_upload = command
 end
 
---: OfJjGit = { is = "jj git", words = List(String), places = List(Place) }
+--: OfJjGit = { is = "jj git", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGit, words.Argument)
 do
 	local command = {}
@@ -4719,7 +4719,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGit)
-		return { is = "jj git", words = list, places = places }
+		return { is = "jj git", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGit))
@@ -4799,7 +4799,7 @@ do
 	M.git = command
 end
 
---: OfJjGitClone = { is = "jj git clone", words = List(String), places = List(Place) }
+--: OfJjGitClone = { is = "jj git clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitClone, words.Argument)
 do
 	local command = {}
@@ -4807,7 +4807,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitClone)
-		return { is = "jj git clone", words = list, places = places }
+		return { is = "jj git clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitClone))
@@ -4920,7 +4920,7 @@ do
 	M.git_clone = command
 end
 
---: OfJjGitColocation = { is = "jj git colocation", words = List(String), places = List(Place) }
+--: OfJjGitColocation = { is = "jj git colocation", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitColocation, words.Argument)
 do
 	local command = {}
@@ -4928,7 +4928,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitColocation)
-		return { is = "jj git colocation", words = list, places = places }
+		return { is = "jj git colocation", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitColocation))
@@ -5008,7 +5008,7 @@ do
 	M.git_colocation = command
 end
 
---: OfJjGitColocationDisable = { is = "jj git colocation disable", words = List(String), places = List(Place) }
+--: OfJjGitColocationDisable = { is = "jj git colocation disable", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitColocationDisable, words.Argument)
 do
 	local command = {}
@@ -5016,7 +5016,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitColocationDisable)
-		return { is = "jj git colocation disable", words = list, places = places }
+		return { is = "jj git colocation disable", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitColocationDisable))
@@ -5096,7 +5096,7 @@ do
 	M.git_colocation_disable = command
 end
 
---: OfJjGitColocationEnable = { is = "jj git colocation enable", words = List(String), places = List(Place) }
+--: OfJjGitColocationEnable = { is = "jj git colocation enable", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitColocationEnable, words.Argument)
 do
 	local command = {}
@@ -5104,7 +5104,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitColocationEnable)
-		return { is = "jj git colocation enable", words = list, places = places }
+		return { is = "jj git colocation enable", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitColocationEnable))
@@ -5184,7 +5184,7 @@ do
 	M.git_colocation_enable = command
 end
 
---: OfJjGitColocationStatus = { is = "jj git colocation status", words = List(String), places = List(Place) }
+--: OfJjGitColocationStatus = { is = "jj git colocation status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitColocationStatus, words.Argument)
 do
 	local command = {}
@@ -5192,7 +5192,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitColocationStatus)
-		return { is = "jj git colocation status", words = list, places = places }
+		return { is = "jj git colocation status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitColocationStatus))
@@ -5272,7 +5272,7 @@ do
 	M.git_colocation_status = command
 end
 
---: OfJjGitExport = { is = "jj git export", words = List(String), places = List(Place) }
+--: OfJjGitExport = { is = "jj git export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitExport, words.Argument)
 do
 	local command = {}
@@ -5280,7 +5280,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitExport)
-		return { is = "jj git export", words = list, places = places }
+		return { is = "jj git export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitExport))
@@ -5360,7 +5360,7 @@ do
 	M.git_export = command
 end
 
---: OfJjGitFetch = { is = "jj git fetch", words = List(String), places = List(Place) }
+--: OfJjGitFetch = { is = "jj git fetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitFetch, words.Argument)
 do
 	local command = {}
@@ -5368,7 +5368,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitFetch)
-		return { is = "jj git fetch", words = list, places = places }
+		return { is = "jj git fetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitFetch))
@@ -5471,7 +5471,7 @@ do
 	M.git_fetch = command
 end
 
---: OfJjGitImport = { is = "jj git import", words = List(String), places = List(Place) }
+--: OfJjGitImport = { is = "jj git import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitImport, words.Argument)
 do
 	local command = {}
@@ -5479,7 +5479,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitImport)
-		return { is = "jj git import", words = list, places = places }
+		return { is = "jj git import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitImport))
@@ -5559,7 +5559,7 @@ do
 	M.git_import = command
 end
 
---: OfJjGitInit = { is = "jj git init", words = List(String), places = List(Place) }
+--: OfJjGitInit = { is = "jj git init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitInit, words.Argument)
 do
 	local command = {}
@@ -5567,7 +5567,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitInit)
-		return { is = "jj git init", words = list, places = places }
+		return { is = "jj git init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitInit))
@@ -5665,7 +5665,7 @@ do
 	M.git_init = command
 end
 
---: OfJjGitPush = { is = "jj git push", words = List(String), places = List(Place) }
+--: OfJjGitPush = { is = "jj git push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitPush, words.Argument)
 do
 	local command = {}
@@ -5673,7 +5673,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitPush)
-		return { is = "jj git push", words = list, places = places }
+		return { is = "jj git push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitPush))
@@ -5816,7 +5816,7 @@ do
 	M.git_push = command
 end
 
---: OfJjGitRemote = { is = "jj git remote", words = List(String), places = List(Place) }
+--: OfJjGitRemote = { is = "jj git remote", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemote, words.Argument)
 do
 	local command = {}
@@ -5824,7 +5824,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemote)
-		return { is = "jj git remote", words = list, places = places }
+		return { is = "jj git remote", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemote))
@@ -5904,7 +5904,7 @@ do
 	M.git_remote = command
 end
 
---: OfJjGitRemoteAdd = { is = "jj git remote add", words = List(String), places = List(Place) }
+--: OfJjGitRemoteAdd = { is = "jj git remote add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemoteAdd, words.Argument)
 do
 	local command = {}
@@ -5912,7 +5912,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemoteAdd)
-		return { is = "jj git remote add", words = list, places = places }
+		return { is = "jj git remote add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemoteAdd))
@@ -5997,7 +5997,7 @@ do
 	M.git_remote_add = command
 end
 
---: OfJjGitRemoteList = { is = "jj git remote list", words = List(String), places = List(Place) }
+--: OfJjGitRemoteList = { is = "jj git remote list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemoteList, words.Argument)
 do
 	local command = {}
@@ -6005,7 +6005,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemoteList)
-		return { is = "jj git remote list", words = list, places = places }
+		return { is = "jj git remote list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemoteList))
@@ -6085,7 +6085,7 @@ do
 	M.git_remote_list = command
 end
 
---: OfJjGitRemoteRemove = { is = "jj git remote remove", words = List(String), places = List(Place) }
+--: OfJjGitRemoteRemove = { is = "jj git remote remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemoteRemove, words.Argument)
 do
 	local command = {}
@@ -6093,7 +6093,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemoteRemove)
-		return { is = "jj git remote remove", words = list, places = places }
+		return { is = "jj git remote remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemoteRemove))
@@ -6173,7 +6173,7 @@ do
 	M.git_remote_remove = command
 end
 
---: OfJjGitRemoteRename = { is = "jj git remote rename", words = List(String), places = List(Place) }
+--: OfJjGitRemoteRename = { is = "jj git remote rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemoteRename, words.Argument)
 do
 	local command = {}
@@ -6181,7 +6181,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemoteRename)
-		return { is = "jj git remote rename", words = list, places = places }
+		return { is = "jj git remote rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemoteRename))
@@ -6261,7 +6261,7 @@ do
 	M.git_remote_rename = command
 end
 
---: OfJjGitRemoteSetUrl = { is = "jj git remote set-url", words = List(String), places = List(Place) }
+--: OfJjGitRemoteSetUrl = { is = "jj git remote set-url", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemoteSetUrl, words.Argument)
 do
 	local command = {}
@@ -6269,7 +6269,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemoteSetUrl)
-		return { is = "jj git remote set-url", words = list, places = places }
+		return { is = "jj git remote set-url", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemoteSetUrl))
@@ -6359,7 +6359,7 @@ do
 	M.git_remote_set_url = command
 end
 
---: OfJjGitRoot = { is = "jj git root", words = List(String), places = List(Place) }
+--: OfJjGitRoot = { is = "jj git root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRoot, words.Argument)
 do
 	local command = {}
@@ -6367,7 +6367,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRoot)
-		return { is = "jj git root", words = list, places = places }
+		return { is = "jj git root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRoot))
@@ -6447,7 +6447,7 @@ do
 	M.git_root = command
 end
 
---: OfJjInterdiff = { is = "jj interdiff", words = List(String), places = List(Place) }
+--: OfJjInterdiff = { is = "jj interdiff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjInterdiff, words.Argument)
 do
 	local command = {}
@@ -6455,7 +6455,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjInterdiff)
-		return { is = "jj interdiff", words = list, places = places }
+		return { is = "jj interdiff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjInterdiff))
@@ -6592,7 +6592,7 @@ do
 	M.interdiff = command
 end
 
---: OfJjLog = { is = "jj log", words = List(String), places = List(Place) }
+--: OfJjLog = { is = "jj log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjLog, words.Argument)
 do
 	local command = {}
@@ -6600,7 +6600,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjLog)
-		return { is = "jj log", words = list, places = places }
+		return { is = "jj log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjLog))
@@ -6758,7 +6758,7 @@ do
 	M.log = command
 end
 
---: OfJjMetaedit = { is = "jj metaedit", words = List(String), places = List(Place) }
+--: OfJjMetaedit = { is = "jj metaedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjMetaedit, words.Argument)
 do
 	local command = {}
@@ -6766,7 +6766,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjMetaedit)
-		return { is = "jj metaedit", words = list, places = places }
+		return { is = "jj metaedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjMetaedit))
@@ -6877,7 +6877,7 @@ do
 	M.metaedit = command
 end
 
---: OfJjNew = { is = "jj new", words = List(String), places = List(Place) }
+--: OfJjNew = { is = "jj new", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjNew, words.Argument)
 do
 	local command = {}
@@ -6885,7 +6885,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjNew)
-		return { is = "jj new", words = list, places = places }
+		return { is = "jj new", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjNew))
@@ -6984,7 +6984,7 @@ do
 	M.new = command
 end
 
---: OfJjNext = { is = "jj next", words = List(String), places = List(Place) }
+--: OfJjNext = { is = "jj next", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjNext, words.Argument)
 do
 	local command = {}
@@ -6992,7 +6992,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjNext)
-		return { is = "jj next", words = list, places = places }
+		return { is = "jj next", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjNext))
@@ -7084,7 +7084,7 @@ do
 	M.next = command
 end
 
---: OfJjOperation = { is = "jj operation", words = List(String), places = List(Place) }
+--: OfJjOperation = { is = "jj operation", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperation, words.Argument)
 do
 	local command = {}
@@ -7092,7 +7092,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperation)
-		return { is = "jj operation", words = list, places = places }
+		return { is = "jj operation", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperation))
@@ -7172,7 +7172,7 @@ do
 	M.operation = command
 end
 
---: OfJjOperationAbandon = { is = "jj operation abandon", words = List(String), places = List(Place) }
+--: OfJjOperationAbandon = { is = "jj operation abandon", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationAbandon, words.Argument)
 do
 	local command = {}
@@ -7180,7 +7180,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationAbandon)
-		return { is = "jj operation abandon", words = list, places = places }
+		return { is = "jj operation abandon", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationAbandon))
@@ -7260,7 +7260,7 @@ do
 	M.operation_abandon = command
 end
 
---: OfJjOperationDiff = { is = "jj operation diff", words = List(String), places = List(Place) }
+--: OfJjOperationDiff = { is = "jj operation diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationDiff, words.Argument)
 do
 	local command = {}
@@ -7268,7 +7268,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationDiff)
-		return { is = "jj operation diff", words = list, places = places }
+		return { is = "jj operation diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationDiff))
@@ -7423,7 +7423,7 @@ do
 	M.operation_diff = command
 end
 
---: OfJjOperationIntegrate = { is = "jj operation integrate", words = List(String), places = List(Place) }
+--: OfJjOperationIntegrate = { is = "jj operation integrate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationIntegrate, words.Argument)
 do
 	local command = {}
@@ -7431,7 +7431,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationIntegrate)
-		return { is = "jj operation integrate", words = list, places = places }
+		return { is = "jj operation integrate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationIntegrate))
@@ -7511,7 +7511,7 @@ do
 	M.operation_integrate = command
 end
 
---: OfJjOperationLog = { is = "jj operation log", words = List(String), places = List(Place) }
+--: OfJjOperationLog = { is = "jj operation log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationLog, words.Argument)
 do
 	local command = {}
@@ -7519,7 +7519,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationLog)
-		return { is = "jj operation log", words = list, places = places }
+		return { is = "jj operation log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationLog))
@@ -7677,7 +7677,7 @@ do
 	M.operation_log = command
 end
 
---: OfJjOperationRestore = { is = "jj operation restore", words = List(String), places = List(Place) }
+--: OfJjOperationRestore = { is = "jj operation restore", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationRestore, words.Argument)
 do
 	local command = {}
@@ -7685,7 +7685,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationRestore)
-		return { is = "jj operation restore", words = list, places = places }
+		return { is = "jj operation restore", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationRestore))
@@ -7770,7 +7770,7 @@ do
 	M.operation_restore = command
 end
 
---: OfJjOperationRevert = { is = "jj operation revert", words = List(String), places = List(Place) }
+--: OfJjOperationRevert = { is = "jj operation revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationRevert, words.Argument)
 do
 	local command = {}
@@ -7778,7 +7778,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationRevert)
-		return { is = "jj operation revert", words = list, places = places }
+		return { is = "jj operation revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationRevert))
@@ -7863,7 +7863,7 @@ do
 	M.operation_revert = command
 end
 
---: OfJjOperationShow = { is = "jj operation show", words = List(String), places = List(Place) }
+--: OfJjOperationShow = { is = "jj operation show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationShow, words.Argument)
 do
 	local command = {}
@@ -7871,7 +7871,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationShow)
-		return { is = "jj operation show", words = list, places = places }
+		return { is = "jj operation show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationShow))
@@ -8020,7 +8020,7 @@ do
 	M.operation_show = command
 end
 
---: OfJjParallelize = { is = "jj parallelize", words = List(String), places = List(Place) }
+--: OfJjParallelize = { is = "jj parallelize", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjParallelize, words.Argument)
 do
 	local command = {}
@@ -8028,7 +8028,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjParallelize)
-		return { is = "jj parallelize", words = list, places = places }
+		return { is = "jj parallelize", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjParallelize))
@@ -8108,7 +8108,7 @@ do
 	M.parallelize = command
 end
 
---: OfJjPrev = { is = "jj prev", words = List(String), places = List(Place) }
+--: OfJjPrev = { is = "jj prev", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjPrev, words.Argument)
 do
 	local command = {}
@@ -8116,7 +8116,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjPrev)
-		return { is = "jj prev", words = list, places = places }
+		return { is = "jj prev", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjPrev))
@@ -8208,7 +8208,7 @@ do
 	M.prev = command
 end
 
---: OfJjRebase = { is = "jj rebase", words = List(String), places = List(Place) }
+--: OfJjRebase = { is = "jj rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRebase, words.Argument)
 do
 	local command = {}
@@ -8216,7 +8216,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRebase)
-		return { is = "jj rebase", words = list, places = places }
+		return { is = "jj rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRebase))
@@ -8338,7 +8338,7 @@ do
 	M.rebase = command
 end
 
---: OfJjRedo = { is = "jj redo", words = List(String), places = List(Place) }
+--: OfJjRedo = { is = "jj redo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRedo, words.Argument)
 do
 	local command = {}
@@ -8346,7 +8346,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRedo)
-		return { is = "jj redo", words = list, places = places }
+		return { is = "jj redo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRedo))
@@ -8430,7 +8430,7 @@ do
 	M.redo = command
 end
 
---: OfJjResolve = { is = "jj resolve", words = List(String), places = List(Place) }
+--: OfJjResolve = { is = "jj resolve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjResolve, words.Argument)
 do
 	local command = {}
@@ -8438,7 +8438,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjResolve)
-		return { is = "jj resolve", words = list, places = places }
+		return { is = "jj resolve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjResolve))
@@ -8532,7 +8532,7 @@ do
 	M.resolve = command
 end
 
---: OfJjRestore = { is = "jj restore", words = List(String), places = List(Place) }
+--: OfJjRestore = { is = "jj restore", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRestore, words.Argument)
 do
 	local command = {}
@@ -8540,7 +8540,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRestore)
-		return { is = "jj restore", words = list, places = places }
+		return { is = "jj restore", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRestore))
@@ -8648,7 +8648,7 @@ do
 	M.restore = command
 end
 
---: OfJjRevert = { is = "jj revert", words = List(String), places = List(Place) }
+--: OfJjRevert = { is = "jj revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRevert, words.Argument)
 do
 	local command = {}
@@ -8656,7 +8656,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRevert)
-		return { is = "jj revert", words = list, places = places }
+		return { is = "jj revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRevert))
@@ -8760,7 +8760,7 @@ do
 	M.revert = command
 end
 
---: OfJjRoot = { is = "jj root", words = List(String), places = List(Place) }
+--: OfJjRoot = { is = "jj root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRoot, words.Argument)
 do
 	local command = {}
@@ -8768,7 +8768,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRoot)
-		return { is = "jj root", words = list, places = places }
+		return { is = "jj root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRoot))
@@ -8848,7 +8848,7 @@ do
 	M.root = command
 end
 
---: OfJjRun = { is = "jj run", words = List(String), places = List(Place) }
+--: OfJjRun = { is = "jj run", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRun, words.Argument)
 do
 	local command = {}
@@ -8856,7 +8856,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRun)
-		return { is = "jj run", words = list, places = places }
+		return { is = "jj run", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRun))
@@ -8975,7 +8975,7 @@ do
 	M.run = command
 end
 
---: OfJjShow = { is = "jj show", words = List(String), places = List(Place) }
+--: OfJjShow = { is = "jj show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjShow, words.Argument)
 do
 	local command = {}
@@ -8983,7 +8983,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjShow)
-		return { is = "jj show", words = list, places = places }
+		return { is = "jj show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjShow))
@@ -9123,7 +9123,7 @@ do
 	M.show = command
 end
 
---: OfJjSign = { is = "jj sign", words = List(String), places = List(Place) }
+--: OfJjSign = { is = "jj sign", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSign, words.Argument)
 do
 	local command = {}
@@ -9131,7 +9131,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSign)
-		return { is = "jj sign", words = list, places = places }
+		return { is = "jj sign", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSign))
@@ -9221,7 +9221,7 @@ do
 	M.sign = command
 end
 
---: OfJjSimplifyParents = { is = "jj simplify-parents", words = List(String), places = List(Place) }
+--: OfJjSimplifyParents = { is = "jj simplify-parents", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSimplifyParents, words.Argument)
 do
 	local command = {}
@@ -9229,7 +9229,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSimplifyParents)
-		return { is = "jj simplify-parents", words = list, places = places }
+		return { is = "jj simplify-parents", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSimplifyParents))
@@ -9319,7 +9319,7 @@ do
 	M.simplify_parents = command
 end
 
---: OfJjSparse = { is = "jj sparse", words = List(String), places = List(Place) }
+--: OfJjSparse = { is = "jj sparse", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSparse, words.Argument)
 do
 	local command = {}
@@ -9327,7 +9327,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSparse)
-		return { is = "jj sparse", words = list, places = places }
+		return { is = "jj sparse", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSparse))
@@ -9407,7 +9407,7 @@ do
 	M.sparse = command
 end
 
---: OfJjSparseEdit = { is = "jj sparse edit", words = List(String), places = List(Place) }
+--: OfJjSparseEdit = { is = "jj sparse edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSparseEdit, words.Argument)
 do
 	local command = {}
@@ -9415,7 +9415,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSparseEdit)
-		return { is = "jj sparse edit", words = list, places = places }
+		return { is = "jj sparse edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSparseEdit))
@@ -9495,7 +9495,7 @@ do
 	M.sparse_edit = command
 end
 
---: OfJjSparseList = { is = "jj sparse list", words = List(String), places = List(Place) }
+--: OfJjSparseList = { is = "jj sparse list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSparseList, words.Argument)
 do
 	local command = {}
@@ -9503,7 +9503,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSparseList)
-		return { is = "jj sparse list", words = list, places = places }
+		return { is = "jj sparse list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSparseList))
@@ -9583,7 +9583,7 @@ do
 	M.sparse_list = command
 end
 
---: OfJjSparseReset = { is = "jj sparse reset", words = List(String), places = List(Place) }
+--: OfJjSparseReset = { is = "jj sparse reset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSparseReset, words.Argument)
 do
 	local command = {}
@@ -9591,7 +9591,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSparseReset)
-		return { is = "jj sparse reset", words = list, places = places }
+		return { is = "jj sparse reset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSparseReset))
@@ -9671,7 +9671,7 @@ do
 	M.sparse_reset = command
 end
 
---: OfJjSparseSet = { is = "jj sparse set", words = List(String), places = List(Place) }
+--: OfJjSparseSet = { is = "jj sparse set", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSparseSet, words.Argument)
 do
 	local command = {}
@@ -9679,7 +9679,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSparseSet)
-		return { is = "jj sparse set", words = list, places = places }
+		return { is = "jj sparse set", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSparseSet))
@@ -9773,7 +9773,7 @@ do
 	M.sparse_set = command
 end
 
---: OfJjSplit = { is = "jj split", words = List(String), places = List(Place) }
+--: OfJjSplit = { is = "jj split", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSplit, words.Argument)
 do
 	local command = {}
@@ -9781,7 +9781,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSplit)
-		return { is = "jj split", words = list, places = places }
+		return { is = "jj split", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSplit))
@@ -9903,7 +9903,7 @@ do
 	M.split = command
 end
 
---: OfJjSquash = { is = "jj squash", words = List(String), places = List(Place) }
+--: OfJjSquash = { is = "jj squash", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSquash, words.Argument)
 do
 	local command = {}
@@ -9911,7 +9911,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSquash)
-		return { is = "jj squash", words = list, places = places }
+		return { is = "jj squash", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSquash))
@@ -10047,7 +10047,7 @@ do
 	M.squash = command
 end
 
---: OfJjStatus = { is = "jj status", words = List(String), places = List(Place) }
+--: OfJjStatus = { is = "jj status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjStatus, words.Argument)
 do
 	local command = {}
@@ -10055,7 +10055,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjStatus)
-		return { is = "jj status", words = list, places = places }
+		return { is = "jj status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjStatus))
@@ -10135,7 +10135,7 @@ do
 	M.status = command
 end
 
---: OfJjTag = { is = "jj tag", words = List(String), places = List(Place) }
+--: OfJjTag = { is = "jj tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTag, words.Argument)
 do
 	local command = {}
@@ -10143,7 +10143,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTag)
-		return { is = "jj tag", words = list, places = places }
+		return { is = "jj tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTag))
@@ -10223,7 +10223,7 @@ do
 	M.tag = command
 end
 
---: OfJjTagDelete = { is = "jj tag delete", words = List(String), places = List(Place) }
+--: OfJjTagDelete = { is = "jj tag delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTagDelete, words.Argument)
 do
 	local command = {}
@@ -10231,7 +10231,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTagDelete)
-		return { is = "jj tag delete", words = list, places = places }
+		return { is = "jj tag delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTagDelete))
@@ -10311,7 +10311,7 @@ do
 	M.tag_delete = command
 end
 
---: OfJjTagList = { is = "jj tag list", words = List(String), places = List(Place) }
+--: OfJjTagList = { is = "jj tag list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTagList, words.Argument)
 do
 	local command = {}
@@ -10319,7 +10319,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTagList)
-		return { is = "jj tag list", words = list, places = places }
+		return { is = "jj tag list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTagList))
@@ -10431,7 +10431,7 @@ do
 	M.tag_list = command
 end
 
---: OfJjTagSet = { is = "jj tag set", words = List(String), places = List(Place) }
+--: OfJjTagSet = { is = "jj tag set", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTagSet, words.Argument)
 do
 	local command = {}
@@ -10439,7 +10439,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTagSet)
-		return { is = "jj tag set", words = list, places = places }
+		return { is = "jj tag set", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTagSet))
@@ -10528,7 +10528,7 @@ do
 	M.tag_set = command
 end
 
---: OfJjTagTrack = { is = "jj tag track", words = List(String), places = List(Place) }
+--: OfJjTagTrack = { is = "jj tag track", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTagTrack, words.Argument)
 do
 	local command = {}
@@ -10536,7 +10536,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTagTrack)
-		return { is = "jj tag track", words = list, places = places }
+		return { is = "jj tag track", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTagTrack))
@@ -10621,7 +10621,7 @@ do
 	M.tag_track = command
 end
 
---: OfJjTagUntrack = { is = "jj tag untrack", words = List(String), places = List(Place) }
+--: OfJjTagUntrack = { is = "jj tag untrack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTagUntrack, words.Argument)
 do
 	local command = {}
@@ -10629,7 +10629,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTagUntrack)
-		return { is = "jj tag untrack", words = list, places = places }
+		return { is = "jj tag untrack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTagUntrack))
@@ -10714,7 +10714,7 @@ do
 	M.tag_untrack = command
 end
 
---: OfJjUndo = { is = "jj undo", words = List(String), places = List(Place) }
+--: OfJjUndo = { is = "jj undo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUndo, words.Argument)
 do
 	local command = {}
@@ -10722,7 +10722,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUndo)
-		return { is = "jj undo", words = list, places = places }
+		return { is = "jj undo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUndo))
@@ -10806,7 +10806,7 @@ do
 	M.undo = command
 end
 
---: OfJjUnsign = { is = "jj unsign", words = List(String), places = List(Place) }
+--: OfJjUnsign = { is = "jj unsign", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUnsign, words.Argument)
 do
 	local command = {}
@@ -10814,7 +10814,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUnsign)
-		return { is = "jj unsign", words = list, places = places }
+		return { is = "jj unsign", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUnsign))
@@ -10899,7 +10899,7 @@ do
 	M.unsign = command
 end
 
---: OfJjUtil = { is = "jj util", words = List(String), places = List(Place) }
+--: OfJjUtil = { is = "jj util", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtil, words.Argument)
 do
 	local command = {}
@@ -10907,7 +10907,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtil)
-		return { is = "jj util", words = list, places = places }
+		return { is = "jj util", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtil))
@@ -10987,7 +10987,7 @@ do
 	M.util = command
 end
 
---: OfJjUtilBackend = { is = "jj util backend", words = List(String), places = List(Place) }
+--: OfJjUtilBackend = { is = "jj util backend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilBackend, words.Argument)
 do
 	local command = {}
@@ -10995,7 +10995,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilBackend)
-		return { is = "jj util backend", words = list, places = places }
+		return { is = "jj util backend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilBackend))
@@ -11075,7 +11075,7 @@ do
 	M.util_backend = command
 end
 
---: OfJjUtilBackendName = { is = "jj util backend name", words = List(String), places = List(Place) }
+--: OfJjUtilBackendName = { is = "jj util backend name", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilBackendName, words.Argument)
 do
 	local command = {}
@@ -11083,7 +11083,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilBackendName)
-		return { is = "jj util backend name", words = list, places = places }
+		return { is = "jj util backend name", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilBackendName))
@@ -11163,7 +11163,7 @@ do
 	M.util_backend_name = command
 end
 
---: OfJjUtilCompletion = { is = "jj util completion", words = List(String), places = List(Place) }
+--: OfJjUtilCompletion = { is = "jj util completion", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilCompletion, words.Argument)
 do
 	local command = {}
@@ -11171,7 +11171,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilCompletion)
-		return { is = "jj util completion", words = list, places = places }
+		return { is = "jj util completion", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilCompletion))
@@ -11251,7 +11251,7 @@ do
 	M.util_completion = command
 end
 
---: OfJjUtilConfigSchema = { is = "jj util config-schema", words = List(String), places = List(Place) }
+--: OfJjUtilConfigSchema = { is = "jj util config-schema", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilConfigSchema, words.Argument)
 do
 	local command = {}
@@ -11259,7 +11259,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilConfigSchema)
-		return { is = "jj util config-schema", words = list, places = places }
+		return { is = "jj util config-schema", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilConfigSchema))
@@ -11339,7 +11339,7 @@ do
 	M.util_config_schema = command
 end
 
---: OfJjUtilDiff = { is = "jj util diff", words = List(String), places = List(Place) }
+--: OfJjUtilDiff = { is = "jj util diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilDiff, words.Argument)
 do
 	local command = {}
@@ -11347,7 +11347,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilDiff)
-		return { is = "jj util diff", words = list, places = places }
+		return { is = "jj util diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilDiff))
@@ -11453,7 +11453,7 @@ do
 	M.util_diff = command
 end
 
---: OfJjUtilExec = { is = "jj util exec", words = List(String), places = List(Place) }
+--: OfJjUtilExec = { is = "jj util exec", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilExec, words.Argument)
 do
 	local command = {}
@@ -11461,7 +11461,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilExec)
-		return { is = "jj util exec", words = list, places = places }
+		return { is = "jj util exec", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilExec))
@@ -11541,7 +11541,7 @@ do
 	M.util_exec = command
 end
 
---: OfJjUtilGc = { is = "jj util gc", words = List(String), places = List(Place) }
+--: OfJjUtilGc = { is = "jj util gc", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilGc, words.Argument)
 do
 	local command = {}
@@ -11549,7 +11549,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilGc)
-		return { is = "jj util gc", words = list, places = places }
+		return { is = "jj util gc", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilGc))
@@ -11634,7 +11634,7 @@ do
 	M.util_gc = command
 end
 
---: OfJjUtilInstallManPages = { is = "jj util install-man-pages", words = List(String), places = List(Place) }
+--: OfJjUtilInstallManPages = { is = "jj util install-man-pages", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilInstallManPages, words.Argument)
 do
 	local command = {}
@@ -11642,7 +11642,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilInstallManPages)
-		return { is = "jj util install-man-pages", words = list, places = places }
+		return { is = "jj util install-man-pages", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilInstallManPages))
@@ -11722,7 +11722,7 @@ do
 	M.util_install_man_pages = command
 end
 
---: OfJjUtilMarkdownHelp = { is = "jj util markdown-help", words = List(String), places = List(Place) }
+--: OfJjUtilMarkdownHelp = { is = "jj util markdown-help", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilMarkdownHelp, words.Argument)
 do
 	local command = {}
@@ -11730,7 +11730,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilMarkdownHelp)
-		return { is = "jj util markdown-help", words = list, places = places }
+		return { is = "jj util markdown-help", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilMarkdownHelp))
@@ -11810,7 +11810,7 @@ do
 	M.util_markdown_help = command
 end
 
---: OfJjUtilSnapshot = { is = "jj util snapshot", words = List(String), places = List(Place) }
+--: OfJjUtilSnapshot = { is = "jj util snapshot", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilSnapshot, words.Argument)
 do
 	local command = {}
@@ -11818,7 +11818,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilSnapshot)
-		return { is = "jj util snapshot", words = list, places = places }
+		return { is = "jj util snapshot", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilSnapshot))
@@ -11898,7 +11898,7 @@ do
 	M.util_snapshot = command
 end
 
---: OfJjUtilSnapshotFi = { is = "jj util snapshot fi", words = List(String), places = List(Place) }
+--: OfJjUtilSnapshotFi = { is = "jj util snapshot fi", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilSnapshotFi, words.Argument)
 do
 	local command = {}
@@ -11906,7 +11906,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilSnapshotFi)
-		return { is = "jj util snapshot fi", words = list, places = places }
+		return { is = "jj util snapshot fi", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilSnapshotFi))
@@ -11957,7 +11957,7 @@ do
 	M.util_snapshot_fi = command
 end
 
---: OfJjVersion = { is = "jj version", words = List(String), places = List(Place) }
+--: OfJjVersion = { is = "jj version", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjVersion, words.Argument)
 do
 	local command = {}
@@ -11965,7 +11965,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjVersion)
-		return { is = "jj version", words = list, places = places }
+		return { is = "jj version", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjVersion))
@@ -12045,7 +12045,7 @@ do
 	M.version = command
 end
 
---: OfJjWorkspace = { is = "jj workspace", words = List(String), places = List(Place) }
+--: OfJjWorkspace = { is = "jj workspace", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspace, words.Argument)
 do
 	local command = {}
@@ -12053,7 +12053,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspace)
-		return { is = "jj workspace", words = list, places = places }
+		return { is = "jj workspace", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspace))
@@ -12133,7 +12133,7 @@ do
 	M.workspace = command
 end
 
---: OfJjWorkspaceAdd = { is = "jj workspace add", words = List(String), places = List(Place) }
+--: OfJjWorkspaceAdd = { is = "jj workspace add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceAdd, words.Argument)
 do
 	local command = {}
@@ -12141,7 +12141,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceAdd)
-		return { is = "jj workspace add", words = list, places = places }
+		return { is = "jj workspace add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceAdd))
@@ -12249,7 +12249,7 @@ do
 	M.workspace_add = command
 end
 
---: OfJjWorkspaceForget = { is = "jj workspace forget", words = List(String), places = List(Place) }
+--: OfJjWorkspaceForget = { is = "jj workspace forget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceForget, words.Argument)
 do
 	local command = {}
@@ -12257,7 +12257,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceForget)
-		return { is = "jj workspace forget", words = list, places = places }
+		return { is = "jj workspace forget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceForget))
@@ -12337,7 +12337,7 @@ do
 	M.workspace_forget = command
 end
 
---: OfJjWorkspaceList = { is = "jj workspace list", words = List(String), places = List(Place) }
+--: OfJjWorkspaceList = { is = "jj workspace list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceList, words.Argument)
 do
 	local command = {}
@@ -12345,7 +12345,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceList)
-		return { is = "jj workspace list", words = list, places = places }
+		return { is = "jj workspace list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceList))
@@ -12430,7 +12430,7 @@ do
 	M.workspace_list = command
 end
 
---: OfJjWorkspaceRemove = { is = "jj workspace remove", words = List(String), places = List(Place) }
+--: OfJjWorkspaceRemove = { is = "jj workspace remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceRemove, words.Argument)
 do
 	local command = {}
@@ -12438,7 +12438,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceRemove)
-		return { is = "jj workspace remove", words = list, places = places }
+		return { is = "jj workspace remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceRemove))
@@ -12518,7 +12518,7 @@ do
 	M.workspace_remove = command
 end
 
---: OfJjWorkspaceRename = { is = "jj workspace rename", words = List(String), places = List(Place) }
+--: OfJjWorkspaceRename = { is = "jj workspace rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceRename, words.Argument)
 do
 	local command = {}
@@ -12526,7 +12526,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceRename)
-		return { is = "jj workspace rename", words = list, places = places }
+		return { is = "jj workspace rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceRename))
@@ -12606,7 +12606,7 @@ do
 	M.workspace_rename = command
 end
 
---: OfJjWorkspaceRoot = { is = "jj workspace root", words = List(String), places = List(Place) }
+--: OfJjWorkspaceRoot = { is = "jj workspace root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceRoot, words.Argument)
 do
 	local command = {}
@@ -12614,7 +12614,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceRoot)
-		return { is = "jj workspace root", words = list, places = places }
+		return { is = "jj workspace root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceRoot))
@@ -12699,7 +12699,7 @@ do
 	M.workspace_root = command
 end
 
---: OfJjWorkspaceUpdateStale = { is = "jj workspace update-stale", words = List(String), places = List(Place) }
+--: OfJjWorkspaceUpdateStale = { is = "jj workspace update-stale", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceUpdateStale, words.Argument)
 do
 	local command = {}
@@ -12707,7 +12707,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceUpdateStale)
-		return { is = "jj workspace update-stale", words = list, places = places }
+		return { is = "jj workspace update-stale", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceUpdateStale))

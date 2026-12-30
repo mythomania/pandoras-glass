@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfJournalctl = { is = "journalctl", words = List(String), places = List(Place) }
+--: OfJournalctl = { is = "journalctl", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJournalctl, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJournalctl)
-		return { is = "journalctl", words = list, places = places }
+		return { is = "journalctl", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJournalctl))

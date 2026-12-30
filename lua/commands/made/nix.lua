@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfNixBuild = { is = "nix build", words = List(String), places = List(Place) }
+--: OfNixBuild = { is = "nix build", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixBuild, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixBuild)
-		return { is = "nix build", words = list, places = places }
+		return { is = "nix build", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixBuild))
@@ -227,7 +227,7 @@ do
 	M.build = command
 end
 
---: OfNixPathInfo = { is = "nix path-info", words = List(String), places = List(Place) }
+--: OfNixPathInfo = { is = "nix path-info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixPathInfo, words.Argument)
 do
 	local command = {}
@@ -235,7 +235,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixPathInfo)
-		return { is = "nix path-info", words = list, places = places }
+		return { is = "nix path-info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixPathInfo))
@@ -455,7 +455,7 @@ do
 	M.path_info = command
 end
 
---: OfNixProfileAdd = { is = "nix profile add", words = List(String), places = List(Place) }
+--: OfNixProfileAdd = { is = "nix profile add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileAdd, words.Argument)
 do
 	local command = {}
@@ -463,7 +463,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileAdd)
-		return { is = "nix profile add", words = list, places = places }
+		return { is = "nix profile add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileAdd))
@@ -495,7 +495,7 @@ do
 	M.profile_add = command
 end
 
---: OfNixProfileHistory = { is = "nix profile history", words = List(String), places = List(Place) }
+--: OfNixProfileHistory = { is = "nix profile history", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileHistory, words.Argument)
 do
 	local command = {}
@@ -503,7 +503,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileHistory)
-		return { is = "nix profile history", words = list, places = places }
+		return { is = "nix profile history", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileHistory))
@@ -535,7 +535,7 @@ do
 	M.profile_history = command
 end
 
---: OfNixProfileList = { is = "nix profile list", words = List(String), places = List(Place) }
+--: OfNixProfileList = { is = "nix profile list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileList, words.Argument)
 do
 	local command = {}
@@ -543,7 +543,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileList)
-		return { is = "nix profile list", words = list, places = places }
+		return { is = "nix profile list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileList))
@@ -579,7 +579,7 @@ do
 	M.profile_list = command
 end
 
---: OfNixProfileRemove = { is = "nix profile remove", words = List(String), places = List(Place) }
+--: OfNixProfileRemove = { is = "nix profile remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileRemove, words.Argument)
 do
 	local command = {}
@@ -587,7 +587,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileRemove)
-		return { is = "nix profile remove", words = list, places = places }
+		return { is = "nix profile remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileRemove))
@@ -619,7 +619,7 @@ do
 	M.profile_remove = command
 end
 
---: OfNixProfileRollback = { is = "nix profile rollback", words = List(String), places = List(Place) }
+--: OfNixProfileRollback = { is = "nix profile rollback", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileRollback, words.Argument)
 do
 	local command = {}
@@ -627,7 +627,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileRollback)
-		return { is = "nix profile rollback", words = list, places = places }
+		return { is = "nix profile rollback", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileRollback))
@@ -664,7 +664,7 @@ do
 	M.profile_rollback = command
 end
 
---: OfNixProfileUpgrade = { is = "nix profile upgrade", words = List(String), places = List(Place) }
+--: OfNixProfileUpgrade = { is = "nix profile upgrade", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileUpgrade, words.Argument)
 do
 	local command = {}
@@ -672,7 +672,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileUpgrade)
-		return { is = "nix profile upgrade", words = list, places = places }
+		return { is = "nix profile upgrade", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileUpgrade))
@@ -708,7 +708,7 @@ do
 	M.profile_upgrade = command
 end
 
---: OfNixSearch = { is = "nix search", words = List(String), places = List(Place) }
+--: OfNixSearch = { is = "nix search", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixSearch, words.Argument)
 do
 	local command = {}
@@ -716,7 +716,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixSearch)
-		return { is = "nix search", words = list, places = places }
+		return { is = "nix search", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixSearch))
@@ -904,7 +904,7 @@ do
 	M.search = command
 end
 
---: OfNixStoreCat = { is = "nix store cat", words = List(String), places = List(Place) }
+--: OfNixStoreCat = { is = "nix store cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixStoreCat, words.Argument)
 do
 	local command = {}
@@ -912,7 +912,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixStoreCat)
-		return { is = "nix store cat", words = list, places = places }
+		return { is = "nix store cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixStoreCat))
@@ -943,7 +943,7 @@ do
 	M.store_cat = command
 end
 
---: OfNixStoreDiffClosures = { is = "nix store diff-closures", words = List(String), places = List(Place) }
+--: OfNixStoreDiffClosures = { is = "nix store diff-closures", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixStoreDiffClosures, words.Argument)
 do
 	local command = {}
@@ -951,7 +951,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixStoreDiffClosures)
-		return { is = "nix store diff-closures", words = list, places = places }
+		return { is = "nix store diff-closures", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixStoreDiffClosures))

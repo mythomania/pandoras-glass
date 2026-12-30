@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfGit = { is = "git", words = List(String), places = List(Place) }
+--: OfGit = { is = "git", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGit, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGit)
-		return { is = "git", words = list, places = places }
+		return { is = "git", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGit))
@@ -158,7 +158,7 @@ do
 	M.itself = command
 end
 
---: OfGitAdd = { is = "git add", words = List(String), places = List(Place) }
+--: OfGitAdd = { is = "git add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitAdd, words.Argument)
 do
 	local command = {}
@@ -166,7 +166,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitAdd)
-		return { is = "git add", words = list, places = places }
+		return { is = "git add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitAdd))
@@ -313,7 +313,7 @@ do
 	M.add = command
 end
 
---: OfGitAm = { is = "git am", words = List(String), places = List(Place) }
+--: OfGitAm = { is = "git am", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitAm, words.Argument)
 do
 	local command = {}
@@ -321,7 +321,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitAm)
-		return { is = "git am", words = list, places = places }
+		return { is = "git am", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitAm))
@@ -533,7 +533,7 @@ do
 	M.am = command
 end
 
---: OfGitAnnotate = { is = "git annotate", words = List(String), places = List(Place) }
+--: OfGitAnnotate = { is = "git annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitAnnotate, words.Argument)
 do
 	local command = {}
@@ -541,7 +541,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitAnnotate)
-		return { is = "git annotate", words = list, places = places }
+		return { is = "git annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitAnnotate))
@@ -679,7 +679,7 @@ do
 	M.annotate = command
 end
 
---: OfGitApply = { is = "git apply", words = List(String), places = List(Place) }
+--: OfGitApply = { is = "git apply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitApply, words.Argument)
 do
 	local command = {}
@@ -687,7 +687,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitApply)
-		return { is = "git apply", words = list, places = places }
+		return { is = "git apply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitApply))
@@ -857,7 +857,7 @@ do
 	M.apply = command
 end
 
---: OfGitArchimport = { is = "git archimport", words = List(String), places = List(Place) }
+--: OfGitArchimport = { is = "git archimport", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitArchimport, words.Argument)
 do
 	local command = {}
@@ -865,7 +865,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitArchimport)
-		return { is = "git archimport", words = list, places = places }
+		return { is = "git archimport", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitArchimport))
@@ -926,7 +926,7 @@ do
 	M.archimport = command
 end
 
---: OfGitArchive = { is = "git archive", words = List(String), places = List(Place) }
+--: OfGitArchive = { is = "git archive", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitArchive, words.Argument)
 do
 	local command = {}
@@ -934,7 +934,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitArchive)
-		return { is = "git archive", words = list, places = places }
+		return { is = "git archive", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitArchive))
@@ -1017,7 +1017,7 @@ do
 	M.archive = command
 end
 
---: OfGitBackfill = { is = "git backfill", words = List(String), places = List(Place) }
+--: OfGitBackfill = { is = "git backfill", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitBackfill, words.Argument)
 do
 	local command = {}
@@ -1025,7 +1025,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitBackfill)
-		return { is = "git backfill", words = list, places = places }
+		return { is = "git backfill", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitBackfill))
@@ -1073,7 +1073,7 @@ do
 	M.backfill = command
 end
 
---: OfGitBisect = { is = "git bisect", words = List(String), places = List(Place) }
+--: OfGitBisect = { is = "git bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitBisect, words.Argument)
 do
 	local command = {}
@@ -1081,7 +1081,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitBisect)
-		return { is = "git bisect", words = list, places = places }
+		return { is = "git bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitBisect))
@@ -1126,7 +1126,7 @@ do
 	M.bisect = command
 end
 
---: OfGitBlame = { is = "git blame", words = List(String), places = List(Place) }
+--: OfGitBlame = { is = "git blame", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitBlame, words.Argument)
 do
 	local command = {}
@@ -1134,7 +1134,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitBlame)
-		return { is = "git blame", words = list, places = places }
+		return { is = "git blame", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitBlame))
@@ -1310,7 +1310,7 @@ do
 	M.blame = command
 end
 
---: OfGitBranch = { is = "git branch", words = List(String), places = List(Place) }
+--: OfGitBranch = { is = "git branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitBranch, words.Argument)
 do
 	local command = {}
@@ -1318,7 +1318,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitBranch)
-		return { is = "git branch", words = list, places = places }
+		return { is = "git branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitBranch))
@@ -1529,7 +1529,7 @@ do
 	M.branch = command
 end
 
---: OfGitBugreport = { is = "git bugreport", words = List(String), places = List(Place) }
+--: OfGitBugreport = { is = "git bugreport", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitBugreport, words.Argument)
 do
 	local command = {}
@@ -1537,7 +1537,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitBugreport)
-		return { is = "git bugreport", words = list, places = places }
+		return { is = "git bugreport", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitBugreport))
@@ -1591,7 +1591,7 @@ do
 	M.bugreport = command
 end
 
---: OfGitBundle = { is = "git bundle", words = List(String), places = List(Place) }
+--: OfGitBundle = { is = "git bundle", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitBundle, words.Argument)
 do
 	local command = {}
@@ -1599,7 +1599,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitBundle)
-		return { is = "git bundle", words = list, places = places }
+		return { is = "git bundle", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitBundle))
@@ -1643,7 +1643,7 @@ do
 	M.bundle = command
 end
 
---: OfGitCatFile = { is = "git cat-file", words = List(String), places = List(Place) }
+--: OfGitCatFile = { is = "git cat-file", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCatFile, words.Argument)
 do
 	local command = {}
@@ -1651,7 +1651,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCatFile)
-		return { is = "git cat-file", words = list, places = places }
+		return { is = "git cat-file", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCatFile))
@@ -1783,7 +1783,7 @@ do
 	M.cat_file = command
 end
 
---: OfGitCheckAttr = { is = "git check-attr", words = List(String), places = List(Place) }
+--: OfGitCheckAttr = { is = "git check-attr", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCheckAttr, words.Argument)
 do
 	local command = {}
@@ -1791,7 +1791,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCheckAttr)
-		return { is = "git check-attr", words = list, places = places }
+		return { is = "git check-attr", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCheckAttr))
@@ -1843,7 +1843,7 @@ do
 	M.check_attr = command
 end
 
---: OfGitCheckIgnore = { is = "git check-ignore", words = List(String), places = List(Place) }
+--: OfGitCheckIgnore = { is = "git check-ignore", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCheckIgnore, words.Argument)
 do
 	local command = {}
@@ -1851,7 +1851,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCheckIgnore)
-		return { is = "git check-ignore", words = list, places = places }
+		return { is = "git check-ignore", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCheckIgnore))
@@ -1902,7 +1902,7 @@ do
 	M.check_ignore = command
 end
 
---: OfGitCheckMailmap = { is = "git check-mailmap", words = List(String), places = List(Place) }
+--: OfGitCheckMailmap = { is = "git check-mailmap", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCheckMailmap, words.Argument)
 do
 	local command = {}
@@ -1910,7 +1910,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCheckMailmap)
-		return { is = "git check-mailmap", words = list, places = places }
+		return { is = "git check-mailmap", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCheckMailmap))
@@ -1951,7 +1951,7 @@ do
 	M.check_mailmap = command
 end
 
---: OfGitCheckRefFormat = { is = "git check-ref-format", words = List(String), places = List(Place) }
+--: OfGitCheckRefFormat = { is = "git check-ref-format", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCheckRefFormat, words.Argument)
 do
 	local command = {}
@@ -1959,7 +1959,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCheckRefFormat)
-		return { is = "git check-ref-format", words = list, places = places }
+		return { is = "git check-ref-format", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCheckRefFormat))
@@ -2006,7 +2006,7 @@ do
 	M.check_ref_format = command
 end
 
---: OfGitCheckout = { is = "git checkout", words = List(String), places = List(Place) }
+--: OfGitCheckout = { is = "git checkout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCheckout, words.Argument)
 do
 	local command = {}
@@ -2014,7 +2014,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCheckout)
-		return { is = "git checkout", words = list, places = places }
+		return { is = "git checkout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCheckout))
@@ -2181,7 +2181,7 @@ do
 	M.checkout = command
 end
 
---: OfGitCheckoutCheckout = { is = "git checkout checkout", words = List(String), places = List(Place) }
+--: OfGitCheckoutCheckout = { is = "git checkout checkout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCheckoutCheckout, words.Argument)
 do
 	local command = {}
@@ -2189,7 +2189,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCheckoutCheckout)
-		return { is = "git checkout checkout", words = list, places = places }
+		return { is = "git checkout checkout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCheckoutCheckout))
@@ -2268,7 +2268,7 @@ do
 	M.checkout_checkout = command
 end
 
---: OfGitCheckoutIndex = { is = "git checkout-index", words = List(String), places = List(Place) }
+--: OfGitCheckoutIndex = { is = "git checkout-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCheckoutIndex, words.Argument)
 do
 	local command = {}
@@ -2276,7 +2276,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCheckoutIndex)
-		return { is = "git checkout-index", words = list, places = places }
+		return { is = "git checkout-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCheckoutIndex))
@@ -2349,7 +2349,7 @@ do
 	M.checkout_index = command
 end
 
---: OfGitCherry = { is = "git cherry", words = List(String), places = List(Place) }
+--: OfGitCherry = { is = "git cherry", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCherry, words.Argument)
 do
 	local command = {}
@@ -2357,7 +2357,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCherry)
-		return { is = "git cherry", words = list, places = places }
+		return { is = "git cherry", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCherry))
@@ -2388,7 +2388,7 @@ do
 	M.cherry = command
 end
 
---: OfGitCherryPick = { is = "git cherry-pick", words = List(String), places = List(Place) }
+--: OfGitCherryPick = { is = "git cherry-pick", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCherryPick, words.Argument)
 do
 	local command = {}
@@ -2396,7 +2396,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCherryPick)
-		return { is = "git cherry-pick", words = list, places = places }
+		return { is = "git cherry-pick", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCherryPick))
@@ -2521,7 +2521,7 @@ do
 	M.cherry_pick = command
 end
 
---: OfGitCitool = { is = "git citool", words = List(String), places = List(Place) }
+--: OfGitCitool = { is = "git citool", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCitool, words.Argument)
 do
 	local command = {}
@@ -2529,7 +2529,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCitool)
-		return { is = "git citool", words = list, places = places }
+		return { is = "git citool", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCitool))
@@ -2556,7 +2556,7 @@ do
 	M.citool = command
 end
 
---: OfGitClean = { is = "git clean", words = List(String), places = List(Place) }
+--: OfGitClean = { is = "git clean", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitClean, words.Argument)
 do
 	local command = {}
@@ -2564,7 +2564,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitClean)
-		return { is = "git clean", words = list, places = places }
+		return { is = "git clean", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitClean))
@@ -2624,7 +2624,7 @@ do
 	M.clean = command
 end
 
---: OfGitClone = { is = "git clone", words = List(String), places = List(Place) }
+--: OfGitClone = { is = "git clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitClone, words.Argument)
 do
 	local command = {}
@@ -2632,7 +2632,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitClone)
-		return { is = "git clone", words = list, places = places }
+		return { is = "git clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitClone))
@@ -2837,7 +2837,7 @@ do
 	M.clone = command
 end
 
---: OfGitColumn = { is = "git column", words = List(String), places = List(Place) }
+--: OfGitColumn = { is = "git column", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitColumn, words.Argument)
 do
 	local command = {}
@@ -2845,7 +2845,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitColumn)
-		return { is = "git column", words = list, places = places }
+		return { is = "git column", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitColumn))
@@ -2907,7 +2907,7 @@ do
 	M.column = command
 end
 
---: OfGitCommit = { is = "git commit", words = List(String), places = List(Place) }
+--: OfGitCommit = { is = "git commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCommit, words.Argument)
 do
 	local command = {}
@@ -2915,7 +2915,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCommit)
-		return { is = "git commit", words = list, places = places }
+		return { is = "git commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCommit))
@@ -3138,7 +3138,7 @@ do
 	M.commit = command
 end
 
---: OfGitCommitGraph = { is = "git commit-graph", words = List(String), places = List(Place) }
+--: OfGitCommitGraph = { is = "git commit-graph", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCommitGraph, words.Argument)
 do
 	local command = {}
@@ -3146,7 +3146,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCommitGraph)
-		return { is = "git commit-graph", words = list, places = places }
+		return { is = "git commit-graph", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCommitGraph))
@@ -3194,7 +3194,7 @@ do
 	M.commit_graph = command
 end
 
---: OfGitCommitGraphVerify = { is = "git commit-graph verify", words = List(String), places = List(Place) }
+--: OfGitCommitGraphVerify = { is = "git commit-graph verify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCommitGraphVerify, words.Argument)
 do
 	local command = {}
@@ -3202,7 +3202,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCommitGraphVerify)
-		return { is = "git commit-graph verify", words = list, places = places }
+		return { is = "git commit-graph verify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCommitGraphVerify))
@@ -3229,7 +3229,7 @@ do
 	M.commit_graph_verify = command
 end
 
---: OfGitCommitGraphWrite = { is = "git commit-graph write", words = List(String), places = List(Place) }
+--: OfGitCommitGraphWrite = { is = "git commit-graph write", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCommitGraphWrite, words.Argument)
 do
 	local command = {}
@@ -3237,7 +3237,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCommitGraphWrite)
-		return { is = "git commit-graph write", words = list, places = places }
+		return { is = "git commit-graph write", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCommitGraphWrite))
@@ -3264,7 +3264,7 @@ do
 	M.commit_graph_write = command
 end
 
---: OfGitCommitTree = { is = "git commit-tree", words = List(String), places = List(Place) }
+--: OfGitCommitTree = { is = "git commit-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCommitTree, words.Argument)
 do
 	local command = {}
@@ -3272,7 +3272,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCommitTree)
-		return { is = "git commit-tree", words = list, places = places }
+		return { is = "git commit-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCommitTree))
@@ -3323,7 +3323,7 @@ do
 	M.commit_tree = command
 end
 
---: OfGitConfig = { is = "git config", words = List(String), places = List(Place) }
+--: OfGitConfig = { is = "git config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitConfig, words.Argument)
 do
 	local command = {}
@@ -3331,7 +3331,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitConfig)
-		return { is = "git config", words = list, places = places }
+		return { is = "git config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitConfig))
@@ -3552,7 +3552,7 @@ do
 	M.config = command
 end
 
---: OfGitConfigConfig = { is = "git config config", words = List(String), places = List(Place) }
+--: OfGitConfigConfig = { is = "git config config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitConfigConfig, words.Argument)
 do
 	local command = {}
@@ -3560,7 +3560,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitConfigConfig)
-		return { is = "git config config", words = list, places = places }
+		return { is = "git config config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitConfigConfig))
@@ -3587,7 +3587,7 @@ do
 	M.config_config = command
 end
 
---: OfGitCountObjects = { is = "git count-objects", words = List(String), places = List(Place) }
+--: OfGitCountObjects = { is = "git count-objects", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCountObjects, words.Argument)
 do
 	local command = {}
@@ -3595,7 +3595,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCountObjects)
-		return { is = "git count-objects", words = list, places = places }
+		return { is = "git count-objects", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCountObjects))
@@ -3634,7 +3634,7 @@ do
 	M.count_objects = command
 end
 
---: OfGitCvsexportcommit = { is = "git cvsexportcommit", words = List(String), places = List(Place) }
+--: OfGitCvsexportcommit = { is = "git cvsexportcommit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCvsexportcommit, words.Argument)
 do
 	local command = {}
@@ -3642,7 +3642,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCvsexportcommit)
-		return { is = "git cvsexportcommit", words = list, places = places }
+		return { is = "git cvsexportcommit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCvsexportcommit))
@@ -3722,7 +3722,7 @@ do
 	M.cvsexportcommit = command
 end
 
---: OfGitCvsimport = { is = "git cvsimport", words = List(String), places = List(Place) }
+--: OfGitCvsimport = { is = "git cvsimport", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitCvsimport, words.Argument)
 do
 	local command = {}
@@ -3730,7 +3730,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitCvsimport)
-		return { is = "git cvsimport", words = list, places = places }
+		return { is = "git cvsimport", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitCvsimport))
@@ -3849,7 +3849,7 @@ do
 	M.cvsimport = command
 end
 
---: OfGitDaemon = { is = "git daemon", words = List(String), places = List(Place) }
+--: OfGitDaemon = { is = "git daemon", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitDaemon, words.Argument)
 do
 	local command = {}
@@ -3857,7 +3857,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitDaemon)
-		return { is = "git daemon", words = list, places = places }
+		return { is = "git daemon", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitDaemon))
@@ -4013,7 +4013,7 @@ do
 	M.daemon = command
 end
 
---: OfGitDescribe = { is = "git describe", words = List(String), places = List(Place) }
+--: OfGitDescribe = { is = "git describe", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitDescribe, words.Argument)
 do
 	local command = {}
@@ -4021,7 +4021,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitDescribe)
-		return { is = "git describe", words = list, places = places }
+		return { is = "git describe", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitDescribe))
@@ -4110,7 +4110,7 @@ do
 	M.describe = command
 end
 
---: OfGitDiagnose = { is = "git diagnose", words = List(String), places = List(Place) }
+--: OfGitDiagnose = { is = "git diagnose", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitDiagnose, words.Argument)
 do
 	local command = {}
@@ -4118,7 +4118,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitDiagnose)
-		return { is = "git diagnose", words = list, places = places }
+		return { is = "git diagnose", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitDiagnose))
@@ -4168,7 +4168,7 @@ do
 	M.diagnose = command
 end
 
---: OfGitDiff = { is = "git diff", words = List(String), places = List(Place) }
+--: OfGitDiff = { is = "git diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitDiff, words.Argument)
 do
 	local command = {}
@@ -4176,7 +4176,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitDiff)
-		return { is = "git diff", words = list, places = places }
+		return { is = "git diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitDiff))
@@ -4617,7 +4617,7 @@ do
 	M.diff = command
 end
 
---: OfGitDiffDiff = { is = "git diff diff", words = List(String), places = List(Place) }
+--: OfGitDiffDiff = { is = "git diff diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitDiffDiff, words.Argument)
 do
 	local command = {}
@@ -4625,7 +4625,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitDiffDiff)
-		return { is = "git diff diff", words = list, places = places }
+		return { is = "git diff diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitDiffDiff))
@@ -4664,7 +4664,7 @@ do
 	M.diff_diff = command
 end
 
---: OfGitDiffFiles = { is = "git diff-files", words = List(String), places = List(Place) }
+--: OfGitDiffFiles = { is = "git diff-files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitDiffFiles, words.Argument)
 do
 	local command = {}
@@ -4672,7 +4672,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitDiffFiles)
-		return { is = "git diff-files", words = list, places = places }
+		return { is = "git diff-files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitDiffFiles))
@@ -5121,7 +5121,7 @@ do
 	M.diff_files = command
 end
 
---: OfGitDiffIndex = { is = "git diff-index", words = List(String), places = List(Place) }
+--: OfGitDiffIndex = { is = "git diff-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitDiffIndex, words.Argument)
 do
 	local command = {}
@@ -5129,7 +5129,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitDiffIndex)
-		return { is = "git diff-index", words = list, places = places }
+		return { is = "git diff-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitDiffIndex))
@@ -5554,7 +5554,7 @@ do
 	M.diff_index = command
 end
 
---: OfGitDiffPairs = { is = "git diff-pairs", words = List(String), places = List(Place) }
+--: OfGitDiffPairs = { is = "git diff-pairs", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitDiffPairs, words.Argument)
 do
 	local command = {}
@@ -5562,7 +5562,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitDiffPairs)
-		return { is = "git diff-pairs", words = list, places = places }
+		return { is = "git diff-pairs", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitDiffPairs))
@@ -5975,7 +5975,7 @@ do
 	M.diff_pairs = command
 end
 
---: OfGitDiffTree = { is = "git diff-tree", words = List(String), places = List(Place) }
+--: OfGitDiffTree = { is = "git diff-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitDiffTree, words.Argument)
 do
 	local command = {}
@@ -5983,7 +5983,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitDiffTree)
-		return { is = "git diff-tree", words = list, places = places }
+		return { is = "git diff-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitDiffTree))
@@ -6514,7 +6514,7 @@ do
 	M.diff_tree = command
 end
 
---: OfGitDifftool = { is = "git difftool", words = List(String), places = List(Place) }
+--: OfGitDifftool = { is = "git difftool", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitDifftool, words.Argument)
 do
 	local command = {}
@@ -6522,7 +6522,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitDifftool)
-		return { is = "git difftool", words = list, places = places }
+		return { is = "git difftool", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitDifftool))
@@ -6609,7 +6609,7 @@ do
 	M.difftool = command
 end
 
---: OfGitFastExport = { is = "git fast-export", words = List(String), places = List(Place) }
+--: OfGitFastExport = { is = "git fast-export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitFastExport, words.Argument)
 do
 	local command = {}
@@ -6617,7 +6617,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitFastExport)
-		return { is = "git fast-export", words = list, places = places }
+		return { is = "git fast-export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitFastExport))
@@ -6728,7 +6728,7 @@ do
 	M.fast_export = command
 end
 
---: OfGitFastImport = { is = "git fast-import", words = List(String), places = List(Place) }
+--: OfGitFastImport = { is = "git fast-import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitFastImport, words.Argument)
 do
 	local command = {}
@@ -6736,7 +6736,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitFastImport)
-		return { is = "git fast-import", words = list, places = places }
+		return { is = "git fast-import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitFastImport))
@@ -6861,7 +6861,7 @@ do
 	M.fast_import = command
 end
 
---: OfGitFetch = { is = "git fetch", words = List(String), places = List(Place) }
+--: OfGitFetch = { is = "git fetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitFetch, words.Argument)
 do
 	local command = {}
@@ -6869,7 +6869,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitFetch)
-		return { is = "git fetch", words = list, places = places }
+		return { is = "git fetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitFetch))
@@ -7119,7 +7119,7 @@ do
 	M.fetch = command
 end
 
---: OfGitFetchPack = { is = "git fetch-pack", words = List(String), places = List(Place) }
+--: OfGitFetchPack = { is = "git fetch-pack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitFetchPack, words.Argument)
 do
 	local command = {}
@@ -7127,7 +7127,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitFetchPack)
-		return { is = "git fetch-pack", words = list, places = places }
+		return { is = "git fetch-pack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitFetchPack))
@@ -7231,7 +7231,7 @@ do
 	M.fetch_pack = command
 end
 
---: OfGitFilterBranch = { is = "git filter-branch", words = List(String), places = List(Place) }
+--: OfGitFilterBranch = { is = "git filter-branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitFilterBranch, words.Argument)
 do
 	local command = {}
@@ -7239,7 +7239,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitFilterBranch)
-		return { is = "git filter-branch", words = list, places = places }
+		return { is = "git filter-branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitFilterBranch))
@@ -7334,7 +7334,7 @@ do
 	M.filter_branch = command
 end
 
---: OfGitFmtMergeMsg = { is = "git fmt-merge-msg", words = List(String), places = List(Place) }
+--: OfGitFmtMergeMsg = { is = "git fmt-merge-msg", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitFmtMergeMsg, words.Argument)
 do
 	local command = {}
@@ -7342,7 +7342,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitFmtMergeMsg)
-		return { is = "git fmt-merge-msg", words = list, places = places }
+		return { is = "git fmt-merge-msg", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitFmtMergeMsg))
@@ -7401,7 +7401,7 @@ do
 	M.fmt_merge_msg = command
 end
 
---: OfGitForEachRef = { is = "git for-each-ref", words = List(String), places = List(Place) }
+--: OfGitForEachRef = { is = "git for-each-ref", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitForEachRef, words.Argument)
 do
 	local command = {}
@@ -7409,7 +7409,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitForEachRef)
-		return { is = "git for-each-ref", words = list, places = places }
+		return { is = "git for-each-ref", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitForEachRef))
@@ -7535,7 +7535,7 @@ do
 	M.for_each_ref = command
 end
 
---: OfGitForEachRepo = { is = "git for-each-repo", words = List(String), places = List(Place) }
+--: OfGitForEachRepo = { is = "git for-each-repo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitForEachRepo, words.Argument)
 do
 	local command = {}
@@ -7543,7 +7543,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitForEachRepo)
-		return { is = "git for-each-repo", words = list, places = places }
+		return { is = "git for-each-repo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitForEachRepo))
@@ -7579,7 +7579,7 @@ do
 	M.for_each_repo = command
 end
 
---: OfGitFormatPatch = { is = "git format-patch", words = List(String), places = List(Place) }
+--: OfGitFormatPatch = { is = "git format-patch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitFormatPatch, words.Argument)
 do
 	local command = {}
@@ -7587,7 +7587,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitFormatPatch)
-		return { is = "git format-patch", words = list, places = places }
+		return { is = "git format-patch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitFormatPatch))
@@ -8105,7 +8105,7 @@ do
 	M.format_patch = command
 end
 
---: OfGitFsck = { is = "git fsck", words = List(String), places = List(Place) }
+--: OfGitFsck = { is = "git fsck", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitFsck, words.Argument)
 do
 	local command = {}
@@ -8113,7 +8113,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitFsck)
-		return { is = "git fsck", words = list, places = places }
+		return { is = "git fsck", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitFsck))
@@ -8208,7 +8208,7 @@ do
 	M.fsck = command
 end
 
---: OfGitFsckObjects = { is = "git fsck-objects", words = List(String), places = List(Place) }
+--: OfGitFsckObjects = { is = "git fsck-objects", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitFsckObjects, words.Argument)
 do
 	local command = {}
@@ -8216,7 +8216,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitFsckObjects)
-		return { is = "git fsck-objects", words = list, places = places }
+		return { is = "git fsck-objects", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitFsckObjects))
@@ -8243,7 +8243,7 @@ do
 	M.fsck_objects = command
 end
 
---: OfGitGc = { is = "git gc", words = List(String), places = List(Place) }
+--: OfGitGc = { is = "git gc", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitGc, words.Argument)
 do
 	local command = {}
@@ -8251,7 +8251,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitGc)
-		return { is = "git gc", words = list, places = places }
+		return { is = "git gc", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitGc))
@@ -8333,7 +8333,7 @@ do
 	M.gc = command
 end
 
---: OfGitGetTarCommitId = { is = "git get-tar-commit-id", words = List(String), places = List(Place) }
+--: OfGitGetTarCommitId = { is = "git get-tar-commit-id", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitGetTarCommitId, words.Argument)
 do
 	local command = {}
@@ -8341,7 +8341,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitGetTarCommitId)
-		return { is = "git get-tar-commit-id", words = list, places = places }
+		return { is = "git get-tar-commit-id", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitGetTarCommitId))
@@ -8368,7 +8368,7 @@ do
 	M.get_tar_commit_id = command
 end
 
---: OfGitGrep = { is = "git grep", words = List(String), places = List(Place) }
+--: OfGitGrep = { is = "git grep", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitGrep, words.Argument)
 do
 	local command = {}
@@ -8376,7 +8376,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitGrep)
-		return { is = "git grep", words = list, places = places }
+		return { is = "git grep", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitGrep))
@@ -8625,7 +8625,7 @@ do
 	M.grep = command
 end
 
---: OfGitGui = { is = "git gui", words = List(String), places = List(Place) }
+--: OfGitGui = { is = "git gui", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitGui, words.Argument)
 do
 	local command = {}
@@ -8633,7 +8633,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitGui)
-		return { is = "git gui", words = list, places = places }
+		return { is = "git gui", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitGui))
@@ -8660,7 +8660,7 @@ do
 	M.gui = command
 end
 
---: OfGitHashObject = { is = "git hash-object", words = List(String), places = List(Place) }
+--: OfGitHashObject = { is = "git hash-object", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHashObject, words.Argument)
 do
 	local command = {}
@@ -8668,7 +8668,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHashObject)
-		return { is = "git hash-object", words = list, places = places }
+		return { is = "git hash-object", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHashObject))
@@ -8725,7 +8725,7 @@ do
 	M.hash_object = command
 end
 
---: OfGitHelp = { is = "git help", words = List(String), places = List(Place) }
+--: OfGitHelp = { is = "git help", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHelp, words.Argument)
 do
 	local command = {}
@@ -8733,7 +8733,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHelp)
-		return { is = "git help", words = list, places = places }
+		return { is = "git help", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHelp))
@@ -8828,7 +8828,7 @@ do
 	M.help = command
 end
 
---: OfGitHistory = { is = "git history", words = List(String), places = List(Place) }
+--: OfGitHistory = { is = "git history", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHistory, words.Argument)
 do
 	local command = {}
@@ -8836,7 +8836,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHistory)
-		return { is = "git history", words = list, places = places }
+		return { is = "git history", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHistory))
@@ -8881,7 +8881,7 @@ do
 	M.history = command
 end
 
---: OfGitHistoryDrop = { is = "git history drop", words = List(String), places = List(Place) }
+--: OfGitHistoryDrop = { is = "git history drop", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHistoryDrop, words.Argument)
 do
 	local command = {}
@@ -8889,7 +8889,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHistoryDrop)
-		return { is = "git history drop", words = list, places = places }
+		return { is = "git history drop", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHistoryDrop))
@@ -8916,7 +8916,7 @@ do
 	M.history_drop = command
 end
 
---: OfGitHistoryFixup = { is = "git history fixup", words = List(String), places = List(Place) }
+--: OfGitHistoryFixup = { is = "git history fixup", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHistoryFixup, words.Argument)
 do
 	local command = {}
@@ -8924,7 +8924,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHistoryFixup)
-		return { is = "git history fixup", words = list, places = places }
+		return { is = "git history fixup", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHistoryFixup))
@@ -8951,7 +8951,7 @@ do
 	M.history_fixup = command
 end
 
---: OfGitHistoryReword = { is = "git history reword", words = List(String), places = List(Place) }
+--: OfGitHistoryReword = { is = "git history reword", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHistoryReword, words.Argument)
 do
 	local command = {}
@@ -8959,7 +8959,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHistoryReword)
-		return { is = "git history reword", words = list, places = places }
+		return { is = "git history reword", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHistoryReword))
@@ -8986,7 +8986,7 @@ do
 	M.history_reword = command
 end
 
---: OfGitHistorySplit = { is = "git history split", words = List(String), places = List(Place) }
+--: OfGitHistorySplit = { is = "git history split", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHistorySplit, words.Argument)
 do
 	local command = {}
@@ -8994,7 +8994,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHistorySplit)
-		return { is = "git history split", words = list, places = places }
+		return { is = "git history split", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHistorySplit))
@@ -9021,7 +9021,7 @@ do
 	M.history_split = command
 end
 
---: OfGitHook = { is = "git hook", words = List(String), places = List(Place) }
+--: OfGitHook = { is = "git hook", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHook, words.Argument)
 do
 	local command = {}
@@ -9029,7 +9029,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHook)
-		return { is = "git hook", words = list, places = places }
+		return { is = "git hook", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHook))
@@ -9085,7 +9085,7 @@ do
 	M.hook = command
 end
 
---: OfGitHookList = { is = "git hook list", words = List(String), places = List(Place) }
+--: OfGitHookList = { is = "git hook list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHookList, words.Argument)
 do
 	local command = {}
@@ -9093,7 +9093,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHookList)
-		return { is = "git hook list", words = list, places = places }
+		return { is = "git hook list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHookList))
@@ -9128,7 +9128,7 @@ do
 	M.hook_list = command
 end
 
---: OfGitHttpBackend = { is = "git http-backend", words = List(String), places = List(Place) }
+--: OfGitHttpBackend = { is = "git http-backend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHttpBackend, words.Argument)
 do
 	local command = {}
@@ -9136,7 +9136,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHttpBackend)
-		return { is = "git http-backend", words = list, places = places }
+		return { is = "git http-backend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHttpBackend))
@@ -9163,7 +9163,7 @@ do
 	M.http_backend = command
 end
 
---: OfGitHttpBackendHttpBackend = { is = "git http-backend http-backend", words = List(String), places = List(Place) }
+--: OfGitHttpBackendHttpBackend = { is = "git http-backend http-backend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHttpBackendHttpBackend, words.Argument)
 do
 	local command = {}
@@ -9171,7 +9171,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHttpBackendHttpBackend)
-		return { is = "git http-backend http-backend", words = list, places = places }
+		return { is = "git http-backend http-backend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHttpBackendHttpBackend))
@@ -9198,7 +9198,7 @@ do
 	M.http_backend_http_backend = command
 end
 
---: OfGitHttpFetch = { is = "git http-fetch", words = List(String), places = List(Place) }
+--: OfGitHttpFetch = { is = "git http-fetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHttpFetch, words.Argument)
 do
 	local command = {}
@@ -9206,7 +9206,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHttpFetch)
-		return { is = "git http-fetch", words = list, places = places }
+		return { is = "git http-fetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHttpFetch))
@@ -9284,7 +9284,7 @@ do
 	M.http_fetch = command
 end
 
---: OfGitHttpPush = { is = "git http-push", words = List(String), places = List(Place) }
+--: OfGitHttpPush = { is = "git http-push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitHttpPush, words.Argument)
 do
 	local command = {}
@@ -9292,7 +9292,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitHttpPush)
-		return { is = "git http-push", words = list, places = places }
+		return { is = "git http-push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitHttpPush))
@@ -9343,7 +9343,7 @@ do
 	M.http_push = command
 end
 
---: OfGitImapSend = { is = "git imap-send", words = List(String), places = List(Place) }
+--: OfGitImapSend = { is = "git imap-send", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitImapSend, words.Argument)
 do
 	local command = {}
@@ -9351,7 +9351,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitImapSend)
-		return { is = "git imap-send", words = list, places = places }
+		return { is = "git imap-send", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitImapSend))
@@ -9415,7 +9415,7 @@ do
 	M.imap_send = command
 end
 
---: OfGitIndexPack = { is = "git index-pack", words = List(String), places = List(Place) }
+--: OfGitIndexPack = { is = "git index-pack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitIndexPack, words.Argument)
 do
 	local command = {}
@@ -9423,7 +9423,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitIndexPack)
-		return { is = "git index-pack", words = list, places = places }
+		return { is = "git index-pack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitIndexPack))
@@ -9522,7 +9522,7 @@ do
 	M.index_pack = command
 end
 
---: OfGitInit = { is = "git init", words = List(String), places = List(Place) }
+--: OfGitInit = { is = "git init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitInit, words.Argument)
 do
 	local command = {}
@@ -9530,7 +9530,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitInit)
-		return { is = "git init", words = list, places = places }
+		return { is = "git init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitInit))
@@ -9599,7 +9599,7 @@ do
 	M.init = command
 end
 
---: OfGitInitDb = { is = "git init-db", words = List(String), places = List(Place) }
+--: OfGitInitDb = { is = "git init-db", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitInitDb, words.Argument)
 do
 	local command = {}
@@ -9607,7 +9607,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitInitDb)
-		return { is = "git init-db", words = list, places = places }
+		return { is = "git init-db", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitInitDb))
@@ -9661,7 +9661,7 @@ do
 	M.init_db = command
 end
 
---: OfGitInstaweb = { is = "git instaweb", words = List(String), places = List(Place) }
+--: OfGitInstaweb = { is = "git instaweb", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitInstaweb, words.Argument)
 do
 	local command = {}
@@ -9669,7 +9669,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitInstaweb)
-		return { is = "git instaweb", words = list, places = places }
+		return { is = "git instaweb", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitInstaweb))
@@ -9742,7 +9742,7 @@ do
 	M.instaweb = command
 end
 
---: OfGitInterpretTrailers = { is = "git interpret-trailers", words = List(String), places = List(Place) }
+--: OfGitInterpretTrailers = { is = "git interpret-trailers", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitInterpretTrailers, words.Argument)
 do
 	local command = {}
@@ -9750,7 +9750,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitInterpretTrailers)
-		return { is = "git interpret-trailers", words = list, places = places }
+		return { is = "git interpret-trailers", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitInterpretTrailers))
@@ -9865,7 +9865,7 @@ do
 	M.interpret_trailers = command
 end
 
---: OfGitLastModified = { is = "git last-modified", words = List(String), places = List(Place) }
+--: OfGitLastModified = { is = "git last-modified", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitLastModified, words.Argument)
 do
 	local command = {}
@@ -9873,7 +9873,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitLastModified)
-		return { is = "git last-modified", words = list, places = places }
+		return { is = "git last-modified", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitLastModified))
@@ -9925,7 +9925,7 @@ do
 	M.last_modified = command
 end
 
---: OfGitLog = { is = "git log", words = List(String), places = List(Place) }
+--: OfGitLog = { is = "git log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitLog, words.Argument)
 do
 	local command = {}
@@ -9933,7 +9933,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitLog)
-		return { is = "git log", words = list, places = places }
+		return { is = "git log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitLog))
@@ -10831,7 +10831,7 @@ do
 	M.log = command
 end
 
---: OfGitLsFiles = { is = "git ls-files", words = List(String), places = List(Place) }
+--: OfGitLsFiles = { is = "git ls-files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitLsFiles, words.Argument)
 do
 	local command = {}
@@ -10839,7 +10839,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitLsFiles)
-		return { is = "git ls-files", words = list, places = places }
+		return { is = "git ls-files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitLsFiles))
@@ -10988,7 +10988,7 @@ do
 	M.ls_files = command
 end
 
---: OfGitLsFilesLsFiles = { is = "git ls-files ls-files", words = List(String), places = List(Place) }
+--: OfGitLsFilesLsFiles = { is = "git ls-files ls-files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitLsFilesLsFiles, words.Argument)
 do
 	local command = {}
@@ -10996,7 +10996,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitLsFilesLsFiles)
-		return { is = "git ls-files ls-files", words = list, places = places }
+		return { is = "git ls-files ls-files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitLsFilesLsFiles))
@@ -11027,7 +11027,7 @@ do
 	M.ls_files_ls_files = command
 end
 
---: OfGitLsRemote = { is = "git ls-remote", words = List(String), places = List(Place) }
+--: OfGitLsRemote = { is = "git ls-remote", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitLsRemote, words.Argument)
 do
 	local command = {}
@@ -11035,7 +11035,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitLsRemote)
-		return { is = "git ls-remote", words = list, places = places }
+		return { is = "git ls-remote", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitLsRemote))
@@ -11113,7 +11113,7 @@ do
 	M.ls_remote = command
 end
 
---: OfGitLsTree = { is = "git ls-tree", words = List(String), places = List(Place) }
+--: OfGitLsTree = { is = "git ls-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitLsTree, words.Argument)
 do
 	local command = {}
@@ -11121,7 +11121,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitLsTree)
-		return { is = "git ls-tree", words = list, places = places }
+		return { is = "git ls-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitLsTree))
@@ -11198,7 +11198,7 @@ do
 	M.ls_tree = command
 end
 
---: OfGitMailinfo = { is = "git mailinfo", words = List(String), places = List(Place) }
+--: OfGitMailinfo = { is = "git mailinfo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMailinfo, words.Argument)
 do
 	local command = {}
@@ -11206,7 +11206,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMailinfo)
-		return { is = "git mailinfo", words = list, places = places }
+		return { is = "git mailinfo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMailinfo))
@@ -11271,7 +11271,7 @@ do
 	M.mailinfo = command
 end
 
---: OfGitMailsplit = { is = "git mailsplit", words = List(String), places = List(Place) }
+--: OfGitMailsplit = { is = "git mailsplit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMailsplit, words.Argument)
 do
 	local command = {}
@@ -11279,7 +11279,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMailsplit)
-		return { is = "git mailsplit", words = list, places = places }
+		return { is = "git mailsplit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMailsplit))
@@ -11333,7 +11333,7 @@ do
 	M.mailsplit = command
 end
 
---: OfGitMaintenance = { is = "git maintenance", words = List(String), places = List(Place) }
+--: OfGitMaintenance = { is = "git maintenance", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMaintenance, words.Argument)
 do
 	local command = {}
@@ -11341,7 +11341,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMaintenance)
-		return { is = "git maintenance", words = list, places = places }
+		return { is = "git maintenance", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMaintenance))
@@ -11390,7 +11390,7 @@ do
 	M.maintenance = command
 end
 
---: OfGitMerge = { is = "git merge", words = List(String), places = List(Place) }
+--: OfGitMerge = { is = "git merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMerge, words.Argument)
 do
 	local command = {}
@@ -11398,7 +11398,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMerge)
-		return { is = "git merge", words = list, places = places }
+		return { is = "git merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMerge))
@@ -11617,7 +11617,7 @@ do
 	M.merge = command
 end
 
---: OfGitMergeBase = { is = "git merge-base", words = List(String), places = List(Place) }
+--: OfGitMergeBase = { is = "git merge-base", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMergeBase, words.Argument)
 do
 	local command = {}
@@ -11625,7 +11625,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMergeBase)
-		return { is = "git merge-base", words = list, places = places }
+		return { is = "git merge-base", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMergeBase))
@@ -11676,7 +11676,7 @@ do
 	M.merge_base = command
 end
 
---: OfGitMergeFile = { is = "git merge-file", words = List(String), places = List(Place) }
+--: OfGitMergeFile = { is = "git merge-file", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMergeFile, words.Argument)
 do
 	local command = {}
@@ -11684,7 +11684,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMergeFile)
-		return { is = "git merge-file", words = list, places = places }
+		return { is = "git merge-file", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMergeFile))
@@ -11753,7 +11753,7 @@ do
 	M.merge_file = command
 end
 
---: OfGitMergeIndex = { is = "git merge-index", words = List(String), places = List(Place) }
+--: OfGitMergeIndex = { is = "git merge-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMergeIndex, words.Argument)
 do
 	local command = {}
@@ -11761,7 +11761,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMergeIndex)
-		return { is = "git merge-index", words = list, places = places }
+		return { is = "git merge-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMergeIndex))
@@ -11800,7 +11800,7 @@ do
 	M.merge_index = command
 end
 
---: OfGitMergeOneFile = { is = "git merge-one-file", words = List(String), places = List(Place) }
+--: OfGitMergeOneFile = { is = "git merge-one-file", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMergeOneFile, words.Argument)
 do
 	local command = {}
@@ -11808,7 +11808,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMergeOneFile)
-		return { is = "git merge-one-file", words = list, places = places }
+		return { is = "git merge-one-file", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMergeOneFile))
@@ -11835,7 +11835,7 @@ do
 	M.merge_one_file = command
 end
 
---: OfGitMergeTree = { is = "git merge-tree", words = List(String), places = List(Place) }
+--: OfGitMergeTree = { is = "git merge-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMergeTree, words.Argument)
 do
 	local command = {}
@@ -11843,7 +11843,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMergeTree)
-		return { is = "git merge-tree", words = list, places = places }
+		return { is = "git merge-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMergeTree))
@@ -11916,7 +11916,7 @@ do
 	M.merge_tree = command
 end
 
---: OfGitMergeTreeMergeTree = { is = "git merge-tree merge-tree", words = List(String), places = List(Place) }
+--: OfGitMergeTreeMergeTree = { is = "git merge-tree merge-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMergeTreeMergeTree, words.Argument)
 do
 	local command = {}
@@ -11924,7 +11924,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMergeTreeMergeTree)
-		return { is = "git merge-tree merge-tree", words = list, places = places }
+		return { is = "git merge-tree merge-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMergeTreeMergeTree))
@@ -11955,7 +11955,7 @@ do
 	M.merge_tree_merge_tree = command
 end
 
---: OfGitMergetool = { is = "git mergetool", words = List(String), places = List(Place) }
+--: OfGitMergetool = { is = "git mergetool", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMergetool, words.Argument)
 do
 	local command = {}
@@ -11963,7 +11963,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMergetool)
-		return { is = "git mergetool", words = list, places = places }
+		return { is = "git mergetool", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMergetool))
@@ -12025,7 +12025,7 @@ do
 	M.mergetool = command
 end
 
---: OfGitMktag = { is = "git mktag", words = List(String), places = List(Place) }
+--: OfGitMktag = { is = "git mktag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMktag, words.Argument)
 do
 	local command = {}
@@ -12033,7 +12033,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMktag)
-		return { is = "git mktag", words = list, places = places }
+		return { is = "git mktag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMktag))
@@ -12064,7 +12064,7 @@ do
 	M.mktag = command
 end
 
---: OfGitMktree = { is = "git mktree", words = List(String), places = List(Place) }
+--: OfGitMktree = { is = "git mktree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMktree, words.Argument)
 do
 	local command = {}
@@ -12072,7 +12072,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMktree)
-		return { is = "git mktree", words = list, places = places }
+		return { is = "git mktree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMktree))
@@ -12111,7 +12111,7 @@ do
 	M.mktree = command
 end
 
---: OfGitMultiPackIndex = { is = "git multi-pack-index", words = List(String), places = List(Place) }
+--: OfGitMultiPackIndex = { is = "git multi-pack-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMultiPackIndex, words.Argument)
 do
 	local command = {}
@@ -12119,7 +12119,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMultiPackIndex)
-		return { is = "git multi-pack-index", words = list, places = places }
+		return { is = "git multi-pack-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMultiPackIndex))
@@ -12203,7 +12203,7 @@ do
 	M.multi_pack_index = command
 end
 
---: OfGitMv = { is = "git mv", words = List(String), places = List(Place) }
+--: OfGitMv = { is = "git mv", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitMv, words.Argument)
 do
 	local command = {}
@@ -12211,7 +12211,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitMv)
-		return { is = "git mv", words = list, places = places }
+		return { is = "git mv", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitMv))
@@ -12254,7 +12254,7 @@ do
 	M.mv = command
 end
 
---: OfGitNameRev = { is = "git name-rev", words = List(String), places = List(Place) }
+--: OfGitNameRev = { is = "git name-rev", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitNameRev, words.Argument)
 do
 	local command = {}
@@ -12262,7 +12262,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitNameRev)
-		return { is = "git name-rev", words = list, places = places }
+		return { is = "git name-rev", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitNameRev))
@@ -12323,7 +12323,7 @@ do
 	M.name_rev = command
 end
 
---: OfGitNotes = { is = "git notes", words = List(String), places = List(Place) }
+--: OfGitNotes = { is = "git notes", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitNotes, words.Argument)
 do
 	local command = {}
@@ -12331,7 +12331,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitNotes)
-		return { is = "git notes", words = list, places = places }
+		return { is = "git notes", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitNotes))
@@ -12449,7 +12449,7 @@ do
 	M.notes = command
 end
 
---: OfGitP4 = { is = "git p4", words = List(String), places = List(Place) }
+--: OfGitP4 = { is = "git p4", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitP4, words.Argument)
 do
 	local command = {}
@@ -12457,7 +12457,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitP4)
-		return { is = "git p4", words = list, places = places }
+		return { is = "git p4", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitP4))
@@ -12602,7 +12602,7 @@ do
 	M.p4 = command
 end
 
---: OfGitP4Clone = { is = "git p4 clone", words = List(String), places = List(Place) }
+--: OfGitP4Clone = { is = "git p4 clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitP4Clone, words.Argument)
 do
 	local command = {}
@@ -12610,7 +12610,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitP4Clone)
-		return { is = "git p4 clone", words = list, places = places }
+		return { is = "git p4 clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitP4Clone))
@@ -12637,7 +12637,7 @@ do
 	M.p4_clone = command
 end
 
---: OfGitP4Rebase = { is = "git p4 rebase", words = List(String), places = List(Place) }
+--: OfGitP4Rebase = { is = "git p4 rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitP4Rebase, words.Argument)
 do
 	local command = {}
@@ -12645,7 +12645,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitP4Rebase)
-		return { is = "git p4 rebase", words = list, places = places }
+		return { is = "git p4 rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitP4Rebase))
@@ -12672,7 +12672,7 @@ do
 	M.p4_rebase = command
 end
 
---: OfGitP4Submit = { is = "git p4 submit", words = List(String), places = List(Place) }
+--: OfGitP4Submit = { is = "git p4 submit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitP4Submit, words.Argument)
 do
 	local command = {}
@@ -12680,7 +12680,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitP4Submit)
-		return { is = "git p4 submit", words = list, places = places }
+		return { is = "git p4 submit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitP4Submit))
@@ -12707,7 +12707,7 @@ do
 	M.p4_submit = command
 end
 
---: OfGitP4Sync = { is = "git p4 sync", words = List(String), places = List(Place) }
+--: OfGitP4Sync = { is = "git p4 sync", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitP4Sync, words.Argument)
 do
 	local command = {}
@@ -12715,7 +12715,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitP4Sync)
-		return { is = "git p4 sync", words = list, places = places }
+		return { is = "git p4 sync", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitP4Sync))
@@ -12742,7 +12742,7 @@ do
 	M.p4_sync = command
 end
 
---: OfGitP4Unshelve = { is = "git p4 unshelve", words = List(String), places = List(Place) }
+--: OfGitP4Unshelve = { is = "git p4 unshelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitP4Unshelve, words.Argument)
 do
 	local command = {}
@@ -12750,7 +12750,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitP4Unshelve)
-		return { is = "git p4 unshelve", words = list, places = places }
+		return { is = "git p4 unshelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitP4Unshelve))
@@ -12777,7 +12777,7 @@ do
 	M.p4_unshelve = command
 end
 
---: OfGitPackObjects = { is = "git pack-objects", words = List(String), places = List(Place) }
+--: OfGitPackObjects = { is = "git pack-objects", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitPackObjects, words.Argument)
 do
 	local command = {}
@@ -12785,7 +12785,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitPackObjects)
-		return { is = "git pack-objects", words = list, places = places }
+		return { is = "git pack-objects", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitPackObjects))
@@ -12993,7 +12993,7 @@ do
 	M.pack_objects = command
 end
 
---: OfGitPackRedundant = { is = "git pack-redundant", words = List(String), places = List(Place) }
+--: OfGitPackRedundant = { is = "git pack-redundant", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitPackRedundant, words.Argument)
 do
 	local command = {}
@@ -13001,7 +13001,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitPackRedundant)
-		return { is = "git pack-redundant", words = list, places = places }
+		return { is = "git pack-redundant", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitPackRedundant))
@@ -13040,7 +13040,7 @@ do
 	M.pack_redundant = command
 end
 
---: OfGitPackRefs = { is = "git pack-refs", words = List(String), places = List(Place) }
+--: OfGitPackRefs = { is = "git pack-refs", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitPackRefs, words.Argument)
 do
 	local command = {}
@@ -13048,7 +13048,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitPackRefs)
-		return { is = "git pack-refs", words = list, places = places }
+		return { is = "git pack-refs", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitPackRefs))
@@ -13097,7 +13097,7 @@ do
 	M.pack_refs = command
 end
 
---: OfGitPatchId = { is = "git patch-id", words = List(String), places = List(Place) }
+--: OfGitPatchId = { is = "git patch-id", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitPatchId, words.Argument)
 do
 	local command = {}
@@ -13105,7 +13105,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitPatchId)
-		return { is = "git patch-id", words = list, places = places }
+		return { is = "git patch-id", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitPatchId))
@@ -13144,7 +13144,7 @@ do
 	M.patch_id = command
 end
 
---: OfGitPrune = { is = "git prune", words = List(String), places = List(Place) }
+--: OfGitPrune = { is = "git prune", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitPrune, words.Argument)
 do
 	local command = {}
@@ -13152,7 +13152,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitPrune)
-		return { is = "git prune", words = list, places = places }
+		return { is = "git prune", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitPrune))
@@ -13196,7 +13196,7 @@ do
 	M.prune = command
 end
 
---: OfGitPrunePacked = { is = "git prune-packed", words = List(String), places = List(Place) }
+--: OfGitPrunePacked = { is = "git prune-packed", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitPrunePacked, words.Argument)
 do
 	local command = {}
@@ -13204,7 +13204,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitPrunePacked)
-		return { is = "git prune-packed", words = list, places = places }
+		return { is = "git prune-packed", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitPrunePacked))
@@ -13247,7 +13247,7 @@ do
 	M.prune_packed = command
 end
 
---: OfGitPull = { is = "git pull", words = List(String), places = List(Place) }
+--: OfGitPull = { is = "git pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitPull, words.Argument)
 do
 	local command = {}
@@ -13255,7 +13255,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitPull)
-		return { is = "git pull", words = list, places = places }
+		return { is = "git pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitPull))
@@ -13577,7 +13577,7 @@ do
 	M.pull = command
 end
 
---: OfGitPush = { is = "git push", words = List(String), places = List(Place) }
+--: OfGitPush = { is = "git push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitPush, words.Argument)
 do
 	local command = {}
@@ -13585,7 +13585,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitPush)
-		return { is = "git push", words = list, places = places }
+		return { is = "git push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitPush))
@@ -13776,7 +13776,7 @@ do
 	M.push = command
 end
 
---: OfGitQuiltimport = { is = "git quiltimport", words = List(String), places = List(Place) }
+--: OfGitQuiltimport = { is = "git quiltimport", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitQuiltimport, words.Argument)
 do
 	local command = {}
@@ -13784,7 +13784,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitQuiltimport)
-		return { is = "git quiltimport", words = list, places = places }
+		return { is = "git quiltimport", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitQuiltimport))
@@ -13838,7 +13838,7 @@ do
 	M.quiltimport = command
 end
 
---: OfGitRangeDiff = { is = "git range-diff", words = List(String), places = List(Place) }
+--: OfGitRangeDiff = { is = "git range-diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRangeDiff, words.Argument)
 do
 	local command = {}
@@ -13846,7 +13846,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRangeDiff)
-		return { is = "git range-diff", words = list, places = places }
+		return { is = "git range-diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRangeDiff))
@@ -13917,7 +13917,7 @@ do
 	M.range_diff = command
 end
 
---: OfGitReadTree = { is = "git read-tree", words = List(String), places = List(Place) }
+--: OfGitReadTree = { is = "git read-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitReadTree, words.Argument)
 do
 	local command = {}
@@ -13925,7 +13925,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitReadTree)
-		return { is = "git read-tree", words = list, places = places }
+		return { is = "git read-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitReadTree))
@@ -14014,7 +14014,7 @@ do
 	M.read_tree = command
 end
 
---: OfGitRebase = { is = "git rebase", words = List(String), places = List(Place) }
+--: OfGitRebase = { is = "git rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRebase, words.Argument)
 do
 	local command = {}
@@ -14022,7 +14022,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRebase)
-		return { is = "git rebase", words = list, places = places }
+		return { is = "git rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRebase))
@@ -14280,7 +14280,7 @@ do
 	M.rebase = command
 end
 
---: OfGitReceivePack = { is = "git receive-pack", words = List(String), places = List(Place) }
+--: OfGitReceivePack = { is = "git receive-pack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitReceivePack, words.Argument)
 do
 	local command = {}
@@ -14288,7 +14288,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitReceivePack)
-		return { is = "git receive-pack", words = list, places = places }
+		return { is = "git receive-pack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitReceivePack))
@@ -14323,7 +14323,7 @@ do
 	M.receive_pack = command
 end
 
---: OfGitReflog = { is = "git reflog", words = List(String), places = List(Place) }
+--: OfGitReflog = { is = "git reflog", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitReflog, words.Argument)
 do
 	local command = {}
@@ -14331,7 +14331,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitReflog)
-		return { is = "git reflog", words = list, places = places }
+		return { is = "git reflog", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitReflog))
@@ -14396,7 +14396,7 @@ do
 	M.reflog = command
 end
 
---: OfGitRefs = { is = "git refs", words = List(String), places = List(Place) }
+--: OfGitRefs = { is = "git refs", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRefs, words.Argument)
 do
 	local command = {}
@@ -14404,7 +14404,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRefs)
-		return { is = "git refs", words = list, places = places }
+		return { is = "git refs", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRefs))
@@ -14589,7 +14589,7 @@ do
 	M.refs = command
 end
 
---: OfGitRemote = { is = "git remote", words = List(String), places = List(Place) }
+--: OfGitRemote = { is = "git remote", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRemote, words.Argument)
 do
 	local command = {}
@@ -14597,7 +14597,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRemote)
-		return { is = "git remote", words = list, places = places }
+		return { is = "git remote", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRemote))
@@ -14695,7 +14695,7 @@ do
 	M.remote = command
 end
 
---: OfGitRepack = { is = "git repack", words = List(String), places = List(Place) }
+--: OfGitRepack = { is = "git repack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRepack, words.Argument)
 do
 	local command = {}
@@ -14703,7 +14703,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRepack)
-		return { is = "git repack", words = list, places = places }
+		return { is = "git repack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRepack))
@@ -14874,7 +14874,7 @@ do
 	M.repack = command
 end
 
---: OfGitReplace = { is = "git replace", words = List(String), places = List(Place) }
+--: OfGitReplace = { is = "git replace", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitReplace, words.Argument)
 do
 	local command = {}
@@ -14882,7 +14882,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitReplace)
-		return { is = "git replace", words = list, places = places }
+		return { is = "git replace", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitReplace))
@@ -14945,7 +14945,7 @@ do
 	M.replace = command
 end
 
---: OfGitRepo = { is = "git repo", words = List(String), places = List(Place) }
+--: OfGitRepo = { is = "git repo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRepo, words.Argument)
 do
 	local command = {}
@@ -14953,7 +14953,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRepo)
-		return { is = "git repo", words = list, places = places }
+		return { is = "git repo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRepo))
@@ -14997,7 +14997,7 @@ do
 	M.repo = command
 end
 
---: OfGitRepoInfo = { is = "git repo info", words = List(String), places = List(Place) }
+--: OfGitRepoInfo = { is = "git repo info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRepoInfo, words.Argument)
 do
 	local command = {}
@@ -15005,7 +15005,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRepoInfo)
-		return { is = "git repo info", words = list, places = places }
+		return { is = "git repo info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRepoInfo))
@@ -15049,7 +15049,7 @@ do
 	M.repo_info = command
 end
 
---: OfGitRepoStructure = { is = "git repo structure", words = List(String), places = List(Place) }
+--: OfGitRepoStructure = { is = "git repo structure", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRepoStructure, words.Argument)
 do
 	local command = {}
@@ -15057,7 +15057,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRepoStructure)
-		return { is = "git repo structure", words = list, places = places }
+		return { is = "git repo structure", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRepoStructure))
@@ -15093,7 +15093,7 @@ do
 	M.repo_structure = command
 end
 
---: OfGitRequestPull = { is = "git request-pull", words = List(String), places = List(Place) }
+--: OfGitRequestPull = { is = "git request-pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRequestPull, words.Argument)
 do
 	local command = {}
@@ -15101,7 +15101,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRequestPull)
-		return { is = "git request-pull", words = list, places = places }
+		return { is = "git request-pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRequestPull))
@@ -15132,7 +15132,7 @@ do
 	M.request_pull = command
 end
 
---: OfGitRerere = { is = "git rerere", words = List(String), places = List(Place) }
+--: OfGitRerere = { is = "git rerere", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRerere, words.Argument)
 do
 	local command = {}
@@ -15140,7 +15140,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRerere)
-		return { is = "git rerere", words = list, places = places }
+		return { is = "git rerere", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRerere))
@@ -15167,7 +15167,7 @@ do
 	M.rerere = command
 end
 
---: OfGitRerereClear = { is = "git rerere clear", words = List(String), places = List(Place) }
+--: OfGitRerereClear = { is = "git rerere clear", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRerereClear, words.Argument)
 do
 	local command = {}
@@ -15175,7 +15175,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRerereClear)
-		return { is = "git rerere clear", words = list, places = places }
+		return { is = "git rerere clear", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRerereClear))
@@ -15202,7 +15202,7 @@ do
 	M.rerere_clear = command
 end
 
---: OfGitRerereDiff = { is = "git rerere diff", words = List(String), places = List(Place) }
+--: OfGitRerereDiff = { is = "git rerere diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRerereDiff, words.Argument)
 do
 	local command = {}
@@ -15210,7 +15210,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRerereDiff)
-		return { is = "git rerere diff", words = list, places = places }
+		return { is = "git rerere diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRerereDiff))
@@ -15237,7 +15237,7 @@ do
 	M.rerere_diff = command
 end
 
---: OfGitRerereForget = { is = "git rerere forget", words = List(String), places = List(Place) }
+--: OfGitRerereForget = { is = "git rerere forget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRerereForget, words.Argument)
 do
 	local command = {}
@@ -15245,7 +15245,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRerereForget)
-		return { is = "git rerere forget", words = list, places = places }
+		return { is = "git rerere forget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRerereForget))
@@ -15272,7 +15272,7 @@ do
 	M.rerere_forget = command
 end
 
---: OfGitRerereGc = { is = "git rerere gc", words = List(String), places = List(Place) }
+--: OfGitRerereGc = { is = "git rerere gc", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRerereGc, words.Argument)
 do
 	local command = {}
@@ -15280,7 +15280,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRerereGc)
-		return { is = "git rerere gc", words = list, places = places }
+		return { is = "git rerere gc", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRerereGc))
@@ -15307,7 +15307,7 @@ do
 	M.rerere_gc = command
 end
 
---: OfGitRerereRemaining = { is = "git rerere remaining", words = List(String), places = List(Place) }
+--: OfGitRerereRemaining = { is = "git rerere remaining", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRerereRemaining, words.Argument)
 do
 	local command = {}
@@ -15315,7 +15315,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRerereRemaining)
-		return { is = "git rerere remaining", words = list, places = places }
+		return { is = "git rerere remaining", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRerereRemaining))
@@ -15342,7 +15342,7 @@ do
 	M.rerere_remaining = command
 end
 
---: OfGitRerereStatus = { is = "git rerere status", words = List(String), places = List(Place) }
+--: OfGitRerereStatus = { is = "git rerere status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRerereStatus, words.Argument)
 do
 	local command = {}
@@ -15350,7 +15350,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRerereStatus)
-		return { is = "git rerere status", words = list, places = places }
+		return { is = "git rerere status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRerereStatus))
@@ -15377,7 +15377,7 @@ do
 	M.rerere_status = command
 end
 
---: OfGitReset = { is = "git reset", words = List(String), places = List(Place) }
+--: OfGitReset = { is = "git reset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitReset, words.Argument)
 do
 	local command = {}
@@ -15385,7 +15385,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitReset)
-		return { is = "git reset", words = list, places = places }
+		return { is = "git reset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitReset))
@@ -15483,7 +15483,7 @@ do
 	M.reset = command
 end
 
---: OfGitRestore = { is = "git restore", words = List(String), places = List(Place) }
+--: OfGitRestore = { is = "git restore", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRestore, words.Argument)
 do
 	local command = {}
@@ -15491,7 +15491,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRestore)
-		return { is = "git restore", words = list, places = places }
+		return { is = "git restore", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRestore))
@@ -15624,7 +15624,7 @@ do
 	M.restore = command
 end
 
---: OfGitRevList = { is = "git rev-list", words = List(String), places = List(Place) }
+--: OfGitRevList = { is = "git rev-list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRevList, words.Argument)
 do
 	local command = {}
@@ -15632,7 +15632,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRevList)
-		return { is = "git rev-list", words = list, places = places }
+		return { is = "git rev-list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRevList))
@@ -16150,7 +16150,7 @@ do
 	M.rev_list = command
 end
 
---: OfGitRevParse = { is = "git rev-parse", words = List(String), places = List(Place) }
+--: OfGitRevParse = { is = "git rev-parse", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRevParse, words.Argument)
 do
 	local command = {}
@@ -16158,7 +16158,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRevParse)
-		return { is = "git rev-parse", words = list, places = places }
+		return { is = "git rev-parse", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRevParse))
@@ -16449,7 +16449,7 @@ do
 	M.rev_parse = command
 end
 
---: OfGitRevert = { is = "git revert", words = List(String), places = List(Place) }
+--: OfGitRevert = { is = "git revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRevert, words.Argument)
 do
 	local command = {}
@@ -16457,7 +16457,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRevert)
-		return { is = "git revert", words = list, places = places }
+		return { is = "git revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRevert))
@@ -16557,7 +16557,7 @@ do
 	M.revert = command
 end
 
---: OfGitRm = { is = "git rm", words = List(String), places = List(Place) }
+--: OfGitRm = { is = "git rm", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitRm, words.Argument)
 do
 	local command = {}
@@ -16565,7 +16565,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitRm)
-		return { is = "git rm", words = list, places = places }
+		return { is = "git rm", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitRm))
@@ -16633,7 +16633,7 @@ do
 	M.rm = command
 end
 
---: OfGitSendEmail = { is = "git send-email", words = List(String), places = List(Place) }
+--: OfGitSendEmail = { is = "git send-email", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSendEmail, words.Argument)
 do
 	local command = {}
@@ -16641,7 +16641,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSendEmail)
-		return { is = "git send-email", words = list, places = places }
+		return { is = "git send-email", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSendEmail))
@@ -16985,7 +16985,7 @@ do
 	M.send_email = command
 end
 
---: OfGitSendPack = { is = "git send-pack", words = List(String), places = List(Place) }
+--: OfGitSendPack = { is = "git send-pack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSendPack, words.Argument)
 do
 	local command = {}
@@ -16993,7 +16993,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSendPack)
-		return { is = "git send-pack", words = list, places = places }
+		return { is = "git send-pack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSendPack))
@@ -17080,7 +17080,7 @@ do
 	M.send_pack = command
 end
 
---: OfGitShortlog = { is = "git shortlog", words = List(String), places = List(Place) }
+--: OfGitShortlog = { is = "git shortlog", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitShortlog, words.Argument)
 do
 	local command = {}
@@ -17088,7 +17088,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitShortlog)
-		return { is = "git shortlog", words = list, places = places }
+		return { is = "git shortlog", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitShortlog))
@@ -17409,7 +17409,7 @@ do
 	M.shortlog = command
 end
 
---: OfGitShow = { is = "git show", words = List(String), places = List(Place) }
+--: OfGitShow = { is = "git show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitShow, words.Argument)
 do
 	local command = {}
@@ -17417,7 +17417,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitShow)
-		return { is = "git show", words = list, places = places }
+		return { is = "git show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitShow))
@@ -17929,7 +17929,7 @@ do
 	M.show = command
 end
 
---: OfGitShowBranch = { is = "git show-branch", words = List(String), places = List(Place) }
+--: OfGitShowBranch = { is = "git show-branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitShowBranch, words.Argument)
 do
 	local command = {}
@@ -17937,7 +17937,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitShowBranch)
-		return { is = "git show-branch", words = list, places = places }
+		return { is = "git show-branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitShowBranch))
@@ -18043,7 +18043,7 @@ do
 	M.show_branch = command
 end
 
---: OfGitShowIndex = { is = "git show-index", words = List(String), places = List(Place) }
+--: OfGitShowIndex = { is = "git show-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitShowIndex, words.Argument)
 do
 	local command = {}
@@ -18051,7 +18051,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitShowIndex)
-		return { is = "git show-index", words = list, places = places }
+		return { is = "git show-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitShowIndex))
@@ -18083,7 +18083,7 @@ do
 	M.show_index = command
 end
 
---: OfGitShowRef = { is = "git show-ref", words = List(String), places = List(Place) }
+--: OfGitShowRef = { is = "git show-ref", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitShowRef, words.Argument)
 do
 	local command = {}
@@ -18091,7 +18091,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitShowRef)
-		return { is = "git show-ref", words = list, places = places }
+		return { is = "git show-ref", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitShowRef))
@@ -18169,7 +18169,7 @@ do
 	M.show_ref = command
 end
 
---: OfGitSparseCheckout = { is = "git sparse-checkout", words = List(String), places = List(Place) }
+--: OfGitSparseCheckout = { is = "git sparse-checkout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSparseCheckout, words.Argument)
 do
 	local command = {}
@@ -18177,7 +18177,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSparseCheckout)
-		return { is = "git sparse-checkout", words = list, places = places }
+		return { is = "git sparse-checkout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSparseCheckout))
@@ -18204,7 +18204,7 @@ do
 	M.sparse_checkout = command
 end
 
---: OfGitSparseCheckoutAdd = { is = "git sparse-checkout add", words = List(String), places = List(Place) }
+--: OfGitSparseCheckoutAdd = { is = "git sparse-checkout add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSparseCheckoutAdd, words.Argument)
 do
 	local command = {}
@@ -18212,7 +18212,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSparseCheckoutAdd)
-		return { is = "git sparse-checkout add", words = list, places = places }
+		return { is = "git sparse-checkout add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSparseCheckoutAdd))
@@ -18239,7 +18239,7 @@ do
 	M.sparse_checkout_add = command
 end
 
---: OfGitSparseCheckoutCheckRules = { is = "git sparse-checkout check-rules", words = List(String), places = List(Place) }
+--: OfGitSparseCheckoutCheckRules = { is = "git sparse-checkout check-rules", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSparseCheckoutCheckRules, words.Argument)
 do
 	local command = {}
@@ -18247,7 +18247,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSparseCheckoutCheckRules)
-		return { is = "git sparse-checkout check-rules", words = list, places = places }
+		return { is = "git sparse-checkout check-rules", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSparseCheckoutCheckRules))
@@ -18274,7 +18274,7 @@ do
 	M.sparse_checkout_check_rules = command
 end
 
---: OfGitSparseCheckoutClean = { is = "git sparse-checkout clean", words = List(String), places = List(Place) }
+--: OfGitSparseCheckoutClean = { is = "git sparse-checkout clean", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSparseCheckoutClean, words.Argument)
 do
 	local command = {}
@@ -18282,7 +18282,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSparseCheckoutClean)
-		return { is = "git sparse-checkout clean", words = list, places = places }
+		return { is = "git sparse-checkout clean", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSparseCheckoutClean))
@@ -18309,7 +18309,7 @@ do
 	M.sparse_checkout_clean = command
 end
 
---: OfGitSparseCheckoutDisable = { is = "git sparse-checkout disable", words = List(String), places = List(Place) }
+--: OfGitSparseCheckoutDisable = { is = "git sparse-checkout disable", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSparseCheckoutDisable, words.Argument)
 do
 	local command = {}
@@ -18317,7 +18317,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSparseCheckoutDisable)
-		return { is = "git sparse-checkout disable", words = list, places = places }
+		return { is = "git sparse-checkout disable", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSparseCheckoutDisable))
@@ -18344,7 +18344,7 @@ do
 	M.sparse_checkout_disable = command
 end
 
---: OfGitSparseCheckoutInit = { is = "git sparse-checkout init", words = List(String), places = List(Place) }
+--: OfGitSparseCheckoutInit = { is = "git sparse-checkout init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSparseCheckoutInit, words.Argument)
 do
 	local command = {}
@@ -18352,7 +18352,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSparseCheckoutInit)
-		return { is = "git sparse-checkout init", words = list, places = places }
+		return { is = "git sparse-checkout init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSparseCheckoutInit))
@@ -18379,7 +18379,7 @@ do
 	M.sparse_checkout_init = command
 end
 
---: OfGitSparseCheckoutList = { is = "git sparse-checkout list", words = List(String), places = List(Place) }
+--: OfGitSparseCheckoutList = { is = "git sparse-checkout list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSparseCheckoutList, words.Argument)
 do
 	local command = {}
@@ -18387,7 +18387,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSparseCheckoutList)
-		return { is = "git sparse-checkout list", words = list, places = places }
+		return { is = "git sparse-checkout list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSparseCheckoutList))
@@ -18414,7 +18414,7 @@ do
 	M.sparse_checkout_list = command
 end
 
---: OfGitSparseCheckoutReapply = { is = "git sparse-checkout reapply", words = List(String), places = List(Place) }
+--: OfGitSparseCheckoutReapply = { is = "git sparse-checkout reapply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSparseCheckoutReapply, words.Argument)
 do
 	local command = {}
@@ -18422,7 +18422,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSparseCheckoutReapply)
-		return { is = "git sparse-checkout reapply", words = list, places = places }
+		return { is = "git sparse-checkout reapply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSparseCheckoutReapply))
@@ -18449,7 +18449,7 @@ do
 	M.sparse_checkout_reapply = command
 end
 
---: OfGitSparseCheckoutSet = { is = "git sparse-checkout set", words = List(String), places = List(Place) }
+--: OfGitSparseCheckoutSet = { is = "git sparse-checkout set", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSparseCheckoutSet, words.Argument)
 do
 	local command = {}
@@ -18457,7 +18457,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSparseCheckoutSet)
-		return { is = "git sparse-checkout set", words = list, places = places }
+		return { is = "git sparse-checkout set", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSparseCheckoutSet))
@@ -18484,7 +18484,7 @@ do
 	M.sparse_checkout_set = command
 end
 
---: OfGitStage = { is = "git stage", words = List(String), places = List(Place) }
+--: OfGitStage = { is = "git stage", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStage, words.Argument)
 do
 	local command = {}
@@ -18492,7 +18492,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStage)
-		return { is = "git stage", words = list, places = places }
+		return { is = "git stage", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStage))
@@ -18519,7 +18519,7 @@ do
 	M.stage = command
 end
 
---: OfGitStash = { is = "git stash", words = List(String), places = List(Place) }
+--: OfGitStash = { is = "git stash", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStash, words.Argument)
 do
 	local command = {}
@@ -18527,7 +18527,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStash)
-		return { is = "git stash", words = list, places = places }
+		return { is = "git stash", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStash))
@@ -18671,7 +18671,7 @@ do
 	M.stash = command
 end
 
---: OfGitStashApply = { is = "git stash apply", words = List(String), places = List(Place) }
+--: OfGitStashApply = { is = "git stash apply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStashApply, words.Argument)
 do
 	local command = {}
@@ -18679,7 +18679,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStashApply)
-		return { is = "git stash apply", words = list, places = places }
+		return { is = "git stash apply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStashApply))
@@ -18718,7 +18718,7 @@ do
 	M.stash_apply = command
 end
 
---: OfGitStashBranch = { is = "git stash branch", words = List(String), places = List(Place) }
+--: OfGitStashBranch = { is = "git stash branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStashBranch, words.Argument)
 do
 	local command = {}
@@ -18726,7 +18726,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStashBranch)
-		return { is = "git stash branch", words = list, places = places }
+		return { is = "git stash branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStashBranch))
@@ -18753,7 +18753,7 @@ do
 	M.stash_branch = command
 end
 
---: OfGitStashDrop = { is = "git stash drop", words = List(String), places = List(Place) }
+--: OfGitStashDrop = { is = "git stash drop", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStashDrop, words.Argument)
 do
 	local command = {}
@@ -18761,7 +18761,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStashDrop)
-		return { is = "git stash drop", words = list, places = places }
+		return { is = "git stash drop", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStashDrop))
@@ -18796,7 +18796,7 @@ do
 	M.stash_drop = command
 end
 
---: OfGitStashExport = { is = "git stash export", words = List(String), places = List(Place) }
+--: OfGitStashExport = { is = "git stash export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStashExport, words.Argument)
 do
 	local command = {}
@@ -18804,7 +18804,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStashExport)
-		return { is = "git stash export", words = list, places = places }
+		return { is = "git stash export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStashExport))
@@ -18840,7 +18840,7 @@ do
 	M.stash_export = command
 end
 
---: OfGitStashImport = { is = "git stash import", words = List(String), places = List(Place) }
+--: OfGitStashImport = { is = "git stash import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStashImport, words.Argument)
 do
 	local command = {}
@@ -18848,7 +18848,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStashImport)
-		return { is = "git stash import", words = list, places = places }
+		return { is = "git stash import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStashImport))
@@ -18875,7 +18875,7 @@ do
 	M.stash_import = command
 end
 
---: OfGitStashList = { is = "git stash list", words = List(String), places = List(Place) }
+--: OfGitStashList = { is = "git stash list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStashList, words.Argument)
 do
 	local command = {}
@@ -18883,7 +18883,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStashList)
-		return { is = "git stash list", words = list, places = places }
+		return { is = "git stash list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStashList))
@@ -18910,7 +18910,7 @@ do
 	M.stash_list = command
 end
 
---: OfGitStashPop = { is = "git stash pop", words = List(String), places = List(Place) }
+--: OfGitStashPop = { is = "git stash pop", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStashPop, words.Argument)
 do
 	local command = {}
@@ -18918,7 +18918,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStashPop)
-		return { is = "git stash pop", words = list, places = places }
+		return { is = "git stash pop", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStashPop))
@@ -18957,7 +18957,7 @@ do
 	M.stash_pop = command
 end
 
---: OfGitStashPush = { is = "git stash push", words = List(String), places = List(Place) }
+--: OfGitStashPush = { is = "git stash push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStashPush, words.Argument)
 do
 	local command = {}
@@ -18965,7 +18965,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStashPush)
-		return { is = "git stash push", words = list, places = places }
+		return { is = "git stash push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStashPush))
@@ -19053,7 +19053,7 @@ do
 	M.stash_push = command
 end
 
---: OfGitStashSave = { is = "git stash save", words = List(String), places = List(Place) }
+--: OfGitStashSave = { is = "git stash save", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStashSave, words.Argument)
 do
 	local command = {}
@@ -19061,7 +19061,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStashSave)
-		return { is = "git stash save", words = list, places = places }
+		return { is = "git stash save", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStashSave))
@@ -19132,7 +19132,7 @@ do
 	M.stash_save = command
 end
 
---: OfGitStashShow = { is = "git stash show", words = List(String), places = List(Place) }
+--: OfGitStashShow = { is = "git stash show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStashShow, words.Argument)
 do
 	local command = {}
@@ -19140,7 +19140,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStashShow)
-		return { is = "git stash show", words = list, places = places }
+		return { is = "git stash show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStashShow))
@@ -19179,7 +19179,7 @@ do
 	M.stash_show = command
 end
 
---: OfGitStatus = { is = "git status", words = List(String), places = List(Place) }
+--: OfGitStatus = { is = "git status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStatus, words.Argument)
 do
 	local command = {}
@@ -19187,7 +19187,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStatus)
-		return { is = "git status", words = list, places = places }
+		return { is = "git status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStatus))
@@ -19288,7 +19288,7 @@ do
 	M.status = command
 end
 
---: OfGitStripspace = { is = "git stripspace", words = List(String), places = List(Place) }
+--: OfGitStripspace = { is = "git stripspace", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitStripspace, words.Argument)
 do
 	local command = {}
@@ -19296,7 +19296,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitStripspace)
-		return { is = "git stripspace", words = list, places = places }
+		return { is = "git stripspace", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitStripspace))
@@ -19339,7 +19339,7 @@ do
 	M.stripspace = command
 end
 
---: OfGitSubmodule = { is = "git submodule", words = List(String), places = List(Place) }
+--: OfGitSubmodule = { is = "git submodule", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubmodule, words.Argument)
 do
 	local command = {}
@@ -19347,7 +19347,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubmodule)
-		return { is = "git submodule", words = list, places = places }
+		return { is = "git submodule", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubmodule))
@@ -19484,7 +19484,7 @@ do
 	M.submodule = command
 end
 
---: OfGitSubmoduleAdd = { is = "git submodule add", words = List(String), places = List(Place) }
+--: OfGitSubmoduleAdd = { is = "git submodule add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubmoduleAdd, words.Argument)
 do
 	local command = {}
@@ -19492,7 +19492,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubmoduleAdd)
-		return { is = "git submodule add", words = list, places = places }
+		return { is = "git submodule add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubmoduleAdd))
@@ -19552,7 +19552,7 @@ do
 	M.submodule_add = command
 end
 
---: OfGitSubmoduleDeinit = { is = "git submodule deinit", words = List(String), places = List(Place) }
+--: OfGitSubmoduleDeinit = { is = "git submodule deinit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubmoduleDeinit, words.Argument)
 do
 	local command = {}
@@ -19560,7 +19560,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubmoduleDeinit)
-		return { is = "git submodule deinit", words = list, places = places }
+		return { is = "git submodule deinit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubmoduleDeinit))
@@ -19599,7 +19599,7 @@ do
 	M.submodule_deinit = command
 end
 
---: OfGitSubmoduleForeach = { is = "git submodule foreach", words = List(String), places = List(Place) }
+--: OfGitSubmoduleForeach = { is = "git submodule foreach", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubmoduleForeach, words.Argument)
 do
 	local command = {}
@@ -19607,7 +19607,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubmoduleForeach)
-		return { is = "git submodule foreach", words = list, places = places }
+		return { is = "git submodule foreach", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubmoduleForeach))
@@ -19638,7 +19638,7 @@ do
 	M.submodule_foreach = command
 end
 
---: OfGitSubmoduleInit = { is = "git submodule init", words = List(String), places = List(Place) }
+--: OfGitSubmoduleInit = { is = "git submodule init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubmoduleInit, words.Argument)
 do
 	local command = {}
@@ -19646,7 +19646,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubmoduleInit)
-		return { is = "git submodule init", words = list, places = places }
+		return { is = "git submodule init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubmoduleInit))
@@ -19673,7 +19673,7 @@ do
 	M.submodule_init = command
 end
 
---: OfGitSubmoduleSetBranch = { is = "git submodule set-branch", words = List(String), places = List(Place) }
+--: OfGitSubmoduleSetBranch = { is = "git submodule set-branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubmoduleSetBranch, words.Argument)
 do
 	local command = {}
@@ -19681,7 +19681,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubmoduleSetBranch)
-		return { is = "git submodule set-branch", words = list, places = places }
+		return { is = "git submodule set-branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubmoduleSetBranch))
@@ -19724,7 +19724,7 @@ do
 	M.submodule_set_branch = command
 end
 
---: OfGitSubmoduleSetUrl = { is = "git submodule set-url", words = List(String), places = List(Place) }
+--: OfGitSubmoduleSetUrl = { is = "git submodule set-url", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubmoduleSetUrl, words.Argument)
 do
 	local command = {}
@@ -19732,7 +19732,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubmoduleSetUrl)
-		return { is = "git submodule set-url", words = list, places = places }
+		return { is = "git submodule set-url", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubmoduleSetUrl))
@@ -19759,7 +19759,7 @@ do
 	M.submodule_set_url = command
 end
 
---: OfGitSubmoduleStatus = { is = "git submodule status", words = List(String), places = List(Place) }
+--: OfGitSubmoduleStatus = { is = "git submodule status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubmoduleStatus, words.Argument)
 do
 	local command = {}
@@ -19767,7 +19767,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubmoduleStatus)
-		return { is = "git submodule status", words = list, places = places }
+		return { is = "git submodule status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubmoduleStatus))
@@ -19802,7 +19802,7 @@ do
 	M.submodule_status = command
 end
 
---: OfGitSubmoduleSummary = { is = "git submodule summary", words = List(String), places = List(Place) }
+--: OfGitSubmoduleSummary = { is = "git submodule summary", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubmoduleSummary, words.Argument)
 do
 	local command = {}
@@ -19810,7 +19810,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubmoduleSummary)
-		return { is = "git submodule summary", words = list, places = places }
+		return { is = "git submodule summary", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubmoduleSummary))
@@ -19853,7 +19853,7 @@ do
 	M.submodule_summary = command
 end
 
---: OfGitSubmoduleSync = { is = "git submodule sync", words = List(String), places = List(Place) }
+--: OfGitSubmoduleSync = { is = "git submodule sync", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubmoduleSync, words.Argument)
 do
 	local command = {}
@@ -19861,7 +19861,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubmoduleSync)
-		return { is = "git submodule sync", words = list, places = places }
+		return { is = "git submodule sync", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubmoduleSync))
@@ -19892,7 +19892,7 @@ do
 	M.submodule_sync = command
 end
 
---: OfGitSubmoduleUpdate = { is = "git submodule update", words = List(String), places = List(Place) }
+--: OfGitSubmoduleUpdate = { is = "git submodule update", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubmoduleUpdate, words.Argument)
 do
 	local command = {}
@@ -19900,7 +19900,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubmoduleUpdate)
-		return { is = "git submodule update", words = list, places = places }
+		return { is = "git submodule update", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubmoduleUpdate))
@@ -19992,7 +19992,7 @@ do
 	M.submodule_update = command
 end
 
---: OfGitSubtree = { is = "git subtree", words = List(String), places = List(Place) }
+--: OfGitSubtree = { is = "git subtree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubtree, words.Argument)
 do
 	local command = {}
@@ -20000,7 +20000,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubtree)
-		return { is = "git subtree", words = list, places = places }
+		return { is = "git subtree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubtree))
@@ -20081,7 +20081,7 @@ do
 	M.subtree = command
 end
 
---: OfGitSubtreeAdd = { is = "git subtree add", words = List(String), places = List(Place) }
+--: OfGitSubtreeAdd = { is = "git subtree add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubtreeAdd, words.Argument)
 do
 	local command = {}
@@ -20089,7 +20089,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubtreeAdd)
-		return { is = "git subtree add", words = list, places = places }
+		return { is = "git subtree add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubtreeAdd))
@@ -20116,7 +20116,7 @@ do
 	M.subtree_add = command
 end
 
---: OfGitSubtreeMerge = { is = "git subtree merge", words = List(String), places = List(Place) }
+--: OfGitSubtreeMerge = { is = "git subtree merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubtreeMerge, words.Argument)
 do
 	local command = {}
@@ -20124,7 +20124,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubtreeMerge)
-		return { is = "git subtree merge", words = list, places = places }
+		return { is = "git subtree merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubtreeMerge))
@@ -20151,7 +20151,7 @@ do
 	M.subtree_merge = command
 end
 
---: OfGitSubtreePull = { is = "git subtree pull", words = List(String), places = List(Place) }
+--: OfGitSubtreePull = { is = "git subtree pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubtreePull, words.Argument)
 do
 	local command = {}
@@ -20159,7 +20159,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubtreePull)
-		return { is = "git subtree pull", words = list, places = places }
+		return { is = "git subtree pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubtreePull))
@@ -20186,7 +20186,7 @@ do
 	M.subtree_pull = command
 end
 
---: OfGitSubtreePush = { is = "git subtree push", words = List(String), places = List(Place) }
+--: OfGitSubtreePush = { is = "git subtree push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubtreePush, words.Argument)
 do
 	local command = {}
@@ -20194,7 +20194,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubtreePush)
-		return { is = "git subtree push", words = list, places = places }
+		return { is = "git subtree push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubtreePush))
@@ -20221,7 +20221,7 @@ do
 	M.subtree_push = command
 end
 
---: OfGitSubtreeSplit = { is = "git subtree split", words = List(String), places = List(Place) }
+--: OfGitSubtreeSplit = { is = "git subtree split", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSubtreeSplit, words.Argument)
 do
 	local command = {}
@@ -20229,7 +20229,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSubtreeSplit)
-		return { is = "git subtree split", words = list, places = places }
+		return { is = "git subtree split", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSubtreeSplit))
@@ -20256,7 +20256,7 @@ do
 	M.subtree_split = command
 end
 
---: OfGitSvn = { is = "git svn", words = List(String), places = List(Place) }
+--: OfGitSvn = { is = "git svn", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvn, words.Argument)
 do
 	local command = {}
@@ -20264,7 +20264,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvn)
-		return { is = "git svn", words = list, places = places }
+		return { is = "git svn", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvn))
@@ -20371,7 +20371,7 @@ do
 	M.svn = command
 end
 
---: OfGitSvnBlame = { is = "git svn blame", words = List(String), places = List(Place) }
+--: OfGitSvnBlame = { is = "git svn blame", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnBlame, words.Argument)
 do
 	local command = {}
@@ -20379,7 +20379,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnBlame)
-		return { is = "git svn blame", words = list, places = places }
+		return { is = "git svn blame", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnBlame))
@@ -20410,7 +20410,7 @@ do
 	M.svn_blame = command
 end
 
---: OfGitSvnBranch = { is = "git svn branch", words = List(String), places = List(Place) }
+--: OfGitSvnBranch = { is = "git svn branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnBranch, words.Argument)
 do
 	local command = {}
@@ -20418,7 +20418,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnBranch)
-		return { is = "git svn branch", words = list, places = places }
+		return { is = "git svn branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnBranch))
@@ -20470,7 +20470,7 @@ do
 	M.svn_branch = command
 end
 
---: OfGitSvnClone = { is = "git svn clone", words = List(String), places = List(Place) }
+--: OfGitSvnClone = { is = "git svn clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnClone, words.Argument)
 do
 	local command = {}
@@ -20478,7 +20478,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnClone)
-		return { is = "git svn clone", words = list, places = places }
+		return { is = "git svn clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnClone))
@@ -20514,7 +20514,7 @@ do
 	M.svn_clone = command
 end
 
---: OfGitSvnCommitDiff = { is = "git svn commit-diff", words = List(String), places = List(Place) }
+--: OfGitSvnCommitDiff = { is = "git svn commit-diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnCommitDiff, words.Argument)
 do
 	local command = {}
@@ -20522,7 +20522,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnCommitDiff)
-		return { is = "git svn commit-diff", words = list, places = places }
+		return { is = "git svn commit-diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnCommitDiff))
@@ -20559,7 +20559,7 @@ do
 	M.svn_commit_diff = command
 end
 
---: OfGitSvnCreateIgnore = { is = "git svn create-ignore", words = List(String), places = List(Place) }
+--: OfGitSvnCreateIgnore = { is = "git svn create-ignore", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnCreateIgnore, words.Argument)
 do
 	local command = {}
@@ -20567,7 +20567,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnCreateIgnore)
-		return { is = "git svn create-ignore", words = list, places = places }
+		return { is = "git svn create-ignore", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnCreateIgnore))
@@ -20594,7 +20594,7 @@ do
 	M.svn_create_ignore = command
 end
 
---: OfGitSvnDcommit = { is = "git svn dcommit", words = List(String), places = List(Place) }
+--: OfGitSvnDcommit = { is = "git svn dcommit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnDcommit, words.Argument)
 do
 	local command = {}
@@ -20602,7 +20602,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnDcommit)
-		return { is = "git svn dcommit", words = list, places = places }
+		return { is = "git svn dcommit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnDcommit))
@@ -20647,7 +20647,7 @@ do
 	M.svn_dcommit = command
 end
 
---: OfGitSvnFetch = { is = "git svn fetch", words = List(String), places = List(Place) }
+--: OfGitSvnFetch = { is = "git svn fetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnFetch, words.Argument)
 do
 	local command = {}
@@ -20655,7 +20655,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnFetch)
-		return { is = "git svn fetch", words = list, places = places }
+		return { is = "git svn fetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnFetch))
@@ -20710,7 +20710,7 @@ do
 	M.svn_fetch = command
 end
 
---: OfGitSvnFindRev = { is = "git svn find-rev", words = List(String), places = List(Place) }
+--: OfGitSvnFindRev = { is = "git svn find-rev", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnFindRev, words.Argument)
 do
 	local command = {}
@@ -20718,7 +20718,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnFindRev)
-		return { is = "git svn find-rev", words = list, places = places }
+		return { is = "git svn find-rev", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnFindRev))
@@ -20753,7 +20753,7 @@ do
 	M.svn_find_rev = command
 end
 
---: OfGitSvnGc = { is = "git svn gc", words = List(String), places = List(Place) }
+--: OfGitSvnGc = { is = "git svn gc", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnGc, words.Argument)
 do
 	local command = {}
@@ -20761,7 +20761,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnGc)
-		return { is = "git svn gc", words = list, places = places }
+		return { is = "git svn gc", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnGc))
@@ -20788,7 +20788,7 @@ do
 	M.svn_gc = command
 end
 
---: OfGitSvnInfo = { is = "git svn info", words = List(String), places = List(Place) }
+--: OfGitSvnInfo = { is = "git svn info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnInfo, words.Argument)
 do
 	local command = {}
@@ -20796,7 +20796,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnInfo)
-		return { is = "git svn info", words = list, places = places }
+		return { is = "git svn info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnInfo))
@@ -20823,7 +20823,7 @@ do
 	M.svn_info = command
 end
 
---: OfGitSvnInit = { is = "git svn init", words = List(String), places = List(Place) }
+--: OfGitSvnInit = { is = "git svn init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnInit, words.Argument)
 do
 	local command = {}
@@ -20831,7 +20831,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnInit)
-		return { is = "git svn init", words = list, places = places }
+		return { is = "git svn init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnInit))
@@ -20928,7 +20928,7 @@ do
 	M.svn_init = command
 end
 
---: OfGitSvnLog = { is = "git svn log", words = List(String), places = List(Place) }
+--: OfGitSvnLog = { is = "git svn log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnLog, words.Argument)
 do
 	local command = {}
@@ -20936,7 +20936,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnLog)
-		return { is = "git svn log", words = list, places = places }
+		return { is = "git svn log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnLog))
@@ -20989,7 +20989,7 @@ do
 	M.svn_log = command
 end
 
---: OfGitSvnMkdirs = { is = "git svn mkdirs", words = List(String), places = List(Place) }
+--: OfGitSvnMkdirs = { is = "git svn mkdirs", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnMkdirs, words.Argument)
 do
 	local command = {}
@@ -20997,7 +20997,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnMkdirs)
-		return { is = "git svn mkdirs", words = list, places = places }
+		return { is = "git svn mkdirs", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnMkdirs))
@@ -21024,7 +21024,7 @@ do
 	M.svn_mkdirs = command
 end
 
---: OfGitSvnPropget = { is = "git svn propget", words = List(String), places = List(Place) }
+--: OfGitSvnPropget = { is = "git svn propget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnPropget, words.Argument)
 do
 	local command = {}
@@ -21032,7 +21032,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnPropget)
-		return { is = "git svn propget", words = list, places = places }
+		return { is = "git svn propget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnPropget))
@@ -21059,7 +21059,7 @@ do
 	M.svn_propget = command
 end
 
---: OfGitSvnProplist = { is = "git svn proplist", words = List(String), places = List(Place) }
+--: OfGitSvnProplist = { is = "git svn proplist", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnProplist, words.Argument)
 do
 	local command = {}
@@ -21067,7 +21067,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnProplist)
-		return { is = "git svn proplist", words = list, places = places }
+		return { is = "git svn proplist", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnProplist))
@@ -21094,7 +21094,7 @@ do
 	M.svn_proplist = command
 end
 
---: OfGitSvnPropset = { is = "git svn propset", words = List(String), places = List(Place) }
+--: OfGitSvnPropset = { is = "git svn propset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnPropset, words.Argument)
 do
 	local command = {}
@@ -21102,7 +21102,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnPropset)
-		return { is = "git svn propset", words = list, places = places }
+		return { is = "git svn propset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnPropset))
@@ -21129,7 +21129,7 @@ do
 	M.svn_propset = command
 end
 
---: OfGitSvnRebase = { is = "git svn rebase", words = List(String), places = List(Place) }
+--: OfGitSvnRebase = { is = "git svn rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnRebase, words.Argument)
 do
 	local command = {}
@@ -21137,7 +21137,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnRebase)
-		return { is = "git svn rebase", words = list, places = places }
+		return { is = "git svn rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnRebase))
@@ -21168,7 +21168,7 @@ do
 	M.svn_rebase = command
 end
 
---: OfGitSvnReset = { is = "git svn reset", words = List(String), places = List(Place) }
+--: OfGitSvnReset = { is = "git svn reset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnReset, words.Argument)
 do
 	local command = {}
@@ -21176,7 +21176,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnReset)
-		return { is = "git svn reset", words = list, places = places }
+		return { is = "git svn reset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnReset))
@@ -21212,7 +21212,7 @@ do
 	M.svn_reset = command
 end
 
---: OfGitSvnSetTree = { is = "git svn set-tree", words = List(String), places = List(Place) }
+--: OfGitSvnSetTree = { is = "git svn set-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnSetTree, words.Argument)
 do
 	local command = {}
@@ -21220,7 +21220,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnSetTree)
-		return { is = "git svn set-tree", words = list, places = places }
+		return { is = "git svn set-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnSetTree))
@@ -21247,7 +21247,7 @@ do
 	M.svn_set_tree = command
 end
 
---: OfGitSvnShowExternals = { is = "git svn show-externals", words = List(String), places = List(Place) }
+--: OfGitSvnShowExternals = { is = "git svn show-externals", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnShowExternals, words.Argument)
 do
 	local command = {}
@@ -21255,7 +21255,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnShowExternals)
-		return { is = "git svn show-externals", words = list, places = places }
+		return { is = "git svn show-externals", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnShowExternals))
@@ -21282,7 +21282,7 @@ do
 	M.svn_show_externals = command
 end
 
---: OfGitSvnShowIgnore = { is = "git svn show-ignore", words = List(String), places = List(Place) }
+--: OfGitSvnShowIgnore = { is = "git svn show-ignore", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnShowIgnore, words.Argument)
 do
 	local command = {}
@@ -21290,7 +21290,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnShowIgnore)
-		return { is = "git svn show-ignore", words = list, places = places }
+		return { is = "git svn show-ignore", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnShowIgnore))
@@ -21317,7 +21317,7 @@ do
 	M.svn_show_ignore = command
 end
 
---: OfGitSvnSvn = { is = "git svn svn", words = List(String), places = List(Place) }
+--: OfGitSvnSvn = { is = "git svn svn", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnSvn, words.Argument)
 do
 	local command = {}
@@ -21325,7 +21325,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnSvn)
-		return { is = "git svn svn", words = list, places = places }
+		return { is = "git svn svn", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnSvn))
@@ -21352,7 +21352,7 @@ do
 	M.svn_svn = command
 end
 
---: OfGitSvnTag = { is = "git svn tag", words = List(String), places = List(Place) }
+--: OfGitSvnTag = { is = "git svn tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSvnTag, words.Argument)
 do
 	local command = {}
@@ -21360,7 +21360,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSvnTag)
-		return { is = "git svn tag", words = list, places = places }
+		return { is = "git svn tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSvnTag))
@@ -21387,7 +21387,7 @@ do
 	M.svn_tag = command
 end
 
---: OfGitSwitch = { is = "git switch", words = List(String), places = List(Place) }
+--: OfGitSwitch = { is = "git switch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSwitch, words.Argument)
 do
 	local command = {}
@@ -21395,7 +21395,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSwitch)
-		return { is = "git switch", words = list, places = places }
+		return { is = "git switch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSwitch))
@@ -21507,7 +21507,7 @@ do
 	M.switch = command
 end
 
---: OfGitSymbolicRef = { is = "git symbolic-ref", words = List(String), places = List(Place) }
+--: OfGitSymbolicRef = { is = "git symbolic-ref", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitSymbolicRef, words.Argument)
 do
 	local command = {}
@@ -21515,7 +21515,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitSymbolicRef)
-		return { is = "git symbolic-ref", words = list, places = places }
+		return { is = "git symbolic-ref", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitSymbolicRef))
@@ -21575,7 +21575,7 @@ do
 	M.symbolic_ref = command
 end
 
---: OfGitTag = { is = "git tag", words = List(String), places = List(Place) }
+--: OfGitTag = { is = "git tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitTag, words.Argument)
 do
 	local command = {}
@@ -21583,7 +21583,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitTag)
-		return { is = "git tag", words = list, places = places }
+		return { is = "git tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitTag))
@@ -21733,7 +21733,7 @@ do
 	M.tag = command
 end
 
---: OfGitUnpackFile = { is = "git unpack-file", words = List(String), places = List(Place) }
+--: OfGitUnpackFile = { is = "git unpack-file", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitUnpackFile, words.Argument)
 do
 	local command = {}
@@ -21741,7 +21741,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitUnpackFile)
-		return { is = "git unpack-file", words = list, places = places }
+		return { is = "git unpack-file", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitUnpackFile))
@@ -21768,7 +21768,7 @@ do
 	M.unpack_file = command
 end
 
---: OfGitUnpackObjects = { is = "git unpack-objects", words = List(String), places = List(Place) }
+--: OfGitUnpackObjects = { is = "git unpack-objects", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitUnpackObjects, words.Argument)
 do
 	local command = {}
@@ -21776,7 +21776,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitUnpackObjects)
-		return { is = "git unpack-objects", words = list, places = places }
+		return { is = "git unpack-objects", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitUnpackObjects))
@@ -21824,7 +21824,7 @@ do
 	M.unpack_objects = command
 end
 
---: OfGitUpdateIndex = { is = "git update-index", words = List(String), places = List(Place) }
+--: OfGitUpdateIndex = { is = "git update-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitUpdateIndex, words.Argument)
 do
 	local command = {}
@@ -21832,7 +21832,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitUpdateIndex)
-		return { is = "git update-index", words = list, places = places }
+		return { is = "git update-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitUpdateIndex))
@@ -22015,7 +22015,7 @@ do
 	M.update_index = command
 end
 
---: OfGitUpdateRef = { is = "git update-ref", words = List(String), places = List(Place) }
+--: OfGitUpdateRef = { is = "git update-ref", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitUpdateRef, words.Argument)
 do
 	local command = {}
@@ -22023,7 +22023,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitUpdateRef)
-		return { is = "git update-ref", words = list, places = places }
+		return { is = "git update-ref", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitUpdateRef))
@@ -22080,7 +22080,7 @@ do
 	M.update_ref = command
 end
 
---: OfGitUpdateServerInfo = { is = "git update-server-info", words = List(String), places = List(Place) }
+--: OfGitUpdateServerInfo = { is = "git update-server-info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitUpdateServerInfo, words.Argument)
 do
 	local command = {}
@@ -22088,7 +22088,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitUpdateServerInfo)
-		return { is = "git update-server-info", words = list, places = places }
+		return { is = "git update-server-info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitUpdateServerInfo))
@@ -22123,7 +22123,7 @@ do
 	M.update_server_info = command
 end
 
---: OfGitUploadArchive = { is = "git upload-archive", words = List(String), places = List(Place) }
+--: OfGitUploadArchive = { is = "git upload-archive", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitUploadArchive, words.Argument)
 do
 	local command = {}
@@ -22131,7 +22131,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitUploadArchive)
-		return { is = "git upload-archive", words = list, places = places }
+		return { is = "git upload-archive", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitUploadArchive))
@@ -22158,7 +22158,7 @@ do
 	M.upload_archive = command
 end
 
---: OfGitUrlParse = { is = "git url-parse", words = List(String), places = List(Place) }
+--: OfGitUrlParse = { is = "git url-parse", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitUrlParse, words.Argument)
 do
 	local command = {}
@@ -22166,7 +22166,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitUrlParse)
-		return { is = "git url-parse", words = list, places = places }
+		return { is = "git url-parse", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitUrlParse))
@@ -22198,7 +22198,7 @@ do
 	M.url_parse = command
 end
 
---: OfGitVar = { is = "git var", words = List(String), places = List(Place) }
+--: OfGitVar = { is = "git var", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitVar, words.Argument)
 do
 	local command = {}
@@ -22206,7 +22206,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitVar)
-		return { is = "git var", words = list, places = places }
+		return { is = "git var", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitVar))
@@ -22237,7 +22237,7 @@ do
 	M.var = command
 end
 
---: OfGitVerifyCommit = { is = "git verify-commit", words = List(String), places = List(Place) }
+--: OfGitVerifyCommit = { is = "git verify-commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitVerifyCommit, words.Argument)
 do
 	local command = {}
@@ -22245,7 +22245,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitVerifyCommit)
-		return { is = "git verify-commit", words = list, places = places }
+		return { is = "git verify-commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitVerifyCommit))
@@ -22284,7 +22284,7 @@ do
 	M.verify_commit = command
 end
 
---: OfGitVerifyPack = { is = "git verify-pack", words = List(String), places = List(Place) }
+--: OfGitVerifyPack = { is = "git verify-pack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitVerifyPack, words.Argument)
 do
 	local command = {}
@@ -22292,7 +22292,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitVerifyPack)
-		return { is = "git verify-pack", words = list, places = places }
+		return { is = "git verify-pack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitVerifyPack))
@@ -22335,7 +22335,7 @@ do
 	M.verify_pack = command
 end
 
---: OfGitVerifyTag = { is = "git verify-tag", words = List(String), places = List(Place) }
+--: OfGitVerifyTag = { is = "git verify-tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitVerifyTag, words.Argument)
 do
 	local command = {}
@@ -22343,7 +22343,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitVerifyTag)
-		return { is = "git verify-tag", words = list, places = places }
+		return { is = "git verify-tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitVerifyTag))
@@ -22387,7 +22387,7 @@ do
 	M.verify_tag = command
 end
 
---: OfGitVersion = { is = "git version", words = List(String), places = List(Place) }
+--: OfGitVersion = { is = "git version", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitVersion, words.Argument)
 do
 	local command = {}
@@ -22395,7 +22395,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitVersion)
-		return { is = "git version", words = list, places = places }
+		return { is = "git version", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitVersion))
@@ -22426,7 +22426,7 @@ do
 	M.version = command
 end
 
---: OfGitWhatchanged = { is = "git whatchanged", words = List(String), places = List(Place) }
+--: OfGitWhatchanged = { is = "git whatchanged", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitWhatchanged, words.Argument)
 do
 	local command = {}
@@ -22434,7 +22434,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitWhatchanged)
-		return { is = "git whatchanged", words = list, places = places }
+		return { is = "git whatchanged", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitWhatchanged))
@@ -22461,7 +22461,7 @@ do
 	M.whatchanged = command
 end
 
---: OfGitWorktree = { is = "git worktree", words = List(String), places = List(Place) }
+--: OfGitWorktree = { is = "git worktree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitWorktree, words.Argument)
 do
 	local command = {}
@@ -22469,7 +22469,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitWorktree)
-		return { is = "git worktree", words = list, places = places }
+		return { is = "git worktree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitWorktree))
@@ -22588,7 +22588,7 @@ do
 	M.worktree = command
 end
 
---: OfGitWorktreeAdd = { is = "git worktree add", words = List(String), places = List(Place) }
+--: OfGitWorktreeAdd = { is = "git worktree add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitWorktreeAdd, words.Argument)
 do
 	local command = {}
@@ -22596,7 +22596,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitWorktreeAdd)
-		return { is = "git worktree add", words = list, places = places }
+		return { is = "git worktree add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitWorktreeAdd))
@@ -22623,7 +22623,7 @@ do
 	M.worktree_add = command
 end
 
---: OfGitWorktreeRepair = { is = "git worktree repair", words = List(String), places = List(Place) }
+--: OfGitWorktreeRepair = { is = "git worktree repair", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitWorktreeRepair, words.Argument)
 do
 	local command = {}
@@ -22631,7 +22631,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitWorktreeRepair)
-		return { is = "git worktree repair", words = list, places = places }
+		return { is = "git worktree repair", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitWorktreeRepair))
@@ -22658,7 +22658,7 @@ do
 	M.worktree_repair = command
 end
 
---: OfGitWriteTree = { is = "git write-tree", words = List(String), places = List(Place) }
+--: OfGitWriteTree = { is = "git write-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGitWriteTree, words.Argument)
 do
 	local command = {}
@@ -22666,7 +22666,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGitWriteTree)
-		return { is = "git write-tree", words = list, places = places }
+		return { is = "git write-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGitWriteTree))

@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfDconf = { is = "dconf", words = List(String), places = List(Place) }
+--: OfDconf = { is = "dconf", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDconf, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDconf)
-		return { is = "dconf", words = list, places = places }
+		return { is = "dconf", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDconf))

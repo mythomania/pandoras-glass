@@ -158,7 +158,7 @@ function M.fetch(o, told)
 			end)
 		end
 		unpacked.slowly(o.dependencies, steps, content, function(piece)
-			sum.add(piece)
+			sum.add_bytes(piece)
 			return nil
 		end, function()
 			if steps.is_canceled() then return told({ discriminator = "stopped" }) end

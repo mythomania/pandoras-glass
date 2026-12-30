@@ -277,7 +277,7 @@ return function(opts)
 		-- What has no ending could be a script for another system beside it.
 		local own = files.find_file_type(where .. ".exe") == "file" and where .. ".exe" or files.find_file_type(where) == "file" and where or nil
 		if not own then return nil, where .. " isn't there", "missing" end
-		return setmetatable({ path = own, name = where:match("[^/]*$") or where, is_shut_in = opts.is_shut_in }, Program), nil, nil
+		return setmetatable({ path = own, name = where:match("[^/]*$") or where, is_sandboxed = opts.is_shut_in }, Program), nil, nil
 	end
 	return { place = places.issue_capability, open = open }
 end

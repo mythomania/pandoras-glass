@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfAnsiblePlaybook = { is = "ansible-playbook", words = List(String), places = List(Place) }
+--: OfAnsiblePlaybook = { is = "ansible-playbook", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfAnsiblePlaybook, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfAnsiblePlaybook)
-		return { is = "ansible-playbook", words = list, places = places }
+		return { is = "ansible-playbook", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfAnsiblePlaybook))

@@ -523,13 +523,13 @@ function PropertyIndex:create_condition_cursors(condition)
 		split_into_pieces(text, function(piece_type, piece, start_position, end_position)
 			local cursor = self:create_piece_cursor(name_id, piece_type, piece, start_position == 1, end_position == #text)
 			-- The index doesn't tell whether the parts are adjacent, so matches are unsure if there are several.
-			piece_cursors[#piece_cursors + 1] = { lead = #piece == #text and cursor or mark_uncertain(cursor), size = piece_type == "mark" and 0 or #piece }
+			piece_cursors[#piece_cursors + 1] = { piece_cursor = #piece == #text and cursor or mark_uncertain(cursor), sort_length = piece_type == "mark" and 0 or #piece }
 		end)
 		-- The longest first, because it's usually the rarest, and "any of" only uses the first.
-		table.sort(piece_cursors, function(first, second) return first.size > second.size end)
+		table.sort(piece_cursors, function(first, second) return first.sort_length > second.sort_length end)
 		local cursors = {}
 		--: is(cursors, List(CandidateCursor))
-		for i, piece_cursor in ipairs(piece_cursors) do cursors[i] = piece_cursor.lead end
+		for i, piece_cursor in ipairs(piece_cursors) do cursors[i] = piece_cursor.piece_cursor end
 		return cursors
 	end
 	if condition.discriminator == "text is" then

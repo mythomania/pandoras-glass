@@ -24,7 +24,7 @@ local PART, PRIME = 16384, 65521
 
 return function(memory)
 	--: is(memory, memories.Memory)
-	local pack, chunk = create_deflate(memory).pack, png_chunk(memory)
+	local pack, chunk = create_deflate(memory).compress_chunk, png_chunk(memory)
 	local function four(value)
 		--: is(value, Number)
 		--: returns(String)

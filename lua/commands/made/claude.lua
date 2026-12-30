@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfClaude = { is = "claude", words = List(String), places = List(Place) }
+--: OfClaude = { is = "claude", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaude, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaude)
-		return { is = "claude", words = list, places = places }
+		return { is = "claude", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaude))
@@ -370,7 +370,7 @@ do
 	M.itself = command
 end
 
---: OfClaudeAcceptProgram = { is = "claude accept-program", words = List(String), places = List(Place) }
+--: OfClaudeAcceptProgram = { is = "claude accept-program", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAcceptProgram, words.Argument)
 do
 	local command = {}
@@ -378,7 +378,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAcceptProgram)
-		return { is = "claude accept-program", words = list, places = places }
+		return { is = "claude accept-program", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAcceptProgram))
@@ -409,7 +409,7 @@ do
 	M.accept_program = command
 end
 
---: OfClaudeAgents = { is = "claude agents", words = List(String), places = List(Place) }
+--: OfClaudeAgents = { is = "claude agents", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAgents, words.Argument)
 do
 	local command = {}
@@ -417,7 +417,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAgents)
-		return { is = "claude agents", words = list, places = places }
+		return { is = "claude agents", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAgents))
@@ -522,7 +522,7 @@ do
 	M.agents = command
 end
 
---: OfClaudeAttach = { is = "claude attach", words = List(String), places = List(Place) }
+--: OfClaudeAttach = { is = "claude attach", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAttach, words.Argument)
 do
 	local command = {}
@@ -530,7 +530,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAttach)
-		return { is = "claude attach", words = list, places = places }
+		return { is = "claude attach", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAttach))
@@ -557,7 +557,7 @@ do
 	M.attach = command
 end
 
---: OfClaudeAuth = { is = "claude auth", words = List(String), places = List(Place) }
+--: OfClaudeAuth = { is = "claude auth", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAuth, words.Argument)
 do
 	local command = {}
@@ -565,7 +565,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAuth)
-		return { is = "claude auth", words = list, places = places }
+		return { is = "claude auth", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAuth))
@@ -596,7 +596,7 @@ do
 	M.auth = command
 end
 
---: OfClaudeAuthHelp = { is = "claude auth help", words = List(String), places = List(Place) }
+--: OfClaudeAuthHelp = { is = "claude auth help", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAuthHelp, words.Argument)
 do
 	local command = {}
@@ -604,7 +604,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAuthHelp)
-		return { is = "claude auth help", words = list, places = places }
+		return { is = "claude auth help", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAuthHelp))
@@ -631,7 +631,7 @@ do
 	M.auth_help = command
 end
 
---: OfClaudeAuthLogin = { is = "claude auth login", words = List(String), places = List(Place) }
+--: OfClaudeAuthLogin = { is = "claude auth login", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAuthLogin, words.Argument)
 do
 	local command = {}
@@ -639,7 +639,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAuthLogin)
-		return { is = "claude auth login", words = list, places = places }
+		return { is = "claude auth login", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAuthLogin))
@@ -687,7 +687,7 @@ do
 	M.auth_login = command
 end
 
---: OfClaudeAuthLogout = { is = "claude auth logout", words = List(String), places = List(Place) }
+--: OfClaudeAuthLogout = { is = "claude auth logout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAuthLogout, words.Argument)
 do
 	local command = {}
@@ -695,7 +695,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAuthLogout)
-		return { is = "claude auth logout", words = list, places = places }
+		return { is = "claude auth logout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAuthLogout))
@@ -726,7 +726,7 @@ do
 	M.auth_logout = command
 end
 
---: OfClaudeAuthStatus = { is = "claude auth status", words = List(String), places = List(Place) }
+--: OfClaudeAuthStatus = { is = "claude auth status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAuthStatus, words.Argument)
 do
 	local command = {}
@@ -734,7 +734,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAuthStatus)
-		return { is = "claude auth status", words = list, places = places }
+		return { is = "claude auth status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAuthStatus))
@@ -773,7 +773,7 @@ do
 	M.auth_status = command
 end
 
---: OfClaudeAutoMode = { is = "claude auto-mode", words = List(String), places = List(Place) }
+--: OfClaudeAutoMode = { is = "claude auto-mode", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAutoMode, words.Argument)
 do
 	local command = {}
@@ -781,7 +781,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAutoMode)
-		return { is = "claude auto-mode", words = list, places = places }
+		return { is = "claude auto-mode", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAutoMode))
@@ -812,7 +812,7 @@ do
 	M.auto_mode = command
 end
 
---: OfClaudeAutoModeConfig = { is = "claude auto-mode config", words = List(String), places = List(Place) }
+--: OfClaudeAutoModeConfig = { is = "claude auto-mode config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAutoModeConfig, words.Argument)
 do
 	local command = {}
@@ -820,7 +820,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAutoModeConfig)
-		return { is = "claude auto-mode config", words = list, places = places }
+		return { is = "claude auto-mode config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAutoModeConfig))
@@ -851,7 +851,7 @@ do
 	M.auto_mode_config = command
 end
 
---: OfClaudeAutoModeCritique = { is = "claude auto-mode critique", words = List(String), places = List(Place) }
+--: OfClaudeAutoModeCritique = { is = "claude auto-mode critique", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAutoModeCritique, words.Argument)
 do
 	local command = {}
@@ -859,7 +859,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAutoModeCritique)
-		return { is = "claude auto-mode critique", words = list, places = places }
+		return { is = "claude auto-mode critique", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAutoModeCritique))
@@ -895,7 +895,7 @@ do
 	M.auto_mode_critique = command
 end
 
---: OfClaudeAutoModeDefaults = { is = "claude auto-mode defaults", words = List(String), places = List(Place) }
+--: OfClaudeAutoModeDefaults = { is = "claude auto-mode defaults", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAutoModeDefaults, words.Argument)
 do
 	local command = {}
@@ -903,7 +903,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAutoModeDefaults)
-		return { is = "claude auto-mode defaults", words = list, places = places }
+		return { is = "claude auto-mode defaults", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAutoModeDefaults))
@@ -939,7 +939,7 @@ do
 	M.auto_mode_defaults = command
 end
 
---: OfClaudeAutoModeHelp = { is = "claude auto-mode help", words = List(String), places = List(Place) }
+--: OfClaudeAutoModeHelp = { is = "claude auto-mode help", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAutoModeHelp, words.Argument)
 do
 	local command = {}
@@ -947,7 +947,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAutoModeHelp)
-		return { is = "claude auto-mode help", words = list, places = places }
+		return { is = "claude auto-mode help", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAutoModeHelp))
@@ -974,7 +974,7 @@ do
 	M.auto_mode_help = command
 end
 
---: OfClaudeAutoModeReset = { is = "claude auto-mode reset", words = List(String), places = List(Place) }
+--: OfClaudeAutoModeReset = { is = "claude auto-mode reset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeAutoModeReset, words.Argument)
 do
 	local command = {}
@@ -982,7 +982,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeAutoModeReset)
-		return { is = "claude auto-mode reset", words = list, places = places }
+		return { is = "claude auto-mode reset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeAutoModeReset))
@@ -1017,7 +1017,7 @@ do
 	M.auto_mode_reset = command
 end
 
---: OfClaudeDoctor = { is = "claude doctor", words = List(String), places = List(Place) }
+--: OfClaudeDoctor = { is = "claude doctor", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeDoctor, words.Argument)
 do
 	local command = {}
@@ -1025,7 +1025,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeDoctor)
-		return { is = "claude doctor", words = list, places = places }
+		return { is = "claude doctor", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeDoctor))
@@ -1056,7 +1056,7 @@ do
 	M.doctor = command
 end
 
---: OfClaudeGateway = { is = "claude gateway", words = List(String), places = List(Place) }
+--: OfClaudeGateway = { is = "claude gateway", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeGateway, words.Argument)
 do
 	local command = {}
@@ -1064,7 +1064,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeGateway)
-		return { is = "claude gateway", words = list, places = places }
+		return { is = "claude gateway", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeGateway))
@@ -1105,7 +1105,7 @@ do
 	M.gateway = command
 end
 
---: OfClaudeImport = { is = "claude import", words = List(String), places = List(Place) }
+--: OfClaudeImport = { is = "claude import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeImport, words.Argument)
 do
 	local command = {}
@@ -1113,7 +1113,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeImport)
-		return { is = "claude import", words = list, places = places }
+		return { is = "claude import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeImport))
@@ -1152,7 +1152,7 @@ do
 	M.import = command
 end
 
---: OfClaudeInstall = { is = "claude install", words = List(String), places = List(Place) }
+--: OfClaudeInstall = { is = "claude install", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeInstall, words.Argument)
 do
 	local command = {}
@@ -1160,7 +1160,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeInstall)
-		return { is = "claude install", words = list, places = places }
+		return { is = "claude install", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeInstall))
@@ -1195,7 +1195,7 @@ do
 	M.install = command
 end
 
---: OfClaudeLogs = { is = "claude logs", words = List(String), places = List(Place) }
+--: OfClaudeLogs = { is = "claude logs", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeLogs, words.Argument)
 do
 	local command = {}
@@ -1203,7 +1203,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeLogs)
-		return { is = "claude logs", words = list, places = places }
+		return { is = "claude logs", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeLogs))
@@ -1230,7 +1230,7 @@ do
 	M.logs = command
 end
 
---: OfClaudeMcp = { is = "claude mcp", words = List(String), places = List(Place) }
+--: OfClaudeMcp = { is = "claude mcp", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcp, words.Argument)
 do
 	local command = {}
@@ -1238,7 +1238,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcp)
-		return { is = "claude mcp", words = list, places = places }
+		return { is = "claude mcp", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcp))
@@ -1269,7 +1269,7 @@ do
 	M.mcp = command
 end
 
---: OfClaudeMcpAdd = { is = "claude mcp add", words = List(String), places = List(Place) }
+--: OfClaudeMcpAdd = { is = "claude mcp add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcpAdd, words.Argument)
 do
 	local command = {}
@@ -1277,7 +1277,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcpAdd)
-		return { is = "claude mcp add", words = list, places = places }
+		return { is = "claude mcp add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcpAdd))
@@ -1346,7 +1346,7 @@ do
 	M.mcp_add = command
 end
 
---: OfClaudeMcpAddFromClaudeDesktop = { is = "claude mcp add-from-claude-desktop", words = List(String), places = List(Place) }
+--: OfClaudeMcpAddFromClaudeDesktop = { is = "claude mcp add-from-claude-desktop", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcpAddFromClaudeDesktop, words.Argument)
 do
 	local command = {}
@@ -1354,7 +1354,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcpAddFromClaudeDesktop)
-		return { is = "claude mcp add-from-claude-desktop", words = list, places = places }
+		return { is = "claude mcp add-from-claude-desktop", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcpAddFromClaudeDesktop))
@@ -1390,7 +1390,7 @@ do
 	M.mcp_add_from_claude_desktop = command
 end
 
---: OfClaudeMcpAddJson = { is = "claude mcp add-json", words = List(String), places = List(Place) }
+--: OfClaudeMcpAddJson = { is = "claude mcp add-json", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcpAddJson, words.Argument)
 do
 	local command = {}
@@ -1398,7 +1398,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcpAddJson)
-		return { is = "claude mcp add-json", words = list, places = places }
+		return { is = "claude mcp add-json", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcpAddJson))
@@ -1438,7 +1438,7 @@ do
 	M.mcp_add_json = command
 end
 
---: OfClaudeMcpGet = { is = "claude mcp get", words = List(String), places = List(Place) }
+--: OfClaudeMcpGet = { is = "claude mcp get", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcpGet, words.Argument)
 do
 	local command = {}
@@ -1446,7 +1446,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcpGet)
-		return { is = "claude mcp get", words = list, places = places }
+		return { is = "claude mcp get", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcpGet))
@@ -1477,7 +1477,7 @@ do
 	M.mcp_get = command
 end
 
---: OfClaudeMcpHelp = { is = "claude mcp help", words = List(String), places = List(Place) }
+--: OfClaudeMcpHelp = { is = "claude mcp help", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcpHelp, words.Argument)
 do
 	local command = {}
@@ -1485,7 +1485,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcpHelp)
-		return { is = "claude mcp help", words = list, places = places }
+		return { is = "claude mcp help", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcpHelp))
@@ -1512,7 +1512,7 @@ do
 	M.mcp_help = command
 end
 
---: OfClaudeMcpList = { is = "claude mcp list", words = List(String), places = List(Place) }
+--: OfClaudeMcpList = { is = "claude mcp list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcpList, words.Argument)
 do
 	local command = {}
@@ -1520,7 +1520,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcpList)
-		return { is = "claude mcp list", words = list, places = places }
+		return { is = "claude mcp list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcpList))
@@ -1551,7 +1551,7 @@ do
 	M.mcp_list = command
 end
 
---: OfClaudeMcpLogin = { is = "claude mcp login", words = List(String), places = List(Place) }
+--: OfClaudeMcpLogin = { is = "claude mcp login", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcpLogin, words.Argument)
 do
 	local command = {}
@@ -1559,7 +1559,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcpLogin)
-		return { is = "claude mcp login", words = list, places = places }
+		return { is = "claude mcp login", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcpLogin))
@@ -1594,7 +1594,7 @@ do
 	M.mcp_login = command
 end
 
---: OfClaudeMcpLogout = { is = "claude mcp logout", words = List(String), places = List(Place) }
+--: OfClaudeMcpLogout = { is = "claude mcp logout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcpLogout, words.Argument)
 do
 	local command = {}
@@ -1602,7 +1602,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcpLogout)
-		return { is = "claude mcp logout", words = list, places = places }
+		return { is = "claude mcp logout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcpLogout))
@@ -1633,7 +1633,7 @@ do
 	M.mcp_logout = command
 end
 
---: OfClaudeMcpRemove = { is = "claude mcp remove", words = List(String), places = List(Place) }
+--: OfClaudeMcpRemove = { is = "claude mcp remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcpRemove, words.Argument)
 do
 	local command = {}
@@ -1641,7 +1641,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcpRemove)
-		return { is = "claude mcp remove", words = list, places = places }
+		return { is = "claude mcp remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcpRemove))
@@ -1677,7 +1677,7 @@ do
 	M.mcp_remove = command
 end
 
---: OfClaudeMcpResetProjectChoices = { is = "claude mcp reset-project-choices", words = List(String), places = List(Place) }
+--: OfClaudeMcpResetProjectChoices = { is = "claude mcp reset-project-choices", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcpResetProjectChoices, words.Argument)
 do
 	local command = {}
@@ -1685,7 +1685,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcpResetProjectChoices)
-		return { is = "claude mcp reset-project-choices", words = list, places = places }
+		return { is = "claude mcp reset-project-choices", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcpResetProjectChoices))
@@ -1716,7 +1716,7 @@ do
 	M.mcp_reset_project_choices = command
 end
 
---: OfClaudeMcpServe = { is = "claude mcp serve", words = List(String), places = List(Place) }
+--: OfClaudeMcpServe = { is = "claude mcp serve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeMcpServe, words.Argument)
 do
 	local command = {}
@@ -1724,7 +1724,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeMcpServe)
-		return { is = "claude mcp serve", words = list, places = places }
+		return { is = "claude mcp serve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeMcpServe))
@@ -1763,7 +1763,7 @@ do
 	M.mcp_serve = command
 end
 
---: OfClaudePurge = { is = "claude purge", words = List(String), places = List(Place) }
+--: OfClaudePurge = { is = "claude purge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudePurge, words.Argument)
 do
 	local command = {}
@@ -1771,7 +1771,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudePurge)
-		return { is = "claude purge", words = list, places = places }
+		return { is = "claude purge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudePurge))
@@ -1818,7 +1818,7 @@ do
 	M.purge = command
 end
 
---: OfClaudeRespawn = { is = "claude respawn", words = List(String), places = List(Place) }
+--: OfClaudeRespawn = { is = "claude respawn", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeRespawn, words.Argument)
 do
 	local command = {}
@@ -1826,7 +1826,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeRespawn)
-		return { is = "claude respawn", words = list, places = places }
+		return { is = "claude respawn", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeRespawn))
@@ -1857,7 +1857,7 @@ do
 	M.respawn = command
 end
 
---: OfClaudeRm = { is = "claude rm", words = List(String), places = List(Place) }
+--: OfClaudeRm = { is = "claude rm", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeRm, words.Argument)
 do
 	local command = {}
@@ -1865,7 +1865,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeRm)
-		return { is = "claude rm", words = list, places = places }
+		return { is = "claude rm", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeRm))
@@ -1902,7 +1902,7 @@ do
 	M.rm = command
 end
 
---: OfClaudeSetupToken = { is = "claude setup-token", words = List(String), places = List(Place) }
+--: OfClaudeSetupToken = { is = "claude setup-token", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeSetupToken, words.Argument)
 do
 	local command = {}
@@ -1910,7 +1910,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeSetupToken)
-		return { is = "claude setup-token", words = list, places = places }
+		return { is = "claude setup-token", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeSetupToken))
@@ -1941,7 +1941,7 @@ do
 	M.setup_token = command
 end
 
---: OfClaudeUltrareview = { is = "claude ultrareview", words = List(String), places = List(Place) }
+--: OfClaudeUltrareview = { is = "claude ultrareview", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfClaudeUltrareview, words.Argument)
 do
 	local command = {}
@@ -1949,7 +1949,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfClaudeUltrareview)
-		return { is = "claude ultrareview", words = list, places = places }
+		return { is = "claude ultrareview", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfClaudeUltrareview))

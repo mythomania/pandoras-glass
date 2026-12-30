@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfSvn = { is = "svn", words = List(String), places = List(Place) }
+--: OfSvn = { is = "svn", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvn, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvn)
-		return { is = "svn", words = list, places = places }
+		return { is = "svn", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvn))
@@ -41,7 +41,7 @@ do
 	M.itself = command
 end
 
---: OfSvnAdd = { is = "svn add", words = List(String), places = List(Place) }
+--: OfSvnAdd = { is = "svn add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnAdd, words.Argument)
 do
 	local command = {}
@@ -49,7 +49,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnAdd)
-		return { is = "svn add", words = list, places = places }
+		return { is = "svn add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnAdd))
@@ -159,7 +159,7 @@ do
 	M.add = command
 end
 
---: OfSvnAuth = { is = "svn auth", words = List(String), places = List(Place) }
+--: OfSvnAuth = { is = "svn auth", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnAuth, words.Argument)
 do
 	local command = {}
@@ -167,7 +167,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnAuth)
-		return { is = "svn auth", words = list, places = places }
+		return { is = "svn auth", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnAuth))
@@ -247,7 +247,7 @@ do
 	M.auth = command
 end
 
---: OfSvnBlame = { is = "svn blame", words = List(String), places = List(Place) }
+--: OfSvnBlame = { is = "svn blame", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnBlame, words.Argument)
 do
 	local command = {}
@@ -255,7 +255,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnBlame)
-		return { is = "svn blame", words = list, places = places }
+		return { is = "svn blame", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnBlame))
@@ -388,7 +388,7 @@ do
 	M.blame = command
 end
 
---: OfSvnCat = { is = "svn cat", words = List(String), places = List(Place) }
+--: OfSvnCat = { is = "svn cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnCat, words.Argument)
 do
 	local command = {}
@@ -396,7 +396,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnCat)
-		return { is = "svn cat", words = list, places = places }
+		return { is = "svn cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnCat))
@@ -477,7 +477,7 @@ do
 	M.cat = command
 end
 
---: OfSvnChangelist = { is = "svn changelist", words = List(String), places = List(Place) }
+--: OfSvnChangelist = { is = "svn changelist", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnChangelist, words.Argument)
 do
 	local command = {}
@@ -485,7 +485,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnChangelist)
-		return { is = "svn changelist", words = list, places = places }
+		return { is = "svn changelist", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnChangelist))
@@ -584,7 +584,7 @@ do
 	M.changelist = command
 end
 
---: OfSvnCheckout = { is = "svn checkout", words = List(String), places = List(Place) }
+--: OfSvnCheckout = { is = "svn checkout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnCheckout, words.Argument)
 do
 	local command = {}
@@ -592,7 +592,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnCheckout)
-		return { is = "svn checkout", words = list, places = places }
+		return { is = "svn checkout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnCheckout))
@@ -690,7 +690,7 @@ do
 	M.checkout = command
 end
 
---: OfSvnCleanup = { is = "svn cleanup", words = List(String), places = List(Place) }
+--: OfSvnCleanup = { is = "svn cleanup", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnCleanup, words.Argument)
 do
 	local command = {}
@@ -698,7 +698,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnCleanup)
-		return { is = "svn cleanup", words = list, places = places }
+		return { is = "svn cleanup", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnCleanup))
@@ -799,7 +799,7 @@ do
 	M.cleanup = command
 end
 
---: OfSvnCommit = { is = "svn commit", words = List(String), places = List(Place) }
+--: OfSvnCommit = { is = "svn commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnCommit, words.Argument)
 do
 	local command = {}
@@ -807,7 +807,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnCommit)
-		return { is = "svn commit", words = list, places = places }
+		return { is = "svn commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnCommit))
@@ -943,7 +943,7 @@ do
 	M.commit = command
 end
 
---: OfSvnCopy = { is = "svn copy", words = List(String), places = List(Place) }
+--: OfSvnCopy = { is = "svn copy", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnCopy, words.Argument)
 do
 	local command = {}
@@ -951,7 +951,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnCopy)
-		return { is = "svn copy", words = list, places = places }
+		return { is = "svn copy", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnCopy))
@@ -1073,7 +1073,7 @@ do
 	M.copy = command
 end
 
---: OfSvnDelete = { is = "svn delete", words = List(String), places = List(Place) }
+--: OfSvnDelete = { is = "svn delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnDelete, words.Argument)
 do
 	local command = {}
@@ -1081,7 +1081,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnDelete)
-		return { is = "svn delete", words = list, places = places }
+		return { is = "svn delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnDelete))
@@ -1199,7 +1199,7 @@ do
 	M.delete = command
 end
 
---: OfSvnDiff = { is = "svn diff", words = List(String), places = List(Place) }
+--: OfSvnDiff = { is = "svn diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnDiff, words.Argument)
 do
 	local command = {}
@@ -1207,7 +1207,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnDiff)
-		return { is = "svn diff", words = list, places = places }
+		return { is = "svn diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnDiff))
@@ -1406,7 +1406,7 @@ do
 	M.diff = command
 end
 
---: OfSvnExport = { is = "svn export", words = List(String), places = List(Place) }
+--: OfSvnExport = { is = "svn export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnExport, words.Argument)
 do
 	local command = {}
@@ -1414,7 +1414,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnExport)
-		return { is = "svn export", words = list, places = places }
+		return { is = "svn export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnExport))
@@ -1521,7 +1521,7 @@ do
 	M.export = command
 end
 
---: OfSvnHelp = { is = "svn help", words = List(String), places = List(Place) }
+--: OfSvnHelp = { is = "svn help", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnHelp, words.Argument)
 do
 	local command = {}
@@ -1529,7 +1529,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnHelp)
-		return { is = "svn help", words = list, places = places }
+		return { is = "svn help", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnHelp))
@@ -1605,7 +1605,7 @@ do
 	M.help = command
 end
 
---: OfSvnImport = { is = "svn import", words = List(String), places = List(Place) }
+--: OfSvnImport = { is = "svn import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnImport, words.Argument)
 do
 	local command = {}
@@ -1613,7 +1613,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnImport)
-		return { is = "svn import", words = list, places = places }
+		return { is = "svn import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnImport))
@@ -1743,7 +1743,7 @@ do
 	M.import = command
 end
 
---: OfSvnInfo = { is = "svn info", words = List(String), places = List(Place) }
+--: OfSvnInfo = { is = "svn info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnInfo, words.Argument)
 do
 	local command = {}
@@ -1751,7 +1751,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnInfo)
-		return { is = "svn info", words = list, places = places }
+		return { is = "svn info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnInfo))
@@ -1877,7 +1877,7 @@ do
 	M.info = command
 end
 
---: OfSvnList = { is = "svn list", words = List(String), places = List(Place) }
+--: OfSvnList = { is = "svn list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnList, words.Argument)
 do
 	local command = {}
@@ -1885,7 +1885,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnList)
-		return { is = "svn list", words = list, places = places }
+		return { is = "svn list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnList))
@@ -1996,7 +1996,7 @@ do
 	M.list = command
 end
 
---: OfSvnLock = { is = "svn lock", words = List(String), places = List(Place) }
+--: OfSvnLock = { is = "svn lock", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnLock, words.Argument)
 do
 	local command = {}
@@ -2004,7 +2004,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnLock)
-		return { is = "svn lock", words = list, places = places }
+		return { is = "svn lock", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnLock))
@@ -2108,7 +2108,7 @@ do
 	M.lock = command
 end
 
---: OfSvnLog = { is = "svn log", words = List(String), places = List(Place) }
+--: OfSvnLog = { is = "svn log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnLog, words.Argument)
 do
 	local command = {}
@@ -2116,7 +2116,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnLog)
-		return { is = "svn log", words = list, places = places }
+		return { is = "svn log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnLog))
@@ -2305,7 +2305,7 @@ do
 	M.log = command
 end
 
---: OfSvnMerge = { is = "svn merge", words = List(String), places = List(Place) }
+--: OfSvnMerge = { is = "svn merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnMerge, words.Argument)
 do
 	local command = {}
@@ -2313,7 +2313,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnMerge)
-		return { is = "svn merge", words = list, places = places }
+		return { is = "svn merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnMerge))
@@ -2478,7 +2478,7 @@ do
 	M.merge = command
 end
 
---: OfSvnMergeinfo = { is = "svn mergeinfo", words = List(String), places = List(Place) }
+--: OfSvnMergeinfo = { is = "svn mergeinfo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnMergeinfo, words.Argument)
 do
 	local command = {}
@@ -2486,7 +2486,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnMergeinfo)
-		return { is = "svn mergeinfo", words = list, places = places }
+		return { is = "svn mergeinfo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnMergeinfo))
@@ -2593,7 +2593,7 @@ do
 	M.mergeinfo = command
 end
 
---: OfSvnMkdir = { is = "svn mkdir", words = List(String), places = List(Place) }
+--: OfSvnMkdir = { is = "svn mkdir", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnMkdir, words.Argument)
 do
 	local command = {}
@@ -2601,7 +2601,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnMkdir)
-		return { is = "svn mkdir", words = list, places = places }
+		return { is = "svn mkdir", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnMkdir))
@@ -2710,7 +2710,7 @@ do
 	M.mkdir = command
 end
 
---: OfSvnMove = { is = "svn move", words = List(String), places = List(Place) }
+--: OfSvnMove = { is = "svn move", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnMove, words.Argument)
 do
 	local command = {}
@@ -2718,7 +2718,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnMove)
-		return { is = "svn move", words = list, places = places }
+		return { is = "svn move", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnMove))
@@ -2840,7 +2840,7 @@ do
 	M.move = command
 end
 
---: OfSvnPatch = { is = "svn patch", words = List(String), places = List(Place) }
+--: OfSvnPatch = { is = "svn patch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnPatch, words.Argument)
 do
 	local command = {}
@@ -2848,7 +2848,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnPatch)
-		return { is = "svn patch", words = list, places = places }
+		return { is = "svn patch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnPatch))
@@ -2941,7 +2941,7 @@ do
 	M.patch = command
 end
 
---: OfSvnPropdel = { is = "svn propdel", words = List(String), places = List(Place) }
+--: OfSvnPropdel = { is = "svn propdel", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnPropdel, words.Argument)
 do
 	local command = {}
@@ -2949,7 +2949,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnPropdel)
-		return { is = "svn propdel", words = list, places = places }
+		return { is = "svn propdel", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnPropdel))
@@ -3048,7 +3048,7 @@ do
 	M.propdel = command
 end
 
---: OfSvnPropedit = { is = "svn propedit", words = List(String), places = List(Place) }
+--: OfSvnPropedit = { is = "svn propedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnPropedit, words.Argument)
 do
 	local command = {}
@@ -3056,7 +3056,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnPropedit)
-		return { is = "svn propedit", words = list, places = places }
+		return { is = "svn propedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnPropedit))
@@ -3170,7 +3170,7 @@ do
 	M.propedit = command
 end
 
---: OfSvnPropget = { is = "svn propget", words = List(String), places = List(Place) }
+--: OfSvnPropget = { is = "svn propget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnPropget, words.Argument)
 do
 	local command = {}
@@ -3178,7 +3178,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnPropget)
-		return { is = "svn propget", words = list, places = places }
+		return { is = "svn propget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnPropget))
@@ -3293,7 +3293,7 @@ do
 	M.propget = command
 end
 
---: OfSvnProplist = { is = "svn proplist", words = List(String), places = List(Place) }
+--: OfSvnProplist = { is = "svn proplist", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnProplist, words.Argument)
 do
 	local command = {}
@@ -3301,7 +3301,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnProplist)
-		return { is = "svn proplist", words = list, places = places }
+		return { is = "svn proplist", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnProplist))
@@ -3417,7 +3417,7 @@ do
 	M.proplist = command
 end
 
---: OfSvnPropset = { is = "svn propset", words = List(String), places = List(Place) }
+--: OfSvnPropset = { is = "svn propset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnPropset, words.Argument)
 do
 	local command = {}
@@ -3425,7 +3425,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnPropset)
-		return { is = "svn propset", words = list, places = places }
+		return { is = "svn propset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnPropset))
@@ -3547,7 +3547,7 @@ do
 	M.propset = command
 end
 
---: OfSvnRelocate = { is = "svn relocate", words = List(String), places = List(Place) }
+--: OfSvnRelocate = { is = "svn relocate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnRelocate, words.Argument)
 do
 	local command = {}
@@ -3555,7 +3555,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnRelocate)
-		return { is = "svn relocate", words = list, places = places }
+		return { is = "svn relocate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnRelocate))
@@ -3631,7 +3631,7 @@ do
 	M.relocate = command
 end
 
---: OfSvnResolve = { is = "svn resolve", words = List(String), places = List(Place) }
+--: OfSvnResolve = { is = "svn resolve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnResolve, words.Argument)
 do
 	local command = {}
@@ -3639,7 +3639,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnResolve)
-		return { is = "svn resolve", words = list, places = places }
+		return { is = "svn resolve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnResolve))
@@ -3734,7 +3734,7 @@ do
 	M.resolve = command
 end
 
---: OfSvnResolved = { is = "svn resolved", words = List(String), places = List(Place) }
+--: OfSvnResolved = { is = "svn resolved", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnResolved, words.Argument)
 do
 	local command = {}
@@ -3742,7 +3742,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnResolved)
-		return { is = "svn resolved", words = list, places = places }
+		return { is = "svn resolved", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnResolved))
@@ -3832,7 +3832,7 @@ do
 	M.resolved = command
 end
 
---: OfSvnRevert = { is = "svn revert", words = List(String), places = List(Place) }
+--: OfSvnRevert = { is = "svn revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnRevert, words.Argument)
 do
 	local command = {}
@@ -3840,7 +3840,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnRevert)
-		return { is = "svn revert", words = list, places = places }
+		return { is = "svn revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnRevert))
@@ -3939,7 +3939,7 @@ do
 	M.revert = command
 end
 
---: OfSvnStatus = { is = "svn status", words = List(String), places = List(Place) }
+--: OfSvnStatus = { is = "svn status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnStatus, words.Argument)
 do
 	local command = {}
@@ -3947,7 +3947,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnStatus)
-		return { is = "svn status", words = list, places = places }
+		return { is = "svn status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnStatus))
@@ -4066,7 +4066,7 @@ do
 	M.status = command
 end
 
---: OfSvnSwitch = { is = "svn switch", words = List(String), places = List(Place) }
+--: OfSvnSwitch = { is = "svn switch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnSwitch, words.Argument)
 do
 	local command = {}
@@ -4074,7 +4074,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnSwitch)
-		return { is = "svn switch", words = list, places = places }
+		return { is = "svn switch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnSwitch))
@@ -4195,7 +4195,7 @@ do
 	M.switch = command
 end
 
---: OfSvnUnlock = { is = "svn unlock", words = List(String), places = List(Place) }
+--: OfSvnUnlock = { is = "svn unlock", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnUnlock, words.Argument)
 do
 	local command = {}
@@ -4203,7 +4203,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnUnlock)
-		return { is = "svn unlock", words = list, places = places }
+		return { is = "svn unlock", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnUnlock))
@@ -4288,7 +4288,7 @@ do
 	M.unlock = command
 end
 
---: OfSvnUpdate = { is = "svn update", words = List(String), places = List(Place) }
+--: OfSvnUpdate = { is = "svn update", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnUpdate, words.Argument)
 do
 	local command = {}
@@ -4296,7 +4296,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnUpdate)
-		return { is = "svn update", words = list, places = places }
+		return { is = "svn update", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnUpdate))
@@ -4427,7 +4427,7 @@ do
 	M.update = command
 end
 
---: OfSvnUpgrade = { is = "svn upgrade", words = List(String), places = List(Place) }
+--: OfSvnUpgrade = { is = "svn upgrade", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnUpgrade, words.Argument)
 do
 	local command = {}
@@ -4435,7 +4435,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnUpgrade)
-		return { is = "svn upgrade", words = list, places = places }
+		return { is = "svn upgrade", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnUpgrade))

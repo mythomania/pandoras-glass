@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfPwMetadata = { is = "pw-metadata", words = List(String), places = List(Place) }
+--: OfPwMetadata = { is = "pw-metadata", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPwMetadata, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPwMetadata)
-		return { is = "pw-metadata", words = list, places = places }
+		return { is = "pw-metadata", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPwMetadata))

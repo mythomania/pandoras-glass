@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfSl = { is = "sl", words = List(String), places = List(Place) }
+--: OfSl = { is = "sl", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSl, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSl)
-		return { is = "sl", words = list, places = places }
+		return { is = "sl", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSl))
@@ -41,7 +41,7 @@ do
 	M.itself = command
 end
 
---: OfSlAbsorb = { is = "sl absorb", words = List(String), places = List(Place) }
+--: OfSlAbsorb = { is = "sl absorb", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlAbsorb, words.Argument)
 do
 	local command = {}
@@ -49,7 +49,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlAbsorb)
-		return { is = "sl absorb", words = list, places = places }
+		return { is = "sl absorb", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlAbsorb))
@@ -104,7 +104,7 @@ do
 	M.absorb = command
 end
 
---: OfSlAdd = { is = "sl add", words = List(String), places = List(Place) }
+--: OfSlAdd = { is = "sl add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlAdd, words.Argument)
 do
 	local command = {}
@@ -112,7 +112,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlAdd)
-		return { is = "sl add", words = list, places = places }
+		return { is = "sl add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlAdd))
@@ -157,7 +157,7 @@ do
 	M.add = command
 end
 
---: OfSlAddremove = { is = "sl addremove", words = List(String), places = List(Place) }
+--: OfSlAddremove = { is = "sl addremove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlAddremove, words.Argument)
 do
 	local command = {}
@@ -165,7 +165,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlAddremove)
-		return { is = "sl addremove", words = list, places = places }
+		return { is = "sl addremove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlAddremove))
@@ -211,7 +211,7 @@ do
 	M.addremove = command
 end
 
---: OfSlAmend = { is = "sl amend", words = List(String), places = List(Place) }
+--: OfSlAmend = { is = "sl amend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlAmend, words.Argument)
 do
 	local command = {}
@@ -219,7 +219,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlAmend)
-		return { is = "sl amend", words = list, places = places }
+		return { is = "sl amend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlAmend))
@@ -310,7 +310,7 @@ do
 	M.amend = command
 end
 
---: OfSlAnnotate = { is = "sl annotate", words = List(String), places = List(Place) }
+--: OfSlAnnotate = { is = "sl annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlAnnotate, words.Argument)
 do
 	local command = {}
@@ -318,7 +318,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlAnnotate)
-		return { is = "sl annotate", words = list, places = places }
+		return { is = "sl annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlAnnotate))
@@ -412,7 +412,7 @@ do
 	M.annotate = command
 end
 
---: OfSlArchive = { is = "sl archive", words = List(String), places = List(Place) }
+--: OfSlArchive = { is = "sl archive", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlArchive, words.Argument)
 do
 	local command = {}
@@ -420,7 +420,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlArchive)
-		return { is = "sl archive", words = list, places = places }
+		return { is = "sl archive", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlArchive))
@@ -472,7 +472,7 @@ do
 	M.archive = command
 end
 
---: OfSlBackout = { is = "sl backout", words = List(String), places = List(Place) }
+--: OfSlBackout = { is = "sl backout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBackout, words.Argument)
 do
 	local command = {}
@@ -480,7 +480,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBackout)
-		return { is = "sl backout", words = list, places = places }
+		return { is = "sl backout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBackout))
@@ -559,7 +559,7 @@ do
 	M.backout = command
 end
 
---: OfSlBisect = { is = "sl bisect", words = List(String), places = List(Place) }
+--: OfSlBisect = { is = "sl bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBisect, words.Argument)
 do
 	local command = {}
@@ -567,7 +567,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBisect)
-		return { is = "sl bisect", words = list, places = places }
+		return { is = "sl bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBisect))
@@ -627,7 +627,7 @@ do
 	M.bisect = command
 end
 
---: OfSlBlackbox = { is = "sl blackbox", words = List(String), places = List(Place) }
+--: OfSlBlackbox = { is = "sl blackbox", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBlackbox, words.Argument)
 do
 	local command = {}
@@ -635,7 +635,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBlackbox)
-		return { is = "sl blackbox", words = list, places = places }
+		return { is = "sl blackbox", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBlackbox))
@@ -671,7 +671,7 @@ do
 	M.blackbox = command
 end
 
---: OfSlBookmark = { is = "sl bookmark", words = List(String), places = List(Place) }
+--: OfSlBookmark = { is = "sl bookmark", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBookmark, words.Argument)
 do
 	local command = {}
@@ -679,7 +679,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBookmark)
-		return { is = "sl bookmark", words = list, places = places }
+		return { is = "sl bookmark", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBookmark))
@@ -758,7 +758,7 @@ do
 	M.bookmark = command
 end
 
---: OfSlBranch = { is = "sl branch", words = List(String), places = List(Place) }
+--: OfSlBranch = { is = "sl branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBranch, words.Argument)
 do
 	local command = {}
@@ -766,7 +766,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBranch)
-		return { is = "sl branch", words = list, places = places }
+		return { is = "sl branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBranch))
@@ -793,7 +793,7 @@ do
 	M.branch = command
 end
 
---: OfSlBundle = { is = "sl bundle", words = List(String), places = List(Place) }
+--: OfSlBundle = { is = "sl bundle", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBundle, words.Argument)
 do
 	local command = {}
@@ -801,7 +801,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBundle)
-		return { is = "sl bundle", words = list, places = places }
+		return { is = "sl bundle", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBundle))
@@ -851,7 +851,7 @@ do
 	M.bundle = command
 end
 
---: OfSlCat = { is = "sl cat", words = List(String), places = List(Place) }
+--: OfSlCat = { is = "sl cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlCat, words.Argument)
 do
 	local command = {}
@@ -859,7 +859,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlCat)
-		return { is = "sl cat", words = list, places = places }
+		return { is = "sl cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlCat))
@@ -906,7 +906,7 @@ do
 	M.cat = command
 end
 
---: OfSlCheckserverbookmark = { is = "sl checkserverbookmark", words = List(String), places = List(Place) }
+--: OfSlCheckserverbookmark = { is = "sl checkserverbookmark", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlCheckserverbookmark, words.Argument)
 do
 	local command = {}
@@ -914,7 +914,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlCheckserverbookmark)
-		return { is = "sl checkserverbookmark", words = list, places = places }
+		return { is = "sl checkserverbookmark", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlCheckserverbookmark))
@@ -957,7 +957,7 @@ do
 	M.checkserverbookmark = command
 end
 
---: OfSlChistedit = { is = "sl chistedit", words = List(String), places = List(Place) }
+--: OfSlChistedit = { is = "sl chistedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlChistedit, words.Argument)
 do
 	local command = {}
@@ -965,7 +965,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlChistedit)
-		return { is = "sl chistedit", words = list, places = places }
+		return { is = "sl chistedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlChistedit))
@@ -1001,7 +1001,7 @@ do
 	M.chistedit = command
 end
 
---: OfSlClean = { is = "sl clean", words = List(String), places = List(Place) }
+--: OfSlClean = { is = "sl clean", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlClean, words.Argument)
 do
 	local command = {}
@@ -1009,7 +1009,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlClean)
-		return { is = "sl clean", words = list, places = places }
+		return { is = "sl clean", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlClean))
@@ -1070,7 +1070,7 @@ do
 	M.clean = command
 end
 
---: OfSlClone = { is = "sl clone", words = List(String), places = List(Place) }
+--: OfSlClone = { is = "sl clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlClone, words.Argument)
 do
 	local command = {}
@@ -1078,7 +1078,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlClone)
-		return { is = "sl clone", words = list, places = places }
+		return { is = "sl clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlClone))
@@ -1119,7 +1119,7 @@ do
 	M.clone = command
 end
 
---: OfSlCommit = { is = "sl commit", words = List(String), places = List(Place) }
+--: OfSlCommit = { is = "sl commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlCommit, words.Argument)
 do
 	local command = {}
@@ -1127,7 +1127,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlCommit)
-		return { is = "sl commit", words = list, places = places }
+		return { is = "sl commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlCommit))
@@ -1205,7 +1205,7 @@ do
 	M.commit = command
 end
 
---: OfSlConfig = { is = "sl config", words = List(String), places = List(Place) }
+--: OfSlConfig = { is = "sl config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlConfig, words.Argument)
 do
 	local command = {}
@@ -1213,7 +1213,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlConfig)
-		return { is = "sl config", words = list, places = places }
+		return { is = "sl config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlConfig))
@@ -1245,7 +1245,7 @@ do
 	M.config = command
 end
 
---: OfSlConfigfile = { is = "sl configfile", words = List(String), places = List(Place) }
+--: OfSlConfigfile = { is = "sl configfile", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlConfigfile, words.Argument)
 do
 	local command = {}
@@ -1253,7 +1253,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlConfigfile)
-		return { is = "sl configfile", words = list, places = places }
+		return { is = "sl configfile", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlConfigfile))
@@ -1292,7 +1292,7 @@ do
 	M.configfile = command
 end
 
---: OfSlCopy = { is = "sl copy", words = List(String), places = List(Place) }
+--: OfSlCopy = { is = "sl copy", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlCopy, words.Argument)
 do
 	local command = {}
@@ -1300,7 +1300,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlCopy)
-		return { is = "sl copy", words = list, places = places }
+		return { is = "sl copy", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlCopy))
@@ -1353,7 +1353,7 @@ do
 	M.copy = command
 end
 
---: OfSlDiff = { is = "sl diff", words = List(String), places = List(Place) }
+--: OfSlDiff = { is = "sl diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlDiff, words.Argument)
 do
 	local command = {}
@@ -1361,7 +1361,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlDiff)
-		return { is = "sl diff", words = list, places = places }
+		return { is = "sl diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlDiff))
@@ -1474,7 +1474,7 @@ do
 	M.diff = command
 end
 
---: OfSlExport = { is = "sl export", words = List(String), places = List(Place) }
+--: OfSlExport = { is = "sl export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlExport, words.Argument)
 do
 	local command = {}
@@ -1482,7 +1482,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlExport)
-		return { is = "sl export", words = list, places = places }
+		return { is = "sl export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlExport))
@@ -1554,7 +1554,7 @@ do
 	M.export = command
 end
 
---: OfSlFiles = { is = "sl files", words = List(String), places = List(Place) }
+--: OfSlFiles = { is = "sl files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlFiles, words.Argument)
 do
 	local command = {}
@@ -1562,7 +1562,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlFiles)
-		return { is = "sl files", words = list, places = places }
+		return { is = "sl files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlFiles))
@@ -1608,7 +1608,7 @@ do
 	M.files = command
 end
 
---: OfSlFold = { is = "sl fold", words = List(String), places = List(Place) }
+--: OfSlFold = { is = "sl fold", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlFold, words.Argument)
 do
 	local command = {}
@@ -1616,7 +1616,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlFold)
-		return { is = "sl fold", words = list, places = places }
+		return { is = "sl fold", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlFold))
@@ -1685,7 +1685,7 @@ do
 	M.fold = command
 end
 
---: OfSlForget = { is = "sl forget", words = List(String), places = List(Place) }
+--: OfSlForget = { is = "sl forget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlForget, words.Argument)
 do
 	local command = {}
@@ -1693,7 +1693,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlForget)
-		return { is = "sl forget", words = list, places = places }
+		return { is = "sl forget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlForget))
@@ -1730,7 +1730,7 @@ do
 	M.forget = command
 end
 
---: OfSlGithelp = { is = "sl githelp", words = List(String), places = List(Place) }
+--: OfSlGithelp = { is = "sl githelp", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlGithelp, words.Argument)
 do
 	local command = {}
@@ -1738,7 +1738,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlGithelp)
-		return { is = "sl githelp", words = list, places = places }
+		return { is = "sl githelp", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlGithelp))
@@ -1765,7 +1765,7 @@ do
 	M.githelp = command
 end
 
---: OfSlGoto = { is = "sl goto", words = List(String), places = List(Place) }
+--: OfSlGoto = { is = "sl goto", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlGoto, words.Argument)
 do
 	local command = {}
@@ -1773,7 +1773,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlGoto)
-		return { is = "sl goto", words = list, places = places }
+		return { is = "sl goto", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlGoto))
@@ -1842,7 +1842,7 @@ do
 	M.goto_ = command
 end
 
---: OfSlGraft = { is = "sl graft", words = List(String), places = List(Place) }
+--: OfSlGraft = { is = "sl graft", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlGraft, words.Argument)
 do
 	local command = {}
@@ -1850,7 +1850,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlGraft)
-		return { is = "sl graft", words = list, places = places }
+		return { is = "sl graft", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlGraft))
@@ -1929,7 +1929,7 @@ do
 	M.graft = command
 end
 
---: OfSlGrep = { is = "sl grep", words = List(String), places = List(Place) }
+--: OfSlGrep = { is = "sl grep", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlGrep, words.Argument)
 do
 	local command = {}
@@ -1937,7 +1937,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlGrep)
-		return { is = "sl grep", words = list, places = places }
+		return { is = "sl grep", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlGrep))
@@ -2021,7 +2021,7 @@ do
 	M.grep = command
 end
 
---: OfSlHeads = { is = "sl heads", words = List(String), places = List(Place) }
+--: OfSlHeads = { is = "sl heads", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlHeads, words.Argument)
 do
 	local command = {}
@@ -2029,7 +2029,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlHeads)
-		return { is = "sl heads", words = list, places = places }
+		return { is = "sl heads", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlHeads))
@@ -2066,7 +2066,7 @@ do
 	M.heads = command
 end
 
---: OfSlHide = { is = "sl hide", words = List(String), places = List(Place) }
+--: OfSlHide = { is = "sl hide", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlHide, words.Argument)
 do
 	local command = {}
@@ -2074,7 +2074,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlHide)
-		return { is = "sl hide", words = list, places = places }
+		return { is = "sl hide", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlHide))
@@ -2115,7 +2115,7 @@ do
 	M.hide = command
 end
 
---: OfSlHint = { is = "sl hint", words = List(String), places = List(Place) }
+--: OfSlHint = { is = "sl hint", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlHint, words.Argument)
 do
 	local command = {}
@@ -2123,7 +2123,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlHint)
-		return { is = "sl hint", words = list, places = places }
+		return { is = "sl hint", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlHint))
@@ -2154,7 +2154,7 @@ do
 	M.hint = command
 end
 
---: OfSlHistedit = { is = "sl histedit", words = List(String), places = List(Place) }
+--: OfSlHistedit = { is = "sl histedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlHistedit, words.Argument)
 do
 	local command = {}
@@ -2162,7 +2162,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlHistedit)
-		return { is = "sl histedit", words = list, places = places }
+		return { is = "sl histedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlHistedit))
@@ -2223,7 +2223,7 @@ do
 	M.histedit = command
 end
 
---: OfSlHistgrep = { is = "sl histgrep", words = List(String), places = List(Place) }
+--: OfSlHistgrep = { is = "sl histgrep", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlHistgrep, words.Argument)
 do
 	local command = {}
@@ -2231,7 +2231,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlHistgrep)
-		return { is = "sl histgrep", words = list, places = places }
+		return { is = "sl histgrep", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlHistgrep))
@@ -2309,7 +2309,7 @@ do
 	M.histgrep = command
 end
 
---: OfSlIdentify = { is = "sl identify", words = List(String), places = List(Place) }
+--: OfSlIdentify = { is = "sl identify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlIdentify, words.Argument)
 do
 	local command = {}
@@ -2317,7 +2317,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlIdentify)
-		return { is = "sl identify", words = list, places = places }
+		return { is = "sl identify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlIdentify))
@@ -2369,7 +2369,7 @@ do
 	M.identify = command
 end
 
---: OfSlImport = { is = "sl import", words = List(String), places = List(Place) }
+--: OfSlImport = { is = "sl import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlImport, words.Argument)
 do
 	local command = {}
@@ -2377,7 +2377,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlImport)
-		return { is = "sl import", words = list, places = places }
+		return { is = "sl import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlImport))
@@ -2459,7 +2459,7 @@ do
 	M.import = command
 end
 
---: OfSlInit = { is = "sl init", words = List(String), places = List(Place) }
+--: OfSlInit = { is = "sl init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlInit, words.Argument)
 do
 	local command = {}
@@ -2467,7 +2467,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlInit)
-		return { is = "sl init", words = list, places = places }
+		return { is = "sl init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlInit))
@@ -2494,7 +2494,7 @@ do
 	M.init = command
 end
 
---: OfSlJournal = { is = "sl journal", words = List(String), places = List(Place) }
+--: OfSlJournal = { is = "sl journal", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlJournal, words.Argument)
 do
 	local command = {}
@@ -2502,7 +2502,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlJournal)
-		return { is = "sl journal", words = list, places = places }
+		return { is = "sl journal", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlJournal))
@@ -2559,7 +2559,7 @@ do
 	M.journal = command
 end
 
---: OfSlLog = { is = "sl log", words = List(String), places = List(Place) }
+--: OfSlLog = { is = "sl log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlLog, words.Argument)
 do
 	local command = {}
@@ -2567,7 +2567,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlLog)
-		return { is = "sl log", words = list, places = places }
+		return { is = "sl log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlLog))
@@ -2682,7 +2682,7 @@ do
 	M.log = command
 end
 
---: OfSlMerge = { is = "sl merge", words = List(String), places = List(Place) }
+--: OfSlMerge = { is = "sl merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlMerge, words.Argument)
 do
 	local command = {}
@@ -2690,7 +2690,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlMerge)
-		return { is = "sl merge", words = list, places = places }
+		return { is = "sl merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlMerge))
@@ -2731,7 +2731,7 @@ do
 	M.merge = command
 end
 
---: OfSlMetaedit = { is = "sl metaedit", words = List(String), places = List(Place) }
+--: OfSlMetaedit = { is = "sl metaedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlMetaedit, words.Argument)
 do
 	local command = {}
@@ -2739,7 +2739,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlMetaedit)
-		return { is = "sl metaedit", words = list, places = places }
+		return { is = "sl metaedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlMetaedit))
@@ -2809,7 +2809,7 @@ do
 	M.metaedit = command
 end
 
---: OfSlNext = { is = "sl next", words = List(String), places = List(Place) }
+--: OfSlNext = { is = "sl next", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlNext, words.Argument)
 do
 	local command = {}
@@ -2817,7 +2817,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlNext)
-		return { is = "sl next", words = list, places = places }
+		return { is = "sl next", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlNext))
@@ -2885,7 +2885,7 @@ do
 	M.next = command
 end
 
---: OfSlPaths = { is = "sl paths", words = List(String), places = List(Place) }
+--: OfSlPaths = { is = "sl paths", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPaths, words.Argument)
 do
 	local command = {}
@@ -2893,7 +2893,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPaths)
-		return { is = "sl paths", words = list, places = places }
+		return { is = "sl paths", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPaths))
@@ -2930,7 +2930,7 @@ do
 	M.paths = command
 end
 
---: OfSlPhase = { is = "sl phase", words = List(String), places = List(Place) }
+--: OfSlPhase = { is = "sl phase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPhase, words.Argument)
 do
 	local command = {}
@@ -2938,7 +2938,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPhase)
-		return { is = "sl phase", words = list, places = places }
+		return { is = "sl phase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPhase))
@@ -2986,7 +2986,7 @@ do
 	M.phase = command
 end
 
---: OfSlPrefetch = { is = "sl prefetch", words = List(String), places = List(Place) }
+--: OfSlPrefetch = { is = "sl prefetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPrefetch, words.Argument)
 do
 	local command = {}
@@ -2994,7 +2994,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPrefetch)
-		return { is = "sl prefetch", words = list, places = places }
+		return { is = "sl prefetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPrefetch))
@@ -3041,7 +3041,7 @@ do
 	M.prefetch = command
 end
 
---: OfSlPrevious = { is = "sl previous", words = List(String), places = List(Place) }
+--: OfSlPrevious = { is = "sl previous", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPrevious, words.Argument)
 do
 	local command = {}
@@ -3049,7 +3049,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPrevious)
-		return { is = "sl previous", words = list, places = places }
+		return { is = "sl previous", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPrevious))
@@ -3108,7 +3108,7 @@ do
 	M.previous = command
 end
 
---: OfSlPull = { is = "sl pull", words = List(String), places = List(Place) }
+--: OfSlPull = { is = "sl pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPull, words.Argument)
 do
 	local command = {}
@@ -3116,7 +3116,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPull)
-		return { is = "sl pull", words = list, places = places }
+		return { is = "sl pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPull))
@@ -3174,7 +3174,7 @@ do
 	M.pull = command
 end
 
---: OfSlPurge = { is = "sl purge", words = List(String), places = List(Place) }
+--: OfSlPurge = { is = "sl purge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPurge, words.Argument)
 do
 	local command = {}
@@ -3182,7 +3182,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPurge)
-		return { is = "sl purge", words = list, places = places }
+		return { is = "sl purge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPurge))
@@ -3243,7 +3243,7 @@ do
 	M.purge = command
 end
 
---: OfSlPush = { is = "sl push", words = List(String), places = List(Place) }
+--: OfSlPush = { is = "sl push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPush, words.Argument)
 do
 	local command = {}
@@ -3251,7 +3251,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPush)
-		return { is = "sl push", words = list, places = places }
+		return { is = "sl push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPush))
@@ -3306,7 +3306,7 @@ do
 	M.push = command
 end
 
---: OfSlRebase = { is = "sl rebase", words = List(String), places = List(Place) }
+--: OfSlRebase = { is = "sl rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRebase, words.Argument)
 do
 	local command = {}
@@ -3314,7 +3314,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRebase)
-		return { is = "sl rebase", words = list, places = places }
+		return { is = "sl rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRebase))
@@ -3407,7 +3407,7 @@ do
 	M.rebase = command
 end
 
---: OfSlRecord = { is = "sl record", words = List(String), places = List(Place) }
+--: OfSlRecord = { is = "sl record", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRecord, words.Argument)
 do
 	local command = {}
@@ -3415,7 +3415,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRecord)
-		return { is = "sl record", words = list, places = places }
+		return { is = "sl record", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRecord))
@@ -3504,7 +3504,7 @@ do
 	M.record = command
 end
 
---: OfSlRedo = { is = "sl redo", words = List(String), places = List(Place) }
+--: OfSlRedo = { is = "sl redo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRedo, words.Argument)
 do
 	local command = {}
@@ -3512,7 +3512,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRedo)
-		return { is = "sl redo", words = list, places = places }
+		return { is = "sl redo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRedo))
@@ -3543,7 +3543,7 @@ do
 	M.redo = command
 end
 
---: OfSlRemove = { is = "sl remove", words = List(String), places = List(Place) }
+--: OfSlRemove = { is = "sl remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRemove, words.Argument)
 do
 	local command = {}
@@ -3551,7 +3551,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRemove)
-		return { is = "sl remove", words = list, places = places }
+		return { is = "sl remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRemove))
@@ -3596,7 +3596,7 @@ do
 	M.remove = command
 end
 
---: OfSlRename = { is = "sl rename", words = List(String), places = List(Place) }
+--: OfSlRename = { is = "sl rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRename, words.Argument)
 do
 	local command = {}
@@ -3604,7 +3604,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRename)
-		return { is = "sl rename", words = list, places = places }
+		return { is = "sl rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRename))
@@ -3657,7 +3657,7 @@ do
 	M.rename = command
 end
 
---: OfSlResolve = { is = "sl resolve", words = List(String), places = List(Place) }
+--: OfSlResolve = { is = "sl resolve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlResolve, words.Argument)
 do
 	local command = {}
@@ -3665,7 +3665,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlResolve)
-		return { is = "sl resolve", words = list, places = places }
+		return { is = "sl resolve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlResolve))
@@ -3734,7 +3734,7 @@ do
 	M.resolve = command
 end
 
---: OfSlRevert = { is = "sl revert", words = List(String), places = List(Place) }
+--: OfSlRevert = { is = "sl revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRevert, words.Argument)
 do
 	local command = {}
@@ -3742,7 +3742,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRevert)
-		return { is = "sl revert", words = list, places = places }
+		return { is = "sl revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRevert))
@@ -3805,7 +3805,7 @@ do
 	M.revert = command
 end
 
---: OfSlRevisions = { is = "sl revisions", words = List(String), places = List(Place) }
+--: OfSlRevisions = { is = "sl revisions", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRevisions, words.Argument)
 do
 	local command = {}
@@ -3813,7 +3813,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRevisions)
-		return { is = "sl revisions", words = list, places = places }
+		return { is = "sl revisions", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRevisions))
@@ -3878,7 +3878,7 @@ do
 	M.revisions = command
 end
 
---: OfSlRoot = { is = "sl root", words = List(String), places = List(Place) }
+--: OfSlRoot = { is = "sl root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRoot, words.Argument)
 do
 	local command = {}
@@ -3886,7 +3886,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRoot)
-		return { is = "sl root", words = list, places = places }
+		return { is = "sl root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRoot))
@@ -3917,7 +3917,7 @@ do
 	M.root = command
 end
 
---: OfSlServe = { is = "sl serve", words = List(String), places = List(Place) }
+--: OfSlServe = { is = "sl serve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlServe, words.Argument)
 do
 	local command = {}
@@ -3925,7 +3925,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlServe)
-		return { is = "sl serve", words = list, places = places }
+		return { is = "sl serve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlServe))
@@ -4020,7 +4020,7 @@ do
 	M.serve = command
 end
 
---: OfSlShelve = { is = "sl shelve", words = List(String), places = List(Place) }
+--: OfSlShelve = { is = "sl shelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlShelve, words.Argument)
 do
 	local command = {}
@@ -4028,7 +4028,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlShelve)
-		return { is = "sl shelve", words = list, places = places }
+		return { is = "sl shelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlShelve))
@@ -4116,7 +4116,7 @@ do
 	M.shelve = command
 end
 
---: OfSlShow = { is = "sl show", words = List(String), places = List(Place) }
+--: OfSlShow = { is = "sl show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlShow, words.Argument)
 do
 	local command = {}
@@ -4124,7 +4124,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlShow)
-		return { is = "sl show", words = list, places = places }
+		return { is = "sl show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlShow))
@@ -4203,7 +4203,7 @@ do
 	M.show = command
 end
 
---: OfSlSmartlog = { is = "sl smartlog", words = List(String), places = List(Place) }
+--: OfSlSmartlog = { is = "sl smartlog", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSmartlog, words.Argument)
 do
 	local command = {}
@@ -4211,7 +4211,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSmartlog)
-		return { is = "sl smartlog", words = list, places = places }
+		return { is = "sl smartlog", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSmartlog))
@@ -4281,7 +4281,7 @@ do
 	M.smartlog = command
 end
 
---: OfSlSparse = { is = "sl sparse", words = List(String), places = List(Place) }
+--: OfSlSparse = { is = "sl sparse", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparse, words.Argument)
 do
 	local command = {}
@@ -4289,7 +4289,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparse)
-		return { is = "sl sparse", words = list, places = places }
+		return { is = "sl sparse", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparse))
@@ -4316,7 +4316,7 @@ do
 	M.sparse = command
 end
 
---: OfSlSparseClear = { is = "sl sparse clear", words = List(String), places = List(Place) }
+--: OfSlSparseClear = { is = "sl sparse clear", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseClear, words.Argument)
 do
 	local command = {}
@@ -4324,7 +4324,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseClear)
-		return { is = "sl sparse clear", words = list, places = places }
+		return { is = "sl sparse clear", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseClear))
@@ -4355,7 +4355,7 @@ do
 	M.sparse_clear = command
 end
 
---: OfSlSparseDisable = { is = "sl sparse disable", words = List(String), places = List(Place) }
+--: OfSlSparseDisable = { is = "sl sparse disable", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseDisable, words.Argument)
 do
 	local command = {}
@@ -4363,7 +4363,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseDisable)
-		return { is = "sl sparse disable", words = list, places = places }
+		return { is = "sl sparse disable", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseDisable))
@@ -4394,7 +4394,7 @@ do
 	M.sparse_disable = command
 end
 
---: OfSlSparseEnable = { is = "sl sparse enable", words = List(String), places = List(Place) }
+--: OfSlSparseEnable = { is = "sl sparse enable", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseEnable, words.Argument)
 do
 	local command = {}
@@ -4402,7 +4402,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseEnable)
-		return { is = "sl sparse enable", words = list, places = places }
+		return { is = "sl sparse enable", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseEnable))
@@ -4433,7 +4433,7 @@ do
 	M.sparse_enable = command
 end
 
---: OfSlSparseExclude = { is = "sl sparse exclude", words = List(String), places = List(Place) }
+--: OfSlSparseExclude = { is = "sl sparse exclude", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseExclude, words.Argument)
 do
 	local command = {}
@@ -4441,7 +4441,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseExclude)
-		return { is = "sl sparse exclude", words = list, places = places }
+		return { is = "sl sparse exclude", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseExclude))
@@ -4472,7 +4472,7 @@ do
 	M.sparse_exclude = command
 end
 
---: OfSlSparseExplain = { is = "sl sparse explain", words = List(String), places = List(Place) }
+--: OfSlSparseExplain = { is = "sl sparse explain", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseExplain, words.Argument)
 do
 	local command = {}
@@ -4480,7 +4480,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseExplain)
-		return { is = "sl sparse explain", words = list, places = places }
+		return { is = "sl sparse explain", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseExplain))
@@ -4517,7 +4517,7 @@ do
 	M.sparse_explain = command
 end
 
---: OfSlSparseFiles = { is = "sl sparse files", words = List(String), places = List(Place) }
+--: OfSlSparseFiles = { is = "sl sparse files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseFiles, words.Argument)
 do
 	local command = {}
@@ -4525,7 +4525,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseFiles)
-		return { is = "sl sparse files", words = list, places = places }
+		return { is = "sl sparse files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseFiles))
@@ -4562,7 +4562,7 @@ do
 	M.sparse_files = command
 end
 
---: OfSlSparseImportrules = { is = "sl sparse importrules", words = List(String), places = List(Place) }
+--: OfSlSparseImportrules = { is = "sl sparse importrules", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseImportrules, words.Argument)
 do
 	local command = {}
@@ -4570,7 +4570,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseImportrules)
-		return { is = "sl sparse importrules", words = list, places = places }
+		return { is = "sl sparse importrules", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseImportrules))
@@ -4601,7 +4601,7 @@ do
 	M.sparse_importrules = command
 end
 
---: OfSlSparseInclude = { is = "sl sparse include", words = List(String), places = List(Place) }
+--: OfSlSparseInclude = { is = "sl sparse include", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseInclude, words.Argument)
 do
 	local command = {}
@@ -4609,7 +4609,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseInclude)
-		return { is = "sl sparse include", words = list, places = places }
+		return { is = "sl sparse include", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseInclude))
@@ -4640,7 +4640,7 @@ do
 	M.sparse_include = command
 end
 
---: OfSlSparseList = { is = "sl sparse list", words = List(String), places = List(Place) }
+--: OfSlSparseList = { is = "sl sparse list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseList, words.Argument)
 do
 	local command = {}
@@ -4648,7 +4648,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseList)
-		return { is = "sl sparse list", words = list, places = places }
+		return { is = "sl sparse list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseList))
@@ -4704,7 +4704,7 @@ do
 	M.sparse_list = command
 end
 
---: OfSlSparseMake = { is = "sl sparse make", words = List(String), places = List(Place) }
+--: OfSlSparseMake = { is = "sl sparse make", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseMake, words.Argument)
 do
 	local command = {}
@@ -4712,7 +4712,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseMake)
-		return { is = "sl sparse make", words = list, places = places }
+		return { is = "sl sparse make", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseMake))
@@ -4739,7 +4739,7 @@ do
 	M.sparse_make = command
 end
 
---: OfSlSparseRefresh = { is = "sl sparse refresh", words = List(String), places = List(Place) }
+--: OfSlSparseRefresh = { is = "sl sparse refresh", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseRefresh, words.Argument)
 do
 	local command = {}
@@ -4747,7 +4747,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseRefresh)
-		return { is = "sl sparse refresh", words = list, places = places }
+		return { is = "sl sparse refresh", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseRefresh))
@@ -4778,7 +4778,7 @@ do
 	M.sparse_refresh = command
 end
 
---: OfSlSparseReset = { is = "sl sparse reset", words = List(String), places = List(Place) }
+--: OfSlSparseReset = { is = "sl sparse reset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseReset, words.Argument)
 do
 	local command = {}
@@ -4786,7 +4786,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseReset)
-		return { is = "sl sparse reset", words = list, places = places }
+		return { is = "sl sparse reset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseReset))
@@ -4822,7 +4822,7 @@ do
 	M.sparse_reset = command
 end
 
---: OfSlSparseShow = { is = "sl sparse show", words = List(String), places = List(Place) }
+--: OfSlSparseShow = { is = "sl sparse show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseShow, words.Argument)
 do
 	local command = {}
@@ -4830,7 +4830,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseShow)
-		return { is = "sl sparse show", words = list, places = places }
+		return { is = "sl sparse show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseShow))
@@ -4862,7 +4862,7 @@ do
 	M.sparse_show = command
 end
 
---: OfSlSparseSwitch = { is = "sl sparse switch", words = List(String), places = List(Place) }
+--: OfSlSparseSwitch = { is = "sl sparse switch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseSwitch, words.Argument)
 do
 	local command = {}
@@ -4870,7 +4870,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseSwitch)
-		return { is = "sl sparse switch", words = list, places = places }
+		return { is = "sl sparse switch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseSwitch))
@@ -4901,7 +4901,7 @@ do
 	M.sparse_switch = command
 end
 
---: OfSlSparseUnexclude = { is = "sl sparse unexclude", words = List(String), places = List(Place) }
+--: OfSlSparseUnexclude = { is = "sl sparse unexclude", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseUnexclude, words.Argument)
 do
 	local command = {}
@@ -4909,7 +4909,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseUnexclude)
-		return { is = "sl sparse unexclude", words = list, places = places }
+		return { is = "sl sparse unexclude", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseUnexclude))
@@ -4940,7 +4940,7 @@ do
 	M.sparse_unexclude = command
 end
 
---: OfSlSparseUninclude = { is = "sl sparse uninclude", words = List(String), places = List(Place) }
+--: OfSlSparseUninclude = { is = "sl sparse uninclude", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseUninclude, words.Argument)
 do
 	local command = {}
@@ -4948,7 +4948,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseUninclude)
-		return { is = "sl sparse uninclude", words = list, places = places }
+		return { is = "sl sparse uninclude", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseUninclude))
@@ -4979,7 +4979,7 @@ do
 	M.sparse_uninclude = command
 end
 
---: OfSlSplit = { is = "sl split", words = List(String), places = List(Place) }
+--: OfSlSplit = { is = "sl split", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSplit, words.Argument)
 do
 	local command = {}
@@ -4987,7 +4987,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSplit)
-		return { is = "sl split", words = list, places = places }
+		return { is = "sl split", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSplit))
@@ -5043,7 +5043,7 @@ do
 	M.split = command
 end
 
---: OfSlStatus = { is = "sl status", words = List(String), places = List(Place) }
+--: OfSlStatus = { is = "sl status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlStatus, words.Argument)
 do
 	local command = {}
@@ -5051,7 +5051,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlStatus)
-		return { is = "sl status", words = list, places = places }
+		return { is = "sl status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlStatus))
@@ -5146,7 +5146,7 @@ do
 	M.status = command
 end
 
---: OfSlSubtree = { is = "sl subtree", words = List(String), places = List(Place) }
+--: OfSlSubtree = { is = "sl subtree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtree, words.Argument)
 do
 	local command = {}
@@ -5154,7 +5154,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtree)
-		return { is = "sl subtree", words = list, places = places }
+		return { is = "sl subtree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtree))
@@ -5181,7 +5181,7 @@ do
 	M.subtree = command
 end
 
---: OfSlSubtreeDiff = { is = "sl subtree diff", words = List(String), places = List(Place) }
+--: OfSlSubtreeDiff = { is = "sl subtree diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreeDiff, words.Argument)
 do
 	local command = {}
@@ -5189,7 +5189,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreeDiff)
-		return { is = "sl subtree diff", words = list, places = places }
+		return { is = "sl subtree diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreeDiff))
@@ -5302,7 +5302,7 @@ do
 	M.subtree_diff = command
 end
 
---: OfSlSubtreeGraft = { is = "sl subtree graft", words = List(String), places = List(Place) }
+--: OfSlSubtreeGraft = { is = "sl subtree graft", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreeGraft, words.Argument)
 do
 	local command = {}
@@ -5310,7 +5310,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreeGraft)
-		return { is = "sl subtree graft", words = list, places = places }
+		return { is = "sl subtree graft", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreeGraft))
@@ -5409,7 +5409,7 @@ do
 	M.subtree_graft = command
 end
 
---: OfSlSubtreeImport = { is = "sl subtree import", words = List(String), places = List(Place) }
+--: OfSlSubtreeImport = { is = "sl subtree import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreeImport, words.Argument)
 do
 	local command = {}
@@ -5417,7 +5417,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreeImport)
-		return { is = "sl subtree import", words = list, places = places }
+		return { is = "sl subtree import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreeImport))
@@ -5488,7 +5488,7 @@ do
 	M.subtree_import = command
 end
 
---: OfSlSubtreeInspect = { is = "sl subtree inspect", words = List(String), places = List(Place) }
+--: OfSlSubtreeInspect = { is = "sl subtree inspect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreeInspect, words.Argument)
 do
 	local command = {}
@@ -5496,7 +5496,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreeInspect)
-		return { is = "sl subtree inspect", words = list, places = places }
+		return { is = "sl subtree inspect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreeInspect))
@@ -5528,7 +5528,7 @@ do
 	M.subtree_inspect = command
 end
 
---: OfSlSubtreeMerge = { is = "sl subtree merge", words = List(String), places = List(Place) }
+--: OfSlSubtreeMerge = { is = "sl subtree merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreeMerge, words.Argument)
 do
 	local command = {}
@@ -5536,7 +5536,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreeMerge)
-		return { is = "sl subtree merge", words = list, places = places }
+		return { is = "sl subtree merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreeMerge))
@@ -5583,7 +5583,7 @@ do
 	M.subtree_merge = command
 end
 
---: OfSlSubtreePrefetch = { is = "sl subtree prefetch", words = List(String), places = List(Place) }
+--: OfSlSubtreePrefetch = { is = "sl subtree prefetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreePrefetch, words.Argument)
 do
 	local command = {}
@@ -5591,7 +5591,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreePrefetch)
-		return { is = "sl subtree prefetch", words = list, places = places }
+		return { is = "sl subtree prefetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreePrefetch))
@@ -5632,7 +5632,7 @@ do
 	M.subtree_prefetch = command
 end
 
---: OfSlSummary = { is = "sl summary", words = List(String), places = List(Place) }
+--: OfSlSummary = { is = "sl summary", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSummary, words.Argument)
 do
 	local command = {}
@@ -5640,7 +5640,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSummary)
-		return { is = "sl summary", words = list, places = places }
+		return { is = "sl summary", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSummary))
@@ -5671,7 +5671,7 @@ do
 	M.summary = command
 end
 
---: OfSlTag = { is = "sl tag", words = List(String), places = List(Place) }
+--: OfSlTag = { is = "sl tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlTag, words.Argument)
 do
 	local command = {}
@@ -5679,7 +5679,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlTag)
-		return { is = "sl tag", words = list, places = places }
+		return { is = "sl tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlTag))
@@ -5742,7 +5742,7 @@ do
 	M.tag = command
 end
 
---: OfSlUnbundle = { is = "sl unbundle", words = List(String), places = List(Place) }
+--: OfSlUnbundle = { is = "sl unbundle", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUnbundle, words.Argument)
 do
 	local command = {}
@@ -5750,7 +5750,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUnbundle)
-		return { is = "sl unbundle", words = list, places = places }
+		return { is = "sl unbundle", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUnbundle))
@@ -5781,7 +5781,7 @@ do
 	M.unbundle = command
 end
 
---: OfSlUncommit = { is = "sl uncommit", words = List(String), places = List(Place) }
+--: OfSlUncommit = { is = "sl uncommit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUncommit, words.Argument)
 do
 	local command = {}
@@ -5789,7 +5789,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUncommit)
-		return { is = "sl uncommit", words = list, places = places }
+		return { is = "sl uncommit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUncommit))
@@ -5830,7 +5830,7 @@ do
 	M.uncommit = command
 end
 
---: OfSlUncopy = { is = "sl uncopy", words = List(String), places = List(Place) }
+--: OfSlUncopy = { is = "sl uncopy", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUncopy, words.Argument)
 do
 	local command = {}
@@ -5838,7 +5838,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUncopy)
-		return { is = "sl uncopy", words = list, places = places }
+		return { is = "sl uncopy", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUncopy))
@@ -5879,7 +5879,7 @@ do
 	M.uncopy = command
 end
 
---: OfSlUndo = { is = "sl undo", words = List(String), places = List(Place) }
+--: OfSlUndo = { is = "sl undo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUndo, words.Argument)
 do
 	local command = {}
@@ -5887,7 +5887,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUndo)
-		return { is = "sl undo", words = list, places = places }
+		return { is = "sl undo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUndo))
@@ -5935,7 +5935,7 @@ do
 	M.undo = command
 end
 
---: OfSlUnhide = { is = "sl unhide", words = List(String), places = List(Place) }
+--: OfSlUnhide = { is = "sl unhide", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUnhide, words.Argument)
 do
 	local command = {}
@@ -5943,7 +5943,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUnhide)
-		return { is = "sl unhide", words = list, places = places }
+		return { is = "sl unhide", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUnhide))
@@ -5975,7 +5975,7 @@ do
 	M.unhide = command
 end
 
---: OfSlUnshelve = { is = "sl unshelve", words = List(String), places = List(Place) }
+--: OfSlUnshelve = { is = "sl unshelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUnshelve, words.Argument)
 do
 	local command = {}
@@ -5983,7 +5983,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUnshelve)
-		return { is = "sl unshelve", words = list, places = places }
+		return { is = "sl unshelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUnshelve))
@@ -6032,7 +6032,7 @@ do
 	M.unshelve = command
 end
 
---: OfSlVerify = { is = "sl verify", words = List(String), places = List(Place) }
+--: OfSlVerify = { is = "sl verify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlVerify, words.Argument)
 do
 	local command = {}
@@ -6040,7 +6040,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlVerify)
-		return { is = "sl verify", words = list, places = places }
+		return { is = "sl verify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlVerify))
@@ -6071,7 +6071,7 @@ do
 	M.verify = command
 end
 
---: OfSlVerifyremotefilelog = { is = "sl verifyremotefilelog", words = List(String), places = List(Place) }
+--: OfSlVerifyremotefilelog = { is = "sl verifyremotefilelog", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlVerifyremotefilelog, words.Argument)
 do
 	local command = {}
@@ -6079,7 +6079,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlVerifyremotefilelog)
-		return { is = "sl verifyremotefilelog", words = list, places = places }
+		return { is = "sl verifyremotefilelog", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlVerifyremotefilelog))
@@ -6110,7 +6110,7 @@ do
 	M.verifyremotefilelog = command
 end
 
---: OfSlWeb = { is = "sl web", words = List(String), places = List(Place) }
+--: OfSlWeb = { is = "sl web", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlWeb, words.Argument)
 do
 	local command = {}
@@ -6118,7 +6118,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlWeb)
-		return { is = "sl web", words = list, places = places }
+		return { is = "sl web", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlWeb))

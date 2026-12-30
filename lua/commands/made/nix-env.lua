@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfNixEnv = { is = "nix-env", words = List(String), places = List(Place) }
+--: OfNixEnv = { is = "nix-env", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixEnv, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixEnv)
-		return { is = "nix-env", words = list, places = places }
+		return { is = "nix-env", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixEnv))

@@ -217,7 +217,7 @@ function M.serve(tools, helper, folder, options)
 				own.is_refused = true
 				return follow(own, false)
 			end
-			tools.schedule(function() follow(own, true) end, tools.now_ms() + (result.discriminator == "not now" and result.again_in_ms or AGAIN_MS))
+			tools.schedule(function() follow(own, true) end, tools.now_ms() + (result.discriminator == "not now" and result.retry_after_ms or AGAIN_MS))
 		end --: is(took, results.ResultCallback(helpers.OpenText))
 		if wanted and not own.is_refused and (not text or text.content ~= wanted.whole_text) then
 			own.is_changing = true

@@ -71,7 +71,7 @@ function CHECKS.pieces_are_one_film_again(world, recorder)
 	local folder, progress = world.folder(world.directory().path), 0
 	local both = world.value(function(told)
 		local running = recorder.record(wanted(live(world, 1.5), folder), told)
-		running.follow_progress(function(now) progress = now.completed_count end)
+		running.subscribe_to_progress(function(now) progress = now.completed_count end)
 		return running
 	end)
 	near(both.value.seconds, 1.5, 0.06)
@@ -88,7 +88,7 @@ function CHECKS.stopping_is_how_it_ends(world, recorder)
 	local both = world.value(function(told)
 		local running
 		running = recorder.record(wanted(live(world, 60), folder, { seconds_per_piece = 10 }), told)
-		running.follow_progress(function(now) if now.completed_count > 0.7 then running.cancel() end end)
+		running.subscribe_to_progress(function(now) if now.completed_count > 0.7 then running.cancel() end end)
 		return running
 	end)
 	assert(both.value.seconds > 0.7 and both.value.seconds < 5, both.value.seconds)
@@ -164,7 +164,7 @@ if is_told then return neighbors.each(support, { here = IMPLS.of_our_own }, { un
 	local c = support.libc
 	world.value(function(told)
 		local running = recorder.record(wanted(live(world, 60), world.folder(into)), told)
-		running.follow_progress(function() if support.files.read_file(into .. "/000003." .. world.with.ending) then c.kill(c.getpid(), c.SIGKILL) end end)
+		running.subscribe_to_progress(function() if support.files.read_file(into .. "/000003." .. world.with.ending) then c.kill(c.getpid(), c.SIGKILL) end end)
 		return running
 	end)
 end }) end

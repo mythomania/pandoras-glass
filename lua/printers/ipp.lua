@@ -243,7 +243,7 @@ return function(tools, connection)
 				watch(id)
 			end)
 		end)
-		return { follow_progress = own_steps.operation.subscribe_to_progress, stop = function()
+		return { subscribe_to_progress = own_steps.operation.subscribe_to_progress, stop = function()
 			if is_stopped then return end
 			is_stopped = true
 			if not is_sent then return own_steps.operation.cancel() end

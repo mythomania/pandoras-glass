@@ -149,8 +149,8 @@ return function(tools)
 		local all, one, in_one, blocks = hashes.create_sha256_digest(), hashes.create_sha256_digest(), 0, {}
 		--: is(blocks, List(json.Json))
 		unpacked.slowly(tools, steps, whole, function(piece)
-			all.add(piece)
-			one.add(piece)
+			all.add_bytes(piece)
+			one.add_bytes(piece)
 			in_one = in_one + #piece
 			-- Pieces are a part of that, so each block ends with one.
 			if in_one == HASHED then blocks[#blocks + 1], one, in_one = hashes.hex_from_bytes(one.finish()), hashes.create_sha256_digest(), 0 end

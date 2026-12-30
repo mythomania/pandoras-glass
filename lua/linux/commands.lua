@@ -408,7 +408,7 @@ return function(opts)
 		--: returns(Optional(Program), Optional(String), Optional(Refusal))
 		if not path.is_absolute(where) then return nil, "a program needs an absolute path", "wrong" end
 		if files.find_file_type(where) ~= "file" then return nil, where .. " isn't there", "missing" end
-		return setmetatable({ path = where, name = where:match("[^/]*$") or where, is_shut_in = opts.shut_in ~= nil }, Program)
+		return setmetatable({ path = where, name = where:match("[^/]*$") or where, is_sandboxed = opts.shut_in ~= nil }, Program)
 	end
 
 	--: extends(Run, running.RunningProcess); extends(Program, running.Program)

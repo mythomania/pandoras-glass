@@ -84,7 +84,7 @@ local M = {}
 --: Point = { x = Number, y = Number }
 -- What is dragged and dropped, as ui.window's Passing.
 -- A point on a screen, as window.saved_position's: screen: the name of its connector. x, y: relative to it, in logical pixels.
---: Spot = { screen = String, x = Number, y = Number }
+--: Spot = { monitor_connector_name = String, x = Number, y = Number }
 --: Passing = { on_drag_moved = Optional(Function({ List(String), Number, Number }, {})), find_draggable_content = Function({ List(String) }, { Optional(selections.DataSource), Optional(String) }), copied = Function({}, { Optional(selections.DataSource) }), find_accepted_media_type = Function({ selections.DataOffer, Boolean }, { Optional(String) }), on_drag_over_changed = Function({ Boolean }, {}), on_drop_or_paste = Function({ selections.DataOffer, Optional(Spot) }, {}) }
 -- spot: where a new window should be.
 --: Around = { root = Function({ Function({ String }, { elements.Element }) }, { Function({ String }, { elements.Element }) }), is_part = Function({ String }, { Boolean }) }

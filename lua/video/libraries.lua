@@ -87,7 +87,7 @@ function M.fetch(o, told)
 			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			local until_ = o.tools.now_ms() + SLICE_MS
 			while at <= #content and o.tools.now_ms() < until_ do
-				sum.add(content:sub(at, at + PIECE - 1))
+				sum.add_bytes(content:sub(at, at + PIECE - 1))
 				at = at + PIECE
 			end
 			if at <= #content then return o.tools.schedule(go_on, 0) end

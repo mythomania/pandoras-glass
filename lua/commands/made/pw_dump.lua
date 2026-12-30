@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfPwDump = { is = "pw-dump", words = List(String), places = List(Place) }
+--: OfPwDump = { is = "pw-dump", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPwDump, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPwDump)
-		return { is = "pw-dump", words = list, places = places }
+		return { is = "pw-dump", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPwDump))

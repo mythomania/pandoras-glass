@@ -167,7 +167,7 @@ end
 function M.sha256(bytes)
 	--: is(bytes, String)
 	local digest = M.create_sha256_digest()
-	digest.add(bytes)
+	digest.add_bytes(bytes)
 	return digest.finish()
 end
 

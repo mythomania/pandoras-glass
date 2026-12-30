@@ -72,7 +72,7 @@ return function(program_name, commands, source_description)
 	add_line("local words = require(\"commands.argument_list\")")
 	add_line("local places = require(\"commands.path_capabilities\")")
 	add_line("")
-	add_line("--: local Place = places.Place")
+	add_line("--: local Place = places.PathCapability")
 	add_line("--: local Call = words.Call")
 	add_line("local M = {}")
 	local used_names = {} --: is(used_names, Set(String))
@@ -86,7 +86,7 @@ return function(program_name, commands, source_description)
 		local quoted_words = {}
 		for index, word in ipairs(subcommand_words) do quoted_words[index] = ("%q"):format(word) end
 		add_line("")
-		add_line("--: ", argument_type_name, " = { is = ", ("%q"):format(table.concat(command.command_path, " ")), ", words = List(String), places = List(Place) }")
+		add_line("--: ", argument_type_name, " = { is = ", ("%q"):format(table.concat(command.command_path, " ")), ", words = List(String), required_path_capabilities = List(Place) }")
 		add_line("--: extends(", argument_type_name, ", words.Argument)")
 		-- A block, as a function can only have 200 locals.
 		add_line("do")
@@ -95,7 +95,7 @@ return function(program_name, commands, source_description)
 		add_line("\t\t--: is(list, List(String))")
 		add_line("\t\t--: is(places, List(Place))")
 		add_line("\t\t--: returns(", argument_type_name, ")")
-		add_line("\t\treturn { is = ", ("%q"):format(table.concat(command.command_path, " ")), ", words = list, places = places }")
+		add_line("\t\treturn { is = ", ("%q"):format(table.concat(command.command_path, " ")), ", words = list, required_path_capabilities = places }")
 		add_line("\tend")
 		local function add_function(function_name, parameters, types, result_type, body)
 			--: is(function_name, String)
@@ -112,11 +112,11 @@ return function(program_name, commands, source_description)
 			add_line("\t\t", body)
 			add_line("\tend")
 		end
-		add_function("call", { "arguments" }, { "List(" .. argument_type_name .. ")" }, "Call", "local list = {} --: is(list, List(words.Argument))\n\t\tfor index, argument in ipairs(arguments) do list[index] = argument end\n\t\treturn words.call(" .. ("%q"):format(program_name)
+		add_function("call", { "arguments" }, { "List(" .. argument_type_name .. ")" }, "Call", "local list = {} --: is(list, List(words.Argument))\n\t\tfor index, argument in ipairs(arguments) do list[index] = argument end\n\t\treturn words.create_call(" .. ("%q"):format(program_name)
 			.. ", { " .. table.concat(quoted_words, ", ") .. " }, list)")
-		add_function("text", { "value" }, { "String" }, argument_type_name, "return made({ words.operand_text(value) }, {})")
+		add_function("text", { "value" }, { "String" }, argument_type_name, "return made({ words.checked_operand_text(value) }, {})")
 		add_function("path", { "place" }, { "Place" }, argument_type_name, "return made({ place.path }, { place })")
-		add_function("raw", { "value" }, { "String" }, argument_type_name, "return made({ words.text(value) }, {})")
+		add_function("raw", { "value" }, { "String" }, argument_type_name, "return made({ words.checked_text(value) }, {})")
 		local used_function_names = {} --: is(used_function_names, Set(String))
 		for _, function_name in ipairs(BUILT_IN_FUNCTION_NAMES) do used_function_names[function_name] = true end
 		for _, option in ipairs(command.options) do
@@ -136,14 +136,14 @@ return function(program_name, commands, source_description)
 						local value_type_name = type_name_from_value(value)
 						if value.is_optional then is_optional = true end
 						types[index] = is_optional and "Optional(" .. value_type_name .. ")" or value_type_name
-						text_expressions[index] = value_type_name == "Number" and "words.number(" .. parameter .. ")" or value_type_name == "Place" and parameter .. ".path" or (value_type_name == "String" and "words.text(" .. parameter .. ")" or parameter)
+						text_expressions[index] = value_type_name == "Number" and "words.text_from_number(" .. parameter .. ")" or value_type_name == "Place" and parameter .. ".path" or (value_type_name == "String" and "words.checked_text(" .. parameter .. ")" or parameter)
 						if value_type_name == "Place" then path_capability_names[#path_capability_names + 1] = parameter end
 					end
 					local quoted_name = ("%q"):format(option_name.text)
 					local suffix_expression = ""
 					if option_name.suffix_name then
 						parameters[#parameters + 1], types[#types + 1] = "of", "Optional(String)"
-						suffix_expression = " .. (of and \":\" .. words.text(of) or \"\")"
+						suffix_expression = " .. (of and \":\" .. words.checked_text(of) or \"\")"
 					end
 					local function_body, first_text_expression = nil, text_expressions[1] --: is(function_body, Optional(String))
 					if not first_text_expression then function_body = "return made({ " .. quoted_name .. suffix_expression .. " }, {})"
@@ -157,7 +157,7 @@ return function(program_name, commands, source_description)
 						if is_optional and #text_expressions > 1 then
 							-- More than one, of which some may be missing: one text for all.
 							parameters, types = { "values" }, { "List(String)" }
-							function_body = "local list = { " .. quoted_name .. " } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})"
+							function_body = "local list = { " .. quoted_name .. " } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})"
 						end
 					end
 					add_function(function_name, parameters, types, argument_type_name, function_body)

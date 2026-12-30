@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfTee = { is = "tee", words = List(String), places = List(Place) }
+--: OfTee = { is = "tee", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTee, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTee)
-		return { is = "tee", words = list, places = places }
+		return { is = "tee", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTee))

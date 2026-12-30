@@ -71,7 +71,7 @@ function SAVES.is_stopped(world, saver)
 	local last
 	eq(world.ask(function(told)
 		local running = saver.save(wanted_file(world, { film = sound_film(3000, changing(3000)), format = format_of(saver, "WAV"), quality = { discriminator = "exact" } }, world.folder(own.path)), told)
-		running.follow_progress(function(progress) last = progress end)
+		running.subscribe_to_progress(function(progress) last = progress end)
 		world.tools.schedule(running.cancel, world.tools.now_ms() + 300)
 		return running
 	end).discriminator, "stopped")

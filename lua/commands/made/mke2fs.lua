@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfMke2fs = { is = "mke2fs", words = List(String), places = List(Place) }
+--: OfMke2fs = { is = "mke2fs", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfMke2fs, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfMke2fs)
-		return { is = "mke2fs", words = list, places = places }
+		return { is = "mke2fs", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfMke2fs))

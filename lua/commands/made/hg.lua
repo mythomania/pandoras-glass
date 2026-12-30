@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfHg = { is = "hg", words = List(String), places = List(Place) }
+--: OfHg = { is = "hg", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHg, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHg)
-		return { is = "hg", words = list, places = places }
+		return { is = "hg", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHg))
@@ -1599,7 +1599,7 @@ do
 	M.itself = command
 end
 
---: OfHgAbort = { is = "hg abort", words = List(String), places = List(Place) }
+--: OfHgAbort = { is = "hg abort", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgAbort, words.Argument)
 do
 	local command = {}
@@ -1607,7 +1607,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgAbort)
-		return { is = "hg abort", words = list, places = places }
+		return { is = "hg abort", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgAbort))
@@ -1638,7 +1638,7 @@ do
 	M.abort = command
 end
 
---: OfHgAdd = { is = "hg add", words = List(String), places = List(Place) }
+--: OfHgAdd = { is = "hg add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgAdd, words.Argument)
 do
 	local command = {}
@@ -1646,7 +1646,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgAdd)
-		return { is = "hg add", words = list, places = places }
+		return { is = "hg add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgAdd))
@@ -1691,7 +1691,7 @@ do
 	M.add = command
 end
 
---: OfHgAddremove = { is = "hg addremove", words = List(String), places = List(Place) }
+--: OfHgAddremove = { is = "hg addremove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgAddremove, words.Argument)
 do
 	local command = {}
@@ -1699,7 +1699,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgAddremove)
-		return { is = "hg addremove", words = list, places = places }
+		return { is = "hg addremove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgAddremove))
@@ -1749,7 +1749,7 @@ do
 	M.addremove = command
 end
 
---: OfHgAnnotate = { is = "hg annotate", words = List(String), places = List(Place) }
+--: OfHgAnnotate = { is = "hg annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgAnnotate, words.Argument)
 do
 	local command = {}
@@ -1757,7 +1757,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgAnnotate)
-		return { is = "hg annotate", words = list, places = places }
+		return { is = "hg annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgAnnotate))
@@ -1866,7 +1866,7 @@ do
 	M.annotate = command
 end
 
---: OfHgArchive = { is = "hg archive", words = List(String), places = List(Place) }
+--: OfHgArchive = { is = "hg archive", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgArchive, words.Argument)
 do
 	local command = {}
@@ -1874,7 +1874,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgArchive)
-		return { is = "hg archive", words = list, places = places }
+		return { is = "hg archive", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgArchive))
@@ -1934,7 +1934,7 @@ do
 	M.archive = command
 end
 
---: OfHgBackout = { is = "hg backout", words = List(String), places = List(Place) }
+--: OfHgBackout = { is = "hg backout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBackout, words.Argument)
 do
 	local command = {}
@@ -1942,7 +1942,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBackout)
-		return { is = "hg backout", words = list, places = places }
+		return { is = "hg backout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBackout))
@@ -2030,7 +2030,7 @@ do
 	M.backout = command
 end
 
---: OfHgBisect = { is = "hg bisect", words = List(String), places = List(Place) }
+--: OfHgBisect = { is = "hg bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBisect, words.Argument)
 do
 	local command = {}
@@ -2038,7 +2038,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBisect)
-		return { is = "hg bisect", words = list, places = places }
+		return { is = "hg bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBisect))
@@ -2094,7 +2094,7 @@ do
 	M.bisect = command
 end
 
---: OfHgBook = { is = "hg book", words = List(String), places = List(Place) }
+--: OfHgBook = { is = "hg book", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBook, words.Argument)
 do
 	local command = {}
@@ -2102,7 +2102,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBook)
-		return { is = "hg book", words = list, places = places }
+		return { is = "hg book", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBook))
@@ -2133,7 +2133,7 @@ do
 	M.book = command
 end
 
---: OfHgBookmarks = { is = "hg bookmarks", words = List(String), places = List(Place) }
+--: OfHgBookmarks = { is = "hg bookmarks", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBookmarks, words.Argument)
 do
 	local command = {}
@@ -2141,7 +2141,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBookmarks)
-		return { is = "hg bookmarks", words = list, places = places }
+		return { is = "hg bookmarks", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBookmarks))
@@ -2199,7 +2199,7 @@ do
 	M.bookmarks = command
 end
 
---: OfHgBranch = { is = "hg branch", words = List(String), places = List(Place) }
+--: OfHgBranch = { is = "hg branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBranch, words.Argument)
 do
 	local command = {}
@@ -2207,7 +2207,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBranch)
-		return { is = "hg branch", words = list, places = places }
+		return { is = "hg branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBranch))
@@ -2247,7 +2247,7 @@ do
 	M.branch = command
 end
 
---: OfHgBranches = { is = "hg branches", words = List(String), places = List(Place) }
+--: OfHgBranches = { is = "hg branches", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBranches, words.Argument)
 do
 	local command = {}
@@ -2255,7 +2255,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBranches)
-		return { is = "hg branches", words = list, places = places }
+		return { is = "hg branches", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBranches))
@@ -2300,7 +2300,7 @@ do
 	M.branches = command
 end
 
---: OfHgBundle = { is = "hg bundle", words = List(String), places = List(Place) }
+--: OfHgBundle = { is = "hg bundle", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBundle, words.Argument)
 do
 	local command = {}
@@ -2308,7 +2308,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBundle)
-		return { is = "hg bundle", words = list, places = places }
+		return { is = "hg bundle", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBundle))
@@ -2381,7 +2381,7 @@ do
 	M.bundle = command
 end
 
---: OfHgCat = { is = "hg cat", words = List(String), places = List(Place) }
+--: OfHgCat = { is = "hg cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgCat, words.Argument)
 do
 	local command = {}
@@ -2389,7 +2389,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgCat)
-		return { is = "hg cat", words = list, places = places }
+		return { is = "hg cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgCat))
@@ -2445,7 +2445,7 @@ do
 	M.cat = command
 end
 
---: OfHgClone = { is = "hg clone", words = List(String), places = List(Place) }
+--: OfHgClone = { is = "hg clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgClone, words.Argument)
 do
 	local command = {}
@@ -2453,7 +2453,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgClone)
-		return { is = "hg clone", words = list, places = places }
+		return { is = "hg clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgClone))
@@ -2525,7 +2525,7 @@ do
 	M.clone = command
 end
 
---: OfHgCommit = { is = "hg commit", words = List(String), places = List(Place) }
+--: OfHgCommit = { is = "hg commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgCommit, words.Argument)
 do
 	local command = {}
@@ -2533,7 +2533,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgCommit)
-		return { is = "hg commit", words = list, places = places }
+		return { is = "hg commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgCommit))
@@ -2626,7 +2626,7 @@ do
 	M.commit = command
 end
 
---: OfHgConfig = { is = "hg config", words = List(String), places = List(Place) }
+--: OfHgConfig = { is = "hg config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgConfig, words.Argument)
 do
 	local command = {}
@@ -2634,7 +2634,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgConfig)
-		return { is = "hg config", words = list, places = places }
+		return { is = "hg config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgConfig))
@@ -2698,7 +2698,7 @@ do
 	M.config = command
 end
 
---: OfHgContinue = { is = "hg continue", words = List(String), places = List(Place) }
+--: OfHgContinue = { is = "hg continue", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgContinue, words.Argument)
 do
 	local command = {}
@@ -2706,7 +2706,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgContinue)
-		return { is = "hg continue", words = list, places = places }
+		return { is = "hg continue", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgContinue))
@@ -2737,7 +2737,7 @@ do
 	M.continue = command
 end
 
---: OfHgCopy = { is = "hg copy", words = List(String), places = List(Place) }
+--: OfHgCopy = { is = "hg copy", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgCopy, words.Argument)
 do
 	local command = {}
@@ -2745,7 +2745,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgCopy)
-		return { is = "hg copy", words = list, places = places }
+		return { is = "hg copy", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgCopy))
@@ -2804,7 +2804,7 @@ do
 	M.copy = command
 end
 
---: OfHgDiff = { is = "hg diff", words = List(String), places = List(Place) }
+--: OfHgDiff = { is = "hg diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgDiff, words.Argument)
 do
 	local command = {}
@@ -2812,7 +2812,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgDiff)
-		return { is = "hg diff", words = list, places = places }
+		return { is = "hg diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgDiff))
@@ -2935,7 +2935,7 @@ do
 	M.diff = command
 end
 
---: OfHgExport = { is = "hg export", words = List(String), places = List(Place) }
+--: OfHgExport = { is = "hg export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgExport, words.Argument)
 do
 	local command = {}
@@ -2943,7 +2943,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgExport)
-		return { is = "hg export", words = list, places = places }
+		return { is = "hg export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgExport))
@@ -3010,7 +3010,7 @@ do
 	M.export = command
 end
 
---: OfHgFiles = { is = "hg files", words = List(String), places = List(Place) }
+--: OfHgFiles = { is = "hg files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgFiles, words.Argument)
 do
 	local command = {}
@@ -3018,7 +3018,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgFiles)
-		return { is = "hg files", words = list, places = places }
+		return { is = "hg files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgFiles))
@@ -3073,7 +3073,7 @@ do
 	M.files = command
 end
 
---: OfHgForget = { is = "hg forget", words = List(String), places = List(Place) }
+--: OfHgForget = { is = "hg forget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgForget, words.Argument)
 do
 	local command = {}
@@ -3081,7 +3081,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgForget)
-		return { is = "hg forget", words = list, places = places }
+		return { is = "hg forget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgForget))
@@ -3126,7 +3126,7 @@ do
 	M.forget = command
 end
 
---: OfHgGraft = { is = "hg graft", words = List(String), places = List(Place) }
+--: OfHgGraft = { is = "hg graft", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgGraft, words.Argument)
 do
 	local command = {}
@@ -3134,7 +3134,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgGraft)
-		return { is = "hg graft", words = list, places = places }
+		return { is = "hg graft", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgGraft))
@@ -3231,7 +3231,7 @@ do
 	M.graft = command
 end
 
---: OfHgGrep = { is = "hg grep", words = List(String), places = List(Place) }
+--: OfHgGrep = { is = "hg grep", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgGrep, words.Argument)
 do
 	local command = {}
@@ -3239,7 +3239,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgGrep)
-		return { is = "hg grep", words = list, places = places }
+		return { is = "hg grep", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgGrep))
@@ -3330,7 +3330,7 @@ do
 	M.grep = command
 end
 
---: OfHgHeads = { is = "hg heads", words = List(String), places = List(Place) }
+--: OfHgHeads = { is = "hg heads", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgHeads, words.Argument)
 do
 	local command = {}
@@ -3338,7 +3338,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgHeads)
-		return { is = "hg heads", words = list, places = places }
+		return { is = "hg heads", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgHeads))
@@ -3392,7 +3392,7 @@ do
 	M.heads = command
 end
 
---: OfHgHelp = { is = "hg help", words = List(String), places = List(Place) }
+--: OfHgHelp = { is = "hg help", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgHelp, words.Argument)
 do
 	local command = {}
@@ -3400,7 +3400,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgHelp)
-		return { is = "hg help", words = list, places = places }
+		return { is = "hg help", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgHelp))
@@ -3444,7 +3444,7 @@ do
 	M.help = command
 end
 
---: OfHgIdentify = { is = "hg identify", words = List(String), places = List(Place) }
+--: OfHgIdentify = { is = "hg identify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgIdentify, words.Argument)
 do
 	local command = {}
@@ -3452,7 +3452,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgIdentify)
-		return { is = "hg identify", words = list, places = places }
+		return { is = "hg identify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgIdentify))
@@ -3523,7 +3523,7 @@ do
 	M.identify = command
 end
 
---: OfHgImport = { is = "hg import", words = List(String), places = List(Place) }
+--: OfHgImport = { is = "hg import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgImport, words.Argument)
 do
 	local command = {}
@@ -3531,7 +3531,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgImport)
-		return { is = "hg import", words = list, places = places }
+		return { is = "hg import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgImport))
@@ -3630,7 +3630,7 @@ do
 	M.import = command
 end
 
---: OfHgIncoming = { is = "hg incoming", words = List(String), places = List(Place) }
+--: OfHgIncoming = { is = "hg incoming", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgIncoming, words.Argument)
 do
 	local command = {}
@@ -3638,7 +3638,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgIncoming)
-		return { is = "hg incoming", words = list, places = places }
+		return { is = "hg incoming", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgIncoming))
@@ -3749,7 +3749,7 @@ do
 	M.incoming = command
 end
 
---: OfHgInit = { is = "hg init", words = List(String), places = List(Place) }
+--: OfHgInit = { is = "hg init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgInit, words.Argument)
 do
 	local command = {}
@@ -3757,7 +3757,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgInit)
-		return { is = "hg init", words = list, places = places }
+		return { is = "hg init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgInit))
@@ -3798,7 +3798,7 @@ do
 	M.init = command
 end
 
---: OfHgLocate = { is = "hg locate", words = List(String), places = List(Place) }
+--: OfHgLocate = { is = "hg locate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgLocate, words.Argument)
 do
 	local command = {}
@@ -3806,7 +3806,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgLocate)
-		return { is = "hg locate", words = list, places = places }
+		return { is = "hg locate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgLocate))
@@ -3856,7 +3856,7 @@ do
 	M.locate = command
 end
 
---: OfHgLog = { is = "hg log", words = List(String), places = List(Place) }
+--: OfHgLog = { is = "hg log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgLog, words.Argument)
 do
 	local command = {}
@@ -3864,7 +3864,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgLog)
-		return { is = "hg log", words = list, places = places }
+		return { is = "hg log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgLog))
@@ -4001,7 +4001,7 @@ do
 	M.log = command
 end
 
---: OfHgManifest = { is = "hg manifest", words = List(String), places = List(Place) }
+--: OfHgManifest = { is = "hg manifest", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgManifest, words.Argument)
 do
 	local command = {}
@@ -4009,7 +4009,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgManifest)
-		return { is = "hg manifest", words = list, places = places }
+		return { is = "hg manifest", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgManifest))
@@ -4050,7 +4050,7 @@ do
 	M.manifest = command
 end
 
---: OfHgMerge = { is = "hg merge", words = List(String), places = List(Place) }
+--: OfHgMerge = { is = "hg merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgMerge, words.Argument)
 do
 	local command = {}
@@ -4058,7 +4058,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgMerge)
-		return { is = "hg merge", words = list, places = places }
+		return { is = "hg merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgMerge))
@@ -4107,7 +4107,7 @@ do
 	M.merge = command
 end
 
---: OfHgNone = { is = "hg none", words = List(String), places = List(Place) }
+--: OfHgNone = { is = "hg none", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgNone, words.Argument)
 do
 	local command = {}
@@ -4115,7 +4115,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgNone)
-		return { is = "hg none", words = list, places = places }
+		return { is = "hg none", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgNone))
@@ -4142,7 +4142,7 @@ do
 	M.none = command
 end
 
---: OfHgOutgoing = { is = "hg outgoing", words = List(String), places = List(Place) }
+--: OfHgOutgoing = { is = "hg outgoing", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgOutgoing, words.Argument)
 do
 	local command = {}
@@ -4150,7 +4150,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgOutgoing)
-		return { is = "hg outgoing", words = list, places = places }
+		return { is = "hg outgoing", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgOutgoing))
@@ -4252,7 +4252,7 @@ do
 	M.outgoing = command
 end
 
---: OfHgParents = { is = "hg parents", words = List(String), places = List(Place) }
+--: OfHgParents = { is = "hg parents", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgParents, words.Argument)
 do
 	local command = {}
@@ -4260,7 +4260,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgParents)
-		return { is = "hg parents", words = list, places = places }
+		return { is = "hg parents", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgParents))
@@ -4302,7 +4302,7 @@ do
 	M.parents = command
 end
 
---: OfHgPaths = { is = "hg paths", words = List(String), places = List(Place) }
+--: OfHgPaths = { is = "hg paths", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgPaths, words.Argument)
 do
 	local command = {}
@@ -4310,7 +4310,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgPaths)
-		return { is = "hg paths", words = list, places = places }
+		return { is = "hg paths", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgPaths))
@@ -4342,7 +4342,7 @@ do
 	M.paths = command
 end
 
---: OfHgPhase = { is = "hg phase", words = List(String), places = List(Place) }
+--: OfHgPhase = { is = "hg phase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgPhase, words.Argument)
 do
 	local command = {}
@@ -4350,7 +4350,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgPhase)
-		return { is = "hg phase", words = list, places = places }
+		return { is = "hg phase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgPhase))
@@ -4398,7 +4398,7 @@ do
 	M.phase = command
 end
 
---: OfHgPull = { is = "hg pull", words = List(String), places = List(Place) }
+--: OfHgPull = { is = "hg pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgPull, words.Argument)
 do
 	local command = {}
@@ -4406,7 +4406,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgPull)
-		return { is = "hg pull", words = list, places = places }
+		return { is = "hg pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgPull))
@@ -4478,7 +4478,7 @@ do
 	M.pull = command
 end
 
---: OfHgPurge = { is = "hg purge", words = List(String), places = List(Place) }
+--: OfHgPurge = { is = "hg purge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgPurge, words.Argument)
 do
 	local command = {}
@@ -4486,7 +4486,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgPurge)
-		return { is = "hg purge", words = list, places = places }
+		return { is = "hg purge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgPurge))
@@ -4555,7 +4555,7 @@ do
 	M.purge = command
 end
 
---: OfHgPush = { is = "hg push", words = List(String), places = List(Place) }
+--: OfHgPush = { is = "hg push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgPush, words.Argument)
 do
 	local command = {}
@@ -4563,7 +4563,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgPush)
-		return { is = "hg push", words = list, places = places }
+		return { is = "hg push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgPush))
@@ -4640,7 +4640,7 @@ do
 	M.push = command
 end
 
---: OfHgRecover = { is = "hg recover", words = List(String), places = List(Place) }
+--: OfHgRecover = { is = "hg recover", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRecover, words.Argument)
 do
 	local command = {}
@@ -4648,7 +4648,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRecover)
-		return { is = "hg recover", words = list, places = places }
+		return { is = "hg recover", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRecover))
@@ -4679,7 +4679,7 @@ do
 	M.recover = command
 end
 
---: OfHgRemove = { is = "hg remove", words = List(String), places = List(Place) }
+--: OfHgRemove = { is = "hg remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRemove, words.Argument)
 do
 	local command = {}
@@ -4687,7 +4687,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRemove)
-		return { is = "hg remove", words = list, places = places }
+		return { is = "hg remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRemove))
@@ -4744,7 +4744,7 @@ do
 	M.remove = command
 end
 
---: OfHgRename = { is = "hg rename", words = List(String), places = List(Place) }
+--: OfHgRename = { is = "hg rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRename, words.Argument)
 do
 	local command = {}
@@ -4752,7 +4752,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRename)
-		return { is = "hg rename", words = list, places = places }
+		return { is = "hg rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRename))
@@ -4810,7 +4810,7 @@ do
 	M.rename = command
 end
 
---: OfHgResolve = { is = "hg resolve", words = List(String), places = List(Place) }
+--: OfHgResolve = { is = "hg resolve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgResolve, words.Argument)
 do
 	local command = {}
@@ -4818,7 +4818,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgResolve)
-		return { is = "hg resolve", words = list, places = places }
+		return { is = "hg resolve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgResolve))
@@ -4889,7 +4889,7 @@ do
 	M.resolve = command
 end
 
---: OfHgRevert = { is = "hg revert", words = List(String), places = List(Place) }
+--: OfHgRevert = { is = "hg revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRevert, words.Argument)
 do
 	local command = {}
@@ -4897,7 +4897,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRevert)
-		return { is = "hg revert", words = list, places = places }
+		return { is = "hg revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRevert))
@@ -4960,7 +4960,7 @@ do
 	M.revert = command
 end
 
---: OfHgRollback = { is = "hg rollback", words = List(String), places = List(Place) }
+--: OfHgRollback = { is = "hg rollback", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRollback, words.Argument)
 do
 	local command = {}
@@ -4968,7 +4968,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRollback)
-		return { is = "hg rollback", words = list, places = places }
+		return { is = "hg rollback", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRollback))
@@ -5003,7 +5003,7 @@ do
 	M.rollback = command
 end
 
---: OfHgRoot = { is = "hg root", words = List(String), places = List(Place) }
+--: OfHgRoot = { is = "hg root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRoot, words.Argument)
 do
 	local command = {}
@@ -5011,7 +5011,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRoot)
-		return { is = "hg root", words = list, places = places }
+		return { is = "hg root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRoot))
@@ -5047,7 +5047,7 @@ do
 	M.root = command
 end
 
---: OfHgServe = { is = "hg serve", words = List(String), places = List(Place) }
+--: OfHgServe = { is = "hg serve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgServe, words.Argument)
 do
 	local command = {}
@@ -5055,7 +5055,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgServe)
-		return { is = "hg serve", words = list, places = places }
+		return { is = "hg serve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgServe))
@@ -5172,7 +5172,7 @@ do
 	M.serve = command
 end
 
---: OfHgShelve = { is = "hg shelve", words = List(String), places = List(Place) }
+--: OfHgShelve = { is = "hg shelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgShelve, words.Argument)
 do
 	local command = {}
@@ -5180,7 +5180,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgShelve)
-		return { is = "hg shelve", words = list, places = places }
+		return { is = "hg shelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgShelve))
@@ -5272,7 +5272,7 @@ do
 	M.shelve = command
 end
 
---: OfHgStatus = { is = "hg status", words = List(String), places = List(Place) }
+--: OfHgStatus = { is = "hg status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgStatus, words.Argument)
 do
 	local command = {}
@@ -5280,7 +5280,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgStatus)
-		return { is = "hg status", words = list, places = places }
+		return { is = "hg status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgStatus))
@@ -5385,7 +5385,7 @@ do
 	M.status = command
 end
 
---: OfHgSummary = { is = "hg summary", words = List(String), places = List(Place) }
+--: OfHgSummary = { is = "hg summary", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgSummary, words.Argument)
 do
 	local command = {}
@@ -5393,7 +5393,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgSummary)
-		return { is = "hg summary", words = list, places = places }
+		return { is = "hg summary", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgSummary))
@@ -5424,7 +5424,7 @@ do
 	M.summary = command
 end
 
---: OfHgTag = { is = "hg tag", words = List(String), places = List(Place) }
+--: OfHgTag = { is = "hg tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgTag, words.Argument)
 do
 	local command = {}
@@ -5432,7 +5432,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgTag)
-		return { is = "hg tag", words = list, places = places }
+		return { is = "hg tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgTag))
@@ -5495,7 +5495,7 @@ do
 	M.tag = command
 end
 
---: OfHgTags = { is = "hg tags", words = List(String), places = List(Place) }
+--: OfHgTags = { is = "hg tags", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgTags, words.Argument)
 do
 	local command = {}
@@ -5503,7 +5503,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgTags)
-		return { is = "hg tags", words = list, places = places }
+		return { is = "hg tags", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgTags))
@@ -5535,7 +5535,7 @@ do
 	M.tags = command
 end
 
---: OfHgTip = { is = "hg tip", words = List(String), places = List(Place) }
+--: OfHgTip = { is = "hg tip", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgTip, words.Argument)
 do
 	local command = {}
@@ -5543,7 +5543,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgTip)
-		return { is = "hg tip", words = list, places = places }
+		return { is = "hg tip", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgTip))
@@ -5588,7 +5588,7 @@ do
 	M.tip = command
 end
 
---: OfHgUnbundle = { is = "hg unbundle", words = List(String), places = List(Place) }
+--: OfHgUnbundle = { is = "hg unbundle", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgUnbundle, words.Argument)
 do
 	local command = {}
@@ -5596,7 +5596,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgUnbundle)
-		return { is = "hg unbundle", words = list, places = places }
+		return { is = "hg unbundle", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgUnbundle))
@@ -5670,7 +5670,7 @@ do
 	M.unbundle = command
 end
 
---: OfHgUnshelve = { is = "hg unshelve", words = List(String), places = List(Place) }
+--: OfHgUnshelve = { is = "hg unshelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgUnshelve, words.Argument)
 do
 	local command = {}
@@ -5678,7 +5678,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgUnshelve)
-		return { is = "hg unshelve", words = list, places = places }
+		return { is = "hg unshelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgUnshelve))
@@ -5736,7 +5736,7 @@ do
 	M.unshelve = command
 end
 
---: OfHgUpdate = { is = "hg update", words = List(String), places = List(Place) }
+--: OfHgUpdate = { is = "hg update", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgUpdate, words.Argument)
 do
 	local command = {}
@@ -5744,7 +5744,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgUpdate)
-		return { is = "hg update", words = list, places = places }
+		return { is = "hg update", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgUpdate))
@@ -5798,7 +5798,7 @@ do
 	M.update = command
 end
 
---: OfHgVerify = { is = "hg verify", words = List(String), places = List(Place) }
+--: OfHgVerify = { is = "hg verify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgVerify, words.Argument)
 do
 	local command = {}
@@ -5806,7 +5806,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgVerify)
-		return { is = "hg verify", words = list, places = places }
+		return { is = "hg verify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgVerify))
@@ -5837,7 +5837,7 @@ do
 	M.verify = command
 end
 
---: OfHgVersion = { is = "hg version", words = List(String), places = List(Place) }
+--: OfHgVersion = { is = "hg version", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgVersion, words.Argument)
 do
 	local command = {}
@@ -5845,7 +5845,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgVersion)
-		return { is = "hg version", words = list, places = places }
+		return { is = "hg version", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgVersion))

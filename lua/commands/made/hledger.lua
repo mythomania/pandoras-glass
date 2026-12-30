@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfHledger = { is = "hledger", words = List(String), places = List(Place) }
+--: OfHledger = { is = "hledger", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHledger, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHledger)
-		return { is = "hledger", words = list, places = places }
+		return { is = "hledger", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHledger))
@@ -244,7 +244,7 @@ do
 	M.itself = command
 end
 
---: OfHledgerAccounts = { is = "hledger accounts", words = List(String), places = List(Place) }
+--: OfHledgerAccounts = { is = "hledger accounts", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHledgerAccounts, words.Argument)
 do
 	local command = {}
@@ -252,7 +252,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHledgerAccounts)
-		return { is = "hledger accounts", words = list, places = places }
+		return { is = "hledger accounts", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHledgerAccounts))
@@ -518,7 +518,7 @@ do
 	M.accounts = command
 end
 
---: OfHledgerBalance = { is = "hledger balance", words = List(String), places = List(Place) }
+--: OfHledgerBalance = { is = "hledger balance", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHledgerBalance, words.Argument)
 do
 	local command = {}
@@ -526,7 +526,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHledgerBalance)
-		return { is = "hledger balance", words = list, places = places }
+		return { is = "hledger balance", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHledgerBalance))
@@ -867,7 +867,7 @@ do
 	M.balance = command
 end
 
---: OfHledgerPrint = { is = "hledger print", words = List(String), places = List(Place) }
+--: OfHledgerPrint = { is = "hledger print", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHledgerPrint, words.Argument)
 do
 	local command = {}
@@ -875,7 +875,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHledgerPrint)
-		return { is = "hledger print", words = list, places = places }
+		return { is = "hledger print", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHledgerPrint))

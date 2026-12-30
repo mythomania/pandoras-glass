@@ -64,9 +64,9 @@ local function trim(text)
 end
 
 local function create_property_type(discriminator, choices, is_list)
-	--: discriminator(discriminator, String); discriminator(choices, List(String)); discriminator(is_list, Boolean)
+	--: is(discriminator, String); is(choices, List(String)); is(is_list, Boolean)
 	--: returns(Optional(PropertyType))
-	local property_type = nil --: discriminator(property_type, Optional(PropertyType))
+	local property_type = nil --: is(property_type, Optional(PropertyType))
 	if discriminator == "text" then property_type = { discriminator = "text", choices = choices, is_list = is_list }
 	elseif discriminator == "number" then property_type = { discriminator = "number", choices = choices, is_list = is_list }
 	elseif discriminator == "yes or no" then property_type = { discriminator = "yes or no", choices = choices, is_list = is_list }

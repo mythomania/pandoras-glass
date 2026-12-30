@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfSqlite3 = { is = "sqlite3", words = List(String), places = List(Place) }
+--: OfSqlite3 = { is = "sqlite3", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSqlite3, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSqlite3)
-		return { is = "sqlite3", words = list, places = places }
+		return { is = "sqlite3", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSqlite3))

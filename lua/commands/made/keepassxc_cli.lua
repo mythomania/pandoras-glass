@@ -6,7 +6,7 @@ local places = require("commands.path_capabilities")
 --: local Call = words.Call
 local M = {}
 
---: OfKeepassxcCli = { is = "keepassxc-cli", words = List(String), places = List(Place) }
+--: OfKeepassxcCli = { is = "keepassxc-cli", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfKeepassxcCli, words.Argument)
 do
 	local command = {}
@@ -14,7 +14,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfKeepassxcCli)
-		return { is = "keepassxc-cli", words = list, places = places }
+		return { is = "keepassxc-cli", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfKeepassxcCli))
@@ -57,7 +57,7 @@ do
 	M.itself = command
 end
 
---: OfKeepassxcCliAdd = { is = "keepassxc-cli add", words = List(String), places = List(Place) }
+--: OfKeepassxcCliAdd = { is = "keepassxc-cli add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfKeepassxcCliAdd, words.Argument)
 do
 	local command = {}
@@ -65,7 +65,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfKeepassxcCliAdd)
-		return { is = "keepassxc-cli add", words = list, places = places }
+		return { is = "keepassxc-cli add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfKeepassxcCliAdd))
@@ -180,7 +180,7 @@ do
 	M.add = command
 end
 
---: OfKeepassxcCliEdit = { is = "keepassxc-cli edit", words = List(String), places = List(Place) }
+--: OfKeepassxcCliEdit = { is = "keepassxc-cli edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfKeepassxcCliEdit, words.Argument)
 do
 	local command = {}
@@ -188,7 +188,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfKeepassxcCliEdit)
-		return { is = "keepassxc-cli edit", words = list, places = places }
+		return { is = "keepassxc-cli edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfKeepassxcCliEdit))
@@ -308,7 +308,7 @@ do
 	M.edit = command
 end
 
---: OfKeepassxcCliLs = { is = "keepassxc-cli ls", words = List(String), places = List(Place) }
+--: OfKeepassxcCliLs = { is = "keepassxc-cli ls", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfKeepassxcCliLs, words.Argument)
 do
 	local command = {}
@@ -316,7 +316,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfKeepassxcCliLs)
-		return { is = "keepassxc-cli ls", words = list, places = places }
+		return { is = "keepassxc-cli ls", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfKeepassxcCliLs))
@@ -373,7 +373,7 @@ do
 	M.ls = command
 end
 
---: OfKeepassxcCliRm = { is = "keepassxc-cli rm", words = List(String), places = List(Place) }
+--: OfKeepassxcCliRm = { is = "keepassxc-cli rm", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfKeepassxcCliRm, words.Argument)
 do
 	local command = {}
@@ -381,7 +381,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfKeepassxcCliRm)
-		return { is = "keepassxc-cli rm", words = list, places = places }
+		return { is = "keepassxc-cli rm", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfKeepassxcCliRm))
@@ -430,7 +430,7 @@ do
 	M.rm = command
 end
 
---: OfKeepassxcCliShow = { is = "keepassxc-cli show", words = List(String), places = List(Place) }
+--: OfKeepassxcCliShow = { is = "keepassxc-cli show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfKeepassxcCliShow, words.Argument)
 do
 	local command = {}
@@ -438,7 +438,7 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfKeepassxcCliShow)
-		return { is = "keepassxc-cli show", words = list, places = places }
+		return { is = "keepassxc-cli show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfKeepassxcCliShow))
