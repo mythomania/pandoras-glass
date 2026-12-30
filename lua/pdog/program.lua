@@ -387,6 +387,11 @@ function M.new(o)
 	local saved = o.journal:load()
 	pcall(function()
 		if saved == nil then return end
+		-- Saved state contains the names of types. These have been renamed since.
+		local contexts_by_former_name = {
+			["type:finding.listing.Row"] = "type:search.item_list.Row",
+			["type:running.program_rows.Row"] = "type:processes.program_rows.Row",
+		} --: is(contexts_by_former_name, Map(String, String))
 		local f = values.fields(saved)
 		if f.windows ~= nil then left = values.items(f.windows) end
 		if f.finding ~= nil then finding = values.text(f.finding) end
@@ -406,7 +411,7 @@ function M.new(o)
 					local u = values.fields(use)
 					uses[id] = { weight = values.number(u.weight), last_use_clock = values.number(u.at) }
 				end
-				use_state[name] = { clock = values.number(c.clock), usage_by_action_id = uses }
+				use_state[contexts_by_former_name[name] or name] = { clock = values.number(c.clock), usage_by_action_id = uses }
 			end
 		end
 		if f.chosen ~= nil then
@@ -439,7 +444,7 @@ function M.new(o)
 					if at and o.shipped.people[values.text(id)] then ids[at] = values.text(id) end
 				end
 				for _, id in ipairs(values.items(s.placed)) do placed[values.text(id)] = true end
-				slot_state[name] = { ids = ids, user_placed_action_ids = placed, serialized_initial_slots = s.began ~= nil and values.text(s.began) or nil }
+				slot_state[contexts_by_former_name[name] or name] = { ids = ids, user_placed_action_ids = placed, serialized_initial_slots = s.began ~= nil and values.text(s.began) or nil }
 			end
 		end
 		if f.settings ~= nil then o.settings.restore(f.settings) end
