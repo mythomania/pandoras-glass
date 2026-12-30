@@ -154,9 +154,9 @@ end)
 tests.a_file_that_becomes_an_older_one = with(function(world)
 	local own = file(world, plain, false, false)
 	local entries = make(world, own, 450)
-	local first = world.value(function(told) return own.log.find({}, told) end)
+	local first = world.value(function(told) return own.log.find_entries({}, told) end)
 	local heard = {}
-	local running = own.log.follow({ started = function() heard[#heard + 1] = "started" end, heard = function(one) heard[#heard + 1] = one.text end, interrupted = function(why) heard[#heard + 1] = why end })
+	local running = own.log.follow({ started = function() heard[#heard + 1] = "started" end, on_event = function(one) heard[#heard + 1] = one.text end, interrupted = function(why) heard[#heard + 1] = why end })
 	world.run(function() return heard[1] end)
 	local now = math.floor(world.tools.unix_time())
 	local function line(text) return plain({ at = now, name = "one", process = 5, text = text }) .. "\n" end
@@ -164,7 +164,7 @@ tests.a_file_that_becomes_an_older_one = with(function(world)
 	assert(support.run(60, "sh", "-c", 'printf "%s" "$2" >> "$1/made.log" && mv "$1/made.log" "$1/made.log.1" && printf "%s" "$3" > "$1/made.log"', "sh", own.own.path, line("last"), line("next")))
 	world.run(function() return #heard >= 3 end, function() return table.concat(heard, ", ") end)
 	support.eq(table.concat(heard, ", "), "started, last, next")
-	running.stop()
+	running.cancel()
 	-- What was begun before goes on where it was.
 	local all = first.items
 	local more = first.list_more

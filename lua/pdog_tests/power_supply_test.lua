@@ -21,7 +21,7 @@ function M.a_laptop_that_is_made_up()
 	eq(state.is_plugged_in, false)
 	eq(#state.batteries, 1)
 	local battery = state.batteries[1]
-	eq(("%s %s %s %s %d"):format(battery.name, battery.charge, battery.now, battery.health, battery.seconds_left), "Made up 0.5 discharging 0.5 9000")
+	eq(("%s %s %s %s %d"):format(battery.name, battery.charge, battery.charging_state, battery.health, battery.seconds_left), "Made up 0.5 discharging 0.5 9000")
 	local heard = {}
 	local running = supply.follow({ started = function() end, interrupted = function(why) error(why) end, heard = function(now) heard[#heard + 1] = now end })
 	world.run(function() return heard[1] end)
@@ -32,7 +32,7 @@ function M.a_laptop_that_is_made_up()
 	world.run(function() return heard[2] end)
 	eq(heard[2].is_plugged_in, true)
 	eq(heard[2].batteries[1].now, "charging")
-	running.stop()
+	running.cancel()
 	eq(changed, nil)
 	world.close()
 end

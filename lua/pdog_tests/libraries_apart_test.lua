@@ -32,8 +32,8 @@ int clock_gettime(int clock, struct moment *moment);
 ]]
 
 local function harfbuzz(headers, directories, may)
-	local library = assert(start({ how = "headers", name = "harfbuzz", version = "", path = HARFBUZZ, directories = directories, library = HARFBUZZ,
-		may = may or libraries.no_permissions(), more = { headers = headers, where = { "hb-", "lies" } } }))
+	local library = assert(start({ adapter_name = "headers", name = "harfbuzz", version = "", path = HARFBUZZ, directories = directories, library = HARFBUZZ,
+		permissions = may or libraries.no_permissions(), adapter_options = { headers = headers, where = { "hb-", "lies" } } }))
 	wait_for(function() return library:state() ~= "starting" end)
 	local state, why = library:state()
 	eq(state, "there", why)
@@ -168,8 +168,8 @@ function tests.a_function_that_never_returns_is_not_called()
 end
 
 function tests.a_library_that_is_not_there()
-	local library, why = start({ how = "headers", name = "none", version = "", path = "/nonexistent/libnone.so", directories = {}, library = "/nonexistent/libnone.so",
-		may = libraries.no_permissions(), more = { headers = { "none.h" } } })
+	local library, why = start({ adapter_name = "headers", name = "none", version = "", path = "/nonexistent/libnone.so", directories = {}, library = "/nonexistent/libnone.so",
+		permissions = libraries.no_permissions(), adapter_options = { headers = { "none.h" } } })
 	if library then
 		wait_for(function() return library:state() ~= "starting" end)
 		local results, trouble = call(library, "none")

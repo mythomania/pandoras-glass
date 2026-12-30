@@ -7,7 +7,7 @@ local tests = {}
 function tests.never_another_process()
 	local world = neighbors.new(support)
 	local sent, began, is_dead = {}, 5, false
-	local programs = require("running.processes")({ tools = world.tools, read_file = function() return nil end, machine = { processes = function() return is_dead and {} or { 500 } end, process = function()
+	local programs = require("running.processes")({ event_loop = world.tools, read_file = function() return nil end, machine = { processes = function() return is_dead and {} or { 500 } end, process = function()
 		if is_dead then return nil, "gone" end
 		return { command = "one", arguments = { "one" }, state = "R", fields = { pid = 500, ppid = 1, starttime = began } }
 	end }, signal = function(pid, which) sent[#sent + 1] = which .. pid return true end, watch = function() return function() end end })

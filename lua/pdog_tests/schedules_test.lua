@@ -168,7 +168,7 @@ tests.noting_how_runs_end = in_a_world(function(world, eq)
 	local log = require("logs.syslog_files")({ tools = world.tools, folder = world.folder(empty.path), name = "cron.log", zone = assert(require("schedules.local_times")(UTC)) })
 	local report = "trap 'logger -t cron-ended \"$$ $?\"' EXIT; "
 	local function options(name, with_log, has_users)
-		return { tools = world.tools, folder = world.folder(own.path), name = name, user_name = "me", has_users = has_users, zone = assert(require("schedules.local_times")(UTC)), shell = assert(world.commands.open(world.need("sh", "SH_PROGRAM"))), place = world.commands.place(own.path, "write"), log = with_log and log or nil }
+		return { tools = world.tools, folder = world.folder(own.path), name = name, user_name = "me", has_users = has_users, zone = assert(require("schedules.local_times")(UTC)), shell = assert(world.commands.open(world.need("sh", "SH_PROGRAM"))), place = world.commands.create_path_capability(own.path, "write"), log = with_log and log or nil }
 	end
 	local function read(name) return support.files.read_file(own.path .. "/" .. name) end
 	local function plan(task, whether) return world.value(function(told) return task.noting_ends.plan_change(whether, told) end) end
@@ -232,7 +232,7 @@ tests.what_the_line_notes = in_a_world(function(world, eq)
 	local log = require("logs.syslog_files")({ tools = world.tools, folder = world.folder(own.path), name = "none", zone = assert(require("schedules.local_times")(UTC)) })
 	local task = world.value(crontab(world, "0 3 * * * exit 3\n", log).list)[1]
 	local shown = world.value(function(told) return task.noting_ends.plan_change(true, told) end)
-	local command = shown.changes[1].to:match("^0 3 %* %* %* (.*)$")
+	local command = shown.changes[1].new_value:match("^0 3 %* %* %* (.*)$")
 	local _, said = support.run(60, world.need("sh", "SH_PROGRAM"), "-c", 'logger() { echo "$@"; }; ' .. command)
 	assert(said:find("^%-t cron%-ended %d+ 3$"), said)
 end)

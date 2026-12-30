@@ -76,15 +76,15 @@ function M.followers_and_parts()
 	message = { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false, is_same_as = function(other) return other == message end }
 	local function rest(told) return results.deliver_later(world.tools, told, results.list_page_result({ message }, nil)) end
 	local function no() error("not asked for") end
-	local chat = chat_watched.Chat({ can_have_lines = false, send_text = no, list_people = no, follow_messages = function(own) follower = own return { stop = function() heard[#heard + 1] = "stop" end } end,
+	local chat = chat_watched.Chat({ can_have_lines = false, send_text = no, list_people = no, follow_messages = function(own) follower = own return { cancel = function() heard[#heard + 1] = "stop" end } end,
 		list_messages = function(told) return results.deliver_later(world.tools, told, results.list_page_result({ message, message }, rest)) end }, with_all(world))
 	eq(chat.send_file, nil)
-	local running = chat.follow_messages({ started = function() heard[#heard + 1] = "started" end, heard = function(own) heard[#heard + 1] = own.is .. " " .. own.message.text end, interrupted = function(why) heard[#heard + 1] = why end })
-	follower.started({ can_have_missed_some = true })
-	follower.heard({ is = "said", message = message })
+	local running = chat.follow_messages({ started = function() heard[#heard + 1] = "started" end, on_event = function(own) heard[#heard + 1] = own.is .. " " .. own.message.text end, interrupted = function(why) heard[#heard + 1] = why end })
+	follower.started({ can_have_missed_events = true })
+	follower.on_event({ is = "said", message = message })
 	follower.interrupted("gone")
-	running.stop()
-	running.stop()
+	running.cancel()
+	running.cancel()
 	eq(table.concat(heard, ", "), "started, said hi, gone, stop, stop")
 	local all = world.value(function(told) return results.list_all(chat.list_messages, told) end)
 	eq(#all, 3)
@@ -133,7 +133,7 @@ function M.content_is_only_there_if_somebody_wants_that()
 	eq(log[1].call.given.content.is, "left out")
 	eq(log[4].call.result.value.text, "private")
 	eq(log[8].call.result.value.text.is, "left out")
-	eq(watching.login.note({ user_name = "ann", password = "made up" }).password, nil)
+	eq(watching.login.create_observed_value({ user_name = "ann", password = "made up" }).password, nil)
 	world.close()
 end
 

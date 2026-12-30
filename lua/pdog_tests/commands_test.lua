@@ -94,7 +94,7 @@ Make HEAD point there.
 	eq(shown(command, "-h"), "-h next")
 	eq(shown(command, "-V"), "-V next")
 	eq(command.commands[1].name, "init")
-	eq(table.concat(all[2].words, " "), "got init")
+	eq(table.concat(all[2].command_path, " "), "got init")
 	eq(shown(all[2], "-b"), "-b next branch:text")
 	eq(all[2].forms[1].operands[1].name, "repository-path")
 end
@@ -151,9 +151,9 @@ end
 function T.commands_with_options_of_their_own_on_one_page()
 	local first, all = read("x.8", ".TH X 8\n.SH NAME\nx \\- y\n.SH SYNOPSIS\n\\fBx\\fR stop\n.SH OPTIONS\n.SS \"x stop [\\fIoptions\\fR]\"\n.PP\n\\fB\\-s\\fR, \\fB\\-\\-soon\\fR\n.RS 4\nSoon.\n.RE\n"
 		.. ".SS \"x go [\\fIoptions\\fR]\"\n.PP\n\\fB\\-s\\fR, \\fB\\-\\-slow\\=N\\fR\n.RS 4\nSlowly.\n.RE\n")
-	eq(first.words[1], "x")
+	eq(first.command_path[1], "x")
 	local by_name = {}
-	for _, command in ipairs(all) do by_name[table.concat(command.words, " ")] = command end
+	for _, command in ipairs(all) do by_name[table.concat(command.command_path, " ")] = command end
 	eq(shown(by_name["x stop"], "--slow"), "none")
 	eq(shown(by_name["x stop"], "--soon"), "--soon next")
 	eq(shown(by_name["x go"], "--slow"), "--slow equals N:number")
@@ -178,7 +178,7 @@ complete -c x -n '__fish_seen_subcommand_from add' -l force
 	eq(shown(command, "--quiet"), "--quiet equals")
 	eq(shown(command, "--file"), "--file equals value:path")
 	eq(command.options[3].names[1].values[1].choices[2], "never")
-	eq(table.concat(all[2].words, " "), "x add")
+	eq(table.concat(all[2].command_path, " "), "x add")
 end
 
 function T.a_call_is_refused_if_it_does_not_fit()

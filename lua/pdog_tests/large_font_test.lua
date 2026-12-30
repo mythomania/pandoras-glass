@@ -29,7 +29,7 @@ end
 
 local function tables_of(bytes)
 	local tables = {}
-	for tag, one in pairs(assert(font_file.faces(file_of(bytes))[1])) do tables[tag] = one:all():text(0, one.size) end
+	for tag, one in pairs(assert(font_file.faces(file_of(bytes))[1])) do tables[tag] = one:read_all_bytes():text(0, one.size) end
 	return tables
 end
 

@@ -31,14 +31,14 @@ function T.values_come_back_as_they_were()
 		local values = { 0, -1, 2 ^ 53 - 1, -(2 ^ 53 - 1), 2 ^ 53, 0.1, -1e300, math.huge, "", "Ünï 時間", long }
 		for n, value in ipairs(values) do put:run({ n, value }) end
 		for n, value in ipairs(values) do
-			eq(get:one({ n }), true)
+			eq(get:read_first_row({ n }), true)
 			if type(value) == "number" then eq(get:number(1), value) eq(get:text(1), nil) else eq(get:text(1), value) eq(get:number(1), nil) end
 			eq(get:text(2), type(value) == "string" and "text" or value % 1 == 0 and math.abs(value) < 2 ^ 53 and "integer" or "real")
 		end
 		put:run({ 100, rows.bytes("\0\255") }) put:run({ 101, rows.NOTHING }) put:run({ 102 })
-		eq(get:one({ 100 }), true) eq(get:text(1), "\0\255") eq(get:text(2), "blob")
-		for n = 101, 102 do eq(get:one({ n }), true) eq(get:text(1), nil) eq(get:number(1), nil) eq(get:text(2), "null") end
-		eq(get:one({ 103 }), false) eq(get:text(1), nil)
+		eq(get:read_first_row({ 100 }), true) eq(get:text(1), "\0\255") eq(get:text(2), "blob")
+		for n = 101, 102 do eq(get:read_first_row({ n }), true) eq(get:text(1), nil) eq(get:number(1), nil) eq(get:text(2), "null") end
+		eq(get:read_first_row({ 103 }), false) eq(get:text(1), nil)
 		db:close()
 	end)
 end
@@ -51,7 +51,7 @@ function T.all_rows_come_in_order()
 		local put = db:query("insert into kept values (?, ?)")
 		db:change(function() for n = 1, 3000 do put:run({ n, ("x"):rep(n % 700 == 0 and 40000 or n % 50) }) end end)
 		local all, n = db:query("select n, value from kept order by n"), 0
-		all:each({}, function()
+		all:for_each_row({}, function()
 			n = n + 1
 			eq(all:number(1), n) eq(#(all:text(2) or ""), n % 700 == 0 and 40000 or n % 50)
 		end)
@@ -65,7 +65,7 @@ function T.a_change_is_there_as_a_whole_or_not_at_all()
 		local db = open(path)
 		db:run("create table kept (n integer primary key)")
 		local put, count = db:query("insert into kept values (?)"), db:query("select count(*) from kept")
-		local function counted() count:one({}) return count:number(1) end
+		local function counted() count:read_first_row({}) return count:number(1) end
 		fails("no more", db.change, db, function() put:run({ 1 }) error("no more", 0) end)
 		eq(counted(), 0)
 		-- An error in SQL that f doesn't see is one for all of it, too.
@@ -87,7 +87,7 @@ function T.two_can_have_the_same_file_open()
 		local one, other = open(path), open(path)
 		one:run("create table kept (n integer primary key)")
 		local put, count = one:query("insert into kept values (?)"), other:query("select count(*) from kept")
-		local function counted() count:one({}) return count:number(1) end
+		local function counted() count:read_first_row({}) return count:number(1) end
 		one:change(function()
 			put:run({ 1 })
 			eq(counted(), 0, "not before it's done")
@@ -112,11 +112,11 @@ function T.a_reading_ends_wherever_it_stops()
 		one:change(function() for n = 1, 3000 do put:run({ n, ("x"):rep(500) }) end end)
 		local function log_is_empty()
 			local emptied = other:query("pragma wal_checkpoint(truncate)")
-			emptied:one({})
+			emptied:read_first_row({})
 			return emptied:number(1) == 0
 		end
 		local seen = 0
-		all:each({}, function()
+		all:for_each_row({}, function()
 			seen = seen + 1
 			return seen == 50
 		end)
@@ -124,13 +124,13 @@ function T.a_reading_ends_wherever_it_stops()
 		other:change(function() other:run("delete from kept where n = 3000") end)
 		one:change(function() put:run({ 4000, "" }) end)
 		eq(log_is_empty(), true)
-		fails("enough", all.each, all, {}, function() error("enough", 0) end)
+		fails("enough", all.for_each_row, all, {}, function() error("enough", 0) end)
 		other:change(function() other:run("delete from kept where n = 2999") end)
 		one:change(function() put:run({ 4001, "" }) end)
-		eq(all:one({}), true)
+		eq(all:read_first_row({}), true)
 		eq(log_is_empty(), true)
-		fails("a change while rows are read", all.each, all, {}, function() one:change(function() end) end)
-		fails("this query is being read", all.each, all, {}, function() all:one({}) end)
+		fails("a change while rows are read", all.for_each_row, all, {}, function() one:change(function() end) end)
+		fails("this query is being read", all.for_each_row, all, {}, function() all:read_first_row({}) end)
 		one:close() other:close()
 	end)
 end
@@ -143,7 +143,7 @@ function T.a_full_disk_leaves_what_was_there()
 		put:run({ "first" })
 		db:run("pragma max_page_count = 20")
 		fails("database or disk is full", db.change, db, function() for _ = 1, 100 do put:run({ ("x"):rep(4000) }) end end)
-		count:one({}) eq(count:number(1), 1)
+		count:read_first_row({}) eq(count:number(1), 1)
 		db:change(function() put:run({ "second" }) end)
 		db:close()
 	end)
@@ -158,7 +158,7 @@ function T.opening_to_read_makes_no_file()
 		db:close()
 		local reading = assert(rows.open_to_read(library, path))
 		local get = reading:query("select n from kept")
-		eq(get:one({}), true) eq(get:number(1), 7)
+		eq(get:read_first_row({}), true) eq(get:number(1), 7)
 		fails("readonly", reading.run, reading, "insert into kept values (8)")
 		reading:close()
 	end)

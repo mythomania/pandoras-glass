@@ -13,7 +13,7 @@ local function reader()
 	return read_html
 end
 local function visitor(world, port, keeps_cookies)
-	return require("net.visiting")({ tools = world.tools, headers = { { "User-Agent", "made up" } }, keeps_cookies = keeps_cookies, reach_of = function(scheme, host, to) return scheme == "http" and (host == "127.0.0.1" or host == "localhost") and world.to(to) or nil end })
+	return require("net.visiting")({ dependencies = world.tools, headers = { { "User-Agent", "made up" } }, keeps_cookies = keeps_cookies, reach_of = function(scheme, host, to) return scheme == "http" and (host == "127.0.0.1" or host == "localhost") and world.to(to) or nil end })
 end
 
 local FRONT = [[<!DOCTYPE html><html lang="en"><head><meta charset=utf-8><title>News &amp; more</title>

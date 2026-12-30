@@ -350,7 +350,7 @@ function CHECKS.works_in_a_wall(world, _, eq, impl)
 	local wall = support.program("BWRAP", "bwrap")
 	local shut = require("linux.commands")({ c = support.libc, memory = support.memory, socket = world.sockets, now_ms = world.tools.now_ms, environment = { "LC_ALL=C.UTF-8", "PATH=/nonexistent" },
 		shut_in = { path = wall, reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc", "/run/opengl-driver" } } })
-	local engine = impl.make(world, assert(shut.open(world.need(impl.program, impl.variable))), shut.place(world.directory().path, "write"), impl.in_a_wall, world.need(impl.program, impl.variable))
+	local engine = impl.make(world, assert(shut.open(world.need(impl.program, impl.variable))), shut.create_path_capability(world.directory().path, "write"), impl.in_a_wall, world.need(impl.program, impl.variable))
 	local own = show(world, engine, "<!doctype html><body style='background:#00f'><a href=x>link</a>")
 	eq(color(own, 300, 200), "0000ff")
 	own.view.press(the(read(world, own), "link"))
@@ -373,7 +373,7 @@ for name, impl in pairs(IMPLS) do
 					return own, why, refusal
 				end }
 				function world.last_pid() return last.pid end
-				run(world, impl.make(world, watched, world.commands.place(world.directory().path, "write"), {}, world.need(impl.program, impl.variable)), support.eq, impl)
+				run(world, impl.make(world, watched, world.commands.create_path_capability(world.directory().path, "write"), {}, world.need(impl.program, impl.variable)), support.eq, impl)
 			end, where)
 			-- Its folder can only be removed once it writes there no more.
 			for _, own in ipairs(world.open_runs or {}) do
@@ -411,7 +411,7 @@ function M.lets_nothing_out_of_a_frame()
 	local ok, trouble = xpcall(function()
 		local path, place, is_over = world.need("chromium", "CHROMIUM"), world.directory().path, false
 		local program, run = assert(world.commands.open(path)), nil
-		local browser = assert(asking.start({ program = { name = program.name, run = function(_, ...) run = program:run(...) return run end }, place = world.commands.place(place, "write"), environment = {} },
+		local browser = assert(asking.start({ program = { name = program.name, run = function(_, ...) run = program:run(...) return run end }, place = world.commands.create_path_capability(place, "write"), environment = {} },
 			{ "--headless", "--remote-debugging-pipe", "--user-data-dir=" .. place, "--disable-gpu", "--no-first-run", "--disable-background-networking", "--disable-component-update", "about:blank" },
 			{ heard = function() end, ended = function() is_over = true end }))
 		local session

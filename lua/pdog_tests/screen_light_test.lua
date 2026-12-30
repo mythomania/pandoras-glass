@@ -47,7 +47,7 @@ local function monitors(world)
 	assert(support.run(10, "chmod", "+x", own.path .. "/ddcutil"))
 	-- For what the stand-in itself starts.
 	local _, path = support.run(10, "printenv", "PATH")
-	local runner = running.new({ tools = world.tools, program = assert(world.commands.open(own.path .. "/ddcutil")), place = world.commands.place(own.path, "write"), environment = { "PATH=" .. path }, is_busy = function() return false end })
+	local runner = running.new({ event_loop = world.tools, program = assert(world.commands.open(own.path .. "/ddcutil")), working_directory = world.commands.place(own.path, "write"), environment = { "PATH=" .. path }, is_busy_message = function() return false end })
 	local cables = { { plug_name = "DP-1", screen_name = "Deaf", bus = 6 }, { plug_name = "DP-2", screen_name = "Made up", bus = 7 } }
 	return { lights = require("screens.cable_lights")(runner, function(told) return results.deliver_later(world.tools, told, results.success(cables)) end), plug_name = "DP-2", count = 2, find = function(all)
 		for _, one in ipairs(all) do if one.plug_name == "DP-2" then return one end end

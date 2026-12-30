@@ -16,7 +16,7 @@ function T.each_buffer_gets_to_whoever_asked_for_it()
 	card.own, card.connection = {}, { send = nothing, close = nothing, recv = function() return table.remove(answers, 1) end }
 	local got, id = {}, card:new_id()
 	card:export(id, 308, 92, {}, function(export) got.small = export end)
-	card:gone(id)
+	card:release_image(id)
 	card:give_id(id)
 	eq(card:new_id(), id)
 	card:export(id, 3836, 2133, {}, function(export) got.large = export end)

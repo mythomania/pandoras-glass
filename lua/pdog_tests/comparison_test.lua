@@ -24,8 +24,8 @@ function T.changes_are_found_and_reverted()
 	own:revert(own.regions[1]) eq(on:text(), "a\nb\nc\n") eq(#own.regions, 1)
 	own:revert(own.regions[1]) eq(on:text(), "a\nb\nc\nd\n") eq(#own.regions, 0)
 	on:undo() on:undo() eq(on:text(), "a\nx\nc\n") eq(#own.regions, 2)
-	on:select(1, 1) on:type("y") eq(#own.regions, 2) eq(own.regions[1].from_after, 0)
-	own:close() on:type("z") eq(own.regions[1].to_after, 5)
+	on:select(1, 1) on:type_text("y") eq(#own.regions, 2) eq(own.regions[1].from_after, 0)
+	own:close() on:type_text("z") eq(own.regions[1].after_end_byte, 5)
 end
 
 -- What a fold hides is never deleted from outside of it.
@@ -39,18 +39,18 @@ function T.deleting_beside_a_fold()
 		local at, dir = case[1], case[2]
 		local ed = editor.new(on, style)
 		ed:set_width(500) ed:compare(own)
-		on:select(at, at) ed:show(0, 2000)
+		on:select(at, at) ed:set_visible_range(0, 2000)
 		if dir > 0 then
 			-- The last line above the fold.
 			local fold = own:folds()[1]
 			at = fold.from - 1
-			on:select(at, at) ed:show(0, 2000)
+			on:select(at, at) ed:set_visible_range(0, 2000)
 		end
 		assert(#own:folds() > 0, "something is folded")
 		ed:delete(dir, case[3])
 		assert(#on:text() >= #after - 8 and #on:text() < #after, "deleted " .. #after - #on:text())
-		on:undo() ed:show(0, 2000)
-		on:select(at, at) ed:show(0, 2000)
+		on:undo() ed:set_visible_range(0, 2000)
+		on:select(at, at) ed:set_visible_range(0, 2000)
 		if dir < 0 then ed:move_left() else ed:move_right() end
 		eq(on.caret, at + dir)
 	end
@@ -61,13 +61,13 @@ function T.the_base_is_beside_the_text()
 	local on, own = compared("one\na\nb\nc\ntwo\nd\nthree\nlast\nx\ny", "one\nA\ntwo\nnew\nthree\nlast")
 	local ed = editor.new(on, style)
 	ed:compare(own) ed:set_beside(true, 600, 50) ed:set_width(500)
-	ed:show(0, 2000)
-	local high, changes = ed.parts.line_height, ed:visible(0, 2000).changes
+	ed:set_visible_range(0, 2000)
+	local high, changes = ed.virtualized_layout.line_height, ed:visible(0, 2000).changes
 	local rows = {}
 	for i, one in ipairs(changes.rows) do rows[i] = ("%s %d %d"):format(one.is, math.floor(one.y / high + 0.5), math.floor(one.h / high + 0.5)) end
 	eq(table.concat(rows, ","), "removed 1 3,removed 5 1,removed 7 3")
 	eq(#changes.added, 3) eq(math.floor(ed:height() / high + 0.5), 10)
-	eq(changes.same[1].number, 1) eq(changes.same[2], nil) eq(changes.same[3].number, 5) eq(changes.same[5].number, 7)
+	eq(changes.unchanged_lines_by_index[1].number, 1) eq(changes.unchanged_lines_by_index[2], nil) eq(changes.unchanged_lines_by_index[3].number, 5) eq(changes.unchanged_lines_by_index[5].number, 7)
 	-- Selecting in the base, whose column is 600 to the left.
 	local function chosen(from_line, to_line, unit)
 		ed:press(-600, high * (from_line - 0.5), unit) ed:drag(-600, high * (to_line - 0.5))
@@ -77,10 +77,10 @@ function T.the_base_is_beside_the_text()
 	eq(#ed:visible(0, 2000).changes.base_selection, 1)
 	ed:press(0, 2, "word") eq(ed:selected_text(), "one") eq(#ed:visible(0, 2000).changes.base_selection, 0)
 	on:select(0, 0)
-	own:revert(own.regions[1]) ed:show(0, 2000)
-	eq(ed:visible(0, 2000).changes.same[5].number, 5) eq(math.floor(ed:height() / high + 0.5), 10)
-	own:set_how({ ignores_space = true }) ed:show(0, 2000) eq(#own.regions, 2)
-	ed:set_beside(false, 0, 0) ed:show(0, 2000) eq(ed:visible(0, 2000).changes.same, nil)
+	own:revert(own.regions[1]) ed:set_visible_range(0, 2000)
+	eq(ed:visible(0, 2000).changes.unchanged_lines_by_index[5].number, 5) eq(math.floor(ed:height() / high + 0.5), 10)
+	own:set_how({ ignores_space = true }) ed:set_visible_range(0, 2000) eq(#own.regions, 2)
+	ed:set_beside(false, 0, 0) ed:set_visible_range(0, 2000) eq(ed:visible(0, 2000).changes.unchanged_lines_by_index, nil)
 	eq(math.floor(ed:height() / high + 0.5), 11)
 end
 
@@ -96,12 +96,12 @@ function T.long_texts_stay_level()
 	ed:compare(own) ed:set_beside(true, 600, 50) ed:set_width(300)
 	for i = 0, 60 do
 		local top = (i * 7919) % math.floor(ed:height())
-		top = top + ed:show(top, top + 600)
-		eq(ed:show(top, top + 600), 0)
-		local parts = ed.parts
+		top = top + ed:set_visible_range(top, top + 600)
+		eq(ed:set_visible_range(top, top + 600), 0)
+		local parts = ed.virtualized_layout
 		for _, one in ipairs(ed:removed_between(top, top + 600)) do
 			local region = one.region
-			local below = parts:y_at(region.to_after)
+			local below = parts:y_at(region.after_end_byte)
 			assert(one.y + one.h <= below + 0.1 or below >= parts:height() - 0.1, "it ends before what is unchanged")
 		end
 	end
@@ -118,8 +118,8 @@ function T.unchanged_lines_are_folded()
 	eq(#folds, 2) eq(folds[1].from, 0) eq(folds[1].lines, 16) eq(after:sub(folds[1].to + 1, folds[1].to + 7), "line 17") eq(after:sub(folds[2].from + 1, folds[2].from + 7), "line 24") eq(folds[2].to, #after)
 	local ed = editor.new(on, style)
 	ed:set_width(500) ed:compare(own)
-	ed:show(0, 2000)
-	local high = ed.parts.line_height
+	ed:set_visible_range(0, 2000)
+	local high = ed.virtualized_layout.line_height
 	-- 40 lines and the empty last one, less 16 and 17, a removed one, and two rows of a line and a half.
 	assert(math.abs(ed:height() - high * (8 + 1 + 3)) < 1e-6, "its height: " .. ed:height() / high)
 	local shown = ed:visible(0, 2000)
@@ -130,20 +130,20 @@ function T.unchanged_lines_are_folded()
 	-- Nothing is above the fold, so Up goes to the start of the text, which opens it.
 	ed:press(5, first.y + first.h + 2, "char") ed:move_lines(-1)
 	eq(on.caret, 0)
-	ed:show(0, 2000) eq(#ed:visible(0, 2000).changes.rows, 2)
+	ed:set_visible_range(0, 2000) eq(#ed:visible(0, 2000).changes.rows, 2)
 	-- So does a press, and that one stays open.
 	local last = ed:visible(0, 2000).changes.rows[2]
-	ed:press(5, last.y + 3, "char") ed:show(0, 2000) eq(#ed:visible(0, 2000).changes.rows, 1)
-	on:select(#after, #after) own:unfold(0) ed:show(0, 2000) eq(#own:folds(), 0)
-	ed:compare(nil) ed:show(0, 2000) eq(ed:visible(0, 2000).changes, nil)
+	ed:press(5, last.y + 3, "char") ed:set_visible_range(0, 2000) eq(#ed:visible(0, 2000).changes.rows, 1)
+	on:select(#after, #after) own:unfold(0) ed:set_visible_range(0, 2000) eq(#own:folds(), 0)
+	ed:compare(nil) ed:set_visible_range(0, 2000) eq(ed:visible(0, 2000).changes, nil)
 end
 
 function T.removed_lines_wrap_at_the_new_width()
 	local on, own = compared(("word "):rep(40) .. "\nb\n", "b\n")
 	local ed = editor.new(on, style)
 	local function height()
-		ed:show(0, 2000)
-		return ed.parts:rows_between(-10, 2000)[1].row.height
+		ed:set_visible_range(0, 2000)
+		return ed.virtualized_layout:rows_between(-10, 2000)[1].row.height
 	end
 	ed:set_width(200) ed:compare(own)
 	local narrow = height()
@@ -159,13 +159,13 @@ function T.long_removed_parts()
 	local top = 0
 	for _ = 1, 20 do
 		top = top + 9000
-		top = top + ed:show(top, top + 600)
+		top = top + ed:set_visible_range(top, top + 600)
 		local rows = ed:visible(top, top + 600).changes.rows
 		eq(#rows, 1) local row = rows[1]
-		assert(row.y + row.sub.seen.lines[row.first].top <= top + 1 and row.y + row.sub.seen.lines[row.last].top >= top + 570, "what is visible of it is laid out")
-		assert(#row.sub.seen.lines < 400)
+		assert(row.y + row.removed_text_layout.viewport_layout.lines[row.first_line_index].top <= top + 1 and row.y + row.removed_text_layout.viewport_layout.lines[row.last_line_index].top >= top + 570, "what is visible of it is laid out")
+		assert(#row.removed_text_layout.viewport_layout.lines < 400)
 	end
-	assert(math.abs(ed:height() - 20001 * ed.parts.line_height) < 40)
+	assert(math.abs(ed:height() - 20001 * ed.virtualized_layout.line_height) < 40)
 end
 
 return T

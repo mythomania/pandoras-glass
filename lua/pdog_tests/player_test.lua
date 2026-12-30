@@ -51,7 +51,7 @@ local function hear(n)
 	one.place = n
 end
 
-local play_film = players({ memory = memory, sound = speaker, wake = sockets.wake, now_ms = support.now_ms })
+local play_film = players({ memory = memory, sound = speaker, schedule = sockets.schedule, now_ms = support.now_ms })
 local function open(name, options, play)
 	local film, why
 	open_film({ path = support.root .. "/data/tests/film/" .. name }, function(...) film, why = ... end)
@@ -95,19 +95,19 @@ T.the_pictures_follow_the_sound = function()
 	-- The film's sound has 8000 samples a second, and its sample n is n / 32768.
 	for place = 0, 15500, 500 do
 		hear(place)
-		local _, at = player:now()
+		local _, at = player:get_current_frame()
 		assert(near(at, place / 8000, 1e-9))
 		see(player, seen_at(place / 8000))
 	end
 	for i = 0, 15499 do eq(speaker.playing.samples[i] * 32768, i) end
 	-- For a frame of the window that comes later.
-	wait_for(function() return which((player:now(43))) == 47 end, "the next picture")
+	wait_for(function() return which((player:get_current_frame(43))) == 47 end, "the next picture")
 	local one = speaker.playing
 	hear(17000)
-	wait_for(function() return player.is_over end)
+	wait_for(function() return player.has_playback_ended end)
 	eq(player.is_playing, false)
 	eq(one.is_stopped, true)
-	local shown, at = player:now()
+	local shown, at = player:get_current_frame()
 	eq(which(shown), 47)
 	assert(near(at, 2.002, 0.01), at)
 	-- And from the beginning.
@@ -122,12 +122,12 @@ end
 
 T.lines_that_are_pictures_follow_too = function()
 	-- lua/pdog_tests/film_test.lua describes drawn.mkv: number n is 40 + n wide, and in the first subtitles it begins at 2n.
-	local player, film = open("drawn.mkv", { text = 1, at = 4.1 })
+	local player, film = open("drawn.mkv", { text = 1, start_seconds = 4.1 })
 	local function wide() local line = player:lines()[1] return line and line.pictures[1].w end
 	wait_for(function() return wide() == 42 end, "the third picture")
 	eq(player:lines(), player:lines())
-	player:go(2.2) wait_for(function() return wide() == 41 end, "the second picture")
-	player:go(3.7) eq(wide(), nil)
+	player:seek(2.2) wait_for(function() return wide() == 41 end, "the second picture")
+	player:seek(3.7) eq(wide(), nil)
 	player:read(2) wait_for(function() return wide() == 41 end, "the second picture of the DVD")
 	eq(player.problem, nil)
 	close(player, film)
@@ -135,7 +135,7 @@ end
 
 T.the_lines_follow_too = function()
 	-- texts.mkv has no sound: the clock runs by itself. Line n begins at 5n + 1.
-	local player, film = open("texts.mkv", { text = 1, at = 5.9 })
+	local player, film = open("texts.mkv", { text = 1, start_seconds = 5.9 })
 	local function text(ahead)
 		local all = {}
 		for i, line in ipairs(player:lines(ahead)) do all[i] = line.text end
@@ -145,24 +145,24 @@ T.the_lines_follow_too = function()
 		wait_for(function() return text() == what end, "lines that are " .. what)
 	end
 	read("Line 0")
-	see(player, which((player:now())) or 0)
+	see(player, which((player:get_current_frame())) or 0)
 	player:play()
 	eq(text(200), "Line 0|Line 1")
 	read("Line 0|Line 1")
 	-- The same table, so that nobody has to draw again.
 	eq(player:lines(), player:lines())
-	local _, at = player:now()
+	local _, at = player:get_current_frame()
 	assert(at >= 6 and at < 8, at)
 	player:pause()
-	player:go(100) eq(text(), "")
-	player:go(151) read("Line 30")
-	player:go(31.5) read("Line 6")
+	player:seek(100) eq(text(), "")
+	player:seek(151) read("Line 30")
+	player:seek(31.5) read("Line 6")
 	-- While it's dragged, the last ones are shown where they belong, and others when the hand rests.
-	player:go(37, true) eq(text(), "Line 7")
-	player:go(171.5, true) eq(text(), "") read("Line 34")
-	player:go(36.5) read("Line 7")
+	player:seek(37, true) eq(text(), "Line 7")
+	player:seek(171.5, true) eq(text(), "") read("Line 34")
+	player:seek(36.5) read("Line 7")
 	-- The others, none, and those of another film.
-	player:read(2) eq(text(), "") player:go(4.5) read("A SIGN!x|after")
+	player:read(2) eq(text(), "") player:seek(4.5) read("A SIGN!x|after")
 	player:read(nil) eq(text(), "")
 	local other, why
 	open_film({ bytes = "1\n00:00:04,000 --> 00:00:05,000\nof another file\n\n" }, function(...) other, why = ... end)
@@ -179,23 +179,23 @@ T.lines_that_cant_be_read = function()
 	local asked = 0
 	function film:lines(_, _, _, done)
 		asked = asked + 1
-		sockets.wake(function() done(nil, "nobody reads") end, 0)
+		sockets.schedule(function() done(nil, "nobody reads") end, 0)
 		return { cancel = function() end }
 	end
-	player:go(1)
+	player:seek(1)
 	wait_for(function() return player.problem end)
 	eq(player.problem, "nobody reads")
 	-- It's tried a few times, and the film plays all the same.
 	wait_for(function() return asked >= 5 end)
 	player:play()
-	local _, before = player:now()
-	wait_for(function() return select(2, player:now()) > before + 0.3 end)
+	local _, before = player:get_current_frame()
+	wait_for(function() return select(2, player:get_current_frame()) > before + 0.3 end)
 	eq(asked, 5) eq(#player:lines(), 0)
 	close(player, film)
 end
 
 T.pausing_and_going_on = function()
-	local player, film = open("small.mkv", { volume = 0.5, at = 0.5 })
+	local player, film = open("small.mkv", { volume = 0.5, start_seconds = 0.5 })
 	player:play()
 	wait_for(function() return speaker.playing end)
 	eq(speaker.playing.volume, 0.5)
@@ -207,10 +207,10 @@ T.pausing_and_going_on = function()
 	speaker.playing.place = 2000
 	player:pause()
 	eq(speaker.playing.is_stopped, true)
-	local _, at = player:now()
+	local _, at = player:get_current_frame()
 	eq(at, 0.75)
 	idle:recv(16, 20)
-	_, at = player:now()
+	_, at = player:get_current_frame()
 	eq(at, 0.75)
 	see(player, seen_at(0.75))
 	player:play()
@@ -225,7 +225,7 @@ T.going_elsewhere = function()
 	wait_for(function() return speaker.playing end)
 	local one = speaker.playing
 	-- The last one counts.
-	for _, at in ipairs({ 1.9, 0.1, 1.2, 0.3, 1.5 }) do player:go(at) end
+	for _, at in ipairs({ 1.9, 0.1, 1.2, 0.3, 1.5 }) do player:seek(at) end
 	eq(one.is_stopped, true)
 	wait_for(function() return speaker.playing ~= one end)
 	hear(100)
@@ -233,22 +233,22 @@ T.going_elsewhere = function()
 	see(player, seen_at(1.5 + 100 / 8000))
 	local count = speaker.count
 	-- As somebody drags: a key frame soon, and when the hand rests, the picture itself. Silence until it's let go.
-	player:go(1, true)
-	player:go(1.1, true)
-	local _, at = player:now()
+	player:seek(1, true)
+	player:seek(1.1, true)
+	local _, at = player:get_current_frame()
 	eq(at, 1.1)
 	see(player, 26)
 	eq(speaker.count, count)
-	player:go(0.25)
+	player:seek(0.25)
 	see(player, 6)
 	wait_for(function() return speaker.count > count end)
 	hear(10)
 	eq(speaker.playing.samples[0] * 32768, 2000)
 	-- Beyond both ends.
 	player:pause()
-	player:go(-3)
+	player:seek(-3)
 	see(player, 0)
-	player:go(100)
+	player:seek(100)
 	see(player, 47)
 	close(player, film)
 end
@@ -256,41 +256,41 @@ end
 T.one_picture_after_the_other = function()
 	local player, film = open("small.mkv")
 	see(player, 0)
-	player:step(1)
+	player:step_frames(1)
 	see(player, 1)
-	for _ = 1, 20 do player:step(1) end
+	for _ = 1, 20 do player:step_frames(1) end
 	see(player, 21)
-	player:step(-1)
-	player:step(-1)
+	player:step_frames(-1)
+	player:step_frames(-1)
 	see(player, 19)
-	player:step(-9)
+	player:step_frames(-9)
 	see(player, 10)
-	player:step(5)
-	player:step(-3)
+	player:step_frames(5)
+	player:step_frames(-3)
 	see(player, 12)
-	local shown, at = player:now()
+	local shown, at = player:get_current_frame()
 	eq(at, shown.at)
-	player:step(-100)
+	player:step_frames(-100)
 	see(player, 0)
-	player:step(100)
+	player:step_frames(100)
 	see(player, 47)
 	-- From where it's playing, and on from there.
-	player:go(1)
+	player:seek(1)
 	player:play()
 	wait_for(function() return speaker.playing end)
 	hear(80)
 	-- That is in picture 24.
-	player:step(1)
+	player:step_frames(1)
 	eq(player.is_playing, false)
 	see(player, 25)
 	close(player, film)
-	assert(not pcall(function() player:go(0) end))
+	assert(not pcall(function() player:seek(0) end))
 end
 
 T.what_comes_next_is_known_before = function()
 	local player, film = open("small.mkv")
 	see(player, 0)
-	eq(player:coming(), nil)
+	eq(player:find_likely_next_frame(), nil)
 	player:play()
 	wait_for(function() return speaker.playing end)
 	-- Draws picture n, and waits for the one that is `step` later, as that's decoded by then.
@@ -299,7 +299,7 @@ T.what_comes_next_is_known_before = function()
 		see(player, n)
 		local coming = nil
 		wait_for(function()
-			coming = player:coming()
+			coming = player:find_likely_next_frame()
 			return coming
 		end, "what comes after " .. n)
 		eq(which(coming), n + step)
@@ -314,7 +314,7 @@ T.what_comes_next_is_known_before = function()
 	-- And back.
 	draw(17, 1)
 	player:pause()
-	eq(player:coming(), nil)
+	eq(player:find_likely_next_frame(), nil)
 	close(player, film)
 end
 
@@ -323,7 +323,7 @@ T.other_speeds = function()
 	player:play()
 	wait_for(function() return speaker.playing end)
 	hear(4000)
-	local _, at = player:now()
+	local _, at = player:get_current_frame()
 	assert(near(at, 1, 1e-9))
 	-- It had no time for those in between, and yet it stops at the right one.
 	player:pause()
@@ -332,12 +332,12 @@ T.other_speeds = function()
 	for i = 0, 3999, 50 do assert(near(speaker.playing.samples[i] * 32768, 2 * i, 0.045 * 8000), "sample " .. i) end
 	local one = speaker.playing
 	player:set_speed(0.5)
-	_, at = player:now()
+	_, at = player:get_current_frame()
 	assert(near(at, 1, 1e-9))
 	player:play()
 	wait_for(function() return speaker.playing ~= one end)
 	hear(1000)
-	_, at = player:now()
+	_, at = player:get_current_frame()
 	assert(near(at, 1.0625, 1e-9))
 	assert(not pcall(function() player:set_speed(0) end))
 	close(player, film)
@@ -373,16 +373,16 @@ T.films_without_a_sound_or_without_pictures = function()
 	local player, film = open("uneven.mp4")
 	local count = speaker.count
 	local before = support.now_ms()
-	player:go(1.5)
+	player:seek(1.5)
 	player:play()
 	local last, seen = nil, {}
 	wait_for(function()
-		local shown = player:now()
+		local shown = player:get_current_frame()
 		if shown and shown ~= last and shown.at > 1.4 then
 			seen[#seen + 1] = which(shown)
 			last = shown
 		end
-		return player.is_over
+		return player.has_playback_ended
 	end)
 	eq(speaker.count, count)
 	assert(support.now_ms() - before >= 480)
@@ -393,11 +393,11 @@ T.films_without_a_sound_or_without_pictures = function()
 	player:play()
 	wait_for(function() return speaker.playing end)
 	hear(12100)
-	wait_for(function() return player.is_over end)
-	local shown, at = player:now()
+	wait_for(function() return player.has_playback_ended end)
+	local shown, at = player:get_current_frame()
 	eq(shown, nil)
 	eq(at, 1.5)
-	assert(not pcall(function() player:step(1) end))
+	assert(not pcall(function() player:step_frames(1) end))
 	close(player, film)
 
 	-- Without one that it has.
@@ -408,7 +408,7 @@ T.films_without_a_sound_or_without_pictures = function()
 	-- The clock runs by itself, so on a busy computer any of them can be left out. It has to go on, and stay with the clock.
 	local shown_n, shown_at
 	wait_for(function()
-		local one, seen_until = player:now()
+		local one, seen_until = player:get_current_frame()
 		shown_n, shown_at = which(one), seen_until
 		return shown_n and shown_n >= 3
 	end, "picture 3 or a later one")
@@ -424,14 +424,14 @@ T.a_film_that_does_not_come = function()
 	see(player, 0)
 	-- As with a disk that doesn't answer.
 	for _, process in ipairs(started) do signal(process, c.SIGSTOP) end
-	player:go(1.5)
+	player:seek(1.5)
 	player:play()
 	local before = support.now_ms()
-	for _ = 1, 1000 do player:now() end
-	player:go(1)
+	for _ = 1, 1000 do player:get_current_frame() end
+	player:seek(1)
 	player:pause()
 	player:play()
-	local shown, at = player:now()
+	local shown, at = player:get_current_frame()
 	assert(support.now_ms() - before < 1000, "it waits")
 	-- What was there stays.
 	eq(which(shown), 0)
@@ -446,23 +446,23 @@ T.what_keeps_dying = function()
 	see(player, 0)
 	-- Once: it goes on.
 	signal(started[#started], c.SIGKILL)
-	player:go(1)
+	player:seek(1)
 	see(player, 23)
 	-- Always: it's given up soon, and the clock goes on to the end.
 	how = function() return nil, "no more of these" end
 	local count = #started
 	for _, process in ipairs(started) do signal(process, c.SIGKILL) end
-	player:go(0.2)
+	player:seek(0.2)
 	player:play()
 	wait_for(function() return speaker.playing end)
 	hear(16100)
-	wait_for(function() return player.is_over end)
+	wait_for(function() return player.has_playback_ended end)
 	eq(player.problem, "no more of these")
 	eq(#started, count)
 	for i = 0, 16000, 100 do eq(speaker.playing.samples[i], 0) end
 	-- Going elsewhere tries again.
 	how = start
-	player:go(0.5)
+	player:seek(0.5)
 	eq(player.problem, nil)
 	see(player, 11)
 	close(player, film)
@@ -471,30 +471,30 @@ end
 T.its_size = function()
 	local player, film = open("small.mkv", { size = { width = 32, height = 24 } })
 	see(player, 0)
-	eq(player:now().w, 32)
+	eq(player:get_current_frame().w, 32)
 	player:resize({ width = 16, height = 12 })
-	wait_for(function() return player:now().w == 16 end)
+	wait_for(function() return player:get_current_frame().w == 16 end)
 	player:resize(nil)
-	wait_for(function() return player:now().w == 64 end)
-	eq(which((player:now())), 0)
+	wait_for(function() return player:get_current_frame().w == 64 end)
+	eq(which((player:get_current_frame())), 0)
 	close(player, film)
 end
 
 -- With the real output, and nobody at its other end.
 T.without_a_sound_server = function()
-	local out = outputs.output({ connect = function() return nil, "there is none" end, key = function() end, watch = sockets.watch, wake = sockets.wake,
+	local out = outputs.output({ connect = function() return nil, "there is none" end, key = function() end, watch = sockets.watch, schedule = sockets.schedule,
 		now_ms = support.now_ms, memory = memory, log = function() end, name = "Test", id = "org.example.Test" })
-	local player, film = open("small.mkv", nil, players({ memory = memory, sound = out, wake = sockets.wake, now_ms = support.now_ms }))
+	local player, film = open("small.mkv", nil, players({ memory = memory, sound = out, schedule = sockets.schedule, now_ms = support.now_ms }))
 	see(player, 0)
 	-- Until the sound is there as well, which has to be read first.
 	player:play()
-	wait_for(function() return select(2, player:now()) > 0.1 end)
+	wait_for(function() return select(2, player:get_current_frame()) > 0.1 end)
 	for _ = 1, 3 do
 		player:pause()
-		local _, stood = player:now()
+		local _, stood = player:get_current_frame()
 		local before = support.now_ms()
 		player:play()
-		wait_for(function() return select(2, player:now()) > stood + 0.05 end)
+		wait_for(function() return select(2, player:get_current_frame()) > stood + 0.05 end)
 		local took = support.now_ms() - before
 		assert(took < 500, "it goes on after " .. took .. " ms")
 	end

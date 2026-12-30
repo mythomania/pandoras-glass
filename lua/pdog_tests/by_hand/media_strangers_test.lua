@@ -14,7 +14,7 @@ local T = {}
 function T.one_that_stands_still(world)
 	local own = shop(world, "cat", "CAT")
 	own.most_seconds = 0.3
-	local result = world.ask(function(told) return workshops.work(own, {}, function(bench) bench.run({ program = "cat", words = { "-", "/dev/zero" }, places = {} }, nil, function() end) end, told) end)
+	local result = world.ask(function(told) return workshops.work(own, {}, function(bench) bench.run({ program = "cat", arguments = { "-", "/dev/zero" }, path_capabilities = {} }, nil, function() end) end, told) end)
 	eq(result.is, "failed")
 	assert(result.why:find("took longer than", 1, true), result.why)
 end

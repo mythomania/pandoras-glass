@@ -45,7 +45,7 @@ return function(now_ms)
 		done[#done + 1] = to
 		if to:find("^boom") then error("/home/secret is full") end
 		songs[id] = { id = id, title = to, seconds = songs[id].seconds }
-		noted:wrote(id)
+		noted:record_change(id)
 		ended({ is = "done" })
 	end
 	function its.move(map, place)
@@ -55,7 +55,7 @@ return function(now_ms)
 		for i, key in ipairs(keys) do parts[i] = key .. "=" .. map[key] end
 		local where = type(place) ~= "table" and tostring(place) or place.is == "tree" and "tree " .. #place.tree.inside or "song " .. place.song.title
 		moved, done[#done + 1] = moved + 1, "move " .. table.concat(parts, ",") .. " " .. where
-		noted:wrote("moved")
+		noted:record_change("moved")
 	end
 	function its.all(now, go_on)
 		local function answer()
@@ -73,13 +73,13 @@ return function(now_ms)
 	return { songs = its, titles = songs, done = done, count = function() return moved end, turn = function()
 		if is_slow and now_ms() >= 20000 then
 			is_slow = false
-			noted:wrote("slow")
+			noted:record_change("slow")
 		end
 		for i = #later, 1, -1 do
 			if later[i].at <= now_ms() then table.remove(later, i).act() end
 		end
 	end, own = function(id, title)
 		songs[id] = title and { id = id, title = title } or nil
-		noted:wrote(id)
+		noted:record_change(id)
 	end }
 end

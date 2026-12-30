@@ -441,7 +441,7 @@ function CHECKS.copying(world, own, eq)
 	eq(copied.value.value.file.is_program, copied.value.value.file.set_is_program and true or nil)
 	eq(#copied.value.losses, copied.value.value.file.set_is_program and 0 or 1)
 	eq(read(world, copied.value.value) == content, true)
-	if folder.add_file_in_pieces then eq(progress.done, #content) eq(progress.total, #content) end
+	if folder.add_file_in_pieces then eq(progress.completed_count, #content) eq(progress.total, #content) end
 	eq(copy("copy").is, "failed")
 	local inner = world.value(function(told) return source.add_folder("inner", told) end)
 	local deep = world.value(function(told) return inner.add_folder("deep", told) end)

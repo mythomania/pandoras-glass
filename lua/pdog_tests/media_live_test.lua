@@ -67,7 +67,7 @@ function CHECKS.the_newest_picture(world, of)
 	local image = world.value(function(told) return painting.paint({ tools = world.tools, memory = memory, painter = painter(world) }, { picture = picture, scale = 1, at_seconds = 7 }, told) end)
 	near(image.values:get(4 * (WIDTH - 3)) / 65535, 1, 0.02)
 	near(image.values:get(4 * 3) / 65535, 0, 0.02)
-	newest.running.stop()
+	newest.running.cancel()
 	world.run(function() return ended end)
 	eq(ended.is, "stopped")
 	-- The last one stays.
@@ -79,7 +79,7 @@ function CHECKS.is_kept(world, of)
 	local both = world.value(function(told)
 		local keeping = live.record_to_memory({ tools = world.tools, memory = memory }, source, { seconds = 60, bytes = 2 ^ 28 }, told)
 		keeping.follow_progress(function(progress)
-			if progress.done >= 1 and not progressed then
+			if progress.completed_count >= 1 and not progressed then
 				progressed = true
 				keeping.finish()
 			end

@@ -39,7 +39,7 @@ local function own_play(world, film, speaker, painter)
 	return assert(own_player({ tools = world.tools, memory = memory, painter = painter or require("media.own_painter")(world.tools, memory, nil), mixer = require("media.own_mixer")(world.tools, memory), sound = speaker, scale = 1 }, film))
 end
 local function open(world, speaker, name, folder)
-	local opener = world.library_opener(world.directory().path, require("film.player")({ memory = memory, sound = speaker, wake = world.tools.wake, now_ms = support.now_ms }))
+	local opener = world.library_opener(world.directory().path, require("film.player")({ memory = memory, sound = speaker, schedule = world.tools.wake, now_ms = support.now_ms }))
 	local file = world.value(function(told) return folders.get_entry(world.folder(folder or support.root .. "/data/tests/film"), name, told) end).file
 	return world.value(function(told) return opener.films.open(file, told) end).value
 end

@@ -58,7 +58,7 @@ local function made(options)
 			if own.play then own.play(1) end
 		end
 	end
-	own.output = mixed_output({ lines = lines, tools = tools, memory = memory, log = function(text) own.logged[#own.logged + 1] = text end, channels = 2, delay_ms = 100 })
+	own.output = mixed_output({ lines = lines, event_loop = tools, memory = memory, log = function(text) own.logged[#own.logged + 1] = text end, channels = 2, delay_ms = 100 })
 	return own
 end
 
@@ -85,16 +85,16 @@ function T.several_at_once_each_with_its_volume()
 	own.go(300)
 	near(own.out[1][5000], 0.375, 1e-6)
 	near(own.out[2][5000], 0.25, 1e-6)
-	near(one:heard(), two:heard(), 0.001)
+	near(one:get_position_samples(), two:get_position_samples(), 0.001)
 	own.go(400)
-	eq(two.is_over, true)
-	eq(one.is_over, false)
+	eq(two.has_playback_ended, true)
+	eq(one.has_playback_ended, false)
 	local begin = first_heard(own.out[1])
 	near(own.out[1][begin + RATE / 2 - 1], 0.375, 1e-6, "the last of the short one")
 	near(own.out[1][begin + RATE / 2], 0.25, 1e-6, "after it")
 	own.go(500)
-	eq(one.is_over, true)
-	eq(one:heard(), RATE)
+	eq(one.has_playback_ended, true)
+	eq(one:get_position_samples(), RATE)
 	-- Louder than possible is as loud as possible.
 	own.output:play(sound(RATE, 1, nil, function() return 0.9 end))
 	own.output:play(sound(RATE, 1, nil, function() return 0.9 end))
@@ -139,7 +139,7 @@ function T.each_sample_is_asked_for_once_and_in_order()
 		one = sound(rate, 1, rate, function(i) return i / rate end)
 		local playing = own.output:play(one)
 		own.go(1300)
-		eq(playing.is_over, true)
+		eq(playing.has_playback_ended, true)
 		local at = 0
 		for _, asked in ipairs(one.asked) do
 			eq(asked[1], at)
@@ -157,16 +157,16 @@ function T.the_place_that_is_heard()
 	for _, rate in ipairs({ RATE, 44100 }) do
 		local own = made()
 		-- The sound says which sample it is.
-		local playing = own.output:play(sound(rate, 1, nil, function(i) return i / 1e6 end), { from = 1000 })
+		local playing = own.output:play(sound(rate, 1, nil, function(i) return i / 1e6 end), { start_sample = 1000 })
 		for _ = 1, 40 do
 			own.go(13)
 			local value = own.out[1][#own.out[1]]
-			if value and value > 0 then near(playing:heard(), value * 1e6 + 1, 2, rate .. "") end
+			if value and value > 0 then near(playing:get_position_samples(), value * 1e6 + 1, 2, rate .. "") end
 		end
 		playing:stop()
-		local at = playing:heard()
+		local at = playing:get_position_samples()
 		own.go(50)
-		eq(playing:heard(), at)
+		eq(playing:get_position_samples(), at)
 	end
 end
 
@@ -176,13 +176,13 @@ function T.a_sound_that_is_not_ready()
 	own.go(200)
 	is_ready = false
 	own.go(300)
-	local stuck = playing:heard()
+	local stuck = playing:get_position_samples()
 	own.go(100)
-	eq(playing:heard(), stuck)
+	eq(playing:get_position_samples(), stuck)
 	eq(own.out[1][#own.out[1]], 0)
 	is_ready = true
 	own.go(300)
-	near(playing:heard(), own.out[1][#own.out[1]] * 1e6, 2)
+	near(playing:get_position_samples(), own.out[1][#own.out[1]] * 1e6, 2)
 	-- Nothing of it was left out.
 	local last = 0
 	for _, value in ipairs(own.out[1]) do
@@ -199,9 +199,9 @@ function T.one_that_can_not_be_read()
 	local good = own.output:play(sound(RATE, 1, nil, function() return 0.5 end))
 	local playing = own.output:play(bad)
 	own.go(200)
-	eq(playing.is_over, true)
+	eq(playing.has_playback_ended, true)
 	assert(playing.problem:find("it is broken", 1, true), playing.problem)
-	eq(good.is_over, false)
+	eq(good.has_playback_ended, false)
 	eq(own.out[1][#own.out[1]], 0.5)
 end
 
@@ -210,23 +210,23 @@ function T.a_line_that_goes_away_and_comes_back()
 	local own = made()
 	local playing = own.output:play(sound(RATE, 1, nil, function(i) return (i + 1) / 1e6 end))
 	own.go(500)
-	local at = playing:heard()
+	local at = playing:get_position_samples()
 	own.can_open = false
 	own.break_line()
 	eq(own.output.problem, "it was pulled out")
-	near(playing:heard(), at, 1)
+	near(playing:get_position_samples(), at, 1)
 	own.go(1000)
-	near(playing:heard(), at + RATE, 100)
+	near(playing:get_position_samples(), at + RATE, 100)
 	eq(own.output.problem, "somebody else has it")
 	local short = own.output:play(sound(RATE, 1, RATE / 10, function() return 0 end))
 	own.go(200)
-	eq(short.is_over, true)
+	eq(short.has_playback_ended, true)
 	own.can_open = true
 	own.go(1200)
 	eq(own.opened, 2)
 	eq(own.output.problem, nil)
-	near(playing:heard(), own.out[1][#own.out[1]] * 1e6, 2)
-	near(playing:heard(), at + 2.4 * RATE, 0.12 * RATE)
+	near(playing:get_position_samples(), own.out[1][#own.out[1]] * 1e6, 2)
+	near(playing:get_position_samples(), at + 2.4 * RATE, 0.12 * RATE)
 end
 
 -- Others can't use the device while a line has it alone.
@@ -250,7 +250,7 @@ function T.nobody_opens_a_line()
 	own.can_open = false
 	local playing = own.output:play(sound(RATE, 1, RATE, function() return 0.5 end))
 	own.go(1200)
-	eq(playing.is_over, true)
+	eq(playing.has_playback_ended, true)
 	eq(own.output.problem, "somebody else has it")
 end
 

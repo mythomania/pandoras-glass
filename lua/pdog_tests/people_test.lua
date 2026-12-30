@@ -13,12 +13,12 @@ for name, make in pairs(exchanged.places) do
 	IMPLS[name] = function(world)
 		local place = make(world, support, "contacts", "")
 		format = format or exchanged.format(support, "contacts")
-		place.book = kept.address_book({ tools = world.tools, cards = place.cards, format = format, name = "Mine", poll_ms = 50 })
+		place.book = kept.address_book({ dependencies = world.tools, card_store = place.cards, format = format, name = "Mine", poll_ms = 50 })
 		return place
 	end
 end
 local function list(world, own, words)
-	local part = world.value(function(told) if words then return people.findable(own.book).find(property.conditions_from_search_text(words), told) end return own.book.list_people(told) end)
+	local part = world.value(function(told) if words then return people.findable(own.book).find_items(property.conditions_from_search_text(words), told) end return own.book.list_people(told) end)
 	eq(part.list_more, nil)
 	return part.items
 end
@@ -114,10 +114,10 @@ function tests.what_cannot_be_read_is_told()
 	own.put("broken", "nonsense\r\n")
 	local findable = people.findable(own.book)
 	for _, words in ipairs({ "whole", "nothing like it" }) do
-		local found = world.value(function(told) return findable.find(property.conditions_from_search_text(words), told) end)
+		local found = world.value(function(told) return findable.find_items(property.conditions_from_search_text(words), told) end)
 		eq(#found.items, words == "whole" and 1 or 0)
 		eq(#found.losses, 1)
-		assert(found.losses[1].what:find("broken", 1, true), found.losses[1].what)
+		assert(found.losses[1].lost_item_description:find("broken", 1, true), found.losses[1].lost_item_description)
 	end
 	-- In one file it can't be known what is missing, and to write it anew would take that away for good.
 	own = IMPLS.in_a_file(world)

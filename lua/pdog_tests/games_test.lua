@@ -134,7 +134,7 @@ function tests.what_steam_knows()
 	eq(own.asked[#own.asked], "steam://install/15")
 	-- Steam takes it, and nothing happens.
 	eq(world.ask(all["Proton 9.0"].game.launch).is, "unclear")
-	local found = world.value(function(told) return games.findable(own.library).find({ { is = "number from to", name = "played_seconds", from = 1000 } }, told) end).items
+	local found = world.value(function(told) return games.findable(own.library).find_items({ { is = "number from to", name = "played_seconds", min_number = 1000 } }, told) end).items
 	eq(#found, 1)
 	eq(vdf.read('"a" "b" // c\n"D"\n{\n"e" "\\\\"\n}\n').blocks.d.texts.e, "\\")
 	for _, text in ipairs({ "}", '"a"', '"a" {', '"a" "b', "{" }) do eq(vdf.read(text), nil, text) end
@@ -158,7 +158,7 @@ end
 function tests.a_game_that_breaks_off()
 	local world = neighbors.new(support)
 	local own = world.directory()
-	local start = { key = "x", path = make_program(own, "game", "#!/bin/sh\necho 'no screen' >&2\nexit 3\n"), words = {}, directory = world.commands.place(own.path, "write") }
+	local start = { key = "x", path = make_program(own, "game", "#!/bin/sh\necho 'no screen' >&2\nexit 3\n"), words = {}, directory = world.commands.create_path_capability(own.path, "write") }
 	local result = world.ask(function(told) return runner(world).launch(start, told) end)
 	eq(result.is, "failed")
 	eq(result.why, "it ended with 3: no screen")

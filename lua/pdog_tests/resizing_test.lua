@@ -97,8 +97,8 @@ local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
 local its = pictures({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = (support.locked(sockets, fail)) })
 local chunk = png_chunk(memory)
-local reading = readings.new({ memory = memory, open = its.open, chunk = chunk, flattened = flattened_reading.new({ now_ms = support.now_ms, wake = sockets.wake, unix_time = function() return 0 end, memory = memory }) })
-local cropping = crop_files.new({ memory = memory, reading = reading, now_ms = support.now_ms, wake = sockets.wake, quality = function() return 97 end, write = nil })
+local reading = readings.new({ memory = memory, open = its.open, chunk = chunk, flattened = flattened_reading.new({ now_ms = support.now_ms, schedule = sockets.schedule, unix_time = function() return 0 end, memory = memory }) })
+local cropping = crop_files.new({ memory = memory, metadata_reader = reading, now_ms = support.now_ms, schedule = sockets.schedule, quality = function() return 97 end, write = nil })
 local function wait(ask)
 	local value, why, is_done
 	ask(function(...)
@@ -115,7 +115,7 @@ end
 local function test_file(name) return assert(support.files.read_file(support.root .. "/data/tests/picture/" .. name)) end
 local function resized(bytes, dimensions, format, more)
 	local picture = assert(wait(function(done) its.open({ bytes = bytes }, done) end))
-	local wanted = { picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = format == "png", is_jpeg = format == "jpeg", format = format, is_bare = false, part_dimensions = dimensions }
+	local wanted = { picture = picture, bytes = bytes, jpeg = cropping.parse_jpeg(bytes), part = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = format == "png", is_jpeg = format == "jpeg", format = format, is_bare = false, part_dimensions = dimensions }
 	for key, value in pairs(more or {}) do wanted[key] = value end
 	local new = assert(wait(function(done) cropping.crop(wanted, done) end))
 	picture:close()

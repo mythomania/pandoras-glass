@@ -63,7 +63,7 @@ end
 function T.without_an_earlier_version_nothing_is_created()
 	local own = begun("", "")
 	eq(move(own), "") eq(seen(own), "")
-	for _, place in pairs(IN) do for _, name in ipairs({ "pdog", "everything" }) do eq(disk.kind(own.path .. "/" .. place .. "/" .. name), nil) end end
+	for _, place in pairs(IN) do for _, name in ipairs({ "pdog", "everything" }) do eq(disk.find_file_type(own.path .. "/" .. place .. "/" .. name), nil) end end
 	own.remove()
 end
 
@@ -110,8 +110,8 @@ function T.what_is_only_in_memory_goes_into_its_folder_before_that_moves()
 	require("files.stand_ins").new(disk, support.memory.view).fill_stand_in(state, stand_in, function() return "copy" end)
 	assert(support.files.replace_file(stand_in .. "/file", "only in memory"))
 	eq(move(own), "") eq(seen(own), "still earlier state")
-	local place = assert(require("linux.own_places")(support.libc, support.memory, support.files, function(name) return ({ HOME = own.path, XDG_RUNTIME_DIR = own.path .. "/run" })[name] end, "pdog").own_place("state"))
-	eq(place.place_path, state) eq(place.left_over(), stand_in)
+	local place = assert(require("linux.own_places")(support.libc, support.memory, support.files, function(name) return ({ HOME = own.path, XDG_RUNTIME_DIR = own.path .. "/run" })[name] end, "pdog").resolve_app_folder("state"))
+	eq(place.place_path, state) eq(place.find_unmerged_fallback_folder(), stand_in)
 	own.remove()
 end
 

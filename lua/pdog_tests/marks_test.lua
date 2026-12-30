@@ -143,7 +143,7 @@ function tests.across_everything()
 			slow = told
 			return { stop = function() is_stopped = true end }
 		end } },
-		{ name = "games", findable = finding.map_results(finding.by_looking(function(told) return results.deliver_later(tools, told, results.list_page_result({ { title = "Red game" } }, nil, { { what = "x.desktop", why = "no title" } })) end, function(one) return named(one.title) end), function(one) return one.title end) },
+		{ name = "games", findable = finding.map_results(finding.by_looking(function(told) return results.deliver_later(tools, told, results.list_page_result({ { title = "Red game" } }, nil, { { lost_item_description = "x.desktop", reason = "no title" } })) end, function(one) return named(one.title) end), function(one) return one.title end) },
 	}
 	local all = finding.combine_sources(tools, sources)
 	local heard, lost = {}, {}
@@ -153,7 +153,7 @@ function tests.across_everything()
 		return part.list_more
 	end
 	local wanted = property.conditions_from_search_text("red")
-	local more = hear(world.value(function(told) return all.find(wanted, told) end))
+	local more = hear(world.value(function(told) return all.find_items(wanted, told) end))
 	while #heard < 3 do more = hear(world.value(more)) end
 	table.sort(heard)
 	eq(table.concat(heard, ", "), "away: no network, games: Red game, songs: red song")
@@ -168,13 +168,13 @@ function tests.across_everything()
 	world.run(function() return last end)
 	eq(hear(last.value), nil)
 	eq(heard[5], "slow: red and slow")
-	eq(#world.value(function(told) return finding.combine_sources(tools, {}).find(wanted, told) end).items, 0)
-	local running = all.find(wanted, function() end)
-	running.stop()
+	eq(#world.value(function(told) return finding.combine_sources(tools, {}).find_items(wanted, told) end).items, 0)
+	local running = all.find_items(wanted, function() end)
+	running.cancel()
 	eq(is_stopped, true)
 	-- A search across everything is a place like any other.
 	local outer = finding.combine_sources(tools, { { name = "all", findable = finding.combine_sources(tools, { sources[1] }) } })
-	eq(world.value(function(told) return outer.find(wanted, told) end).items[1].thing.thing, "red song")
+	eq(world.value(function(told) return outer.find_items(wanted, told) end).items[1].item.item, "red song")
 	world.close()
 end
 

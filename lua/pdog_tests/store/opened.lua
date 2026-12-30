@@ -124,7 +124,7 @@ local function with_songs(f)
 			local songs = {}
 			store.change({ "begin" }, function()
 				for i = 1, 60 do
-					songs[i] = store.new()
+					songs[i] = store.create_object()
 					songs[i].set("kind", "song") songs[i].set("title", ("Song %02d"):format(i)) songs[i].set("size", 100 - i)
 				end
 			end)

@@ -80,7 +80,7 @@ local function put(own, name, content)
 	support.run(5, "mkdir", "-p", (own.path .. "/" .. name):match("^(.*)/"))
 	own.write(name, content)
 end
-local function canvas_reader(world) return require("boards.canvas").reader({ now_ms = world.tools.now_ms, wake = world.tools.wake, random = world.tools.random, unix_time = function() return NOW end }) end
+local function canvas_reader(world) return require("boards.canvas").reader({ now_ms = world.tools.now_ms, schedule = world.tools.wake, random = world.tools.random, unix_time = function() return NOW end }) end
 local function in_files(world, open, files)
 	local own, beside = world.directory(), world.directory()
 	for name, content in pairs(files or {}) do put(own, name, content) end
@@ -132,7 +132,7 @@ function IMPLS.our_store(world)
 		world.tools.wake(function() end, ends)
 		world.run(function() return world.tools.now_ms() >= ends end, function() return "a moment" end)
 	end)
-	local open = require("things.keepers")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, wake = world.sockets.wake, files = support.files,
+	local open = require("things.keepers")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.wake, files = support.files,
 		random = world.tools.random, unix_time = world.tools.unix_time, now_ms = world.tools.now_ms, log = function() end })
 	local function start()
 		local keeper = assert(open(path))
@@ -151,11 +151,11 @@ function IMPLS.our_store(world)
 	own.raw = function()
 		keeper.notice()
 		local all = {}
-		for _, id in ipairs(keeper.person.find({ kind = "note" }).ids()) do
-			local thing = keeper.person.thing(id)
+		for _, id in ipairs(keeper.person.find_objects({ object_type = "note" }).ids()) do
+			local thing = keeper.person.find_object(id)
 			local said = { thing.text("title"), thing.text("day") or "", thing.text("text") }
 			for _, tag in ipairs(thing.links("tagged")) do said[#said + 1] = "tag " .. tag.text("title") end
-			for _, part in ipairs(thing.parts()) do said[#said + 1] = part.text("name") .. " " .. tostring(part.text("text") or part.number("number")) end
+			for _, part in ipairs(thing.list_child_objects()) do said[#said + 1] = part.text("name") .. " " .. tostring(part.text("text") or part.number("number")) end
 			table.sort(said)
 			all[id] = table.concat(said, "\n")
 		end
@@ -163,8 +163,8 @@ function IMPLS.our_store(world)
 	end
 	own.type = function(title, text)
 		keeper.notice()
-		for _, id in ipairs(keeper.person.find({ kind = "note" }).ids()) do
-			local thing = keeper.person.thing(id)
+		for _, id in ipairs(keeper.person.find_objects({ object_type = "note" }).ids()) do
+			local thing = keeper.person.find_object(id)
 			if thing.text("title") == title then return keeper.person.change({ "typed" }, function() thing.set("text", thing.text("text") .. "\n" .. text .. "\n") end) end
 		end
 		error("no " .. title)
@@ -730,7 +730,7 @@ function CHECKS_OF.our_store(world, own, eq)
 	eq(#note.properties, #all, "as many")
 	for _, one in ipairs(all) do
 		local found = false
-		for _, other in ipairs(called(world, own.again(), "Everything").properties) do found = found or other.name == one.name and other.is == one.is and other.text == one.text and other.number == one.number and other.unix_seconds == one.unix_seconds and other.is_so == one.is_so end
+		for _, other in ipairs(called(world, own.again(), "Everything").properties) do found = found or other.name == one.name and other.is == one.is and other.text == one.text and other.number == one.number and other.unix_seconds == one.unix_seconds and other.is_so == one.is_true end
 		assert(found, one.name .. " " .. one.is)
 	end
 	-- Only the thing itself has the title, so nothing else is written.
@@ -778,7 +778,7 @@ function CHECKS_OF.notion(world, own, eq)
 	there.refuse_next = 2
 	eq(#all_notes(world, book), 3, "asked again")
 	there.refuse_next = 100
-	eq(world.ask(function(told) return book.find({}, told) end).is, "not now", "not now")
+	eq(world.ask(function(told) return book.find_items({}, told) end).is, "not now", "not now")
 	there.refuse_next = 0
 	-- Somebody writes between looking and writing: in the middle nothing is changed, and behind it stays.
 	for _, theirs in ipairs({ "Mind <that>", "added" }) do
@@ -874,8 +874,8 @@ end
 
 -- The first one isn't there now, so the second one gets it.
 function CHECKS_OF.writing_down_somewhere(world, own, eq)
-	local away = { name = "away", write_down = function(_, told) return results.deliver_later(world.tools, told, { is = "not now", why = "no network" }) end }
-	local unclear = { name = "unclear", write_down = function(_, told) return results.deliver_later(world.tools, told, { is = "unclear", why = "who knows" }) end }
+	local away = { name = "away", write_down = function(_, told) return results.deliver_later(world.tools, told, { is = "not now", error_message = "no network" }) end }
+	local unclear = { name = "unclear", write_down = function(_, told) return results.deliver_later(world.tools, told, { is = "unclear", error_message = "who knows" }) end }
 	local note = world.value(function(told) return notebooks.write_down({ away, own.notebook }, "a thought", told) end)
 	assert(plain(read(world, note)):find("a thought", 1, true), "written")
 	eq(world.ask(function(told) return notebooks.write_down({ unclear, own.notebook }, "another", told) end).is, "unclear", "not twice")

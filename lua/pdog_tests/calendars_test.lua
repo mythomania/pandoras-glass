@@ -15,7 +15,7 @@ local format
 local function calendar_on(world, place)
 	format = format or exchanged.format(support, "calendar")
 	local zones_of = exchanged.zones_of(support)
-	return kept.calendar({ tools = world.tools, cards = place.cards, format = format, zones_of = zones_of, here = zones_of("Europe/Berlin"), name = "Mine ä", poll_ms = 50, my_addresses = { "ann@example.org" } })
+	return kept.calendar({ dependencies = world.tools, card_store = place.cards, format = format, zones_of = zones_of, local_time_zone = zones_of("Europe/Berlin"), name = "Mine ä", poll_ms = 50, my_addresses = { "ann@example.org" } })
 end
 
 local IMPLS, CHECKS = {}, {}
@@ -34,7 +34,7 @@ local function at(from, hours) return { is = "times", from_unix_seconds = from, 
 local function days_from(day, last) return { is = "days", first_day = { year = 2026, month = 3, day = day }, last_day = { year = 2026, month = 3, day = last or day } } end
 local function weekly(times)
 	local rule = repeats.simple("week", 1)
-	rule.times = times
+	rule.occurrence_count = times
 	return rule
 end
 local MARCH = { from_unix_seconds = MONDAY - 2 * DAY, before_unix_seconds = MONDAY + 60 * DAY }
@@ -141,7 +141,7 @@ function CHECKS.what_repeats(world, own)
 	world.value(list(world, own)[4].series.remove_from_here)
 	eq(shown(list(world, own)), ("Class %g, Late class 15, Other class %g"):format(1 + hour, 22 + hour))
 	local rule = repeats.simple("day", 2)
-	rule.times = 3
+	rule.occurrence_count = 3
 	world.value(function(told) return list(world, own)[3].series.repeat_differently(rule, told) end)
 	eq(shown(list(world, own)), ("Class %g, Late class 15, Other class %g, Other class %g, Other class %g"):format(1 + hour, 22 + hour, 24 + hour, 26 + hour))
 	world.value(list(world, own)[1].series.remove_all)
@@ -217,9 +217,9 @@ function CHECKS.searching_and_free_times(world, own)
 	idle.is_busy = false
 	add(world, own, idle)
 	local findable = calendars.findable(own.calendar, MARCH, function(clock) return clock end)
-	local function found(conditions) return #world.value(function(told) return findable.find(conditions, told) end).items end
+	local function found(conditions) return #world.value(function(told) return findable.find_items(conditions, told) end).items end
 	eq(found(property.conditions_from_search_text("LUN ch")), 1)
-	eq(found({ { is = "time from before", name = "starts_at", from_unix_seconds = MONDAY + 1 }, { is = "is so", name = "is_busy", is_so = true } }), 1)
+	eq(found({ { is = "time from before", name = "starts_at", from_unix_seconds = MONDAY + 1 }, { is = "is so", name = "is_busy", is_true = true } }), 1)
 	local free = world.value(function(told) return calendars.free_times({ own.calendar }, { from_unix_seconds = MONDAY - 1800, before_unix_seconds = MONDAY + 8 * 3600 }, 3600, function(clock) return clock end, told) end)
 	local all = {}
 	for i, one in ipairs(free) do all[i] = (one.from_unix_seconds - MONDAY) / 3600 .. "-" .. (one.to_unix_seconds - MONDAY) / 3600 end
@@ -237,10 +237,10 @@ function tests.what_cannot_be_read_is_told()
 	own.put("broken", "nonsense\r\n")
 	local findable = calendars.findable(own.calendar, MARCH, function(clock) return clock end)
 	for _, words in ipairs({ "whole", "nothing like it" }) do
-		local found = world.value(function(told) return findable.find(property.conditions_from_search_text(words), told) end)
+		local found = world.value(function(told) return findable.find_items(property.conditions_from_search_text(words), told) end)
 		eq(#found.items, words == "whole" and 1 or 0)
 		eq(#found.losses, 1)
-		assert(found.losses[1].what:find("broken", 1, true), found.losses[1].what)
+		assert(found.losses[1].lost_item_description:find("broken", 1, true), found.losses[1].lost_item_description)
 	end
 	-- In one file it can't be known what is missing, and to write it anew would take that away for good.
 	own = IMPLS.in_a_file(world)
@@ -288,7 +288,7 @@ local function inviting_by_mail(watch)
 			assert(bytes:find("Content%-Type: text/calendar; method=%u+; charset=utf%-8"))
 			last = { to = mail.recipients[1].address, content = message.read(world.tools, bytes) }
 			world.tools.wake(function() told({ is = "done", value = { not_sent_to = {} } }) end, world.tools.now_ms())
-			return { stop = function() end }
+			return { cancel = function() end }
 		end }), world)
 		own.sent = function(to)
 			eq(last.to, to)

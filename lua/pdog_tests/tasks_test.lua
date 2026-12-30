@@ -15,7 +15,7 @@ for name, make in pairs(exchanged.places) do
 		local place = make(world, support, "calendar")
 		format = format or exchanged.format(support, "calendar")
 		local zones_of = exchanged.zones_of(support)
-		place.tasks = kept.task_list({ tools = world.tools, cards = place.cards, format = format, zones_of = zones_of, here = zones_of("Europe/Berlin"), name = "Mine", poll_ms = 50 })
+		place.tasks = kept.task_list({ dependencies = world.tools, cards = place.cards, format = format, zones_of = zones_of, local_time_zone = zones_of("Europe/Berlin"), name = "Mine", poll_ms = 50 })
 		return place
 	end
 end
@@ -134,10 +134,10 @@ function tests.what_cannot_be_read_is_told()
 	own.put("broken", "nonsense\r\n")
 	local findable = tasks.findable(own.tasks, function(clock) return clock end)
 	for _, words in ipairs({ "whole", "nothing like it" }) do
-		local found = world.value(function(told) return findable.find(property.conditions_from_search_text(words), told) end)
+		local found = world.value(function(told) return findable.find_items(property.conditions_from_search_text(words), told) end)
 		eq(#found.items, words == "whole" and 1 or 0)
 		eq(#found.losses, 1)
-		assert(found.losses[1].what:find("broken", 1, true), found.losses[1].what)
+		assert(found.losses[1].lost_item_description:find("broken", 1, true), found.losses[1].lost_item_description)
 	end
 	-- In one file it can't be known what is missing, and to write it anew would take that away for good.
 	own = IMPLS.in_a_file(world)

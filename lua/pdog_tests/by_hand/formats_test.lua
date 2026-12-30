@@ -278,7 +278,7 @@ M.what_unpacks_to_a_lot = on_folder(function(world)
 		local running
 		running = files.read_in_pieces(file, 2 ^ 20, function(piece, took)
 			taken = taken + #piece
-			if taken > 5 * 2 ^ 20 then running.stop() end
+			if taken > 5 * 2 ^ 20 then running.cancel() end
 			return results.deliver_later(world.tools, took, results.success_without_value)
 		end, told)
 		return running

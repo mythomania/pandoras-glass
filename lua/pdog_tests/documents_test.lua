@@ -122,7 +122,7 @@ function CHECKS.marks_come_and_go(world, own, eq)
 		local block = only(with, "Last words & more.").block
 		eq(#block.marks, 1, mark.is)
 		local got = block.marks[1]
-		eq(got.is .. (got.look or got.address or "") .. got.from_byte .. "-" .. got.to_byte, mark.is .. (mark.look or mark.address or "") .. "5-17", "what was asked for")
+		eq(got.is .. (got.text_style or got.address or "") .. got.from_byte .. "-" .. got.to_byte, mark.is .. (mark.look or mark.address or "") .. "5-17", "what was asked for")
 		local without = change(world, with, { is = "unmarking", block = block, mark = got }).value
 		eq(#only(without, "Last words & more.").block.marks, 0, mark.is .. " is gone")
 	end
@@ -224,7 +224,7 @@ for name, make in pairs(FORMATS) do IMPLS[name] = make end
 for _, name in ipairs({ "markdown", "docx" }) do
 	IMPLS[name .. "_watched"] = function(world)
 		local own = FORMATS[name](world)
-		own.reader = require("documents.document_watched").Reader(own.reader, world.watcher)
+		own.reader = require("documents.document_watched").DocumentReader(own.reader, world.watcher)
 		return own
 	end
 end

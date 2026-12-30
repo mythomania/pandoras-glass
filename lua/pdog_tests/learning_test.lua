@@ -12,7 +12,7 @@ local IMPLS, CHECKS, CHECKS_OF = {}, {}, {}
 
 function IMPLS.in_notes(world)
 	local own, beside = world.directory(), world.directory()
-	local canvas = require("boards.canvas").reader({ now_ms = world.tools.now_ms, wake = world.tools.wake, random = world.tools.random, unix_time = function() return NOW end })
+	local canvas = require("boards.canvas").reader({ now_ms = world.tools.now_ms, schedule = world.tools.schedule, random = world.tools.random, unix_time = function() return NOW end })
 	local function start()
 		local notebook = world.value(function(told) return require("notes.obsidian").open({ tools = world.tools, clock = clock(), name = "made up", folder = world.folder(own.path), boards = canvas, unfinished = require("notes.in_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 		local module = require("learning.in_notes")
@@ -43,7 +43,7 @@ function CHECKS.learns(world, own, eq)
 	local function add(question, answer, marks) return world.value(function(told) return deck.add_card({ question = text(question, marks), answer = text(answer), properties = own.tags }, told) end) end
 	local pear = add("What is a pear? <b> & 1 < 2", "A *fruit*", { { is = "look", from_byte = 5, to_byte = 7, look = "strong" } })
 	eq(plain(pear.question) .. "/" .. plain(pear.answer), "What is a pear? <b> & 1 < 2/A *fruit*", "as it was written")
-	eq(documents.texts(pear.question)[1].marks[1].look, "strong", "with its looks")
+	eq(documents.texts(pear.question)[1].marks[1].text_style, "strong", "with its looks")
 	assert(pear.is_due and not pear.comes_back_at_unix_seconds, "a new one")
 	add("Plum", "Another")
 	add("Quince", "A third")

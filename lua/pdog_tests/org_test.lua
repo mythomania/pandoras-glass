@@ -67,7 +67,7 @@ local function shown(blocks, depth)
 		local line = depth .. block.is .. (block.level or "") .. (block.language and " " .. block.language or "")
 		if own then
 			line = line .. " " .. ("%q"):format(own.text)
-			for _, mark in ipairs(own.marks) do line = line .. " " .. (mark.look or mark.is) .. "(" .. own.text:sub(mark.from_byte + 1, mark.to_byte) .. (mark.address and " " .. mark.address or "") .. ")" end
+			for _, mark in ipairs(own.marks) do line = line .. " " .. (mark.text_style or mark.is) .. "(" .. own.text:sub(mark.from_byte + 1, mark.to_byte) .. (mark.address and " " .. mark.address or "") .. ")" end
 			out[#out + 1] = line
 		elseif block.is == "list" then
 			out[#out + 1] = line .. (block.is_numbered and " numbered" or "")

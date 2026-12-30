@@ -25,7 +25,7 @@ function CHECKS.what_is_where(world, own, eq)
 	local text = own.sample.text
 	local read = world.value(function(told) return own.reader.read(text, told) end)
 	eq(#read.problems, 0, "no mistakes")
-	eq(read.tree.what .. read.tree.from_byte .. "-" .. read.tree.to_byte, "file0-" .. #text, "all of it")
+	eq(read.tree.node_type .. read.tree.from_byte .. "-" .. read.tree.to_byte, "file0-" .. #text, "all of it")
 	local names = {}
 	for i, one in ipairs(syntax.list_nodes_of_type(read.tree, "function")) do names[i] = one.name or "-" end
 	eq(table.concat(names, " "), own.sample.functions, "functions")
@@ -36,7 +36,7 @@ function CHECKS.what_is_where(world, own, eq)
 	local at = assert(text:find("text", 1, true)) - 1
 	local path = syntax.find_path_at_byte(read.tree, at)
 	local around = nil
-	for _, one in ipairs(path) do if one.what == "function" then around = one end end
+	for _, one in ipairs(path) do if one.node_type == "function" then around = one end end
 	eq(around.name, own.sample.inside, "the function around it")
 	eq(syntax.is_text(read.tree, at), true, "in a text")
 	eq(syntax.is_text(read.tree, assert(text:find("sum", 1, true)) - 1), true, "in a comment")

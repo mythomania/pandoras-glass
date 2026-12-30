@@ -348,10 +348,10 @@ function CHECKS.stopping(world, painter)
 	local picture = { is = "blurred", picture = { is = "resized", picture = given(PATTERN), width_px = 700, height_px = 500, kernel = "nearest" }, standard_deviation_px = 9, mixing = "sRGB" }
 	local result = world.ask(function(told)
 		running = painting.paint({ tools = world.tools, memory = memory, painter = painter }, { picture = picture, scale = 1, at_seconds = 0 }, told)
-		world.tools.wake(function() running.stop() end, world.tools.now_ms() + 20)
+		world.tools.schedule(function() running.cancel() end, world.tools.now_ms() + 20)
 	end)
 	support.eq(result.is, "stopped")
-	running.stop()
+	running.cancel()
 end
 
 function CHECKS.what_needs_no_painter(world, painter)

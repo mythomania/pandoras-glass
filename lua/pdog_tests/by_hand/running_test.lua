@@ -5,9 +5,9 @@ local support = ...
 local IMPLS, CHECKS = {}, require("pdog_tests.running_checks")
 
 local function processes(world)
-	return require("running.processes")({ tools = world.tools, machine = require("linux.machine")({ c = support.libc, memory = support.memory, facts = support.read(support.root .. "/data/kernel/facts.tsv") }),
+	return require("running.processes")({ event_loop = world.tools, machine = require("linux.machine")({ c = support.libc, memory = support.memory, facts = support.read(support.root .. "/data/kernel/facts.tsv") }),
 		read_file = function(path) return (support.files.read_file(path)) end, watch = require("linux.watching")({ c = support.libc, memory = support.memory, socket = world.sockets }).process,
-		signal = require("running.signals")(support.libc), below = support.libc.getpid() })
+		signal = require("running.signals")(support.libc), ancestor_pid = support.libc.getpid() })
 end
 local function named(name)
 	return function(list)

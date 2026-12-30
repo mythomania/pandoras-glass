@@ -37,7 +37,7 @@ return function(support)
 			finish(function() return ending end)
 			return table.concat(got), table.concat(said), ending
 		end
-		return commands, commands.place(directory.path, "write"), done, finish, directory
+		return commands, commands.create_path_capability(directory.path, "write"), done, finish, directory
 	end
 
 	local function open(commands, name, variable)

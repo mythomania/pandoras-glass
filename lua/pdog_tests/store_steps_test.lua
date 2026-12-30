@@ -40,7 +40,7 @@ local function random_steps(seed, count, is_slow)
 		local function scopes(k)
 			local all = { { store = keepers[k].person, program = "" }, { store = keepers[k].for_program({ program = "all", version = "1" }), program = "all" } }
 			for i, id in ipairs(roots) do
-				local thing = keepers[k].person.thing(id)
+				local thing = keepers[k].person.find_object(id)
 				if thing then
 					all[#all + 1] = { store = keepers[k].for_program({ program = "p" .. i, version = "1" }, thing), program = "p" .. i, root = id }
 				end
@@ -154,7 +154,7 @@ local function random_steps(seed, count, is_slow)
 			for _ = 1, 3 do
 				if #things == 0 then return end
 				local id = one_of(things)
-				local thing = scope.store.thing(id)
+				local thing = scope.store.find_object(id)
 				local is_there = model.said and model:inside(scope.root, id)
 				if thing then
 					assert(is_there, "out of reach")
@@ -194,7 +194,7 @@ local function random_steps(seed, count, is_slow)
 			for i = #carried[k], 1, -1 do
 				local one = carried[k][i]
 				local ids = list_of(one.list)
-				if one.list.is_done() then
+				if one.list.is_complete() then
 					same_list(list_of(one.list), one.query, one.root, one.at)
 					if one.at or random(4) == 1 then table.remove(carried[k], i) end
 				else
@@ -208,18 +208,18 @@ local function random_steps(seed, count, is_slow)
 			end
 			if #carried[k] < 4 and not scope.root then
 				local then_ = random(2) == 1 and at or nil
-				carried[k][#carried[k] + 1] = { list = then_ and scope.store.at(then_).find(query) or scope.store.find(query), query = query, at = then_ }
+				carried[k][#carried[k] + 1] = { list = then_ and scope.store.at(then_).find(query) or scope.store.find_objects(query), query = query, at = then_ }
 				return
 			end
-			local now, then_ = scope.store.find(query), scope.store.at(at).find(query)
-			while not (now.is_done() and then_.is_done()) do keepers[k].work(0.3) end
+			local now, then_ = scope.store.find_objects(query), scope.store.at(at).find(query)
+			while not (now.is_complete() and then_.is_complete()) do keepers[k].work(0.3) end
 			same_list(list_of(now), query, scope.root)
 			same_list(list_of(then_), query, scope.root, at)
 			-- Lists that are kept from step to step, and only look at what changed.
 			for i, one in ipairs(QUERIES) do
-				sources[k][i] = sources[k][i] or keepers[k].person.find(one)
+				sources[k][i] = sources[k][i] or keepers[k].person.find_objects(one)
 				local list = list_of(sources[k][i])
-				if sources[k][i].is_done() then
+				if sources[k][i].is_complete() then
 					if random(2) == 1 then same_list(list, one) end
 				else
 					unfinished = unfinished + 1
@@ -242,14 +242,14 @@ local function random_steps(seed, count, is_slow)
 					keepers[k].notice()
 					for _ = 1, #things > 0 and 2 or 0 do
 						local id = one_of(things)
-						local thing = keepers[k].person.thing(id)
+						local thing = keepers[k].person.find_object(id)
 						if thing then same_look(thing, id, nil, true) else eq(model:was_there(id), false) end
 					end
 					eq(#keepers[k].person.log(nil, 1000), #model.changes)
 					local i = random(#QUERIES)
-					sources[k][i] = sources[k][i] or keepers[k].person.find(QUERIES[i])
+					sources[k][i] = sources[k][i] or keepers[k].person.find_objects(QUERIES[i])
 					local list = list_of(sources[k][i])
-					if sources[k][i].is_done() then same_list(list, QUERIES[i]) end
+					if sources[k][i].is_complete() then same_list(list, QUERIES[i]) end
 				end
 			end, support.traceback)
 			model = now
@@ -282,7 +282,7 @@ local function random_steps(seed, count, is_slow)
 					-- Asked for while somebody else is writing.
 					local query = { kind = one_of({ "song", "page", false }) or nil, order = one_of(FIELDS) }
 					eq(writer:change(function()
-						local list = keepers[k].person.find(query)
+						local list = keepers[k].person.find_objects(query)
 						list.count()
 						for _ = 1, random(3) do keepers[k].work(1) end
 						carried[k][#carried[k] + 1] = { list = list, query = query }
@@ -294,7 +294,7 @@ local function random_steps(seed, count, is_slow)
 				local key_of_doing = doing and scope.program .. (scope.root or "") .. doing
 				if what <= 13 then
 					local is_failing, now = random(9) == 1, opened.time + 10
-					local new = scope.store.new()
+					local new = scope.store.create_object()
 					local ids = {}
 					local function f(write_one)
 						for i = 1, random(5) do
@@ -312,7 +312,7 @@ local function random_steps(seed, count, is_slow)
 						end, ended)
 					end)
 					eq(done, not is_failing, trouble)
-					if wrote and scope.store.thing(new.id) then
+					if wrote and scope.store.find_object(new.id) then
 						things[#things + 1] = new.id
 						if scope.program == "" and #roots < 2 then roots[#roots + 1] = new.id end
 					end
@@ -327,7 +327,7 @@ local function random_steps(seed, count, is_slow)
 					eq(words(back.changed), key(changed), "taken back") eq(key(reasons), key(left), "left") eq(back.change, change)
 				elseif #things > 0 and #model.changes > 0 then
 					local at, id, only = random(#model.changes) - 1, one_of(things), random(3) == 1 and one_of(FIELDS) or nil
-					local thing = scope.store.thing(id)
+					local thing = scope.store.find_object(id)
 					if thing then
 						local ok, why = until_over(k, function(ended)
 							return scope.store.change({ "x" }, function()
@@ -358,7 +358,7 @@ local function random_steps(seed, count, is_slow)
 				-- What it had is made anew after a change, and then sorted.
 				one.list.count()
 				finish(keepers[k])
-				eq(one.list.is_done(), true, "never done")
+				eq(one.list.is_complete(), true, "never done")
 				same_list(list_of(one.list), one.query, one.root, one.at)
 			end
 		end

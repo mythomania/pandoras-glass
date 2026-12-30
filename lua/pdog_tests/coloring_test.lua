@@ -10,7 +10,7 @@ local function fail(why) error(why, 0) end
 local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
 local start = support.locked(sockets, fail)
-local colorer = tree_colors({ files = support.files, memory = support.memory, root = support.root, start = start, wake = sockets.wake, now_ms = support.now_ms, languages = function() return shipped end, log = fail })
+local colorer = tree_colors({ files = support.files, memory = support.memory, root = support.root, start = start, schedule = sockets.wake, now_ms = support.now_ms, languages = function() return shipped end, log = fail })
 
 local T = {}
 
@@ -61,17 +61,17 @@ function T.marks_move_with_what_is_typed()
 		for i, one in ipairs(colorers.apply_edits(marks, { ... })) do out[i] = one.from_byte .. "-" .. one.to_byte end
 		return table.concat(out, " ")
 	end
-	eq(after({ at = 2, removed = 0, added = "xy" }), "0-7 8-11")
-	eq(after({ at = 5, removed = 0, added = "s" }), "0-6 7-10")
-	eq(after({ at = 5, removed = 0, added = " " }), "0-5 7-10")
-	eq(after({ at = 4, removed = 3, added = "" }), "0-4 4-6")
-	eq(after({ at = 0, removed = 6, added = "" }, { at = 0, removed = 0, added = "( " }), "2-5")
+	eq(after({ start_byte = 2, removed = 0, added = "xy" }), "0-7 8-11")
+	eq(after({ start_byte = 5, removed = 0, added = "s" }), "0-6 7-10")
+	eq(after({ start_byte = 5, removed = 0, added = " " }), "0-5 7-10")
+	eq(after({ start_byte = 4, removed = 3, added = "" }), "0-4 4-6")
+	eq(after({ start_byte = 0, removed = 6, added = "" }, { start_byte = 0, removed = 0, added = "( " }), "2-5")
 end
 
 function T.each_language_has_its_colors()
 	for _, language in ipairs(shipped) do
 		-- Not every grammar is in the repository (.gitignore).
-		if not language.is_hidden and support.files.kind(language.grammar.file) then
+		if not language.is_hidden and support.files.find_file_type(language.grammar.file) then
 			local colored = assert(colorer.open(language.name, function() return "x" end), language.name)
 			answer(colored, "x")
 			colored.close()
@@ -95,10 +95,10 @@ function T.what_is_typed_is_colored_anew()
 	local colored = assert(colorer.open("lua", function() return text end))
 	local names = { keyword = true, comment = true, number = true }
 	eq(said(answer(colored, text), text, names), "local:keyword 1:number")
-	colored.change({ { at = 0, removed = 0, added = "-- " } })
+	colored.change({ { start_byte = 0, removed = 0, added = "-- " } })
 	text = "-- " .. text
 	eq(said(answer(colored, text), text, names), text .. ":comment")
-	colored.change({ { at = 0, removed = 3, added = "" }, { at = 10, removed = 1, added = "23" } })
+	colored.change({ { start_byte = 0, removed = 3, added = "" }, { start_byte = 10, removed = 1, added = "23" } })
 	text = "local a = 23"
 	eq(said(answer(colored, text), text, names), "local:keyword 23:number")
 	colored.close()

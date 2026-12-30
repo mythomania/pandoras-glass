@@ -206,7 +206,7 @@ function CHECKS.what_makes_no_sense(world, mixer)
 	local running
 	local result = world.ask(function(told)
 		running = mixing.mix({ tools = world.tools, memory = memory, mixer = mixer }, { sound = { is = "filtered", sound = { is = "noise", seed = 1, standard_deviation = 1 }, kept = "lower", hz = 100 }, samples_per_second = RATE, channels = 1, first = 0, count = 5000000 }, told)
-		world.tools.wake(function() running.stop() end, world.tools.now_ms() + 20)
+		world.tools.schedule(function() running.cancel() end, world.tools.now_ms() + 20)
 	end)
 	support.eq(result.is, "stopped", result.why)
 end

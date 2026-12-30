@@ -45,7 +45,7 @@ local IMPLS, CHECKS = {}, {}
 
 local function in_folder(world, folder_of)
 	local own, there, kept = site(world), world.directory(), world.directory()
-	local visitor = require("net.visiting")({ tools = world.tools, headers = {}, keeps_cookies = false, reach_of = function(scheme, host, port) return scheme == "http" and host == "127.0.0.1" and world.to(port) or nil end })
+	local visitor = require("net.visiting")({ dependencies = world.tools, headers = {}, keeps_cookies = false, reach_of = function(scheme, host, port) return scheme == "http" and host == "127.0.0.1" and world.to(port) or nil end })
 	local function open() return world.value(function(told) return require("downloads.in_folder").open({ tools = world.tools, visitor = visitor, folder = world.folder(there.path), kept = world.folder(kept.path), piece_bytes = 100000, retry_ms = 50 }, told) end) end
 	local made = { site = own, there = there, downloads = open() }
 	made.start = function(name) return world.value(function(told) return made.downloads.start("http://127.0.0.1:" .. own.port .. "/" .. name, told) end) end

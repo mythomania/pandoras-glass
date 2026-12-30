@@ -64,7 +64,7 @@ function IMPLS.any_shop(world)
 		for _, one in ipairs(GOODS) do if request.target == "/thing/" .. one.id then return 200, page, "<h1>" .. one.title .. "</h1><p>" .. one.text .. "<br>and more" end end
 		return 404, page, ""
 	end)
-	local visitor = require("net.visiting")({ tools = world.tools, headers = {}, keeps_cookies = true, reach_of = function(_, _, port) return world.to(port) end })
+	local visitor = require("net.visiting")({ dependencies = world.tools, headers = {}, keeps_cookies = true, reach_of = function(_, _, port) return world.to(port) end })
 	local web = require("pages.fetched")({ tools = world.tools, visitor = visitor, read = reader(), most_bytes = 1e6 })
 	local address = "http://127.0.0.1:" .. site.port
 	return { site = site, store = require("stores.on_pages").store({ tools = world.tools, web = web, name = "A shop", search_page_address = address .. "/" }), page = address .. "/thing/11", currency = "EUR", says_makers = true }

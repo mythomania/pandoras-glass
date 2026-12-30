@@ -45,7 +45,7 @@ function tests.nonsense_from_the_kernel_is_not_believed()
 		local bytes = {}
 		for index = 1, length do bytes[index] = string.char(random_byte()) end
 		-- RTM_NEWLINK
-		family:answer(16, table.concat(bytes), length % 2 == 0)
+		family:decode_message(16, table.concat(bytes), length % 2 == 0)
 		codec.split(table.concat(bytes))
 	end
 end

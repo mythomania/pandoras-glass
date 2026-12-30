@@ -41,7 +41,7 @@ end
 local function sqlite(world, path)
 	path = path or world.directory().path .. "/a b.db"
 	local start = require("apart.libraries").libraries({ c = world.c, memory = world.memory, architecture = support.architecture, root = assert(support.files.realpath(support.root)), socket = world.sockets, now_ms = support.now_ms, log = function() end })
-	return { tools = world.tools, asking = require("tables.sqlite_apart").new({ tools = world.tools, start = start, library = assert(support.files.realpath(support.SQLITE)), files = support.files, path = path }) }, path
+	return { tools = world.tools, asking = require("tables.sqlite_apart").new({ event_loop = world.tools, start = start, library = assert(support.files.realpath(support.SQLITE)), files = support.files, path = path }) }, path
 end
 -- As another program does it.
 local function by_another(path)
@@ -92,7 +92,7 @@ local function workbook(world, sheet, more)
 	local own = world.directory()
 	local folder, content = world.folder(own.path), archived(world, files)
 	world.value(function(told) return folder.add_file({ name = "a.xlsx", content = content }, told) end)
-	local function again() return require("tables.xlsx").tables({ tools = archive_tools(world), look = file_of(world, folder, "a.xlsx"), has_names = true }) end
+	local function again() return require("tables.xlsx").tables({ dependencies = archive_tools(world), get_current_file = file_of(world, folder, "a.xlsx"), has_names = true }) end
 	return { tables = again(), name = "fruit & more", other = again, content = function() return world.value(function(told) return world.value(file_of(world, folder, "a.xlsx")).read(told) end) end, truth = true, first = content, path = own.path }
 end
 local HEAD = '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>count</t></is></c><c r="C1" t="inlineStr"><is><t>a "note", so</t></is></c></row>'
@@ -281,8 +281,8 @@ function CHECKS.finding(world, own, eq)
 	check("Plum ÄPFEL  Straße Äpfel, rot", { is = "text has", name = "name", text = "L" })
 	check("ÄPFEL  Straße Äpfel, rot", { is = "text has", text = "äpfel" })
 	check("ÄPFEL  Straße", { is = "text has", text = "l strasse" })
-	check("1e3 Pear Plum", { is = "number from to", name = "count", from = 1 })
-	check("Pear ÄPFEL  Straße Äpfel, rot", { is = "number from to", name = "count", to = 3 })
+	check("1e3 Pear Plum", { is = "number from to", name = "count", min_number = 1 })
+	check("Pear ÄPFEL  Straße Äpfel, rot", { is = "number from to", name = "count", max_number = 3 })
 	check(not own.only_texts and "Fig" or nil, { is = "not", condition = { is = "has", name = "count" } })
 	check("Pear", { is = "text has", name = "name", text = "e" }, { is = "text is", text = "ripe" })
 	check("ÄPFEL  Straße", { is = "text has", text = "%" })
@@ -291,7 +291,7 @@ function CHECKS.finding(world, own, eq)
 	check("", { is = "has", name = "nowhere" })
 	check("1e3 Fig Pear Plum ÄPFEL  Straße Äpfel, rot")
 	if not own.only_texts then
-		local group = world.value(function(told) return tables.group(table_, { { is = "number from to", name = "count", from = 0, to = 100 } }, nil, told) end)[1]
+		local group = world.value(function(told) return tables.group(table_, { { is = "number from to", name = "count", min_number = 0, max_number = 100 } }, nil, told) end)[1]
 		eq(group.count_of_rows .. " " .. group.columns[2].sum .. " " .. group.columns[2].lowest .. " " .. group.columns[2].highest, "3 15.5 0.5 12", "all numbers of a column")
 	end
 end
@@ -317,12 +317,12 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	for i = 1, 20 do many[i] = held(own, { ("n%04d"):format(i), i, "x" }) end
 	add(world, own.tables, own.name, many)
 	local seen = {}
-	local function begin(saved) return require("tables.changed").new({ tools = world.tools, tables = own.tables, table = table_of(world, own), is_seen = function(what) seen[#seen + 1] = what end, saved = saved }) end
+	local function begin(saved) return require("tables.changed").new({ event_loop = world.tools, tables = own.tables, table = table_of(world, own), on_table_edits_changed = function(what) seen[#seen + 1] = what end, saved_state = saved }) end
 	local changed = begin(nil)
 	-- All rows by going forth, and the same by going back and from each one.
 	local function all()
 		local out = {}
-		local function read(place) return world.value(function(told) return changed.table.read_rows({ conditions = {}, order = {}, place = place, count = 3 }, told) end) end
+		local function read(place) return world.value(function(told) return changed.table.read_rows({ conditions = {}, order = {}, row_position = place, count = 3 }, told) end) end
 		local part = read({ is = "first" })
 		while true do
 			for _, row in ipairs(part.rows) do out[#out + 1] = row end
@@ -372,15 +372,15 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	eq(row_with(rows_of(world, table_of(world, own)), "Plum").values[2], plum.values[2], "nothing is in the file yet")
 	local whole = said(now)
 	if own.anywhere then eq(now[row_with(now, "n0005") and #now].values[1], "n0020", "the new ones are where they were put") end
-	local saved = changed:out()
+	local saved = changed:serialize_state()
 	saved = require("web.json").read(require("web.json").write(saved))
 	eq(#changed.done, own.removes and 4 or 3, "steps")
-	while changed:can(false) do changed:step(false) end
+	while changed:can(false) do changed:undo_or_redo(false) end
 	eq(said(all()), before, "all taken back")
 	eq(changed:count(), 0, "nothing to save")
-	changed:step(true)
+	changed:undo_or_redo(true)
 	eq(said(all()), after_typing, "the first one again")
-	while changed:can(true) do changed:step(true) end
+	while changed:can(true) do changed:undo_or_redo(true) end
 	eq(said(all()), whole, "all done again")
 	-- After a new start.
 	local again = changed
@@ -388,7 +388,7 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	eq(said(all()), whole, "kept")
 	changed = again
 	local told_ = world.ask(function(told) return changed:save(told) end)
-	if told_.is == "failed" and #changed.lost > 0 then told_ = world.ask(function(told) return changed:save(told) end) end
+	if told_.is == "failed" and #changed.data_losses > 0 then told_ = world.ask(function(told) return changed:save(told) end) end
 	eq(told_.is, "done", told_.why)
 	eq(changed:count(), 0, "all is saved")
 	local after = all()
@@ -397,7 +397,7 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	eq(row_with(after, "n0006") == nil, own.removes == true, "without what was removed")
 	-- What is saved can be taken back, too, which has to be saved again.
 	local can_all = own.removes
-	while can_all and changed:can(false) do changed:step(false) end
+	while can_all and changed:can(false) do changed:undo_or_redo(false) end
 	if can_all then
 		eq(world.ask(function(told) return changed:save(told) end).is, "done", "saved again")
 		local back = said(all())
@@ -410,25 +410,25 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	local theirs = row_with(rows_of(world, table_of(world, { tables = other, name = own.name })), "Fig")
 	change(world, other, { of(own.name, { changed = { to(own, theirs, { "Fig", NOTHING, "theirs" }) } }) })
 	local refused = world.ask(function(told) return changed:save(told) end)
-	if refused.is == "failed" and changed.others == 0 then refused = world.ask(function(told) return changed:save(told) end) end
-	eq(refused.is .. changed.others, "failed1", "nothing is written: " .. (refused.why or ""))
+	if refused.is == "failed" and changed.conflict_count == 0 then refused = world.ask(function(told) return changed:save(told) end) end
+	eq(refused.is .. changed.conflict_count, "failed1", "nothing is written: " .. (refused.why or ""))
 	eq(tables.text(row_with(all(), "Fig").unsaved.others[3]), "theirs", "what is there now")
 	eq(row_with(rows_of(world, table_of(world, own)), "Fig").values[3], "theirs", "it stays")
-	changed:settle(nil, true)
+	changed:resolve_conflicts(nil, true)
 	eq(world.ask(function(told) return changed:save(told) end).is, "done", "with both")
 	eq(shown(row_with(rows_of(world, table_of(world, own)), "Fig").values), shown(held(own, { "Fig", 5, "theirs" })), "what each has changed")
 end
 -- The same through the control, as somebody types.
 function CHECKS.in_the_control(world, own, eq)
 	local changed, grid = nil, nil
-	changed = require("tables.changed").new({ tools = world.tools, tables = own.tables, table = table_of(world, own), is_seen = function(what) grid:heard(what) end })
-	grid = require("ui.grid").new({ tools = world.tools, table = changed.table, writes = changed:writes() })
+	changed = require("tables.changed").new({ event_loop = world.tools, tables = own.tables, table = table_of(world, own), on_table_edits_changed = function(what) grid:handle_table_change(what) end })
+	grid = require("ui.grid").new({ event_loop = world.tools, table = changed.table, table_writer = changed:create_table_editor() })
 	local function idle()
 		local quiet = 0
 		world.run(function()
 			quiet = grid.changing == 0 and not grid.is_busy and #grid.queue == 0 and quiet + 1 or 0
 			if quiet > 2 then return true end
-			world.tools.wake(function() end, world.tools.now_ms() + 1)
+			world.tools.schedule(function() end, world.tools.now_ms() + 1)
 			return false
 		end)
 	end
@@ -438,27 +438,27 @@ function CHECKS.in_the_control(world, own, eq)
 		for i, row in ipairs(rows_of(world, changed.table)) do out[i] = shown(row.values) end
 		return table.concat(out, "\n")
 	end
-	local function go_to(name) grid:go_to(row_with(rows_of(world, changed.table), name).key, 2) idle() end
+	local function go_to(name) grid:activate_cell(row_with(rows_of(world, changed.table), name).key, 2) idle() end
 	grid:room(10, 80)
 	idle()
 	go_to("Plum")
 	local first = now()
 	key("7") key("delete") grid:paste("x") idle()
-	eq(now() .. tostring(grid.typed) .. changed:count(), first .. "nil0", "nothing changes while one only looks")
+	eq(now() .. tostring(grid.edited_cell) .. changed:count(), first .. "nil0", "nothing changes while one only looks")
 	assert(grid.hint:find("View only"), "it says how")
 	grid:let_change(true)
 	key("7")
-	eq(grid.typed.text, "7", "it begins with what was typed")
+	eq(grid.edited_cell.text, "7", "it begins with what was typed")
 	grid:finish("75", "down") idle()
 	eq(shown(row_with(rows_of(world, changed.table), "Plum").values), shown(held(own, { "Plum", 75, "" })), "typed")
 	go_to("Plum") key("f2")
-	eq(grid.typed.text, "75", "what is in it")
-	grid:give_up()
+	eq(grid.edited_cell.text, "75", "what is in it")
+	grid:cancel_cell_edit()
 	key("delete")
 	eq(tables.text(row_with(rows_of(world, changed.table), "Plum").values[2]), "", "emptied")
 	eq(#changed.done, 2, "steps")
 	-- Larger than what is left of the table.
-	grid:go_to(rows_of(world, changed.table)[4].key, 1) idle()
+	grid:activate_cell(rows_of(world, changed.table)[4].key, 1) idle()
 	local was = now()
 	grid:paste('one\t1\t"a\tb"\r\ntwo\t2\t"c\nd ""e"""\r\n') idle()
 	eq(shown(row_with(rows_of(world, changed.table), "two").values), shown(held(own, { "two", 2, 'c\nd "e"' })), "a new row at the end")
@@ -473,10 +473,10 @@ function CHECKS.in_the_control(world, own, eq)
 	eq(#rows_of(world, changed.table), 6, "the new row is filled")
 	grid:paste("a\tb\tc\td") idle()
 	assert(grid.hint:find("columns"), "too wide")
-	for _ = 1, 3 do changed:step(false) end
+	for _ = 1, 3 do changed:undo_or_redo(false) end
 	idle()
 	eq(now(), was, "taken back")
-	changed:step(true) idle()
+	changed:undo_or_redo(true) idle()
 	eq(world.ask(function(told) return changed:save(told) end).is, "done", "saved")
 	idle()
 	eq(now(), (function() local out = {} for i, row in ipairs(rows_of(world, table_of(world, own))) do out[i] = shown(row.values) end return table.concat(out, "\n") end)(), "it's in the file")
@@ -549,7 +549,7 @@ tests.a_database_of_somebody_else = with_world(function(world, eq)
 	for _, ending in ipairs({ "", "-wal" }) do assert(support.files.replace_file(copy .. ending, (assert(support.files.read_file(path .. ending))))) end
 	these = require("tables.sqlite").tables((sqlite(world, copy)))
 	eq(#values(), 11, "what is only in its log")
-	eq(support.files.kind(copy .. "-shm"), nil, "and nothing is written beside it")
+	eq(support.files.find_file_type(copy .. "-shm"), nil, "and nothing is written beside it")
 	support.sqlite.sqlite3_close_v2(other)
 	these = require("tables.sqlite").tables(options)
 	eq(#values(), 11, "when nobody has it open any more")
@@ -560,7 +560,7 @@ tests.a_database_of_somebody_else = with_world(function(world, eq)
 	local counting = endless.count_rows({}, function(result) told_ = result end)
 	eq(#values(), 11, "nobody waits for a long question")
 	eq(told_, nil, "which still runs")
-	counting.stop()
+	counting.cancel()
 	world.run(function() return told_ end)
 	eq(told_.is, "stopped", "stopped")
 end)
@@ -576,8 +576,8 @@ tests.formulas_and_moments_in_excel = with_world(function(world, eq)
 	eq(tables.text(rows[3].values[2]), "false", "a result that is false isn't none")
 	local new = { "Pear", 10, { is = "moment", text = "2025-12-31T18:00:00" }, "more" }
 	local changes = { of(own.name, { changed = { to({}, rows[1], new) }, added = { { values = { NOTHING, "new" } } } }) }
-	local lost = world.value(function(told) return own.tables.what_is_lost(changes, told) end)
-	eq(lost[1].what, "the results of all 4 formulas", "what is lost")
+	local lost = world.value(function(told) return own.tables.preview_data_losses(changes, told) end)
+	eq(lost[1].lost_item_description, "the results of all 4 formulas", "what is lost")
 	eq(change(world, own.tables, changes)[1].added[1], "5", "behind the last one with something in it")
 	rows = rows_now()
 	eq(shown(rows[1].values), "text:Pear|number:10|moment:2025-12-31 18:00:00|text:more", "changed")
@@ -610,7 +610,7 @@ tests.the_beginning_and_a_window_that_is_too_low = with_world(function(world, eq
 	local first = world.value(function(told) return require("tables.first").read(world.tools, these, told) end)
 	local rows = rows_of(world, first)
 	eq(first.columns[2].name .. #rows .. " " .. #rows[1].values[1] .. rows[2].values[1], "count14 120row 2", "in memory, and only its beginning")
-	local grid = require("ui.grid").new({ tools = world.tools, table = first })
+	local grid = require("ui.grid").new({ event_loop = world.tools, table = first })
 	grid:room(0.2, 80)
 	local is_ready = false
 	grid:when_ready(function() is_ready = true end)
@@ -638,7 +638,7 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 			return results.deliver_later(world.tools, told, results.success({ rows = out, from = 0, to = 1, is_first = true, is_last = true }))
 		end }
 	end
-	grid = require("ui.grid").new({ tools = world.tools, table = made(), open = function(key, column) opened = key .. column end, writes = { set = function(_, puts) last_put = puts return true end, add = function() return {} end, remove = function() return true end, table = made, renew = function(row) return row end, called = function(key) return names[key] or key end } })
+	grid = require("ui.grid").new({ event_loop = world.tools, table = made(), open = function(key, column) opened = key .. column end, table_writer = { set = function(_, puts) last_put = puts return true end, insert_rows = function() return {} end, remove = function() return true end, table = made, renew = function(row) return row end, find_current_key = function(key) return names[key] or key end } })
 	local function idle()
 		local quiet = 0
 		world.run(function()
@@ -649,33 +649,33 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 	end
 	grid:room(10, 80) idle()
 	grid:let_change(true)
-	grid:go_to("/1", 2) idle()
-	grid:begin(nil) idle()
-	eq(grid.typed.text, "1.0", "as it's written there")
+	grid:activate_cell("/1", 2) idle()
+	grid:begin_cell_edit(nil) idle()
+	eq(grid.edited_cell.text, "1.0", "as it's written there")
 	grid:finish("1.50", "away")
 	eq(last_put[1].value .. last_put[1].text, "1.51.50", "and as it was typed")
-	grid:go_to("/1", 3) idle()
-	grid:begin(nil) idle()
-	eq(grid.typed.text, "null", "null isn't nothing")
+	grid:activate_cell("/1", 3) idle()
+	grid:begin_cell_edit(nil) idle()
+	eq(grid.edited_cell.text, "null", "null isn't nothing")
 	grid:finish("", "away")
 	eq(last_put[1].value.is, "nothing", "emptied")
-	grid:go_to("/2", 2) idle()
-	grid:begin("n") idle()
+	grid:activate_cell("/2", 2) idle()
+	grid:begin_cell_edit("n") idle()
 	grid:finish("null", "away")
 	eq(last_put[1].value.is, "null", "typed")
 	last_put = nil
-	grid:go_to("/2", 3) idle()
-	grid:begin(nil) idle()
-	eq(tostring(grid.typed) .. opened, "nil/23", "a nested one is opened")
+	grid:activate_cell("/2", 3) idle()
+	grid:begin_cell_edit(nil) idle()
+	eq(tostring(grid.edited_cell) .. opened, "nil/23", "a nested one is opened")
 	grid:empty("clear cells") idle()
 	eq(last_put, nil, "and isn't cleared")
 	assert(grid.hint:find("nested"), grid.hint)
 	local copied = require("tables.copied")
 	eq(copied.read(copied.write({ { { is = "null" }, NOTHING } }))[1][1].is, "null", "copied")
 	-- A row before it is gone, and there is a column before its own.
-	grid:wide(3, 33)
+	grid:set_column_width(3, 33)
 	names, rows, columns = { ["/2"] = "/1" }, { { key = "/1", values = { 7, "Fig", NOTHING, { is = "nested", text = "{…}" } } } }, tables.columns({ "id", "name", "n", "more" }, false)
-	grid:heard("table") idle()
+	grid:handle_table_change("table") idle()
 	eq(grid.active.key .. grid.active.column .. " " .. grid.by_hand[4], "/14 33", "where one was")
 end)
 tests.cells_from_a_page = with_world(function(_, eq)
@@ -687,7 +687,7 @@ tests.cells_from_a_page = with_world(function(_, eq)
 		local lines = {}
 		for i, row in ipairs(found.rows) do
 			local cells = {}
-			for k, value in ipairs(row) do cells[k] = (found.typed[i][k] and "~" or "") .. tables.get_value_type(value):sub(1, 2) .. ":" .. tables.text(value) end
+			for k, value in ipairs(row) do cells[k] = (found.is_typed_input[i][k] and "~" or "") .. tables.get_value_type(value):sub(1, 2) .. ":" .. tables.text(value) end
 			lines[i] = table.concat(cells, "|")
 		end
 		return table.concat(lines, "/")
@@ -743,7 +743,7 @@ tests.a_file_with_commas = with_world(function(world, eq)
 	local lines = { "number,when,text" }
 	for i = 1, 60000 do lines[i + 1] = ('%d,2024-01-%02d,"a\n""%d"""'):format(i, i % 28 + 1, i) end
 	local large = open(table.concat(lines, "\n"), {})().value
-	eq(large.columns[1].reads .. large.columns[2].reads .. tostring(large.columns[3].reads) .. tostring(large.is_first_row_names), "numbermomentniltrue", "what the columns are read as")
+	eq(large.columns[1].interpreted_type .. large.columns[2].interpreted_type .. tostring(large.columns[3].interpreted_type) .. tostring(large.is_first_row_names), "numbermomentniltrue", "what the columns are read as")
 	local function read(order, place) return world.value(function(told) return large.read_rows({ conditions = {}, order = order, place = place, count = 2 }, told) end) end
 	eq(shown(read({}, { is = "last" }).rows[2].values), 'text:60000|text:2024-01-25|text:a\n"60000"', "the last one")
 	eq(read({ { column = "number", is_descending = true } }, { is = "first" }).rows[1].key, "60001", "by number")

@@ -23,7 +23,7 @@ if arg[1] == "orphan" then
 		return pid
 	end }, { __index = c })
 	local start = require("locked.process")({ start = require("linux.locked")({ c = noting, memory = sys.memory, architecture = sys.architecture, root = root, socket = socket,
-		read_file = require("linux.files")(c, sys.memory).read_file, now_ms = now_ms }), wake = socket.wake, now_ms = now_ms, log = print })
+		read_file = require("linux.files")(c, sys.memory).read_file, now_ms = now_ms }), schedule = socket.schedule, now_ms = now_ms, log = print })
 	local process = assert(start({ directory = root .. "/lua/pdog_tests/", module = "locked/work", libraries = {},
 		readable = {}, limits = { memory = 2 ^ 30, file = 2 ^ 20 }, start_ms = 5000 }))
 	local is_there = false

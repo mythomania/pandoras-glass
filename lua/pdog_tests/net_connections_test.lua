@@ -89,7 +89,7 @@ return {
 	stopped = function()
 		local world, outcome = server.new(), nil
 		local connection = pets(world, function() return server.answer("200 OK", "application/json", "{}") end)
-		connection.call("pet", { id = 7 }, { ended = function(one) outcome = one end }).stop()
+		connection.call("pet", { id = 7 }, { on_ended = function(one) outcome = one end }).cancel()
 		world.run(function() return outcome end)
 		eq(outcome.is, "stopped")
 		eq(outcome.was_sent, false)
@@ -140,7 +140,7 @@ return {
 		local got = ask(world, connection, "WHOIS", { mask = { is = "list", items = { "bob" } } })
 		eq(got.value.items[1].fields["real name"], "Bob B")
 		eq(#got.value.items, 2)
-		eq(heard.what, "PRIVMSG")
+		eq(heard.event_name, "PRIVMSG")
 		eq(heard.value.fields.parameters.items[2], "hi there")
 		local no = ask(world, connection, "TOPIC", { channel = "#x", topic = "z" })
 		eq(no.is, "refused")

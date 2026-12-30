@@ -89,7 +89,7 @@ function T.open_and_closed_texts()
 	local disk = {}
 	local journal = journals.new({ read = function(name) return disk[name] end, replace = function(name, bytes, done) disk[name] = bytes done(true) end, begin = function(name)
 		disk[name] = ""
-		return { add = function(text) disk[name] = disk[name] .. text end, settled = function(done) done(true) end, close = function() end }
+		return { append = function(text) disk[name] = disk[name] .. text end, call_when_written = function(done) done(true) end, close = function() end }
 	end, remove = function(name) disk[name] = nil end, list = function() local out = {} for name in pairs(disk) do out[#out + 1] = name end return out end }, function() end)
 	local written = writtens.new({ journal = journal, saved = nil, unix_time = now, now_ms = now, wake = function() end, changed = function() end, trouble = error })
 	local open = {}
@@ -102,7 +102,7 @@ function T.open_and_closed_texts()
 	texts.apply(set, { true, true }, told)
 	eq(why, nil) eq(field:text(), "1") eq(pieces.get_text(written.texts("/a").text.content), "one\n2\n") eq(own.all["/a"], "one\r\ntwo\r\n") eq(texts.unsaved("/"), 2) eq(texts.changed("/")["/a"], "one\n2\n")
 	-- Taken back and done again, also when the window was closed meanwhile.
-	back(told) eq(why, nil) eq(field:text(), "one") eq(texts.unsaved("/"), 0) eq(#written.texts("/a").text.done, 2)
+	back(told) eq(why, nil) eq(field:text(), "one") eq(texts.unsaved("/"), 0) eq(#written.texts("/a").text.undo_stack, 2)
 	open["/b"] = nil
 	back(told) eq(why, nil) eq(pieces.get_text(written.texts("/b").text.content), "1") eq(texts.unsaved("/"), 2)
 	-- Somebody else has changed one.

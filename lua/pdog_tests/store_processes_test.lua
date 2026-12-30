@@ -14,7 +14,7 @@ function T.processes_with_the_same_store_see_what_the_others_did()
 	with_file(function(path, directory)
 		local keeper = open(path)
 		local store = keeper.person
-		local counter, all = store.named("counter"), store.find({})
+		local counter, all = store.named("counter"), store.find_objects({})
 		eq(all.count(), 0)
 		-- Started in the background; each leaves how it ended in a file.
 		assert(support.run(10, "sh", "-c", [[for name in one other; do

@@ -67,11 +67,11 @@ local function shown(world, source, options)
 	local bundled = assert(all.face(support.BUNDLED))
 	local own = fonts.new(all, { system = nil, generic = {}, last = bundled })
 	local followed, clock, kept = {}, { now = 0 }, options.kept or keeping.new(nil)
-	local viewing = viewings.new({ fonts = own, math_families = {}, look = function() return LOOK end, is_dark = function() return options.is_dark or false end, load = options.load, picture = options.picture, colored = function() return nil end, follow = function(address) followed[#followed + 1] = address end })
-	viewing:show(source)
+	local viewing = viewings.new({ fonts = own, math_families = {}, get_document_style = function() return LOOK end, is_dark = function() return options.is_dark or false end, load = options.load, picture = options.picture, colored = function() return nil end, follow = function(address) followed[#followed + 1] = address end })
+	viewing:set_source(source)
 	local screen = function() return { w = 1920, h = 1080, density = 1 } end
 	local borrowed = options.engine and borrowing.new(viewing, { engine = options.engine, when = options.when, load = nil, runs_scripts = false, name = function() return "Bulbs" end, screen = screen, is_dark = function() return false end, text_px = 16, follow = function() end }) or nil
-	local part = parts.new(viewing, { borrowed = borrowed, name = function() return "Bulbs" end, kept = kept, place = "bulbs", ring = 0xFF1A5FB4, screen = screen })
+	local part = parts.new(viewing, { borrowed = borrowed, name = function() return "Bulbs" end, ui_state = kept, scroll_position_key = "bulbs", ring = 0xFF1A5FB4, screen = screen })
 	local trial = trials.new({ person = persons.new(all.list({ bundled }), 1, false), glyphs = support.glyphs(), memory = support.memory, kept = kept, w = options.w or 500, h = options.h or 300, clock = clock,
 		root = function() return part:element("document", false) end })
 	return { borrowed = borrowed, viewing = viewing, part = part, trial = trial, followed = followed, kept = kept, world = world }
@@ -169,12 +169,12 @@ function CHECKS.searching(world, source, eq)
 	count("dahlia", true)
 	local seen = {}
 	for i = 1, 4 do
-		own.part.searched.go(1)
+		own.part.searched.move_by_matches(1)
 		own.trial:settle()
 		seen[i] = own.viewing:selected()
 	end
 	eq(table.concat(seen, " "), "dahlia Dahlia dahlia dahlia", "one after the other, and again from the first")
-	own.part.searched.go(-1)
+	own.part.searched.move_by_matches(-1)
 	own.trial:settle()
 	local found = false
 	local function look(node)
@@ -187,7 +187,7 @@ end
 
 function CHECKS.staying(world, source, eq)
 	local own = shown(world, source, { h = 150 })
-	own.part:go("how-long")
+	own.part:scroll_to_element_id("how-long")
 	own.trial:settle()
 	own.trial:wheel(50, 50, 7)
 	local before = own.trial:need("cell", "120")
@@ -195,14 +195,14 @@ function CHECKS.staying(world, source, eq)
 	own.viewing:select(own.viewing:point(own.viewing:key_with(1), 0, 0), { text = 2, byte = 5 })
 	local selected = own.viewing:selected()
 	local text = source.is == "page" and HTML:gsub("<li>dahlia</li>", "<li>dahlia</li><li>tulip</li><li>crocus<p>and<p>more</li>") or MARKDOWN:gsub("%- dahlia\n", "- dahlia\n- tulip\n- crocus\n")
-	own.viewing:show(KINDS[source.is](world, text))
+	own.viewing:set_source(KINDS[source.is](world, text))
 	own.trial:settle()
 	local now = own.trial:need("cell", "120")
 	eq(math.abs(now.sy - y) < 1.01, true, ("it stays where it was: %s, %s"):format(y, now.sy))
 	eq(own.viewing:selected(), selected, "and so does what is selected")
 	-- What was read is itself changed: what follows is where it was, more or less.
 	text = text:gsub("Begonia", "Begonias"):gsub("How long", "How many")
-	own.viewing:show(KINDS[source.is](world, text))
+	own.viewing:set_source(KINDS[source.is](world, text))
 	own.trial:settle()
 	now = own.trial:need("cell", "120")
 	eq(math.abs(now.sy - y) < 60, true, ("still near: %s, %s"):format(y, now.sy))
@@ -211,7 +211,7 @@ end
 -- Started again, everything is drawn as it was; another width breaks the lines anew and keeps the place.
 function CHECKS.sizes(world, source, eq)
 	local own = shown(world, source, { h = 200, w = 500 })
-	own.part:go("how-long")
+	own.part:scroll_to_element_id("how-long")
 	own.trial:settle()
 	local before = pixels(own)
 	own.trial.ui:resize(300, 200, 1)
@@ -220,7 +220,7 @@ function CHECKS.sizes(world, source, eq)
 	own.trial.ui:resize(500, 200, 1)
 	own.trial:settle()
 	eq(differing(before, pixels(own)), 0, "as before")
-	local again = shown(world, source, { h = 200, w = 500, kept = keeping.new(own.kept:out()) })
+	local again = shown(world, source, { h = 200, w = 500, kept = keeping.new(own.kept:create_snapshot()) })
 	eq(differing(before, pixels(again)), 0, "as before, after a restart")
 end
 
@@ -281,7 +281,7 @@ function CHECKS.with_an_engine(world, source, eq)
 	opened = nil
 	own = shown(world, source, { engine = engine, when = "if needed" })
 	eq(opened, nil, "it isn't started")
-	own.viewing:show({ is = "page", html = "<div style='display: grid'>a</div>" })
+	own.viewing:set_source({ is = "page", html = "<div style='display: grid'>a</div>" })
 	own.trial:settle()
 	eq(opened ~= nil, true, "now it is")
 	eq(own.viewing:missing(), "Not fully supported on this page: display: grid", "what is missing")
@@ -315,9 +315,9 @@ function CHECKS.searched(world, source, eq)
 	local person, kept = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false), keeping.new(nil)
 	local page = { title = "Notes", look = require("ui.looks").sheet({}), top = {}, main = { kind = "group", key = "all", children = {
 		{ kind = "document", key = "one", document = "bulbs", label = "Bulbs" }, { kind = "document", key = "two", document = "long", label = "The UI" } } } }
-	ours.part.options.kept, long.part.options.kept = kept, kept:under("long")
+	ours.part.options.ui_state, long.part.options.ui_state = kept, kept:get_scoped_state("long")
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 700, h = 600, clock = { now = 0 },
-		root = require("ui.shown").new({ person = person, kept = kept, page = function() return page end, documents = function(name) return by_name[name] end }) })
+		root = require("ui.shown").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name) return by_name[name] end }) })
 	local function status()
 		local found = nil
 		local function look(node)
@@ -355,7 +355,7 @@ function CHECKS.searched(world, source, eq)
 	eq(status():match("^1 of 1") ~= nil, true, status())
 	-- What is written there changes: nobody is moved, and it's counted again.
 	local changed = source.is == "page" and { is = "page", html = "<h1>Longest</h1><p>one</p>" .. HTML } or KINDS.document(world, "# Longest\n\none\n\n" .. MARKDOWN)
-	ours.viewing:show(changed, true)
+	ours.viewing:set_source(changed, true)
 	trial:wait(10)
 	trial:wait(10)
 	eq(status():match("^2 of 2") ~= nil, true, status())
@@ -399,7 +399,7 @@ function CHECKS.in_a_page_of_ours(world, source, eq)
 		local all = support.fonts("C")
 		local person = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false)
 		local kept = keeping.new(nil)
-		local root = require("ui.shown").new({ person = person, kept = kept, page = function() return page end, documents = function(name)
+		local root = require("ui.shown").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name)
 			names[#names + 1] = name
 			return own.part
 		end })
@@ -425,7 +425,7 @@ function CHECKS.scrolled(world, source, eq)
 	local whole, part = shown(world, source, { h = 2000 }), shown(world, source, { h = 200 })
 	local w, all = 500, pixels(whole)
 	for step = 1, 6 do
-		local place = part.kept:place("bulbs")
+		local place = part.kept:get_scroll_position("bulbs")
 		local top = whole.part.spots[place.key].y - place.offset
 		local own, count = pixels(part), 0
 		for i, one in ipairs(own) do if one ~= all[i + top * w] then count = count + 1 end end

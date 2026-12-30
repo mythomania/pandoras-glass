@@ -81,8 +81,8 @@ function T.plays_on_press_and_on_release()
 	local page = view.page()
 	local bounds
 	for _, mark in ipairs(page.main.marks) do if mark.key == "KeyA" then bounds = mark end end
-	page.main.plane.hand.begin({ x = bounds.x + 1, y = bounds.y + 1 }) eq(events.played, 3)
-	page.main.plane.hand.done() eq(events.played, 4)
+	page.main.plane.hand.on_pointer_down({ x = bounds.x + 1, y = bounds.y + 1 }) eq(events.played, 3)
+	page.main.plane.hand.on_pointer_up() eq(events.played, 4)
 end
 
 return T
