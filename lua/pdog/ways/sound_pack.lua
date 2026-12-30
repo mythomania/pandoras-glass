@@ -1,5 +1,5 @@
--- Shows a sound pack for Mechvibes (docs/key_sounds.md) as a page with a keyboard: a key that is pressed in its window, or clicked there, sounds. A pack is a folder or a ZIP with a config.json at the top that is one of a
--- pack; it has no ending of its own, so that file is looked for in each folder and each ZIP that is opened, and read if it isn't too long.
+-- Shows a sound pack for Mechvibes (docs/key_sounds.md) as a page with a keyboard: a key that is pressed in its window, or clicked there, sounds. A pack is a folder with a config.json that is one of a
+-- pack, or a ZIP with that at its top or in the only folder there. It has no ending of its own, so that file is looked for in each folder and each ZIP that is opened, and read if it isn't too long.
 --
 --   sound_pack.new(here) -> { pack_folders_way, pack_files_way, folder_view }
 --     here: SoundPacksHere: sound_output: a sounds.sound_output.SoundOutput. pack_decoder: a decoded_sounds.SoundDecoder. read_pack_icon(bytes, side, told): told(the picture, at most `side` pixels), or
@@ -22,7 +22,9 @@ local sound_outputs = require("sounds.sound_output")
 local thing = require("pdog.thing")
 local things = require("ui.things")
 local typed_sounds = require("key_sounds.typed_sounds")
+local values = require("web.values")
 local way = require("pdog.way")
+local zip_beginning = require("key_sounds.zip_beginning")
 
 local M = {}
 
@@ -50,8 +52,8 @@ local M = {}
 --: }
 
 local FOLDER, FILE, CONFIG = "folders.folder.Folder", "files.file.File", "config.json"
--- Units of the plane: how wide a letter's key is, with the space around it; that space; between the keyboard and the keys below it.
-local UNIT, GAP, BELOW = 40, 4, 16
+-- Units of the plane: how wide a letter's key is, with the space around it; that space; between the keyboard and the keys below it; above and below all of them.
+local UNIT, GAP, BELOW, EDGE = 40, 4, 16, 8
 -- Pixels, and bytes.
 local ICON_SIDE, MOST_ICON_BYTES = 128, 8 * 2 ^ 20
 local ZIP = "PK\3\4"
@@ -79,6 +81,27 @@ local function read_inside(around, folder_at, names, most_bytes, told)
 	end)
 end
 
+-- told(the address of the only folder at the top of a ZIP), if the config.json of a pack is in it, or told(nil). The one that macOS adds doesn't count, as in Mechvibes (is_archive_noise in soundpack_validator.rs).
+-- The archive is only listed once there is such a file, as that takes long for one with many entries.
+local function find_pack_folder(around, archive_at, begins, told)
+	--: is(around, way.Around); is(archive_at, String); is(begins, String); is(told, Function({ Optional(String) }, {}))
+	--: returns()
+	local first = zip_beginning.first_folder(begins)
+	if not first then return told(nil) end
+	read_inside(around, archive_at, { first, CONFIG }, mechvibes_pack.MOST_BYTES, function(got)
+		if got.is ~= "done" or not mechvibes_pack.may_be_pack(got.value) then return told(nil) end
+		around.reach.call(archive_at, "list", nil, function(listed)
+			local fields = listed.is == "done" and values.fields(listed.value.value) or nil
+			if not fields or fields.more then return told(nil) end
+			for _, one in ipairs(values.items(fields.items)) do
+				local entry = values.fields(one)
+				if entry.is == "folder" and entry.name ~= first and entry.name ~= "__MACOSX" then return told(nil) end
+			end
+			told(thing.in_folder(around.reach, archive_at, first))
+		end)
+	end)
+end
+
 local function thin(color, share)
 	--: is(color, Number); is(share, Number)
 	--: returns(Number)
@@ -89,11 +112,11 @@ end
 local function draw_places(pack)
 	--: is(pack, mechvibes_pack.KeySoundPack)
 	--: returns(List(DrawnKey), Number)
-	local out, x, y, has_more = {}, 0, key_places.HIGH * UNIT + BELOW, false --: is(out, List(DrawnKey))
+	local out, x, y, has_more = {}, 0, EDGE + key_places.HIGH * UNIT + BELOW, false --: is(out, List(DrawnKey))
 	for _, place in ipairs(key_places.ALL) do
 		local box_x, box_y = place.box_x, place.box_y
 		local wide, high = place.box_wide * UNIT, place.box_high * UNIT
-		if box_x and box_y then out[#out + 1] = { key_place = place, drawn_at = { x = box_x * UNIT, y = box_y * UNIT, w = wide - GAP, h = high - GAP } }
+		if box_x and box_y then out[#out + 1] = { key_place = place, drawn_at = { x = box_x * UNIT, y = EDGE + box_y * UNIT, w = wide - GAP, h = high - GAP } }
 		-- Most keyboards don't have these, so they're only there if the pack does something with them.
 		elseif pack.sounds_of_keys[place.code_name] then
 			if x + wide > key_places.WIDE * UNIT then x, y = 0, y + UNIT end
@@ -101,7 +124,7 @@ local function draw_places(pack)
 			x, has_more = x + wide, true
 		end
 	end
-	return out, has_more and y + UNIT or key_places.HIGH * UNIT
+	return out, (has_more and y + UNIT or EDGE + key_places.HIGH * UNIT) + EDGE
 end
 
 function M.new(here)
@@ -245,7 +268,7 @@ function M.new(here)
 				pack_said = { of = "group", lay = { kind = "down", gap = 0.125 } },
 				pack_icon = { of = "picture", most_w = 4, most_h = 4 },
 				pack_note = { of = "text", size = 0.875, color = pale },
-				pack_faults = { of = "group", lay = { kind = "down", gap = 0.125 }, most_h = 7 },
+				pack_faults = { of = "group", lay = { kind = "down", gap = 0.125 }, most_h = 4.5 },
 				pack_keyboard = { of = "plane" },
 			})
 			rules = { rules_of = document, pack_sheet = sheet }
@@ -353,7 +376,10 @@ function M.new(here)
 				local keys = typed
 				if not kernel_number then
 					clicked = nil
-					if keys then keys.forget_keys() end
+					if keys then
+						keys.forget_keys()
+						keys.silence()
+					end
 					return changed()
 				end
 				local place = key_places.by_kernel_number[kernel_number]
@@ -394,7 +420,13 @@ function M.new(here)
 	local pack_files_way = { id = "sound_pack_file", shows = FILE, open = function(around, told)
 		around.begins(function(begins)
 			local folder_at = begins.is == "done" and begins.value:sub(1, #ZIP) == ZIP and disk.inside_at_of(around.reach, thing.place(around.thing.at)) or nil
-			if folder_at then show(around, folder_at, "as_archive", told) else told(nil) end
+			if not folder_at then return told(nil) end
+			show(around, folder_at, "as_archive", function(view)
+				if view then return told(view) end
+				find_pack_folder(around, folder_at, begins.is == "done" and begins.value or "", function(inner_at)
+					if inner_at then show(around, inner_at, "as_archive", told) else told(nil) end
+				end)
+			end)
 		end)
 	end } --: is(pack_files_way, way.Way)
 	local folder_view = { as = "folder", action = "as_folder", open = function(around, told)

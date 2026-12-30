@@ -5,6 +5,7 @@ local packs = require("key_sounds.mechvibes_pack")
 local results = require("results")
 local support = ...
 local typed_sounds = require("key_sounds.typed_sounds")
+local zip_beginning = require("key_sounds.zip_beginning")
 local eq = support.eq
 
 local T = {}
@@ -46,6 +47,19 @@ function T.the_second_format_with_a_file_for_each_key()
 	local pack = assert(packs.read([=[{"config_version":2,"name":"Two","author":"Me","definition_method":"multi","audio_file":"rest.wav","definitions":{"KeyA":{"audio_file":"a.wav"},"KeyB":{"audio_file":"","timing":[]}}}]=]))
 	eq(pack.sounds_of_keys.KeyA.sound_path, "a.wav") eq(pack.sounds_of_keys.KeyA.key_takes[1].press_span.begins_ms, 0)
 	eq(pack.sounds_of_keys.KeyB.sound_path, "rest.wav")
+end
+
+function T.the_first_folder_of_a_zip_is_known_from_its_first_bytes()
+	local function entry(path, content, flags)
+		return "PK\3\4\20\0" .. string.char(flags) .. "\0\0\0" .. ("\0"):rep(8) .. string.char(#content, 0, 0, 0, #content, 0, 0, 0, #path, 0, 2, 0) .. path .. "xx" .. content
+	end
+	eq(zip_beginning.first_folder(entry("My pack/config.json", "{}", 0)), "My pack")
+	eq(zip_beginning.first_folder(entry("My pack/", "", 8)), "My pack")
+	eq(zip_beginning.first_folder(entry("read me.txt", "hello", 0) .. entry("__MACOSX/x", "y", 0) .. entry("a/b/c", "", 0)), "a")
+	eq(zip_beginning.first_folder(entry("read me.txt", "hello", 0)), nil)
+	eq(zip_beginning.first_folder(entry("read me.txt", "hello", 8) .. entry("a/b", "", 0)), nil)
+	eq(zip_beginning.first_folder(entry("My pack/config.json", "", 0):sub(1, 40)), nil)
+	eq(zip_beginning.first_folder(""), nil)
 end
 
 function T.the_config_of_something_else_is_no_pack()

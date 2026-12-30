@@ -54,8 +54,8 @@ local M = {}
 
 -- As soundpack_validator.rs has it (MAX_CONFIG_BYTES).
 M.MOST_BYTES = 2 ^ 20
--- Bytes of a text that is shown; recordings of one key; keys that are named in one sentence.
-local LONGEST, MOST_TAKES, MOST_NAMED = 300, 32, 4
+-- Bytes of a text that is shown, and of one that has to fit into a line; recordings of one key; keys that are named in one sentence.
+local LONGEST, LONGEST_IN_LINE, MOST_TAKES, MOST_NAMED = 300, 80, 32, 4
 local WHOLE = { begins_ms = 0, ends_at_ms = nil } --: is(WHOLE, SoundSpan)
 local PLAYS_WHOLE = { press_span = WHOLE, release_span = nil } --: is(PLAYS_WHOLE, KeyTake)
 
@@ -69,15 +69,15 @@ local function items_of(value)
 	--: returns(Optional(List(Json)))
 	return type(value) == "table" and value.is == "list" and value.items or nil
 end
-local function text_of(value)
-	--: is(value, Optional(Json))
+local function text_of(value, most_bytes)
+	--: is(value, Optional(Json)); is(most_bytes, Number)
 	--: returns(Optional(String))
 	if type(value) ~= "string" then return nil end
 	local line = value:gsub("%c+", " "):match("^%s*(.-)%s*$") or ""
 	if line == "" then return nil end
-	if #line <= LONGEST then return line end
+	if #line <= most_bytes then return line end
 	-- Not within a character: the bytes after its first are 0x80 to 0xBF.
-	local ends = LONGEST
+	local ends = most_bytes
 	while ends > 0 and line:find("^[\128-\191]", ends + 1) do ends = ends - 1 end
 	return line:sub(1, ends) .. "…"
 end
@@ -134,7 +134,7 @@ function M.read(text)
 		--: returns()
 		local one = faulty[fault_text]
 		local blamed = one and one.blamed_keys or {} --: is(blamed, List(String))
-		blamed[#blamed + 1] = text_of(key_name) or "?"
+		blamed[#blamed + 1] = text_of(key_name, LONGEST_IN_LINE) or "?"
 		if one then return end
 		local new = { fault_text = fault_text, blamed_keys = blamed } --: is(new, FaultyKeys)
 		faulty[fault_text], order[#order + 1] = new, new
@@ -196,7 +196,7 @@ function M.read(text)
 		end
 	else
 		local is_multi = fields.definition_method == "multi"
-		local method = text_of(fields.definition_method)
+		local method = text_of(fields.definition_method, LONGEST_IN_LINE)
 		if not is_multi and fields.definition_method ~= "single" then faults[#faults + 1] = method and "“" .. method .. "” isn't a definition_method that is known here. It's read as “single”." or "It doesn't say its definition_method. It's read as “single”." end
 		local function take_of(value)
 			--: is(value, Optional(Json))
@@ -254,11 +254,11 @@ function M.read(text)
 		faults[#faults + 1] = table.concat(said, ", ") .. (count > MOST_NAMED and " and " .. count - MOST_NAMED .. " more" or "") .. ": " .. one.fault_text .. "."
 	end
 	if #names == 0 then faults[#faults + 1] = "It has no sounds for any key." end
-	local title = text_of(fields.name)
+	local title = text_of(fields.name, LONGEST_IN_LINE)
 	if not title then faults[#faults + 1] = "It has no name, without which Mechvibes doesn't take it." end
 	local options = fields_of(fields.options) or {} --: is(options, Map(String, Json))
 	local volume = options.recommended_volume
-	local pack = { format_number = is_first and 1 or 2, pack_title = title, pack_author = text_of(fields.author) or text_of(fields.m_author), pack_about = text_of(fields.description), pack_version = text_of(fields.version), icon_path = path_of(fields.icon),
+	local pack = { format_number = is_first and 1 or 2, pack_title = title, pack_author = text_of(fields.author, LONGEST_IN_LINE) or text_of(fields.m_author, LONGEST_IN_LINE), pack_about = text_of(fields.description, LONGEST), pack_version = text_of(fields.version, LONGEST_IN_LINE), icon_path = path_of(fields.icon),
 		recommended_volume = type(volume) == "number" and math.max(0, math.min(2, volume)) or 1, varies_pitch = options.random_pitch == true, sounds_of_keys = sounds, pack_faults = faults } --: is(pack, KeySoundPack)
 	return pack
 end
