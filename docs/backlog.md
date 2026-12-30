@@ -289,7 +289,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     Open: whether failures are returned like this, too, instead of as a `OneOf`. The user: "idk about having DUs but i guess this specifically is a decently standard pattern in lua".
   - An error is never a string ("why would errors ever be strings"), and neither is what tells errors apart. That is a plain field; by the metatable is "so hacky". What's in the field is
     declared once and referred to; the assistant's idea: an empty table, as each is equal only to itself. Our code has four names for the field today, about 8,200 `is = "..."`, 1,700 `kind`,
-    440 `type` and 20 `tag`. The assistant's conclusion from the next point: `discriminator`, first said by the user as a joke. The user hasn't said yes to it.
+    440 `type` and 20 `tag`. The assistant's conclusion from the next point: `discriminator`, first said by the user as a joke, then taken: "i dont have any better ideas".
   - What names are for, December 30: that whoever reads the code, mostly an LLM, gets it right from the words alone and doesn't have to guess or go and look. "the names have to be *correct*,
     forcing ambiguity due to a reader not knowing makes no sense". So things that mean something different have different names, and things that mean the same have the same one. How common, how long or
     how much used elsewhere a word is doesn't count.
