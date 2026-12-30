@@ -318,6 +318,10 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   - "faux refinement types forbidding casts that dont go through the single blessed constructor": a `Share` is "whatever share_of checks", and
     nothing else makes one. The assistant's: `--: Share = made_by(share_of)`, where `share_of` is an ordinary function that returns the value or
     nil and looks only at what it's given. For lists this needs immutable first. Where there is nothing to check, as with `Moment`, anyone can make one.
+  - December 30: "we should use newtypes liberally", with lints for "avoiding bare string/number". "`SongName: Name`": a `SongName` is a `Name`, an `AlbumName` too, and neither is the other.
+    `FileName` is one as well, but doesn't promise that a folder takes it, as that "depends on fs": the folder says so when saving.
+    The assistant's, not confirmed: giving a type a name makes it a type of its own, `SongName = Name` (the checker refuses that today), and `extends(SongName, Name)` makes it count as one.
+    Without that line, as for `Moment = Number`, it's only stored as one. That would be the two kinds above.
   - Operators have signatures, for example `is_operator(Moment, "-", Moment, Duration)`. One without a signature is a type error, so there
     is no `Moment + Moment` and no `-Moment`. An operator or a function can have several signatures if one body fits all of them; it can't
     do something different for each, as the types are gone at runtime.
