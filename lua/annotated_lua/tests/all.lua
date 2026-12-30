@@ -4,18 +4,18 @@
 local outside = ...
 local programs = outside.programs()
 
-local function number(name, usual) return tonumber(programs.get(name)) or usual end
+local function number(name, usual) return tonumber(programs.get_environment_variable(name)) or usual end
 local seed, count, amount = number("SEED", 1), number("COUNT", 20000), number("PROGRAMS", 400)
 
 local jobs = {}
 -- What is printed of it if it fails, and the words that run it
 local function add(name, words)
-	jobs[#jobs + 1] = { name = name, words = words, how = { at = programs.root, input = "", output = "text", said = "output" } }
+	jobs[#jobs + 1] = { name = name, command = words, options = { working_directory = programs.root, input = "", output = "text", stderr = "output" } }
 end
 local function test(name, ...)
 	local words = { "tests/" .. name .. "_test.lua" }
 	for _, one in ipairs({ ... }) do words[#words + 1] = type(one) == "number" and ("%d"):format(one) or one end
-	add(table.concat(words, " "), programs.checking(words))
+	add(table.concat(words, " "), programs.annotated_lua_command(words))
 end
 -- Ten parts of a test that takes a seed and a number of programs
 for _, one in ipairs({ { "random", 1 }, { "order", 1 }, { "alone", 5 }, { "fields", 20 }, { "routes", 20 }, { "instances", 20 }, { "parameters", 20 }, { "functions", 20 }, { "variants", 8 }, { "lines", 100 }, { "library", 10 }, { "filled_random", 20 }, { "readonly_random", 20 }, { "formatting", 0.5 } }) do
@@ -26,23 +26,23 @@ for part = 0, 9 do test("moments", part, 10) end
 for name in ("runner facts rename file_moves attack filled known signatures patterns messages document deep hostile growth syntax conventions readonly readonly_growth"):gmatch("%S+") do test(name) end
 for part = 0, 9 do test("helper", seed + part, 25) end
 test("language_server", seed, 30)
-test("names", programs.shown(programs.root))
+test("names", programs.native_path_from_path(programs.root))
 test("generated", seed, count)
 test("kept", seed, math.floor(amount / 10))
 test("readonly_kept", seed, math.floor(amount / 10))
-add("places of the grammar", programs.checking({ "places.lua" }))
-add("processes", programs.checking({ "tests/kept.lua" }))
+add("places of the grammar", programs.annotated_lua_command({ "places.lua" }))
+add("processes", programs.annotated_lua_command({ "tests/kept.lua" }))
 
 -- As many files at a time as the arguments of a program can have: Windows takes 32767 characters, and Linux at least 128 KB.
 local MOST = programs.os == "Windows" and 30000 or 131072
-local head = programs.checking({ "tests/corpus_test.lua", ("%d"):format(seed), ("%d"):format(count) })
+local head = programs.annotated_lua_command({ "tests/corpus_test.lua", ("%d"):format(seed), ("%d"):format(count) })
 local length = 0
 for _, word in ipairs(head) do length = length + #word + 1 end
 local words, size = { unpack(head) }, length
-local asked = { programs.find("git"), "ls-files", "-z", "*.lua" }
+local asked = { programs.find_program("git"), "ls-files", "-z", "*.lua" }
 for _, folder in ipairs(require("pdog.conventions").foreign) do asked[#asked + 1] = ":!" .. folder .. "/" end
-for path in programs.must(asked, { at = programs.root, output = "text" }):gmatch("[^%z]+") do
-	path = programs.shown(programs.root .. "/" .. path)
+for path in programs.run_or_fail(asked, { working_directory = programs.root, output = "text" }):gmatch("[^%z]+") do
+	path = programs.native_path_from_path(programs.root .. "/" .. path)
 	if size + #path + 1 > MOST then
 		add("corpus", words)
 		words, size = { unpack(head) }, length
@@ -50,12 +50,12 @@ for path in programs.must(asked, { at = programs.root, output = "text" }):gmatch
 	words[#words + 1], size = path, size + #path + 1
 end
 add("corpus", words)
-add("names", programs.checking({ "all.lua" }))
+add("names", programs.annotated_lua_command({ "all.lua" }))
 
-local most = math.floor((programs.processors() + 3) / 4)
-local all_good = programs.each(jobs, most, function(job, code, text)
+local most = math.floor((programs.count_processors() + 3) / 4)
+local all_good = programs.run_all(jobs, most, function(job, code, text)
 	if code ~= 0 then outside.print("FAIL " .. job.name) end
 	outside.print((text:gsub("\n+$", "")))
 end)
 -- Not among the others, since it starts as many processes itself.
-return programs.run(programs.checking({ "tests/plant.lua", "24", ("%d"):format(seed) })) == 0 and all_good
+return programs.run(programs.annotated_lua_command({ "tests/plant.lua", "24", ("%d"):format(seed) })) == 0 and all_good

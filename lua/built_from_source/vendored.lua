@@ -28,7 +28,7 @@ local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
 local sources = modules.load(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
 local platforms = modules.load(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
 local hash = modules.require("web.hash")
-local fail, files, must, root = programs.fail, programs.files, programs.must, programs.root
+local fail, files, must, root = programs.fail, programs.files, programs.run_or_fail, programs.root
 local RECORD = root .. "/data/built_from_source/vendored.txt"
 
 local UNITS = {}
@@ -95,7 +95,7 @@ end
 local function listed(options, paths)
 	local words, all, last = { "git", "ls-files", "-z" }, {}, nil
 	for _, list in ipairs({ options, { "--" }, paths }) do for _, word in ipairs(list) do words[#words + 1] = word end end
-	for path in must(words, { at = root, output = "text" }):gmatch("[^%z]+") do all[#all + 1] = path end
+	for path in must(words, { working_directory = root, output = "text" }):gmatch("[^%z]+") do all[#all + 1] = path end
 	table.sort(all)
 	for index = #all, 1, -1 do
 		if all[index] == last then table.remove(all, index) end
@@ -113,7 +113,7 @@ local function pin_of(unit)
 	if #unit.files > 0 then
 		for _, path in ipairs(listed({}, unit.files)) do lines[#lines + 1] = "file " .. programs.sha256(root .. "/" .. path) .. " " .. path .. "\n" end
 	end
-	return hash.hex(hash.sha256(table.concat(lines)))
+	return hash.hex_from_bytes(hash.sha256(table.concat(lines)))
 end
 
 -- The record's lines, each a list of its fields; no comments
@@ -215,7 +215,7 @@ function commands.build(target, name, out)
 	local own = platforms.host():match("%-(.*)$")
 	if own ~= (unit.alpine == "alpine" and "x86_64" or "aarch64") then fail(name .. " for " .. target .. " is built on a computer of that processor, not on " .. own) end
 	out = platforms.folder(out)
-	programs.temporary(function(work)
+	programs.with_temporary_folder(function(work)
 		local image = "pdog-build-" .. unit.alpine
 		must({ "docker", "import", sources.download(unit.alpine, work), image }, { output = "text" })
 		-- The repository can't be written from in there. JOBS: see lua/built_from_source/native.lua.
@@ -233,32 +233,32 @@ function commands.inside(target, name)
 	add(packages, must({ "apk", "info", "-v" }, { output = "text" }))
 	table.sort(packages)
 	print("Built with:\n" .. table.concat(packages, "\n"))
-	if name == "luajit" then must(programs.luajit({ root .. "/lua/built_from_source/luajit.lua", "/out/bin", target }))
-	else must(programs.luajit({ root .. "/lua/built_from_source/native.lua", "/out/native/" .. target, target, name })) end
+	if name == "luajit" then must(programs.luajit_command({ root .. "/lua/built_from_source/luajit.lua", "/out/bin", target }))
+	else must(programs.luajit_command({ root .. "/lua/built_from_source/native.lua", "/out/native/" .. target, target, name })) end
 	-- For whoever takes it from here, who isn't root: like chmod a+rX.
 	local function open(path)
 		local rights, is_folder = assert(files.status(path)).rights % 4096, files.find_file_type(path) == "dir"
 		-- 0444, and 0111 if it's a folder or somebody can run it
 		local wanted = bit.bor(rights, 292, (is_folder or bit.band(rights, 73) ~= 0) and 73 or 0)
 		if wanted ~= rights then assert(files.set_rights(path, wanted)) end
-		if is_folder then for _, entry in ipairs(programs.names(path)) do open(path .. "/" .. entry) end end
+		if is_folder then for _, entry in ipairs(programs.list_names(path)) do open(path .. "/" .. entry) end end
 	end
 	open("/out")
 end
 function commands.place(from, by)
 	if files.find_file_type(from) ~= "dir" and files.find_file_type(assert(files.path_from_native_path(from))) ~= "dir" then fail("there is no " .. from) end
 	from = assert(files.realpath(files.path_from_native_path(from)))
-	for _, folder in ipairs(programs.names(from)) do
+	for _, folder in ipairs(programs.list_names(from)) do
 		if files.find_file_type(from .. "/" .. folder) == "dir" then
 			local name, target = folder:match("^([^-]*)%-(.*)$")
 			local unit = describe(target, name)
 			local function put(below)
-				for _, entry in ipairs(programs.names(from .. "/" .. folder .. below)) do
+				for _, entry in ipairs(programs.list_names(from .. "/" .. folder .. below)) do
 					local path = below .. "/" .. entry
 					if files.find_file_type(from .. "/" .. folder .. path) == "dir" then put(path)
 					else
 						-- What carries a file between jobs drops whether it can be run: as git has it, and if git doesn't have it yet, like the others.
-						local mode = must({ "git", "ls-files", "-s", "--", path:sub(2) }, { at = root, output = "text" }):match("^%d%d%d(%d%d%d)")
+						local mode = must({ "git", "ls-files", "-s", "--", path:sub(2) }, { working_directory = root, output = "text" }):match("^%d%d%d(%d%d%d)")
 							or (path:find("%.gz$") or path:find("%.txt$") or path:find("%.lua$")) and "644" or "755"
 						programs.write(root .. path, programs.read(from .. "/" .. folder .. path))
 						assert(files.set_rights(root .. path, tonumber(mode, 8)))

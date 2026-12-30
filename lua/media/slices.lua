@@ -15,7 +15,7 @@ function M.run(tools, calculate, told)
 	--: returns(results.Operation)
 	local made, is_stopped = nil, false
 	--: is(made, Optional(results.Success(T)))
-	local go_on = in_pieces(function(pause) made = results.success(calculate(pause)) end)
+	local go_on = create_step_function(function(pause) made = results.success(calculate(pause)) end)
 	local function slice()
 		--: returns()
 		if is_stopped then return told({ discriminator = "stopped" }) end

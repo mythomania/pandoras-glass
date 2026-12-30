@@ -76,7 +76,7 @@ function M.sliced(tools, work, told)
 	--: is(tools, Tools); is(work, Function({ Function({}, {}) }, {})); is(told, Function({}, {}))
 	--: returns(Function({}, {}))
 	local ends_ms, is_stopped, collect_for = 0, false, tools.collect_for
-	local go_on = in_pieces(function(pause) work(function() if tools.now_ms() >= ends_ms then pause() end end) end)
+	local go_on = create_step_function(function(pause) work(function() if tools.now_ms() >= ends_ms then pause() end end) end)
 	local function go()
 		--: returns()
 		if is_stopped then return end

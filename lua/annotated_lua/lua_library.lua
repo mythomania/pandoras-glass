@@ -91,7 +91,7 @@ function weak_map()
 	--: returns(Map(K, V))
 end
 
-function in_pieces(body)
+function create_step_function(body)
 	--: is(body, Function({ Function({}, {}) }, {}))
 	--: returns(Function({}, { Boolean }))
 end

@@ -91,8 +91,8 @@ local CHANGES = {
 	["a function in a table"] = { "local t = { drop = function() CLEAR return 2 end }\n", "t.drop()" },
 	["what the library calls"] = { "local function drop() CLEAR return 'b' end\n", "#('a'):gsub('a', drop)" },
 	["pcall"] = { "local function drop() CLEAR return 2 end\n", "(pcall(drop) and 2 or 1)" },
-	["pieces of another"] = { "local go = in_pieces(function(pause) pause() CLEAR end)\ngo()\n", "(go() and 1 or 2)" },
-	["pause"] = { "local go = in_pieces(function(pause)\n", "(function() pause() return 2 end)()", "end)\nif not go() then CLEAR go() end" },
+	["pieces of another"] = { "local go = create_step_function(function(pause) pause() CLEAR end)\ngo()\n", "(go() and 1 or 2)" },
+	["pause"] = { "local go = create_step_function(function(pause)\n", "(function() pause() return 2 end)()", "end)\nif not go() then CLEAR go() end" },
 }
 
 local function sorted(map)

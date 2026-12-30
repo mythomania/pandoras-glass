@@ -958,7 +958,7 @@ local function work(disk, memory, random, now_ms)
 		copy_count = copy_count + 1
 		local id = tostring(copy_count)
 		local own = { takes = given[6] == true, is_removing = false, all = {}, made = {}, missing = nil, undo = function() end, go_on = function() return true end, files = 0, bytes = 0, now = nil, lost = {}, why = nil, give_up = function() end } --: is(own, Copying)
-		own.go_on = in_pieces(function(pause) copy(own, from, from_name, to, name, before, pause) end)
+		own.go_on = create_step_function(function(pause) copy(own, from, from_name, to, name, before, pause) end)
 		own.give_up = close_both
 		copying[id] = own
 		return { id }, nil

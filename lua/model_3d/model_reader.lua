@@ -188,7 +188,7 @@ return function(opts)
 			--: returns()
 			local late_at, scene = 0, nil
 			--: is(scene, Optional(scenes.Scene))
-			local go_on = in_pieces(function(pause)
+			local go_on = create_step_function(function(pause)
 				scene = take_scene(it, count, size, function()
 					if now_ms() >= late_at then pause() end
 				end)

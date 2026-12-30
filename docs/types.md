@@ -451,13 +451,13 @@ So that it is always a text, `error` only takes a `String`, and the message of `
 | `xpcall` | `pcall(f)` |
 | `rawget`, `rawset`, `rawequal` | `t[k]`, `t[k] = v`, `==` |
 | `select` | a list |
-| coroutines | `in_pieces(f)` |
+| coroutines | `create_step_function(f)` |
 | `1LL`, `2i` | `Number` |
 | weak tables through `__mode` | `weak_map()`, with weak keys |
 | generic classes | a function that returns a table of functions, annotated with a generic type |
 | `ffi` | not available in checked files |
 
-`in_pieces` and `weak_map` are defined in `lua/sandbox.lua`. It also replaces `table.sort` with a stable merge sort that raises an error if the list
+`create_step_function` and `weak_map` are defined in `lua/sandbox.lua`. It also replaces `table.sort` with a stable merge sort that raises an error if the list
 has a gap and tolerates an inconsistent comparison function.
 
 ## Known limitations

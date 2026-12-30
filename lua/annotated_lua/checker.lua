@@ -99,7 +99,7 @@ local function read_library(state, types, annotations, declared)
 			type.results.sure, type.results.are_together = facts and facts.gives or #type.results, are_together(type.results)
 			local iterator = type.results[1]
 			if iterator and iterator.kind == "function" then
-				-- One that is made of a function of ours can run that, as what in_pieces returns does.
+				-- One that is made of a function of ours can run that, as what create_step_function returns does.
 				iterator.is_library, iterator.results.are_together = true, true
 				for _, param in ipairs(type.params) do
 					iterator.is_library = iterator.is_library and not types.takes_function(param)

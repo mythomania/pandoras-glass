@@ -12,15 +12,15 @@ local root = programs.root
 local PARTS = { page = { "in_chromium", "in_firefox" } }
 
 programs.main("all.lua", function()
-	return programs.temporary(function(folder)
-		local seed, count = tonumber(programs.get("SEED")) or 1, tonumber(programs.get("COUNT")) or 60
+	return programs.with_temporary_folder(function(folder)
+		local seed, count = tonumber(programs.get_environment_variable("SEED")) or 1, tonumber(programs.get_environment_variable("COUNT")) or 60
 		local jobs, victims = {}, { "victims", folder }
 		local function add(name, words)
 			local is_wanted = #arg == 0
 			for _, one in ipairs(arg) do is_wanted = is_wanted or name:find(one, 1, true) ~= nil end
-			if is_wanted then jobs[#jobs + 1] = { name = name, words = words, how = { at = root, input = "", output = "text", said = "output" } } end
+			if is_wanted then jobs[#jobs + 1] = { name = name, command = words, options = { working_directory = root, input = "", output = "text", stderr = "output" } } end
 		end
-		local function one(...) return programs.luajit({ root .. "/lua/pdog_tests/bind/one.lua", ... }) end
+		local function one(...) return programs.luajit_command({ root .. "/lua/pdog_tests/bind/one.lua", ... }) end
 		local function bind(name, ...) add("bind " .. name, building.bind({ ... })) end
 		-- `parts` ranges of seeds, `each` in one
 		local function seeds(parts, each, body)
@@ -31,10 +31,10 @@ programs.main("all.lua", function()
 		end
 		-- The longest first
 		bind("words", "words")
-		for _, name in ipairs(programs.names(root .. "/lua/pdog_tests/by_hand", "_test%.lua$")) do
+		for _, name in ipairs(programs.list_names(root .. "/lua/pdog_tests/by_hand", "_test%.lua$")) do
 			local own = name:gsub("_test%.lua$", "")
 			for _, part in ipairs(PARTS[own] or { "" }) do
-				add(own .. (part ~= "" and " " .. part or ""), programs.luajit({ root .. "/lua/pdog_tests/run.lua", "by_hand/" .. own, part ~= "" and part or nil }))
+				add(own .. (part ~= "" and " " .. part or ""), programs.luajit_command({ root .. "/lua/pdog_tests/run.lua", "by_hand/" .. own, part ~= "" and part or nil }))
 			end
 		end
 		for _, library in ipairs({ "box3d", "libc", "harfbuzz", "ffmpeg", "sqlite" }) do
@@ -54,12 +54,12 @@ programs.main("all.lua", function()
 		if #jobs == 0 then programs.fail("there is no such test") end
 		for _, job in ipairs(jobs) do
 			if job.name:find("^bind") then
-				programs.must(one(unpack(victims)))
+				programs.run_or_fail(one(unpack(victims)))
 				break
 			end
 		end
-		local most = tonumber(programs.get("JOBS")) or math.floor((programs.processors() + 3) / 4)
-		return programs.each(jobs, most, function(job, code, text)
+		local most = tonumber(programs.get_environment_variable("JOBS")) or math.floor((programs.count_processors() + 3) / 4)
+		return programs.run_all(jobs, most, function(job, code, text)
 			text = text:gsub("\n+$", "")
 			if code == 0 then print("ok    " .. job.name .. ": " .. text:match("[^\n]*$")) else print("FAIL  " .. job.name .. "\n" .. text) end
 		end) and 0 or 1

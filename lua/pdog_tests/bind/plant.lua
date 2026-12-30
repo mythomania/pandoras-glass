@@ -15,7 +15,7 @@ local function copy_to(folder)
 	for _, name in ipairs({ "bin", "native" }) do assert(files.make_link(root .. "/" .. name, folder .. "/" .. name)) end
 	programs.copy(root .. "/lua", folder .. "/lua")
 	for _, within in ipairs({ "/data/", "/data/c/" }) do
-		for _, name in ipairs(programs.names(root .. within)) do
+		for _, name in ipairs(programs.list_names(root .. within)) do
 			if not files.find_file_type(folder .. within .. name) then assert(files.make_link(root .. within .. name, folder .. within .. name)) end
 		end
 	end
@@ -32,9 +32,9 @@ local function why_of(text)
 end
 
 local function plant(number, victims)
-	return programs.temporary(function(folder)
+	return programs.with_temporary_folder(function(folder)
 		copy_to(folder)
-		local code, said = programs.run(building.bind({ "mistakes", number, folder .. "/lua/bind" }), { output = "text", said = "output" })
+		local code, said = programs.run(building.bind({ "mistakes", number, folder .. "/lua/bind" }), { output = "text", stderr = "output" })
 		if code ~= 0 then
 			print("FAIL  " .. number .. ": " .. said)
 			return 1
@@ -45,14 +45,14 @@ local function plant(number, victims)
 		local by, why
 		local function try(name, words, set)
 			if by then return end
-			local ended, text = programs.run(words, { at = folder, set = set, seconds = SECONDS, output = "text", said = "output" })
+			local ended, text = programs.run(words, { working_directory = folder, environment_changes = set, timeout_seconds = SECONDS, output = "text", stderr = "output" })
 			if ended ~= 0 then by, why = name, why_of(text) end
 		end
 		local function bind(name, words) try(name, building.bind(words, folder)) end
 		if by_whom ~= "random" then
 			-- What is kept holds for one lua/bind only.
-			try("lua/bind/from_headers/write_bindings.lua", programs.luajit({ folder .. "/lua/bind/from_headers/write_bindings.lua" }))
-			try("lua/pdog_tests/bind_test.lua", programs.luajit({ folder .. "/lua/pdog_tests/run.lua", "bind" }), { KEEP = "no" })
+			try("lua/bind/from_headers/write_bindings.lua", programs.luajit_command({ folder .. "/lua/bind/from_headers/write_bindings.lua" }))
+			try("lua/pdog_tests/bind_test.lua", programs.luajit_command({ folder .. "/lua/pdog_tests/run.lua", "bind" }), { KEEP = "no" })
 			bind("cases", { "cases", victims .. "/reuse.so" })
 			bind("words", { "words" })
 			for _, seed in ipairs({ "1", "2", "3", "4" }) do
@@ -61,10 +61,10 @@ local function plant(number, victims)
 				bind("attack with gc", { "attack", victims .. "/reuse.so", seed, "200", "gc" })
 			end
 		end
-		for seed = 1, tonumber(programs.get("COUNT")) or 200 do
+		for seed = 1, tonumber(programs.get_environment_variable("COUNT")) or 200 do
 			if by then break end
 			local text = ("%d"):format(seed)
-			try("random libraries, seed " .. text, programs.luajit({ root .. "/lua/pdog_tests/bind/one.lua", "random", text, text, folder }))
+			try("random libraries, seed " .. text, programs.luajit_command({ root .. "/lua/pdog_tests/bind/one.lua", "random", text, text, folder }))
 		end
 		print(by and ("ok    %s: %s. Noticed by %s: %s"):format(number, what, by, why) or ("MISSED %s: %s"):format(number, what))
 		return by and 0 or 1
@@ -73,14 +73,14 @@ end
 
 programs.main("plant.lua", function()
 	if arg[1] == "one" then return plant(arg[2], arg[3]) end
-	return programs.temporary(function(folder)
-		programs.must(programs.luajit({ root .. "/lua/pdog_tests/bind/one.lua", "victims", folder }))
-		local first, last = tonumber(arg[1]) or 1, tonumber(arg[2]) or tonumber(programs.must(building.bind({ "mistakes" }), { output = "text" }))
+	return programs.with_temporary_folder(function(folder)
+		programs.run_or_fail(programs.luajit_command({ root .. "/lua/pdog_tests/bind/one.lua", "victims", folder }))
+		local first, last = tonumber(arg[1]) or 1, tonumber(arg[2]) or tonumber(programs.run_or_fail(building.bind({ "mistakes" }), { output = "text" }))
 		local jobs = {}
 		for number = first, last do
-			jobs[#jobs + 1] = { words = programs.luajit({ root .. "/lua/pdog_tests/bind/plant.lua", "one", ("%d"):format(number), folder }), how = { output = "text", said = "output" } }
+			jobs[#jobs + 1] = { command = programs.luajit_command({ root .. "/lua/pdog_tests/bind/plant.lua", "one", ("%d"):format(number), folder }), options = { output = "text", stderr = "output" } }
 		end
-		local most = tonumber(programs.get("JOBS")) or math.floor((programs.processors() + 3) / 4)
-		return programs.each(jobs, most, function(_, _, text) io.stdout:write(text) end) and 0 or 1
+		local most = tonumber(programs.get_environment_variable("JOBS")) or math.floor((programs.count_processors() + 3) / 4)
+		return programs.run_all(jobs, most, function(_, _, text) io.stdout:write(text) end) and 0 or 1
 	end)
 end)

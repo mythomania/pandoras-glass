@@ -87,7 +87,7 @@ return function(outside, options)
 	end
 	local function begin(job)
 		job.moment = texts.moment()
-		job.go_on = in_pieces(function(stand_still)
+		job.go_on = create_step_function(function(stand_still)
 			job.pause = function()
 				stand_still()
 			end

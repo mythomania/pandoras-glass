@@ -1409,7 +1409,7 @@ function Kept:change(making, f, is_again, ms)
 	local function pause() end
 	local going = { go_on = function() return true end, pause = pause, until_ms = 0, wrote = 0, of = nil, side = nil, finish = finish }
 	--: is(going, Going)
-	going.go_on = in_pieces(function(stand_still)
+	going.go_on = create_step_function(function(stand_still)
 		going.pause = stand_still
 		run()
 	end)

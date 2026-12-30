@@ -4,7 +4,7 @@
 --   an assignment with a key that isn't written there, unless that is a number and the place has a name
 --   an assignment to a local in it
 --   a call, and the start of a loop, as each round can change it. There are no metamethods, so operators change nothing.
---     The function given to `in_pieces` only goes on in a call of what that returns
+--     The function given to `create_step_function` only goes on in a call of what that returns
 -- A local that functions assign (`is_ref`) is such a place itself.
 --
 -- paths(declarations, locals, constant_key) -> { of, all, reaches }

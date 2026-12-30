@@ -291,7 +291,7 @@ function M.new(o)
 			end
 			if known then texts[#texts + 1] = ("%s\0%d %d %d %d"):format(OF_PICTURE, known.width, known.height, known.count, known.has_alpha and 1 or 0) end
 			local bytes_of = ""
-			local go_on = in_pieces(function(pause) bytes_of = write(image, pause, texts) end)
+			local go_on = create_step_function(function(pause) bytes_of = write(image, pause, texts) end)
 			local function some()
 				local until_ = o.event_loop.now_ms() + SLICE
 				while not go_on() do

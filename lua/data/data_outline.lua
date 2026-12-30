@@ -873,7 +873,7 @@ function M.new(o)
 		if now and now.doc == doc then return nil end
 		local own, ends_ms, is_first = { doc = doc, all = {} }, 0, true --: is(own, Checked)
 		checking, wants_next = own, false
-		local go_on = in_pieces(function(pause)
+		local go_on = create_step_function(function(pause)
 			local function rest() if o.now_ms() >= ends_ms then pause() end end
 			local all = {} --: is(all, List(rules_of.Found))
 			for _, one in ipairs(rules.mistakes(own.doc, rest)) do

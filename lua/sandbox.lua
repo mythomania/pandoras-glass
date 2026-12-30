@@ -7,7 +7,7 @@
 --     found first; its files don't find those of the directory. read(path)? -> the bytes of a file, or nil
 --   modules.load(path) -> the file as a function; its arguments are the `...` of the file. Each call loads it anew.
 --   modules.require(name) -> what the file of that module returned, loaded once and without arguments
---   weak_map, in_pieces: two functions of the inside, see below
+--   weak_map, create_step_function: two functions of the inside, see below
 --   modules.install(): from here on, the `require` of files outside finds these modules, inside, and no other files
 --
 -- Loading this file changes the process: the metatable of strings is locked, and string.dump is gone.
@@ -31,12 +31,12 @@ local sandbox = {}
 -- What the inside has instead of functions whose results have no type. The checkers know both by name.
 --
 -- weak_map() -> a table that doesn't keep its keys alive: the entries of those that nothing else has disappear
--- in_pieces(f) -> go_on() -> whether f(pause) is done. The first go_on() begins it. pause() stands still until the next one; it does
+-- create_step_function(f) -> go_on() -> whether f(pause) is done. The first go_on() begins it. pause() stands still until the next one; it does
 --   nothing where that can't be, as in what string.gsub calls. An error of f comes out of go_on(), and then it's done
 function sandbox.weak_map()
 	return setmetatable({}, { __mode = "k" })
 end
-function sandbox.in_pieces(body)
+function sandbox.create_step_function(body)
 	local thread = coroutine.create(body)
 	local function pause()
 		if coroutine.running() == thread and coroutine.isyieldable() then
@@ -132,7 +132,7 @@ local function sort(list, is_before)
 end
 
 function sandbox.names()
-	local globals = { weak_map = true, in_pieces = true }
+	local globals = { weak_map = true, create_step_function = true }
 	for name in GLOBALS:gmatch("%S+") do
 		globals[name] = true
 	end

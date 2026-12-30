@@ -69,7 +69,7 @@ function M.new(o)
 		--: is(told, results.ResultCallback(String))
 		--: returns(results.Operation)
 		local bytes, is_over = "", false
-		local go_on = in_pieces(function(pause)
+		local go_on = create_step_function(function(pause)
 			local is_opaque = not is_exact
 			for i = 0, image.w * image.h - 1 do is_opaque = is_opaque and image.px:get(i) % 2 ^ 32 >= 0xFF000000 end
 			bytes = (is_opaque and o.write_jpeg or o.write_png)(image, pause)

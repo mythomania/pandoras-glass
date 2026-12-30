@@ -1,6 +1,6 @@
 -- Where everything stands in a text of JSON, to change some of it while all other bytes stay: also the order of fields, spaces, and what nobody here knows.
 --
---   json_places.read(text, pause) -> the Place of all of it, or nil and why. An empty text is an empty object, as some programs begin a file so. pause: nil, or called between values, as in_pieces has it
+--   json_places.read(text, pause) -> the Place of all of it, or nil and why. An empty text is an empty object, as some programs begin a file so. pause: nil, or called between values, as create_step_function has it
 --     Place: from_byte to to_byte: the first and the last, counted from 1. value: as web.json has it
 --       fields: the Place of the value of each field. items: of each item of a list. is_open: whether these two are known
 --   json_places.outline(text, each, pause) -> the same for a large text: only the places of the fields of the outermost object are there, and those of the items in the lists that `each` has by name. The others aren't open

@@ -5539,7 +5539,7 @@ m2.lua:14: 'p100' is not declared
 == 94 the same through sort with a function from a parameter
 6: 'x' is possibly nil again after 'one(table.sort(l, cmp))'
    help: test a local instead, which nothing else can change: local x = x
-== 94 the same through in_pieces
+== 94 the same through create_step_function
 5: 'x' is possibly nil again after 'go()'
    help: test a local instead, which nothing else can change: local x = x
 == 94 a local used by an earlier target, copied after a call
