@@ -82,18 +82,20 @@ function M.inside(c, memory, parent, architecture, root)
 	c.fcntl_F_SETFL(fd, c.O_NONBLOCK)
 	local socket, process, files = sockets(c, memory, function(why) error(why, 0) end), processes(c), files_of(c, memory)
 	local start = M.new({ c = c, memory = memory, architecture = architecture, root = root, socket = socket, now_ms = process.now_ms }).start
-	return { disk_folders = function(is_low)
+	local context = { disk_folders = function(is_low)
 		--: is(is_low, Boolean)
 		local watch = watching({ c = c, memory = memory, socket = socket })
 		local disk = folders({ start = start, schedule = socket.schedule, now_ms = process.now_ms, watch = watch.file, is_low_priority = is_low })
-		return { at = disk.get_folder, close = function()
+		return { get_folder = disk.get_folder, close = function()
 			disk.close()
 			watch.close()
 		end }
-	end, take_low_priority = function()
+	end, lower_priority = function()
 		-- The lowest. The disk follows it (ioprio_set(2), "Notes").
 		c.setpriority(c.PRIO_PROCESS, 0, 19)
-	end, memory = memory, files = files.on_disk(), random = files.random, now_ms = process.now_ms, unix_time = process.unix_time, wait = socket.wait, wake = socket.schedule, parent = connections(c, memory, socket)(fd) }, socket
+	end, memory = memory, files = files.on_disk(), random = files.random, now_ms = process.now_ms, unix_time = process.unix_time, wait = socket.wait, schedule = socket.schedule, parent = connections(c, memory, socket)(fd) }
+	--: is(context, worker_processes.WorkerContext)
+	return context, socket
 end
 
 return M

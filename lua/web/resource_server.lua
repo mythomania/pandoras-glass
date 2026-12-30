@@ -441,7 +441,7 @@ function ResourceServer:close()
 	local content_writers = self.content_writers
 	self.content_writers = {}
 	for _, content_writer in pairs(content_writers) do
-		local cancel_method = content_writer.registered_object.remote_methods.give_up
+		local cancel_method = content_writer.registered_object.remote_methods.cancel
 		if cancel_method then cancel_method.call(nil, "", function() end) end
 	end
 end

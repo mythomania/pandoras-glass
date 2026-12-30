@@ -27,7 +27,7 @@ end
 for _, path in ipairs(arg) do
 	source_names[#source_names + 1] = path:match("[^/]*$")
 	for _, command in ipairs(description_reader.read_descriptions(path, assert(read_file(path), path), function(name) return read_file((path:match("^(.*)/") or ".") .. "/" .. name:match("[^/]*$")) end)) do
-		if command.words[1] == program then commands[#commands + 1] = command end
+		if command.command_path[1] == program then commands[#commands + 1] = command end
 	end
 end
 io.write(format_lua(generate_lua_module(program, commands, #source_names <= 4 and table.concat(source_names, ", ") or #source_names .. " sources, " .. source_names[1] .. " to " .. source_names[#source_names])))

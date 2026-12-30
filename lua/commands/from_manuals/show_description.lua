@@ -41,7 +41,7 @@ for _, path in ipairs(arg) do
 		totals.problems = totals.problems + #command.unparsed_texts
 		page_counts.options, page_counts.problems = page_counts.options + #command.options, page_counts.problems + #command.unparsed_texts
 		if mode == "show" then
-			print("== " .. table.concat(command.words, " ") .. "  -- " .. command.summary)
+			print("== " .. table.concat(command.command_path, " ") .. "  -- " .. command.summary)
 			for _, form in ipairs(command.synopsis_forms) do
 				local names = {}
 				for _, operand in ipairs(form.operands) do names[#names + 1] = format_value(operand) end
