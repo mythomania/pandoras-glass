@@ -95,6 +95,7 @@ end
 function writing.SiayE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_iay)
+	--: returns()
 	to:struct()
 	to:i(value.item1)
 	to:ay(value.item2)
@@ -103,12 +104,14 @@ end
 function writing.aSiayE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Struct_iay))
+	--: returns()
 	wire.write_items(to, 8, value, writing.SiayE)
 end
 
 function writing.SiayqsE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_iayqs)
+	--: returns()
 	to:struct()
 	to:i(value.item1)
 	to:ay(value.item2)
@@ -119,12 +122,14 @@ end
 function writing.aSiayqsE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Struct_iayqs))
+	--: returns()
 	wire.write_items(to, 8, value, writing.SiayqsE)
 end
 
 function writing.SsbE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_sb)
+	--: returns()
 	to:struct()
 	to:s(value.item1)
 	to:b(value.item2)
@@ -133,12 +138,14 @@ end
 function writing.aSsbE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Struct_sb))
+	--: returns()
 	wire.write_items(to, 8, value, writing.SsbE)
 end
 
 function writing.as(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.s)
 end
 
@@ -147,6 +154,7 @@ function call.SetDNS(object, addresses, options, done)
 	--: is(addresses, List(Struct_iay))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetDNS", signature = "a(iay)", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -159,6 +167,7 @@ function call.SetDNSEx(object, addresses, options, done)
 	--: is(addresses, List(Struct_iayqs))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetDNSEx", signature = "a(iayqs)", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -171,6 +180,7 @@ function call.SetDomains(object, domains, options, done)
 	--: is(domains, List(Struct_sb))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetDomains", signature = "a(sb)", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -183,6 +193,7 @@ function call.SetDefaultRoute(object, enable, options, done)
 	--: is(enable, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetDefaultRoute", signature = "b", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -195,6 +206,7 @@ function call.SetLLMNR(object, mode, options, done)
 	--: is(mode, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetLLMNR", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -207,6 +219,7 @@ function call.SetMulticastDNS(object, mode, options, done)
 	--: is(mode, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetMulticastDNS", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -219,6 +232,7 @@ function call.SetDNSOverTLS(object, mode, options, done)
 	--: is(mode, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetDNSOverTLS", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -231,6 +245,7 @@ function call.SetDNSSEC(object, mode, options, done)
 	--: is(mode, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetDNSSEC", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -243,6 +258,7 @@ function call.SetDNSSECNegativeTrustAnchors(object, names, options, done)
 	--: is(names, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetDNSSECNegativeTrustAnchors", signature = "as", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -254,6 +270,7 @@ function call.Revert(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Revert", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -262,6 +279,7 @@ function read.ScopesMask(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ScopesMask", "t", calls.reading.t, options, done)
 end
 
@@ -269,6 +287,7 @@ function read.DNS(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_iay)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DNS", "a(iay)", reading.aSiayE, options, done)
 end
 
@@ -276,6 +295,7 @@ function read.DNSEx(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_iayqs)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DNSEx", "a(iayqs)", reading.aSiayqsE, options, done)
 end
 
@@ -283,6 +303,7 @@ function read.CurrentDNSServer(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Struct_iay), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CurrentDNSServer", "(iay)", reading.SiayE, options, done)
 end
 
@@ -290,6 +311,7 @@ function read.CurrentDNSServerEx(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Struct_iayqs), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CurrentDNSServerEx", "(iayqs)", reading.SiayqsE, options, done)
 end
 
@@ -297,6 +319,7 @@ function read.Domains(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_sb)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Domains", "a(sb)", reading.aSsbE, options, done)
 end
 
@@ -304,6 +327,7 @@ function read.DefaultRoute(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DefaultRoute", "b", calls.reading.b, options, done)
 end
 
@@ -311,6 +335,7 @@ function read.LLMNR(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LLMNR", "s", calls.reading.s, options, done)
 end
 
@@ -318,6 +343,7 @@ function read.MulticastDNS(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "MulticastDNS", "s", calls.reading.s, options, done)
 end
 
@@ -325,6 +351,7 @@ function read.DNSOverTLS(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DNSOverTLS", "s", calls.reading.s, options, done)
 end
 
@@ -332,6 +359,7 @@ function read.DNSSEC(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DNSSEC", "s", calls.reading.s, options, done)
 end
 
@@ -339,6 +367,7 @@ function read.DNSSECNegativeTrustAnchors(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DNSSECNegativeTrustAnchors", "as", reading.as, options, done)
 end
 
@@ -346,6 +375,7 @@ function read.DNSSECSupported(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DNSSECSupported", "b", calls.reading.b, options, done)
 end
 
@@ -452,6 +482,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

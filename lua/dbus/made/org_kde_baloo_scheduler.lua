@@ -23,6 +23,7 @@ function call.suspend(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "suspend", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -31,6 +32,7 @@ function call.resume(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "resume", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -39,6 +41,7 @@ function call.getRemainingTime(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(getRemainingTimeAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "getRemainingTime", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "u", function(from)
 		--: is(from, wire.Reader)
@@ -52,6 +55,7 @@ function call.checkUnindexedFiles(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "checkUnindexedFiles", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -60,6 +64,7 @@ function call.checkStaleIndexEntries(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "checkStaleIndexEntries", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -68,6 +73,7 @@ function call.getBatchSize(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(getBatchSizeAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "getBatchSize", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "u", function(from)
 		--: is(from, wire.Reader)
@@ -80,6 +86,7 @@ end
 function hear.stateChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(stateChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "stateChanged", "i", function(from)
 		--: is(from, wire.Reader)
 		local all = { state = from:i() }
@@ -92,6 +99,7 @@ function read.state(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "state", "i", calls.reading.i, options, done)
 end
 
@@ -126,6 +134,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

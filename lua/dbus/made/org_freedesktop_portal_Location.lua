@@ -33,6 +33,7 @@ end
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
@@ -41,6 +42,7 @@ function call.CreateSession(object, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(CreateSessionAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CreateSession", signature = "a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -60,6 +62,7 @@ function call.Start(object, session_handle, parent_window, options_, options, do
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(StartAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Start", signature = "osa{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -77,6 +80,7 @@ end
 function hear.LocationUpdated(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(LocationUpdatedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "LocationUpdated", "oa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { session_handle = from:o(), location = reading.aDsvE(from) }
@@ -89,6 +93,7 @@ function read.version(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
 end
 
@@ -123,6 +128,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

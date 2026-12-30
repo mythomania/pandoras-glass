@@ -72,6 +72,7 @@ function read.Unit(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Unit", "s", calls.reading.s, options, done)
 end
 
@@ -79,6 +80,7 @@ function read.TimersMonotonic(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_stt)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "TimersMonotonic", "a(stt)", reading.aSsttE, options, done)
 end
 
@@ -86,6 +88,7 @@ function read.TimersCalendar(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_sst)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "TimersCalendar", "a(sst)", reading.aSsstE, options, done)
 end
 
@@ -93,6 +96,7 @@ function read.OnClockChange(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OnClockChange", "b", calls.reading.b, options, done)
 end
 
@@ -100,6 +104,7 @@ function read.OnTimezoneChange(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OnTimezoneChange", "b", calls.reading.b, options, done)
 end
 
@@ -107,6 +112,7 @@ function read.NextElapseUSecRealtime(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NextElapseUSecRealtime", "t", calls.reading.t, options, done)
 end
 
@@ -114,6 +120,7 @@ function read.NextElapseUSecMonotonic(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NextElapseUSecMonotonic", "t", calls.reading.t, options, done)
 end
 
@@ -121,6 +128,7 @@ function read.LastTriggerUSec(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LastTriggerUSec", "t", calls.reading.t, options, done)
 end
 
@@ -128,6 +136,7 @@ function read.LastTriggerUSecMonotonic(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LastTriggerUSecMonotonic", "t", calls.reading.t, options, done)
 end
 
@@ -135,6 +144,7 @@ function read.Result(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Result", "s", calls.reading.s, options, done)
 end
 
@@ -142,6 +152,7 @@ function read.AccuracyUSec(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "AccuracyUSec", "t", calls.reading.t, options, done)
 end
 
@@ -149,6 +160,7 @@ function read.RandomizedDelayUSec(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RandomizedDelayUSec", "t", calls.reading.t, options, done)
 end
 
@@ -156,6 +168,7 @@ function read.RandomizedOffsetUSec(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RandomizedOffsetUSec", "t", calls.reading.t, options, done)
 end
 
@@ -163,6 +176,7 @@ function read.FixedRandomDelay(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "FixedRandomDelay", "b", calls.reading.b, options, done)
 end
 
@@ -170,6 +184,7 @@ function read.Persistent(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Persistent", "b", calls.reading.b, options, done)
 end
 
@@ -177,6 +192,7 @@ function read.WakeSystem(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "WakeSystem", "b", calls.reading.b, options, done)
 end
 
@@ -184,6 +200,7 @@ function read.RemainAfterElapse(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RemainAfterElapse", "b", calls.reading.b, options, done)
 end
 
@@ -191,6 +208,7 @@ function read.DeferReactivation(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DeferReactivation", "b", calls.reading.b, options, done)
 end
 
@@ -327,6 +345,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

@@ -71,6 +71,7 @@ function M.chosen(types)
 	--: is(out, List(String)); is(is_in, Set(String)); is(others, List(String))
 	local function add(type_)
 		--: is(type_, String)
+		--: returns()
 		if there[type_] and not is_in[type_] then out[#out + 1], is_in[type_] = type_, true end
 	end
 	for _, one in ipairs(types) do if one:find("^application/x%-pdog%-") then add(one) end end

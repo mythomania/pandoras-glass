@@ -47,6 +47,7 @@ local function trash(o)
 	-- What Windows has noted of a "$R…" is in the "$I…" beside it. Microsoft doesn't say so, and what is left without the other isn't shown.
 	local function forget(path)
 		--: is(path, String)
+		--: returns()
 		local place, name = path:match("^(.*/)%$R([^/]+)$")
 		if place and name then files.remove(place .. "$I" .. name) end
 	end

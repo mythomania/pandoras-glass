@@ -59,6 +59,7 @@ end
 
 function Cursor:set(shape)
 	--: is(shape, String)
+	--: returns()
 	if shape == self.shape and not self.hidden then return end
 	self.shape, self.hidden = shape, false
 	self:apply()

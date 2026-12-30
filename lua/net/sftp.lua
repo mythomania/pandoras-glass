@@ -49,6 +49,7 @@ function M.service(text)
 	for _, field in ipairs(own_attributes and own_attributes.all or {}) do if field.flag and field.name ~= "extended_count" then attributes[#attributes + 1] = field end end
 	local function bit_of(field)
 		--: is(field, packets.Field)
+		--: returns(Number)
 		-- The draft calls one of them by two names: SSH_FILEXFER_ACMODTIME and SSH_FILEXFER_ATTR_ACMODTIME.
 		local name = field.flag or ""
 		return numbers[name] or numbers[(name:gsub("^SSH_FILEXFER_", "SSH_FILEXFER_ATTR_"))] or 0
@@ -56,6 +57,7 @@ function M.service(text)
 	local function has(flags, one)
 		--: is(flags, Number)
 		--: is(one, Number)
+		--: returns(Boolean)
 		return one > 0 and math.floor(flags / one) % 2 == 1
 	end
 	local EXTENDED = numbers.SSH_FILEXFER_ATTR_EXTENDED or 0
@@ -139,6 +141,7 @@ function M.service(text)
 		--: is(own_gives, types.Type)
 		--: is(effect, OneOf("none", "once", "each", "unknown"))
 		--: is(is_in_parts, Boolean)
+		--: returns()
 		operations[#operations + 1] = { name = name, about = about, takes = { is = "record", fields = takes, others = nil }, gives = own_gives, effect = effect, is_in_parts = is_in_parts, is_old = false }
 	end
 	add("get", "A whole file, or from `offset` on, and at most `count` bytes.", { path, { name = "offset", type = NUMBER, is_required = false }, { name = "count", type = NUMBER, is_required = false } }, BYTES, "none", true)
@@ -175,6 +178,7 @@ local function open(tools, reach, read)
 		local give_up
 		local function finish(why)
 			--: is(why, String)
+			--: returns()
 			if is_over then return end
 			is_over = true
 			tools.wake(give_up, nil)
@@ -189,6 +193,7 @@ local function open(tools, reach, read)
 		local function send(name, body)
 			--: is(name, String)
 			--: is(body, String)
+			--: returns()
 			local own = link
 			if own then own:send(packets.number(#body + 1, 4) .. string.char(numbers[MARK .. name] or 0) .. body) end
 		end
@@ -280,11 +285,13 @@ end
 -- Whether it's only the end of what is read.
 local function is_end(trouble)
 	--: is(trouble, Optional(services.Outcome))
+	--: returns(Boolean)
 	return trouble ~= nil and trouble.is == "refused" and trouble.code == "EOF"
 end
 
 local function get(job)
 	--: is(job, Job)
+	--: returns()
 	local session, part, progress = job.session, job.hearing.part, job.hearing.progress
 	session.ask("open", { filename = job.arguments.path, pflags = { is = "list", items = { "read" } } }, function(trouble, handle)
 		if trouble then return job.ended(trouble) end
@@ -296,6 +303,7 @@ local function get(job)
 		--: is(pieces, Map(Number, String)); is(whole, List(String))
 		local function finish(outcome)
 			--: is(outcome, services.Outcome)
+			--: returns()
 			if is_done then return end
 			is_done = true
 			session.ask("close", { handle = handle }, function() end)
@@ -351,6 +359,7 @@ end
 
 local function put(job)
 	--: is(job, Job)
+	--: returns()
 	local session, progress = job.session, job.hearing.progress
 	local content = job.arguments.content
 	local text = type(content) == "string" and content or ""
@@ -363,6 +372,7 @@ local function put(job)
 		local at, left, is_done, written = 1, 0, false, 0
 		local function finish(outcome)
 			--: is(outcome, services.Outcome)
+			--: returns()
 			if is_done then return end
 			is_done = true
 			-- Some errors come only now.
@@ -389,6 +399,7 @@ end
 
 local function list(job)
 	--: is(job, Job)
+	--: returns()
 	local session, part = job.session, job.hearing.part
 	session.ask("opendir", { path = job.arguments.path }, function(trouble, handle)
 		if trouble then return job.ended(trouble) end
@@ -396,6 +407,7 @@ local function list(job)
 		--: is(all, List(Json))
 		local function finish(outcome)
 			--: is(outcome, services.Outcome)
+			--: returns()
 			session.ask("close", { handle = handle }, function() end)
 			job.ended(outcome)
 		end
@@ -422,6 +434,7 @@ end
 local RENAME_OVER = "posix-rename@openssh.com"
 local function rename_over(job)
 	--: is(job, Job)
+	--: returns()
 	local session, from, to = job.session, job.arguments.oldpath, job.arguments.newpath
 	if type(from) ~= "string" or type(to) ~= "string" then return end
 	if not session.can(RENAME_OVER) then return job.ended({ is = "refused", code = "OP_UNSUPPORTED", why = "the server can't replace a file in one step", value = NULL }) end
@@ -442,6 +455,7 @@ function M.connect(tools, reach, read)
 		local is_over, was_sent = false, false
 		local function ended(outcome)
 			--: is(outcome, services.Outcome)
+			--: returns()
 			if not is_over then is_over = true hearing.ended(outcome) end
 		end
 		local problems = services.checked(read.about, name, arguments)

@@ -8,7 +8,7 @@
 local outside = ...
 local mistakes = require("annotated_lua.tests.mistakes")
 
-local FILES = { "annotations", "assigned", "check", "checker", "closing", "definitions", "filled", "generics", "interface", "kept", "library", "names", "parameters", "paths",
+local FILES = { "annotations", "assigned", "check", "checker", "closing", "definitions", "filled", "generics", "interface", "kept", "library", "lua_library", "names", "parameters", "paths",
 	"patterns", "reasons", "scan", "types", "uses", "walk", "workers" }
 
 -- The quick tests first, as the first that fails ends it.
@@ -83,18 +83,33 @@ local function modules(planted)
 	return globals.require, load
 end
 
-local function run(test)
-	local _, load = modules(planted)
+local function planted_source(planted)
+	return planted.source:sub(1, planted.from - 1) .. planted.text .. planted.source:sub(planted.to + 1)
+end
+-- What a test or the runner gets, with the mistake or without. The checker gets lua_library.lua from there.
+local function given_with(planted)
 	local given = {}
 	for name, value in pairs(outside) do
 		given[name] = value
 	end
+	if planted and planted.file == "lua_library" then
+		given.names = {}
+		for name, value in pairs(outside.names) do
+			given.names[name] = value
+		end
+		given.names.library = { path = outside.names.library.path, source = planted_source(planted) }
+	end
+	return given
+end
+
+local function run(test)
+	local _, load = modules(planted)
+	local given = given_with(planted)
 	given.arguments = type(test[2]) == "number" and { seed, tostring(test[2]) } or { test[2] }
 	-- That one loads the checker from what it reads, as it runs check.lua, which no file can require.
 	if planted and test[1] == "kept" then
 		function given.read(path)
-			return path == outside.directory .. planted.file .. ".lua" and planted.source:sub(1, planted.from - 1) .. planted.text
-				.. planted.source:sub(planted.to + 1) or outside.read(path)
+			return path == outside.directory .. planted.file .. ".lua" and planted_source(planted) or outside.read(path)
 		end
 	end
 	local printed = {}
@@ -112,7 +127,7 @@ end
 -- The errors of a program's sources as text, with the mistake or without.
 local function errors_of(planted)
 	local ran, check = pcall(function()
-		return (modules(planted))("annotated_lua.tests.runner")(outside)
+		return (modules(planted))("annotated_lua.tests.runner")(given_with(planted))
 	end)
 	return function(sources)
 		if not ran then

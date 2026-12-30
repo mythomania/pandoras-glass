@@ -258,6 +258,7 @@ end
 
 local function quieted_attributes(element)
 	--: is(element, tree.Element)
+	--: returns()
 	local kept = {}
 	--: is(kept, Map(String, String))
 	for name, value in pairs(element.attributes) do
@@ -284,6 +285,7 @@ end
 -- What is in a <style> is written as it is, so that nothing in it may look like a tag: in another place than it was, it could be one. "\3c " is "<" in CSS.
 local function quieted_style(element)
 	--: is(element, tree.Element)
+	--: returns()
 	for _, node in ipairs(element.nodes) do
 		if node.is == "text" then node.text = node.text:gsub("<([%a/!?])", "\\3c %1") else continue end
 	end

@@ -82,6 +82,7 @@ local function sized(tracks, gap, needs)
 	for i, track in ipairs(tracks) do base[i], limit[i] = track.fixed or 0, track.fixed or huge end
 	local function shares(need)
 		--: is(need, Need)
+		--: returns(Number)
 		local all = 0
 		for i = need.first, need.last do
 			local track = tracks[i]
@@ -101,6 +102,7 @@ local function sized(tracks, gap, needs)
 	local function grow(sizes, more)
 		--: is(sizes, Map(Number, Number))
 		--: is(more, Map(Number, Number))
+		--: returns()
 		for i in ipairs(tracks) do sizes[i] = (sizes[i] or 0) + (more[i] or 0) end
 	end
 	for length = 2, longest do
@@ -108,10 +110,12 @@ local function sized(tracks, gap, needs)
 		--: is(more, Map(Number, Number))
 		local function plan(got)
 			--: is(got, Map(Number, Number))
+			--: returns()
 			for i in ipairs(tracks) do more[i] = max(more[i] or 0, got[i] or 0) end
 		end
 		local function each(f)
 			--: is(f, Function({ Need }, {}))
+			--: returns()
 			for _, need in ipairs(needs) do
 				if need.last - need.first + 1 == length and shares(need) == 0 then f(need) end
 			end

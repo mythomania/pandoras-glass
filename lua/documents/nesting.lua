@@ -26,6 +26,7 @@ function M.nested(text, marks, escape, how)
 	-- Ends what ends before or at this byte.
 	local function close(to)
 		--: is(to, Number)
+		--: returns()
 		while true do
 			local next_at = nil
 			--: is(next_at, Optional(Number))

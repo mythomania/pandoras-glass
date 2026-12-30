@@ -13,6 +13,7 @@ local ceil = math.ceil
 -- What follows such a struct is aligned to 8 bytes.
 local function up(size)
 	--: is(size, Number)
+	--: returns(Number)
 	return ceil(size / 8) * 8
 end
 
@@ -24,12 +25,14 @@ return function(layout)
 	-- The bytes needed for `count` descriptors.
 	function records.room(count)
 		--: is(count, Number)
+		--: returns(Number)
 		return head + up(count * 4)
 	end
 
 	-- Writes the struct, which must be all zeros. Returns its length in bytes.
 	function records.write(words, numbers)
 		--: is(words, Words); is(numbers, List(Number))
+		--: returns(Number)
 		if #numbers == 0 then
 			return 0
 		end
@@ -46,6 +49,7 @@ return function(layout)
 	-- The descriptors in the first `length` bytes, which C wrote.
 	function records.read(words, length)
 		--: is(words, Words); is(length, Number)
+		--: returns(List(Number))
 		local numbers = {}
 		--: is(numbers, List(Number))
 		local at = 0

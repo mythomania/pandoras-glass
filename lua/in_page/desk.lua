@@ -91,6 +91,7 @@ function M.new(browser, activated)
 				local style = root.style
 				local function put(name, value)
 					--: is(name, String); is(value, String)
+					--: returns()
 					if is_single then style.removeProperty(name) else style.setProperty(name, value) end
 				end
 				root.hidden = not at.is_shown
@@ -121,6 +122,7 @@ function M.new(browser, activated)
 
 	local function activate(id)
 		--: is(id, String)
+		--: returns()
 		local own = all[id]
 		if not own then return end
 		if stack:active() ~= id then
@@ -166,11 +168,13 @@ function M.new(browser, activated)
 	end
 	local function hold(e, by, done)
 		--: is(e, browsers.PointerEvent); is(by, Function({ Number, Number }, {})); is(done, Function({}, {}))
+		--: returns()
 		node.setPointerCapture(e.pointerId)
 		held = { pointer = e.pointerId, x = e.clientX, y = e.clientY, by = by, done = done }
 	end
 	local function drag(e)
 		--: is(e, browsers.PointerEvent)
+		--: returns()
 		if not held then return end
 		held.by(e.clientX - held.x, e.clientY - held.y)
 		place()

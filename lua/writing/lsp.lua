@@ -198,11 +198,7 @@ function M.helper(options)
 		local push = lsp_texts.framed(function(message)
 			local own_peer = peer
 			if not own_peer or is_over then return end
-			local _, problem = attempt(function()
-				own_peer.got(message)
-				return true
-			end)
-			if problem then broken() end
+			if not pcall(function() own_peer.got(message) end) then broken() end
 		end, broken)
 		local run, why = program:run({ program = options.call.program, words = options.call.words, places = given }, { directory = work or options.place, environment = { "HOME=" .. (work and work.path or "/tmp") }, input = true, network = false, notes_files = nil,
 			limits = memory_bytes and { memory_bytes = memory_bytes, seconds = nil } or nil }, {
@@ -684,6 +680,7 @@ function M.helper(options)
 			local is_over = false
 			local function finish(result)
 				--: is(result, results.Trouble)
+				--: returns()
 				if is_over then return end
 				is_over = true
 				told(result)
@@ -692,6 +689,7 @@ function M.helper(options)
 			local function stop() finish(no_server()) end
 			local function hear(problems)
 				--: is(problems, List(Json))
+				--: returns()
 				if is_over then return end
 				own.stops[stop] = nil
 				if not is_current() then return finish(trouble()) end

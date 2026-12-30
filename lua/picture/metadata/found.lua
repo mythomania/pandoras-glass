@@ -45,11 +45,10 @@ end
 function M.attempt_part(found, what, f)
 	--: is(found, Found); is(what, String); is(f, Function({}, {}))
 	--: returns()
-	local ok, why = attempt(function()
+	local ok, why = pcall(function()
 		f()
-		return true
 	end)
-	if not ok then M.fail(found, what, why or "") end
+	if not ok then M.fail(found, what, why) end
 end
 
 local IPTC = 0x0404

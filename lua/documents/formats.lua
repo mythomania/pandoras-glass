@@ -5,6 +5,7 @@ local M = {}
 
 local function add(id, name, file_extension)
 	--: is(id, String); is(name, String); is(file_extension, String)
+	--: returns()
 	M[id] = { name = name, file_extension = file_extension }
 end
 --: is(M, Map(String, documents.Format))

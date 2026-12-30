@@ -59,6 +59,7 @@ function M.read(document)
 	local function add(id, own)
 		--: is(id, String)
 		--: is(own, Fields)
+		--: returns()
 		local fields, places = {}, {}
 		--: is(fields, List(types.Field)); is(places, List(routes.Place))
 		for _, group in ipairs({ fields_of(own.parameters) or NONE, fields_of(top.parameters) or NONE }) do

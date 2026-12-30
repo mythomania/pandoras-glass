@@ -35,7 +35,7 @@ function M.open(s, is_file)
 	--: is(s, String); is(is_file, Boolean)
 	--: returns(Tiff)
 	local order = s:sub(1, 4)
-	if order ~= "II*\0" and order ~= "MM\0*" then error(order:find("^II%+") or order:find("^MM%z%+") and "BigTIFF isn't supported" or "it has no TIFF header", 0) end
+	if order ~= "II*\0" and order ~= "MM\0*" then error((order:find("^II%+") or order:find("^MM%z%+")) and "BigTIFF isn't supported" or "it has no TIFF header", 0) end
 	local is_little = order == "II*\0"
 	local tiff = { bytes = s, is_little = is_little, lists = {}, problems = {} } --: is(tiff, Tiff)
 	local seen = {} --: is(seen, Set(Number))
@@ -64,9 +64,11 @@ function M.open(s, is_file)
 			if inside and (tag.kind == 4 or tag.kind == 13) then
 				for i = 0, math.min(tag.count, MOST_LISTS) - 1 do
 					local why = nil --: is(why, Optional(String))
-					local _, trouble = attempt(function() return read_list(number(s, tag.at + i * 4, 4, is_little) + 1, inside, tag) end)
-					why = trouble
-					if why then tiff.problems[#tiff.problems + 1] = inside .. ": " .. why end
+					local worked, trouble = pcall(function() read_list(number(s, tag.at + i * 4, 4, is_little) + 1, inside, tag) end)
+					if not worked then
+						why = trouble
+						tiff.problems[#tiff.problems + 1] = inside .. ": " .. trouble
+					end
 				end
 			end
 		end
@@ -75,9 +77,9 @@ function M.open(s, is_file)
 	local at, count = number(s, 5, 4, is_little), 1
 	while at > 0 and count <= MOST_LISTS do
 		local here, name = at + 1, count == 1 and "Image" or not is_file and "Thumbnail" or "Page " .. count
-		local next_, why = attempt(function() return read_list(here, name, nil) end)
-		if why then tiff.problems[#tiff.problems + 1] = name .. ": " .. why end
-		at, count = next_ or 0, count + 1
+		local worked, next_ = pcall(function() return read_list(here, name, nil) end)
+		if not worked then tiff.problems[#tiff.problems + 1] = name .. ": " .. next_ end
+		at, count = worked and next_ or 0, count + 1
 	end
 	return tiff
 end
@@ -109,6 +111,7 @@ end
 
 local function float(value, exponent_bits, fraction_bits)
 	--: is(value, Number); is(exponent_bits, Number); is(fraction_bits, Number)
+	--: returns(Number)
 	local fraction = value % 2 ^ fraction_bits
 	local exponent = math.floor(value / 2 ^ fraction_bits) % 2 ^ exponent_bits
 	local sign, bias = value >= 2 ^ (exponent_bits + fraction_bits) and -1 or 1, 2 ^ (exponent_bits - 1) - 1
@@ -162,6 +165,7 @@ function M.without(tiff, drops)
 	local dropped = {} --: is(dropped, Set(Tag))
 	local function add(ranges, from, size)
 		--: is(ranges, List(Range)); is(from, Number); is(size, Number)
+		--: returns()
 		if size > 0 and from >= 1 and from + size - 1 <= #s then ranges[#ranges + 1] = { from = from, to = from + size - 1 } end
 	end
 	-- What follows each list in the main chain, once lists without any tag left are taken out of it.
@@ -208,6 +212,7 @@ function M.without(tiff, drops)
 	end
 	local function by_place(a, b)
 		--: is(a, Range); is(b, Range)
+		--: returns(Boolean)
 		return a.from < b.from
 	end
 	table.sort(gone, by_place)

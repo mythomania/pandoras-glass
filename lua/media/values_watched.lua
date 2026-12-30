@@ -15,6 +15,7 @@ function kinds.Point(_)
 end
 function texts.Point(value)
 	--: is(value, values.Point)
+	--: returns(String)
 	return watching.fields("Point", watching.field("at_seconds", watching.number_text(value.at_seconds)) .. watching.field("value", watching.number_text(value.value)) .. watching.field("to_next", watching.quoted(value.to_next)))
 end
 
@@ -25,6 +26,7 @@ function kinds.Moving(_)
 end
 function texts.Moving(value)
 	--: is(value, values.Moving)
+	--: returns(String)
 	return watching.fields("Moving", watching.field("points", watching.list_text(texts.Point)(value.points)))
 end
 
@@ -35,6 +37,7 @@ function kinds.Value(_)
 end
 function texts.Value(value)
 	--: is(value, values.Value)
+	--: returns(String)
 		if type(value) == "number" then return watching.number_text(value)
 		else return texts.Moving(value) end
 end

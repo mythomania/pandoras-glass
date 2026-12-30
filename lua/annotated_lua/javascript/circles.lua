@@ -8,7 +8,7 @@
 local MOST_ROUNDS = 12
 
 local function is_same(one, other)
-	return one == other or one.kind == other.kind and (one.kind == "nil" or one.kind == "prim" and one.name == other.name
+	return one == other or one.kind == other.kind and (one.kind == "nil" or one.kind == "prim" and one.plain == other.plain
 		or one.kind == "literal" and one.value == other.value)
 end
 local function is_same_list(list, other)

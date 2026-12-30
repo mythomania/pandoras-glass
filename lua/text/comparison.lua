@@ -41,6 +41,7 @@ Comparison.__index = Comparison
 
 function M.new(on, base, how, told)
 	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {}))
+	--: returns(Comparison)
 	local work = difference.new(base, on.content, how)
 	while not work:step(1e9) do end
 	return M.known(on, base, how, told, on.content, work.regions)
@@ -49,6 +50,7 @@ end
 -- after: what the text was when these regions were right.
 function M.known(on, base, how, told, after, regions)
 	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {})); is(after, pieces.Pieces); is(regions, List(difference.Region))
+	--: returns(Comparison)
 	local coloring, most = nil, nil --: is(coloring, Optional(colorings.Coloring)); is(most, Optional(Number))
 	local closed = nil --: is(closed, Optional(Function({}, {})))
 	local swap = nil --: is(swap, Optional(Function({}, {})))
@@ -62,6 +64,7 @@ end
 --: Edit = { from = Number, to = Number, text = String }
 function M.slowly(on, base, how, told, later, ready)
 	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {})); is(later, Function({ Function({}, {}) }, {})); is(ready, Function({ Comparison }, {}))
+	--: returns(Function({}, {}))
 	local after, work, missed, is_over = on.content, difference.new(base, on.content, how), {}, false --: is(missed, List(Edit))
 	local unfollow = on:follow(function(from, to, text) missed[#missed + 1] = { from = from, to = to, text = text } end)
 	local function go_on()
@@ -84,6 +87,7 @@ end
 
 function Comparison:replaced(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
+	--: returns()
 	local after = pieces.replaced(self.after, from, to, text)
 	local is_whole = false
 	self.regions, is_whole = difference.replaced(self.regions, self.base, after, from, to, #text, self.how, self.most)
@@ -95,6 +99,7 @@ end
 
 function Comparison:first(at)
 	--: is(at, Number)
+	--: returns(Number)
 	local regions = self.regions
 	local low, high = 1, #regions + 1
 	while low < high do
@@ -118,6 +123,7 @@ end
 
 function Comparison:base_text(region)
 	--: is(region, difference.Region)
+	--: returns(String)
 	return (pieces.between(self.base, region.from_before, region.to_before):gsub("\r?\n$", ""))
 end
 
@@ -139,6 +145,7 @@ end
 
 function Comparison:revert(region)
 	--: is(region, difference.Region)
+	--: returns()
 	if not self.on.can_change then return end
 	local text = pieces.between(self.base, region.from_before, region.to_before)
 	self.on:replace(region.from_after, region.to_after, text, "revert", region.from_after, region.from_after)
@@ -146,6 +153,7 @@ end
 
 function Comparison:base_replaced(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
+	--: returns()
 	self.base = pieces.replaced(self.base, from, to, text)
 	local coloring = self.coloring
 	if coloring then coloring:replaced(from, to, text) end
@@ -165,6 +173,7 @@ end
 
 function Comparison:set_how(how)
 	--: is(how, difference.How)
+	--: returns()
 	local work = difference.new(self.base, self.after, how)
 	while not work:step(1e9) do end
 	self.how, self.regions, self.stamp = how, work.regions, self.stamp + 1
@@ -180,6 +189,7 @@ function Comparison:folds()
 	if #regions == 0 then return out end
 	local function line_of(place)
 		--: is(place, Number)
+		--: returns(Number)
 		return (pieces.before(content, place, pieces.lines)[1] or 0) + 1
 	end
 	for i = 1, #regions + 1 do
@@ -203,6 +213,7 @@ end
 
 function Comparison:unfold(from)
 	--: is(from, Number)
+	--: returns()
 	self.unfolded[#self.unfolded + 1], self.stamp = from, self.stamp + 1
 	self.told()
 end

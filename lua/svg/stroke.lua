@@ -87,6 +87,7 @@ function M.polygons(given, o)
 	-- The part of a circle from one direction to another, the points between them only.
 	local function around(polygon, x, y, from, over)
 		--: is(polygon, Polygon); is(x, Number); is(y, Number); is(from, Number); is(over, Number)
+		--: returns()
 		local pieces = ceil(abs(over) / step)
 		for i = 1, pieces - 1 do
 			local angle = from + over * i / pieces
@@ -96,6 +97,7 @@ function M.polygons(given, o)
 	-- dx, dy: the direction in which the line ends there.
 	local function cap(x, y, dx, dy)
 		--: is(x, Number); is(y, Number); is(dx, Number); is(dy, Number)
+		--: returns()
 		local nx, ny = -dy * half, dx * half
 		if o.cap == "square" then
 			local ex, ey = dx * half, dy * half
@@ -109,6 +111,7 @@ function M.polygons(given, o)
 	end
 	local function join(x, y, ax, ay, bx, by, is_corner)
 		--: is(x, Number); is(y, Number); is(ax, Number); is(ay, Number); is(bx, Number); is(by, Number); is(is_corner, Boolean)
+		--: returns()
 		local cross, dot = ax * by - ay * bx, ax * bx + ay * by
 		if abs(cross) < 1e-9 and dot > 0 then return end
 		-- The outer side is the one that the line turns away from.

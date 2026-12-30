@@ -29,6 +29,7 @@ local writing = {}
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
@@ -38,6 +39,7 @@ function call.SetType(object, type_, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetType", signature = "sa{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -52,6 +54,7 @@ function call.SetName(object, name, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetName", signature = "sa{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -66,6 +69,7 @@ function call.SetUUID(object, uuid, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetUUID", signature = "sa{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -80,6 +84,7 @@ function call.SetFlags(object, flags, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetFlags", signature = "ta{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -94,6 +99,7 @@ function call.Resize(object, size, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Resize", signature = "ta{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -107,6 +113,7 @@ function call.Delete(object, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Delete", signature = "a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -118,6 +125,7 @@ function read.Number(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Number", "u", calls.reading.u, options, done)
 end
 
@@ -125,6 +133,7 @@ function read.Type(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Type", "s", calls.reading.s, options, done)
 end
 
@@ -132,6 +141,7 @@ function read.Flags(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Flags", "t", calls.reading.t, options, done)
 end
 
@@ -139,6 +149,7 @@ function read.Offset(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Offset", "t", calls.reading.t, options, done)
 end
 
@@ -146,6 +157,7 @@ function read.Size(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Size", "t", calls.reading.t, options, done)
 end
 
@@ -153,6 +165,7 @@ function read.Name(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Name", "s", calls.reading.s, options, done)
 end
 
@@ -160,6 +173,7 @@ function read.UUID(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "UUID", "s", calls.reading.s, options, done)
 end
 
@@ -167,6 +181,7 @@ function read.Table(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Table", "o", calls.reading.o, options, done)
 end
 
@@ -174,6 +189,7 @@ function read.IsContainer(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IsContainer", "b", calls.reading.b, options, done)
 end
 
@@ -181,6 +197,7 @@ function read.IsContained(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IsContained", "b", calls.reading.b, options, done)
 end
 
@@ -269,6 +286,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

@@ -319,6 +319,7 @@ function M.parse(format, text)
 	local number = 0
 	local function note(what)
 		--: is(what, String)
+		--: returns()
 		notes[#notes + 1] = "line " .. number .. ": " .. what
 	end
 	local function put(open, name, value, is_many)
@@ -326,6 +327,7 @@ function M.parse(format, text)
 		--: is(name, String)
 		--: is(value, Json)
 		--: is(is_many, Boolean)
+		--: returns()
 		local items = open.repeated[name]
 		if is_many and items then items[#items + 1] = value
 		elseif is_many then
@@ -412,6 +414,7 @@ function M.write(format, value, name)
 	--: is(lines, List(String))
 	local function add(line)
 		--: is(line, String)
+		--: returns()
 		-- Not in the middle of a character, which RFC 6350 forbids.
 		local at, width = 1, WIDTH
 		while #line - at + 1 > width do
@@ -425,6 +428,7 @@ function M.write(format, value, name)
 	local function text_of(property, own)
 		--: is(property, Property)
 		--: is(own, Json)
+		--: returns(String)
 		local function one(each)
 			--: is(each, Json)
 			--: returns(String)

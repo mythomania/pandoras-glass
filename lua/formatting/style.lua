@@ -453,6 +453,7 @@ local function every_truth(some, neighbors, each)
 	local chosen = {} --: is(chosen, List(Boolean))
 	local function possible(index, value)
 		--: is(index, Number); is(value, Boolean)
+		--: returns(Boolean)
 		local own = atoms[index]
 		if not own then return false end
 		local kinds = own.is == "next is" and neighbors.next or own.is == "last is" and neighbors.last or nil
@@ -527,6 +528,7 @@ function M.faults(style, questions)
 	local faults = {} --: is(faults, List(Fault))
 	local function fault(about, message)
 		--: is(about, String); is(message, String)
+		--: returns()
 		faults[#faults + 1] = { about = about, message = message }
 	end
 	local ties = M.new_ties()
@@ -535,6 +537,7 @@ function M.faults(style, questions)
 	local seen = {} --: is(seen, Set(String))
 	local function check_names(names)
 		--: is(names, Optional(Names))
+		--: returns()
 		for _, name in ipairs(names and names.list or {}) do
 			if not questions.names[name] and not seen[name] then
 				seen[name] = true
@@ -544,6 +547,7 @@ function M.faults(style, questions)
 	end
 	local function check_where(where)
 		--: is(where, Where)
+		--: returns()
 		check_names(where.inside)
 		check_names(where.after)
 		check_names(where.before)

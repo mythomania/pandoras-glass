@@ -49,7 +49,7 @@ return function(types)
 		if type.kind == "literal" then
 			return KINDS[type.base.name]
 		elseif type.kind == "prim" then
-			return KINDS[type.name]
+			return KINDS[type.plain]
 		end
 		return (type.kind == "nil" or type.kind == "table" or type.kind == "function") and type.kind or nil
 	end
@@ -133,7 +133,8 @@ return function(types)
 			local fits = false
 			for _, one in ipairs(members_of(wanted)) do
 				local is_new = member.kind == "table" and one.kind == "table" and member.open
-				fits = fits or is_new or member.kind == "var" and can_be(member, wanted, seen) or types.is_a(member, one) ~= false
+				-- A variable that is wanted can still be anything.
+				fits = fits or is_new or one.kind == "var" or member.kind == "var" and can_be(member, wanted, seen) or types.is_a(member, one) ~= false
 			end
 			if not fits then
 				return false

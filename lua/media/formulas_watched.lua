@@ -17,6 +17,7 @@ local function values_watcher(watcher)
 end
 local function kind_values_Moving(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(values.Moving, values.Moving))
 	return values_watched.kinds.Moving(values_watcher(watcher))
 end
 
@@ -27,6 +28,7 @@ function kinds.Channel(_)
 end
 function texts.Channel(value)
 	--: is(value, formulas.Channel)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -37,6 +39,7 @@ function kinds.ColorOf(_)
 end
 function texts.ColorOf(value)
 	--: is(value, formulas.ColorOf)
+	--: returns(String)
 	return watching.fields("ColorOf", watching.field("picture", watching.number_text(value.picture)) .. watching.field("channel", texts.Channel(value.channel)))
 end
 
@@ -47,6 +50,7 @@ function kinds.Across(_)
 end
 function texts.Across(_)
 	--: is(_, formulas.Across)
+	--: returns(String)
 	return "Across"
 end
 
@@ -57,6 +61,7 @@ function kinds.Down(_)
 end
 function texts.Down(_)
 	--: is(_, formulas.Down)
+	--: returns(String)
 	return "Down"
 end
 
@@ -67,6 +72,7 @@ function kinds.Seconds(_)
 end
 function texts.Seconds(_)
 	--: is(_, formulas.Seconds)
+	--: returns(String)
 	return "Seconds"
 end
 
@@ -77,6 +83,7 @@ function kinds.Sum(_)
 end
 function texts.Sum(value)
 	--: is(value, formulas.Sum)
+	--: returns(String)
 	return watching.fields("Sum", watching.field("of", watching.list_text(texts.Formula)(value.of)))
 end
 
@@ -87,6 +94,7 @@ function kinds.Product(_)
 end
 function texts.Product(value)
 	--: is(value, formulas.Product)
+	--: returns(String)
 	return watching.fields("Product", watching.field("of", watching.list_text(texts.Formula)(value.of)))
 end
 
@@ -97,6 +105,7 @@ function kinds.Least(_)
 end
 function texts.Least(value)
 	--: is(value, formulas.Least)
+	--: returns(String)
 	return watching.fields("Least", watching.field("of", watching.list_text(texts.Formula)(value.of)))
 end
 
@@ -107,6 +116,7 @@ function kinds.Greatest(_)
 end
 function texts.Greatest(value)
 	--: is(value, formulas.Greatest)
+	--: returns(String)
 	return watching.fields("Greatest", watching.field("of", watching.list_text(texts.Formula)(value.of)))
 end
 
@@ -117,6 +127,7 @@ function kinds.Difference(_)
 end
 function texts.Difference(value)
 	--: is(value, formulas.Difference)
+	--: returns(String)
 	return watching.fields("Difference", watching.field("a", texts.Formula(value.a)) .. watching.field("b", texts.Formula(value.b)))
 end
 
@@ -127,6 +138,7 @@ function kinds.Quotient(_)
 end
 function texts.Quotient(value)
 	--: is(value, formulas.Quotient)
+	--: returns(String)
 	return watching.fields("Quotient", watching.field("a", texts.Formula(value.a)) .. watching.field("b", texts.Formula(value.b)))
 end
 
@@ -137,6 +149,7 @@ function kinds.Power(_)
 end
 function texts.Power(value)
 	--: is(value, formulas.Power)
+	--: returns(String)
 	return watching.fields("Power", watching.field("base", texts.Formula(value.base)) .. watching.field("exponent", texts.Formula(value.exponent)))
 end
 
@@ -147,6 +160,7 @@ function kinds.Sine(_)
 end
 function texts.Sine(value)
 	--: is(value, formulas.Sine)
+	--: returns(String)
 	return watching.fields("Sine", watching.field("of_radians", texts.Formula(value.of_radians)))
 end
 
@@ -157,6 +171,7 @@ function kinds.IfLess(_)
 end
 function texts.IfLess(value)
 	--: is(value, formulas.IfLess)
+	--: returns(String)
 	return watching.fields("IfLess", watching.field("a", texts.Formula(value.a)) .. watching.field("b", texts.Formula(value.b)) .. watching.field("then_", texts.Formula(value.then_)) .. watching.field("otherwise", texts.Formula(value.otherwise)))
 end
 
@@ -167,6 +182,7 @@ function kinds.Formula(_)
 end
 function texts.Formula(value)
 	--: is(value, formulas.Formula)
+	--: returns(String)
 		if type(value) == "number" then return watching.number_text(value)
 		elseif value.is == "moving" then return values_watched.texts.Moving(value)
 		elseif value.is == "color of" then return texts.ColorOf(value)

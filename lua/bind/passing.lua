@@ -28,6 +28,7 @@ local passing = {}
 -- Lists the numbers and addresses that a type consists of. Returns whether all are known.
 local function add_leaves(list, type, offset)
 	--: is(list, List(Leaf)); is(type, Type); is(offset, Number)
+	--: returns(Boolean)
 	local target = resolve(type)
 	local record, to = target.record, target.to
 	if target.kind == "record" then
@@ -64,6 +65,7 @@ local INTEGERS = { [1] = "uint8_t", [2] = "uint16_t", [4] = "uint32_t", [8] = "u
 
 function passing.integer(record)
 	--: is(record, Record)
+	--: returns(Optional(String))
 	local leaves = {}
 	--: is(leaves, List(Leaf))
 	local type = { kind = "record", size = record.size, unsigned = false, record = record, variadic = false, const = false }
@@ -82,6 +84,7 @@ end
 -- A struct in general registers, 8 bytes in each.
 local function in_words(size)
 	--: is(size, Number)
+	--: returns(Optional(List(Piece)))
 	local list = {}
 	--: is(list, List(Piece))
 	for offset = 0, size - 1, 8 do
@@ -97,6 +100,7 @@ end
 -- 3.2.3: "The size of each argument gets rounded up to eightbytes", each of which has a class of its own.
 local function on_x86_64(leaves, size)
 	--: is(leaves, List(Leaf)); is(size, Number)
+	--: returns(Optional(List(Piece)))
 	local list = in_words(size)
 	for _, piece in ipairs(list or {}) do
 		local is_float = true
@@ -115,6 +119,7 @@ end
 -- 5.9.5.1: a Homogeneous Floating-point Aggregate has up to four members, all of the same type.
 local function is_homogeneous(leaves)
 	--: is(leaves, List(Leaf))
+	--: returns(Boolean)
 	local first = leaves[1]
 	local is_one = #leaves <= 4
 	for _, leaf in ipairs(leaves) do
@@ -126,6 +131,7 @@ end
 -- 6.8.2, B.3 and C.2: a Homogeneous Floating-point Aggregate has one register for each of its members.
 local function on_aarch64(leaves, size)
 	--: is(leaves, List(Leaf)); is(size, Number)
+	--: returns(Optional(List(Piece)))
 	if not is_homogeneous(leaves) then
 		return in_words(size)
 	end

@@ -42,6 +42,7 @@ return function(tools, service, program_name)
 	local function show(notification, told)
 		--: is(notification, notifiers.Notification)
 		--: is(told, results.Told(notifiers.Reaction))
+		--: returns(results.Running)
 		local steps = results.steps()
 		abilities(steps, told, function(can)
 			local id, is_over, is_unwanted, chosen = nil, false, false, nil
@@ -50,6 +51,7 @@ return function(tools, service, program_name)
 			--: is(stops, List(Function({}, {}))); is(early, List(Function({}, {})))
 			local function finish(result)
 				--: is(result, results.Result(notifiers.Reaction))
+				--: returns()
 				if is_over then return end
 				is_over = true
 				for _, stop in ipairs(stops) do stop() end
@@ -57,11 +59,13 @@ return function(tools, service, program_name)
 			end
 			local function lost(problem)
 				--: is(problem, Optional(problems.Problem))
+				--: returns()
 				finish({ is = "unclear", why = problem and problem.text or "the outcome is unknown" })
 			end
 			-- It can be chosen or closed before the answer with its number is here.
 			local function once_known(f)
 				--: is(f, Function({}, {}))
+				--: returns()
 				if id then f() else early[#early + 1] = f end
 			end
 			stops[#stops + 1] = made.hear.ActionInvoked(object, function(signal, problem)
@@ -85,6 +89,7 @@ return function(tools, service, program_name)
 			stops[#stops + 1] = object.there(function(is_there, problem) if not is_there then lost(problem) end end)
 			local function take_back(own)
 				--: is(own, Number)
+				--: returns()
 				made.call.CloseNotification(object, own, OPTIONS, function() end)
 				finish({ is = "stopped" })
 			end

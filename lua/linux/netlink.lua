@@ -68,6 +68,7 @@ return function(opts)
 
 	local function of_errno(code)
 		--: is(code, Number)
+		--: returns(Trouble)
 		local text = c.strerror(code) or "error " .. code
 		if code == c.EPERM or code == c.EACCES then return trouble("refused", text, code) end
 		return trouble(code == c.EOPNOTSUPP and "missing" or "failed", text, code)
@@ -78,6 +79,7 @@ return function(opts)
 
 	local function finish(self, number, why)
 		--: is(self, Connection); is(number, Number); is(why, Optional(Trouble))
+		--: returns()
 		local own = self.waiting[number]
 		self.waiting[number] = nil
 		if own then own.done(not why and own.answers or nil, why) end
@@ -85,6 +87,7 @@ return function(opts)
 
 	local function send(self, question)
 		--: is(self, Connection); is(question, Question)
+		--: returns()
 		self.last = self.last + 1
 		local number, fd = self.last, self.fd
 		local bytes, why = self.family:ask(question.name, question.how, question.fields, number, self.kind)
@@ -97,6 +100,7 @@ return function(opts)
 
 	local function receive(self)
 		--: is(self, Connection)
+		--: returns()
 		local fd = self.fd
 		if not fd then return end
 		local room = memory.Bytes(ROOM)
@@ -152,6 +156,7 @@ return function(opts)
 
 	function Connection:call(name, how, fields, done)
 		--: is(self, Connection); is(name, String); is(how, String); is(fields, Map(String, Value)); is(done, Done)
+		--: returns()
 		local question = { name = name, how = how, fields = fields, done = done }
 		--: is(question, Question)
 		if self.is_ready then send(self, question) else self.queue[#self.queue + 1] = question end
@@ -159,6 +164,7 @@ return function(opts)
 
 	local function join(self, group, heard, done)
 		--: is(self, Connection); is(group, String); is(heard, Heard); is(done, Listened)
+		--: returns()
 		local number, fd = self.groups[group], self.fd
 		if not number or not fd then return done(trouble(self.family.groups[group] and "missing" or "wrong", self.family.name .. " has no group " .. group, 0)) end
 		local value = memory.UInt32s(1)
@@ -171,6 +177,7 @@ return function(opts)
 
 	function Connection:listen(group, heard, done)
 		--: is(self, Connection); is(group, String); is(heard, Heard); is(done, Listened)
+		--: returns()
 		if self.is_ready then return join(self, group, heard, done) end
 		-- As a question, so that it waits for its turn.
 		self.on_ready[#self.on_ready + 1] = function() join(self, group, heard, done) end
@@ -185,6 +192,7 @@ return function(opts)
 
 	local function ready(self)
 		--: is(self, Connection)
+		--: returns()
 		self.is_ready = true
 		local queue, on_ready = self.queue, self.on_ready
 		self.queue, self.on_ready = {}, {}

@@ -70,17 +70,18 @@ return function(opts)
 	local function run(what, f)
 		--: is(what, String)
 		--: is(f, Function({}, {}))
-		local ok, why = attempt(function()
+		--: returns()
+		local ok, why = pcall(function()
 			f()
-			return true
 		end)
-		if not ok then opts.log(what .. ": " .. (why or "")) end
+		if not ok then opts.log(what .. ": " .. why) end
 	end
 
 	-- Runs f from the wait of the program.
 	local function soon(self, f)
 		--: is(self, Connection)
 		--: is(f, Function({}, {}))
+		--: returns()
 		self.soon[#self.soon + 1] = f
 		opts.sockets.wake(self.run_soon, now_ms())
 	end
@@ -92,6 +93,7 @@ return function(opts)
 	local function lose(self, why)
 		--: is(self, Connection)
 		--: is(why, String)
+		--: returns()
 		if self.phase == "lost" then return end
 		self.phase = "lost"
 		self.why = why
@@ -127,6 +129,7 @@ return function(opts)
 	-- Sends as much as there is room for, and the rest when there is.
 	local function flush(self)
 		--: is(self, Connection)
+		--: returns()
 		local socket = self.socket
 		if not socket then return end
 		while self.phase == "open" and self.sending[1] do
@@ -157,15 +160,15 @@ return function(opts)
 		--: returns(Optional(Number), Optional(String))
 		local body = wire.writer(memory)
 		local serial = self.serial + 1
-		local bytes, why = attempt(function()
+		local worked, bytes_or_why = pcall(function()
 			write(body)
 			return message.write(head, body, serial)
 		end)
-		if bytes and #body.fds > 0 and self.passes_fds == false then bytes, why = nil, "this bus passes no file descriptors on" end
-		if not bytes then
+		if not worked or #body.fds > 0 and self.passes_fds == false then
 			for _, fd in ipairs(body.fds) do opts.close(fd) end
-			return nil, why
+			return nil, worked and "this bus passes no file descriptors on" or bytes_or_why
 		end
+		local bytes = bytes_or_why
 		self.serial = serial
 		local one = { bytes = bytes, fds = body.fds }
 		--: is(one, Sending)
@@ -229,6 +232,7 @@ return function(opts)
 		--: is(signature, String)
 		--: is(write, Function({ Writer }, {}))
 		--: is(done, Done)
+		--: returns(Function({}, {}))
 		local request = { to = BUS, path = BUS_PATH, interface = BUS, member = member, signature = signature, write = write }
 		--: is(request, Request)
 		return self:call(request, done)
@@ -241,6 +245,7 @@ return function(opts)
 		--: is(member, String)
 		--: is(signature, String)
 		--: is(write, Function({ Writer }, {}))
+		--: returns(Optional(String))
 		if self.phase == "lost" then return self.why end
 		local _, why = send(self, { kind = SIGNAL, flags = SILENT, path = path, interface = interface, member = member, signature = signature }, write)
 		return why
@@ -250,9 +255,11 @@ return function(opts)
 
 	local function rule_text(rule)
 		--: is(rule, Rule)
+		--: returns(String)
 		local parts = { "type='signal'" }
 		local function add(key, value)
 			--: is(value, Optional(String))
+			--: returns()
 			-- "Match Rules": within quotes only the quote itself has to be written differently.
 			if value then parts[#parts + 1] = key .. "='" .. value:gsub("'", "'\\''") .. "'" end
 		end
@@ -272,6 +279,7 @@ return function(opts)
 		--: is(self, Connection)
 		--: is(rule, Rule)
 		--: is(got, Got)
+		--: returns(Boolean)
 		local head, from = got.message, rule.from
 		if from and from ~= head.sender then
 			local owner = self.owners[from]
@@ -330,6 +338,7 @@ return function(opts)
 	local function set_owner(owner, name)
 		--: is(owner, Owner)
 		--: is(name, Optional(String))
+		--: returns()
 		if owner.is_known and owner.name == name then return end
 		owner.name, owner.is_known = name, true
 		for _, each in ipairs({ unpack(owner.tells) }) do
@@ -414,9 +423,11 @@ return function(opts)
 
 	function Connection:state(tell)
 		--: is(tell, Function({ String, Optional(String) }, {}))
+		--: returns(Function({}, {}))
 		local is_stopped = false
 		local function hear(what, why)
 			--: is(why, Optional(String))
+			--: returns()
 			if not is_stopped then tell(what, why) end
 		end
 		if self.phase == "lost" then
@@ -430,6 +441,7 @@ return function(opts)
 
 	function Connection:answer(serve)
 		--: is(serve, Optional(Serve))
+		--: returns()
 		self.serve = serve
 	end
 
@@ -438,11 +450,13 @@ return function(opts)
 	local function answer_call(self, got)
 		--: is(self, Connection)
 		--: is(got, Got)
+		--: returns()
 		local head, is_answered = got.message, message.flag(got.message, SILENT)
 		local function reply(kind, name, signature, write)
 			--: is(name, Optional(String))
 			--: is(signature, String)
 			--: is(write, Function({ Writer }, {}))
+			--: returns()
 			if is_answered or self.phase == "lost" then return end
 			is_answered = true
 			local flags = SILENT
@@ -457,12 +471,11 @@ return function(opts)
 		--: is(call, Call)
 		local serve = self.serve
 		if not serve then return call.refuse(BUS .. ".Error.UnknownObject", "nothing is offered here") end
-		local ok, why = attempt(function()
+		local ok, why = pcall(function()
 			serve(call)
-			return true
 		end)
 		if not ok then
-			opts.log("answering a call: " .. (why or ""))
+			opts.log("answering a call: " .. why)
 			call.refuse(BUS .. ".Error.Failed", "it failed")
 		end
 	end
@@ -470,6 +483,7 @@ return function(opts)
 	local function handle(self, got)
 		--: is(self, Connection)
 		--: is(got, Got)
+		--: returns()
 		local head = got.message
 		local answers = head.answers
 		if answers and (head.kind == RETURN or head.kind == ERROR) then
@@ -511,16 +525,16 @@ return function(opts)
 			if not size or #input - at + 1 < size then return at, size end
 			local own = {}
 			--: is(own, List(Descriptor))
-			local got, why = attempt(function()
+			local worked, got = pcall(function()
 				return message.read(input:sub(at, at + size - 1), function(count)
 					for _ = 1, count do own[#own + 1] = table.remove(self.fds, 1) end
 					return own
 				end)
 			end)
 			at = at + size
-			if got then handle(self, got) else opts.log("a message that can't be read: " .. (why or "")) end
+			if worked then handle(self, got) else opts.log("a message that can't be read: " .. got) end
 			for place, fd in ipairs(own) do
-				if not (got and got.body.fds.taken[place]) then opts.close(fd) end
+				if not (worked and got.body.fds.taken[place]) then opts.close(fd) end
 			end
 			if self.phase == "lost" then return at, nil end
 		end
@@ -530,6 +544,7 @@ return function(opts)
 	local function say(self, text)
 		--: is(self, Connection)
 		--: is(text, String)
+		--: returns()
 		local socket = self.socket
 		if not socket then return end
 		-- These few bytes always have room.
@@ -540,6 +555,7 @@ return function(opts)
 	local function take_line(self, line)
 		--: is(self, Connection)
 		--: is(line, String)
+		--: returns()
 		if self.phase == "asking" then
 			if not line:find("^OK ") then return lose(self, "the bus doesn't let this user in: " .. line) end
 			self.phase = "asking for descriptors"
@@ -554,6 +570,7 @@ return function(opts)
 
 	local function receive(self)
 		--: is(self, Connection)
+		--: returns()
 		local socket = self.socket
 		if not socket then return end
 		local got, why = socket:recv(CHUNK, 0)
@@ -587,6 +604,7 @@ return function(opts)
 	-- Runs f() from the wait of the program, as everything that arrives does.
 	function Connection:later(f)
 		--: is(f, Function({}, {}))
+		--: returns()
 		soon(self, f)
 	end
 
@@ -641,11 +659,10 @@ return function(opts)
 		function self.go_on()
 			if self.phase == "open" and self.sending[1] then flush(self) end
 			if self.phase ~= "lost" then
-				local ok, trouble = attempt(function()
+				local ok, trouble = pcall(function()
 					receive(self)
-					return true
 				end)
-				if not ok then lose(self, trouble or "") end
+				if not ok then lose(self, trouble) end
 			end
 		end
 		if not socket then

@@ -60,12 +60,14 @@ local function lock(c, architecture, limits)
 	local function why(what, reason)
 		--: is(what, String)
 		--: is(reason, Optional(Number))
+		--: returns(String)
 		return what .. ": " .. (reason and c.strerror(reason) or "unknown error")
 	end
 
 	local function limit(which, most)
 		--: is(which, Number)
 		--: is(most, Number)
+		--: returns(Boolean, Optional(Number))
 		local rlimit = c.new.rlimit(1)
 		rlimit:set_rlim_cur(0, most)
 		rlimit:set_rlim_max(0, most)
@@ -77,16 +79,19 @@ local function lock(c, architecture, limits)
 	-- process.
 	local function filter(own)
 		--: is(own, Number)
+		--: returns(libc.sock_filter)
 		local steps, places = {}, {}
 		--: is(steps, List(Step))
 		--: is(places, Map(String, Number))
 		local function add(code, k, on_true, on_false)
 			--: is(on_true, Optional(String))
 			--: is(on_false, Optional(String))
+			--: returns()
 			steps[#steps + 1] = { code = code, k = k, on_true = on_true or "", on_false = on_false or "" }
 		end
 		local function place(name)
 			--: is(name, String)
+			--: returns()
 			places[name] = #steps
 		end
 		add(LOAD, ARCHITECTURE_AT)
@@ -119,6 +124,7 @@ local function lock(c, architecture, limits)
 		for i, step in ipairs(steps) do
 			local function distance(name)
 				--: is(name, String)
+				--: returns(Number)
 				local to = places[name]
 				return to and to - i or 0
 			end

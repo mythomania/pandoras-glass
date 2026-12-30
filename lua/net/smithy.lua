@@ -53,6 +53,7 @@ end
 
 local function plain(text)
 	--: is(text, Optional(String))
+	--: returns(String)
 	return ((text or ""):gsub("<[^>]*>", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
 end
 
@@ -69,14 +70,17 @@ function M.read(document)
 	if service == NONE then return nil, "no service" end
 	local function traits(value)
 		--: is(value, Fields)
+		--: returns(Fields)
 		return fields_of(value.traits) or NONE
 	end
 	local function target(value)
 		--: is(value, Optional(Json))
+		--: returns(String)
 		return text_of((fields_of(value) or NONE).target) or ""
 	end
 	local function short(id)
 		--: is(id, String)
+		--: returns(String)
 		return id:match("#(.*)$") or id
 	end
 	local own_traits = traits(service)
@@ -238,6 +242,7 @@ function M.read(document)
 		local input_members, output_members = fields_of((fields_of(shapes[input_id]) or NONE).members) or NONE, fields_of((fields_of(shapes[output_id]) or NONE).members) or NONE
 		local function is_blob(member)
 			--: is(member, Fields)
+			--: returns(Boolean)
 			local of = target({ is = "object", fields = member })
 			local kind = text_of((fields_of(shapes[of]) or NONE).type) or WORD[of]
 			return kind == "blob"
@@ -260,6 +265,7 @@ function M.read(document)
 				local function place(kind, called)
 					--: is(kind, OneOf("path", "query", "header", "cookie", "headers"))
 					--: is(called, String)
+					--: returns()
 					route.places[#route.places + 1] = { field = field.name, name = called, is = kind, style = kind == "query" and "form" or "simple", is_exploded = kind == "query" }
 				end
 				local query, header, prefix = text_of(how["smithy.api#httpQuery"]), text_of(how["smithy.api#httpHeader"]), text_of(how["smithy.api#httpPrefixHeaders"])

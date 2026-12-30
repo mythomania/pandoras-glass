@@ -23,6 +23,7 @@ local SAME, LONG = 8, 24
 
 local function escaped(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("[^%w%-%._~]", function(c)
 		--: is(c, String)
 		return ("%%%02X"):format(c:byte() or 0)
@@ -31,6 +32,7 @@ end
 
 local function unescaped(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("%%(%x%x)", function(two)
 		--: is(two, String)
 		return string.char(tonumber(two, 16) or 0)
@@ -40,24 +42,28 @@ end
 function M.area(field, area)
 	--: is(field, String)
 	--: is(area, Area)
+	--: returns(String)
 	return ("%s#xywh=pixel:%d,%d,%d,%d"):format(escaped(field), math.floor(area.x + 0.5), math.floor(area.y + 0.5), math.floor(area.width + 0.5), math.floor(area.height + 0.5))
 end
 
 function M.span(field, from, to)
 	--: is(field, String)
 	--: is(from, Number); is(to, Number)
+	--: returns(String)
 	return ("%s#t=%s,%s"):format(escaped(field), (("%.3f"):format(from):gsub("%.?0+$", "")), (("%.3f"):format(to):gsub("%.?0+$", "")))
 end
 
 local function is_inside_character(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Boolean)
 	local byte = text:byte(at)
 	return byte ~= nil and byte >= 128 and byte < 192
 end
 
 local function characters(text)
 	--: is(text, String)
+	--: returns(Number)
 	local _, count = text:gsub("[^\128-\191]", "")
 	return count
 end
@@ -65,6 +71,7 @@ end
 function M.words(field, text, from, to)
 	--: is(field, String); is(text, String)
 	--: is(from, Number); is(to, Number)
+	--: returns(String, String)
 	local first, last = math.max(from - AROUND, 1), math.min(to + AROUND, #text)
 	while is_inside_character(text, first) do first = first + 1 end
 	while is_inside_character(text, last + 1) do last = last - 1 end
@@ -94,6 +101,7 @@ end
 local function same_before(text, at, wanted)
 	--: is(text, String); is(wanted, String)
 	--: is(at, Number)
+	--: returns(Number)
 	local count = 0
 	while count < #wanted and count < at - 1 and text:byte(at - 1 - count) == wanted:byte(#wanted - count) do count = count + 1 end
 	return count
@@ -102,6 +110,7 @@ end
 local function same_after(text, at, wanted)
 	--: is(text, String); is(wanted, String)
 	--: is(at, Number)
+	--: returns(Number)
 	local count = 0
 	while count < #wanted and at + count <= #text and text:byte(at + count) == wanted:byte(count + 1) do count = count + 1 end
 	return count
@@ -111,6 +120,7 @@ end
 local function byte_of(text, character)
 	--: is(text, String)
 	--: is(character, Number)
+	--: returns(Number)
 	local at, count = 1, 0
 	while count < character and at <= #text do
 		at, count = at + 1, count + 1
@@ -156,6 +166,7 @@ end
 function M.overlap(a, b)
 	--: is(a, Area)
 	--: is(b, Area)
+	--: returns(Number)
 	local width = math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x)
 	local height = math.min(a.y + a.height, b.y + b.height) - math.max(a.y, b.y)
 	if width <= 0 or height <= 0 then return 0 end

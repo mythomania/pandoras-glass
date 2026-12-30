@@ -128,6 +128,7 @@ function Painter:gradient_source(gradient, box, by)
 	local a, b, c, d, e, f = back.a, back.b, back.c, back.d, back.e, back.f
 	local function put(at, t)
 		--: is(at, Number); is(t, Number)
+		--: returns()
 		if spread == "repeat" then t = t - floor(t) elseif spread == "reflect" then
 			t = t - 2 * floor(t / 2)
 			if t > 1 then t = 2 - t end
@@ -254,6 +255,7 @@ end
 -- What was scan converted, onto the target.
 function Painter:fill(area, is_even_odd, seen, target, r, g, b, alpha, source)
 	--: is(area, cover.Cover); is(is_even_odd, Boolean); is(seen, Seen); is(target, Layer); is(r, Number); is(g, Number); is(b, Number); is(alpha, Number); is(source, Optional(Source))
+	--: returns()
 	local px, wide, mask, row = target.px, target.w, seen.mask, self.row
 	local red, green, blue = r * alpha, g * alpha, b * alpha
 	area:rows(is_even_odd, function(y, covered, from, to)
@@ -286,6 +288,7 @@ end
 
 function Painter:paint(area, is_even_odd, seen, target, paint, box, by, alpha)
 	--: is(area, cover.Cover); is(is_even_odd, Boolean); is(seen, Seen); is(target, Layer); is(paint, Paint); is(box, Box); is(by, Affine); is(alpha, Number)
+	--: returns()
 	local all = paint.a * alpha
 	if self.row:size() < 4 * (seen.x1 - seen.x0) then self.row = self.memory.Floats(4 * (seen.x1 - seen.x0)) end
 	if paint.gradient then
@@ -304,6 +307,7 @@ end
 
 function Painter:shape(shape, by, seen, target, alpha)
 	--: is(shape, Shape); is(by, Affine); is(seen, Seen); is(target, Layer); is(alpha, Number)
+	--: returns()
 	local part = part_of(seen, shape.ink, by, 1)
 	if not part then return end
 	local area = cover.new(self.memory, part.x0, part.y0, part.x1, part.y1)
@@ -351,6 +355,7 @@ end
 
 function Painter:picture(image, by, seen, target, alpha)
 	--: is(image, scenes.Image); is(by, Affine); is(seen, Seen); is(target, Layer); is(alpha, Number)
+	--: returns()
 	local part = part_of(seen, image.ink, by, 1)
 	if not part then return end
 	if self.row:size() < 4 * (part.x1 - part.x0) then self.row = self.memory.Floats(4 * (part.x1 - part.x0)) end
@@ -366,6 +371,7 @@ end
 -- Adds how much of each pixel the shapes cover.
 function Painter:cover_nodes(nodes, by, seen, into)
 	--: is(nodes, List(Node)); is(by, Affine); is(seen, Seen); is(into, Layer)
+	--: returns()
 	for _, node in ipairs(nodes) do
 		if node.is == "shape" then
 			local part = part_of(seen, node.box, by, 1)
@@ -533,6 +539,7 @@ end
 -- Leaves of a layer what the mask lets through.
 function Painter:mask(mask, box, by, layer)
 	--: is(mask, scenes.Mask); is(box, Optional(Box)); is(by, Affine); is(layer, Layer)
+	--: returns()
 	local x, y, w, h, frees = mask.x, mask.y, mask.w, mask.h, {} --: is(frees, List(Layer))
 	if (mask.is_box or mask.is_content_box) and not box or self.depth >= DEEPEST then return end
 	if mask.is_box and box then x, y, w, h = box.x0 + x * (box.x1 - box.x0), box.y0 + y * (box.y1 - box.y0), w * (box.x1 - box.x0), h * (box.y1 - box.y0) end
@@ -558,6 +565,7 @@ end
 -- Puts a layer on another one.
 function Painter:put(layer, target, seen, alpha, blend)
 	--: is(layer, Layer); is(target, Layer); is(seen, Seen); is(alpha, Number); is(blend, String)
+	--: returns()
 	local from, to, mask = layer.px, target.px, seen.mask
 	for y = layer.y0, layer.y1 - 1 do
 		local at, into = 4 * (y - layer.y0) * layer.w, 4 * ((y - target.y0) * target.w + layer.x0 - target.x0)
@@ -645,6 +653,7 @@ end
 
 function Painter:group(group, around, given, target, alpha)
 	--: is(group, Group); is(around, Affine); is(given, Seen); is(target, Layer); is(alpha, Number)
+	--: returns()
 	local by = affine.times(around, group.transform)
 	local part = part_of(given, group.ink, by, 1)
 	if not part then return end
@@ -678,6 +687,7 @@ end
 
 function Painter:nodes(nodes, by, seen, target)
 	--: is(nodes, List(Node)); is(by, Affine); is(seen, Seen); is(target, Layer)
+	--: returns()
 	for _, node in ipairs(nodes) do
 		if node.is == "group" then self:group(node, by, seen, target, 1) elseif node.is == "shape" then self:shape(node, by, seen, target, 1) else self:picture(node, by, seen, target, 1) end
 	end
@@ -685,6 +695,7 @@ end
 
 function Painter:draw(x, y, scale_x, scale_y, w, h, into)
 	--: is(x, Number); is(y, Number); is(scale_x, Number); is(scale_y, Number); is(w, Number); is(h, Number); is(into, memories.Bytes)
+	--: returns()
 	self.scale, self.depth, self.layers = sqrt(scale_x * scale_y), 0, layering.new(self.memory, MOST_BYTES)
 	local layer = self.layers:layer(0, 0, w, h)
 	self:group(self.scene.group, { a = scale_x, b = 0, c = 0, d = scale_y, e = -x * scale_x, f = -y * scale_y }, { x0 = 0, y0 = 0, x1 = w, y1 = h, mask = nil }, layer, 1)

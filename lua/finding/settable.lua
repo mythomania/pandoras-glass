@@ -14,7 +14,7 @@ local M = {}
 
 --: local Running = results.Running
 --: local Nothing = results.Nothing
---: List_ = results.ReadOnly(Function({ results.Told(List(property.Property)) }, { Running }))
+--: local List_ = results.ReadOnly(Function({ results.Told(List(property.Property)) }, { Running }))
 --: Change = Function({ property.Property, results.Told(Nothing) }, { Running })
 --: Settable = {
 --:   list = List_,

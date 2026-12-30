@@ -109,6 +109,7 @@ Plane.__index = Plane
 -- changes: "pans" when that changes, "" for a new scale, "wanted" for the code that displays it, "asks" for a focus request, "area" for the selected area.
 function M.new(saved)
 	--: is(saved, Optional(Saved))
+	--: returns(Plane)
 	local plane = setmetatable({ fits = saved and saved.fits, scale = saved and saved.scale or 1, shown = nil, at = nil, moved = nil, held = nil, left = 0, top = 0, sight = nil, choice = nil, followed = 0, pressed = nil, asks = false,
 		giving = nil, hand = nil, is_held = false, pointer = nil, w = 0, h = 0, room = NO_ROOM, frame = nil, next = nil, zooming = nil, is_asked = false, pans = false, told = nil,
 		rest = "whole", centers = false, inner = nil, is_new = saved == nil, put_at = nil, changes = changes.new() }, Plane)
@@ -140,6 +141,7 @@ end
 
 function Plane:fit(how)
 	--: is(how, String)
+	--: returns()
 	self.fits, self.at = how, nil
 	self.centers, self.put_at = how == "cover" or how == "original" or self.inner ~= nil, nil
 	self.changes:wrote("wanted")
@@ -147,6 +149,7 @@ end
 
 function Plane:frames(area)
 	--: is(area, Optional(Area))
+	--: returns()
 	-- One that was open before stays where it was.
 	if area and not self.inner and self.is_new then self.centers = true end
 	self.inner, self.is_new = area, false
@@ -154,11 +157,13 @@ end
 
 function Plane:rests(how)
 	--: is(how, String)
+	--: returns()
 	self.rest = how
 end
 
 function Plane:grows_with(frame)
 	--: is(frame, Optional(Frame))
+	--: returns()
 	self.frame = frame
 end
 
@@ -195,6 +200,7 @@ end
 
 function Plane:zoom_window(frame)
 	--: is(frame, Frame)
+	--: returns()
 	self.is_asked = true
 	local function taken()
 		--: returns(Optional(Zooming))
@@ -236,6 +242,7 @@ function Plane:by(factor, x, y)
 	--: is(factor, Number)
 	--: is(x, Optional(Number))
 	--: is(y, Optional(Number))
+	--: returns()
 	local frame, zooming = self.frame, self.zooming
 	if not frame or self.giving or not self.shown then return self:scale_by(factor, x, y) end
 	local new = { factor = (zooming and zooming.factor or 1) * factor, x = x, y = y, fits = false } --: is(new, Zooming)
@@ -244,6 +251,7 @@ end
 
 function Plane:zoom(zooming)
 	--: is(zooming, Zooming)
+	--: returns()
 	local frame = self.frame
 	if not frame then return end
 	self.zooming = zooming
@@ -260,6 +268,7 @@ end
 -- The view after a zoom that doesn't resize the window.
 function Plane:in_place(zooming)
 	--: is(zooming, Zooming)
+	--: returns()
 	if zooming.fits then self:fit("whole") else self:scale_by(zooming.factor, zooming.x, zooming.y) end
 end
 
@@ -268,6 +277,7 @@ function Plane:scale_by(factor, x, y)
 	--: is(factor, Number)
 	--: is(x, Optional(Number))
 	--: is(y, Optional(Number))
+	--: returns()
 	local scale = self.fits and self.shown or self.scale
 	self.fits, self.scale = nil, max(LEAST, min(MOST, scale * factor))
 	local at = x and y and { x = x, y = y } or nil
@@ -279,6 +289,7 @@ end
 function Plane:move(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	local before = self.moved
 	local moved = { x = x + (before and before.x or 0), y = y + (before and before.y or 0) }
 	--: is(moved, Point)
@@ -288,6 +299,7 @@ end
 
 function Plane:bring(area)
 	--: is(area, Area)
+	--: returns()
 	self.sight = area
 	self.changes:wrote("wanted")
 end
@@ -339,6 +351,7 @@ function Plane:give(done, area, grid, each)
 	--: is(grid, Optional(Grid)); is(each, Optional(Function({ Area }, {})))
 	--: is(done, Function({ Optional(Area) }, {}))
 	--: is(area, Optional(Area))
+	--: returns()
 	self:leave()
 	local giving = { each = each, grid = grid, done = done, is_new = area == nil, area = area, corner = nil, from = nil, was = nil, grip = nil }
 	--: is(giving, Giving)
@@ -351,6 +364,7 @@ end
 
 function Plane:put_area(area)
 	--: is(area, Area)
+	--: returns()
 	local giving = self.giving
 	if not giving then return end
 	giving.area, giving.from = area, nil
@@ -360,6 +374,7 @@ end
 local function finish(self, area)
 	--: is(self, Plane)
 	--: is(area, Optional(Area))
+	--: returns()
 	local giving = self.giving
 	self.giving = nil
 	self.changes:wrote("area")
@@ -378,12 +393,14 @@ end
 
 function Plane:tell(told)
 	--: is(told, Optional(Function({ Optional(Number), Optional(Number) }, {})))
+	--: returns()
 	self.told = told
 	self.changes:wrote("asks")
 end
 
 function Plane:use(hand)
 	--: is(hand, Optional(Hand))
+	--: returns()
 	self.hand, self.is_held, self.pointer = hand, false, nil
 	if hand then self:ask() else self.changes:wrote("asks") end
 end
@@ -505,6 +522,7 @@ local function drag_area(self, giving, d)
 	--: is(self, Plane)
 	--: is(giving, Giving)
 	--: is(d, controls.Drag)
+	--: returns(Boolean)
 	local at = place_on(self, d.x, d.y)
 	if d.start then
 		-- An area that only has its first corner can't be grabbed.
@@ -641,6 +659,7 @@ function Plane:size(w, h, room)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: is(room, Room)
+	--: returns(Number, Number)
 	local scale = scale_in(self, w, h, room)
 	return w * scale, h * scale
 end
@@ -650,6 +669,7 @@ local function within(at, long, room)
 	--: is(at, Number)
 	--: is(long, Number)
 	--: is(room, Number)
+	--: returns(Number)
 	if long <= room then return (room - long) / 2 end
 	return max(room - long, min(0, floor(at + 0.5)))
 end
@@ -660,12 +680,14 @@ local function into(at, from, long, room)
 	--: is(from, Number)
 	--: is(long, Number)
 	--: is(room, Number)
+	--: returns(Number)
 	local a, b = -from, room - from - long
 	return max(min(a, b), min(max(a, b), at))
 end
 
 function Plane:follow(on)
 	--: is(on, On)
+	--: returns()
 	local list = on.list
 	if not list then return end
 	local choice, pressed = list.o.choice, self.pressed
@@ -691,6 +713,7 @@ function Plane:put(w, h, room, rtl, x, y)
 	--: is(rtl, Boolean)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Number, Number, Number)
 	local wanted, frame = self.next, self.frame
 	local has_come = wanted ~= nil and (room.w ~= self.room.w or room.h ~= self.room.h)
 	if wanted and has_come then
@@ -749,6 +772,7 @@ end
 function Plane:stands(left, top)
 	--: is(left, Number)
 	--: is(top, Number)
+	--: returns()
 	self.left, self.top = left, top
 end
 

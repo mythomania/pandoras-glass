@@ -122,6 +122,7 @@ function M.changes(difference, go, rule)
 		local inside = { { kind = "button", key = "go", look = rule("bar_press"), text = name, press = function() go(line) end } } --: is(inside, List(things.Thing))
 		local function add(key, sign, lines, from, to)
 			--: is(key, String); is(sign, String); is(lines, List(String)); is(from, Number); is(to, Number)
+			--: returns()
 			if from == to then return end
 			local last, some = math.min(to, from + math.max(1, left)), {} --: is(some, List(String))
 			for i = from + 1, last do some[#some + 1] = sign .. " " .. (lines[i] or "") end
@@ -212,6 +213,7 @@ function M.new(picture_of)
 	local drawn = {} --: is(drawn, Map(String, paints.Image))
 	local function draw(name, side, inside)
 		--: is(name, String); is(side, Number); is(inside, String)
+		--: returns(String)
 		if not drawn[name] then drawn[name] = picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="' .. side .. '" height="' .. side .. '">' .. inside .. "</svg>", side, side) end
 		return name
 	end
@@ -228,6 +230,7 @@ function M.new(picture_of)
 	-- One that is transparent is crossed out.
 	local function swatch(color)
 		--: is(color, Number)
+		--: returns(String)
 		local hex = looks.hex(color)
 		return draw("swatch " .. hex, 16, (color < 2 ^ 24 and '<path d="M3 13L13 3" stroke="#888" stroke-width="1.5"/>' or '<circle cx="8" cy="8" r="7" fill="' .. hex .. '"/>') .. '<circle cx="8" cy="8" r="7" fill="none" stroke="#888"/>')
 	end

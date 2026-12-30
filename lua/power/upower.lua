@@ -18,6 +18,7 @@ local STATES = { "charging", "discharging", "discharging", "full", "neither", "n
 --: is(STATES, List(supplies.Charging))
 local function seconds(whole)
 	--: is(whole, Optional(OneOf(Number, String)))
+	--: returns(Optional(Number))
 	local number = whole and tonumber(whole) or 0
 	return number > 0 and number or nil
 end
@@ -26,6 +27,7 @@ local function tell(is_plugged_in, batteries, told)
 	--: is(is_plugged_in, Optional(Boolean))
 	--: is(batteries, List(supplies.Battery))
 	--: is(told, results.Told(supplies.PowerState))
+	--: returns()
 	local state = { is_plugged_in = is_plugged_in, batteries = batteries } --: is(state, supplies.PowerState)
 	return told(results.done(state))
 end

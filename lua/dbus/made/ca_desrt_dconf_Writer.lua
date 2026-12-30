@@ -26,6 +26,7 @@ function call.Init(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Init", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -35,6 +36,7 @@ function call.Change(object, blob, options, done)
 	--: is(blob, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(ChangeAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Change", signature = "ay", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -50,6 +52,7 @@ end
 function hear.Notify(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(NotifySignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Notify", "sass", function(from)
 		--: is(from, wire.Reader)
 		local all = { prefix = from:s(), changes = reading.as(from), tag = from:s() }

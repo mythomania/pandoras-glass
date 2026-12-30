@@ -41,16 +41,19 @@ local function number(text, at, count)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(count, Number)
+	--: returns(Number)
 	local value = 0
 	for i = at + count - 1, at, -1 do value = value * 256 + (text:byte(i) or 0) end
 	return value
 end
 local function mode_of(entry)
 	--: is(entry, Entry)
+	--: returns(Number)
 	return math.floor(entry.made_by / 256) == 3 and math.floor(entry.outer / 65536) or 0
 end
 local function kind_of(entry)
 	--: is(entry, Entry)
+	--: returns(Number)
 	local mode = mode_of(entry)
 	return mode - mode % 0x1000
 end
@@ -102,6 +105,7 @@ local function read_entries(list, count, shift, listed_at)
 			local from = 1
 			local function take(value)
 				--: is(value, Number)
+				--: returns(Number)
 				if value ~= ALL_ONES then return value end
 				from = from + 8
 				return number(long, from - 8, 8)
@@ -140,6 +144,7 @@ return function(tools)
 		--: is(file, files.File)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Number, Number, Number, Number, String }, {}))
+		--: returns()
 		steps.now(files.find_size(file, function(sized)
 			if sized.is ~= "done" then return fail(sized) end
 			local size = sized.value
@@ -196,6 +201,7 @@ return function(tools)
 		--: is(entry, Entry)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Number }, {}))
+		--: returns()
 		steps.now(file.read_part({ from_byte = entry.at, count_bytes = ENTRY_BYTES }, function(head)
 			if head.is ~= "done" then return fail(head) end
 			local from = entry.at + ENTRY_BYTES + number(head.value, 27, 2) + number(head.value, 29, 2)
@@ -221,6 +227,7 @@ return function(tools)
 				local steps, count = results.steps(), math.max(0, math.min(range.count_bytes, entry.size - range.from_byte))
 				local function go_on(begins_at)
 					--: is(begins_at, Number)
+					--: returns()
 					from = begins_at
 					steps.now(file.read_part({ from_byte = begins_at + range.from_byte, count_bytes = count }, function(got)
 						if got.is ~= "done" then return told(got) end
@@ -252,6 +259,7 @@ return function(tools)
 				local steps = results.steps()
 				local function go_on(own)
 					--: is(own, unpacked.Stream)
+					--: returns()
 					steps.now(own.read(told))
 				end
 				if stream then go_on(stream) else
@@ -273,6 +281,7 @@ return function(tools)
 		--: is(file, files.File)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ archives.Listing }, {}))
+		--: returns()
 		find_end(steps, file, fail, function(count, bytes, listed_at, shift, comment)
 			if count > archives.MOST_ITEMS or files.problem_of_size(bytes) then return fail(results.failed("it contains too many files to list")) end
 			steps.now(file.read_part({ from_byte = listed_at, count_bytes = math.max(1, bytes) }, function(listed)
@@ -332,6 +341,7 @@ return function(tools)
 		--: is(new, archives.New)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Entry, List(String) }, {}))
+		--: returns()
 		local whole = new.is == "link" and new.leads_to or new.content or ""
 		local packed, packed_bytes, crc, at = {}, 0, 0, 0
 		--: is(packed, List(String))
@@ -358,12 +368,14 @@ return function(tools)
 		--: is(job, archives.Job)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ archives.Writer }, {}))
+		--: returns()
 		local directory = assert(directories[job.listing])
 		local before, listed, at, new = { archives.part(0, directory.first_at) }, {}, directory.first_at, job.new
 		--: is(before, List(archives.Segment)); is(listed, List(String))
 		local count = 0
 		local function put(segment)
 			--: is(segment, archives.Segment)
+			--: returns()
 			before[#before + 1] = segment
 			at = at + segment.count_bytes
 		end

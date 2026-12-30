@@ -39,6 +39,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Devices)
 	local all, words = {}, {}
 	--: is(all, List(Device))
 	--: is(words, Map(String, Word))
@@ -49,6 +50,7 @@ end
 
 local function kept(self)
 	--: is(self, Devices)
+	--: returns()
 	local all = {}
 	--: is(all, Saved)
 	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash, gives = one.gives, is_private = one.is_private } end
@@ -117,6 +119,7 @@ end
 
 function Devices:is_private(id)
 	--: is(id, String)
+	--: returns(Boolean)
 	for _, one in ipairs(self.all) do if one.id == id then return one.is_private == true end end
 	return false
 end
@@ -132,6 +135,7 @@ end
 
 function Devices:finish(id)
 	--: is(id, String)
+	--: returns()
 	for i, one in ipairs(self.all) do
 		if one.id == id then
 			table.remove(self.all, i)

@@ -90,6 +90,7 @@ end
 
 local function finish(self, why)
 	--: is(self, Client); is(why, Optional(String))
+	--: returns()
 	if self.state == "over" then return end
 	self.state = "over"
 	self.o.stream:watch(nil)
@@ -102,6 +103,7 @@ end
 local come
 local function send(self)
 	--: is(self, Client)
+	--: returns()
 	while self.state ~= "over" and #self.output > self.written do
 		local count, why = self.o.stream:write(self.output:sub(self.written + 1, self.written + AT_ONCE))
 		if not count then return finish(self, why or "it can't be written to") end
@@ -153,6 +155,7 @@ end
 
 local function put(self, window, property, kind, format, bytes)
 	--: is(self, Client); is(window, Number); is(property, Number); is(kind, Number); is(format, Number); is(bytes, String)
+	--: returns()
 	ask(self, CHANGE_PROPERTY, 0, u32(window) .. u32(property) .. u32(kind) .. string.char(format, 0, 0, 0) .. u32(#bytes / (format / 8)) .. bytes, nil)
 end
 
@@ -183,6 +186,7 @@ end
 -- One at a time, as some programs mix up several requests.
 function read_next(self)
 	--: is(self, Client)
+	--: returns()
 	local one = self.queue[1]
 	if not one or one.till > 0 then return end
 	one.till = self.o.now_ms() + PATIENCE_MS
@@ -209,6 +213,7 @@ end
 -- The owner has written something to our window.
 local function take(self, one)
 	--: is(self, Client); is(one, Reading)
+	--: returns()
 	get(self, self.window, one.property, true, function(value, kind)
 		if one.is_over then return end
 		if not value then return read_over(self, one, nil) end
@@ -230,6 +235,7 @@ end
 -- Somebody else has copied something, or the clipboard is empty.
 local function changed(self, owner)
 	--: is(self, Client); is(owner, Number)
+	--: returns()
 	self.changed = self.changed + 1
 	local mine, ours = self.changed, self.ours
 	local function tell(given, program)
@@ -279,6 +285,7 @@ end
 
 local function set_ours(self, offered)
 	--: is(self, Client); is(offered, Optional(selections.Offered))
+	--: returns()
 	local tell = self.ours and self.ours.ended
 	self.ours = offered
 	if tell then tell(false, false) end
@@ -286,6 +293,7 @@ end
 
 local function own(self, offered)
 	--: is(self, Client); is(offered, selections.Offered)
+	--: returns()
 	set_ours(self, offered)
 	-- Changing a property is how a client learns the server's time, which owning the clipboard needs (ICCCM 2.1).
 	ask(self, CHANGE_PROPERTY, 2, u32(self.window) .. u32(self.atoms.PDOG_TIME or 0) .. u32(INTEGER) .. string.char(32, 0, 0, 0) .. u32(0), nil)
@@ -293,11 +301,13 @@ end
 
 local function answer(self, time, requestor, target, property)
 	--: is(self, Client); is(time, Number); is(requestor, Number); is(target, Number); is(property, Number)
+	--: returns()
 	ask(self, SEND_EVENT, 0, u32(requestor) .. u32(0) .. string.char(SELECTION_NOTIFY, 0) .. u16(0) .. u32(time) .. u32(requestor) .. u32(self.atoms.CLIPBOARD or 0) .. u32(target) .. u32(property) .. ("\0"):rep(8), nil)
 end
 
 local function send_piece(self, one)
 	--: is(self, Client); is(one, Sending)
+	--: returns()
 	local piece = one.bytes:sub(one.at + 1, one.at + self.most)
 	put(self, one.requestor, one.property, one.kind, 8, piece)
 	one.at, one.till = one.at + #piece, self.o.now_ms() + PATIENCE_MS
@@ -308,6 +318,7 @@ end
 
 local function give(self, event)
 	--: is(self, Client); is(event, String)
+	--: returns()
 	local time, requestor, target, property, offered = read_u32(event, 4), read_u32(event, 12), read_u32(event, 20), read_u32(event, 24), self.ours
 	-- Clients from before 1988 leave it out.
 	if property == 0 then property = target end
@@ -389,6 +400,7 @@ end
 
 local function prepare(self, setup)
 	--: is(self, Client); is(setup, String)
+	--: returns()
 	if setup:byte(1) ~= 1 then return finish(self, "the server refused the connection: " .. (setup:sub(9, 8 + (setup:byte(2) or 0)))) end
 	self.state = "ready"
 	self.window = read_u32(setup, 12) + 1
@@ -421,6 +433,7 @@ end
 
 local function message(self, text)
 	--: is(self, Client); is(text, String)
+	--: returns()
 	if self.state == "connecting" then return prepare(self, text) end
 	local kind = bit.band(text:byte(1) or 0, 127)
 	if kind == ERROR or kind == REPLY then

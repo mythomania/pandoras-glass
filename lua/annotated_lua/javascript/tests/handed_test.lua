@@ -96,7 +96,8 @@ local function made_of(source, f)
 		elseif path == "lua/one.lua" then
 			return source
 		end
-		local source_there = attempt(function() return outside.read(path) end)
+		local worked, source_there = pcall(function() return outside.read(path) end)
+		if not worked then source_there = nil end
 		return source_there
 	end)
 	json = load("web.json")
@@ -110,7 +111,7 @@ for _, case in ipairs(READ) do
 		for _, text in ipairs(case[list]) do
 			local value = json.read(text)
 			count, got, was_called = count + 1, nil, false
-			attempt(function() made.prepare({ value })() end)
+			pcall(function() made.prepare({ value })() end)
 			if was_called ~= (list == 2) or was_called and type(value) ~= "table" and got ~= value then
 				failures[#failures + 1] = ("%s: %s is %s"):format(case[1], text, was_called and "taken" or "refused")
 			end

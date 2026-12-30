@@ -39,6 +39,7 @@ Library.__index = Library
 -- Whether a type is `char **`, with or without `const`.
 local function is_list_of_texts(type)
 	--: is(type, Type)
+	--: returns(Boolean)
 	local inner = resolve(type).to
 	local text = inner and resolve(inner).to
 	return text ~= nil and resolve(text).kind == "integer" and resolve(text).size == 1
@@ -47,6 +48,7 @@ end
 -- Claims from comments in the header itself.
 local function from_comments(header, list)
 	--: is(header, Header); is(list, List(Claim))
+	--: returns()
 	for _, file in ipairs(header.files) do
 		local reader = file.reader
 		for _, comment in ipairs(reader and reader.comments or {}) do
@@ -80,6 +82,7 @@ end
 
 function Library:derive(names, version)
 	--: is(names, List(String)); is(version, Optional(String))
+	--: returns(Derived)
 	return derive({ header = self.header, claims = self.claims, version = version ?? self.entry.version, names = names,
 		platform = self.platform })
 end
@@ -133,6 +136,7 @@ end
 -- How messages name the places where a fact was looked for.
 function Library:sources(header)
 	--: is(header, Optional(String))
+	--: returns(String)
 	local names = {}
 	if header then
 		names[1] = header:match("[^/]*$")
@@ -149,6 +153,7 @@ end
 
 function Library:problems(derived, file, places)
 	--: is(derived, Derived); is(file, String); is(places, Map(String, Span))
+	--: returns(List(Problem))
 	-- places_of: the places of each problem, by the missing name
 	local problems, by_name, places_of = {}, {}, {}
 	--: is(problems, List(Problem)); is(by_name, Map(String, Problem)); is(places_of, Map(String, List(Where)))
@@ -196,6 +201,7 @@ end
 
 local function trouble_of(file, at, message)
 	--: is(file, String); is(at, Number); is(message, String)
+	--: returns(Trouble)
 	local trouble = { file = file, at = at, message = message }
 	--: is(trouble, Trouble)
 	return trouble

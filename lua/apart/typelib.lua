@@ -51,31 +51,37 @@ Reader.__index = Reader
 
 function Reader:u8(at)
 	--: is(at, Number)
+	--: returns(Number)
 	return self.bytes:byte(at + 1) or 0
 end
 function Reader:u16(at)
 	--: is(at, Number)
+	--: returns(Number)
 	local low, high = self.bytes:byte(at + 1, at + 2)
 	return (low or 0) + (high or 0) * 256
 end
 function Reader:u32(at)
 	--: is(at, Number)
+	--: returns(Number)
 	return self:u16(at) + self:u16(at + 2) * 65536
 end
 function Reader:i32(at)
 	--: is(at, Number)
+	--: returns(Number)
 	local value = self:u32(at)
 	return value >= 2 ^ 31 and value - 2 ^ 32 or value
 end
 -- The text whose place is at `at`, or "" if there is none.
 function Reader:text(at)
 	--: is(at, Number)
+	--: returns(String)
 	local place = self:u32(at)
 	return place > 0 and self.bytes:match("^[^%z]*", place + 1) or ""
 end
 -- Bits `from` to `from + count - 1` of a number.
 local function bits(value, from, count)
 	--: is(value, Number); is(from, Number); is(count, Number)
+	--: returns(Number)
 	return math.floor(value / 2 ^ from) % 2 ^ count
 end
 local function bit_of(value, at)
@@ -85,6 +91,7 @@ end
 -- "Gio.File" of the entry with this number, from 1.
 function Reader:entry_name(index)
 	--: is(index, Number)
+	--: returns(String)
 	if index < 1 or index > self.count then return "" end
 	local at = self.directory + (index - 1) * self:size("entry")
 	if bit_of(self:u16(at + 2), 0) then return self.name .. "." .. self:text(at + 4) end
@@ -93,6 +100,7 @@ end
 
 function Reader:size(part)
 	--: is(part, String)
+	--: returns(Number)
 	return self.sizes[part] or 0
 end
 
@@ -126,6 +134,7 @@ end
 
 function Reader:signature(at, fn)
 	--: is(at, Number); is(fn, Function_)
+	--: returns()
 	local flags, count = self:u16(at + 4), self:u16(at + 6)
 	fn.result = self:type(at, 0)
 	fn.result_may_be_null, fn.result_is_given, fn.result_container_is_given = bit_of(flags, 0), bit_of(flags, 1), bit_of(flags, 2)
@@ -148,6 +157,7 @@ end
 
 local function new_function(name, symbol)
 	--: is(name, String); is(symbol, String)
+	--: returns(Function_)
 	local result = { tag = "void", is_pointer = false, name = "", of = {}, length = -1, count = -1, ends_with_zero = false, array = "" }
 	--: is(result, Type)
 	local fn = { name = name, symbol = symbol, parameters = {}, result = result, result_may_be_null = false, result_is_given = false, result_container_is_given = false,
@@ -159,6 +169,7 @@ end
 -- is_static: it isn't in a type.
 function Reader:fn(at, is_static)
 	--: is(at, Number); is(is_static, Boolean)
+	--: returns(Function_)
 	local flags = self:u16(at + 2)
 	local fn = new_function(self:text(at + 4), self:text(at + 8))
 	fn.is_deprecated, fn.is_constructor, fn.can_fail = bit_of(flags, 0), bit_of(flags, 3), bit_of(flags, 5)
@@ -169,6 +180,7 @@ end
 
 function Reader:callback(at)
 	--: is(at, Number)
+	--: returns(Function_)
 	local fn = new_function(self:text(at + 4), "")
 	self:signature(self:u32(at + 8), fn)
 	return fn
@@ -177,6 +189,7 @@ end
 -- Fields from `at`, and where they end. A callback can be in between.
 function Reader:fields(at, count, into)
 	--: is(at, Number); is(count, Number); is(into, List(Field))
+	--: returns(Number)
 	for _ = 1, count do
 		local flags = self:u8(at + 4)
 		local has_callback = bit_of(flags, 2)
@@ -191,6 +204,7 @@ end
 
 function Reader:functions(at, count, into)
 	--: is(at, Number); is(count, Number); is(into, List(Function_))
+	--: returns(Number)
 	for _ = 1, count do
 		into[#into + 1] = self:fn(at, false)
 		at = at + self:size("function")
@@ -200,6 +214,7 @@ end
 
 function Reader:properties(at, count, into)
 	--: is(at, Number); is(count, Number); is(into, List(Property))
+	--: returns(Number)
 	for _ = 1, count do
 		local flags = self:u32(at + 4)
 		local property = { name = self:text(at), is_readable = bit_of(flags, 1), is_writable = bit_of(flags, 2), is_construct = bit_of(flags, 3), is_construct_only = bit_of(flags, 4), gives = bit_of(flags, 5), type = self:type(at + 12, 0) }
@@ -212,6 +227,7 @@ end
 
 function Reader:signals(at, count, into)
 	--: is(at, Number); is(count, Number); is(into, List(Function_))
+	--: returns(Number)
 	for _ = 1, count do
 		local fn = new_function(self:text(at + 4), "")
 		self:signature(self:u32(at + 12), fn)
@@ -224,12 +240,14 @@ end
 -- Numbers of entries with two bytes each, and where what follows them starts.
 function Reader:names(at, count, into)
 	--: is(at, Number); is(count, Number); is(into, List(String))
+	--: returns(Number)
 	for index = 0, count - 1 do into[#into + 1] = self:entry_name(self:u16(at + 2 * index)) end
 	return at + 2 * (count + count % 2)
 end
 
 function Reader:entry(kind, at)
 	--: is(kind, String); is(at, Number)
+	--: returns(Entry)
 	local flags = self:u16(at + 2)
 	local entry = { kind = kind, name = self:text(at + 4), is_deprecated = bit_of(flags, 0), gtype = "", init = "", size = 0, functions = {}, fields = {}, properties = {},
 		signals = {}, values = {}, parent = "", interfaces = {}, callback = nil, value = nil, type = nil, storage = "", domain = "", is_class_struct = false, reference = "", unreference = "" }

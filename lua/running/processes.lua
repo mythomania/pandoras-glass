@@ -39,6 +39,7 @@ return function(options)
 	end
 	local function is_stopped(own)
 		--: is(own, machines.Process)
+		--: returns(Boolean)
 		return own.state == "T" or own.state == "t"
 	end
 
@@ -158,6 +159,7 @@ return function(options)
 	local function kilobytes(text, key)
 		--: is(text, String)
 		--: is(key, String)
+		--: returns(Number)
 		return (tonumber(text:match("\n" .. key .. ":%s*(%d+)") or "") or 0) * 1024
 	end
 

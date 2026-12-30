@@ -74,6 +74,7 @@ local ROW = 2 ^ 20
 
 function M.new(memory)
 	--: is(memory, memories.Memory)
+	--: returns(Scaler)
 	local halves, edged, grids, numbers = weak_map(), weak_map(), weak_map(), weak_map()
 	--: is(numbers, Map(Image, Number))
 	--: is(halves, Map(Image, Image))
@@ -206,6 +207,7 @@ function Scaler:plan(paint, by, where)
 	local function add(one, x0, y0, x1, y1, x, y, size)
 		--: is(one, Image)
 		--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(x, Number); is(y, Number); is(size, Number)
+		--: returns()
 		local a, b, c, d = affines.around(forth, x0, y0, x1, y1)
 		a, b, c, d = floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
 		-- Extends the picture beyond its own edges, for pixels that are only partly covered. Never less than its own box, even outside of the surface: cached cells are also used for other surfaces and positions.
@@ -408,6 +410,7 @@ local function new_lines(memory, by, pieces, x0, x1, known)
 	--: is(by, Affine)
 	--: is(pieces, List(Piece))
 	--: is(x0, Number); is(x1, Number)
+	--: returns(Lines)
 	local is_upright, upright = by.b == 0 and by.c == 0, {}
 	--: is(upright, List(Upright))
 	if is_upright then
@@ -428,6 +431,7 @@ end
 function Lines:write(y, out, at, from, to)
 	--: is(out, Pixels)
 	--: is(y, Number); is(at, Number); is(from, Number); is(to, Number)
+	--: returns()
 	out:fill(at + from, to - from, 0)
 	if self.is_upright then return self:write_upright(y, out, at, from, to) end
 	local by = self.by
@@ -462,6 +466,7 @@ end
 -- One row of a piece with whole numbers. j, e: the source row and the phase, as find returns them.
 function Lines:write_pairs(one, shares, j, e, out, at, x0, x1)
 	--: is(one, Upright); is(shares, Shares); is(j, Number); is(e, Number); is(out, Pixels); is(at, Number); is(x0, Number); is(x1, Number)
+	--: returns()
 	local left, count, weights = self.x0, one.piece.down.count, shares.down
 	local row, from, to = j + one.piece.down.first, x0 - left, x1 - left - 1
 	at = at + left
@@ -510,6 +515,7 @@ end
 function Lines:write_upright(y, out, at, from, to)
 	--: is(out, Pixels)
 	--: is(y, Number); is(at, Number); is(from, Number); is(to, Number)
+	--: returns()
 	local by, left, w, sums = self.by, self.x0, self.x1 - self.x0, self.sums
 	local q = by.d * (y + 0.5) + by.f
 	for _, one in ipairs(self.upright) do
@@ -544,6 +550,7 @@ Moving.__index = Moving
 
 function Moving:row(y, out, x0, x1)
 	--: is(out, Pixels)
+	--: returns()
 	self.lines:write(y, out, 0, x0, x1)
 end
 
@@ -648,6 +655,7 @@ end
 
 function Cells:row(y, out, x0, x1)
 	--: is(out, Pixels)
+	--: returns()
 	local left, row = self.x, floor((y - self.y) / CELL)
 	local line = y - self.y - row * CELL
 	if row ~= self.at then self.at, self.now = row, {} end

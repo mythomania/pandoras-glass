@@ -106,6 +106,7 @@ local function space(c) return c == LB.SP or hard(c) end
 -- i (1-based) of s, or nil: LF, VT, FF, CR, CR LF, FS, GS, RS, NEL, LS, PS.
 local function break_end(s, i)
 	--: is(s, String)
+	--: returns(Optional(Number))
 	while true do
 		local j = s:find("[\n\r\v\f\28-\30\194\226]", i)
 		if not j then return nil end
@@ -127,6 +128,7 @@ end
 -- break is a paragraph of its own (possibly empty) when last is true.
 local function split(s, last)
 	--: is(s, String)
+	--: returns(List(String))
 	local out, i = {}, 1
 	local j = break_end(s, 1)
 	while j do
@@ -142,6 +144,7 @@ end
 -- (positive) and line gap.
 local function metrics(face, size)
 	--: is(face, Face)
+	--: returns(Number, Number, Number)
 	local s = size / face.units
 	return face.ascender * s, -face.descender * s, face.line_gap * s
 end
@@ -212,6 +215,7 @@ local CONTEXT = 20
 local function common(a, b)
 	--: is(a, String)
 	--: is(b, String)
+	--: returns(Number, Number)
 	local n = min(#a, #b)
 	local lo, hi = 0, n
 	while lo < hi do
@@ -232,6 +236,7 @@ end
 -- add to get there, or nil.
 function Para:unchanged(origin, bs, be)
 	--: is(origin, Origin)
+	--: returns(Optional(Number))
 	if be + CONTEXT <= origin.head then return 0 end
 	if bs - CONTEXT >= #self.text - origin.tail then return #origin.para.text - #self.text end
 	return nil
@@ -262,6 +267,7 @@ function Para:add_item(first, last, face, level, scr)
 	--: is(face, Face)
 	--: is(level, Number)
 	--: is(scr, Optional(String))
+	--: returns()
 	local rtl = level % 2 == 1
 	if self.cps[first] == TAB then
 		local shaped = { glyphs = {}, unsafe = {}, width = 0 }
@@ -289,6 +295,7 @@ function Para:add_items(first, last, face, level, scr)
 	--: is(face, Face)
 	--: is(level, Number)
 	--: is(scr, Optional(String))
+	--: returns()
 	local cps, from = self.cps, first
 	for k = first, self.has_tabs and last or first - 1 do
 		if cps[k] == TAB then
@@ -310,6 +317,7 @@ local function tab_stops(style)
 		local face = style.fonts.primary
 		local function width(text)
 			--: is(text, String)
+			--: returns(Number)
 			local sum = 0
 			face.font:shape(text, 0, #text, false, nil, style.language, function(_, _, advance) sum = sum + advance end)
 			return sum * style.size / face.units
@@ -356,6 +364,7 @@ function Para:emphasized(faces, scripts)
 	--: is(by_kind, Map(String, Map(Number, Face)))
 	local function spread(all)
 		--: is(all, List(fonts.Stretch))
+		--: returns(Map(Number, Face))
 		local out = {}
 		--: is(out, Map(Number, Face))
 		for _, one in ipairs(all) do for k = one.first, one.last do out[k] = one.face end end
@@ -385,6 +394,7 @@ local function new_para(text, style, from, begun, emphasis)
 	--: is(style, Style)
 	--: is(from, Optional(Para))
 	--: is(begun, Optional(Begun))
+	--: returns(Para)
 	local cps, offs = utf8.decode(text)
 	local cls, gb = {}, segment.grapheme_breaks(cps)
 	for k, cp in ipairs(cps) do cls[k] = linebreak.class(cp) end
@@ -439,12 +449,14 @@ end
 -- safe to break and it keeps the item's direction.
 function Para:reuses(item, a, b, rtl)
 	--: is(item, Item)
+	--: returns(Boolean)
 	return rtl == item.rtl and (a == item.first or not self.unsafe[a]) and (b == item.last or not self.unsafe[b + 1])
 end
 
 -- The piece a..b of an item shaped on its own.
 function Para:shape_piece(item, a, b, rtl)
 	--: is(item, Item)
+	--: returns(Shaped)
 	local key = a * 2 + (rtl and 1 or 0)
 	local piece = self.pieces[key]
 	if piece and piece.last == b and piece.item == item then return piece.shaped end
@@ -458,6 +470,7 @@ end
 -- point that their cp counts from.
 function Para:piece(item, a, b, rtl)
 	--: is(item, Item)
+	--: returns(List(Glyph), Number)
 	if not self:reuses(item, a, b, rtl) then return self:shape_piece(item, a, b, rtl).glyphs, a end
 	local all = item.shaped.glyphs
 	if a == item.first and b == item.last then return all, a end
@@ -479,6 +492,7 @@ end
 
 function Para:piece_width(item, a, b)
 	--: is(item, Item)
+	--: returns(Number)
 	if not self:reuses(item, a, b, item.rtl) then return self:shape_piece(item, a, b, item.rtl).width end
 	local w, adv = 0, self.adv
 	for q = a, b do w = w + (adv[q] or 0) end
@@ -607,6 +621,7 @@ end
 -- The clusters of a run: code points first to last from left to right.
 local function clusters(run)
 	--: is(run, Run)
+	--: returns(List(Cluster))
 	local out, current, pen = {}, nil, run.x
 	--: Cluster = { cp = Number, last = Number, left = Number, right = Number }
 	--: is(out, List(Cluster))
@@ -631,6 +646,7 @@ end
 -- drawn.
 local function graphemes_of(line)
 	--: is(line, Line)
+	--: returns(Graphemes)
 	local known = line.graphemes
 	if known then return known end
 	local par, s = line.par, line.first
@@ -691,6 +707,7 @@ end
 function Para:hang(s, width)
 	--: is(s, Number)
 	--: is(width, Number)
+	--: returns(Number)
 	if s == 1 and not self.is_continued then return 0 end
 	return min(self.indent, width / 2)
 end
@@ -700,6 +717,7 @@ end
 function Para:breaks_alike(lines, width)
 	--: is(lines, List(Line))
 	--: is(width, Number)
+	--: returns(Boolean)
 	for _, line in ipairs(lines) do
 		if self:line_end(line.first, width - self:hang(line.first, width)) ~= line.last then return false end
 	end
@@ -711,6 +729,7 @@ end
 -- Lines for width (kept until the text breaks elsewhere).
 function Para:layout(width)
 	--: is(width, Number)
+	--: returns(List(Line))
 	local known = self.lines
 	if known and (self.laid_width == width or self:breaks_alike(known, width)) then
 		self.laid_width = width
@@ -806,6 +825,7 @@ function M.new(text, style, emphasis)
 	--: is(text, String)
 	--: Wanted = { fonts = Fonts, size = Number, align = Optional(String), direction = Optional(String), language = Optional(String), tab = Optional(Number), hangs = Optional(Boolean) }
 	--: is(style, Wanted)
+	--: returns(Layout)
 	local self = M.part(style)
 	local at, next_ = 0, 1
 	for i, t in ipairs(split(text, true)) do
@@ -833,6 +853,7 @@ end
 -- text. It has no text itself, so replace can't be used.
 function M.part(style)
 	--: is(style, Wanted)
+	--: returns(Layout)
 	local align = style.align or "start"
 	if not ALIGNS[align] then error("text can't be aligned at " .. align, 2) end
 	local own = { fonts = style.fonts, size = style.size, direction = style.direction, language = style.language, tab = style.tab,
@@ -858,6 +879,7 @@ M.paragraph_end = break_end
 function Layout:set_width(width, box)
 	--: is(width, Optional(Number))
 	--: is(box, Optional(Number))
+	--: returns(Layout)
 	local wanted = width or huge
 	if wanted ~= self.max_width then
 		self.max_width, self.box = wanted, box
@@ -925,6 +947,7 @@ end
 -- again only the paragraphs the change touches.
 function Layout:replace(a, b, s)
 	--: is(s, String)
+	--: returns(Layout)
 	local pars, old = self.pars, self.text
 	local head, tail = self:par_at(a), self:par_at(b)
 	-- A break inserted at a paragraph's start may join the one before (CR
@@ -1004,6 +1027,7 @@ end
 -- (a text.fonts list) at size pixels per em.
 function M.metrics(fonts, size)
 	--: is(fonts, Fonts)
+	--: returns(Number, Number, Number)
 	local asc, desc, gap = metrics(fonts.primary, size)
 	return asc, desc, asc + desc + gap
 end
@@ -1035,16 +1059,19 @@ end
 
 local function leading_x(g)
 	--: is(g, Grapheme)
+	--: returns(Number)
 	return g.rtl and g.right or g.left
 end
 local function trailing_x(g)
 	--: is(g, Grapheme)
+	--: returns(Number)
 	return g.rtl and g.left or g.right
 end
 
 -- x of the caret at byte offset rel from the line's start (from line.x).
 local function caret_x(line, rel, aff)
 	--: is(line, Line)
+	--: returns(Number)
 	local graphemes = graphemes_of(line)
 	local lead, trail = graphemes.leading[rel], graphemes.trailing[rel]
 	if trail and (aff == "up" or not lead) then return trailing_x(trail) end
@@ -1058,6 +1085,7 @@ local function position_on(line, pos, aff)
 	--: is(line, Line)
 	--: is(pos, Number)
 	--: is(aff, String)
+	--: returns(Number, String)
 	local graphemes, rel = graphemes_of(line), pos - line.start
 	local lead, trail = graphemes.leading[rel], graphemes.trailing[rel]
 	if aff == "up" and not trail and lead then return pos, "down" end
@@ -1069,6 +1097,7 @@ end
 function Layout:caret_rect(pos, aff, width)
 	--: is(aff, Optional(String))
 	--: is(width, Optional(Number))
+	--: returns(Number, Number, Number, Number)
 	local line = self:line_of(pos, aff)
 	return line.x + caret_x(line, pos - line.start, aff), line.top, width or 1, line.height
 end
@@ -1093,6 +1122,7 @@ end
 function Layout:hit_line(line, x)
 	--: is(line, Line)
 	--: is(x, Number)
+	--: returns(Number, String)
 	local list = graphemes_of(line).list
 	if #list == 0 then return line.start, "down" end
 	local lx = x - line.x
@@ -1107,6 +1137,7 @@ end
 local function add_rect(out, line, x, w)
 	--: is(out, List(Rect))
 	--: is(line, Line)
+	--: returns()
 	out[#out + 1] = { x = x, y = line.top, w = w, h = line.height, line = line.index }
 end
 
@@ -1117,6 +1148,7 @@ end
 function Layout:selection_rects(a, b, first, last)
 	--: is(first, Optional(Number))
 	--: is(last, Optional(Number))
+	--: returns(List(Rect))
 	if a > b then a, b = b, a end
 	local out = {}
 	--: is(out, List(Rect))
@@ -1151,6 +1183,7 @@ end
 -- The position one grapheme from pos in logical order (dir 1 or -1).
 function Layout:move_logical(pos, dir)
 	--: is(pos, Number)
+	--: returns(Number)
 	if dir > 0 and pos >= self.finish then return self.finish end
 	if dir < 0 and pos <= 0 then return 0 end
 	local p = self:par_at(dir < 0 and pos - 1 or pos)
@@ -1176,6 +1209,7 @@ end
 function Layout:move_visual(pos, aff, dir)
 	--: is(pos, Number)
 	--: is(aff, String)
+	--: returns(Number, String)
 	local line = self:line_of(pos, aff)
 	local graphemes, rel = graphemes_of(line), pos - line.start
 	local lead, trail = graphemes.leading[rel], graphemes.trailing[rel]
@@ -1211,11 +1245,13 @@ end
 local function segment_start(p, seg)
 	--: is(p, Para)
 	--: is(seg, Segment)
+	--: returns(Number)
 	return p.start + p:offset(seg.first)
 end
 local function segment_end(p, seg)
 	--: is(p, Para)
 	--: is(seg, Segment)
+	--: returns(Number)
 	return p.start + p:offset(seg.last + 1)
 end
 
@@ -1257,6 +1293,7 @@ end
 -- paragraph's content.
 function Layout:word_at(pos)
 	--: is(pos, Number)
+	--: returns(Number, Number)
 	local p = self:par_at(pos)
 	local k = p:cp_index(pos - p.start)
 	while k > p.n or hard(p.cls[k]) do k = k - 1 end
@@ -1270,6 +1307,7 @@ end
 -- its break).
 function Layout:paragraph_at(pos)
 	--: is(pos, Number)
+	--: returns(Number, Number)
 	local p = self:par_at(pos)
 	local last = p.n
 	while hard(p.cls[last]) do last = last - 1 end

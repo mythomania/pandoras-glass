@@ -16,12 +16,14 @@ local plain = require("commands.plain")
 
 local function lower(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:lower():gsub("%s+", " "))
 end
 
 -- Pages that were written as text, or that show what --help prints, have their columns in lines. These are read as --help is.
 local function with_columns(found)
 	--: is(found, blocks.Blocks)
+	--: returns(blocks.Blocks)
 	local out = {} --: is(out, blocks.Blocks)
 	local at = 1
 	local section = ""
@@ -61,6 +63,7 @@ end
 local function tokens(text, fonts)
 	--: is(text, String)
 	--: is(fonts, String)
+	--: returns(List(Token))
 	local found = {} --: is(found, List(Token))
 	local at, glued = 1, false
 	while at <= #text do
@@ -117,6 +120,7 @@ local function synopsis(text, fonts, skip)
 	local function is_literal(token, depth)
 		--: is(token, Token)
 		--: is(depth, Number)
+		--: returns(Boolean)
 		if token.font == "I" or token.text:find("^<") then return false end
 		if token.font == "B" then return true end
 		if has_marks then return token.text:find("%l") ~= nil end
@@ -125,6 +129,7 @@ local function synopsis(text, fonts, skip)
 	local function sequence(depth, optional)
 		--: is(depth, Number)
 		--: is(optional, Boolean)
+		--: returns()
 		local pending = nil --: is(pending, Optional(description.Name))
 		local previous = nil --: is(previous, Optional(Value))
 		-- "a | b": the names on both sides are one operand.
@@ -234,6 +239,7 @@ end
 -- What clap, argparse and others say of a value in the text of an option.
 local function note_choices(option)
 	--: is(option, Option)
+	--: returns()
 	local listed = option.text:match("%[possible values: ([^%]]+)%]") or option.text:match("%[choices: ([^%]]+)%]") or option.text:match("^{([%w%-_,]+)}")
 	if not listed then return end
 	local found = {}
@@ -247,6 +253,7 @@ end
 local function statuses_in(text, into)
 	--: is(text, String)
 	--: is(into, List(description.Status))
+	--: returns()
 	for code, explained in (text .. "."):gmatch("%f[%w>](>?%d+)%f[^%w]%)?,?%s+(%a[^%.;,]+)") do
 		if #code <= 4 and (explained:find("^if ") or explained:find("^when ") or explained:find("^means ") or explained:find("^on ") or explained:find("^for ") or explained:find("^indicates ")) then
 			into[#into + 1] = { code = code, text = explained }
@@ -257,12 +264,14 @@ end
 local function is_same(words, other)
 	--: is(words, List(String))
 	--: is(other, List(String))
+	--: returns(Boolean)
 	return table.concat(words, " ") == table.concat(other, " ")
 end
 
 -- "usage: svn commit [PATH...]", and "or: svn ci" below it.
 local function begins_use(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	return text:find("^[Uu][Ss][Aa][Gg][Ee]:?%s") ~= nil or text:find("^or:? ") ~= nil and #text < 200
 end
 
@@ -327,6 +336,7 @@ return function(given, words, source)
 	local program = words[1] or ""
 	local function command_for(more)
 		--: is(more, List(String))
+		--: returns(Command)
 		for _, command in ipairs(commands) do
 			if is_same(command.words, more) then return command end
 		end
@@ -342,6 +352,7 @@ return function(given, words, source)
 		--: is(command, Command)
 		--: is(text, String)
 		--: is(fonts, String)
+		--: returns(Boolean)
 		local begins = text:gsub("^%$%s+", ""):gsub("^%d+%.%s+", ""):gsub("^%./", "")
 		if fonts ~= "" then fonts = fonts:sub(#text - #begins + 1) end
 		text = begins

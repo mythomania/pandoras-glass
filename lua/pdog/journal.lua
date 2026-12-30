@@ -57,6 +57,7 @@ end
 function M.new(disk, log)
 	--: is(disk, Disk)
 	--: is(log, Function({ String }, {}))
+	--: returns(Journal)
 	local last = 0
 	for _, name in ipairs(disk.list()) do last = math.max(last, number_of(name) or 0) end
 	local self = setmetatable({ disk = disk, log = log, name = "open.json", before = "", last = last, writers = {}, sizes = {}, is_failing = false }, Journal)
@@ -91,12 +92,12 @@ end
 function Journal:keep(state, done)
 	--: is(state, Json); is(done, Function({}, {}))
 	--: returns()
-	local new, wrong = attempt(function() return json.write_any(state) end)
-	if new and new == self.before then return done() end
+	local worked, new_or_why = pcall(function() return json.write_any(state) end)
+	if worked and new_or_why == self.before then return done() end
 	local function told(ok, why)
 		--: is(ok, Boolean); is(why, Optional(String))
 		if not ok then
-			if self.before == new then self.before = "" end
+			if worked and self.before == new_or_why then self.before = "" end
 			-- Only log the first failure.
 			if not self.is_failing then self.log("Can't save the session: " .. (why or "")) end
 		end
@@ -104,9 +105,9 @@ function Journal:keep(state, done)
 		done()
 	end
 	--: is(told, savings.Done)
-	if not new then return told(false, wrong) end
-	self.before = new
-	self.disk.replace(self.name, new, told)
+	if not worked then return told(false, new_or_why) end
+	self.before = new_or_why
+	self.disk.replace(self.name, new_or_why, told)
 end
 
 -- Edited texts ---------------------------------------------------------------------------------------
@@ -168,10 +169,10 @@ function Journal:begin(of, name, state, failed)
 	local held = {} --: is(held, List(edits.Held))
 	local done, undone = kept_json.write_edits(state.done, held), kept_json.write_edits(state.undone, held)
 	local is_long = content.bytes > PART or #held > 0
-	local text = attempt(function()
+	local worked, text = pcall(function()
 		return json.write_any(object({ of = of, name = name, text = not is_long and pieces.whole(content) or nil, bytes = is_long and content.bytes or nil, held = #held > 0 and sum(held) or nil, anchor = state.anchor, caret = state.caret, affinity = state.affinity, done = done, undone = undone })) .. "\n"
 	end)
-	if not text then return nil, "it can't be written as JSON" end
+	if not worked then return nil, "it can't be written as JSON" end
 	local writer = self.disk.begin(PREFIX .. number, failed)
 	writer.add(text)
 	self.last, self.writers[number] = number, writer
@@ -208,7 +209,8 @@ function Journal:add(number, step)
 	if step.is == "new" then fields.edit = kept_json.write_edits({ step.edit }, held)
 	elseif step.is == "more" then fields.edit = kept_json.write_edits({ step.edit }, held)
 	else fields.edit = nil end
-	local line = attempt(function() return json.write_any(object(fields)) .. "\n" end)
+	local worked, line = pcall(function() return json.write_any(object(fields)) .. "\n" end)
+	if not worked then line = nil end
 	if not line then return false, "it can't be written as JSON" end
 	local size = self.sizes[number]
 	local texts = {} --: is(texts, List(String))
@@ -292,7 +294,7 @@ local function first_line(source)
 	if not first then return "", nil end
 	-- Only that of a long text says so.
 	if first:find('"bytes":%d') then
-		local f = values.fields(attempt(function() return json.read_any(first) end))
+		local f = values.fields(json.read_any(first))
 		if f.bytes and source.bytes(after + values.number(f.bytes) + (f.held and values.number(f.held) or 0), 1) ~= "\n" then return first, nil end
 	end
 	return first, after
@@ -320,7 +322,7 @@ function Journal:text(number)
 	local first, from = first_line(source)
 	-- The program ended while the text was written.
 	if not from then return nil end
-	return (attempt(function()
+	local worked, value = pcall(function()
 		local f = values.fields(json.read_any(first))
 		local bytes = f.bytes and values.number(f.bytes)
 		local content = bytes and long_text(source, from, bytes) or pieces.of(values.text(f.text))
@@ -341,25 +343,26 @@ function Journal:text(number)
 			local line, after = source.line(at)
 			if not line then break end
 			at = after
-			if not attempt(function()
+			if not pcall(function()
 				local step = read_step(line, take)
 				if at > after then
 					if source.bytes(at, 1) ~= "\n" then error("it isn't all there", 0) end
 					at = at + 1
 				end
 				do_again(on, step)
-				return true
 			end) then break end
 		end
 		local saved = on:out()
 		if not saved then error("nothing", 0) end
 		local out = { of = values.text(f.of), name = values.text(f.name), saved = saved } --: is(out, Written)
 		return out
-	end))
+	end)
+	return worked and value or nil
 end
 
 function Journal:forget(number)
 	--: is(number, Number)
+	--: returns()
 	local writer = self.writers[number]
 	if writer then writer.close() end
 	self.writers[number], self.sizes[number] = nil, nil

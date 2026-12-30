@@ -23,6 +23,7 @@ function kinds.Wanted(_)
 end
 function texts.Wanted(value)
 	--: is(value, sound_line.Wanted)
+	--: returns(String)
 	return watching.fields("Wanted", watching.field("channels", watching.number_text(value.channels)) .. watching.field("delay_ms", watching.number_text(value.delay_ms)))
 end
 
@@ -33,6 +34,7 @@ function kinds.Room(_)
 end
 function texts.Room(value)
 	--: is(value, sound_line.Room)
+	--: returns(String)
 	return watching.fields("Room", watching.field("samples", watching.number_text(value.samples)))
 end
 
@@ -43,6 +45,7 @@ function kinds.Missed(_)
 end
 function texts.Missed(value)
 	--: is(value, sound_line.Missed)
+	--: returns(String)
 	return watching.fields("Missed", watching.field("lost_samples", watching.optional_text(watching.number_text)(value.lost_samples)))
 end
 
@@ -53,6 +56,7 @@ function kinds.Recorded(_)
 end
 function texts.Recorded(value)
 	--: is(value, sound_line.Recorded)
+	--: returns(String)
 	return watching.fields("Recorded", watching.field("count", watching.number_text(value.count)))
 end
 
@@ -63,6 +67,7 @@ function kinds.Happening(_)
 end
 function texts.Happening(value)
 	--: is(value, sound_line.Happening)
+	--: returns(String)
 		if value.is == "room" then return texts.Room(value)
 		elseif value.is == "missed" then return texts.Missed(value)
 		else return texts.Recorded(value) end
@@ -117,11 +122,13 @@ function kinds.Line(watcher)
 end
 function texts.Line(value)
 	--: is(value, sound_line.Line)
+	--: returns(String)
 	return watching.fields("Line", watching.field("samples_per_second", watching.number_text(value.samples_per_second)) .. watching.field("channels", watching.number_text(value.channels)) .. watching.field("is_alone", watching.boolean_text(value.is_alone)))
 end
 function walks.Line(value, visitor)
 	--: is(value, sound_line.Line)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Line
 	if take then take(value) end
 end
@@ -158,11 +165,13 @@ function kinds.SoundLines(watcher)
 end
 function texts.SoundLines(value)
 	--: is(value, sound_line.SoundLines)
+	--: returns(String)
 	return watching.fields("SoundLines", watching.field("name", watching.quoted(value.name)))
 end
 function walks.SoundLines(value, visitor)
 	--: is(value, sound_line.SoundLines)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.SoundLines
 	if take then take(value) end
 end
@@ -184,6 +193,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "sound_line.Line.follow" then
 		walks.Line(call.on, visitor)
 	elseif call.does == "sound_line.Line.choose_delay" then

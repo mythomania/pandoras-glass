@@ -164,7 +164,8 @@ function M.new(o)
 		--: returns()
 		read(TREE, "", function(tree)
 			--: is(tree, Optional(Json))
-			local seen = tree ~= nil and attempt(function() return seen_in(tree) end) or nil
+			local worked, seen = pcall(function() return tree ~= nil and seen_in(tree) or nil end)
+			seen = worked and seen or nil
 			if not seen then complain("its windows can't be read") end
 			told(seen)
 		end)
@@ -201,14 +202,19 @@ function M.new(o)
 		if #own_words == 0 then return done() end
 		read(RUN, "[con_id=" .. own.id .. "] " .. table.concat(own_words, ", ") .. (#after > 0 and "; " .. table.concat(after, "; ") or ""), function(answers)
 			--: is(answers, Optional(Json))
-			local is_done = answers ~= nil and attempt(function()
+			if answers == nil then
+				complain("a window can't be moved: no answer")
+				return done()
+			end
+			local worked, why = pcall(function()
 				for _, one in ipairs(values.items(answers)) do
 					local f = values.fields(one)
 					if f.success ~= true then return tostring(f.error or "it failed") end
 				end
 				return ""
-			end) or "no answer"
-			if is_done ~= "" then complain("a window can't be moved: " .. is_done) end
+			end)
+			if not worked then why = "no answer" end
+			if why ~= "" then complain("a window can't be moved: " .. why) end
 			done()
 		end)
 	end
@@ -394,13 +400,14 @@ function M.new(o)
 		--: is(answers, Optional(Json))
 		--: returns(Optional(String))
 		if answers == nil then return "no answer" end
-		local why = attempt(function()
+		local worked, why = pcall(function()
 			for _, one in ipairs(values.items(answers)) do
 				local f = values.fields(one)
 				if f.success ~= true then return tostring(f.error or "it failed") end
 			end
 			return ""
-		end) or "unreadable answer"
+		end)
+		why = worked and why or "unreadable answer"
 		return why ~= "" and why or nil
 	end
 
@@ -411,9 +418,13 @@ function M.new(o)
 		if so == (kept ~= nil) then return done(true) end
 		read(TREE, "", function(tree)
 			--: is(tree, Optional(Json))
-			local seen = tree ~= nil and attempt(function() return seen_in(tree) end) or nil
-			local layout = tree ~= nil and attempt(function() return layout_in(tree) end) or nil
-			if not seen or not layout then
+			if tree == nil then
+				complain("its windows can't be read")
+				return done(false)
+			end
+			local is_seen, seen = pcall(function() return seen_in(tree) end)
+			local is_laid_out, layout = pcall(function() return layout_in(tree) end)
+			if not is_seen or not is_laid_out then
 				complain("its windows can't be read")
 				return done(false)
 			end

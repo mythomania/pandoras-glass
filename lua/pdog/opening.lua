@@ -42,6 +42,7 @@ local function opening(o)
 	local kept, order = {}, {} --: is(kept, Map(String, Kept)); is(order, List(String))
 	local function keep(key, told_by, folder)
 		--: is(key, String); is(told_by, String); is(folder, folders.Folder)
+		--: returns()
 		for i, one in ipairs(order) do if one == key then table.remove(order, i) break end end
 		order[#order + 1], kept[key] = key, { told_by = told_by, folder = folder }
 		if #order > KEPT then kept[table.remove(order, 1) or ""] = nil end

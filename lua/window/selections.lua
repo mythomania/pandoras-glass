@@ -45,6 +45,7 @@ end
 local function read_text(given, fn)
 	--: is(given, Given)
 	--: is(fn, Function({ Optional(String) }, {}))
+	--: returns()
 	local mime = text_type(given.types) or TEXT_TYPES[1] or ""
 	given.read(mime, function(data)
 		if data and mime == "STRING" then data = latin1.to_utf8(data) end

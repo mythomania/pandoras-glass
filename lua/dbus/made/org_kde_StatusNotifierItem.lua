@@ -61,6 +61,7 @@ function call.Activate(object, item1, item2, options, done)
 	--: is(item2, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Activate", signature = "ii", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -75,6 +76,7 @@ function call.SecondaryActivate(object, item1, item2, options, done)
 	--: is(item2, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SecondaryActivate", signature = "ii", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -89,6 +91,7 @@ function call.ContextMenu(object, item1, item2, options, done)
 	--: is(item2, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ContextMenu", signature = "ii", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -103,6 +106,7 @@ function call.Scroll(object, item1, item2, options, done)
 	--: is(item2, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Scroll", signature = "is", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -114,24 +118,28 @@ end
 function hear.NewTitle(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "NewTitle", "", calls.nothing, heard)
 end
 
 function hear.NewIcon(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "NewIcon", "", calls.nothing, heard)
 end
 
 function hear.NewToolTip(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "NewToolTip", "", calls.nothing, heard)
 end
 
 function hear.NewStatus(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(NewStatusSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "NewStatus", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = from:s() }
@@ -144,6 +152,7 @@ function read.Category(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Category", "s", calls.reading.s, options, done)
 end
 
@@ -151,6 +160,7 @@ function read.Id(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Id", "s", calls.reading.s, options, done)
 end
 
@@ -158,6 +168,7 @@ function read.Title(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Title", "s", calls.reading.s, options, done)
 end
 
@@ -165,6 +176,7 @@ function read.Status(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Status", "s", calls.reading.s, options, done)
 end
 
@@ -172,6 +184,7 @@ function read.WindowId(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "WindowId", "i", calls.reading.i, options, done)
 end
 
@@ -179,6 +192,7 @@ function read.IconName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IconName", "s", calls.reading.s, options, done)
 end
 
@@ -186,6 +200,7 @@ function read.IconPixmap(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_iiay)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IconPixmap", "a(iiay)", reading.aSiiayE, options, done)
 end
 
@@ -193,6 +208,7 @@ function read.ToolTip(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Struct_saSiiayEss), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ToolTip", "(sa(iiay)ss)", reading.SsaSiiayEssE, options, done)
 end
 
@@ -200,6 +216,7 @@ function read.ItemIsMenu(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ItemIsMenu", "b", calls.reading.b, options, done)
 end
 
@@ -207,6 +224,7 @@ function read.Menu(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Menu", "o", calls.reading.o, options, done)
 end
 
@@ -295,6 +313,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

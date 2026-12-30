@@ -51,6 +51,7 @@ function M.shape(kind, values)
 	local points = {} --: is(points, List(String))
 	local function add(x, y)
 		--: is(x, Number); is(y, Number)
+		--: returns()
 		points[#points + 1] = floor(x * 1000 + 0.5) / 10 .. "% " .. floor(max(0, min(1, y)) * 1000 + 0.5) / 10 .. "%"
 	end
 	if kind == "spectrum" then

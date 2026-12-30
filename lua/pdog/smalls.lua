@@ -100,6 +100,7 @@ return function(o)
 		local file_at, size = file.seen, file.value.size_bytes
 		local function read(hear)
 			--: is(hear, results.Told(String))
+			--: returns()
 			local there = content
 			if there then return hear(there) end
 			if type(size) ~= "number" or size > o.most_bytes then return hear(results.failed("The file is too large.")) end
@@ -127,6 +128,7 @@ return function(o)
 				local is_told = false
 				local function got(found)
 					--: is(found, Optional(way.Small))
+					--: returns()
 					-- A Way can tell a better preview of the same thing later (way.small).
 					if is_told then
 						if found then

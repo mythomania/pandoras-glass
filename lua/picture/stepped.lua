@@ -61,6 +61,7 @@ end
 local function leave(room, held)
 	--: is(room, Room)
 	--: is(held, Held)
+	--: returns()
 	for i = #room.all, 1, -1 do
 		if room.all[i] == held then
 			table.remove(room.all, i)
@@ -71,6 +72,7 @@ end
 
 local function make_room(room)
 	--: is(room, Room)
+	--: returns()
 	while room.taken > room.most do
 		local oldest = nil
 		--: is(oldest, Optional(Held))

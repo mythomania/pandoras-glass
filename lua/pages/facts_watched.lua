@@ -15,6 +15,7 @@ function kinds.SaidText(_)
 end
 function texts.SaidText(value)
 	--: is(value, facts.SaidText)
+	--: returns(String)
 	return watching.fields("SaidText", watching.field("name", watching.quoted(value.name)) .. watching.field("text", watching.quoted(value.text)))
 end
 
@@ -25,6 +26,7 @@ function kinds.SaidThing(_)
 end
 function texts.SaidThing(value)
 	--: is(value, facts.SaidThing)
+	--: returns(String)
 	return watching.fields("SaidThing", watching.field("name", watching.quoted(value.name)) .. watching.field("thing", texts.Fact(value.thing)))
 end
 
@@ -35,6 +37,7 @@ function kinds.Said(_)
 end
 function texts.Said(value)
 	--: is(value, facts.Said)
+	--: returns(String)
 		if value.is == "text" then return texts.SaidText(value)
 		else return texts.SaidThing(value) end
 end
@@ -46,6 +49,7 @@ function kinds.Fact(_)
 end
 function texts.Fact(value)
 	--: is(value, facts.Fact)
+	--: returns(String)
 	return watching.fields("Fact", watching.field("kinds", watching.list_text(watching.quoted)(value.kinds)) .. watching.field("properties", watching.list_text(texts.Said)(value.properties)))
 end
 

@@ -32,6 +32,7 @@ local function four(text, at)
 end
 local function as_four(value)
 	--: is(value, Number)
+	--: returns(String)
 	return string.char(value % 256, math.floor(value / 256) % 256, math.floor(value / 65536) % 256, math.floor(value / 2 ^ 24) % 256)
 end
 local function fields_of(value)
@@ -59,6 +60,7 @@ return function(tools)
 		--: is(file, files.File)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ archives.Listing }, {}))
+		--: returns()
 		steps.now(file.read_part({ from_byte = 0, count_bytes = 16 }, function(head)
 			if head.is ~= "done" then return fail(head) end
 			local listing = { items = {}, problems = {}, loses_if_changed = {} } --: is(listing, archives.Listing)
@@ -143,6 +145,7 @@ return function(tools)
 		--: is(whole, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ json.Json }, {}))
+		--: returns()
 		local all, one, in_one, blocks = hashes.sha256_in_pieces(), hashes.sha256_in_pieces(), 0, {}
 		--: is(blocks, List(json.Json))
 		unpacked.slowly(tools, steps, whole, function(piece)
@@ -164,6 +167,7 @@ return function(tools)
 		--: is(job, archives.Job)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ archives.Writer }, {}))
+		--: returns()
 		local directory, segments, at, new = assert(directories[job.listing]), {}, 0, job.new
 		--: is(segments, List(archives.Segment))
 		local top, places = { fields = {}, files = {} }, {} --: is(top, Tree); is(places, Map(String, Number))
@@ -171,6 +175,7 @@ return function(tools)
 		local function put(names, fields)
 			--: is(names, List(String))
 			--: is(fields, Map(String, json.Json))
+			--: returns()
 			local tree = top
 			for _, name in ipairs(names) do
 				local files = tree.files
@@ -186,6 +191,7 @@ return function(tools)
 		end
 		local function split(path)
 			--: is(path, String)
+			--: returns(List(String))
 			local names = {}
 			--: is(names, List(String))
 			for name in path:gmatch("[^/]+") do names[#names + 1] = name end

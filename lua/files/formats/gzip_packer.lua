@@ -12,6 +12,7 @@ local HAS_NAME, HAS_COMMENT = 8, 16
 
 local function four(value)
 	--: is(value, Number)
+	--: returns(String)
 	return string.char(value % 256, math.floor(value / 256) % 256, math.floor(value / 65536) % 256, math.floor(value / 2 ^ 24) % 256)
 end
 

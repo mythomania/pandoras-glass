@@ -266,6 +266,7 @@ function M.new(o)
 	o.wake(each_hour, o.now_ms())
 	local function on_shelf(told)
 		--: is(told, Function({ List(Copy) }, {}))
+		--: returns()
 		memory.on_shelf(function(here)
 			if not disk then return told(here) end
 			disk.on_shelf(function(there)
@@ -279,6 +280,7 @@ function M.new(o)
 	end
 	local function put(source, how, told)
 		--: is(source, Source); is(how, How); is(told, Function({ Optional(Copy), Optional(String) }, {}))
+		--: returns()
 		read_all(source, formats.chosen(source.keeps or source.types), o.settings().most_format_bytes, function(all, left_out)
 			if #all == 0 then return told(nil, left_out[1] or "there is nothing to keep") end
 			new_of(source, all, left_out, nil, how, function(new)

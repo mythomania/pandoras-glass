@@ -27,6 +27,7 @@ local LOOKS = { emphasized = "em", strong = "strong", struck = "s", underlined =
 
 function M.sheet(look)
 	--: is(look, Look)
+	--: returns(String, Number)
 	return ([[
 html { color: TEXT; background: BACK; font: SIZEpx/1.5 FAMILIES }
 body { margin: 0 auto; max-width: 46em; padding: AROUND }
@@ -94,6 +95,7 @@ function M.page(document, options)
 	-- What links call a heading that has no name of its own: as GitHub and most others have it, so that a list of contents works.
 	local function named(text)
 		--: is(text, String)
+		--: returns(String)
 		local plain = text:lower():gsub("[%z\1-\31!-,./:-@%[-%^`{-~]", ""):gsub(" ", "-")
 		return unique(plain)
 	end
@@ -176,6 +178,7 @@ function M.page(document, options)
 	-- A text with its marks. They can cross each other; elements can't, so one that does is there more than once.
 	local function add_text(into, text, marks)
 		--: is(into, Element); is(text, String); is(marks, List(Mark))
+		--: returns()
 		-- A line break in the text of a paragraph is one that is to be seen.
 		local function add(to, some)
 			--: is(to, Element); is(some, String)
@@ -190,6 +193,7 @@ function M.page(document, options)
 		--: is(cuts, List(Number)); is(seen, Set(Number))
 		local function cut(at)
 			--: is(at, Number)
+			--: returns()
 			if not seen[at] then
 				seen[at] = true
 				cuts[#cuts + 1] = at
@@ -248,9 +252,11 @@ function M.page(document, options)
 	-- What of a program's text has a color, from its first byte on.
 	local function add_colored(into, text, node)
 		--: is(into, Element); is(text, String); is(node, syntax.Node)
+		--: returns()
 		local at = 0
 		local function put(from, to, class)
 			--: is(from, Number); is(to, Number); is(class, String)
+			--: returns()
 			if from < at or to <= from or to > #text then return end
 			if from > at then tree.add(into, tree.text(text:sub(at + 1, from))) end
 			local own = new("span", { class = class })
@@ -357,6 +363,7 @@ function M.page(document, options)
 	end
 	function add_blocks(into, blocks)
 		--: is(into, Element); is(blocks, List(Block))
+		--: returns()
 		for _, block in ipairs(blocks) do add_block(into, block) end
 	end
 

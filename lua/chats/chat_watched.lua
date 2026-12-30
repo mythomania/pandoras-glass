@@ -41,6 +41,7 @@ local Message_whole = weak_map() --: is(Message_whole, Map(Message, chat.Message
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -58,6 +59,7 @@ function kinds.Quoted(watcher)
 end
 function texts.Quoted(value)
 	--: is(value, Quoted)
+	--: returns(String)
 	return watching.fields("Quoted", watching.field("sender_name", watching.optional_text(watching.quoted)(value.sender_name)) .. watching.field("text", watching.optional_text(watching.content_text)(value.text)))
 end
 
@@ -92,11 +94,13 @@ function kinds.SentFile(watcher)
 end
 function texts.SentFile(value)
 	--: is(value, chat.SentFile)
+	--: returns(String)
 	return watching.fields("SentFile", watching.field("name", watching.quoted(value.name)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
 function walks.SentFile(value, visitor)
 	--: is(value, chat.SentFile)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.SentFile
 	if take then take(value) end
 end
@@ -114,6 +118,7 @@ function kinds.NewFile(watcher)
 end
 function texts.NewFile(value)
 	--: is(value, NewFile)
+	--: returns(String)
 	return watching.fields("NewFile", watching.field("name", watching.quoted(value.name)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("text", watching.optional_text(watching.content_text)(value.text)))
 end
 
@@ -148,11 +153,13 @@ function kinds.Reaction(watcher)
 end
 function texts.Reaction(value)
 	--: is(value, chat.Reaction)
+	--: returns(String)
 	return watching.fields("Reaction", watching.field("text", watching.quoted(value.text)) .. watching.field("by_name", watching.quoted(value.by_name)) .. watching.field("is_mine", watching.boolean_text(value.is_mine)))
 end
 function walks.Reaction(value, visitor)
 	--: is(value, chat.Reaction)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Reaction
 	if take then take(value) end
 end
@@ -224,11 +231,13 @@ function kinds.Message(watcher)
 end
 function texts.Message(value)
 	--: is(value, Message)
+	--: returns(String)
 	return watching.fields("Message", watching.field("key", watching.optional_text(watching.quoted)(value.key)) .. watching.field("sender_name", watching.quoted(value.sender_name)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("said_at_unix_seconds", watching.number_text(value.said_at_unix_seconds)) .. watching.field("is_mine", watching.boolean_text(value.is_mine)) .. watching.field("answers", watching.optional_text(texts.Quoted)(value.answers)) .. watching.field("file", watching.optional_text(texts.SentFile)(value.file)))
 end
 function walks.Message(value, visitor)
 	--: is(value, Message)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Message
 	if take then take(value) end
 	watching.walk_optional(walks.SentFile)(value.file, visitor)
@@ -260,11 +269,13 @@ function kinds.Said(watcher)
 end
 function texts.Said(value)
 	--: is(value, Said)
+	--: returns(String)
 	return watching.fields("Said", watching.field("message", texts.Message(value.message)))
 end
 function walks.Said(value, visitor)
 	--: is(value, Said)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Message(value.message, visitor)
 end
 
@@ -294,11 +305,13 @@ function kinds.Edited(watcher)
 end
 function texts.Edited(value)
 	--: is(value, Edited)
+	--: returns(String)
 	return watching.fields("Edited", watching.field("message", texts.Message(value.message)))
 end
 function walks.Edited(value, visitor)
 	--: is(value, Edited)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Message(value.message, visitor)
 end
 
@@ -328,11 +341,13 @@ function kinds.Removed(watcher)
 end
 function texts.Removed(value)
 	--: is(value, Removed)
+	--: returns(String)
 	return watching.fields("Removed", watching.field("message", texts.Message(value.message)))
 end
 function walks.Removed(value, visitor)
 	--: is(value, Removed)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Message(value.message, visitor)
 end
 
@@ -363,11 +378,13 @@ function kinds.Reacted(watcher)
 end
 function texts.Reacted(value)
 	--: is(value, Reacted)
+	--: returns(String)
 	return watching.fields("Reacted", watching.field("message", texts.Message(value.message)) .. watching.field("reaction", texts.Reaction(value.reaction)))
 end
 function walks.Reacted(value, visitor)
 	--: is(value, Reacted)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Message(value.message, visitor)
 	walks.Reaction(value.reaction, visitor)
 end
@@ -399,11 +416,13 @@ function kinds.TakenBack(watcher)
 end
 function texts.TakenBack(value)
 	--: is(value, TakenBack)
+	--: returns(String)
 	return watching.fields("TakenBack", watching.field("message", texts.Message(value.message)) .. watching.field("reaction", texts.Reaction(value.reaction)))
 end
 function walks.TakenBack(value, visitor)
 	--: is(value, TakenBack)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Message(value.message, visitor)
 	walks.Reaction(value.reaction, visitor)
 end
@@ -413,6 +432,7 @@ function kinds.Happening(watcher)
 	--: returns(watching.Kind(chat.Happening, Happening))
 	local function note(value)
 		--: is(value, chat.Happening)
+		--: returns(Happening)
 		if value.is == "said" then return kinds.Said(watcher).note(value)
 		elseif value.is == "edited" then return kinds.Edited(watcher).note(value)
 		elseif value.is == "removed" then return kinds.Removed(watcher).note(value)
@@ -421,6 +441,7 @@ function kinds.Happening(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, chat.Happening)
+		--: returns(chat.Happening)
 		if value.is == "said" then return kinds.Said(watcher).unwrap(value)
 		elseif value.is == "edited" then return kinds.Edited(watcher).unwrap(value)
 		elseif value.is == "removed" then return kinds.Removed(watcher).unwrap(value)
@@ -429,6 +450,7 @@ function kinds.Happening(watcher)
 	end
 	local function wrap(value)
 		--: is(value, chat.Happening)
+		--: returns(chat.Happening)
 		if value.is == "said" then return kinds.Said(watcher).wrap(value)
 		elseif value.is == "edited" then return kinds.Edited(watcher).wrap(value)
 		elseif value.is == "removed" then return kinds.Removed(watcher).wrap(value)
@@ -439,6 +461,7 @@ function kinds.Happening(watcher)
 end
 function texts.Happening(value)
 	--: is(value, Happening)
+	--: returns(String)
 		if value.is == "said" then return texts.Said(value)
 		elseif value.is == "edited" then return texts.Edited(value)
 		elseif value.is == "removed" then return texts.Removed(value)
@@ -448,6 +471,7 @@ end
 function walks.Happening(value, visitor)
 	--: is(value, Happening)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "said" then walks.Said(value, visitor)
 		elseif value.is == "edited" then walks.Edited(value, visitor)
 		elseif value.is == "removed" then walks.Removed(value, visitor)
@@ -462,6 +486,7 @@ function kinds.Person(_)
 end
 function texts.Person(value)
 	--: is(value, chat.Person)
+	--: returns(String)
 	return watching.fields("Person", watching.field("name", watching.quoted(value.name)) .. watching.field("shown_name", watching.optional_text(watching.quoted)(value.shown_name)) .. watching.field("is_me", watching.boolean_text(value.is_me)))
 end
 
@@ -528,11 +553,13 @@ function kinds.Chat(watcher)
 end
 function texts.Chat(value)
 	--: is(value, chat.Chat)
+	--: returns(String)
 	return watching.fields("Chat", watching.field("can_have_lines", watching.boolean_text(value.can_have_lines)))
 end
 function walks.Chat(value, visitor)
 	--: is(value, chat.Chat)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Chat
 	if take then take(value) end
 end
@@ -565,11 +592,13 @@ function kinds.Several(watcher)
 end
 function texts.Several(value)
 	--: is(value, Several)
+	--: returns(String)
 	return watching.fields("Several", watching.field("sent", watching.list_text(texts.Message)(value.sent)) .. watching.field("unclear", watching.optional_text(watching.quoted)(value.unclear)) .. watching.field("not_sent", watching.list_text(watching.quoted)(value.not_sent)) .. watching.field("why", watching.optional_text(watching.quoted)(value.why)))
 end
 function walks.Several(value, visitor)
 	--: is(value, Several)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.Message)(value.sent, visitor)
 end
 
@@ -610,6 +639,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "chat.SentFile.read" then
 		walks.SentFile(call.on, visitor)
 	elseif call.does == "chat.Reaction.take_back" then

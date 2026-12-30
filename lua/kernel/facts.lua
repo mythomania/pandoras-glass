@@ -10,6 +10,7 @@
 -- What the documentation has for "any": <name>, X in hwmonX, [1-*], *, ... .
 local function to_pattern(path)
 	--: is(path, String)
+	--: returns(String)
 	local text = path:gsub("%b<>", "\1"):gsub("%[[^%]]*%]", "\1"):gsub("%.%.%.", "\2"):gsub("%*", "\1")
 	-- A capital X, Y, Z, N or M stands for a number behind small letters.
 	text = text:gsub("(%l)[XYZNM]%f[%W_]", "%1\3"):gsub("/[XYZNM]%f[/%z]", "/\1")
@@ -38,6 +39,7 @@ return function(text)
 	end
 	local function of(path)
 		--: is(path, String)
+		--: returns(Optional(Fact))
 		local best = nil
 		--: is(best, Optional(Pattern))
 		for _, key in ipairs({ path:sub(-3), "" }) do

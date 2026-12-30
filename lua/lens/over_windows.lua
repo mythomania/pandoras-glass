@@ -56,6 +56,7 @@ local function without(a, b)
 	local left = {} --: is(left, List(Stand))
 	local function add(x, y, w, h)
 		--: is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+		--: returns()
 		if w > 0 and h > 0 then left[#left + 1] = { tag = nil, x = x, y = y, w = w, h = h } end
 	end
 	add(a.x, a.y, a.w, y0 - a.y)
@@ -146,6 +147,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		local new, text = {}, "" --: is(new, List(Stand))
 		local function is_reached(box)
 			--: is(box, Stand)
+			--: returns(Boolean)
 			return box.x < lens.x + lens.r and box.y < lens.y + lens.r and box.x + box.w > lens.x - lens.r and box.y + box.h > lens.y - lens.r
 		end
 		local over, is_same_over = {}, true --: is(over, List(Popup))
@@ -232,6 +234,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	end
 	local function fail(why)
 		--: is(why, String)
+		--: returns()
 		if is_over then return end
 		local inside = window_at(lens.x, lens.y)
 		if not inside then for _, one in pairs(mine) do inside = one end end
@@ -386,6 +389,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			local s = win.scale
 			local function add(from_x, from_y)
 				--: is(from_x, Number); is(from_y, Number)
+				--: returns()
 				local one = { max(0, floor((from_x - x) * s)), max(0, floor((from_y - y) * s)), min(win.w, ceil((from_x - x + side) * s)), min(win.h, ceil((from_y - y + side) * s)) } --: is(one, regions.Rect)
 				if (one[1] or 0) < (one[3] or 0) and (one[2] or 0) < (one[4] or 0) then changed[#changed + 1] = one end
 			end
@@ -449,6 +453,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	-- Where the pointer is, by the place of it in one of the windows of the lens.
 	local function point(pane, win, x, y)
 		--: is(pane, Pane); is(win, windows.Window); is(x, Number); is(y, Number)
+		--: returns()
 		local from = press or origin
 		at_x, at_y = pane.screen.x + (from and from.left or 0) + x / win.scale, pane.screen.y + (from and from.top or 0) + y / win.scale
 	end
@@ -467,6 +472,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	end
 	local function drag_to(x, y)
 		--: is(x, Number); is(y, Number)
+		--: returns()
 		-- Its center stays on a screen.
 		local best_x, best_y, best = lens.x, lens.y, FAR
 		for _, s in ipairs(standing.screens) do
@@ -479,6 +485,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	end
 	local function button(e)
 		--: is(e, windows.PointerButton)
+		--: returns()
 		local part, to = lens:part_at(at_x, at_y), target
 		if from_x then
 			if e.button == 1 and not e.down then
@@ -698,6 +705,7 @@ return function(o, kind)
 	local is_asked, is_inside = false, false
 	local function go_inside(why, inside)
 		--: is(why, String); is(inside, Optional(shows.Inside))
+		--: returns()
 		o.log("the lens stays inside of one window: " .. why)
 		is_inside = true
 		if inside then inner.run(inside) end

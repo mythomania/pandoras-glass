@@ -20,6 +20,7 @@ local Notifier_originals = weak_map() --: is(Notifier_originals, Map(notifier.No
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -31,6 +32,7 @@ function kinds.Urgency(_)
 end
 function texts.Urgency(value)
 	--: is(value, notifier.Urgency)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -47,6 +49,7 @@ function kinds.Notification(watcher)
 end
 function texts.Notification(value)
 	--: is(value, Notification)
+	--: returns(String)
 	return watching.fields("Notification", watching.field("title", watching.content_text(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("urgency", texts.Urgency(value.urgency)) .. watching.field("answers", watching.list_text(watching.quoted)(value.answers)) .. watching.field("shown_ms", watching.optional_text(watching.number_text)(value.shown_ms)))
 end
 
@@ -57,6 +60,7 @@ function kinds.Chosen(_)
 end
 function texts.Chosen(value)
 	--: is(value, notifier.Chosen)
+	--: returns(String)
 	return watching.fields("Chosen", watching.field("answer", watching.number_text(value.answer)))
 end
 
@@ -67,6 +71,7 @@ function kinds.Opened(_)
 end
 function texts.Opened(_)
 	--: is(_, notifier.Opened)
+	--: returns(String)
 	return "Opened"
 end
 
@@ -77,6 +82,7 @@ function kinds.Dismissed(_)
 end
 function texts.Dismissed(_)
 	--: is(_, notifier.Dismissed)
+	--: returns(String)
 	return "Dismissed"
 end
 
@@ -87,6 +93,7 @@ function kinds.Expired(_)
 end
 function texts.Expired(_)
 	--: is(_, notifier.Expired)
+	--: returns(String)
 	return "Expired"
 end
 
@@ -119,11 +126,13 @@ function kinds.HandedOn(watcher)
 end
 function texts.HandedOn(_)
 	--: is(_, notifier.HandedOn)
+	--: returns(String)
 	return "HandedOn"
 end
 function walks.HandedOn(value, visitor)
 	--: is(value, notifier.HandedOn)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.HandedOn
 	if take then take(value) end
 end
@@ -133,6 +142,7 @@ function kinds.Reaction(watcher)
 	--: returns(watching.Kind(notifier.Reaction, notifier.Reaction))
 	local function unwrap(value)
 		--: is(value, notifier.Reaction)
+		--: returns(notifier.Reaction)
 		if value.is == "chosen" then return kinds.Chosen(watcher).unwrap(value)
 		elseif value.is == "opened" then return kinds.Opened(watcher).unwrap(value)
 		elseif value.is == "dismissed" then return kinds.Dismissed(watcher).unwrap(value)
@@ -141,6 +151,7 @@ function kinds.Reaction(watcher)
 	end
 	local function wrap(value)
 		--: is(value, notifier.Reaction)
+		--: returns(notifier.Reaction)
 		if value.is == "chosen" then return kinds.Chosen(watcher).wrap(value)
 		elseif value.is == "opened" then return kinds.Opened(watcher).wrap(value)
 		elseif value.is == "dismissed" then return kinds.Dismissed(watcher).wrap(value)
@@ -151,6 +162,7 @@ function kinds.Reaction(watcher)
 end
 function texts.Reaction(value)
 	--: is(value, notifier.Reaction)
+	--: returns(String)
 		if value.is == "chosen" then return texts.Chosen(value)
 		elseif value.is == "opened" then return texts.Opened(value)
 		elseif value.is == "dismissed" then return texts.Dismissed(value)
@@ -160,6 +172,7 @@ end
 function walks.Reaction(value, visitor)
 	--: is(value, notifier.Reaction)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "chosen" then return
 		elseif value.is == "opened" then return
 		elseif value.is == "dismissed" then return
@@ -174,6 +187,7 @@ function kinds.Abilities(_)
 end
 function texts.Abilities(value)
 	--: is(value, notifier.Abilities)
+	--: returns(String)
 	return watching.fields("Abilities", watching.field("has_answers", watching.boolean_text(value.has_answers)) .. watching.field("says_what_became_of_it", watching.boolean_text(value.says_what_became_of_it)))
 end
 
@@ -213,11 +227,13 @@ function kinds.Notifier(watcher)
 end
 function texts.Notifier(_)
 	--: is(_, notifier.Notifier)
+	--: returns(String)
 	return "Notifier"
 end
 function walks.Notifier(value, visitor)
 	--: is(value, notifier.Notifier)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Notifier
 	if take then take(value) end
 end
@@ -239,6 +255,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "notifier.HandedOn.take_back" then
 		walks.HandedOn(call.on, visitor)
 	elseif call.does == "notifier.Notifier.find_abilities" then

@@ -98,6 +98,7 @@ function M.new(options)
 
 	local function wake(ms)
 		--: is(ms, Number)
+		--: returns()
 		tools.wake(work, tools.now_ms() + ms)
 	end
 	local function put_in_queue(keys)
@@ -117,10 +118,12 @@ function M.new(options)
 	local begin = source.version .. "\0"
 	local function without(text)
 		--: is(text, String)
+		--: returns(String)
 		return text:sub(1, #begin) == begin and text:sub(#begin + 1) or ""
 	end
 	local function with(stamp)
 		--: is(stamp, String)
+		--: returns(String)
 		return stamp ~= "" and begin .. stamp or ""
 	end
 
@@ -163,6 +166,7 @@ function M.new(options)
 			--: is(some, List(filed_things.Thing))
 			local function put(one)
 				--: is(one, filed_things.Thing)
+				--: returns()
 				some[#some + 1] = one
 				for _, own in ipairs(one.properties or {}) do size = size + (own.is == "text" and #own.text or 0) end
 			end
@@ -221,6 +225,7 @@ function M.new(options)
 		local looked_at = tools.unix_time()
 		local function again(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			is_pass_wanted, is_known = true, false
 			tell_served(trouble)
 			fail(trouble)

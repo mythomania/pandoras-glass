@@ -24,6 +24,7 @@ function M.hmac(key, text)
 	key = key .. ("\0"):rep(BLOCK - #key)
 	local function with(number)
 		--: is(number, Number)
+		--: returns(String)
 		return (key:gsub(".", function(one)
 			--: is(one, String)
 			return string.char(bit.bxor(one:byte() or 0, number))
@@ -34,6 +35,7 @@ end
 
 function M.time(seconds)
 	--: is(seconds, Number)
+	--: returns(String, String)
 	local day, rest = math.floor(seconds / 86400), math.floor(seconds % 86400)
 	-- From days to a date: http://howardhinnant.github.io/date_algorithms.html#civil_from_days
 	local z = day + 719468

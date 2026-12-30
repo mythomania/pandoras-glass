@@ -60,6 +60,7 @@ local function items_of(s, meta)
 	if offset_size > 8 or length_size > 8 or base_size > 8 or index_size > 8 then error("the list of its parts is damaged", 0) end
 	local function take(size)
 		--: is(size, Number)
+		--: returns(Number)
 		if at + size - 1 > iloc.to then error("the list of its parts is damaged", 0) end
 		at = at + size
 		return size == 0 and 0 or number(s, at - size, size, false)

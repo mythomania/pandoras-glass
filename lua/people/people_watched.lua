@@ -36,6 +36,7 @@ local Person_whole = weak_map() --: is(Person_whole, Map(Person, people.Person))
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -47,6 +48,7 @@ function kinds.MailAddress(_)
 end
 function texts.MailAddress(value)
 	--: is(value, people.MailAddress)
+	--: returns(String)
 	return watching.fields("MailAddress", watching.field("address", watching.quoted(value.address)) .. watching.field("label", watching.quoted(value.label)))
 end
 
@@ -57,6 +59,7 @@ function kinds.PhoneNumber(_)
 end
 function texts.PhoneNumber(value)
 	--: is(value, people.PhoneNumber)
+	--: returns(String)
 	return watching.fields("PhoneNumber", watching.field("number", watching.quoted(value.number)) .. watching.field("label", watching.quoted(value.label)))
 end
 
@@ -67,6 +70,7 @@ function kinds.PostalAddress(_)
 end
 function texts.PostalAddress(value)
 	--: is(value, people.PostalAddress)
+	--: returns(String)
 	return watching.fields("PostalAddress", watching.field("street", watching.quoted(value.street)) .. watching.field("city", watching.quoted(value.city)) .. watching.field("region", watching.quoted(value.region)) .. watching.field("postal_code", watching.quoted(value.postal_code)) .. watching.field("country", watching.quoted(value.country)) .. watching.field("label", watching.quoted(value.label)))
 end
 
@@ -77,6 +81,7 @@ function kinds.Birthday(_)
 end
 function texts.Birthday(value)
 	--: is(value, people.Birthday)
+	--: returns(String)
 	return watching.fields("Birthday", watching.field("year", watching.optional_text(watching.number_text)(value.year)) .. watching.field("month", watching.number_text(value.month)) .. watching.field("day", watching.number_text(value.day)))
 end
 
@@ -93,6 +98,7 @@ function kinds.Picture(watcher)
 end
 function texts.Picture(value)
 	--: is(value, Picture)
+	--: returns(String)
 	return watching.fields("Picture", watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("content", watching.content_text(value.content)))
 end
 
@@ -156,11 +162,13 @@ function kinds.Person(watcher)
 end
 function texts.Person(value)
 	--: is(value, Person)
+	--: returns(String)
 	return watching.fields("Person", watching.field("key", watching.quoted(value.key)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("nicknames", watching.list_text(watching.quoted)(value.nicknames)) .. watching.field("organization", watching.quoted(value.organization)) .. watching.field("position", watching.quoted(value.position)) .. watching.field("mail_addresses", watching.list_text(texts.MailAddress)(value.mail_addresses)) .. watching.field("phone_numbers", watching.list_text(texts.PhoneNumber)(value.phone_numbers)) .. watching.field("postal_addresses", watching.list_text(texts.PostalAddress)(value.postal_addresses)) .. watching.field("links", watching.list_text(watching.quoted)(value.links)) .. watching.field("birthday", watching.optional_text(texts.Birthday)(value.birthday)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)))
 end
 function walks.Person(value, visitor)
 	--: is(value, Person)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Person
 	if take then take(value) end
 end
@@ -178,6 +186,7 @@ function kinds.PersonChanges(watcher)
 end
 function texts.PersonChanges(value)
 	--: is(value, PersonChanges)
+	--: returns(String)
 	return watching.fields("PersonChanges", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("nicknames", watching.optional_text(watching.list_text(watching.quoted))(value.nicknames)) .. watching.field("organization", watching.optional_text(watching.quoted)(value.organization)) .. watching.field("position", watching.optional_text(watching.quoted)(value.position)) .. watching.field("mail_addresses", watching.optional_text(watching.list_text(texts.MailAddress))(value.mail_addresses)) .. watching.field("phone_numbers", watching.optional_text(watching.list_text(texts.PhoneNumber))(value.phone_numbers)) .. watching.field("postal_addresses", watching.optional_text(watching.list_text(texts.PostalAddress))(value.postal_addresses)) .. watching.field("links", watching.optional_text(watching.list_text(watching.quoted))(value.links)) .. watching.field("birthday", watching.optional_text(texts.Birthday)(value.birthday)) .. watching.field("is_without_birthday", watching.optional_text(watching.boolean_text)(value.is_without_birthday)) .. watching.field("notes", watching.optional_text(watching.content_text)(value.notes)) .. watching.field("labels", watching.optional_text(watching.list_text(watching.quoted))(value.labels)) .. watching.field("picture", watching.optional_text(texts.Picture)(value.picture)) .. watching.field("is_without_picture", watching.optional_text(watching.boolean_text)(value.is_without_picture)))
 end
 
@@ -194,6 +203,7 @@ function kinds.NewPerson(watcher)
 end
 function texts.NewPerson(value)
 	--: is(value, NewPerson)
+	--: returns(String)
 	return watching.fields("NewPerson", watching.field("name", watching.quoted(value.name)) .. watching.field("nicknames", watching.list_text(watching.quoted)(value.nicknames)) .. watching.field("organization", watching.quoted(value.organization)) .. watching.field("position", watching.quoted(value.position)) .. watching.field("mail_addresses", watching.list_text(texts.MailAddress)(value.mail_addresses)) .. watching.field("phone_numbers", watching.list_text(texts.PhoneNumber)(value.phone_numbers)) .. watching.field("postal_addresses", watching.list_text(texts.PostalAddress)(value.postal_addresses)) .. watching.field("links", watching.list_text(watching.quoted)(value.links)) .. watching.field("birthday", watching.optional_text(texts.Birthday)(value.birthday)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("picture", watching.optional_text(texts.Picture)(value.picture)))
 end
 
@@ -223,11 +233,13 @@ function kinds.PersonAdded(watcher)
 end
 function texts.PersonAdded(value)
 	--: is(value, PersonAdded)
+	--: returns(String)
 	return watching.fields("PersonAdded", watching.field("person", texts.Person(value.person)))
 end
 function walks.PersonAdded(value, visitor)
 	--: is(value, PersonAdded)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Person(value.person, visitor)
 end
 
@@ -257,11 +269,13 @@ function kinds.PersonChanged(watcher)
 end
 function texts.PersonChanged(value)
 	--: is(value, PersonChanged)
+	--: returns(String)
 	return watching.fields("PersonChanged", watching.field("person", texts.Person(value.person)))
 end
 function walks.PersonChanged(value, visitor)
 	--: is(value, PersonChanged)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Person(value.person, visitor)
 end
 
@@ -291,11 +305,13 @@ function kinds.PersonRemoved(watcher)
 end
 function texts.PersonRemoved(value)
 	--: is(value, PersonRemoved)
+	--: returns(String)
 	return watching.fields("PersonRemoved", watching.field("person", texts.Person(value.person)))
 end
 function walks.PersonRemoved(value, visitor)
 	--: is(value, PersonRemoved)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Person(value.person, visitor)
 end
 
@@ -304,18 +320,21 @@ function kinds.PersonHappening(watcher)
 	--: returns(watching.Kind(people.PersonHappening, PersonHappening))
 	local function note(value)
 		--: is(value, people.PersonHappening)
+		--: returns(PersonHappening)
 		if value.is == "added" then return kinds.PersonAdded(watcher).note(value)
 		elseif value.is == "changed" then return kinds.PersonChanged(watcher).note(value)
 		else return kinds.PersonRemoved(watcher).note(value) end
 	end
 	local function unwrap(value)
 		--: is(value, people.PersonHappening)
+		--: returns(people.PersonHappening)
 		if value.is == "added" then return kinds.PersonAdded(watcher).unwrap(value)
 		elseif value.is == "changed" then return kinds.PersonChanged(watcher).unwrap(value)
 		else return kinds.PersonRemoved(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, people.PersonHappening)
+		--: returns(people.PersonHappening)
 		if value.is == "added" then return kinds.PersonAdded(watcher).wrap(value)
 		elseif value.is == "changed" then return kinds.PersonChanged(watcher).wrap(value)
 		else return kinds.PersonRemoved(watcher).wrap(value) end
@@ -324,6 +343,7 @@ function kinds.PersonHappening(watcher)
 end
 function texts.PersonHappening(value)
 	--: is(value, PersonHappening)
+	--: returns(String)
 		if value.is == "added" then return texts.PersonAdded(value)
 		elseif value.is == "changed" then return texts.PersonChanged(value)
 		else return texts.PersonRemoved(value) end
@@ -331,6 +351,7 @@ end
 function walks.PersonHappening(value, visitor)
 	--: is(value, PersonHappening)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "added" then walks.PersonAdded(value, visitor)
 		elseif value.is == "changed" then walks.PersonChanged(value, visitor)
 		else walks.PersonRemoved(value, visitor) end
@@ -391,11 +412,13 @@ function kinds.AddressBook(watcher)
 end
 function texts.AddressBook(value)
 	--: is(value, people.AddressBook)
+	--: returns(String)
 	return watching.fields("AddressBook", watching.field("name", watching.quoted(value.name)))
 end
 function walks.AddressBook(value, visitor)
 	--: is(value, people.AddressBook)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.AddressBook
 	if take then take(value) end
 end
@@ -436,11 +459,13 @@ function kinds.AddressBookAccount(watcher)
 end
 function texts.AddressBookAccount(_)
 	--: is(_, people.AddressBookAccount)
+	--: returns(String)
 	return "AddressBookAccount"
 end
 function walks.AddressBookAccount(value, visitor)
 	--: is(value, people.AddressBookAccount)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.AddressBookAccount
 	if take then take(value) end
 end
@@ -475,6 +500,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "people.Person.read_picture" then
 		walks.Person(call.on, visitor)
 	elseif call.does == "people.Person.change" then

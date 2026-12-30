@@ -80,6 +80,7 @@ function M.new(tools)
 	-- told(format, archive), or told(nil, nil, why).
 	local function open(steps, file, told)
 		--: is(steps, results.Steps); is(file, files.File); is(told, Function({ Optional(flattened.Format), Optional(archives.Archive), Optional(String) }, {}))
+		--: returns()
 		steps.now(archives.open_file(tools, file, function(opened)
 			if opened.is ~= "done" then return told(nil, nil, results.why(opened)) end
 			local archive = opened.value
@@ -97,6 +98,7 @@ function M.new(tools)
 	-- told(content), or told(nil, why). most: bytes, as the archive says them; reading fails if it has more than it says.
 	local function read_entry(steps, entry, most, told)
 		--: is(steps, results.Steps); is(entry, files.File); is(most, Number); is(told, Function({ Optional(String), Optional(String) }, {}))
+		--: returns()
 		local size = entry.size_bytes
 		if not size or size > most then return told(nil, ("the image in it is too large (%.0f MB)"):format((size or 0) / 1e6)) end
 		steps.now(entry.read(function(read)
@@ -107,6 +109,7 @@ function M.new(tools)
 
 	local function take(file, fit, done)
 		--: is(file, on_disk.File); is(fit, Optional(Size)); is(done, Function({ Optional(String), Optional(String), Optional(Taken) }, {}))
+		--: returns()
 		local steps = results.steps()
 		open(steps, adapt(file), function(format, archive, why)
 			if not format or not archive then return done(nil, why, nil) end
@@ -147,9 +150,9 @@ function M.new(tools)
 				--: returns()
 				local path = format.about[i]
 				if not path then
-					local facts, trouble = attempt(function() return format.read_facts(texts) end)
-					if not facts then return told(nil, trouble) end
-					return told({ format = format, facts = facts }, nil)
+					local worked, facts_or_why = pcall(function() return format.read_facts(texts) end)
+					if not worked then return told(nil, facts_or_why) end
+					return told({ format = format, facts = facts_or_why }, nil)
 				end
 				local entry = archive.files[path]
 				if not entry then return read_from(i + 1) end

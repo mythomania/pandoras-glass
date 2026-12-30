@@ -96,6 +96,7 @@ function M.run(seed, count, line)
 	--: is(seed, Number)
 	--: is(count, Number)
 	--: is(line, Function({ String }, {}))
+	--: returns()
 	local roll, made = dice(seed), 0
 	local plain, looks_of_cell = { name = "plain" }, { name = "a/b" }
 	--: is(plain, looks.Rule)

@@ -24,6 +24,7 @@ local CHUNK = 65536
 -- name below a file, where nothing is.
 local function named(p)
 	--: is(p, String)
+	--: returns(String)
 	return p:find("\0", 1, true) and "/dev/null/none" or p
 end
 
@@ -37,6 +38,7 @@ return function(c, memory)
 		--: is(what, String)
 		--: is(p, String)
 		--: is(reason, Optional(Number))
+		--: returns(String)
 		return what .. " " .. p .. ": " .. (reason and c.strerror(reason) or "unknown error")
 	end
 
@@ -226,6 +228,7 @@ return function(c, memory)
 	-- That nothing has this path: not that it can't be looked at.
 	function M.is_free(p)
 		--: is(p, String)
+		--: returns(Boolean)
 		local ok, reason = c.lstat(named(p), c.new.stat(1))
 		return not ok and reason == c.ENOENT
 	end
@@ -257,6 +260,7 @@ return function(c, memory)
 
 	function M.is_link(p)
 		--: is(p, String)
+		--: returns(Boolean)
 		return c.readlink(named(p), memory.Bytes(1)) ~= nil
 	end
 
@@ -411,6 +415,7 @@ return function(c, memory)
 	local function write_all(fd, bytes)
 		--: is(fd, Descriptor)
 		--: is(bytes, View)
+		--: returns(Boolean, Optional(Number))
 		local sent = 0
 		while sent < bytes:size() do
 			local n, reason = c.write(fd, bytes:view(sent, bytes:size() - sent))
@@ -486,6 +491,7 @@ return function(c, memory)
 
 	local function last_of(p)
 		--: is(p, String)
+		--: returns(String)
 		return named(p):match("([^/]*)/*$") or ""
 	end
 	-- Fails if there is something with the new name. Some file systems, such as NFS, can't do that in one step: there it's looked for before.

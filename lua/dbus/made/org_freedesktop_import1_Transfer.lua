@@ -28,6 +28,7 @@ function call.Cancel(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Cancel", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -35,6 +36,7 @@ end
 function hear.LogMessage(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(LogMessageSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "LogMessage", "us", function(from)
 		--: is(from, wire.Reader)
 		local all = { priority = from:u(), line = from:s() }
@@ -46,6 +48,7 @@ end
 function hear.ProgressUpdate(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ProgressUpdateSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ProgressUpdate", "d", function(from)
 		--: is(from, wire.Reader)
 		local all = { progress = from:d() }
@@ -58,6 +61,7 @@ function read.Id(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Id", "u", calls.reading.u, options, done)
 end
 
@@ -65,6 +69,7 @@ function read.Local(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Local", "s", calls.reading.s, options, done)
 end
 
@@ -72,6 +77,7 @@ function read.Remote(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Remote", "s", calls.reading.s, options, done)
 end
 
@@ -79,6 +85,7 @@ function read.Type(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Type", "s", calls.reading.s, options, done)
 end
 
@@ -86,6 +93,7 @@ function read.Verify(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Verify", "s", calls.reading.s, options, done)
 end
 
@@ -93,6 +101,7 @@ function read.Progress(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Progress", "d", calls.reading.d, options, done)
 end
 
@@ -157,6 +166,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

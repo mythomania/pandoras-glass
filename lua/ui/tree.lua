@@ -79,6 +79,7 @@ local ABSENT = "\2"
 
 local function step(key)
 	--: is(key, String)
+	--: returns(String)
 	return (key:gsub("[%%/#%c]", function(c) return ("%%%02X"):format(c:byte() or 0) end))
 end
 
@@ -87,6 +88,7 @@ local key_of = percent.decoded
 local function is_in(path, outer)
 	--: is(path, String)
 	--: is(outer, String)
+	--: returns(Boolean)
 	return path:sub(1, #outer + 1) == outer .. "/"
 end
 
@@ -145,17 +147,20 @@ end
 
 local function is_one(el)
 	--: is(el, elements.Element)
+	--: returns(Boolean)
 	return el.kind == "group" and el.one == true
 end
 
 local function is_felt(el)
 	--: is(el, elements.Element)
+	--: returns(Boolean)
 	return el.kind == "group" and el.felt == true
 end
 
 local function lies_inside(node, outer)
 	--: is(node, Optional(Node))
 	--: is(outer, Node)
+	--: returns(Boolean)
 	while node do
 		if node == outer then return true end
 		node = node.parent
@@ -178,6 +183,7 @@ local APART = 64
 local function spoil(hub, at)
 	--: is(hub, Hub)
 	--: is(at, Drawn)
+	--: returns()
 	local damage, r = hub.damage, rect_of(at, hub.scale)
 	hub.spoiled, hub.stale = hub.spoiled + 1, true
 	local all = damage[1]
@@ -202,6 +208,7 @@ local function new_node(hub, parent, key, el)
 	--: is(parent, Optional(Node))
 	--: is(key, String)
 	--: is(el, elements.Element)
+	--: returns(Node)
 	local above, path, name = parent and parent.name or "", "", ""
 	if key:sub(1, 1) == UNNAMED then
 		path, name = (parent and parent.path or "") .. "/#" .. key:sub(2), above
@@ -241,18 +248,21 @@ end
 
 local function grows(el)
 	--: is(el, elements.Element)
+	--: returns(Boolean)
 	return el.kind == "view" and el.grows == true
 end
 
 -- Whether the height of its items affects the layout around it.
 local function tells(el)
 	--: is(el, elements.Element)
+	--: returns(Boolean)
 	return el.kind == "view" and (el.grows or el.ends) == true
 end
 
 -- Marks the view to be filled again. Repeated calls have no further effect.
 local function refill(node)
 	--: is(node, Node)
+	--: returns()
 	local seen = node.seen
 	if not seen or seen.due then return end
 	seen.due = true
@@ -263,6 +273,7 @@ end
 -- content.
 local function unfit(node)
 	--: is(node, Node)
+	--: returns()
 	node.narrow, node.fits = -1, false
 	if above_of(node.el) then return end
 	-- Don't stop at an ancestor that is already marked: a view may have stopped this below its own ancestors earlier.
@@ -306,6 +317,7 @@ end
 local function raise(node, up)
 	--: is(node, Node)
 	--: is(up, Boolean)
+	--: returns()
 	local hub, tops = node.hub, {}
 	--: is(tops, List(Node))
 	for _, top in ipairs(hub.tops) do
@@ -325,6 +337,7 @@ end
 
 local function drop(node)
 	--: is(node, Node)
+	--: returns()
 	local hub, seen = node.hub, node.seen
 	if above_of(node.el) then raise(node, false) end
 	if as_of(node.el) then hub.wholes = hub.wholes - 1 end
@@ -358,6 +371,7 @@ end
 local function same_args(a, b)
 	--: is(a, List(Number))
 	--: is(b, List(Number))
+	--: returns(Boolean)
 	if #a ~= #b then return false end
 	for i, v in ipairs(a) do
 		if b[i] ~= v then return false end
@@ -392,6 +406,7 @@ end
 local function set_children(node, children)
 	--: is(node, Node)
 	--: is(children, List(elements.Element))
+	--: returns()
 	local old, nodes, changed = node.nodes, no_nodes(), #children ~= #node.nodes
 	local by_key = nil
 	--: is(by_key, Optional(Map(String, Node)))
@@ -425,6 +440,7 @@ local function nothing() end
 -- Rebuilds a part.
 local function make(node)
 	--: is(node, Node)
+	--: returns()
 	local el, hub, reader = node.el, node.hub, node.reader
 	if el.kind ~= "part" then return end
 	hub.stale = true
@@ -452,6 +468,7 @@ local function new_seen(node, at, before)
 	--: is(node, Node)
 	--: is(at, place.Place)
 	--: is(before, Optional(Seen))
+	--: returns()
 	local items = before and before.items or {}
 	--: is(items, Map(String, Node))
 	local seen = { high = heights.new(), wide = -1, past_end = false, sheet = nil, sized = 0, over = 0, under = 0, is_moved = false, has_gone = false, items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
@@ -467,6 +484,7 @@ end
 -- Whether its drawing depends on the status of the element that it belongs to: drawings receive it, and fields show a caret.
 local function shows_state(el)
 	--: is(el, elements.Element)
+	--: returns(Boolean)
 	return el.kind == "drawing" or el.kind == "text" and el.editor ~= nil
 end
 
@@ -509,6 +527,7 @@ local function settle_text(node, el, old)
 	--: is(node, Node)
 	--: is(el, elements.Text)
 	--: is(old, Optional(elements.Element))
+	--: returns()
 	if not old or old.kind ~= "text" then return end
 	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor or el.marks ~= old.marks
 	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors or el.halo ~= old.halo then node.list = nil end
@@ -526,6 +545,7 @@ local function settle_drawing(node, el, old)
 	--: is(node, Node)
 	--: is(el, elements.Drawing)
 	--: is(old, Optional(elements.Element))
+	--: returns()
 	if not old or old.kind ~= "drawing" then return end
 	if el.w ~= old.w or el.h ~= old.h then unfit(node) end
 	if el.draw ~= old.draw or not same_args(el.args, old.args) then node.list = nil end
@@ -535,6 +555,7 @@ end
 local function same_way(el, old)
 	--: is(el, elements.Element)
 	--: is(old, Optional(elements.Element))
+	--: returns(Boolean)
 	if not old then return false end
 	if el.kind == "group" and old.kind == "group" then return el.arrange == old.arrange and el.least == old.least and el.bare == old.bare end
 	if el.kind == "part" and old.kind == "part" then return el.make == old.make and el.given == old.given end
@@ -548,6 +569,7 @@ local function settle_view(node, el, old)
 	--: is(node, Node)
 	--: is(el, elements.View)
 	--: is(old, Optional(elements.Element))
+	--: returns()
 	local is, seen, was = el.is, node.seen, old and old.is
 	local guest, _, name = guest_at(node.hub, node.path)
 	local spot = el.place or guest and guest.place(name) or node.hub.kept:place(node.path)
@@ -594,6 +616,7 @@ end
 local function same_as(a, b)
 	--: is(a, Optional(elements.As))
 	--: is(b, Optional(elements.As))
+	--: returns(Boolean)
 	if not a or not b then return a == b end
 	return same_under(a.under, b.under) and a.solid == b.solid and a.turned == b.turned and a.scaled == b.scaled and a.blend == b.blend and a.cut == b.cut
 end
@@ -604,6 +627,7 @@ end
 function settle(node, old)
 	--: is(node, Node)
 	--: is(old, Optional(elements.Element))
+	--: returns()
 	local el, hub = node.el, node.hub
 	local is = el.is
 	if el.kind == "text" then
@@ -741,6 +765,7 @@ end
 -- The children of a node, as an arrangement gets them.
 local function items_of(node)
 	--: is(node, Node)
+	--: returns(elements.Items)
 	local nodes, child = node.nodes, node.hub.child
 	for _, one in ipairs(nodes) do
 		if is_above(one) then
@@ -818,6 +843,7 @@ end
 -- The key of the item that has the focus, or contains the focused element.
 local function focused_item(node)
 	--: is(node, Node)
+	--: returns(Optional(String))
 	local focus = node.hub.focus
 	if not focus or not is_in(focus, node.path) then return nil end
 	return key_of(focus:sub(#node.path + 2):match("^[^/]*") or "")
@@ -877,6 +903,7 @@ local function fill_items(node, seen, el)
 	--: is(node, Node)
 	--: is(seen, Seen)
 	--: is(el, elements.View)
+	--: returns()
 	local hub, source, item, spot = node.hub, el.source, el.item, seen.place
 	spot.changes:read("")
 	if seen.version ~= spot.changes.version then seen.at, seen.version = spot:out(), spot.changes.version end
@@ -993,6 +1020,7 @@ end
 
 local function fill(node)
 	--: is(node, Node)
+	--: returns()
 	local el, seen, reader, hub = node.el, node.seen, node.reader, node.hub
 	if el.kind ~= "view" or not seen or not reader then return end
 	-- Nodes that are created below don't need to be marked again.
@@ -1013,6 +1041,7 @@ local function go_to(node, seen, key, index, offset, x)
 	--: is(index, Number)
 	--: is(offset, Number)
 	--: is(x, Optional(Number))
+	--: returns()
 	local at = { key = key, index = index, offset = offset, x = x or seen.at.x }
 	--: is(at, place.At)
 	local spot = seen.place
@@ -1028,6 +1057,7 @@ end
 local function reveal(node, key)
 	--: is(node, Node)
 	--: is(key, String)
+	--: returns()
 	local el, seen = node.el, node.seen
 	if el.kind ~= "view" or not seen then return end
 	local index, there = el.source.index_of(key)
@@ -1054,6 +1084,7 @@ end
 local function begin_at(node, from)
 	--: is(node, Node)
 	--: is(from, Number)
+	--: returns()
 	local el, seen = node.el, node.seen
 	if el.kind ~= "view" or not seen or seen.count == 0 then return end
 	local whole = seen.high:whole()
@@ -1180,6 +1211,7 @@ end
 function Node:put(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	self.x, self.y = x, y
 end
 --: extends(Node, elements.Child)
@@ -1203,6 +1235,7 @@ UI.__index = UI
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(UI)
 	local kept = o.kept
 	local focus = kept:focus()
 	local guests = {} --: is(guests, Map(String, elements.Guest))
@@ -1219,6 +1252,7 @@ function UI:close() drop(self.root) end
 
 function UI:resize(w, h, scale)
 	--: is(scale, Number)
+	--: returns()
 	local hub = self.hub
 	-- One to the same size doesn't reach the views inside, as nothing is measured again.
 	if w ~= self.w or h ~= self.h then hub.sized = hub.sized + 1 end
@@ -1239,12 +1273,14 @@ end
 -- Whether its content is never drawn outside of it.
 local function clips(el)
 	--: is(el, elements.Element)
+	--: returns(Boolean)
 	if el.kind == "text" then return el.editor ~= nil or el.whole == true end
 	return el.kind == "view" or el.kind == "group" and el.clip ~= nil
 end
 
 function UI:set_active(active)
 	--: is(active, Boolean)
+	--: returns()
 	self.hub.active = active
 	restate(self.hub, self.hub.focus)
 end
@@ -1280,6 +1316,7 @@ function UI:point(hovered, pressed, over, held)
 	--: is(pressed, Optional(String))
 	--: is(over, Optional(String))
 	--: is(held, Optional(String))
+	--: returns()
 	local hub = self.hub
 	local names_over, names_held = around(hub, over), around(hub, held)
 	hub.state:point(names_over, names_held)
@@ -1300,6 +1337,7 @@ end
 local function focusable_above(hub, path)
 	--: is(hub, Hub)
 	--: is(path, String)
+	--: returns(Optional(String))
 	local above = path:match("^(.*)/[^/]*$")
 	while above do
 		local node = hub.by_path[above]
@@ -1313,6 +1351,7 @@ end
 -- Tells ui.state which element has the focus.
 local function tell_focus(hub)
 	--: is(hub, Hub)
+	--: returns()
 	local node = hub.focus and hub.by_path[hub.focus]
 	local is = node and node.el.is
 	local name = node and node.name
@@ -1327,6 +1366,7 @@ end
 local function let_go_of(hub, old)
 	--: is(hub, Hub)
 	--: is(old, String)
+	--: returns()
 	for at in old:gmatch("()/") do
 		local around = hub.by_path[old:sub(1, at - 1)]
 		if around and around.seen then refill(around) end
@@ -1336,6 +1376,7 @@ end
 function UI:set_focus(path, by_key)
 	--: is(path, Optional(String))
 	--: is(by_key, Boolean)
+	--: returns()
 	local hub = self.hub
 	local old = hub.focus
 	if path == old and hub.by_key == by_key then return end
@@ -1360,6 +1401,7 @@ end
 
 local function find_twins(hub)
 	--: is(hub, Hub)
+	--: returns()
 	if #hub.twins == 0 then return end
 	local twins = hub.twins
 	hub.twins = {}
@@ -1375,6 +1417,7 @@ local function show(node, y, h)
 	--: is(node, Node)
 	--: is(y, Number)
 	--: is(h, Number)
+	--: returns()
 	while true do
 		local above = node.parent
 		if not above then return end
@@ -1461,6 +1504,7 @@ end
 -- Scrolls to the caret after it has moved, and to an element that got the focus by keyboard.
 local function show_focus(hub)
 	--: is(hub, Hub)
+	--: returns()
 	local node = hub.focus and hub.by_path[hub.focus]
 	local wanted = hub.show
 	hub.show = nil
@@ -1564,6 +1608,7 @@ M.laid = box_of
 
 local function place_tops(self)
 	--: is(self, UI)
+	--: returns()
 	local hub = self.hub
 	for _, top in ipairs(hub.tops) do
 		local above, owner = above_of(top.el), top.parent
@@ -1594,6 +1639,7 @@ end
 
 local function blocks(top)
 	--: is(top, Node)
+	--: returns(Boolean)
 	local above, is = above_of(top.el), top.el.is
 	return above ~= nil and above.away ~= nil or is ~= nil and is.modal == true
 end
@@ -1612,6 +1658,7 @@ end
 -- Whether the user can currently interact with it.
 function UI:in_reach(node)
 	--: is(node, Node)
+	--: returns(Boolean)
 	local top = self:blocking()
 	return not top or lies_inside(node, top)
 end
@@ -1756,6 +1803,7 @@ end
 local function acts(hub, owner)
 	--: is(hub, Hub)
 	--: is(owner, Node)
+	--: returns(Boolean)
 	local item, view = owner, owner.parent
 	while view and not view.seen and not view.el.is do item, view = view, view.parent end
 	local is = view and view.seen and view.el.is
@@ -1765,6 +1813,7 @@ end
 local function status_of(hub, owner)
 	--: is(hub, Hub)
 	--: is(owner, Optional(Node))
+	--: returns(elements.Status)
 	local path = owner and owner.path or "\1"
 	local focused = hub.focus == path or owner ~= nil and acts(hub, owner)
 	local status = { focused = focused, by_key = focused and hub.by_key, hovered = hub.hovered == path, pressed = hub.pressed == path }
@@ -1961,6 +2010,7 @@ local function draw_lines(list, node, el, on)
 	--: is(node, Node)
 	--: is(el, elements.Text)
 	--: is(on, editor.Editor)
+	--: returns()
 	local layout, typing = on.layout, typing_of(node)
 	local shown = on:visible(max(0, typing.top), max(0, typing.bottom))
 	local left = -typing.slide
@@ -2055,6 +2105,7 @@ local function draw_text(list, node, el)
 	--: is(list, display.DisplayList)
 	--: is(node, Node)
 	--: is(el, elements.Text)
+	--: returns()
 	local layout, on = text_layout(node, el), el.editor
 	if not on then
 		local marks, colors = el.marks, el.colors
@@ -2096,6 +2147,7 @@ local function drawn_at(hub, node, x, y, fresh, list)
 	--: is(y, Number)
 	--: is(fresh, Boolean)
 	--: is(list, Optional(display.DisplayList))
+	--: returns()
 	local at, w, h = node.drawn, node.w, node.h
 	if list and list.x0 < list.x1 then
 		local x0, y0 = min(0, list.x0), min(0, list.y0)
@@ -2305,6 +2357,7 @@ end
 local function same_leaves(a, b)
 	--: is(a, List(Leaf))
 	--: is(b, List(Leaf))
+	--: returns(Boolean)
 	if #a ~= #b then return false end
 	for i, one in ipairs(a) do
 		local two = b[i]
@@ -2325,6 +2378,7 @@ local function walk_whole(hub, on, l, as)
 	--: is(on, Canvas)
 	--: is(l, Later)
 	--: is(as, elements.As)
+	--: returns()
 	local node, scale, leaves = l.node, hub.scale, {}
 	--: is(leaves, List(Leaf))
 	local x, y, w, h = l.x + node.x, l.y + node.y, node.w, node.h
@@ -2413,6 +2467,7 @@ function UI:scroll(path, dy, dx)
 	--: is(path, String)
 	--: is(dy, Number)
 	--: is(dx, Optional(Number))
+	--: returns(Boolean)
 	local node = self.hub.by_path[path]
 	local seen = node and node.seen
 	if not node or not seen then return false end
@@ -2430,6 +2485,7 @@ end
 
 function UI:show(path)
 	--: is(path, String)
+	--: returns(Boolean)
 	local by_path = self.hub.by_path
 	local node = by_path[path]
 	if node then
@@ -2451,6 +2507,7 @@ end
 local function is_differs(a, b)
 	--: is(a, Optional(controls.Is))
 	--: is(b, Optional(controls.Is))
+	--: returns(Boolean)
 	if not a or not b then return a ~= b end
 	return a.role ~= b.role or a.name ~= b.name or a.value ~= b.value or a.selected ~= b.selected or a.checked ~= b.checked
 		or a.disabled ~= b.disabled or a.active ~= b.active or a.asked ~= b.asked or a.focusable ~= b.focusable
@@ -2498,6 +2555,7 @@ end
 local function view_differs(node, el)
 	--: is(node, Node)
 	--: is(el, elements.View)
+	--: returns(Optional(String))
 	local seen = node.seen
 	if not seen then return nil end
 	if el.source.count() ~= seen.count then return node.path .. ": how many there are" end
@@ -2512,14 +2570,14 @@ function UI:missed()
 	--: is(found, List(String))
 	for _, node in pairs(self.hub.by_path) do
 		local el, child = node.el, node.nodes[1]
-		local what, why = attempt(function()
+		local worked, what = pcall(function()
 			return changes.aside(function()
 				if el.kind == "part" and child then return differs(child, el.make(el.given)) or "" end
 				if el.kind == "view" then return view_differs(node, el) or "" end
 				return ""
 			end)
 		end)
-		if why then found[#found + 1] = node.path .. ": " .. why elseif what and what ~= "" then found[#found + 1] = what end
+		if not worked then found[#found + 1] = node.path .. ": " .. what elseif what ~= "" then found[#found + 1] = what end
 	end
 	return found
 end
@@ -2716,6 +2774,7 @@ function M.show_frame(node, frame, from_x, from_y, to_x, to_y)
 	list:fill(at.x, at.y, at.w, at.h, frame.fill)
 	local function outline(by, color)
 		--: is(by, Number); is(color, Number)
+		--: returns()
 		local w, h = at.w - 2 * by, at.h - 2 * by
 		if w <= 2 or h <= 2 then return end
 		list:fill(at.x + by, at.y + by, w, 1, color)
@@ -2757,6 +2816,7 @@ end
 -- How far the text of a field is scrolled to the left to show its caret; less than 0 if there are line numbers beside it.
 function M.slide_of(node)
 	--: is(node, Node)
+	--: returns(Number)
 	return node.typing and node.typing.slide or 0
 end
 M.blocks = blocks

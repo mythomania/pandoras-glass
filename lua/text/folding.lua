@@ -87,6 +87,7 @@ local function blocks(content, at, is_one)
 	local is_waiting, finish, finish_line = false, at, 0
 	local function close(indent)
 		--: is(indent, Number)
+		--: returns()
 		local last = open[#open]
 		while last and last.indent >= indent do
 			open[#open] = nil
@@ -96,6 +97,7 @@ local function blocks(content, at, is_one)
 	end
 	local function begins(start)
 		--: is(start, Number)
+		--: returns()
 		if not is_waiting then return end
 		is_waiting, finish, finish_line = false, start, line
 		local last = open[#open]
@@ -127,6 +129,7 @@ Folding.__index = Folding
 
 function M.new(on, told)
 	--: is(on, edits.Text); is(told, Function({}, {}))
+	--: returns(Folding)
 	local folded, unfollow = {}, nil --: is(folded, List(Fold)); is(unfollow, Optional(Function({}, {})))
 	local self = setmetatable({ on = on, told = told, folded = folded, stamp = 0, selected = on.selected, unfollow = unfollow }, Folding)
 	self.unfollow = on:follow(function(from, to, text) self:replaced(from, to, text) end)
@@ -135,6 +138,7 @@ end
 
 function Folding:replaced(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
+	--: returns()
 	if #self.folded == 0 then return end
 	local out, by, has_break = {}, #text - (to - from), text:find("[\r\n]") ~= nil --: is(out, List(Fold))
 	for _, one in ipairs(self.folded) do
@@ -331,6 +335,7 @@ end
 
 function Folding:back(these)
 	--: is(these, List(Number))
+	--: returns()
 	local all, content = {}, self.on.content --: is(all, List(Fold))
 	for _, at in ipairs(these) do
 		if at >= 0 and at < content.bytes and at % 1 == 0 and start_of(content, at) == at then

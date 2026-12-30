@@ -33,12 +33,14 @@ local WITH_CTRL = { [" "] = 0, ["@"] = 0, ["2"] = 0, ["["] = 27, ["3"] = 27, ["\
 
 local function modifiers(press)
 	--: is(press, Press)
+	--: returns(Number)
 	return 1 + (press.has_shift and 1 or 0) + (press.has_alt and 2 or 0) + (press.has_ctrl and 4 or 0) + (press.has_super and 8 or 0)
 end
 
 local function has(flags, one)
 	--: is(flags, Number)
 	--: is(one, Number)
+	--: returns(Boolean)
 	return floor(flags / one) % 2 == 1
 end
 
@@ -48,6 +50,7 @@ local function numbered(code, how, text, flags)
 	--: is(how, Number)
 	--: is(text, String)
 	--: is(flags, Number)
+	--: returns(String)
 	local typed = ""
 	if has(flags, 8) and has(flags, 16) and text ~= "" then typed = ";" .. table.concat(utf8.decode(text), ":") end
 	return "\27[" .. code .. ((how > 1 or typed ~= "") and ";" .. (how > 1 and how or "") or "") .. typed .. "u"

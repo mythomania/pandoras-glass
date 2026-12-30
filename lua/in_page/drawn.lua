@@ -88,10 +88,12 @@ function M.new(o)
 	end
 	local function release(e)
 		--: is(e, PointerEvent)
+		--: returns()
 		if held then tell(held.one, "release", nil, told_of(e)) end
 	end
 	local function lift(e)
 		--: is(e, PointerEvent)
+		--: returns()
 		local index = index_of(e)
 		if not index then return end
 		table.remove(down, index)

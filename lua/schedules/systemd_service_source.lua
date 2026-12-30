@@ -89,6 +89,7 @@ return function(tools, service)
 
 	local function hear_unit(got)
 		--: is(got, Optional(messages.Got))
+		--: returns()
 		local path = got and got.message.path
 		if not got or not path or got.message.signature ~= "sa{sv}as" then return end
 		local from = got.body

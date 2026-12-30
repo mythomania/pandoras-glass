@@ -20,6 +20,7 @@ local Store_originals = weak_map() --: is(Store_originals, Map(store.Store, stor
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, "Details.text")
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -31,6 +32,7 @@ local function amount_watcher(watcher)
 end
 local function kind_amount_Amount(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(amount.Amount, amount.Amount))
 	return amount_watched.kinds.Amount(amount_watcher(watcher))
 end
 
@@ -41,6 +43,7 @@ function kinds.Price(_)
 end
 function texts.Price(value)
 	--: is(value, store.Price)
+	--: returns(String)
 	return watching.fields("Price", watching.field("amount", amount_watched.texts.Amount(value.amount)) .. watching.field("usual", watching.optional_text(amount_watched.texts.Amount)(value.usual)))
 end
 
@@ -57,6 +60,7 @@ function kinds.Details(watcher)
 end
 function texts.Details(value)
 	--: is(value, Details)
+	--: returns(String)
 	return watching.fields("Details", watching.field("text", watching.content_text(value.text)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)) .. watching.field("released", watching.quoted(value.released)))
 end
 
@@ -93,11 +97,13 @@ function kinds.Offer(watcher)
 end
 function texts.Offer(value)
 	--: is(value, store.Offer)
+	--: returns(String)
 	return watching.fields("Offer", watching.field("title", watching.quoted(value.title)) .. watching.field("text", watching.quoted(value.text)) .. watching.field("makers", watching.list_text(watching.quoted)(value.makers)) .. watching.field("price", watching.optional_text(texts.Price)(value.price)) .. watching.field("page_address", watching.quoted(value.page_address)))
 end
 function walks.Offer(value, visitor)
 	--: is(value, store.Offer)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Offer
 	if take then take(value) end
 end
@@ -134,11 +140,13 @@ function kinds.Store(watcher)
 end
 function texts.Store(value)
 	--: is(value, store.Store)
+	--: returns(String)
 	return watching.fields("Store", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Store(value, visitor)
 	--: is(value, store.Store)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Store
 	if take then take(value) end
 end
@@ -160,6 +168,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "store.Offer.look" then
 		walks.Offer(call.on, visitor)
 	else

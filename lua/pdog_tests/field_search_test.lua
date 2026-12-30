@@ -21,6 +21,7 @@ end
 
 local function chosen(field)
 	--: is(field, fields.Field)
+	--: returns(String)
 	local anchor, caret = field:selection()
 	return anchor .. "-" .. caret
 end

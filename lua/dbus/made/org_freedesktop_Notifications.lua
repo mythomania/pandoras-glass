@@ -32,12 +32,14 @@ end
 function writing.as(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.s)
 end
 
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
@@ -45,6 +47,7 @@ function call.GetCapabilities(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetCapabilitiesAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetCapabilities", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "as", function(from)
 		--: is(from, wire.Reader)
@@ -66,6 +69,7 @@ function call.Notify(object, appName, replacesId, appIcon, summary, body, action
 	--: is(expireTimeout, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(NotifyAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Notify", signature = "susssasa{sv}i", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -90,6 +94,7 @@ function call.CloseNotification(object, id, options, done)
 	--: is(id, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CloseNotification", signature = "u", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -101,6 +106,7 @@ function call.GetServerInformation(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetServerInformationAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetServerInformation", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ssss", function(from)
 		--: is(from, wire.Reader)
@@ -113,6 +119,7 @@ end
 function hear.NotificationClosed(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(NotificationClosedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "NotificationClosed", "uu", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:u(), reason = from:u() }
@@ -124,6 +131,7 @@ end
 function hear.ActionInvoked(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ActionInvokedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ActionInvoked", "us", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:u(), actionKey = from:s() }
@@ -135,6 +143,7 @@ end
 function hear.NotificationReplied(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(NotificationRepliedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "NotificationReplied", "us", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:u(), replyText = from:s() }
@@ -146,6 +155,7 @@ end
 function hear.ActivationToken(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ActivationTokenSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ActivationToken", "us", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:u(), activationToken = from:s() }

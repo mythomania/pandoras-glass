@@ -2124,12 +2124,14 @@ local function parse(text)
 	--: is(text, String)
 	--: returns(Optional(ChunkNode), Optional(SyntaxMistake))
 	start(text)
-	local chunk, why = attempt(read_chunk)
+	local worked, chunk_or_why = pcall(read_chunk)
 	finish()
-	if not chunk and not mistake then
-		error(why, 0)
+	if worked then
+		return chunk_or_why, mistake
+	elseif not mistake then
+		error(chunk_or_why, 0)
 	end
-	return chunk, mistake
+	return nil, mistake
 end
 
 -- The pattern as one expression, when it is one.
@@ -2170,23 +2172,20 @@ end
 local function read_pattern(text)
 	--: is(text, String)
 	--: returns(Optional(ReadPattern), Optional(SyntaxMistake))
-	local result, why = nil, nil
+	local result = nil
 	-- What was wrong with it as an expression, and as statements.
 	local first, second = nil, nil
 	for try = 1, 2 do
 		start(text)
 		loop = "loop"
 		has_holes = true
-		if try == 1 then
-			result, why = attempt(read_expression)
-		else
-			result, why = attempt(read_statements)
-		end
+		local worked, result_or_why = pcall(try == 1 and read_expression or read_statements)
 		has_holes = false
-		if result then
+		if worked then
+			result = result_or_why
 			break
 		end
-		second = mistake or whole_mistake(text, why)
+		second = mistake or whole_mistake(text, result_or_why)
 		first = first or second
 	end
 	finish()
@@ -2203,7 +2202,7 @@ local function required(text)
 	--: returns(List(String))
 	source, length = text, #text
 	kinds, ends, count, closing = {}, { [0] = 0 }, 0, {}
-	local values, why = attempt(function()
+	local worked, values_or_why = pcall(function()
 		tokenize()
 		level = 0
 		-- The first token of code from `index` on.
@@ -2239,10 +2238,10 @@ local function required(text)
 		return values
 	end)
 	source, kinds, ends, closing = "", {}, {}, {}
-	if not values then
-		error(why, 0)
+	if not worked then
+		error(values_or_why, 0)
 	end
-	return values
+	return values_or_why
 end
 
 return {

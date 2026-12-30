@@ -317,6 +317,16 @@ function messages.other_count(gives, wanted, has_rest)
 		or "each 'returns' of a function has as many types, but this has " .. gives .. " and the first " .. wanted,
 		not has_rest and gives < wanted and "write Nil for what isn't there" or nil
 end
+-- For a function where one is asked for that returns in several ways. gives: one of its own, ways: those
+function messages.other_lines(what, gives, ways)
+	return this(what, "this function") .. " returns " .. gives .. ", but it has to return one of " .. table.concat(ways, ", "),
+		"write a 'returns' for each way at the top of the function"
+end
+-- what?: the source of the value
+function messages.returned(what, got)
+	return "the function says that it returns nothing, but returns " .. (what and quoted(what) .. ", " or "") .. a(got),
+		"say at the top of the function what it returns, on every path, or don't return it"
+end
 function messages.returns_at_top()
 	return "'returns' belongs to the top of the body of a function, above all code"
 end
@@ -346,7 +356,7 @@ end
 
 -- value: a string or a boolean, the only one that a type has
 function messages.literal(value)
-	return type(value) == "string" and '"' .. value .. '"' or tostring(value)
+	return type(value) == "string" and '"' .. value .. '"' or value and "True" or "False"
 end
 -- Lua: attempt to compare number with string
 function messages.compare(first, second)
@@ -638,7 +648,15 @@ function messages.same_kind(kind)
 		"put each in a table with a field that names it, as in { kind = \"first\", value = ... }"
 end
 function messages.type_declaration(name)
-	return quoted(name) .. " can only be declared as a table or OneOf, as in " .. name .. " = { x = Number }"
+	return quoted(name) .. " can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in " .. name .. " = { x = Number }",
+		"if it's only a short name for a type that has one, write local before it, as in local Song = songs.Song"
+end
+function messages.extends_plain(lower, lower_plain, upper, upper_plain)
+	return quoted(lower) .. " can't extend " .. quoted(upper) .. ": the one is a " .. lower_plain .. ", the other a " .. upper_plain
+end
+function messages.same_plain(first, second, plain)
+	return "OneOf cannot tell " .. first .. " from " .. second .. ": when the program runs, both are a " .. plain,
+		"put each in a table with a field that names it, as in { kind = \"first\", value = ... }"
 end
 function messages.type_function(name)
 	return "a type with parameters is a function that only returns a type",

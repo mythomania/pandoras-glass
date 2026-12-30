@@ -45,6 +45,7 @@ end
 
 function Pane:put(x, y, w, h)
 	--: is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	--: returns()
 	self.sys.c.win_window_put(self.window, whole(x), whole(y), math.max(1, whole(w)), math.max(1, whole(h)))
 end
 
@@ -54,6 +55,7 @@ function Pane:framed() self.is_pending = false end
 
 function Pane:show(list, changed)
 	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: returns()
 	if self.is_closed then return end
 	if self.is_pending then error("a frame can only be shown when ready() is true", 0) end
 	local c, surface, w, h = self.sys.c, self.surface, self.w, self.h

@@ -151,6 +151,7 @@ function M.new(o)
 				if is_closed then return end
 				local function put(image, why)
 					--: is(image, Optional(paints.Image)); is(why, Optional(String))
+					--: returns()
 					if is_closed then return end
 					new.image, new.why = image, image and "" or why or "This image can't be read."
 					told()

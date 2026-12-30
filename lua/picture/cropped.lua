@@ -12,6 +12,7 @@ Cropped.__index = Cropped
 function M.new(picture, part)
 	--: is(picture, larges.Source)
 	--: is(part, pictures.Part)
+	--: returns(Cropped)
 	local cropped = setmetatable({ of = picture, part = part, width = part.width, height = part.height, count = picture.count, has_alpha = picture.has_alpha, finest = picture.finest }, Cropped)
 	larges.say_part(cropped, picture, part)
 	return cropped

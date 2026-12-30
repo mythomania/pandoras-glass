@@ -14,12 +14,14 @@ Place.__index = Place
 -- changes: "" is written after scrolling.
 function M.new(at)
 	--: is(at, Optional(At))
+	--: returns(Place)
 	return setmetatable({ key = at and at.key, index = at and at.index or 1, offset = at and at.offset or 0, x = at and at.x,
 		changes = changes.new() }, Place)
 end
 
 function Place:set(at)
 	--: is(at, At)
+	--: returns()
 	self.key, self.index, self.offset, self.x = at.key, at.index, at.offset, at.x
 end
 

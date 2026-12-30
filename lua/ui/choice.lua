@@ -27,6 +27,7 @@ end
 
 function M.new(saved)
 	--: is(saved, Optional(Saved))
+	--: returns(Choice)
 	local keys, but, many = {}, {}, saved and saved.many
 	--: is(keys, Set(String))
 	--: is(but, Set(String))
@@ -67,18 +68,21 @@ end
 local function is_of_many(self, key)
 	--: is(self, Choice)
 	--: is(key, String)
+	--: returns(Boolean)
 	local many = self.many
 	return many ~= nil and not self.but[key] and self.is_in(many.name, key)
 end
 
 function Choice:has(key)
 	--: is(key, String)
+	--: returns(Boolean)
 	self.changes:read(key)
 	return self.keys[key] == true or is_of_many(self, key)
 end
 
 function Choice:is_active(key)
 	--: is(key, String)
+	--: returns(Boolean)
 	self.changes:read(key)
 	return self.active == key
 end
@@ -92,6 +96,7 @@ end
 function Choice:set(key, on)
 	--: is(key, String)
 	--: is(on, Boolean)
+	--: returns()
 	if (self.keys[key] == true or is_of_many(self, key)) == on then return end
 	if on and self.but[key] then self.but[key] = nil
 	else
@@ -105,6 +110,7 @@ end
 -- Makes key the active one and scrolls it into view.
 function Choice:activate(key)
 	--: is(key, Optional(String))
+	--: returns()
 	local before = self.active
 	self.active, self.asked = key, self.asked + 1
 	if before ~= key then
@@ -145,6 +151,7 @@ end
 -- Selects exactly these keys.
 function Choice:choose(chosen)
 	--: is(chosen, List(String))
+	--: returns()
 	local wanted = {}
 	--: is(wanted, Set(String))
 	for _, key in ipairs(chosen) do wanted[key] = true end
@@ -154,6 +161,7 @@ end
 -- The same for a selection that may include a set.
 function Choice:take(some)
 	--: is(some, Some)
+	--: returns()
 	set_all(self, {})
 	self:choose(some.keys)
 	local many = some.many
@@ -166,6 +174,7 @@ end
 -- Selects exactly these keys, and makes the first one active.
 function Choice:only(chosen)
 	--: is(chosen, List(String))
+	--: returns()
 	self:choose(chosen)
 	self.from = chosen[1]
 	self:activate(chosen[1])
@@ -173,6 +182,7 @@ end
 
 function Choice:toggle(key)
 	--: is(key, String)
+	--: returns()
 	self:set(key, not (self.keys[key] or is_of_many(self, key)))
 	self.from = key
 	self:activate(key)

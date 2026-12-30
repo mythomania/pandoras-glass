@@ -40,6 +40,7 @@ return function(tools, service)
 		local stop_hearing, stop_watching = function() end, function() end
 		local function finish(then_)
 			--: is(then_, Function({}, {}))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			stop_hearing()

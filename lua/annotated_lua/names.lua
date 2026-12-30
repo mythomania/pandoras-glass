@@ -1,6 +1,7 @@
 -- The first pass over the trees of syntax.lua: every name leads to a declaration, every `require` to a file, and what
 -- reaches outside the program is refused in the files inside, where it doesn't exist.
 --
+-- inside.library?: { path }, that of lua_library.lua
 -- checker(data, inside, files) -> check(file, chunk) -> result, errors; resolve(file, name) -> the path of the file that
 --   `require(name)` finds in that file, or nil. files: the paths of all files of the codebase.
 -- inside: { globals, modules }: the names that exist inside, from lua/sandbox.lua's names(). data:
@@ -221,7 +222,7 @@ local function checker(data, inside, files)
 		local name = node.target or node.targets[1]
 		local value = node.values and node.values[1]
 		if level == 0 or name.type ~= "Name" or node.targets and (#node.targets ~= 1 or #node.values ~= 1
-			or value.type ~= "Table" and value.type ~= "Call") then
+			or value.type ~= "Table" and value.type ~= "Call" and value.type ~= "Name" and value.type ~= "Index") then
 			return nil
 		end
 		local variable = visible[name.name]
@@ -599,7 +600,8 @@ local function checker(data, inside, files)
 		end
 		sort(errors, by_position)
 		sort(requires, by_call)
-		local result, found = { declarations = declarations, requires = requires }, errors
+		-- lua_library.lua declares what others can't. What is wrong in it, checker.lua finds when it starts.
+		local result, found = { declarations = declarations, requires = requires }, inside.library and file == inside.library.path and {} or errors
 		declarations, requires, errors, names, declared, libraries, visible, around = nil, nil, nil, nil, nil, nil, nil, nil
 		types, unresolved, are_values, key_round, key_index = nil, nil, nil, nil, nil
 		return result, found

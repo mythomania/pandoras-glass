@@ -78,7 +78,10 @@ function M.write_whole(begin, content, piece_bytes, told)
 		local writing, at = begun.value, 0
 		local function go_on()
 			--: returns()
-			if steps.is_stopped() then return writing.give_up(function() told({ is = "stopped" }) end) end
+			if steps.is_stopped() then
+				writing.give_up(function() told({ is = "stopped" }) end)
+				return
+			end
 			if at >= #content then return finish(steps, writing, told) end
 			steps.now(writing.write(content:sub(at + 1, at + piece_bytes), function(result)
 				if result.is ~= "done" then return writing.give_up(function() told(result) end) end

@@ -23,6 +23,7 @@ local LINE = 160
 
 function M.bytes(count)
 	--: is(count, Number)
+	--: returns(String)
 	local unit = 1
 	while count >= 1000 and unit < #UNITS do count, unit = count / 1000, unit + 1 end
 	return (unit > 1 and count < 100 and ("%.1f"):format(count) or ("%.0f"):format(count)) .. " " .. (UNITS[unit] or "")
@@ -30,6 +31,7 @@ end
 
 local function seconds_text(count)
 	--: is(count, Number)
+	--: returns(String)
 	if count < 60 then return (count == math.floor(count) and ("%.0f"):format(count) or ("%.1f"):format(count)) .. " s" end
 	local minutes = math.floor(count / 60)
 	if minutes < 60 then return ("%d min %02d s"):format(minutes, math.floor(count % 60)) end
@@ -71,6 +73,7 @@ function M.new(o)
 	--: returns(Words)
 	local function time_text(at)
 		--: is(at, Number)
+		--: returns(String)
 		local day, hour, minute = days.parts(zones.clock(o.zone, at))
 		local today = days.parts(zones.clock(o.zone, o.unix_time()))
 		local clock = (" %02d:%02d"):format(hour, minute)

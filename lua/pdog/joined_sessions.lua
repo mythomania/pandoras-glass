@@ -43,12 +43,14 @@ end
 local function fields_in(value)
 	--: is(value, Optional(Json))
 	--: returns(Map(String, Json))
-	return attempt(function() return values.fields(value) end) or {}
+	local worked, found_there = pcall(function() return values.fields(value) end)
+	return worked and found_there or {}
 end
 local function items_in(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	return attempt(function() return values.items(value) end) or {}
+	local worked, found_there = pcall(function() return values.items(value) end)
+	return worked and found_there or {}
 end
 -- The same as tables of one's own, to change them.
 local function own_fields(value)
@@ -87,7 +89,7 @@ end
 function M.kept_at(text, led)
 	--: is(text, String); is(led, Function({ String }, { String }))
 	--: returns(String)
-	return attempt(function()
+	local worked, found_there = pcall(function()
 		local all, records, is_another = {}, {}, false --: is(all, Map(String, Json)); is(records, List(Json))
 		for name, value in pairs(values.fields(json.read_any(text))) do all[name] = value end
 		for i, item in ipairs(values.items(all.records)) do
@@ -105,7 +107,8 @@ function M.kept_at(text, led)
 		end
 		all.records = list(records)
 		return is_another and json.write_any(object(all)) or text
-	end) or text
+	end)
+	return worked and found_there or text
 end
 
 -- As an address has a path in it: as JSON, and then encoded (web.reaching).
@@ -154,7 +157,8 @@ function M.steps_at(text, places)
 	local read = json.read_any(text)
 	if read == nil then return text end
 	local all = read
-	return attempt(function() return json.write_any(now(all, "")) end) or text
+	local worked, value = pcall(function() return json.write_any(now(all, "")) end)
+	return worked and value or text
 end
 
 -- Whether one of these is the same as `value`.

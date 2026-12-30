@@ -222,6 +222,7 @@ function M.new(o)
 	--: returns(Reading)
 	local function show(file, name, told)
 		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(Shown)))
+		--: returns(results.Running)
 		return read(file, name, function(read_)
 			if read_.is ~= "done" then return told(read_) end
 			local found = read_.value
@@ -231,6 +232,7 @@ function M.new(o)
 	end
 	local function icon(file, told)
 		--: is(file, files.File); is(told, results.Told(Optional(String)))
+		--: returns(results.Running)
 		return read(file, nil, function(read_)
 			if read_.is ~= "done" then return told(results.done(nil)) end
 			local found = read_.value
@@ -240,6 +242,7 @@ function M.new(o)
 	end
 	local function find_by(others)
 		--: is(others, file_finding.ReadProperties)
+		--: returns(file_finding.ReadProperties)
 		local function read_properties(file, name, told)
 			--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
 			-- Programs of Linux have no ending.

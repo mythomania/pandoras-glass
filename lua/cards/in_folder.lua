@@ -38,6 +38,7 @@ local function in_folder(options)
 	local add_file = folder.add_file
 	local function is_card(name)
 		--: is(name, String)
+		--: returns(Boolean)
 		return name:sub(-#ending):lower() == ending and name:sub(1, 1) ~= "."
 	end
 	local function list_changes(known, told)

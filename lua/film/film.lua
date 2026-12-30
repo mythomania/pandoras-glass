@@ -135,6 +135,7 @@ local go_on
 
 local function stop(worker)
 	--: is(worker, Worker)
+	--: returns()
 	local process = worker.process
 	worker.process = nil
 	if process then process:close() end
@@ -146,15 +147,15 @@ local function finish(self, worker, question, answer, why)
 	--: is(question, Question)
 	--: is(answer, Optional(message.Message))
 	--: is(why, Optional(String))
+	--: returns()
 	table.remove(worker.questions, 1)
 	worker.is_busy = false
 	-- Before the next question, which writes over what this one had written. The next one is asked even if `answered` fails.
-	local ok, trouble = attempt(function()
+	local ok, trouble = pcall(function()
 		if not question.request.is_cancelled then question.answered(answer, why) end
-		return true
 	end)
 	go_on(self, worker)
-	if not ok then error(trouble or "", 0) end
+	if not ok then error(trouble, 0) end
 end
 
 local function heard(self, worker, question, answer, why)
@@ -163,6 +164,7 @@ local function heard(self, worker, question, answer, why)
 	--: is(question, Question)
 	--: is(answer, Optional(message.Message))
 	--: is(why, Optional(String))
+	--: returns()
 	if self.is_closed then return end
 	local process = worker.process
 	if not answer or not process then
@@ -210,6 +212,7 @@ end
 function go_on(self, worker)
 	--: is(self, Film)
 	--: is(worker, Worker)
+	--: returns()
 	local file, opts = self.file, self.opts
 	if not file or worker.is_busy or self.is_closed then return end
 	local question = worker.questions[1]
@@ -240,6 +243,7 @@ local function ask(self, worker, request, word, numbers, most_ms, answered)
 	--: is(numbers, List(Number))
 	--: is(most_ms, Number)
 	--: is(answered, Answered)
+	--: returns()
 	if self.is_closed then error("the film is closed") end
 	local question = { word = word, numbers = numbers, most_ms = most_ms, before_ms = 0, answered = answered, request = request }
 	--: is(question, Question)
@@ -262,6 +266,7 @@ end
 local function multiply(px, count)
 	--: is(px, memories.UInt32s)
 	--: is(count, Number)
+	--: returns()
 	for i = 0, count - 1 do
 		local v = px:get(i)
 		local a = floor(v / 2 ^ 24)
@@ -283,6 +288,7 @@ local function show(self, worker, request, word, tick, size, done, takes_planes)
 	--: is(size, Size)
 	--: is(done, Shown)
 	--: is(takes_planes, Optional(Boolean))
+	--: returns(Request)
 	local w, h = size.width, size.height
 	if not (w >= 1 and h >= 1 and w % 1 == 0 and h % 1 == 0 and w * h * 4 <= LIMITS.file) then
 		error("a picture can't be " .. w .. "x" .. h .. " large")
@@ -330,6 +336,7 @@ local function tick_at(self, worker, at)
 	--: is(self, Film)
 	--: is(worker, Worker)
 	--: is(at, Number)
+	--: returns(Number)
 	local ticks = (at + self.start) * worker.den / worker.num
 	-- The time of a picture is this picture, although a Number rounds it.
 	return floor(ticks + 1e-6 + math.abs(ticks) * 1e-15)
@@ -340,6 +347,7 @@ function Film:picture(at, done, size, takes_planes)
 	--: is(done, Shown)
 	--: is(size, Optional(Size))
 	--: is(takes_planes, Optional(Boolean))
+	--: returns(Request)
 	local worker, its_size = looking(self, size)
 	return show(self, worker, new_request(), "at", tick_at(self, worker, at), its_size, done, takes_planes)
 end
@@ -349,6 +357,7 @@ function Film:key_picture(at, done, size, takes_planes)
 	--: is(done, Shown)
 	--: is(size, Optional(Size))
 	--: is(takes_planes, Optional(Boolean))
+	--: returns(Request)
 	local worker, its_size = looking(self, size)
 	return show(self, worker, new_request(), "key", tick_at(self, worker, at), its_size, done, takes_planes)
 end
@@ -358,6 +367,7 @@ function Film:picture_after(picture, done, size, takes_planes)
 	--: is(done, Shown)
 	--: is(size, Optional(Size))
 	--: is(takes_planes, Optional(Boolean))
+	--: returns(Request)
 	local worker, its_size = looking(self, size)
 	return show(self, worker, new_request(), "after", picture.tick, its_size, done, takes_planes)
 end
@@ -367,6 +377,7 @@ function Film:picture_before(picture, done, size, takes_planes)
 	--: is(done, Shown)
 	--: is(size, Optional(Size))
 	--: is(takes_planes, Optional(Boolean))
+	--: returns(Request)
 	local worker, its_size = looking(self, size)
 	return show(self, worker, new_request(), "at", picture.tick - 1, its_size, function(found, why)
 		-- Before the first there's none, and then the first is what is seen.
@@ -378,6 +389,7 @@ end
 function Film:cover(done, size)
 	--: is(done, Shown)
 	--: is(size, Optional(Size))
+	--: returns(Request)
 	local worker, own = self.covering, self.cover_size
 	if not worker or not own then error("this film has no cover") end
 	return show(self, worker, new_request(), "at", 0, size or own, done)
@@ -392,6 +404,7 @@ local function with_index(self, request, done)
 	--: is(self, Film)
 	--: is(request, Request)
 	--: is(done, Function({ Optional(memories.Doubles), Optional(String) }, {}))
+	--: returns()
 	local looker, pictures = self.looking, self.pictures
 	if not looker or not pictures then error("this film has no pictures") end
 	if self.ticks then
@@ -420,6 +433,7 @@ end
 
 function Film:count_pictures(done)
 	--: is(done, Counted)
+	--: returns(Request)
 	local request = new_request()
 	with_index(self, request, function(ticks, why) done(ticks and ticks:size(), why) end)
 	return request
@@ -429,6 +443,7 @@ function Film:picture_number(n, done, size)
 	--: is(n, Number)
 	--: is(done, Shown)
 	--: is(size, Optional(Size))
+	--: returns(Request)
 	local worker, its_size = looking(self, size)
 	local request = new_request()
 	with_index(self, request, function(ticks, why)
@@ -573,6 +588,7 @@ local function paint(self, room, list, request, done)
 	--: is(list, List(Unpainted))
 	--: is(request, Request)
 	--: is(done, Function({}, {}))
+	--: returns()
 	local opts, number, y = self.opts, 1, 0
 	local colors = opts.memory.UInt32s(COLORS)
 	local function some()
@@ -612,6 +628,7 @@ function Film:lines(n, from, to, done)
 	if not (from <= to) then error("there is nothing from " .. from .. " to " .. to) end
 	local function tick(at)
 		--: is(at, Number)
+		--: returns(Number)
 		return max(-message.MOST, math.min(message.MOST, tick_at(self, worker, at)))
 	end
 	local request = new_request()
@@ -639,6 +656,7 @@ end
 
 function Film:give(px)
 	--: is(px, memories.UInt32s)
+	--: returns()
 	local first = self.given[1]
 	if first and first:size() ~= px:size() then self.given = {} end
 	if #self.given < GIVEN then self.given[#self.given + 1] = px end
@@ -702,6 +720,7 @@ local NONE = -2 ^ 63
 local function read_about(self, all)
 	--: is(self, Film)
 	--: is(all, String)
+	--: returns()
 	local reader = setmetatable({ all = all, at = 1 }, Reader)
 	local function seconds(ticks, num, den)
 		--: is(ticks, Number); is(num, Number); is(den, Number)
@@ -722,6 +741,7 @@ local function read_about(self, all)
 	end
 	local function problem(why)
 		--: is(why, String)
+		--: returns()
 		local one = { at = nil, why = why }
 		--: is(one, Problem)
 		self.problems[#self.problems + 1] = one
@@ -798,6 +818,7 @@ end
 
 local function films(opts)
 	--: is(opts, Options)
+	--: returns(Function({ From, Opened }, {}))
 	local memory = opts.memory
 	local function full_of(libraries)
 		--: is(libraries, Optional(libraries_of.Libraries))
@@ -850,10 +871,9 @@ local function films(opts)
 					local is_right = size >= 0 and size <= MOST_TEXT
 					local room = memory.Bytes(is_right and size or 0)
 					is_right = is_right and process:read(0, room)
-					local ok, wrong = attempt(function()
+					local ok, wrong = pcall(function()
 						if not is_right then error("the decoder returned invalid data", 0) end
 						read_about(self, room:text(0, size))
-						return true
 					end)
 					local worker = self.looking
 					if ok and worker then

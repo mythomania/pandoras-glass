@@ -18,6 +18,7 @@ local ENTITIES = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'" }
 -- What &ref; stands for, or nil.
 local function referred(ref)
 	--: is(ref, String)
+	--: returns(Optional(String))
 	local code = nil
 	if ref:find("^#x%x+$") then
 		code = tonumber(ref:sub(3), 16)
@@ -48,6 +49,7 @@ end
 -- Where the document type declaration that starts at i ends, or nil.
 local function doctype_end(text, i)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	local depth = 0
 	i = i + 9
 	while i <= #text do
@@ -190,6 +192,7 @@ end
 
 local function lower(s)
 	--: is(s, String)
+	--: returns(String)
 	return (s:gsub("%u", string.lower))
 end
 
@@ -230,6 +233,7 @@ local IDENTITY = { type = "matrix", xx = 1, xy = 0, yx = 0, yy = 1 }
 -- A langset from its name form ("ja", "en|fr").
 local function langset_of(s)
 	--: is(s, String)
+	--: returns(Langset)
 	local tags = {}
 	for t in s:gmatch("[^|]+") do tags[#tags + 1] = t end
 	return langset(tags)
@@ -248,6 +252,7 @@ end
 -- Tags are lists of them.
 local function tags_contain(tags, tag)
 	--: is(tags, List(String))
+	--: returns(Boolean)
 	for _, t in ipairs(tags) do
 		if lang_contains(t, tag) then return true end
 	end
@@ -256,6 +261,7 @@ end
 
 local function all_contained(a, b)
 	--: is(b, List(String))
+	--: returns(Boolean)
 	for _, tag in ipairs(b) do
 		if not tags_contain(a, tag) then return false end
 	end
@@ -266,6 +272,7 @@ end
 local function without(a, b)
 	--: is(a, List(String))
 	--: is(b, List(String))
+	--: returns(List(String))
 	local drop, tags = {}, {}
 	for _, t in ipairs(b) do drop[t] = true end
 	for _, t in ipairs(a) do
@@ -277,6 +284,7 @@ end
 local function joined(a, b)
 	--: is(a, List(String))
 	--: is(b, List(String))
+	--: returns(List(String))
 	local tags = {}
 	for _, t in ipairs(a) do tags[#tags + 1] = t end
 	for _, t in ipairs(b) do tags[#tags + 1] = t end
@@ -297,6 +305,7 @@ end
 -- rest of Unicode by its case table.
 local function fold(s, blanks)
 	--: is(s, String)
+	--: returns(String)
 	s = lower(s)
 	if blanks then s = s:gsub(" ", "") end
 	return s
@@ -358,6 +367,7 @@ end
 
 local function valid_type(object, v)
 	--: is(v, Value)
+	--: returns(Boolean)
 	local want = OBJECT_TYPES[object]
 	return not want or v.type == want or (want == "langset" and v.type == "string")
 end
@@ -558,6 +568,7 @@ end
 -- An attribute as FcConfigLexBool reads it: a missing or invalid value is false.
 local function attr_bool(node, name)
 	--: is(node, Element)
+	--: returns(Boolean)
 	local s = node.attr[name]
 	local b = s and lex_bool(s)
 	return b == "true" or b == "dontcare"
@@ -566,6 +577,7 @@ end
 -- strtol with base 0, required to consume the whole string.
 local function parse_int(s)
 	--: is(s, String)
+	--: returns(Optional(Number))
 	local digits = s:gsub("^%s*[+-]?", "")
 	local n = nil
 	if digits:find("^0[xX]%x+$") then
@@ -597,6 +609,7 @@ end
 -- like count one by one.
 local function value_list(items)
 	--: is(items, List(Item))
+	--: returns(List(Expr))
 	local list = expressions(items)
 	local last = list[#list]
 	if last and last.list then
@@ -805,6 +818,7 @@ end
 -- Adds a rule for patterns, unless it has something that isn't modeled.
 function Loader:add_rule(rule)
 	--: is(rule, Rule)
+	--: returns()
 	for _, step in ipairs(rule) do
 		for _, e in ipairs(step.exprs) do
 			if unsupported(e) then return end
@@ -1002,6 +1016,7 @@ end
 -- A directory named again moves to the end, as FcStrSetAddFilenamePairWithSalt does.
 function Loader:add_dir(name, as)
 	--: is(as, Optional(String))
+	--: returns()
 	local dir = self:filename(name)
 	if not dir then return end
 	local config, dirs = self.config, {}
@@ -1118,6 +1133,7 @@ end
 
 local function import(given)
 	--: is(given, Given)
+	--: returns(Pattern)
 	local p = {}
 	--: is(p, Pattern)
 	for object, vs in pairs(given) do
@@ -1146,6 +1162,7 @@ end
 
 local function index_of(list, one)
 	--: is(list, List(Bound))
+	--: returns(Optional(Number))
 	for i, n in ipairs(list) do
 		if n == one then return i end
 	end
@@ -1158,6 +1175,7 @@ end
 local function insert(list, at, values, object, same)
 	--: is(list, List(Bound))
 	--: is(values, List(Bound))
+	--: returns(Boolean)
 	for _, n in ipairs(values) do
 		if not valid_type(object, n.value) then return false end
 	end
@@ -1172,6 +1190,7 @@ end
 local function edit_values(p, edit)
 	--: is(p, Pattern)
 	--: is(edit, Edit)
+	--: returns(List(Bound))
 	local out = {}
 	--: is(out, List(Bound))
 	for _, e in ipairs(edit.exprs) do
@@ -1184,6 +1203,7 @@ end
 local function family_has(values, wanted, blanks)
 	--: is(values, List(Bound))
 	--: is(wanted, Optional(Value))
+	--: returns(Boolean)
 	if not wanted or wanted.type ~= "string" then return false end
 	local s = fold(wanted.text, blanks)
 	for _, n in ipairs(values) do
@@ -1222,6 +1242,7 @@ end
 local function match_values(p, t, values)
 	--: is(p, Pattern)
 	--: is(t, Test)
+	--: returns(Optional(Bound))
 	local found = nil
 	for _, e in ipairs(t.exprs) do found = match_value(t, values, eval(p, t.object, e), found) end
 	return found
@@ -1232,6 +1253,7 @@ local function edit_all(p, edit, values)
 	--: is(p, Pattern)
 	--: is(edit, Edit)
 	--: is(values, List(Bound))
+	--: returns()
 	local mode, object = edit.mode, edit.object
 	local list = (mode == "prepend" or mode == "prepend_first" or mode == "append" or mode == "append_last")
 		and p[object] or {}
@@ -1243,6 +1265,7 @@ end
 local function apply(p, rule)
 	--: is(p, Pattern)
 	--: is(rule, Rule)
+	--: returns()
 	-- The value of each object that its first test matched. fontconfig's
 	-- behavior is undefined for one that a delete took away; it counts as
 	-- none.
@@ -1299,6 +1322,7 @@ end
 -- lang or set prgname: the caller puts those in the pattern.
 function Config:substitute(pattern)
 	--: is(pattern, Given)
+	--: returns(Map(String, List(Exported)), Map(String, List(String)))
 	local p = import(pattern)
 	for _, rule in ipairs(self.rules) do apply(p, rule) end
 	local out, bindings = {}, {}
@@ -1337,6 +1361,7 @@ end
 
 local function any_glob(globs, s)
 	--: is(globs, List(String))
+	--: returns(Boolean)
 	for _, g in ipairs(globs) do
 		if glob_match(g, s, 1, 1) then return true end
 	end
@@ -1351,6 +1376,7 @@ end
 
 local function any_listed(values, wanted)
 	--: is(values, List(Bound))
+	--: returns(Boolean)
 	for _, n in ipairs(values) do
 		if compare(n.value, "listing", wanted, true) then return true end
 	end
@@ -1362,6 +1388,7 @@ end
 local function pattern_matches(pattern, font)
 	--: is(pattern, FontPattern)
 	--: is(font, Pattern)
+	--: returns(Boolean)
 	for object, wanted in pairs(pattern) do
 		if object ~= "namelang" then
 			local values = font[object]
@@ -1376,6 +1403,7 @@ end
 
 local function any_pattern(patterns, font)
 	--: is(patterns, List(FontPattern))
+	--: returns(Boolean)
 	for _, pattern in ipairs(patterns) do
 		if pattern_matches(pattern, font) then return true end
 	end
@@ -1387,6 +1415,7 @@ end
 -- <acceptfont> overrides a <rejectfont>.
 function Config:accept(props)
 	--: is(props, Given)
+	--: returns(Boolean)
 	if type(props.file) == "string" and not self:accept_filename(props.file) then return false end
 	local font = import(props)
 	return any_pattern(self.accepted.patterns, font) or not any_pattern(self.rejected.patterns, font)

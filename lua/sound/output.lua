@@ -111,6 +111,7 @@ local DUMMY = "auto_null"
 -- Where the sound is by this side's clock, which stands while `since` is nil.
 local function position(self)
 	--: is(self, Playing)
+	--: returns(Number)
 	local at, since = self.at, self.since
 	if since then at = at + (self.output.opts.now_ms() - since) * self.sound.rate / 1000 end
 	return min(at, self.sound.count or at)
@@ -118,6 +119,7 @@ end
 
 local function ask_place(self)
 	--: is(self, Playing)
+	--: returns()
 	local output, stream = self.output, self.stream
 	local conn = output.conn
 	if not conn or not stream or self.asked_at or self.is_on_dummy then return end
@@ -168,6 +170,7 @@ end
 -- Has output's step run at that time or earlier.
 local function run_at(output, time)
 	--: is(output, Output)
+	--: returns()
 	local due = output.due_at
 	if due and due <= time then return end
 	output.due_at = time
@@ -178,6 +181,7 @@ end
 
 local function finish(self)
 	--: is(self, Playing)
+	--: returns()
 	if self.is_over then return end
 	local output, stream = self.output, self.stream
 	self.is_over = true
@@ -212,6 +216,7 @@ end
 -- Sends what the server has asked for.
 local function feed(self)
 	--: is(self, Playing)
+	--: returns()
 	local output, stream = self.output, self.stream
 	local conn, count = output.conn, self.sound.count
 	self.is_starved = false
@@ -219,10 +224,10 @@ local function feed(self)
 	while not (count and self.sent >= count) do
 		local n = min(self.wanted, floor(pulse.BLOCK / self.frame), count and count - self.sent or self.wanted)
 		if n <= 0 then return end
-		local samples, why = attempt(function() return prepared(self, self.sent, n) end)
-		if why then
-			self.problem = why
-			output.opts.log("a sound can't be read: " .. why)
+		local worked, samples = pcall(function() return prepared(self, self.sent, n) end)
+		if not worked then
+			self.problem = samples
+			output.opts.log("a sound can't be read: " .. samples)
 			return finish(self)
 		end
 		if not samples then
@@ -249,6 +254,7 @@ end
 local function on_speaker(self, name)
 	--: is(self, Playing)
 	--: is(name, Optional(String))
+	--: returns()
 	self.is_on_dummy = name == DUMMY
 	if not self.is_on_dummy then return end
 	self.since = self.since or self.output.opts.now_ms()
@@ -258,12 +264,14 @@ end
 -- Has the server show how long a sound would take, by one that nobody hears.
 local function try(output)
 	--: is(output, Output)
+	--: returns()
 	local silence = output.opts.memory.Floats(floor(48000 * TRY))
 	output:play(ready(silence, 48000, 1))
 end
 
 local function start(self)
 	--: is(self, Playing)
+	--: returns()
 	local output, sound, frame = self.output, self.sound, self.frame
 	local conn = output.conn
 	if not conn or not conn.is_in or self.refused or self.started_on == conn then return end
@@ -311,6 +319,7 @@ end
 local function moved(self, speaker)
 	--: is(self, Playing)
 	--: is(speaker, Optional(String))
+	--: returns()
 	local output, stream, was_on_dummy = self.output, self.stream, self.is_on_dummy
 	on_speaker(self, speaker)
 	local conn = output.conn
@@ -325,6 +334,7 @@ end
 local function told(output, command, reader)
 	--: is(output, Output)
 	--: is(reader, pulse.Reader)
+	--: returns()
 	if command ~= COMMANDS.request and command ~= COMMANDS.started and command ~= COMMANDS.moved and command ~= COMMANDS.killed then return end
 	local stream = reader:number()
 	local playing = output.streams[stream]
@@ -347,6 +357,7 @@ end
 local function trouble(output, why)
 	--: is(output, Output)
 	--: is(why, String)
+	--: returns()
 	if output.problem ~= why then output.opts.log("no sound: " .. why) end
 	output.problem = why
 end
@@ -354,6 +365,7 @@ end
 local function lost(output, why)
 	--: is(output, Output)
 	--: is(why, String)
+	--: returns()
 	output.conn, output.streams, output.asked_at, output.is_stuck = nil, {}, nil, false
 	trouble(output, why)
 	local now = output.opts.now_ms()
@@ -366,6 +378,7 @@ end
 
 local function connect(output)
 	--: is(output, Output)
+	--: returns()
 	local opts = output.opts
 	output.tried_at = opts.now_ms()
 	local socket, why = opts.connect()
@@ -386,6 +399,7 @@ end
 -- What has to be done by time and not because the server says something.
 local function step(output)
 	--: is(output, Output)
+	--: returns()
 	local now, conn = output.opts.now_ms(), output.conn
 	output.due_at = nil
 	if not next(output.playing) and (conn and conn.is_in or not conn and not output.is_kept_ready) then return end
@@ -427,6 +441,7 @@ end
 
 local function checked_volume(volume)
 	--: is(volume, Number)
+	--: returns(Number)
 	if not (volume >= 0 and volume <= 1) then error("a volume is from 0 to 1, not " .. volume) end
 	return volume
 end
@@ -438,6 +453,7 @@ function Playing:stop() finish(self) end
 function Output:play(sound, options)
 	--: is(sound, Sound)
 	--: is(options, Optional(Wanted))
+	--: returns(Playing)
 	local rate, channels, count = sound.rate, sound.channels, sound.count
 	if not PLACES[channels] then error("a sound has 1, 2, 6 or 8 channels, not " .. channels) end
 	if not (rate >= 1 and rate <= 384000 and rate % 1 == 0) then error("a sound can't have " .. rate .. " samples a second") end
@@ -473,6 +489,7 @@ function Output:set_master(volume) self.master = checked_volume(volume) end
 
 function Output:keep_ready(is_wanted)
 	--: is(is_wanted, Boolean)
+	--: returns()
 	self.is_kept_ready = is_wanted
 	run_at(self, self.opts.now_ms())
 end
@@ -493,6 +510,7 @@ end
 
 function M.output(opts)
 	--: is(opts, Options)
+	--: returns(Output)
 	local playing, streams = {}, {}
 	--: is(playing, Map(Playing, Boolean))
 	--: is(streams, Map(Number, Playing))

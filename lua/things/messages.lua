@@ -12,6 +12,7 @@ local M = {}
 
 function M.framed(text)
 	--: is(text, String)
+	--: returns(String)
 	return ("%d:"):format(#text) .. text
 end
 

@@ -35,6 +35,7 @@ local GivenTexts_originals = weak_map() --: is(GivenTexts_originals, Map(films.G
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -70,10 +71,12 @@ end
 local function walk_pictures_Picture(value, visitor)
 	--: is(value, pictures_watched.Picture)
 	--: is(visitor, Visitor)
+	--: returns()
 	pictures_watched.walks.Picture(value, pictures_visitor(visitor))
 end
 local function kind_pictures_Picture(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Picture, pictures_watched.Picture))
 	return pictures_watched.kinds.Picture(pictures_watcher(watcher))
 end
 
@@ -90,10 +93,12 @@ end
 local function walk_sounds_Sound(value, visitor)
 	--: is(value, sounds.Sound)
 	--: is(visitor, Visitor)
+	--: returns()
 	sounds_watched.walks.Sound(value, sounds_visitor(visitor))
 end
 local function kind_sounds_Sound(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(sounds.Sound, sounds.Sound))
 	return sounds_watched.kinds.Sound(sounds_watcher(watcher))
 end
 
@@ -110,6 +115,7 @@ function kinds.Line(watcher)
 end
 function texts.Line(value)
 	--: is(value, Line)
+	--: returns(String)
 	return watching.fields("Line", watching.field("at_seconds", watching.number_text(value.at_seconds)) .. watching.field("seconds", watching.optional_text(watching.number_text)(value.seconds)) .. watching.field("text", watching.content_text(value.text)))
 end
 
@@ -126,6 +132,7 @@ function kinds.TextLines(watcher)
 end
 function texts.TextLines(value)
 	--: is(value, TextLines)
+	--: returns(String)
 	return watching.fields("TextLines", watching.field("lines", watching.list_text(texts.Line)(value.lines)))
 end
 
@@ -136,6 +143,7 @@ function kinds.Between(_)
 end
 function texts.Between(value)
 	--: is(value, films.Between)
+	--: returns(String)
 	return watching.fields("Between", watching.field("from_seconds", watching.number_text(value.from_seconds)) .. watching.field("to_seconds", watching.number_text(value.to_seconds)))
 end
 
@@ -171,11 +179,13 @@ function kinds.GivenTexts(watcher)
 end
 function texts.GivenTexts(_)
 	--: is(_, films.GivenTexts)
+	--: returns(String)
 	return "GivenTexts"
 end
 function walks.GivenTexts(value, visitor)
 	--: is(value, films.GivenTexts)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.GivenTexts
 	if take then take(value) end
 end
@@ -207,11 +217,13 @@ function kinds.TextsInTime(watcher)
 end
 function texts.TextsInTime(value)
 	--: is(value, TextsInTime)
+	--: returns(String)
 	return watching.fields("TextsInTime", watching.field("texts", texts.Texts(value.texts)) .. watching.field("from_seconds", watching.number_text(value.from_seconds)))
 end
 function walks.TextsInTime(value, visitor)
 	--: is(value, TextsInTime)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Texts(value.texts, visitor)
 end
 
@@ -241,11 +253,13 @@ function kinds.TextsPart(watcher)
 end
 function texts.TextsPart(value)
 	--: is(value, TextsPart)
+	--: returns(String)
 	return watching.fields("TextsPart", watching.field("texts", texts.Texts(value.texts)) .. watching.field("seconds", watching.number_text(value.seconds)))
 end
 function walks.TextsPart(value, visitor)
 	--: is(value, TextsPart)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Texts(value.texts, visitor)
 end
 
@@ -275,11 +289,13 @@ function kinds.TextSequence(watcher)
 end
 function texts.TextSequence(value)
 	--: is(value, TextSequence)
+	--: returns(String)
 	return watching.fields("TextSequence", watching.field("parts", watching.list_text(texts.TextsPart)(value.parts)))
 end
 function walks.TextSequence(value, visitor)
 	--: is(value, TextSequence)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.TextsPart)(value.parts, visitor)
 end
 
@@ -288,6 +304,7 @@ function kinds.Texts(watcher)
 	--: returns(watching.Kind(films.Texts, Texts))
 	local function note(value)
 		--: is(value, films.Texts)
+		--: returns(Texts)
 		if value.is == "lines" then return kinds.TextLines(watcher).note(value)
 		elseif value.is == "given" then return kinds.GivenTexts(watcher).note(value)
 		elseif value.is == "in time" then return kinds.TextsInTime(watcher).note(value)
@@ -295,6 +312,7 @@ function kinds.Texts(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, films.Texts)
+		--: returns(films.Texts)
 		if value.is == "lines" then return kinds.TextLines(watcher).unwrap(value)
 		elseif value.is == "given" then return kinds.GivenTexts(watcher).unwrap(value)
 		elseif value.is == "in time" then return kinds.TextsInTime(watcher).unwrap(value)
@@ -302,6 +320,7 @@ function kinds.Texts(watcher)
 	end
 	local function wrap(value)
 		--: is(value, films.Texts)
+		--: returns(films.Texts)
 		if value.is == "lines" then return kinds.TextLines(watcher).wrap(value)
 		elseif value.is == "given" then return kinds.GivenTexts(watcher).wrap(value)
 		elseif value.is == "in time" then return kinds.TextsInTime(watcher).wrap(value)
@@ -311,6 +330,7 @@ function kinds.Texts(watcher)
 end
 function texts.Texts(value)
 	--: is(value, Texts)
+	--: returns(String)
 		if value.is == "lines" then return texts.TextLines(value)
 		elseif value.is == "given" then return texts.GivenTexts(value)
 		elseif value.is == "in time" then return texts.TextsInTime(value)
@@ -319,6 +339,7 @@ end
 function walks.Texts(value, visitor)
 	--: is(value, Texts)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "lines" then return
 		elseif value.is == "given" then walks.GivenTexts(value, visitor)
 		elseif value.is == "in time" then walks.TextsInTime(value, visitor)
@@ -346,11 +367,13 @@ function kinds.Track(watcher)
 end
 function texts.Track(value)
 	--: is(value, films.Track)
+	--: returns(String)
 	return watching.fields("Track", watching.field("sound", sounds_watched.texts.Sound(value.sound)) .. watching.field("language", watching.optional_text(watching.quoted)(value.language)) .. watching.field("title", watching.optional_text(watching.quoted)(value.title)))
 end
 function walks.Track(value, visitor)
 	--: is(value, films.Track)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_sounds_Sound(value.sound, visitor)
 end
 
@@ -381,11 +404,13 @@ function kinds.Subtitles(watcher)
 end
 function texts.Subtitles(value)
 	--: is(value, Subtitles)
+	--: returns(String)
 	return watching.fields("Subtitles", watching.field("texts", texts.Texts(value.texts)) .. watching.field("language", watching.optional_text(watching.quoted)(value.language)) .. watching.field("title", watching.optional_text(watching.quoted)(value.title)))
 end
 function walks.Subtitles(value, visitor)
 	--: is(value, Subtitles)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Texts(value.texts, visitor)
 end
 
@@ -396,6 +421,7 @@ function kinds.Chapter(_)
 end
 function texts.Chapter(value)
 	--: is(value, films.Chapter)
+	--: returns(String)
 	return watching.fields("Chapter", watching.field("at_seconds", watching.number_text(value.at_seconds)) .. watching.field("title", watching.quoted(value.title)))
 end
 
@@ -406,6 +432,7 @@ function kinds.About(watcher)
 end
 function texts.About(value)
 	--: is(value, About)
+	--: returns(String)
 	return watching.map_text(watching.content_text)(value)
 end
 
@@ -441,11 +468,13 @@ function kinds.Film(watcher)
 end
 function texts.Film(value)
 	--: is(value, Film)
+	--: returns(String)
 	return watching.fields("Film", watching.field("seconds", watching.number_text(value.seconds)) .. watching.field("picture", watching.optional_text(pictures_watched.texts.Picture)(value.picture)) .. watching.field("pictures_per_second", watching.optional_text(watching.number_text)(value.pictures_per_second)) .. watching.field("sounds", watching.list_text(texts.Track)(value.sounds)) .. watching.field("subtitles", watching.list_text(texts.Subtitles)(value.subtitles)) .. watching.field("chapters", watching.list_text(texts.Chapter)(value.chapters)) .. watching.field("about", texts.About(value.about)) .. watching.field("cover", watching.optional_text(pictures_watched.texts.Picture)(value.cover)))
 end
 function walks.Film(value, visitor)
 	--: is(value, Film)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_optional(walk_pictures_Picture)(value.picture, visitor)
 	watching.walk_list(walks.Track)(value.sounds, visitor)
 	watching.walk_list(walks.Subtitles)(value.subtitles, visitor)
@@ -462,6 +491,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "pictures.PictureSource.read" then
 		pictures_watched.visit(call, pictures_visitor(visitor))
 	elseif call.does == "sounds.SoundSource.read" then

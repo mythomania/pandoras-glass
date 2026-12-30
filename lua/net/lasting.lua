@@ -25,6 +25,7 @@ return function(tools, reach, uses, gone)
 
 	local function broke(why)
 		--: is(why, String)
+		--: returns()
 		if link then link:close() end
 		link, is_opening = nil, false
 		if is_closed then return end
@@ -47,11 +48,10 @@ return function(tools, reach, uses, gone)
 			own = streams.link(stream, { got = function(data)
 				for _, message in ipairs(read(data)) do
 					if link ~= own then return end
-					local ok, trouble = attempt(function()
+					local ok, trouble = pcall(function()
 						uses.heard_framed(message)
-						return true
 					end)
-					if not ok then return broke(trouble or "what came isn't understood") end
+					if not ok then return broke(trouble) end
 				end
 			end, ended = function(ended_why) if link == own then broke(ended_why == "closed" and gone or ended_why) end end, sent = nil })
 			link = own

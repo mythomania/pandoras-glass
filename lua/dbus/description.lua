@@ -41,6 +41,7 @@ local TELLS = { ["true"] = "value", invalidates = "name", ["const"] = "constant"
 -- A text without the indentation that all of its lines have. The first may start right after what opened the comment.
 local function flush_left(text)
 	--: is(text, String)
+	--: returns(String)
 	local first, rest = text:match("^[ \t]*([^\n]*)(.*)$")
 	local least = nil
 	for space in (rest or ""):gmatch("\n([ \t]*)%S") do
@@ -61,6 +62,7 @@ end
 -- Telepathy's docstring and the doc of others stand inside; the comments of gtk-doc and of GDBus before.
 local function docs_of(element)
 	--: is(element, xml.Element)
+	--: returns(String)
 	for _, child in ipairs(element.children) do
 		local kind = child.name:match("([^:]*)$")
 		if kind == "docstring" or kind == "doc" then return flush_left(all_text(child)) end
@@ -70,6 +72,7 @@ end
 
 local function notes_of(element)
 	--: is(element, xml.Element)
+	--: returns(Map(String, String))
 	local notes = {}
 	--: is(notes, Map(String, String))
 	for _, child in ipairs(element.children) do
@@ -83,6 +86,7 @@ end
 local function docs_of_arg(docs, name)
 	--: is(docs, String)
 	--: is(name, String)
+	--: returns(String)
 	if name == "" then return "" end
 	local found = ""
 	for line in (docs .. "\n"):gmatch("([^\n]*)\n") do
@@ -101,6 +105,7 @@ end
 -- "<term>error_message s</term>".
 local function keys_of(docs)
 	--: is(docs, String)
+	--: returns(List(Key))
 	local keys, is_result = {}, false
 	--: is(keys, List(Key))
 	local last, depth = nil, 0
@@ -129,6 +134,7 @@ end
 local function flag(notes, name)
 	--: is(notes, Map(String, String))
 	--: is(name, String)
+	--: returns(Boolean)
 	return notes[SPEC .. name] == "true"
 end
 
@@ -147,6 +153,7 @@ function M.read(text)
 		--: is(element, xml.Element)
 		--: is(docs, String)
 		--: is(where, String)
+		--: returns(List(Arg), List(Arg))
 		local inputs, outputs = {}, {}
 		--: is(inputs, List(Arg))
 		--: is(outputs, List(Arg))
@@ -168,11 +175,11 @@ function M.read(text)
 	-- What can't be understood is left out, and the rest stays.
 	local function keep(f)
 		--: is(f, Function({}, {}))
-		local ok, trouble = attempt(function()
+		--: returns()
+		local ok, trouble = pcall(function()
 			f()
-			return true
 		end)
-		if not ok then problems[#problems + 1] = trouble or "" end
+		if not ok then problems[#problems + 1] = trouble end
 	end
 
 	for _, element in ipairs(root.children) do
@@ -256,6 +263,7 @@ end
 local function longer(one, other)
 	--: is(one, String)
 	--: is(other, Optional(String))
+	--: returns(String)
 	return one == "" and other or one
 end
 

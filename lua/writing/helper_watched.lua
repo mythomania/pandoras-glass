@@ -42,6 +42,7 @@ local OpenText_whole = weak_map() --: is(OpenText_whole, Map(OpenText, helper.Op
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -59,6 +60,7 @@ function kinds.NewText(watcher)
 end
 function texts.NewText(value)
 	--: is(value, NewText)
+	--: returns(String)
 	return watching.fields("NewText", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 
@@ -75,6 +77,7 @@ function kinds.TextChange(watcher)
 end
 function texts.TextChange(value)
 	--: is(value, TextChange)
+	--: returns(String)
 	return watching.fields("TextChange", watching.field("name", watching.quoted(value.name)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("text", watching.content_text(value.text)))
 end
 
@@ -91,6 +94,7 @@ function kinds.TextEdit(watcher)
 end
 function texts.TextEdit(value)
 	--: is(value, TextEdit)
+	--: returns(String)
 	return watching.fields("TextEdit", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("text", watching.content_text(value.text)))
 end
 
@@ -107,6 +111,7 @@ function kinds.SeenPlace(watcher)
 end
 function texts.SeenPlace(value)
 	--: is(value, SeenPlace)
+	--: returns(String)
 	return watching.fields("SeenPlace", watching.field("line_number", watching.number_text(value.line_number)) .. watching.field("line_text", watching.content_text(value.line_text)) .. watching.field("name_text", watching.content_text(value.name_text)))
 end
 
@@ -123,6 +128,7 @@ function kinds.TextPlace(watcher)
 end
 function texts.TextPlace(value)
 	--: is(value, TextPlace)
+	--: returns(String)
 	return watching.fields("TextPlace", watching.field("name", watching.quoted(value.name)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("seen_place", watching.optional_text(texts.SeenPlace)(value.seen_place)))
 end
 
@@ -139,6 +145,7 @@ function kinds.Fix(watcher)
 end
 function texts.Fix(value)
 	--: is(value, Fix)
+	--: returns(String)
 	return watching.fields("Fix", watching.field("title", watching.content_text(value.title)) .. watching.field("changes", watching.list_text(texts.TextChange)(value.changes)))
 end
 
@@ -149,6 +156,7 @@ function kinds.ProblemKind(_)
 end
 function texts.ProblemKind(value)
 	--: is(value, helper.ProblemKind)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -165,6 +173,7 @@ function kinds.RelatedPlace(watcher)
 end
 function texts.RelatedPlace(value)
 	--: is(value, RelatedPlace)
+	--: returns(String)
 	return watching.fields("RelatedPlace", watching.field("related_place", texts.TextPlace(value.related_place)) .. watching.field("how_related", watching.content_text(value.how_related)))
 end
 
@@ -208,11 +217,13 @@ function kinds.Problem(watcher)
 end
 function texts.Problem(value)
 	--: is(value, Problem)
+	--: returns(String)
 	return watching.fields("Problem", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("kind", texts.ProblemKind(value.kind)) .. watching.field("message", watching.content_text(value.message)) .. watching.field("related_places", watching.optional_text(watching.list_text(texts.RelatedPlace))(value.related_places)))
 end
 function walks.Problem(value, visitor)
 	--: is(value, Problem)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Problem
 	if take then take(value) end
 end
@@ -230,6 +241,7 @@ function kinds.Completion(watcher)
 end
 function texts.Completion(value)
 	--: is(value, Completion)
+	--: returns(String)
 	return watching.fields("Completion", watching.field("label", watching.content_text(value.label)) .. watching.field("explanation", watching.optional_text(watching.content_text)(value.explanation)) .. watching.field("changes", watching.list_text(texts.TextChange)(value.changes)))
 end
 
@@ -246,6 +258,7 @@ function kinds.Renaming(watcher)
 end
 function texts.Renaming(value)
 	--: is(value, Renaming)
+	--: returns(String)
 	return watching.fields("Renaming", watching.field("at_byte", watching.number_text(value.at_byte)) .. watching.field("new_name", watching.content_text(value.new_name)))
 end
 
@@ -347,11 +360,13 @@ function kinds.OpenText(watcher)
 end
 function texts.OpenText(value)
 	--: is(value, OpenText)
+	--: returns(String)
 	return watching.fields("OpenText", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 function walks.OpenText(value, visitor)
 	--: is(value, OpenText)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.OpenText
 	if take then take(value) end
 end
@@ -392,11 +407,13 @@ function kinds.Helper(watcher)
 end
 function texts.Helper(_)
 	--: is(_, helper.Helper)
+	--: returns(String)
 	return "Helper"
 end
 function walks.Helper(value, visitor)
 	--: is(value, helper.Helper)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Helper
 	if take then take(value) end
 end
@@ -437,6 +454,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "helper.Problem.list_fixes" then
 		walks.Problem(call.on, visitor)
 	elseif call.does == "helper.OpenText.list_problems" then

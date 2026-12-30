@@ -91,11 +91,12 @@ function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(String), List(String))
 	local at = {} --: is(at, List(String))
-	local verb = attempt(function()
+	local worked, verb = pcall(function()
 		local f = values.fields(json.read_any(text))
 		for _, one in ipairs(values.items(f.at)) do at[#at + 1] = values.text(one) end
 		return values.text(f.verb)
 	end)
+	if not worked then verb = nil end
 	if not verb then return nil, at end
 	return verb, at
 end

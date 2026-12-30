@@ -385,8 +385,8 @@ function M.new(o)
 		return { is = "object", fields = fields }
 	end
 	local saved = o.journal:load()
-	attempt(function()
-		if saved == nil then return true end
+	pcall(function()
+		if saved == nil then return end
 		local f = values.fields(saved)
 		if f.windows ~= nil then left = values.items(f.windows) end
 		if f.finding ~= nil then finding = values.text(f.finding) end
@@ -443,7 +443,6 @@ function M.new(o)
 			end
 		end
 		if f.settings ~= nil then o.settings.restore(f.settings) end
-		return true
 	end)
 
 	local save_soon = nil --: is(save_soon, Optional(Function({}, {})))
@@ -471,6 +470,7 @@ function M.new(o)
 	local put_out = function(_, _, _) end --: is(put_out, Function({ String, Own, Optional(presentations.Spot) }, {}))
 	local function keep(done)
 		--: is(done, Function({}, {}))
+		--: returns()
 		local open, lines, use, placed_in = {}, {}, {}, {}
 		--: is(open, List(Json)); is(lines, List(Json)); is(use, Map(String, Json)); is(placed_in, Map(String, Json))
 		for i, one in ipairs(all) do open[i] = tab_state(one, one.out()) end
@@ -567,6 +567,7 @@ function M.new(o)
 	local function remember(at, is_folder)
 		--: is(at, String)
 		--: is(is_folder, Boolean)
+		--: returns()
 		if not disk.path_of(at) then return end
 		local key = kept.key(at)
 		for i, one in ipairs(recent) do
@@ -776,7 +777,8 @@ function M.new(o)
 	local function through_of(saved)
 		--: is(saved, Json)
 		--: returns(Optional(String))
-		local path = attempt(function() return values.text(values.fields(saved).through) end)
+		local worked, path = pcall(function() return values.text(values.fields(saved).through) end)
+		if not worked then path = nil end
 		return path
 	end
 	-- spot: where a new window should be. is_again: also if there's a window with it. Those of the last run are opened as they were, so with `before` it's the same.
@@ -964,7 +966,8 @@ function M.new(o)
 		local function kept_state()
 			--: returns(Optional(Json), Boolean)
 			for _, one in ipairs(not_shown) do
-				local there = attempt(function() return values.text(values.fields(one).at) end)
+				local worked, there = pcall(function() return values.text(values.fields(one).at) end)
+				if not worked then there = nil end
 				if path and there and values.fields(one).as == as and values.fields(one).against == nil and disk.path_of(kept.at(there)) == path then return one, false end
 			end
 			if as then return nil, false end
@@ -1081,7 +1084,8 @@ function M.new(o)
 		local path = disk.path_of(at)
 		if kept.is_missing(entry.at) or path and o.kind(path) == nil then
 			save()
-			return notice("Can't reopen “" .. entry.name .. "”: the file no longer exists.", nil)
+			notice("Can't reopen “" .. entry.name .. "”: the file no longer exists.", nil)
+			return
 		end
 		if at == shelves.PLACE then for _, one in ipairs(all) do if one.thing.at == at then
 			one.come_forward()
@@ -1577,6 +1581,7 @@ function M.new(o)
 	-- hear: instead of opening it: hear(its address, its name), or hear(nil, why there is none), where "" is that the person refused.
 	local function capture_screen(done, hear)
 		--: is(done, Function({}, {})); is(hear, Optional(Function({ Optional(String), String }, {})))
+		--: returns()
 		local take = o.capture_screen
 		if not take or is_capturing or is_ending then
 			if hear then hear(nil, not take and "The screen can't be captured here." or is_ending and "Pandora's Glass is quitting." or "A screenshot is being taken already.") end
@@ -1585,6 +1590,7 @@ function M.new(o)
 		is_capturing = true
 		local function failed(why)
 			--: is(why, String)
+			--: returns()
 			is_capturing = false
 			if hear then hear(nil, "Can't take a screenshot: " .. why) else notice("Can't take a screenshot: " .. why, nil) end
 			done()
@@ -2093,6 +2099,7 @@ function M.new(o)
 	end
 	local function find(from)
 		--: is(from, Optional(Own))
+		--: returns()
 		open_finder(from, "all", "", function() end, nil)
 	end
 	-- Called from outside the program's windows, the same key closes it again.
@@ -2183,6 +2190,7 @@ function M.new(o)
 	local deletes = nil --: is(deletes, Optional(deleting.Deleting))
 	local function confirm(asked)
 		--: is(asked, confirms.Asked)
+		--: returns()
 		local closed = asked.closed
 		open_questions = open_questions + 1
 		tell_slow()
@@ -2196,6 +2204,7 @@ function M.new(o)
 	local indexes = o.indexes
 	local function is_below(path, outer)
 		--: is(path, String); is(outer, String)
+		--: returns(Boolean)
 		return path == outer or path:sub(1, #outer + 1) == outer .. "/"
 	end
 	-- The path on this computer's disk, or the address on another machine as people see it (folders.remote_address.shown).
@@ -2723,11 +2732,10 @@ function M.new(o)
 				go_on(i + 1)
 			end
 			local at, name, as = nil, "", nil --: is(at, Optional(String)); is(as, Optional(String))
-			attempt(function()
+			pcall(function()
 				local fields = values.fields(one)
 				at = at_now(values.text(fields.at))
 				as = type(fields.as) == "string" and fields.as or nil
-				return true
 			end)
 			local there = at
 			if there then

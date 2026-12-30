@@ -24,6 +24,7 @@ function kinds.Kind(_)
 end
 function texts.Kind(value)
 	--: is(value, connections.Kind)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -34,6 +35,7 @@ function kinds.Direction(_)
 end
 function texts.Direction(value)
 	--: is(value, connections.Direction)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -85,11 +87,13 @@ function kinds.Port(watcher)
 end
 function texts.Port(value)
 	--: is(value, connections.Port)
+	--: returns(String)
 	return watching.fields("Port", watching.field("owner_name", watching.quoted(value.owner_name)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("kind", texts.Kind(value.kind)) .. watching.field("direction", texts.Direction(value.direction)))
 end
 function walks.Port(value, visitor)
 	--: is(value, connections.Port)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Port
 	if take then take(value) end
 end
@@ -101,6 +105,7 @@ function kinds.SomethingChanged(_)
 end
 function texts.SomethingChanged(_)
 	--: is(_, connections.SomethingChanged)
+	--: returns(String)
 	return "SomethingChanged"
 end
 
@@ -137,11 +142,13 @@ function kinds.Connections(watcher)
 end
 function texts.Connections(_)
 	--: is(_, connections.Connections)
+	--: returns(String)
 	return "Connections"
 end
 function walks.Connections(value, visitor)
 	--: is(value, connections.Connections)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Connections
 	if take then take(value) end
 end
@@ -163,6 +170,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "connections.Port.list_connected" then
 		walks.Port(call.on, visitor)
 		watching.walk_result(watching.walk_list(walks.Port))(call.result, visitor)

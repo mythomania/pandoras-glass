@@ -26,30 +26,32 @@ local message = require("locked.message")
 local function child(inside, prepare)
 	--: is(inside, Inside)
 	--: is(prepare, Prepare)
+	--: returns()
 	local helps = false
-	local answer, trouble = attempt(function()
+	local worked, answer_or_why = pcall(function()
 		inside.begin()
 		local prepared = prepare()
 		local is_doubly, why = inside.lock()
-		if is_doubly == nil then error(why, 0) end
+		if is_doubly == nil then error(why or "it can't be locked", 0) end
 		helps = is_doubly
 		return prepared
 	end)
-	if not answer then
-		inside.say(message.write("e", {}, trouble or "it can't start"))
+	if not worked then
+		inside.say(message.write("e", {}, answer_or_why))
 		return
 	end
+	local answer = answer_or_why
 	inside.say(message.write("r", { helps and 1 or 0 }, ""))
 	while true do
 		local bytes = inside.hear(message.SIZE)
 		local question = bytes and message.read(bytes)
 		if not question then return end
 		-- Also a number that no message can have is an error that the other side gets.
-		local written, why = attempt(function()
+		local worked, written = pcall(function()
 			local numbers, text = answer(question.numbers, question.text)
 			return message.write("a", numbers, text)
 		end)
-		if not inside.say(written or message.write("e", {}, why or "")) then return end
+		if not inside.say(worked and written or message.write("e", {}, written)) then return end
 	end
 end
 

@@ -54,6 +54,7 @@ return function(outside, core)
 	-- The version that a library reports, in the form of claims, or "".
 	local function said_version(entry, library, file)
 		--: is(entry, Entry); is(library, Library); is(file, File)
+		--: returns(String)
 		local teller = library:teller()
 		local derived = teller and library:derive({ teller.name })
 		if not teller or not derived or #derived.missing > 0 then
@@ -72,6 +73,7 @@ return function(outside, core)
 	-- The available version, or "".
 	local function version_of(entry, library, file, digest)
 		--: is(entry, Entry); is(library, Library); is(file, Optional(File)); is(digest, String)
+		--: returns(String)
 		local known = (entry.builds[outside.platform] or {})[digest]
 		if known or not file then
 			return known or ""
@@ -84,6 +86,7 @@ return function(outside, core)
 	-- Why a library can't be used, or nil. symbols: the functions that it must have
 	local function trouble_with(file, symbols)
 		--: is(file, File); is(symbols, List(String))
+		--: returns(Optional(String))
 		local about, why = abouts[file], nil
 		if not about then
 			about, why = library_file.read(file.bytes())
@@ -107,6 +110,7 @@ return function(outside, core)
 			local symbols = {}
 			local function add(name)
 				--: is(name, String)
+				--: returns()
 				local fn = library.header.functions[name:match("^[^.]*") or ""]
 				symbols[#symbols + 1] = fn and fn.symbol
 			end

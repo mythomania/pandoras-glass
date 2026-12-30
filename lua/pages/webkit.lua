@@ -45,6 +45,7 @@ local function nothing() end --: is(nothing, asking.Told)
 local function with_text_size(html, px)
 	--: is(html, String)
 	--: is(px, Number)
+	--: returns(String)
 	local at = html:match("^\239\187\191()") or 1
 	while true do
 		local after = html:match("^%s+()", at) or html:match("^<!%-%-.-%-%->()", at)
@@ -80,6 +81,7 @@ return function(options)
 			--: is(method, String)
 			--: is(params, asking.Fields)
 			--: is(hear, asking.Told)
+			--: returns()
 			local own = asked
 			if own and proxy then own.ask(method, params, { pageProxyId = proxy }, hear) end
 		end
@@ -131,6 +133,7 @@ return function(options)
 		local function intercepted(params, from)
 			--: is(params, Optional(json.Json))
 			--: is(from, String)
+			--: returns()
 			local id, address, shown = text(params, "requestId"), text(params, "request", "url"), steered
 			if not id or not address or not shown then return end
 			local request, policy = id, steering.policy(source.runs_scripts)
@@ -156,6 +159,7 @@ return function(options)
 		local function prepare(which, next_)
 			--: is(which, String)
 			--: is(next_, Function({}, {}))
+			--: returns()
 			local left = 4
 			local function step(answer, why)
 				if not answer then
@@ -176,6 +180,7 @@ return function(options)
 		local function from_page(message, from)
 			--: is(message, json.Json)
 			--: is(from, String)
+			--: returns()
 			local id, method, params = number(message, "id"), text(message, "method"), asking.at(message, "params")
 			if id then
 				local hear = waiting[id]
@@ -205,6 +210,7 @@ return function(options)
 		local begin = function() end
 		local function heard(message)
 			--: is(message, json.Json)
+			--: returns()
 			local method, params, of = text(message, "method"), asking.at(message, "params"), text(message, "pageProxyId")
 			if method == "Target.dispatchMessageFromTarget" then
 				local inner = json.read(text(params, "message") or "", 600)
@@ -239,12 +245,14 @@ return function(options)
 
 		local function modifiers(alt, ctrl, shift)
 			--: is(alt, Boolean); is(ctrl, Boolean); is(shift, Boolean)
+			--: returns(Number)
 			return (shift and 1 or 0) + (ctrl and 2 or 0) + (alt and 4 or 0)
 		end
 		local function call(spoken, declared, done)
 			--: is(spoken, engine.Spoken)
 			--: is(declared, String)
 			--: is(done, steering.Done)
+			--: returns()
 			local id = ids[spoken]
 			if not id then return done() end
 			ask_page("DOM.resolveNode", { nodeId = id }, function(answer)
@@ -256,6 +264,7 @@ return function(options)
 		local function evaluate(script, hear)
 			--: is(script, String)
 			--: is(hear, Function({ Optional(String) }, {}))
+			--: returns()
 			local context = frame and contexts[frame]
 			if not context then return hear(nil) end
 			ask_page("Runtime.evaluate", { expression = script, contextId = context, returnByValue = true, emulateUserGesture = true }, function(answer) hear(text(answer, "result", "value")) end)
@@ -291,6 +300,7 @@ return function(options)
 			--: is(name, String)
 			--: is(placed, List(Placed))
 			--: is(hear, results.Told(engine.Spoken))
+			--: returns()
 			local said, order, left = {}, {}, 0
 			--: is(said, Map(Number, Said)); is(order, List(Node))
 			local function gather(node)

@@ -67,6 +67,7 @@ function M.over_http(tools, reach, path, headers)
 			--: is(method, String)
 			--: is(body, String)
 			--: is(on_head, Function({ http.Head }, { Boolean }))
+			--: returns()
 			local own = { { "Accept", "application/json, text/event-stream" }, { "Content-Type", "application/json" }, { "MCP-Protocol-Version", VERSION } }
 			--: is(own, List(http.Header))
 			for _, header in ipairs(headers) do own[#own + 1] = header end
@@ -200,6 +201,7 @@ function M.connect(tools, carrier, done)
 	local function changed(what, value)
 		--: is(what, String)
 		--: is(value, Json)
+		--: returns()
 		if tell then tell({ is = "changed", what = what, value = value }) end
 	end
 
@@ -211,6 +213,7 @@ function M.connect(tools, carrier, done)
 		--: is(peer, Optional(rpc.Peer)); is(session, Optional(Session))
 		local function fail(why)
 			--: is(why, String)
+			--: returns()
 			local own, was_done = peer, is_done
 			-- Whoever still waits for an answer calls this as well, and doesn't know why.
 			peer, is_done = nil, true
@@ -226,6 +229,7 @@ function M.connect(tools, carrier, done)
 		local function look(own, then_do)
 			--: is(own, rpc.Peer)
 			--: is(then_do, Function({ services.Service }, {}))
+			--: returns()
 			local wanted, all, at = {}, {}, 0
 			--: is(wanted, List({ String, String, String })); is(all, Map(String, List(Json)))
 			if able.tools ~= nil then wanted[#wanted + 1] = { "tools", "tools/list", "tools" } end
@@ -237,6 +241,7 @@ function M.connect(tools, carrier, done)
 			local function step(cursor, page)
 				--: is(cursor, Optional(String))
 				--: is(page, Number)
+				--: returns()
 				if not cursor then at = at + 1 end
 				local one = wanted[at]
 				if not one then return then_do(describe(info, instructions, all)) end
@@ -310,6 +315,7 @@ function M.connect(tools, carrier, done)
 		local token = "p" .. tokens
 		local function finish(outcome)
 			--: is(outcome, services.Outcome)
+			--: returns()
 			if is_over then return end
 			is_over = true
 			hearings[token] = nil

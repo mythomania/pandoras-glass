@@ -27,6 +27,7 @@ return function(c, memory, log)
 	local function message(what, reason)
 		--: is(what, String)
 		--: is(reason, Optional(Number))
+		--: returns(String)
 		return what .. ": " .. (reason and c.strerror(reason) or "unknown error")
 	end
 
@@ -53,6 +54,7 @@ return function(c, memory, log)
 	-- Returns whether epoll took it.
 	local function register(operation, fd, number, mode)
 		--: is(operation, Number); is(fd, Descriptor); is(number, Number); is(mode, String)
+		--: returns(Boolean)
 		local own = instance
 		if not own then return false end
 		change:set_events(0, (mode ~= "write" and c.EPOLLIN or 0) + (mode ~= "read" and c.EPOLLOUT or 0))
@@ -62,6 +64,7 @@ return function(c, memory, log)
 
 	local function add(fd, mode)
 		--: is(fd, Descriptor); is(mode, String)
+		--: returns()
 		-- A closed one is for poll, which says so.
 		if fd:is_open() then
 			instance = instance or c.epoll_create1(c.EPOLL_CLOEXEC)
@@ -76,6 +79,7 @@ return function(c, memory, log)
 
 	local function remove(fd)
 		--: is(fd, Descriptor)
+		--: returns()
 		local number, is_open = numbers[fd], fd:is_open()
 		refused[fd] = nil
 		if not number then return end
@@ -99,6 +103,7 @@ return function(c, memory, log)
 		--: is(fd, Descriptor)
 		--: is(handler, Optional(Function({}, {})))
 		--: is(mode, Optional(String))
+		--: returns()
 		local new = (mode == "both" or mode == "write") and mode or "read"
 		if not handler then
 			remove(fd)
@@ -121,10 +126,10 @@ return function(c, memory, log)
 	-- Returns what went wrong, or nil.
 	local function serve(handler)
 		--: is(handler, Function({}, {}))
+		--: returns(Optional(LuaErrorMessage))
 		in_handler = true
-		local ok, err = attempt(function()
+		local ok, err = pcall(function()
 			handler()
-			return true
 		end)
 		in_handler = false
 		return not ok and (err or "a handler failed") or nil
@@ -235,6 +240,7 @@ return function(c, memory, log)
 	-- a handler it's an error, as it would serve none.
 	function M.wait(timeout_ms)
 		--: is(timeout_ms, Number)
+		--: returns(Boolean)
 		if in_handler then error("a handler can't wait: what it would wait for runs after it") end
 		local _, served, why = wait(nil, timeout_ms)
 		if why then error(why) end
@@ -247,6 +253,7 @@ return function(c, memory, log)
 	-- A connected descriptor as a socket. fd is nil once it's closed.
 	function M.socket(fd)
 		--: is(fd, Descriptor)
+		--: returns(Socket)
 		return setmetatable({ fd = fd }, Socket)
 	end
 

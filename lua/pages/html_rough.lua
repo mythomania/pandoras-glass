@@ -95,6 +95,7 @@ function M.reader(names)
 		end
 		local function add_text(content)
 			--: is(content, String)
+			--: returns()
 			if content == "" then return end
 			local nodes = last().nodes
 			nodes[#nodes + 1] = { is = "text", text = content }

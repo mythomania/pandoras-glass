@@ -98,6 +98,7 @@ function M.due(times, zone, from, to, most)
 	--: is(all, List(Number)); is(seen, Set(Number))
 	local function add(at)
 		--: is(at, Number)
+		--: returns()
 		if at < from or at > to or seen[at] then return end
 		seen[at] = true
 		all[#all + 1] = at

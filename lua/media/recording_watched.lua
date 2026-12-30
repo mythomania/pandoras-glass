@@ -38,6 +38,7 @@ local Recorder_originals = weak_map() --: is(Recorder_originals, Map(recording.R
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -77,10 +78,12 @@ end
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
 	--: is(visitor, Visitor)
+	--: returns()
 	folder_watched.walks.Folder(value, folder_visitor(visitor))
 end
 local function kind_folder_Folder(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.Folder, folder.Folder))
 	return folder_watched.kinds.Folder(folder_watcher(watcher))
 end
 
@@ -120,10 +123,12 @@ end
 local function walk_live_Live(value, visitor)
 	--: is(value, live.Live)
 	--: is(visitor, Visitor)
+	--: returns()
 	live_watched.walks.Live(value, live_visitor(visitor))
 end
 local function kind_live_Live(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(live.Live, live.Live))
 	return live_watched.kinds.Live(live_watcher(watcher))
 end
 
@@ -167,6 +172,7 @@ local function saving_visitor(visitor)
 end
 local function kind_saving_Exact(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(saving.Exact, saving.Exact))
 	return saving_watched.kinds.Exact(saving_watcher(watcher))
 end
 
@@ -177,6 +183,7 @@ function kinds.PictureBits(_)
 end
 function texts.PictureBits(value)
 	--: is(value, recording.PictureBits)
+	--: returns(String)
 	return watching.fields("PictureBits", watching.field("pictures", watching.number_text(value.pictures)))
 end
 
@@ -187,6 +194,7 @@ function kinds.RecordingQuality(_)
 end
 function texts.RecordingQuality(value)
 	--: is(value, recording.RecordingQuality)
+	--: returns(String)
 		if value.is == "exact" then return saving_watched.texts.Exact(value)
 		else return texts.PictureBits(value) end
 end
@@ -214,11 +222,13 @@ function kinds.Recording(watcher)
 end
 function texts.Recording(value)
 	--: is(value, recording.Recording)
+	--: returns(String)
 	return watching.fields("Recording", watching.field("live", live_watched.texts.Live(value.live)) .. watching.field("folder", folder_watched.texts.Folder(value.folder)) .. watching.field("seconds_per_piece", watching.number_text(value.seconds_per_piece)) .. watching.field("quality", texts.RecordingQuality(value.quality)) .. watching.field("pictures_per_second", watching.optional_text(watching.number_text)(value.pictures_per_second)))
 end
 function walks.Recording(value, visitor)
 	--: is(value, recording.Recording)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_live_Live(value.live, visitor)
 	walk_folder_Folder(value.folder, visitor)
 end
@@ -230,6 +240,7 @@ function kinds.Recorded(_)
 end
 function texts.Recorded(value)
 	--: is(value, recording.Recorded)
+	--: returns(String)
 	return watching.fields("Recorded", watching.field("seconds", watching.number_text(value.seconds)) .. watching.field("count_pieces", watching.number_text(value.count_pieces)))
 end
 
@@ -266,11 +277,13 @@ function kinds.Recorder(watcher)
 end
 function texts.Recorder(value)
 	--: is(value, recording.Recorder)
+	--: returns(String)
 	return watching.fields("Recorder", watching.field("name", watching.quoted(value.name)) .. watching.field("has_pictures", watching.boolean_text(value.has_pictures)))
 end
 function walks.Recorder(value, visitor)
 	--: is(value, recording.Recorder)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Recorder
 	if take then take(value) end
 end
@@ -285,6 +298,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "file.Writing.write" then

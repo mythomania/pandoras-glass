@@ -8,6 +8,7 @@ local M = {}
 function M.note(file, descriptor)
 	--: is(file, on_disk.File)
 	--: is(descriptor, libc.Descriptor)
+	--: returns()
 	descriptors[file] = descriptor
 end
 

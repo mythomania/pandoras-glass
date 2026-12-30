@@ -64,6 +64,7 @@ return function(opts)
 		--: is(id, Number)
 		--: is(kill_at, Optional(Number))
 		--: is(told, Function({ String }, {}))
+		--: returns()
 		local function step()
 			local pid, status = c.waitpid(id, c.WNOHANG)
 			if pid == 0 then

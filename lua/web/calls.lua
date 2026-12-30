@@ -44,6 +44,7 @@ Calls.__index = Calls
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Calls)
 	local all = {}
 	--: is(all, Map(String, Call))
 	return setmetatable({ all = all, reached = o.reached, now_ms = o.now_ms, random = o.random, began_ms = o.began_ms, soon = o.soon, used_at = o.now_ms() }, Calls)
@@ -73,6 +74,7 @@ end
 local function look_after(self, call)
 	--: is(self, Calls)
 	--: is(call, Call)
+	--: returns()
 	if #call.hearers > 0 or #call.waiting > 0 then
 		call.forgets_at = nil
 		return
@@ -196,6 +198,7 @@ end
 
 function Calls:stop(key)
 	--: is(key, String)
+	--: returns()
 	local call = self.all[key]
 	local running = call and call.running
 	if running then running.stop() end

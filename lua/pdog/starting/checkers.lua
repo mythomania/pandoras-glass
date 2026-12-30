@@ -56,6 +56,7 @@ return function(o)
 	-- The folder that a run can read, and the file's own in it. Never the home folder for a settings file in it: settings_of hands that file alone.
 	local function place_of(commands, folder, checker)
 		--: is(commands, running.Commands); is(folder, String); is(checker, checked.Checker)
+		--: returns(Optional(places.Place))
 		local root, home = folder, o.sys.getenv("HOME")
 		while root ~= "" and root ~= home and not has_any(root, checker.settings_files) do root = root:match("^(.*)/[^/]*$") or "" end
 		if root == "" or root == home and folder ~= home then root = folder end
@@ -65,10 +66,12 @@ return function(o)
 	-- The person's own settings for a checker that are there.
 	local function settings_of(commands, checker)
 		--: is(commands, running.Commands); is(checker, checked.Checker)
+		--: returns(List(places.Place))
 		local out, home, config = {}, o.sys.getenv("HOME"), o.sys.getenv("XDG_CONFIG_HOME") --: is(out, List(places.Place))
 		if not config or config == "" then config = home and home .. "/.config" end
 		local function add(folder, names)
 			--: is(folder, Optional(String)); is(names, List(String))
+			--: returns()
 			if not folder or folder:sub(1, 1) ~= "/" then return end
 			for _, name in ipairs(names) do
 				if sys.files.kind(folder .. "/" .. name) then out[#out + 1] = commands.place(folder .. "/" .. name, "read") end
@@ -80,6 +83,7 @@ return function(o)
 	end
 	local function wants(checker, name, text)
 		--: is(checker, checked.Checker); is(name, String); is(text, String)
+		--: returns(Boolean)
 		local language = languages.of(o.languages, name, text:sub(1, 4096))
 		local named = language and settings.now().text_checking.checkers[language.name]
 		for _, one in ipairs(named and named.value or {}) do if one == checker.name then return true end end

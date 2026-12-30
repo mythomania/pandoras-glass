@@ -26,6 +26,7 @@ function kinds.Turn(_)
 end
 function texts.Turn(value)
 	--: is(value, screens.Turn)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -36,6 +37,7 @@ function kinds.Mode(_)
 end
 function texts.Mode(value)
 	--: is(value, screens.Mode)
+	--: returns(String)
 	return watching.fields("Mode", watching.field("width_pixels", watching.number_text(value.width_pixels)) .. watching.field("height_pixels", watching.number_text(value.height_pixels)) .. watching.field("refreshes_per_second", watching.number_text(value.refreshes_per_second)))
 end
 
@@ -46,6 +48,7 @@ function kinds.Shown(_)
 end
 function texts.Shown(value)
 	--: is(value, screens.Shown)
+	--: returns(String)
 	return watching.fields("Shown", watching.field("mode", texts.Mode(value.mode)) .. watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("scale", watching.number_text(value.scale)) .. watching.field("turned", texts.Turn(value.turned)) .. watching.field("is_mirrored", watching.boolean_text(value.is_mirrored)))
 end
 
@@ -56,6 +59,7 @@ function kinds.Screen(_)
 end
 function texts.Screen(value)
 	--: is(value, screens.Screen)
+	--: returns(String)
 	return watching.fields("Screen", watching.field("name", watching.quoted(value.name)) .. watching.field("model", watching.optional_text(watching.quoted)(value.model)) .. watching.field("width_mm", watching.optional_text(watching.number_text)(value.width_mm)) .. watching.field("height_mm", watching.optional_text(watching.number_text)(value.height_mm)) .. watching.field("modes", watching.list_text(texts.Mode)(value.modes)) .. watching.field("shown", watching.optional_text(texts.Shown)(value.shown)) .. watching.field("is_asleep", watching.optional_text(watching.boolean_text)(value.is_asleep)))
 end
 
@@ -66,6 +70,7 @@ function kinds.Placement(_)
 end
 function texts.Placement(value)
 	--: is(value, screens.Placement)
+	--: returns(String)
 	return watching.fields("Placement", watching.field("screen", texts.Screen(value.screen)) .. watching.field("shown", watching.optional_text(texts.Shown)(value.shown)))
 end
 
@@ -126,11 +131,13 @@ function kinds.Screens(watcher)
 end
 function texts.Screens(_)
 	--: is(_, screens.Screens)
+	--: returns(String)
 	return "Screens"
 end
 function walks.Screens(value, visitor)
 	--: is(value, screens.Screens)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Screens
 	if take then take(value) end
 end
@@ -168,11 +175,13 @@ function kinds.Trial(watcher)
 end
 function texts.Trial(_)
 	--: is(_, screens.Trial)
+	--: returns(String)
 	return "Trial"
 end
 function walks.Trial(value, visitor)
 	--: is(value, screens.Trial)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Trial
 	if take then take(value) end
 end
@@ -194,6 +203,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "screens.Screens.list" then
 		walks.Screens(call.on, visitor)
 	elseif call.does == "screens.Screens.arrange" then

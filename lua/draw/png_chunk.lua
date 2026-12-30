@@ -8,6 +8,7 @@ local floor = math.floor
 
 local function four(value)
 	--: is(value, Number)
+	--: returns(String)
 	return string.char(floor(value / 2 ^ 24) % 256, floor(value / 65536) % 256, floor(value / 256) % 256, value % 256)
 end
 

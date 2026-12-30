@@ -228,11 +228,12 @@ function M.new(browser, native, o)
 	-- The active line of a list has the focus if the list has it, or the table itself while that line isn't there. It's brought into view when that is asked for.
 	local function update_active(own, had_focus)
 		--: is(own, Shown); is(had_focus, Boolean)
+		--: returns()
 		local list = own.el.list
 		if not list then return end
 		local is, why = changes.reading(own.reader, function() return list:grid() end)
 		--: is(is, Optional(controls.Is))
-		if not is then error(why, 0) end
+		if not is then error(why or "", 0) end
 		local active, asked, node = is.active, is.asked or 0, nil --: is(node, Optional(Element))
 		local wants_view = asked ~= own.asked or active ~= own.active
 		if active and wants_view then node = own.rows:reveal(active, own.first) elseif active then node = own.rows:node(active) end
@@ -262,7 +263,7 @@ function M.new(browser, native, o)
 			return new
 		end)
 		--: is(made, Optional(Described))
-		if not made then error(why, 0) end
+		if not made then error(why or "", 0) end
 		local is_other, style = is_other_page(now, made.page), port.node().style
 		now = made.page
 		-- Otherwise the browser holds on to something, too.

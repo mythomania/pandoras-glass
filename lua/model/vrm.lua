@@ -420,8 +420,9 @@ local function read(file, told, is_brief)
 			local function finish(bin)
 				--: is(bin, Optional(Range))
 				--: returns()
-				local found, why = attempt(function() return read_json(text, bin, is_brief) or false end)
-				if found == nil then return told(results.failed(why or "the file is damaged")) end
+				local worked, found_or_why = pcall(function() return read_json(text, bin, is_brief) or false end)
+				if not worked then return told(results.failed(found_or_why)) end
+				local found = found_or_why
 				told(results.done(found or nil))
 			end
 			local after = 20 + length

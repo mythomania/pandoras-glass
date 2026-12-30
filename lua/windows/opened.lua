@@ -9,6 +9,7 @@ local M = {}
 
 function M.note(file, lend)
 	--: is(file, on_disk.File); is(lend, Lend)
+	--: returns()
 	lends[file] = lend
 end
 

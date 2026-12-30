@@ -114,11 +114,13 @@ function Behind:wrap(list, changed, w, h, scale)
 	for i, one in ipairs(changed) do out[i] = one end
 	local function add(x0, y0, x1, y1)
 		--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+		--: returns()
 		x0, y0, x1, y1 = max(0, floor(x0) - 1), max(0, floor(y0) - 1), min(w * scale, ceil(x1) + 1), min(h * scale, ceil(y1) + 1)
 		if x0 < x1 and y0 < y1 then out[#out + 1] = { x0, y0, x1, y1 } end
 	end
 	local function all_of(back)
 		--: is(back, Back)
+		--: returns()
 		add(back.x * scale, back.y * scale, (back.x + back.w) * scale, (back.y + back.h) * scale)
 	end
 	for _, back in ipairs(self.gone) do all_of(back) end

@@ -21,6 +21,7 @@ return function(tools, chat, most)
 	-- The number of the message in `all`, or nil if it isn't known any more.
 	local function find(message)
 		--: is(message, Message)
+		--: returns(Optional(Number))
 		if message.key then return by_key[message.key] end
 		for i = last, first, -1 do
 			local one = all[i]

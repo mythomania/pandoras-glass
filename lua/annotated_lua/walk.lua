@@ -1227,6 +1227,9 @@ return function(state, types, annotations, library)
 				end
 				local others = { unpack(node.args, 2) }
 				local results = pack_of(others)
+				if others[1] then
+					types.constrain(at(results, 1), types.form(func, #node.args).params[2], site("argument", others[1], { callee = "assert", position = 2 }))
+				end
 				table.insert(results, 1, (types.split(type, TRUTHY, site("value", node))))
 				is_dead = is_dead or yes.is_dead or false
 				return results, true
@@ -1517,7 +1520,17 @@ return function(state, types, annotations, library)
 				local whole = { kind = "function", params = {}, results = wanted }
 				types.constrain({ kind = "function", params = {}, results = given, site = site("function", func) }, whole, site("is", name, { wanted = whole, gives = given }))
 			end
-			if not results.lines then
+			if #results == 0 and results.rest == types.UNKNOWN then
+				-- `returns()`. What a function gives whose own type states no results may be handed on, so that `return go_on()` can stay a tail call.
+				for _, pack in ipairs(packs) do
+					for index = 1, #pack do
+						types.constrain(pack[index], types.NONE, pack.sites[index] or site("value", pack.node))
+					end
+					if pack.rest then
+						types.constrain(pack.rest, types.NONE, pack.sites.rest or site("value", pack.node))
+					end
+				end
+			elseif not results.lines then
 				compare(inferred, results)
 			else
 				for _, pack in ipairs(packs) do
@@ -1609,7 +1622,12 @@ return function(state, types, annotations, library)
 			if signature and not signature.type.is_wrong then
 				check_results(signature.type.results, returns, inferred, node)
 			end
-			func.results = signature and signature.type.results or inferred
+			-- What is asked of a function that says nothing of its results is what its body is checked against.
+			local asked = not signature and goal and goal.results.lines and goal.results or nil
+			if asked then
+				check_results(asked, returns, inferred, node)
+			end
+			func.results = signature and signature.type.results or asked or inferred
 			func.params = signature and signature.is_whole and signature.type.params or func.params
 			-- A compiler has to know how many values there are, also those that nobody can use.
 			keep("functions", node, #func.results == 0 and { kind = "function", params = func.params, results = inferred } or func)
@@ -2371,7 +2389,7 @@ return function(state, types, annotations, library)
 			local node = statement.type == "CallStatement" and statement.call
 			local name, args = node and node.callee and node.callee.name, node and node.args
 			local before = mistakes
-			if not (name == "is_function" and #args == 3 or (name == "is" or name == "is_whole") and #args == 2) then
+			if not (name == "is_function" and #args >= 3 or (name == "is" or name == "is_whole") and #args == 2) then
 				return nil
 			elseif not resolved[node] then
 				local outer = letters
@@ -2383,7 +2401,7 @@ return function(state, types, annotations, library)
 				local what = name == "is_function" and "function" or args[1].type == "Index" and "is field"
 					or is_parameter[id] and (is_parameter[id] == "given" and "given" or "is parameter") or "local"
 				resolved[node] = name ~= "is_function" and resolve_for(what, resolve, args[2])
-					or resolve_for(what, function_type, args[2], args[3])
+					or resolve_for(what, function_type, unpack(args, 2))
 				letters = outer
 			end
 			if func then
@@ -2496,7 +2514,8 @@ return function(state, types, annotations, library)
 						types.bind(type, goal, where)
 					end
 				end
-				types.constrain(type, wanted, where)
+				-- What a parameter is said to be is demanded of the callers.
+				types.constrain(type, in_signature[call_node] and wanted or types.stored(wanted), where)
 				stated[declaration] = wanted
 				set_type(declaration, wanted.kind == "union" and from_here(wanted, node) or wanted, true)
 			end
@@ -2537,10 +2556,13 @@ return function(state, types, annotations, library)
 			letters = outer
 			if mistakes > before or lower.is_wrong or upper.is_wrong then
 				return
+			elseif lower.kind == "prim" and upper.kind == "prim" and lower.plain ~= upper.plain then
+				report(node, messages.extends_plain(show(lower), lower.plain, show(upper), upper.plain))
+				return
 			elseif lower.declared and upper.declared and lower.kind ~= upper.kind then
 				report(node, messages.extends_kinds(show(lower), show(upper), lower.kind == "function"))
 				return
-			elseif lower.kind ~= upper.kind or not (lower.declared or lower.open) or not upper.declared
+			elseif lower.kind ~= upper.kind or not (lower.declared or lower.open) or not (upper.declared or upper.kind == "prim")
 				or node.args[1].type == "Table" or node.args[2].type == "Table" then
 				report(node, messages.extends_target())
 				return
@@ -2638,7 +2660,7 @@ return function(state, types, annotations, library)
 					file.refused[#file.refused + 1] = statement
 					local target = kind == "Assign" and #statement.targets == 1 and statement.targets[1]
 					if target and target.type == "Name" then
-						report(statement, messages.type_declaration(target.name), nil, nil, nil, file.path .. " " .. target.name)
+						report(statement, (messages.type_declaration(target.name)), nil, nil, nil, file.path .. " " .. target.name)
 					else
 						report(statement, messages.wrong_annotation(name))
 					end

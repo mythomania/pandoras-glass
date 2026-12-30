@@ -7,7 +7,7 @@
 --   gives(number, ...) -> nil, or what is wrong with what is returned
 local syntax = require("annotated_lua.syntax")
 
-local KINDS = { Number = "number", String = "string", Boolean = "boolean" }
+local KINDS = { Number = "number", String = "string", Boolean = "boolean", LuaErrorMessage = "string" }
 local LEVELS, ITEMS = 3, 30
 
 return function(sources)
@@ -90,6 +90,8 @@ return function(sources)
 			end
 			if node.name == "Nil" then
 				return value ~= nil and "a " .. type(value) .. " instead of nil" or nil
+			elseif node.name == "True" or node.name == "False" then
+				return value ~= (node.name == "True") and tostring(value) .. " instead of " .. node.name:lower() or nil
 			end
 			local kind = KINDS[node.name] or "table"
 			return type(value) ~= kind and "a " .. type(value) .. " instead of a " .. kind or nil

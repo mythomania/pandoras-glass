@@ -18,6 +18,7 @@ function call.Prompt(object, window_id, options, done)
 	--: is(window_id, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Prompt", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -29,6 +30,7 @@ function call.Dismiss(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Dismiss", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -36,6 +38,7 @@ end
 function hear.Completed(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(CompletedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Completed", "bv", function(from)
 		--: is(from, wire.Reader)
 		local all = { dismissed = from:b(), result = values.read_variant(from) }

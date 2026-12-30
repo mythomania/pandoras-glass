@@ -27,12 +27,14 @@ local NAMES = { tab = "Tab", enter = "Return", space = "space", escape = "Escape
 
 local function trigger(preferred)
 	--: is(preferred, keys.Preferred)
+	--: returns(String)
 	local key = NAMES[preferred.key] or preferred.key:match("^f%d+$") and preferred.key:upper() or preferred.key
 	return (preferred.ctrl and "CTRL+" or "") .. (preferred.alt and "ALT+" or "") .. (preferred.shift and "SHIFT+" or "") .. (preferred.super and "LOGO+" or "") .. key
 end
 
 local function text(of)
 	--: is(of, String)
+	--: returns(values.Variant)
 	return values.variant("s", values.text(of))
 end
 
@@ -91,6 +93,7 @@ return function(tools, service, app_id)
 		end
 		local function assigned(list)
 			--: is(list, List(shortcuts_made.Struct_saDsvE))
+			--: returns()
 			for _, wish in ipairs(wishes) do
 				local how = nil --: is(how, Optional(String))
 				for _, one in ipairs(list) do if one.item1 == wish.name then how = values.as_text(values.get(one.item2, "trigger_description")) end end
@@ -106,6 +109,7 @@ return function(tools, service, app_id)
 		end
 		local function bind(path)
 			--: is(path, String)
+			--: returns()
 			local wanted = {} --: is(wanted, List(shortcuts_made.Struct_saDsvE))
 			for i, wish in ipairs(wishes) do
 				local about = { description = text(wish.what) } --: is(about, Variants)

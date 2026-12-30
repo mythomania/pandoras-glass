@@ -116,6 +116,7 @@ function M.new(o, told)
 	local outlined = outlines.languages(known_languages)
 	local function help(around, field)
 		--: is(around, way.Around); is(field, fields.Field)
+		--: returns()
 		local function now() return seen("data", around.at()) end
 		parts.help_with(field, { name = around.thing.name, wants = function() return now().help end, colors = function() return now().panel end, ask = function(act)
 			local steps = results.steps()

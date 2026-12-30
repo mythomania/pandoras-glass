@@ -32,6 +32,7 @@ ListBox.__index = ListBox
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(ListBox)
 	return setmetatable({ o = o, ahead = type_ahead.new(), asks = false, framed_with = {} }, ListBox)
 end
 
@@ -59,6 +60,7 @@ end
 local function up_to(self, key)
 	--: is(self, ListBox)
 	--: is(key, String)
+	--: returns()
 	local choice = self.o.choice
 	self.o.asked.between(choice.from or key, key, function(keys)
 		choice:choose(keys)
@@ -72,6 +74,7 @@ local function go(self, e, is_from_start, by)
 	--: is(e, controls.Key)
 	--: is(is_from_start, Boolean)
 	--: is(by, Number)
+	--: returns()
 	local choice = self.o.choice
 	local from = nil
 	--: is(from, Optional(String))
@@ -105,6 +108,7 @@ end
 local function key_down(self, e)
 	--: is(self, ListBox)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	local first = self.o.first
 	if first and first(e) then return true end
 	-- Lists don't use Alt, so those keys go to the elements around it, such as Alt+Up for the parent.

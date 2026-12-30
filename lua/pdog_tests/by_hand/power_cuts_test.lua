@@ -12,7 +12,7 @@ local T = {}
 local function power_cuts(count, mistake)
 	local compiler = support.program("CC", "cc")
 	local directory = support.directory()
-	local printed, why = attempt(function()
+	local worked, printed = pcall(function()
 		local recorder = directory.path .. "/recorder.so"
 		local built, trouble = support.run(60, compiler, "-O2", "-fPIC", "-ffreestanding", "-fno-stack-protector", "-shared", "-nostdlib", "-o", recorder,
 			support.root .. "/data/tests/store/recorder.c")
@@ -24,7 +24,7 @@ local function power_cuts(count, mistake)
 		return said
 	end)
 	directory.remove()
-	assert(printed, why)
+	assert(worked, printed)
 	return printed, assert(tonumber((printed:match("(%d+) wrong"))), printed)
 end
 

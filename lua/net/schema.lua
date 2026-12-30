@@ -114,6 +114,7 @@ function M.reader(document, gaps, among)
 	--: is(given, Map(String, String))
 	local function name_of(pointer)
 		--: is(pointer, String)
+		--: returns(String)
 		local known = given[pointer]
 		if known then return known end
 		-- With several documents, readers of others give names, too, which all have to differ.

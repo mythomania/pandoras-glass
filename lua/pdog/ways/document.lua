@@ -89,6 +89,7 @@ function M.new(o)
 	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local format = o.format or around.format or formatted.of(around.thing.name)
 		if not format then return told(nil) end
 		local function wrap(view, bytes)
@@ -164,6 +165,7 @@ function M.new(o)
 			end
 			local function is_current(document)
 				--: is(document, seens.Document)
+				--: returns(Boolean)
 				return is_drawn() and worn == document and worn_scale == scale
 			end
 			local function draw(document, ready)
@@ -288,6 +290,7 @@ function M.new(o)
 				local out, of_text = {}, {} --: is(out, List(invoking.Action)); is(of_text, Set(String))
 				local function add(id, as)
 					--: is(id, String); is(as, String)
+					--: returns()
 					out[#out + 1] = { id = id, needs = {}, run = function(_, context)
 						choose(as)
 						context.finish()

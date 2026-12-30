@@ -49,6 +49,7 @@ function M.question(id, host, is_six)
 	--: is(id, Number)
 	--: is(host, String)
 	--: is(is_six, Boolean)
+	--: returns(String)
 	host = host:gsub("%.$", "")
 	if #host > 253 or host == "" then error("not a name of a host: " .. host, 0) end
 	local parts = {}
@@ -65,6 +66,7 @@ end
 local function two(message, at)
 	--: is(message, String)
 	--: is(at, Number)
+	--: returns(Number)
 	return (byte(message, at) or 0) * 256 + (byte(message, at + 1) or 0)
 end
 
@@ -72,6 +74,7 @@ end
 local function after_name(message, at)
 	--: is(message, String)
 	--: is(at, Number)
+	--: returns(Number)
 	while true do
 		local length = byte(message, at)
 		if not length then return #message + 1 end
@@ -120,6 +123,7 @@ function M.address(text)
 	if type(text) ~= "string" or not text:find(":", 1, true) or text:find("[^%x:]") then return nil end
 	local function groups(part)
 		--: is(part, String)
+		--: returns(String)
 		local out = {}
 		--: is(out, List(String))
 		for group in part:gmatch("%x+") do

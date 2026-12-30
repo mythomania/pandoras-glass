@@ -54,6 +54,7 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 		--: is(parts, List(String))
 		local function emit(chunk)
 			--: is(chunk, String)
+			--: returns()
 			parts[#parts + 1] = chunk
 		end
 		local function go_on()
@@ -125,6 +126,7 @@ function M.reader(tools, start, size)
 		--: is(finish, results.Told(String))
 		local function fail(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			begin()
 			finish(trouble)
 		end

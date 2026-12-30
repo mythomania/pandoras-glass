@@ -26,6 +26,7 @@ function call.Free(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Free", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -34,6 +35,7 @@ function call.Start(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Start", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -41,6 +43,7 @@ end
 function hear.Found(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(FoundSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Found", "iissssisqaayu", function(from)
 		--: is(from, wire.Reader)
 		local all = { interface = from:i(), protocol = from:i(), name = from:s(), type_ = from:s(), domain = from:s(), host = from:s(), aprotocol = from:i(), address = from:s(), port = from:q(), txt = reading.aay(from), flags = from:u() }
@@ -52,6 +55,7 @@ end
 function hear.Failure(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(FailureSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Failure", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { error = from:s() }

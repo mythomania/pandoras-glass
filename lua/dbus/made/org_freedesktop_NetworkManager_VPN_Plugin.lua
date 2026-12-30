@@ -46,12 +46,14 @@ end
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
 function writing.aDsaDsvEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, Map(String, values.Variant)))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, writing.aDsvE)
 end
 
@@ -60,6 +62,7 @@ function call.Connect(object, connection, options, done)
 	--: is(connection, Map(String, Map(String, values.Variant)))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Connect", signature = "a{sa{sv}}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -73,6 +76,7 @@ function call.ConnectInteractive(object, connection, details, options, done)
 	--: is(details, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ConnectInteractive", signature = "a{sa{sv}}a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -86,6 +90,7 @@ function call.NeedSecrets(object, settings, options, done)
 	--: is(settings, Map(String, Map(String, values.Variant)))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(NeedSecretsAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "NeedSecrets", signature = "a{sa{sv}}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -102,6 +107,7 @@ function call.Disconnect(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Disconnect", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -111,6 +117,7 @@ function call.SetConfig(object, config, options, done)
 	--: is(config, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetConfig", signature = "a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -123,6 +130,7 @@ function call.SetIp4Config(object, config, options, done)
 	--: is(config, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetIp4Config", signature = "a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -135,6 +143,7 @@ function call.SetIp6Config(object, config, options, done)
 	--: is(config, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetIp6Config", signature = "a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -147,6 +156,7 @@ function call.SetFailure(object, reason, options, done)
 	--: is(reason, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetFailure", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -159,6 +169,7 @@ function call.NewSecrets(object, connection, options, done)
 	--: is(connection, Map(String, Map(String, values.Variant)))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "NewSecrets", signature = "a{sa{sv}}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -169,6 +180,7 @@ end
 function hear.StateChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(StateChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "StateChanged", "u", function(from)
 		--: is(from, wire.Reader)
 		local all = { state = from:u() }
@@ -180,6 +192,7 @@ end
 function hear.SecretsRequired(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(SecretsRequiredSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "SecretsRequired", "sas", function(from)
 		--: is(from, wire.Reader)
 		local all = { message = from:s(), secrets = reading.as(from) }
@@ -191,6 +204,7 @@ end
 function hear.Config(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ConfigSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Config", "a{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { config = reading.aDsvE(from) }
@@ -202,6 +216,7 @@ end
 function hear.Ip4Config(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(Ip4ConfigSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Ip4Config", "a{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { ip4config = reading.aDsvE(from) }
@@ -213,6 +228,7 @@ end
 function hear.Ip6Config(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(Ip6ConfigSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Ip6Config", "a{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { ip6config = reading.aDsvE(from) }
@@ -224,6 +240,7 @@ end
 function hear.LoginBanner(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(LoginBannerSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "LoginBanner", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { banner = from:s() }
@@ -235,6 +252,7 @@ end
 function hear.Failure(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(FailureSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Failure", "u", function(from)
 		--: is(from, wire.Reader)
 		local all = { reason = from:u() }
@@ -247,6 +265,7 @@ function read.State(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "State", "u", calls.reading.u, options, done)
 end
 
@@ -281,6 +300,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

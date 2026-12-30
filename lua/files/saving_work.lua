@@ -13,6 +13,7 @@ return function(files, memory)
 	local open = {} --: is(open, Map(String, on_disk.File))
 	local function finish(path)
 		--: is(path, String)
+		--: returns()
 		local file = open[path]
 		open[path] = nil
 		if file then file:close() end

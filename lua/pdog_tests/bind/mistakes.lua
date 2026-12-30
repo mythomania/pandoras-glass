@@ -71,7 +71,7 @@ local OTHERS = {
 	{ "what isn't set in a struct is given to C", "core", "elseif link.nullable then", "elseif true then" },
 	{ "lengths in structs are one too large", "core", "local size, carrier = value.length * link.scale / link.per,", "local size, carrier = value.length * link.scale / link.per + 1," },
 	{ "closed handles in structs are passed", "core", "cells.handle(label .. \".\" .. path, kind_of(library, link.kind), handle)", "" },
-	{ "errors in callbacks get lost", "core", "error(call.message, 0)", "local _ = call" },
+	{ "errors in callbacks get lost", "core", "error(call.message or \"\", 0)", "local _ = call" },
 	{ "a callback goes on after an error", "core", "\t\tif call.failed then", "\t\tif false then" },
 	{ "what a callback was given stays open", "core", "\t\tcells.hide(shown.list)\n", "" },
 	{ "calls can be as deep as they like", "core", "if #running >= DEEPEST then", "if false then" },

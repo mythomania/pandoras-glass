@@ -31,6 +31,7 @@ function M.properties_of(mail)
 	if flagged ~= nil then all[#all + 1] = { is = "yes or no", name = "is_flagged", is_so = flagged } end
 	local function add(name, person)
 		--: is(name, String); is(person, mails.Person)
+		--: returns()
 		for _, kind in ipairs({ name, property.names.person }) do
 			all[#all + 1] = { is = "text", name = kind, text = person.address }
 			if person.name ~= "" then all[#all + 1] = { is = "text", name = kind, text = person.name } end

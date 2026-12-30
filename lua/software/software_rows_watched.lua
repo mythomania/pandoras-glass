@@ -22,6 +22,7 @@ local Listing_originals = weak_map() --: is(Listing_originals, Map(software_rows
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -38,6 +39,7 @@ local function property_visitor(visitor)
 end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Property, property_watched.Property))
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 
@@ -54,6 +56,7 @@ function kinds.Row(watcher)
 end
 function texts.Row(value)
 	--: is(value, Row)
+	--: returns(String)
 	return watching.fields("Row", watching.field("key", watching.quoted(value.key)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
 end
 
@@ -70,6 +73,7 @@ function kinds.Changes(watcher)
 end
 function texts.Changes(value)
 	--: is(value, Changes)
+	--: returns(String)
 	return watching.fields("Changes", watching.field("rows", watching.list_text(texts.Row)(value.rows)) .. watching.field("gone", watching.list_text(watching.quoted)(value.gone)))
 end
 
@@ -114,11 +118,13 @@ function kinds.Listing(watcher)
 end
 function texts.Listing(_)
 	--: is(_, software_rows.Listing)
+	--: returns(String)
 	return "Listing"
 end
 function walks.Listing(value, visitor)
 	--: is(value, software_rows.Listing)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Listing
 	if take then take(value) end
 end
@@ -133,6 +139,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "software_rows.Listing.list" then

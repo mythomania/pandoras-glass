@@ -15,6 +15,7 @@ function kinds.Amount(_)
 end
 function texts.Amount(value)
 	--: is(value, amount.Amount)
+	--: returns(String)
 	return watching.fields("Amount", watching.field("currency", watching.quoted(value.currency)) .. watching.field("units", watching.number_text(value.units)) .. watching.field("digits", watching.number_text(value.digits)))
 end
 

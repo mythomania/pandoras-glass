@@ -89,6 +89,7 @@ function call.GetAllPorts(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetAllPortsAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetAllPorts", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "as", function(from)
 		--: is(from, wire.Reader)
@@ -103,6 +104,7 @@ function call.GetGraph(object, known_graph_version, options, done)
 	--: is(known_graph_version, wire.Whole)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetGraphAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetGraph", signature = "t", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -123,6 +125,7 @@ function call.ConnectPortsByName(object, client1_name, port1_name, client2_name,
 	--: is(port2_name, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ConnectPortsByName", signature = "ssss", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -139,6 +142,7 @@ function call.ConnectPortsByID(object, port1_id, port2_id, options, done)
 	--: is(port2_id, wire.Whole)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ConnectPortsByID", signature = "tt", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -155,6 +159,7 @@ function call.DisconnectPortsByName(object, client1_name, port1_name, client2_na
 	--: is(port2_name, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "DisconnectPortsByName", signature = "ssss", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -171,6 +176,7 @@ function call.DisconnectPortsByID(object, port1_id, port2_id, options, done)
 	--: is(port2_id, wire.Whole)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "DisconnectPortsByID", signature = "tt", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -184,6 +190,7 @@ function call.DisconnectPortsByConnectionID(object, connection_id, options, done
 	--: is(connection_id, wire.Whole)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "DisconnectPortsByConnectionID", signature = "t", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -196,6 +203,7 @@ function call.GetClientPID(object, client_id, options, done)
 	--: is(client_id, wire.Whole)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetClientPIDAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetClientPID", signature = "t", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -211,6 +219,7 @@ end
 function hear.GraphChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(GraphChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "GraphChanged", "t", function(from)
 		--: is(from, wire.Reader)
 		local all = { new_graph_version = from:t() }
@@ -222,6 +231,7 @@ end
 function hear.ClientAppeared(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ClientAppearedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ClientAppeared", "tts", function(from)
 		--: is(from, wire.Reader)
 		local all = { new_graph_version = from:t(), client_id = from:t(), client_name = from:s() }
@@ -233,6 +243,7 @@ end
 function hear.ClientDisappeared(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ClientDisappearedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ClientDisappeared", "tts", function(from)
 		--: is(from, wire.Reader)
 		local all = { new_graph_version = from:t(), client_id = from:t(), client_name = from:s() }
@@ -244,6 +255,7 @@ end
 function hear.PortAppeared(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(PortAppearedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "PortAppeared", "ttstsuu", function(from)
 		--: is(from, wire.Reader)
 		local all = { new_graph_version = from:t(), client_id = from:t(), client_name = from:s(), port_id = from:t(), port_name = from:s(), port_flags = from:u(), port_type = from:u() }
@@ -255,6 +267,7 @@ end
 function hear.PortDisappeared(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(PortDisappearedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "PortDisappeared", "ttsts", function(from)
 		--: is(from, wire.Reader)
 		local all = { new_graph_version = from:t(), client_id = from:t(), client_name = from:s(), port_id = from:t(), port_name = from:s() }
@@ -266,6 +279,7 @@ end
 function hear.PortsConnected(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(PortsConnectedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "PortsConnected", "ttstststst", function(from)
 		--: is(from, wire.Reader)
 		local all = { new_graph_version = from:t(), client1_id = from:t(), client1_name = from:s(), port1_id = from:t(), port1_name = from:s(), client2_id = from:t(), client2_name = from:s(), port2_id = from:t(), port2_name = from:s(), connection_id = from:t() }
@@ -277,6 +291,7 @@ end
 function hear.PortsDisconnected(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(PortsDisconnectedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "PortsDisconnected", "ttstststst", function(from)
 		--: is(from, wire.Reader)
 		local all = { new_graph_version = from:t(), client1_id = from:t(), client1_name = from:s(), port1_id = from:t(), port1_name = from:s(), client2_id = from:t(), client2_name = from:s(), port2_id = from:t(), port2_name = from:s(), connection_id = from:t() }
@@ -288,6 +303,7 @@ end
 function hear.PortRenamed(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(PortRenamedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "PortRenamed", "tttsss", function(from)
 		--: is(from, wire.Reader)
 		local all = { new_graph_version = from:t(), port_id = from:t(), client_id = from:t(), client_name = from:s(), port_old_name = from:s(), port_new_name = from:s() }

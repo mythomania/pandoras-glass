@@ -520,6 +520,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	local refused = nil --: is(refused, Optional(String))
 	local function say(text)
 		--: is(text, String)
+		--: returns()
 		said = text
 		noted:wrote("said")
 		local before, words = said_timer, 0
@@ -573,6 +574,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	end
 	local function add_done(change)
 		--: is(change, Change)
+		--: returns()
 		done[#done + 1], undone = change, {}
 		noted:wrote("done")
 		if past then past.did(change) end
@@ -739,6 +741,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	-- A text to be read, chosen and copied.
 	local function show_text(label, text)
 		--: is(label, String); is(text, String)
+		--: returns()
 		beside_kept:forget("typed")
 		local field = beside_kept:field("typed", { text = text, now_ms = program.now_ms })
 		field:select(0, texts.size(text))
@@ -908,6 +911,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local waiting = nil --: is(waiting, Optional(List(Function({}, {}))))
 		own.make = function(done)
 			--: is(done, Function({}, {}))
+			--: returns()
 			if own.is_made then return done() end
 			if waiting then
 				waiting[#waiting + 1] = done
@@ -999,6 +1003,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end
 			local function shows(name, is_on, change)
 				--: is(name, String); is(is_on, Boolean); is(change, Function({ declared_settings.TextEditor }, { Boolean, declared.Change }))
+				--: returns()
 				offer((is_on and "hide_" or "show_") .. name, function() return changes.set_editor("text", key, change) end)
 			end
 			local numbers, wraps, marks, guides = not in_code(editor.line_numbers.value), not editor.wrap_lines.value, not editor.change_markers.value, not in_code(editor.indent_guides.value)
@@ -1056,7 +1061,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if filling.is_nine(now_mode) then add("nine_patch_edges", function(context)
 				ask_line(people.nine_patch_edges and people.nine_patch_edges.asks or "", table.concat(seen_now().insets or {}, " "), function(text)
 					local all = {} --: is(all, List(Number))
-					local given = attempt(function() return json.read_any("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end) --: is(given, Optional(Json))
+					local worked, given = pcall(function() return json.read_any("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end)
+					if not worked then given = nil end --: is(given, Optional(Json))
 					local items = type(given) == "table" and given.is == "list" and given.items or nil
 					for _, size in ipairs(items or {}) do if type(size) == "number" and size >= 0 and size <= declared_settings.MOST_EDGE and size % 1 == 0 then all[#all + 1] = size end end
 					if not items or #all ~= #items or #all ~= 0 and #all ~= 1 and #all ~= 4 then return say("Enter 1 or 4 whole numbers: top, right, bottom, left") end
@@ -1084,7 +1090,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end)
 		add("marking_opacity", function(context)
 			ask_line(people.marking_opacity and people.marking_opacity.asks or "", tostring(math.floor(seen_now().marking_opacity * 1000 + 0.5) / 10), function(text)
-				local part = attempt(function() return json.read_any((text:gsub("[%s%%]+$", ""))) end)
+				local part = json.read_any((text:gsub("[%s%%]+$", "")))
 				if type(part) == "number" and part >= 0 and part <= 100 then
 					local step, why = changes.change_all(function(layer) return { layer.opacity.marking_menu.to(part / 100) } end)
 					did(step and look_change("“" .. (people.marking_opacity and people.marking_opacity.label or ""):gsub("…$", "") .. "”", step) or nil, why)
@@ -1135,6 +1141,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	-- which: nil: the first tool.
 	local function edit(is_begun, which)
 		--: is(is_begun, Boolean); is(which, Optional(way.Tool))
+		--: returns()
 		local before, tools = editing, tools_here()
 		editing = nil
 		if before then before.finish() end
@@ -1171,6 +1178,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local function add(id, run)
 			--: is(id, String)
 			--: is(run, Function({ invoking.Context }, {}))
+			--: returns()
 			out[#out + 1] = { id = id, needs = {}, run = function(_, context) run(context) end }
 		end
 		local function now(run)
@@ -1185,6 +1193,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local function add_for_all(id, run)
 			--: is(id, String)
 			--: is(run, Function({ invoking.Context }, {}))
+			--: returns()
 			add(id, run)
 			needs_all[id] = true
 		end
@@ -1590,6 +1599,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: is(out, Map(String, invoking.Action)); is(order, List(String))
 		local function add(all)
 			--: is(all, List(invoking.Action))
+			--: returns()
 			for _, one in ipairs(all) do if people[one.id] and not out[one.id] then out[one.id], order[#order + 1] = one, one.id end end
 		end
 		if view and what[1] == mine then add(view.actions()) end
@@ -1736,6 +1746,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	-- The action is already asking for the name, but the folder keeps the keyboard, so that everything else can be done as if it weren't.
 	offer_name = function(name)
 		--: is(name, String)
+		--: returns()
 		if not program.bindings.by_id["begin rename"] then return end
 		local tries, last = 0, nil --: is(last, Optional(presentations.Box))
 		local function look()
@@ -1817,6 +1828,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local out, known = {}, {} --: is(out, List(Offered)); is(known, Set(String))
 		local function add(what, wants_here)
 			--: is(what, List(Thing)); is(wants_here, Boolean)
+			--: returns()
 			local _, order = actions_for(what)
 			for _, id in ipairs(order) do
 				if known[id] or is_here(id) ~= wants_here then continue end
@@ -2081,10 +2093,12 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		local function press_one(id)
 			--: is(id, String)
+			--: returns()
 			run(id, is_here(id) and { mine } or picked(), { via = "control", at = nil }, nil)
 		end
 		local function add(id, label, is_kept, list, is_cut)
 			--: is(id, String); is(label, String); is(is_kept, Boolean); is(list, Function({}, { List(rows.Button) })); is(is_cut, Optional(Boolean))
+			--: returns()
 			out[#out + 1] = { is_cut = is_cut, id = id, label = label, lines = {}, is_kept = is_kept, buttons = list, run = press_one }
 		end
 		noted:read("editing")
@@ -2124,6 +2138,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local is_shown = {} --: is(is_shown, Map(String, Boolean))
 			local function is_left_out(id)
 				--: is(id, String)
+				--: returns(Boolean)
 				local person = people[id]
 				return not actions[id] or has_own[id] == true or is_shown[id] == true or is_all and person ~= nil and person.only_chosen == true
 			end
@@ -2305,6 +2320,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	end
 	local function begin_editing(new)
 		--: is(new, way.View)
+		--: returns()
 		local tools = tools_here() or {}
 		if saved ~= nil then for _, tool in ipairs(tools) do if tool.id == own_fields.editing then edit(true, tool) end end
 		elseif new.begins_editing or tools[1] and seen_now().edit_on_open then edit(true, nil) end
@@ -2339,11 +2355,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		-- One after the other, as each only makes sense after those before it.
 		local function text_of(one)
 			--: is(one, Json)
+			--: returns(String)
 			return values.text(values.fields(one).text)
 		end
 		local function again(name, list)
 			--: is(name, String); is(list, List(Change))
-			attempt(function()
+			--: returns()
+			pcall(function()
 				for _, one in ipairs(values.items(own_fields[name])) do
 					local step = program.look.changes.again_from(one)
 				local change = step and look_change(text_of(one), step) or program.doing.again(one) or new.again and new.again(one)
@@ -2515,6 +2533,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		local function show_drop(text)
 			--: is(text, String)
+			--: returns()
 			if text == dropping then return end
 			dropping = text
 			noted:wrote("dropping")
@@ -2794,7 +2813,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					local bytes, why = next_bytes()
 					if why then return give_up(results.failed(why)) end
 					if bytes then
-						return reach.call(writing, "write", bytes, function(got) if got.is == "done" then go_on() else give_up(got) end end)
+						reach.call(writing, "write", bytes, function(got) if got.is == "done" then go_on() else give_up(got) end end)
+						return
 					end
 					reach.call(writing, "finish", nil, function(got)
 						if got.is ~= "done" then return give_up(got) end

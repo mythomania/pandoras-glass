@@ -137,6 +137,7 @@ end
 function M.is_finite(numbers, count)
 	--: is(numbers, List(Number))
 	--: is(count, Number)
+	--: returns(Boolean)
 	if #numbers ~= count then return false end
 	for _, number in ipairs(numbers) do
 		if number ~= number or number == huge or number == -huge then return false end
@@ -221,6 +222,7 @@ local MOST_WHOLE = 2 ^ 53
 
 local function is_whole(number)
 	--: is(number, Number)
+	--: returns(Boolean)
 	return number >= 0 and number < MOST_WHOLE and number % 1 == 0
 end
 
@@ -315,6 +317,7 @@ function M.check_primitive(primitive, bytes)
 	local result = MORE --: is(result, Checked)
 	local function damage(why)
 		--: is(why, String)
+		--: returns()
 		if result.is ~= "more" then return end
 		result = { is = "damaged", why = why }
 	end
@@ -323,6 +326,7 @@ function M.check_primitive(primitive, bytes)
 	local function examine(view, what)
 		--: is(view, View)
 		--: is(what, String)
+		--: returns()
 		local memory = bytes[view.buffer]
 		if not memory then
 			damage(what .. ": the buffer isn't there")

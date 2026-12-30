@@ -68,6 +68,7 @@ function M.new(o)
 		--: is(rules, Optional(Rules)); is(is_forced, Boolean); is(titled, Optional(Titled))
 		--: is(root, Root); is(path, String); is(folder_names, List(String)); is(list, Function({ results.Told(results.Part(folders.Entry)) }, { results.Running })); is(changed_at, Optional(Number))
 		--: is(new, Map(String, Listed)); is(steps, results.Steps); is(counted, Counted); is(next_, Function({ Boolean }, {}))
+		--: returns()
 		local was = root.by_path[path]
 		if was and not is_forced and not was.rules and not was.has_folders and (not was.has_read or tools.unix_time() - was.listed_at < READ_S) and changed_at and was.changed_at == changed_at and changed_at < was.listed_at - NEAR_S then
 			new[path], counted.count = was, counted.count + #was.names

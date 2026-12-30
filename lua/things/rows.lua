@@ -50,6 +50,7 @@ Query.__index = Query
 
 local function why(self)
 	--: is(self, Database)
+	--: returns(String)
 	return self.library.sqlite3_errmsg(self.db) or ""
 end
 
@@ -93,11 +94,13 @@ end
 
 function Database:run(sql)
 	--: is(sql, String)
+	--: returns()
 	if not self.library.sqlite3_exec(self.db, sql) then error(why(self) .. ": " .. sql, 0) end
 end
 
 function Database:wait(ms)
 	--: is(ms, Number)
+	--: returns()
 	self:run(("pragma busy_timeout = %d"):format(ms))
 end
 
@@ -119,6 +122,7 @@ end
 
 function Database:query(sql)
 	--: is(sql, String)
+	--: returns(Query)
 	local library = self.library
 	local ok, statement, stop = library.sqlite3_prepare_v3(self.db, sql, -1, library.SQLITE_PREPARE_PERSISTENT)
 	if not ok then error(why(self) .. ": " .. sql, 0) end
@@ -148,16 +152,15 @@ function Database:change(f)
 		error(why(self) .. ": begin immediate", 0)
 	end
 	self.changing = true
-	local ok, trouble = attempt(function()
+	local ok, trouble = pcall(function()
 		f()
 		self:run("commit")
-		return true
 	end)
 	self.changing = false
 	if not ok then
 		-- After some errors, such as a full disk, SQLite has already done it, and this fails.
 		self.library.sqlite3_exec(self.db, "rollback")
-		error(trouble or "", 0)
+		error(trouble, 0)
 	end
 	return true
 end
@@ -199,6 +202,7 @@ end
 local function stop(self, keeps)
 	--: is(self, Query)
 	--: is(keeps, Boolean)
+	--: returns()
 	if self.is_live then
 		for i = 1, keeps and self.columns or 0 do self.row[i] = column_of(self, i) end
 		self.is_live = false
@@ -253,6 +257,7 @@ end
 
 function Query:run(values)
 	--: is(values, List(Value))
+	--: returns()
 	if ask(self, values) then stop(self, false) end
 end
 
@@ -267,16 +272,16 @@ end
 function Query:each(values, f)
 	--: is(values, List(Value))
 	--: is(f, Function({}, { Optional(Boolean) }))
+	--: returns()
 	if not ask(self, values) then return end
 	local database = self.database
 	self.reading, database.reading = true, database.reading + 1
-	local ok, reason = attempt(function()
+	local ok, reason = pcall(function()
 		while not f() and step(self) do end
-		return true
 	end)
 	self.reading, database.reading = false, database.reading - 1
 	if self.is_live then stop(self, true) end
-	if not ok then error(reason or "", 0) end
+	if not ok then error(reason, 0) end
 end
 
 function Query:text(i)
@@ -291,6 +296,7 @@ end
 -- Whether it's bytes, not a text.
 function Query:is_bytes(i)
 	--: is(i, Number)
+	--: returns(Boolean)
 	local value = column_of(self, i)
 	return type(value) == "table" and value.is == "bytes"
 end

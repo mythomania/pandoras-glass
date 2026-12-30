@@ -23,6 +23,7 @@ Reader.__index = Reader
 
 function tokens.reader(text, file)
 	--: is(text, String); is(file, Number)
+	--: returns(Reader)
 	return setmetatable({ text = text, file = file, at = 1, starts_line = true, comments = {} }, Reader)
 end
 
@@ -75,6 +76,7 @@ end
 
 function Reader:next(in_line)
 	--: is(in_line, Boolean)
+	--: returns(Optional(Token))
 	local text, at = self.text, self.at
 	local after_space = false
 	while true do

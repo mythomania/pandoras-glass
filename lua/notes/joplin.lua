@@ -231,6 +231,7 @@ function M.open(options, told)
 		local before, name = path:match("^(.*)/([^/]+)$")
 		local function add(parent)
 			--: is(parent, String)
+			--: returns()
 			steps.now(service.add_folder(connection, { body = { title = name or path, parent_id = parent } }, outcomes.expect(true, fail, function(folder)
 				folders.by_id[folder.id or ""] = folder
 				next_(folder.id or "")
@@ -293,6 +294,7 @@ function M.open(options, told)
 		for _, one in ipairs(property.texts((header.read(was or "")), TAG)) do had[one] = true end
 		local function unclear(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			heard({ is = "unclear", why = "the note was written, but then an error occurred: " .. results.why(trouble) })
 		end
 		local function put_tags(key, written_at)

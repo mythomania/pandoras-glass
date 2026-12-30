@@ -24,6 +24,7 @@ local PROGRAMS = { exe = true, com = true, bat = true, cmd = true }
 -- What C is given for p: one with a zero byte would be cut there, and this is a name that no file can have.
 local function named(p)
 	--: is(p, String)
+	--: returns(String)
 	return p:find("\0", 1, true) and "/C:/?" or p
 end
 
@@ -33,6 +34,7 @@ return function(c, memory)
 	local text = texts(c, memory)
 	local function message(what, p, code)
 		--: is(what, String); is(p, String); is(code, Optional(Number))
+		--: returns(String)
 		return what .. " " .. p .. ": " .. text.why(code)
 	end
 
@@ -40,6 +42,7 @@ return function(c, memory)
 	File.__index = File
 	local function no_file(what, self)
 		--: is(what, String); is(self, File)
+		--: returns(String)
 		return "cannot " .. what .. " " .. self.path .. ": it is closed"
 	end
 

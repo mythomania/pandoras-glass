@@ -73,6 +73,7 @@ end
 
 local function widths(border)
 	--: is(border, OneOf(Number, List(Number)))
+	--: returns(Number, Number, Number, Number)
 	if type(border) == "number" then return border, border, border, border end
 	return border[1] or 0, border[2] or 0, border[3] or 0, border[4] or 0
 end
@@ -87,6 +88,7 @@ end
 -- x0, y0, x1, y1 of the visible part of a shape, before it's placed.
 function M.bounds(shape)
 	--: is(shape, Solid)
+	--: returns(Number, Number, Number, Number)
 	local path = shape.path
 	if path then
 		local x0, y0, x1, y1 = huge, huge, -huge, -huge
@@ -164,6 +166,7 @@ end
 
 local function straight(by)
 	--: is(by, Affine)
+	--: returns(Boolean)
 	return by.b == 0 and by.c == 0 and by.a > 0 and by.d > 0
 end
 
@@ -190,6 +193,7 @@ end
 local function within(a, b)
 	--: is(a, covers.Box)
 	--: is(b, covers.Box)
+	--: returns(Boolean)
 	return a.x0 >= b.x0 and a.y0 >= b.y0 and a.x1 <= b.x1 and a.y1 <= b.y1
 end
 

@@ -252,6 +252,7 @@ return function(o)
 		local function draw(projection, w, h, done)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {}))
+			--: returns()
 			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "unsupported view size") end
 			local how = pieces.check(function(index) return draws[index] end, (on_card.folded(fold, projection.to_screen, projection.eye)), fold.scale)
 			if how == "large" then return done(nil, "its coordinates are too large for the GPU") end

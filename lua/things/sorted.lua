@@ -35,6 +35,7 @@ Sorted.__index = Sorted
 local function matches(wanted, words)
 	--: is(wanted, String)
 	--: is(words, String)
+	--: returns(Boolean)
 	return wanted == "" or words:find(wanted, 1, true) ~= nil
 end
 
@@ -43,6 +44,7 @@ local function comes_before(words, key, other_words, other)
 	--: is(key, String)
 	--: is(other_words, String)
 	--: is(other, String)
+	--: returns(Boolean)
 	if words == other_words then return key < other end
 	return words < other_words
 end
@@ -53,6 +55,7 @@ local function place(filed, list, key, words)
 	--: is(list, List(String))
 	--: is(key, String)
 	--: is(words, String)
+	--: returns(Number)
 	local low, high = 1, #list + 1
 	while low < high do
 		local middle = floor((low + high) / 2)
@@ -67,6 +70,7 @@ local function take(filed, list, key, words)
 	--: is(list, List(String))
 	--: is(key, String)
 	--: is(words, String)
+	--: returns()
 	local at = place(filed, list, key, words)
 	if list[at] == key then table.remove(list, at) end
 end
@@ -76,6 +80,7 @@ local function put(filed, list, key, words)
 	--: is(list, List(String))
 	--: is(key, String)
 	--: is(words, String)
+	--: returns()
 	table.insert(list, place(filed, list, key, words), key)
 end
 
@@ -99,12 +104,14 @@ end
 local function is_own(self, search)
 	--: is(self, Sorted)
 	--: is(search, Search)
+	--: returns(Boolean)
 	return not search.stale and search.shown ~= self.all
 end
 
 local function move(self, key)
 	--: is(self, Sorted)
 	--: is(key, String)
+	--: returns()
 	-- What is still filed the old way has to be found before it is filed anew.
 	local before, words = self.filed[key], self.words(key)
 	if before and words and texts.fold(words) == before then return end
@@ -140,6 +147,7 @@ end
 local function move_many(self, keys)
 	--: is(self, Sorted)
 	--: is(keys, List(String))
+	--: returns()
 	local moved, fresh, filed = {}, {}, self.filed
 	--: is(moved, Map(String, Boolean))
 	--: is(fresh, List(String))
@@ -176,6 +184,7 @@ end
 -- From here on, any change makes the order one that has to be looked at again, when somebody next asks.
 local function listen(self)
 	--: is(self, Sorted)
+	--: returns()
 	self.version = self.from.version
 	changes.reading(self.reader, function()
 		self.from:read("*")
@@ -187,6 +196,7 @@ function M.new(from, keys, words)
 	--: is(from, changes.Changes)
 	--: is(keys, Function({}, { List(String) }))
 	--: is(words, Function({ String }, { Optional(String) }))
+	--: returns(Sorted)
 	local filed, gone, all, searches, noted = {}, {}, {}, {}, changes.new()
 	--: is(filed, Filed)
 	--: is(gone, Filed)
@@ -202,6 +212,7 @@ end
 -- Takes over what changed since the last time.
 local function catch_up(self)
 	--: is(self, Sorted)
+	--: returns()
 	if not self.reader.changed then return end
 	local keys = self.from:since(self.version)
 	listen(self)
@@ -255,6 +266,7 @@ end
 
 function Sorted:count(text)
 	--: is(text, String)
+	--: returns(Number)
 	return #search_for(self, text).shown
 end
 
@@ -267,6 +279,7 @@ end
 function Sorted:index_of(text, key)
 	--: is(text, String)
 	--: is(key, String)
+	--: returns(Number, Boolean)
 	local search = search_for(self, text)
 	local words = search.left[key] or self.gone[key] or self.filed[key]
 	if not words then return 1, false end

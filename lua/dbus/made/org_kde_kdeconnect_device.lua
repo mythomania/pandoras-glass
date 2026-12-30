@@ -57,6 +57,7 @@ function call.requestPairing(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "requestPairing", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -65,6 +66,7 @@ function call.unpair(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "unpair", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -73,6 +75,7 @@ function call.reloadPlugins(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "reloadPlugins", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -81,6 +84,7 @@ function call.acceptPairing(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "acceptPairing", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -89,6 +93,7 @@ function call.cancelPairing(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "cancelPairing", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -98,6 +103,7 @@ function call.pluginIconName(object, pluginName, options, done)
 	--: is(pluginName, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(pluginIconNameAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "pluginIconName", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -114,6 +120,7 @@ function call.verificationKey(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(verificationKeyAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "verificationKey", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
@@ -127,6 +134,7 @@ function call.encryptionInfo(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(encryptionInfoAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "encryptionInfo", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
@@ -140,6 +148,7 @@ function call.pairStateAsInt(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(pairStateAsIntAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "pairStateAsInt", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "i", function(from)
 		--: is(from, wire.Reader)
@@ -153,6 +162,7 @@ function call.isPaired(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(isPairedAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "isPaired", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "b", function(from)
 		--: is(from, wire.Reader)
@@ -166,6 +176,7 @@ function call.isPairRequested(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(isPairRequestedAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "isPairRequested", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "b", function(from)
 		--: is(from, wire.Reader)
@@ -179,6 +190,7 @@ function call.isPairRequestedByPeer(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(isPairRequestedByPeerAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "isPairRequestedByPeer", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "b", function(from)
 		--: is(from, wire.Reader)
@@ -192,6 +204,7 @@ function call.loadedPlugins(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(loadedPluginsAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "loadedPlugins", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "as", function(from)
 		--: is(from, wire.Reader)
@@ -206,6 +219,7 @@ function call.hasPlugin(object, name, options, done)
 	--: is(name, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(hasPluginAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "hasPlugin", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -222,6 +236,7 @@ function call.pluginsConfigFile(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(pluginsConfigFileAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "pluginsConfigFile", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
@@ -237,6 +252,7 @@ function call.setPluginEnabled(object, pluginName, enabled, options, done)
 	--: is(enabled, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "setPluginEnabled", signature = "sb", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -250,6 +266,7 @@ function call.isPluginEnabled(object, pluginName, options, done)
 	--: is(pluginName, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(isPluginEnabledAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "isPluginEnabled", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -265,18 +282,21 @@ end
 function hear.pluginsChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "pluginsChanged", "", calls.nothing, heard)
 end
 
 function hear.linksChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "linksChanged", "", calls.nothing, heard)
 end
 
 function hear.reachableChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(reachableChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "reachableChanged", "b", function(from)
 		--: is(from, wire.Reader)
 		local all = { reachable = from:b() }
@@ -288,6 +308,7 @@ end
 function hear.pairStateChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(pairStateChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "pairStateChanged", "i", function(from)
 		--: is(from, wire.Reader)
 		local all = { pairState = from:i() }
@@ -299,6 +320,7 @@ end
 function hear.pairingFailed(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(pairingFailedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "pairingFailed", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { error = from:s() }
@@ -310,6 +332,7 @@ end
 function hear.nameChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(nameChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "nameChanged", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { name = from:s() }
@@ -321,6 +344,7 @@ end
 function hear.typeChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(typeChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "typeChanged", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { type_ = from:s() }
@@ -332,6 +356,7 @@ end
 function hear.statusIconNameChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "statusIconNameChanged", "", calls.nothing, heard)
 end
 
@@ -339,6 +364,7 @@ function read.type(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "type", "s", calls.reading.s, options, done)
 end
 
@@ -346,6 +372,7 @@ function read.name(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "name", "s", calls.reading.s, options, done)
 end
 
@@ -353,6 +380,7 @@ function read.iconName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "iconName", "s", calls.reading.s, options, done)
 end
 
@@ -360,6 +388,7 @@ function read.verificationKey(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "verificationKey", "s", calls.reading.s, options, done)
 end
 
@@ -367,6 +396,7 @@ function read.statusIconName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "statusIconName", "s", calls.reading.s, options, done)
 end
 
@@ -374,6 +404,7 @@ function read.isReachable(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "isReachable", "b", calls.reading.b, options, done)
 end
 
@@ -381,6 +412,7 @@ function read.reachableAddresses(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "reachableAddresses", "as", reading.as, options, done)
 end
 
@@ -388,6 +420,7 @@ function read.activeProviderNames(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "activeProviderNames", "as", reading.as, options, done)
 end
 
@@ -395,6 +428,7 @@ function read.isPaired(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "isPaired", "b", calls.reading.b, options, done)
 end
 
@@ -402,6 +436,7 @@ function read.isPairRequested(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "isPairRequested", "b", calls.reading.b, options, done)
 end
 
@@ -409,6 +444,7 @@ function read.isPairRequestedByPeer(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "isPairRequestedByPeer", "b", calls.reading.b, options, done)
 end
 
@@ -416,6 +452,7 @@ function read.pairState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "pairState", "i", calls.reading.i, options, done)
 end
 
@@ -423,6 +460,7 @@ function read.supportedPlugins(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "supportedPlugins", "as", reading.as, options, done)
 end
 
@@ -529,6 +567,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

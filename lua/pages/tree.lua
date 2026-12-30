@@ -29,6 +29,7 @@ end
 
 local function number_from(parent, first)
 	--: is(parent, Element); is(first, Number)
+	--: returns()
 	for i = first, #parent.nodes do
 		local node = parent.nodes[i]
 		if node then node.index = i end
@@ -37,6 +38,7 @@ end
 
 function M.remove(node)
 	--: is(node, Node)
+	--: returns()
 	local parent = node.parent
 	if not parent then return end
 	table.remove(parent.nodes, node.index)
@@ -46,6 +48,7 @@ end
 
 function M.insert(parent, node, before)
 	--: is(parent, Element); is(node, Node); is(before, Optional(Node))
+	--: returns()
 	M.remove(node)
 	node.parent = parent
 	if before and before.parent == parent then
@@ -59,6 +62,7 @@ end
 
 function M.add(parent, node)
 	--: is(parent, Element); is(node, Node)
+	--: returns()
 	M.insert(parent, node, nil)
 end
 

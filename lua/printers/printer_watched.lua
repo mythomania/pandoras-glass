@@ -21,6 +21,7 @@ local Printer_originals = weak_map() --: is(Printer_originals, Map(printer.Print
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, "Pdf.content")
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -32,6 +33,7 @@ function kinds.Side(_)
 end
 function texts.Side(value)
 	--: is(value, printer.Side)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -42,6 +44,7 @@ function kinds.State(_)
 end
 function texts.State(value)
 	--: is(value, printer.State)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -52,6 +55,7 @@ function kinds.Paper(_)
 end
 function texts.Paper(value)
 	--: is(value, printer.Paper)
+	--: returns(String)
 	return watching.fields("Paper", watching.field("name", watching.quoted(value.name)) .. watching.field("width_mm", watching.number_text(value.width_mm)) .. watching.field("height_mm", watching.number_text(value.height_mm)) .. watching.field("is_there", watching.optional_text(watching.boolean_text)(value.is_there)))
 end
 
@@ -62,6 +66,7 @@ function kinds.Tray(_)
 end
 function texts.Tray(value)
 	--: is(value, printer.Tray)
+	--: returns(String)
 	return watching.fields("Tray", watching.field("name", watching.quoted(value.name)))
 end
 
@@ -72,6 +77,7 @@ function kinds.PageRange(_)
 end
 function texts.PageRange(value)
 	--: is(value, printer.PageRange)
+	--: returns(String)
 	return watching.fields("PageRange", watching.field("first", watching.number_text(value.first)) .. watching.field("last", watching.number_text(value.last)))
 end
 
@@ -82,6 +88,7 @@ function kinds.Choices(_)
 end
 function texts.Choices(value)
 	--: is(value, printer.Choices)
+	--: returns(String)
 	return watching.fields("Choices", watching.field("most_copies", watching.number_text(value.most_copies)) .. watching.field("sides", watching.list_text(texts.Side)(value.sides)) .. watching.field("papers", watching.list_text(texts.Paper)(value.papers)) .. watching.field("trays", watching.list_text(texts.Tray)(value.trays)) .. watching.field("can_choose_pages", watching.boolean_text(value.can_choose_pages)))
 end
 
@@ -98,6 +105,7 @@ function kinds.Pdf(watcher)
 end
 function texts.Pdf(value)
 	--: is(value, Pdf)
+	--: returns(String)
 	return watching.fields("Pdf", watching.field("title", watching.quoted(value.title)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("copies", watching.optional_text(watching.number_text)(value.copies)) .. watching.field("sides", watching.optional_text(texts.Side)(value.sides)) .. watching.field("paper", watching.optional_text(texts.Paper)(value.paper)) .. watching.field("tray", watching.optional_text(texts.Tray)(value.tray)) .. watching.field("pages", watching.optional_text(watching.list_text(texts.PageRange))(value.pages)))
 end
 
@@ -132,11 +140,13 @@ function kinds.Job(watcher)
 end
 function texts.Job(value)
 	--: is(value, printer.Job)
+	--: returns(String)
 	return watching.fields("Job", watching.field("title", watching.quoted(value.title)) .. watching.field("owner_name", watching.optional_text(watching.quoted)(value.owner_name)) .. watching.field("state", texts.State(value.state)))
 end
 function walks.Job(value, visitor)
 	--: is(value, printer.Job)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Job
 	if take then take(value) end
 end
@@ -187,11 +197,13 @@ function kinds.Printer(watcher)
 end
 function texts.Printer(_)
 	--: is(_, printer.Printer)
+	--: returns(String)
 	return "Printer"
 end
 function walks.Printer(value, visitor)
 	--: is(value, printer.Printer)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Printer
 	if take then take(value) end
 end
@@ -213,6 +225,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "printer.Job.cancel" then
 		walks.Job(call.on, visitor)
 	elseif call.does == "printer.Printer.find_choices" then

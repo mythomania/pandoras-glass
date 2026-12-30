@@ -97,6 +97,7 @@ return function(o)
 	local says = "" --: is(says, String)
 	local function tell(text)
 		--: is(text, String)
+		--: returns()
 		if text == says then return end
 		says = text
 		noted:wrote("says")
@@ -176,6 +177,7 @@ return function(o)
 	end
 	local function resize(by)
 		--: is(by, Number)
+		--: returns()
 		local window = o.window()
 		if not window then return end
 		local before_w, before_h = window.size()

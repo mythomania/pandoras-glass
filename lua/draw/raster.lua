@@ -52,6 +52,7 @@ end
 -- The same with memory of its own.
 function M.new(new, w, h)
 	--: is(new, memory.Memory)
+	--: returns(Surface)
 	return M.over(new, new.UInt32s(w * h), w, h)
 end
 
@@ -105,6 +106,7 @@ end
 -- [x0, x1) x [y0, y1) (whole pixels); returns the previous clip.
 function M.clip(s, x0, y0, x1, y1)
 	--: is(s, Surface)
+	--: returns(Number, Number, Number, Number)
 	local a, b, c, d = s.x0, s.y0, s.x1, s.y1
 	s.x0, s.y0 = max(0, x0), max(0, y0)
 	s.x1, s.y1 = min(s.w, x1), min(s.h, y1)
@@ -141,6 +143,7 @@ end
 -- Fills the rectangle with its edges rounded to whole pixels.
 function M.fill(s, x, y, w, h, color)
 	--: is(s, Surface)
+	--: returns()
 	local x0, y0 = max(s.x0, floor(x + 0.5)), max(s.y0, floor(y + 0.5))
 	local x1, y1 = min(s.x1, floor(x + w + 0.5)), min(s.y1, floor(y + h + 0.5))
 	if x0 >= x1 or y0 >= y1 then return end
@@ -172,6 +175,7 @@ end
 -- from the edges of its inner rectangle.
 local function edge_pixel(px, i, qx, qy, r, bw, fill, fa, border, ba)
 	--: is(px, Pixels)
+	--: returns()
 	-- Signed distance to the edge, negative inside.
 	local ox, oy = max(qx, 0), max(qy, 0)
 	local dist = sqrt(ox * ox + oy * oy) + min(max(qx, qy), 0) - r
@@ -197,6 +201,7 @@ function M.round_rect(s, x, y, w, h, r, fill, bw, border)
 	--: is(fill, Optional(Number))
 	--: is(bw, Optional(Number))
 	--: is(border, Optional(Number))
+	--: returns()
 	bw = (border and bw) or 0
 	-- No color is the same as a transparent one.
 	fill, border = fill or 0, border or 0
@@ -268,6 +273,7 @@ end
 function M.stroke(s, points, t, color)
 	--: is(s, Surface)
 	--: is(points, List(Number))
+	--: returns()
 	local r = t / 2 + 0.5
 	local ax, ay = points[1], points[2]
 	if not (ax and ay) then return end
@@ -343,6 +349,7 @@ end
 function M.mask(s, cov, w, h, x, y, color)
 	--: is(s, Surface)
 	--: is(cov, memory.Bytes)
+	--: returns()
 	local ax0, ay0 = max(s.x0, x), max(s.y0, y)
 	local ax1, ay1 = min(s.x1, x + w), min(s.y1, y + h)
 	if ax0 >= ax1 or ay0 >= ay1 then return end
@@ -368,6 +375,7 @@ function M.image(s, src, w, h, x, y, is_opaque)
 	--: is(s, Surface)
 	--: is(src, Pixels)
 	--: is(is_opaque, Optional(Boolean))
+	--: returns()
 	local ax0, ay0 = max(s.x0, x), max(s.y0, y)
 	local ax1, ay1 = min(s.x1, x + w), min(s.y1, y + h)
 	if ax0 >= ax1 or ay0 >= ay1 then return end
@@ -389,6 +397,7 @@ end
 -- Draws the premultiplied color c over the pixel at `at`, with coverage k (0 to 255).
 local function blend_at(px, at, c, k)
 	--: is(px, Pixels)
+	--: returns()
 	if k < 255 then c = mix(0, c, k) end
 	if rshift(c, 24) == 255 then px:set(at, c) elseif c ~= 0 then px:set(at, over(px:get(at), c)) end
 end
@@ -399,6 +408,7 @@ function M.paint(s, source, x0, y0, x1, y1, color, rows)
 	--: is(s, Surface)
 	--: is(source, covers.Source)
 	--: is(rows, Optional(paints.Source))
+	--: returns()
 	x0, y0, x1, y1 = max(s.x0, x0), max(s.y0, y0), min(s.x1, x1), min(s.y1, y1)
 	local ca = alpha(color)
 	if x0 >= x1 or y0 >= y1 or not rows and ca == 0 then return end
@@ -447,6 +457,7 @@ end
 -- Makes the rectangle fully transparent.
 function M.clear(s, x0, y0, x1, y1)
 	--: is(s, Surface)
+	--: returns()
 	x0, y0, x1, y1 = max(s.x0, x0), max(s.y0, y0), min(s.x1, x1), min(s.y1, y1)
 	if x0 >= x1 then return end
 	for y = y0, y1 - 1 do s.px:fill(y * s.stride + x0, x1 - x0, 0) end
@@ -457,6 +468,7 @@ function M.keep(s, before, source, solid, x0, y0, x1, y1)
 	--: is(s, Surface)
 	--: is(before, Surface)
 	--: is(source, Optional(covers.Source))
+	--: returns()
 	local px, to = s.px, before.px
 	for y = y0, y1 - 1 do
 		local row, m0, m1 = y * s.stride, x1, x1
@@ -476,6 +488,7 @@ function M.lessen(s, before, source, solid, x0, y0, x1, y1)
 	--: is(s, Surface)
 	--: is(before, Surface)
 	--: is(source, Optional(covers.Source))
+	--: returns()
 	local px, from, out = s.px, before.px, s.covers
 	for y = y0, y1 - 1 do
 		local row = y * s.stride
@@ -502,6 +515,7 @@ end
 local function composed(d, c, k, separable, whole)
 	--: is(separable, Optional(blends.Separable))
 	--: is(whole, Optional(blends.Whole))
+	--: returns(Number)
 	local ac, ad = rshift(c, 24), rshift(d, 24)
 	if ac == 0 or k <= 0 then return d end
 	local rs, gs, bs = band(rshift(c, 16), 255) / ac, band(rshift(c, 8), 255) / ac, band(c, 255) / ac
@@ -526,6 +540,7 @@ function M.compose(s, layer, mode, source, solid, x0, y0, x1, y1)
 	--: is(layer, Surface)
 	--: is(mode, String)
 	--: is(source, Optional(covers.Source))
+	--: returns()
 	local px, from, out = s.px, layer.px, s.covers
 	local separable, whole = blends.separable[mode], blends.whole[mode]
 	local normal = not separable and not whole
@@ -606,6 +621,7 @@ end
 -- A row of a pass: into `out`, from its pixel `to` on, for pixels x0 to x1 of row y of the pass's grid. from: what the pass before made, `before`.
 local function pass_row(out, to, from, before, pass, y, x0, x1)
 	--: is(out, Pixels); is(to, Number); is(from, Surface); is(before, filters.Picture); is(pass, Pass); is(y, Number); is(x0, Number); is(x1, Number)
+	--: returns()
 	local px, stride, taps, by, edge = from.px, from.stride, pass.taps, pass.by, pass.edge
 	-- The first and last pixel that a sample may take, from the corner of `from`.
 	local left, top = max(0, floor(edge.x0) - before.x), max(0, floor(edge.y0) - before.y)
@@ -694,6 +710,7 @@ end
 -- dropped, and uncovered ones keep their old values.
 function M.copy(s, x, y, w, h, dx, dy)
 	--: is(s, Surface)
+	--: returns()
 	local sx0, sy0 = max(x, x - dx), max(y, y - dy)
 	local sx1, sy1 = min(x + w, x + w - dx), min(y + h, y + h - dy)
 	if sx0 >= sx1 or sy0 >= sy1 then return end

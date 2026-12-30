@@ -3,7 +3,7 @@
 -- program runs, and generated modules (dbus.made) for those that are known before.
 --
 --   wire.reader(memory, data, is_little, fds) -> a Reader; data starts at a multiple of 8 in its message. What doesn't fit is an
---     error, for `attempt`
+--     error, for `pcall`
 --   wire.writer(memory) -> a Writer. What D-Bus doesn't allow is an error, as the bus would end the connection over it
 --
 -- The methods of both are named after the letters of the types. The rest:
@@ -31,12 +31,14 @@ local ALIGN = { y = 1, g = 1, v = 1, n = 2, q = 2, x = 8, t = 8, d = 8, ["("] = 
 -- What the values of a type start at a multiple of, by its first letter.
 function M.alignment(code)
 	--: is(code, String)
+	--: returns(Number)
 	return ALIGN[code] or 4
 end
 
 -- Unicode 18, table 3-7, without U+0000: "Valid string" in the specification of D-Bus.
 local function is_text(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	if not text:find("[%z\128-\255]") then return true end
 	if text:find("%z") then return false end
 	local at, length = 1, #text
@@ -65,6 +67,7 @@ M.is_text = is_text
 -- "Valid Object Paths"
 function M.is_path(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	return text == "/" or text:find("^/[%w_/]+$") ~= nil and not text:find("//", 1, true) and text:sub(-1) ~= "/"
 end
 
@@ -151,6 +154,7 @@ function M.reader(memory, data, is_little, fds)
 	--: is(data, String)
 	--: is(is_little, Boolean)
 	--: is(fds, Fds)
+	--: returns(Reader)
 	local self = setmetatable({ memory = memory, data = data, at = 0, is_little = is_little, fds = fds, depth = 0 }, Reader)
 	return self
 end
@@ -159,6 +163,7 @@ local function short() error("a message is incomplete", 0) end
 
 function Reader:align(size)
 	--: is(size, Number)
+	--: returns()
 	self.at = self.at + (size - self.at % size) % size
 end
 
@@ -174,6 +179,7 @@ end
 
 local function two(self)
 	--: is(self, Reader)
+	--: returns(Number)
 	self:align(2)
 	local a, b = byte(self.data, self.at + 1, self.at + 2)
 	if not a or not b then
@@ -186,6 +192,7 @@ end
 
 local function four(self)
 	--: is(self, Reader)
+	--: returns(Number)
 	self:align(4)
 	local a, b, c, d = byte(self.data, self.at + 1, self.at + 4)
 	if not a or not b or not c or not d then
@@ -199,6 +206,7 @@ end
 
 local function eight(self)
 	--: is(self, Reader)
+	--: returns(Number, Number)
 	self:align(8)
 	local first, second = four(self), four(self)
 	if self.is_little then return second, first end
@@ -271,6 +279,7 @@ function Reader:struct() self:align(8) end
 -- Where the array whose items start at multiples of `size` ends.
 function Reader:array(size)
 	--: is(size, Number)
+	--: returns(Number)
 	local length = four(self)
 	if length > M.LONGEST_ARRAY then error("an array is longer than 64 MiB", 0) end
 	self:align(size)
@@ -289,6 +298,7 @@ end
 local function ended(self, stop)
 	--: is(self, Reader)
 	--: is(stop, Number)
+	--: returns()
 	if self.at ~= stop then error("an array doesn't end where it should", 0) end
 end
 
@@ -296,6 +306,7 @@ end
 function M.items(self, size, read)
 	--: is(self, Reader)
 	--: is(size, Number)
+	--: returns(List(T))
 	local stop, list = self:array(size), {}
 	while self.at < stop do list[#list + 1] = read(self) end
 	ended(self, stop)
@@ -304,6 +315,7 @@ end
 
 function M.map(self, read_key, read)
 	--: is(self, Reader)
+	--: returns(Map(T, U))
 	local stop, map = self:array(8), {}
 	while self.at < stop do
 		self:align(8)
@@ -324,6 +336,7 @@ Writer.__index = Writer
 
 function M.writer(memory)
 	--: is(memory, memories.Memory)
+	--: returns(Writer)
 	local parts, fds = {}, {}
 	--: is(parts, List(String))
 	--: is(fds, List(Descriptor))
@@ -332,18 +345,21 @@ end
 
 function Writer:raw(bytes)
 	--: is(bytes, String)
+	--: returns()
 	self.parts[#self.parts + 1] = bytes
 	self.size = self.size + #bytes
 end
 
 function Writer:align(size)
 	--: is(size, Number)
+	--: returns()
 	local gap = (size - self.size % size) % size
 	if gap > 0 then self:raw(("\0"):rep(gap)) end
 end
 
 local function in_range(value, low, high)
 	--: is(value, Number)
+	--: returns(Number)
 	if not (value >= low and value <= high and value % 1 == 0) then
 		error(("a whole number from %.0f to %.0f is needed, not %s"):format(low, high, value), 0)
 	end
@@ -375,22 +391,26 @@ function Writer:i(value)
 end
 function Writer:t(value)
 	--: is(value, Whole)
+	--: returns()
 	local high, low = halves(value, false)
 	self:align(8)
 	self:raw(four_bytes(low) .. four_bytes(high))
 end
 function Writer:x(value)
 	--: is(value, Whole)
+	--: returns()
 	local high, low = halves(value, true)
 	self:align(8)
 	self:raw(four_bytes(low) .. four_bytes(high))
 end
 function Writer:b(value)
 	--: is(value, Boolean)
+	--: returns()
 	self:u(value and 1 or 0)
 end
 function Writer:d(value)
 	--: is(value, Number)
+	--: returns()
 	self:align(8)
 	local room = self.memory.Doubles(1)
 	room:set(0, value)
@@ -398,17 +418,20 @@ function Writer:d(value)
 end
 function Writer:s(value)
 	--: is(value, String)
+	--: returns()
 	if not is_text(value) then error("a text for D-Bus has to be UTF-8 without a zero byte", 0) end
 	self:u(#value)
 	self:raw(value .. "\0")
 end
 function Writer:o(value)
 	--: is(value, String)
+	--: returns()
 	if not M.is_path(value) then error(("%q isn't the path of an object"):format(value), 0) end
 	self:s(value)
 end
 function Writer:g(value)
 	--: is(value, String)
+	--: returns()
 	local list, why = types.parse(value)
 	if not list then error(why or "", 0) end
 	self:y(#value)
@@ -417,6 +440,7 @@ end
 -- The descriptor stays the caller's, who closes it once the message was sent, or never if it is still needed.
 function Writer:h(value)
 	--: is(value, Descriptor)
+	--: returns()
 	self.fds[#self.fds + 1] = value
 	self:u(#self.fds - 1)
 end
@@ -426,6 +450,7 @@ function Writer:struct() self:align(8) end
 function Writer:array(size, write)
 	--: is(size, Number)
 	--: is(write, Function({}, {}))
+	--: returns()
 	self:align(4)
 	local place = #self.parts + 1
 	self:raw("\0\0\0\0")
@@ -438,12 +463,14 @@ function Writer:array(size, write)
 end
 function Writer:ay(value)
 	--: is(value, String)
+	--: returns()
 	self:array(1, function() self:raw(value) end)
 end
 
 function M.write_items(self, size, list, write)
 	--: is(self, Writer)
 	--: is(size, Number)
+	--: returns()
 	self:array(size, function()
 		for _, item in ipairs(list) do write(self, item) end
 	end)
@@ -451,6 +478,7 @@ end
 
 function M.write_map(self, map, write_key, write)
 	--: is(self, Writer)
+	--: returns()
 	self:array(8, function()
 		for key, value in pairs(map) do
 			self:align(8)

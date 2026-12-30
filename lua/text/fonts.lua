@@ -46,6 +46,7 @@ local huge = math.huge
 
 local function variations_key(variations)
 	--: is(variations, Optional(Variations))
+	--: returns(String)
 	local values = {}
 	for tag, value in pairs(variations or {}) do values[#values + 1] = tag .. "=" .. value end
 	table.sort(values)
@@ -54,6 +55,7 @@ end
 
 local function has_glyph(face, cp)
 	--: is(face, Face)
+	--: returns(Boolean)
 	local has = face.has[cp]
 	if has == nil then
 		has = face.font:glyph(cp) ~= nil
@@ -85,6 +87,7 @@ end
 -- "und-Latn", which declares the script for any language) parsed.
 local function parse_declared(langs)
 	--: is(langs, Map(String, Number))
+	--: returns(List(Declared))
 	local declared = {}
 	--: is(declared, List(Declared))
 	for tag, strength in pairs(langs) do
@@ -107,6 +110,7 @@ end
 local function lang_score(declared, q, s)
 	--: is(declared, List(Declared))
 	--: is(q, Language)
+	--: returns(Number)
 	local best, other = 0, false
 	for _, t in ipairs(declared) do
 		if lang.covers(t.script, s) then
@@ -163,6 +167,7 @@ FontList.__index = FontList
 local function languages(self, text_lang)
 	--: is(self, FontList)
 	--: is(text_lang, Optional(String))
+	--: returns(List(Language))
 	local known = self.languages[text_lang or ""]
 	if known then return known end
 	local out = {}
@@ -194,6 +199,7 @@ end
 local function rank(families, ranks)
 	--: is(families, List(String))
 	--: is(ranks, Ranks)
+	--: returns(Number)
 	local best = huge
 	for _, name in ipairs(families) do best = math.min(best, ranks[describe.family_key(name)] or huge) end
 	return best
@@ -203,6 +209,7 @@ end
 -- code points, and a text uses few pages.
 local function covering(self, cp)
 	--: is(self, FontList)
+	--: returns(List(Record))
 	local c = self.covering[cp]
 	if not c then
 		local page = math.floor(cp / 256)
@@ -225,6 +232,7 @@ end
 
 local function covers(face, needs)
 	--: is(needs, List(Number))
+	--: returns(Boolean)
 	for _, cp in ipairs(needs) do
 		if not has_glyph(face, cp) then return false end
 	end
@@ -247,6 +255,7 @@ end
 
 local function weight_distance(rec, want)
 	--: is(rec, Record)
+	--: returns(Number)
 	for _, axis in ipairs(rec.axes) do
 		if axis.tag == "wght" and want >= axis.min and want <= axis.max then return 0 end
 	end
@@ -276,6 +285,7 @@ local function best_system(self, cluster, cps, scripts, after, langs, said)
 	--: is(scripts, Map(Number, String))
 	--: is(langs, List(Language))
 	--: is(said, Optional(Function({ String }, {})))
+	--: returns(Optional(Record))
 	local base, s = cluster.needs[1], cluster.script
 	local records = {}
 	for _, rec in ipairs(base and covering(self, base) or {}) do
@@ -286,6 +296,7 @@ local function best_system(self, cluster, cps, scripts, after, langs, said)
 	local function narrow(rule, cost)
 		--: is(rule, String)
 		--: is(cost, Function({ Record }, { Number }))
+		--: returns()
 		local before = #records
 		records = least(records, cost)
 		if said and #records < before then said(rule) end
@@ -320,6 +331,7 @@ end
 -- The languages a loaded face declares.
 local function face_langs(face)
 	--: is(face, Face)
+	--: returns(Map(String, Number))
 	local langs = face.langs
 	if not langs then
 		local _, _, named = describe.names(face.hb, face.hb:table("OS/2"))
@@ -337,6 +349,7 @@ local function suits(self, face, cluster, langs)
 	--: is(face, Face)
 	--: is(cluster, Cluster)
 	--: is(langs, List(Language))
+	--: returns(Boolean)
 	if not covers(face, cluster.needs) then return false end
 	if cluster.color ~= nil and face.color ~= cluster.color then return false end
 	if self.own[face] then return true end
@@ -363,6 +376,7 @@ end
 function FontList:itemize(cps, scripts, gb, language)
 	--: is(cps, List(Number))
 	--: is(scripts, Map(Number, String))
+	--: returns(List(Stretch))
 	local stretches = {}
 	--: is(stretches, List(Stretch))
 	local stretch = nil
@@ -372,6 +386,7 @@ function FontList:itemize(cps, scripts, gb, language)
 
 	local function choose(cluster, after)
 		--: is(cluster, Cluster)
+		--: returns(Face)
 		-- Tabs and line breaks aren't drawn. The few fonts that have a glyph for them would get the text after them, too.
 		if (cluster.needs[1] or 0) < 0x20 then return self.primary end
 		for _, face in ipairs(self.faces) do
@@ -432,6 +447,7 @@ end
 local KINDS = { "bold", "italic", "bold italic" }
 function FontList:holds(face)
 	--: is(face, Face)
+	--: returns(Boolean)
 	for _, one in ipairs(self.faces) do if one == face then return true end end
 	return false
 end
@@ -509,9 +525,9 @@ return function(opts)
 		local bytes = opened.bytes
 		if not bytes then
 			local size, err = opened.file:size()
-			if not size then error(err) end
+			if not size then error(err or "") end
 			local read, why = opened.file:bytes(0, size)
-			if not read then error(why) end
+			if not read then error(why or "") end
 			bytes = read
 			opened.bytes = read
 		end
@@ -541,8 +557,9 @@ return function(opts)
 		if not opened then return nil, err end
 		local known = opened.made[index]
 		if known then return known end
-		local face, why = attempt(function() return make_face(path_, opened, index) end)
-		if not face then return nil, path_ .. ": " .. tostring(why) end
+		local worked, face_or_why = pcall(function() return make_face(path_, opened, index) end)
+		if not worked then return nil, path_ .. ": " .. face_or_why end
+		local face = face_or_why
 		opened.made[index] = face
 		-- Nothing more is read of it then.
 		if #opened.faces < 2 and not face.split then opened.file:close() end
@@ -603,6 +620,7 @@ return function(opts)
 		--: is(synthetic, Optional(harfbuzz.Synthetic))
 		--: is(rec, Record)
 		--: is(weight, Optional(Number))
+		--: returns(Optional(Face))
 		local want = weight or 400
 		local f = M.face(rec.file, rec.index, placed(rec.axes, want, wanted), synthetic, wanted and wanted.features)
 		if f then f.langs, f.wanted = rec.langs, wanted end
@@ -653,6 +671,7 @@ return function(opts)
 	-- or nil when there is no such family. weight: another weight. wanted: as for system_face.
 	function M.family_face(family, weight, wanted)
 		--: is(weight, Optional(Number)); is(wanted, Optional(choices.Choice))
+		--: returns(Optional(Face))
 		local system = opts.system
 		if not system then return nil end
 		local records = system.database().by_family[describe.family_key(family)] or {}
@@ -690,6 +709,7 @@ return function(opts)
 	function M.list(list, more)
 		--: is(list, List(Face))
 		--: is(more, Optional(More))
+		--: returns(FontList)
 		local primary = assert(list[1] or more and more.primary, "a font list needs a face")
 		more = more or { primary = nil, system = false, last = nil, weight = nil, own = nil, families = nil }
 		local system, uses_system = more.system and opts.system, more.system

@@ -28,6 +28,7 @@ end
 function writing.as(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.s)
 end
 
@@ -35,6 +36,7 @@ function call.GetAppState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetAppStateAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetAppState", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a{sv}", function(from)
 		--: is(from, wire.Reader)
@@ -51,6 +53,7 @@ function call.NotifyBackground(object, handle, app_id, name, options, done)
 	--: is(name, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(NotifyBackgroundAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "NotifyBackground", signature = "oss", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -73,6 +76,7 @@ function call.EnableAutostart(object, app_id, enable, commandline, flags, option
 	--: is(flags, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(EnableAutostartAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "EnableAutostart", signature = "sbasu", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -91,6 +95,7 @@ end
 function hear.RunningApplicationsChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "RunningApplicationsChanged", "", calls.nothing, heard)
 end
 

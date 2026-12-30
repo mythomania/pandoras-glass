@@ -46,6 +46,7 @@ function M.new(opener)
 	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		if not is_pdf(around.thing.name) then return told(nil) end
 		if opener.state() == "none" then
 			around.refuse("PDF files aren't supported on this computer.")
@@ -94,6 +95,7 @@ function M.new(opener)
 		-- In a window that only had something to say before, which is too small for a page.
 		local function begin_here(password)
 			--: is(password, Optional(String))
+			--: returns()
 			begin(password, function()
 				local make_room = around.make_room
 				if opened and make_room then make_room(size(nil, nil)) end
@@ -106,10 +108,12 @@ function M.new(opener)
 			local out, about = {}, opener.about() --: is(out, List(things.Thing))
 			local function say(key, text)
 				--: is(key, String); is(text, String)
+				--: returns()
 				out[#out + 1] = { kind = "text", key = key, live = "status", text = text }
 			end
 			local function button(key, text, press)
 				--: is(key, String); is(text, String); is(press, Function({}, {}))
+				--: returns()
 				-- In a row, so that it isn't wider than its text.
 				out[#out + 1] = { kind = "group", key = key .. " row", look = sheet.buttons, children = { { kind = "button", key = key, look = sheet.choice, text = text, press = press } } }
 			end
@@ -193,6 +197,7 @@ function M.new(opener)
 	end
 	local function small(_, _, side, told, of)
 		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: returns()
 		if not is_pdf(of.name) then return told(nil) end
 		opener.small(side, told, of)
 	end

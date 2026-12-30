@@ -44,6 +44,7 @@ return function(o)
 		local shown_at, number, let_go = nil, 0, nil --: is(shown_at, Optional(String)); is(let_go, Optional(Function({ Boolean }, {})))
 		local function say(text)
 			--: is(text, String)
+			--: returns()
 			local node = document.createElement("p")
 			node.role, node.textContent = "status", text
 			inside.replaceChildren(node)
@@ -56,6 +57,7 @@ return function(o)
 		end
 		local function show(one)
 			--: is(one, thing.Thing)
+			--: returns()
 			if one.at == shown_at then return end
 			clear()
 			shown_at = one.at

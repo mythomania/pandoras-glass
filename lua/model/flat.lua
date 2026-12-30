@@ -69,41 +69,49 @@ function M.write(scene, to)
 	local number, put_text = to.put_number, to.put_text
 	local function text(value)
 		--: is(value, String)
+		--: returns()
 		number(#value)
 		put_text(value)
 	end
 	local function flag(value)
 		--: is(value, Boolean)
+		--: returns()
 		number(value and 1 or 0)
 	end
 	local function choice(places, name)
 		--: is(places, Map(String, Number))
 		--: is(name, String)
+		--: returns()
 		number(places[name] or error("the Scene has a name that isn't one of the format: " .. name, 0))
 	end
 	local function optional_choice(places, name)
 		--: is(places, Map(String, Number))
 		--: is(name, Optional(String))
+		--: returns()
 		if name then choice(places, name) else number(0) end
 	end
 	local function optional_number(value)
 		--: is(value, Optional(Number))
+		--: returns()
 		number(value and 1 or 0)
 		if value then number(value) end
 	end
 	local function row(values, count)
 		--: is(values, List(Number))
 		--: is(count, Number)
+		--: returns()
 		if #values ~= count then error(("the Scene has %d numbers where the format has %d"):format(#values, count), 0) end
 		for _, value in ipairs(values) do number(value) end
 	end
 	local function numbers(values)
 		--: is(values, List(Number))
+		--: returns()
 		number(#values)
 		for _, value in ipairs(values) do number(value) end
 	end
 	local function optional_names(names)
 		--: is(names, Optional(List(String)))
+		--: returns()
 		number(names and 1 or 0)
 		if names then
 			number(#names)
@@ -112,6 +120,7 @@ function M.write(scene, to)
 	end
 	local function view(value)
 		--: is(value, scenes.View)
+		--: returns()
 		number(value.buffer)
 		number(value.at)
 		number(value.stride)
@@ -122,11 +131,13 @@ function M.write(scene, to)
 	end
 	local function optional_view(value)
 		--: is(value, Optional(scenes.View))
+		--: returns()
 		number(value and 1 or 0)
 		if value then view(value) end
 	end
 	local function views(by_name)
 		--: is(by_name, Map(String, scenes.View))
+		--: returns()
 		local count = 0
 		for _ in pairs(by_name) do count = count + 1 end
 		number(count)
@@ -137,6 +148,7 @@ function M.write(scene, to)
 	end
 	local function optional_texture(texture)
 		--: is(texture, Optional(scenes.Texture))
+		--: returns()
 		number(texture and 1 or 0)
 		if not texture then return end
 		number(texture.image)
@@ -288,6 +300,7 @@ function M.read(from, most_made)
 	local take, count_left, pause = from.take_number, from.count_left, from.pause
 	local function refuse(what)
 		--: is(what, String)
+		--: returns()
 		error(what, 0)
 	end
 	local function number()
@@ -318,6 +331,7 @@ function M.read(from, most_made)
 	end
 	local function index(count)
 		--: is(count, Number)
+		--: returns(Number)
 		local value = whole()
 		if value < 1 or value > count then refuse("an index of something that isn't there") end
 		return value
@@ -332,6 +346,7 @@ function M.read(from, most_made)
 	end
 	local function choice(names)
 		--: is(names, List(String))
+		--: returns(String)
 		local name = names[take()]
 		if not name then refuse("a choice that isn't offered") end
 		return name or ""
@@ -352,6 +367,7 @@ function M.read(from, most_made)
 	end
 	local function row(count)
 		--: is(count, Number)
+		--: returns(List(Number))
 		local values = {}
 		--: is(values, List(Number))
 		for place = 1, count do values[place] = number() end
@@ -362,6 +378,7 @@ function M.read(from, most_made)
 	end
 	local function indices(count)
 		--: is(count, Number)
+		--: returns(List(Number))
 		local values = {}
 		--: is(values, List(Number))
 		for place = 1, length() do values[place] = index(count) end

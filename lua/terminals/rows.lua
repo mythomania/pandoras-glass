@@ -38,12 +38,14 @@ local last_number = 0
 -- Whether something is seen where nothing is written.
 local function shows_blank(style)
 	--: is(style, Style)
+	--: returns(Boolean)
 	return style.look.back_color ~= nil or style.look.is_inverse
 end
 
 function M.blank(width, style)
 	--: is(width, Number)
 	--: is(style, Style)
+	--: returns(Row)
 	local text, styles = {}, {}
 	--: is(text, List(String))
 	--: is(styles, List(Style))
@@ -60,6 +62,7 @@ end
 -- Whether this is one code point.
 local function is_simple(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	local b = byte(text, 1) or 0
 	return #text == (b < 0x80 and 1 or b < 0xE0 and 2 or b < 0xF0 and 3 or 4)
 end
@@ -69,6 +72,7 @@ function M.part(row, from, to)
 	--: is(row, Row)
 	--: is(from, Number)
 	--: is(to, Number)
+	--: returns()
 	local text = row.text
 	if from > 1 and text[from] == "" then
 		text[from - 1] = " "
@@ -81,6 +85,7 @@ function M.erase(row, from, to, style)
 	--: is(from, Number)
 	--: is(to, Number)
 	--: is(style, Style)
+	--: returns()
 	if from > to then return end
 	M.part(row, from, to)
 	local text, styles = row.text, row.styles
@@ -96,6 +101,7 @@ end
 function M.fit(row, width)
 	--: is(row, Row)
 	--: is(width, Number)
+	--: returns()
 	local text, styles, has = row.text, row.styles, #row.text
 	if width == has then return end
 	if width < has then
@@ -117,6 +123,7 @@ local function add_stretches(out, row, last, shift)
 	--: is(row, Row)
 	--: is(last, Number)
 	--: is(shift, Number)
+	--: returns()
 	local text, styles = row.text, row.styles
 	local column = 1
 	while column <= last do
@@ -157,6 +164,7 @@ M.shown_columns = end_of
 function M.reuse(row, style)
 	--: is(row, Row)
 	--: is(style, Style)
+	--: returns()
 	local text, styles = row.text, row.styles
 	local is_filled = shows_blank(style)
 	for column = 1, (is_filled or row.is_filled) and #text or row.used do
@@ -171,6 +179,7 @@ end
 
 function M.stretches(row)
 	--: is(row, Row)
+	--: returns(List(Stretch))
 	local seen = row.seen
 	if seen and row.seen_version == row.version then return seen end
 	local out = {}
@@ -270,6 +279,7 @@ end
 
 function Packer:number_of(look)
 	--: is(look, Look)
+	--: returns(Optional(Number))
 	local number = self.numbers[look]
 	if not number and #self.looks < MOST_LOOKS then
 		number = #self.looks + 1
@@ -325,6 +335,7 @@ end
 -- How many columns of a row are a part of its line.
 function M.columns_of(row)
 	--: is(row, Row)
+	--: returns(Number)
 	return row.goes_on and max(row.used, 1) or end_of(row)
 end
 

@@ -112,18 +112,21 @@ end
 function writing.as(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.s)
 end
 
 function writing.ai(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Number))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.i)
 end
 
 function writing.SisvuE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_isvu)
+	--: returns()
 	to:struct()
 	to:i(value.item1)
 	to:s(value.item2)
@@ -134,6 +137,7 @@ end
 function writing.aSisvuE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Struct_isvu))
+	--: returns()
 	wire.write_items(to, 8, value, writing.SisvuE)
 end
 
@@ -144,6 +148,7 @@ function call.GetLayout(object, item1, item2, item3, options, done)
 	--: is(item3, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetLayoutAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetLayout", signature = "iias", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -164,6 +169,7 @@ function call.GetGroupProperties(object, item1, item2, options, done)
 	--: is(item2, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetGroupPropertiesAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetGroupProperties", signature = "aias", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -183,6 +189,7 @@ function call.GetProperty(object, item1, item2, options, done)
 	--: is(item2, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetPropertyAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetProperty", signature = "is", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -204,6 +211,7 @@ function call.Event(object, item1, item2, item3, item4, options, done)
 	--: is(item4, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Event", signature = "isvu", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -219,6 +227,7 @@ function call.EventGroup(object, item1, options, done)
 	--: is(item1, List(Struct_isvu))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(EventGroupAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "EventGroup", signature = "a(isvu)", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -236,6 +245,7 @@ function call.AboutToShow(object, item1, options, done)
 	--: is(item1, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(AboutToShowAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "AboutToShow", signature = "i", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -253,6 +263,7 @@ function call.AboutToShowGroup(object, item1, options, done)
 	--: is(item1, List(Number))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(AboutToShowGroupAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "AboutToShowGroup", signature = "ai", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -268,6 +279,7 @@ end
 function hear.LayoutUpdated(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(LayoutUpdatedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "LayoutUpdated", "ui", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = from:u(), item2 = from:i() }
@@ -279,6 +291,7 @@ end
 function hear.ItemsPropertiesUpdated(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ItemsPropertiesUpdatedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ItemsPropertiesUpdated", "a(ia{sv})a(ias)", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = reading.aSiaDsvEE(from), item2 = reading.aSiasE(from) }
@@ -291,6 +304,7 @@ function read.Version(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Version", "u", calls.reading.u, options, done)
 end
 
@@ -298,6 +312,7 @@ function read.TextDirection(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "TextDirection", "s", calls.reading.s, options, done)
 end
 
@@ -305,6 +320,7 @@ function read.Status(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Status", "s", calls.reading.s, options, done)
 end
 
@@ -312,6 +328,7 @@ function read.IconThemePath(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IconThemePath", "as", reading.as, options, done)
 end
 
@@ -364,6 +381,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

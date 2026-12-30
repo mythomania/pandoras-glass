@@ -27,6 +27,7 @@ local function round(value) return floor(value + 0.5) end
 
 local function weight_distance(record, want)
 	--: is(record, fonts.Record); is(want, Number)
+	--: returns(Number)
 	for _, axis in ipairs(record.axes) do
 		if axis.tag == "wght" and want >= axis.min and want <= axis.max then return 0 end
 	end
@@ -99,6 +100,7 @@ function M.new(all, options)
 
 	local function of_family(name)
 		--: is(name, String)
+		--: returns(List(fonts.Record))
 		local key = describe.family_key(name)
 		local made = faces[key]
 		if not made then
@@ -129,6 +131,7 @@ function M.new(all, options)
 		local is_slanted, is_thickened = is_italic, weight >= 600
 		local function add(name)
 			--: is(name, String)
+			--: returns()
 			local record = best(of_family(name), weight, is_italic)
 			local face = record and all.system_face(record, weight) or nil
 			if record and face and not seen[face.id] then
@@ -154,6 +157,7 @@ function M.new(all, options)
 
 	local function of(families, weight, is_italic)
 		--: is(families, List(String)); is(weight, Number); is(is_italic, Boolean)
+		--: returns(Font)
 		local key = table.concat(families, "\0") .. "\0" .. weight .. (is_italic and "i" or "")
 		local font = known[key]
 		if not font then

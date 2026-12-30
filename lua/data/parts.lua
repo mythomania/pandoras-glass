@@ -157,6 +157,7 @@ function M.move(text, a, b)
 	--: returns(List(Part))
 	local function own(one)
 		--: is(one, Entry)
+		--: returns(String)
 		return sub(text, one.first + 1, one.to)
 	end
 	local function behind(one)

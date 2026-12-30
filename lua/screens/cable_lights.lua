@@ -57,6 +57,7 @@ return function(runner, look)
 				--: is(done, results.Told(results.Nothing))
 				local function set(all)
 					--: is(all, Number)
+					--: returns()
 					running.run(runner, steps, ddcutil.itself.call({ ddcutil.itself.bus(tostring(cable.bus)), ddcutil.itself.raw("setvcp"), ddcutil.itself.raw(code), ddcutil.itself.raw(tostring(math.floor(share * all + 0.5))) }), done,
 						function() done(results.nothing) end)
 				end

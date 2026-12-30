@@ -18,6 +18,7 @@ local CLOSING = { ["["] = "]", ["<"] = ">", ["("] = ")", ["{"] = "}" } --: is(CL
 local function closed(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Optional(Number))
 	local opening = text:sub(at, at)
 	local closing = CLOSING[opening]
 	if not closing then return nil end
@@ -103,6 +104,7 @@ end
 -- Whether a word stands for something to be filled in, as far as it can be seen without fonts.
 local function is_marked(word)
 	--: is(word, String)
+	--: returns(Boolean)
 	return word:find("^[<{%[%(]") ~= nil or word:find("^%u[%u%d_%-=:/%.,|%[%]<>%+]*%.*$") ~= nil or word:find("%.%.%.$") ~= nil or word == "|"
 end
 M.is_marked = is_marked
@@ -158,6 +160,7 @@ end
 
 local function copied(values)
 	--: is(values, List(Value))
+	--: returns(List(Value))
 	local copy = {} --: is(copy, List(Value))
 	for index, value in ipairs(values) do
 		copy[index] = { name = value.name, kind = value.kind, choices = value.choices, is_closed = value.is_closed, is_optional = value.is_optional, is_many = value.is_many }

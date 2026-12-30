@@ -42,6 +42,7 @@ local kept = {}
 -- The name of ours that a declaration makes, without "@".
 function kept.label(text)
 	--: is(text, String)
+	--: returns(String)
 	return text:match("@([%w_]+)%b() __asm__") or text:match("^typedef [^@]*%(%*@([%w_]+)%)") or text:match("@([%w_]+);$") or ""
 end
 
@@ -52,14 +53,17 @@ end
 
 function kept.is_for(text, digest)
 	--: is(text, String); is(digest, String)
+	--: returns(Boolean)
 	return digest ~= "" and (kept.header(text, "file") == digest or (" " .. kept.header(text, "also") .. " "):find(" " .. digest .. " ", 1, true) ~= nil)
 end
 
 function kept.describe(entry, platform)
 	--: is(entry, Entry); is(platform, String)
+	--: returns(String)
 	local parts = { entry.name, entry.version, platform }
 	local function add(list)
 		--: is(list, List(String))
+		--: returns()
 		for _, one in ipairs(list) do
 			parts[#parts + 1] = one:sub(1, #entry.root) == entry.root and one:sub(#entry.root + 1) or one
 		end
@@ -79,6 +83,7 @@ end
 
 function kept.is_current(text, entry, platform, digest)
 	--: is(text, String); is(entry, Entry); is(platform, String); is(digest, Function({ String }, { String }))
+	--: returns(Boolean)
 	if kept.header(text, "entry") ~= kept.describe(entry, platform) then
 		return false
 	end
@@ -94,6 +99,7 @@ end
 
 function kept.names(text)
 	--: is(text, String)
+	--: returns(List(String))
 	local names = {}
 	for name in text:sub(1, (text:find("\n\n", 1, true) or 1)):gmatch("\nneeds ([^\t]+)") do
 		names[#names + 1] = name
@@ -118,6 +124,7 @@ end
 
 function kept.select(text, names)
 	--: is(text, String); is(names, List(String))
+	--: returns(Optional(Selected))
 	local stop = text:find("\n\n", 1, true) or 0
 	local lines = {}
 	--: is(lines, Map(String, String))
@@ -132,6 +139,7 @@ function kept.select(text, names)
 	--: is(seen, Map(String, Boolean))
 	local function add(kind, name)
 		--: is(kind, String); is(name, String)
+		--: returns(Boolean)
 		local key = kind .. " " .. name
 		local value = lines[key]
 		if not value or seen[key] then

@@ -93,6 +93,7 @@ function M.new(around, above, told)
 
 	local function put(one, new)
 		--: is(one, One); is(new, painting.There)
+		--: returns()
 		one.there = new
 		told()
 	end

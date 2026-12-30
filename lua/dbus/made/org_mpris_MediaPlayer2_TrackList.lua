@@ -52,6 +52,7 @@ end
 function writing.ao(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.o)
 end
 
@@ -60,6 +61,7 @@ function call.GetTracksMetadata(object, TrackIds, options, done)
 	--: is(TrackIds, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetTracksMetadataAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetTracksMetadata", signature = "ao", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -79,6 +81,7 @@ function call.AddTrack(object, Uri, AfterTrack, SetAsCurrent, options, done)
 	--: is(SetAsCurrent, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "AddTrack", signature = "sob", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -93,6 +96,7 @@ function call.RemoveTrack(object, TrackId, options, done)
 	--: is(TrackId, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "RemoveTrack", signature = "o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -105,6 +109,7 @@ function call.GoTo(object, TrackId, options, done)
 	--: is(TrackId, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GoTo", signature = "o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -115,6 +120,7 @@ end
 function hear.TrackListReplaced(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(TrackListReplacedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "TrackListReplaced", "aoo", function(from)
 		--: is(from, wire.Reader)
 		local all = { Tracks = reading.ao(from), CurrentTrack = from:o() }
@@ -126,6 +132,7 @@ end
 function hear.TrackAdded(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(TrackAddedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "TrackAdded", "a{sv}o", function(from)
 		--: is(from, wire.Reader)
 		local all = { Metadata = reading.aDsvE(from), AfterTrack = from:o() }
@@ -137,6 +144,7 @@ end
 function hear.TrackRemoved(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(TrackRemovedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "TrackRemoved", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { TrackId = from:o() }
@@ -148,6 +156,7 @@ end
 function hear.TrackMetadataChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(TrackMetadataChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "TrackMetadataChanged", "oa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { TrackId = from:o(), Metadata = reading.aDsvE(from) }
@@ -160,6 +169,7 @@ function read.Tracks(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Tracks", "ao", reading.ao, options, done)
 end
 
@@ -167,6 +177,7 @@ function read.CanEditTracks(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CanEditTracks", "b", calls.reading.b, options, done)
 end
 
@@ -207,6 +218,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

@@ -29,16 +29,19 @@ end
 
 function Out:text(text)
 	--: is(text, String)
+	--: returns()
 	local parts = self.parts
 	parts[#parts + 1] = #text .. ":"
 	parts[#parts + 1] = text
 end
 function Out:number(number)
 	--: is(number, Number)
+	--: returns()
 	self:text(("%.17g"):format(number))
 end
 function Out:flag(is_so)
 	--: is(is_so, Boolean)
+	--: returns()
 	self:text(is_so and "1" or "0")
 end
 function Out:bytes()
@@ -49,6 +52,7 @@ end
 -- "" for nil, as no number is that.
 function Out:maybe(number)
 	--: is(number, Optional(Number))
+	--: returns()
 	self:text(number and ("%.17g"):format(number) or "")
 end
 
@@ -135,6 +139,7 @@ local take_list = M.take_list
 local function put_color(out, color)
 	--: is(out, Out)
 	--: is(color, Optional(terminal.Color))
+	--: returns()
 	if not color then out:text("")
 	elseif color.is == "numbered" then out:text(("%d"):format(color.number))
 	else out:text(("#%02x%02x%02x"):format(color.red, color.green, color.blue)) end
@@ -152,9 +157,11 @@ end
 local function put_look(out, look)
 	--: is(out, Out)
 	--: is(look, terminal.Look)
+	--: returns()
 	local function sign(is_so, letter)
 		--: is(is_so, Boolean)
 		--: is(letter, String)
+		--: returns(String)
 		return is_so and letter or ""
 	end
 	out:text(sign(look.is_bold, "b") .. sign(look.is_faint, "f") .. sign(look.is_italic, "i") .. sign(look.is_blinking, "k") .. sign(look.is_inverse, "v") .. sign(look.is_hidden, "h")
@@ -171,6 +178,7 @@ local function take_look(from)
 	local signs = from:text()
 	local function has(letter)
 		--: is(letter, String)
+		--: returns(Boolean)
 		return signs:find(letter, 1, true) ~= nil
 	end
 	local underline, text_color, back_color, underline_color, link = from:one_of(UNDERLINES), take_color(from), take_color(from), take_color(from), from:text()
@@ -181,6 +189,7 @@ end
 local function put_stretch(out, one)
 	--: is(out, Out)
 	--: is(one, terminal.Stretch)
+	--: returns()
 	out:text(one.text)
 	out:number(one.column)
 	out:number(one.cells_per_character)
@@ -197,6 +206,7 @@ end
 local function put_mark(out, mark)
 	--: is(out, Out)
 	--: is(mark, terminal.Mark)
+	--: returns()
 	out:text(mark.is)
 	out:number(mark.column)
 	out:maybe(mark.exit_code)
@@ -211,6 +221,7 @@ end
 function M.put_line(out, line)
 	--: is(out, Out)
 	--: is(line, terminal.Line)
+	--: returns()
 	put_list(out, line.stretches, put_stretch)
 	out:number(line.columns)
 	put_list(out, line.marks, put_mark)
@@ -234,6 +245,7 @@ end
 local function put_ending(out, ending)
 	--: is(out, Out)
 	--: is(ending, Optional(terminal.Ending))
+	--: returns()
 	if not ending then return out:text("") end
 	out:text(ending.is)
 	if ending.is == "returned" then out:number(ending.exit_code) elseif ending.is == "was ended" then out:number(ending.signal) else out:text(ending.why) end
@@ -252,6 +264,7 @@ function M.put_screen(out, screen, sent)
 	--: is(out, Out)
 	--: is(screen, terminal.Screen)
 	--: is(sent, Sent)
+	--: returns()
 	local rows, pictures = {}, {}
 	--: is(rows, Map(terminal.Row, Number)); is(pictures, Map(terminal.PictureData, Number))
 	out:number(screen.columns)
@@ -376,6 +389,7 @@ function M.put_happening(out, one, sent)
 	--: is(out, Out)
 	--: is(one, terminal.Happening)
 	--: is(sent, Sent)
+	--: returns()
 	out:text(one.is)
 	if one.is == "seen" then M.put_screen(out, one.screen, sent)
 	elseif one.is == "notified" then
@@ -403,6 +417,7 @@ end
 function M.put_press(out, press)
 	--: is(out, Out)
 	--: is(press, terminal.Press)
+	--: returns()
 	local key = press.key
 	out:text(key.is)
 	if key.is == "named" then out:text(key.name) else out:text(key.text) end
@@ -420,6 +435,7 @@ end
 function M.put_point(out, point)
 	--: is(out, Out)
 	--: is(point, terminal.Point)
+	--: returns()
 	out:text(point.is)
 	out:text(point.button or "")
 	out:number(point.column) out:number(point.row) out:number(point.x) out:number(point.y)
@@ -436,6 +452,7 @@ end
 function M.put_size(out, size)
 	--: is(out, Out)
 	--: is(size, terminal.Size)
+	--: returns()
 	out:number(size.columns) out:number(size.rows) out:maybe(size.cell_width_pixels) out:maybe(size.cell_height_pixels)
 end
 function M.take_size(from)
@@ -448,6 +465,7 @@ end
 function M.put_new(out, new)
 	--: is(out, Out)
 	--: is(new, terminal.NewTerminal)
+	--: returns()
 	out:text(new.name)
 	put_list(out, new.words, function(_, word) out:text(word) end)
 	out:text(new.directory)
@@ -477,6 +495,7 @@ end
 function M.put_trouble(out, trouble)
 	--: is(out, Out)
 	--: is(trouble, results.Trouble)
+	--: returns()
 	out:text(trouble.is)
 	if trouble.is == "not now" then
 		out:text(trouble.why)

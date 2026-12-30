@@ -116,6 +116,7 @@ end
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Following)
 	local self = setmetatable({ options = options, changes = changes.new(), running = nil, following = nil, is_due = false, is_closed = false, content = nil, why = nil, lost = {}, asked = 0 }, Following)
 	--: is(self.running, Optional(results.Running)); is(self.following, Optional(results.Running)); is(self.content, Optional(String)); is(self.why, Optional(String)); is(self.lost, List(results.Loss))
 	local function soon()

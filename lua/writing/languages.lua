@@ -48,6 +48,7 @@ end
 
 local function has(list, wanted)
 	--: is(list, List(String)); is(wanted, String)
+	--: returns(Boolean)
 	for _, one in ipairs(list) do if one == wanted then return true end end
 	return false
 end

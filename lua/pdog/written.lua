@@ -67,18 +67,16 @@ function M.new(o)
 		return one
 	end
 
-	attempt(function()
+	pcall(function()
 		for key, one in pairs(values.fields(o.saved)) do
-			attempt(function()
+			pcall(function()
 				local f, texts = values.fields(one), {} --: is(texts, Map(String, Number))
 				for name, number in pairs(values.fields(f.texts)) do texts[name] = values.number(number) end
 				local more = {} --: is(more, List(Json))
 				for i, state in ipairs(type(f.more) == "table" and values.items(f.more) or {}) do more[i] = state end
 				all[key] = { texts = texts, how = f.how, more = more, is_unsaved = values.boolean(f.is_unsaved), seen = values.number(f.seen) }
-				return true
 			end)
 		end
-		return true
 	end)
 	local known = {} --: is(known, Set(Number))
 	for _, one in pairs(all) do for _, number in pairs(one.texts) do known[number] = true end end
@@ -101,6 +99,7 @@ function M.new(o)
 
 	local function check(ok, why)
 		--: is(ok, Boolean); is(why, Optional(String))
+		--: returns()
 		if ok then return end
 		if not is_failing then o.trouble(why or "") end
 		is_failing = true

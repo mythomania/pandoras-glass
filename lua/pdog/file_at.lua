@@ -33,12 +33,11 @@ local function losses_of(value)
 	--: returns(List(results.Loss))
 	local out = {}
 	--: is(out, List(results.Loss))
-	attempt(function()
+	pcall(function()
 		for i, one in ipairs(values.items(value)) do
 			local f = values.fields(one)
 			out[i] = { what = values.text(f.what), content = nil, why = values.text(f.why), since_unix_seconds = nil }
 		end
-		return true
 	end)
 	return out
 end

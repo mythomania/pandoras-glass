@@ -27,6 +27,7 @@ local Mixer_originals = weak_map() --: is(Mixer_originals, Map(mixing.Mixer, mix
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, "Samples.values")
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -38,6 +39,7 @@ local function values_watcher(watcher)
 end
 local function kind_values_Value(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(values.Value, values.Value))
 	return values_watched.kinds.Value(values_watcher(watcher))
 end
 
@@ -53,10 +55,12 @@ local function sounds_visitor(visitor)
 end
 local function kind_sounds_Samples(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(sounds.Samples, sounds_watched.Samples))
 	return sounds_watched.kinds.Samples(sounds_watcher(watcher))
 end
 local function kind_sounds_Kept(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(sounds.Kept, sounds.Kept))
 	return sounds_watched.kinds.Kept(sounds_watcher(watcher))
 end
 
@@ -67,6 +71,7 @@ function kinds.ToneStep(_)
 end
 function texts.ToneStep(value)
 	--: is(value, mixing.ToneStep)
+	--: returns(String)
 	return watching.fields("ToneStep", watching.field("samples_per_second", watching.number_text(value.samples_per_second)) .. watching.field("first", watching.number_text(value.first)) .. watching.field("count", watching.number_text(value.count)) .. watching.field("hz", watching.number_text(value.hz)))
 end
 
@@ -77,6 +82,7 @@ function kinds.NoiseStep(_)
 end
 function texts.NoiseStep(value)
 	--: is(value, mixing.NoiseStep)
+	--: returns(String)
 	return watching.fields("NoiseStep", watching.field("samples_per_second", watching.number_text(value.samples_per_second)) .. watching.field("count", watching.number_text(value.count)) .. watching.field("seed", watching.number_text(value.seed)) .. watching.field("standard_deviation", watching.number_text(value.standard_deviation)))
 end
 
@@ -93,6 +99,7 @@ function kinds.LouderStep(watcher)
 end
 function texts.LouderStep(value)
 	--: is(value, LouderStep)
+	--: returns(String)
 	return watching.fields("LouderStep", watching.field("samples", sounds_watched.texts.Samples(value.samples)) .. watching.field("first", watching.number_text(value.first)) .. watching.field("times", values_watched.texts.Value(value.times)))
 end
 
@@ -109,6 +116,7 @@ function kinds.MixedStep(watcher)
 end
 function texts.MixedStep(value)
 	--: is(value, MixedStep)
+	--: returns(String)
 	return watching.fields("MixedStep", watching.field("all", watching.list_text(sounds_watched.texts.Samples)(value.all)))
 end
 
@@ -125,6 +133,7 @@ function kinds.FilteredStep(watcher)
 end
 function texts.FilteredStep(value)
 	--: is(value, FilteredStep)
+	--: returns(String)
 	return watching.fields("FilteredStep", watching.field("samples", sounds_watched.texts.Samples(value.samples)) .. watching.field("kept", sounds_watched.texts.Kept(value.kept)) .. watching.field("hz", watching.number_text(value.hz)))
 end
 
@@ -141,6 +150,7 @@ function kinds.RearrangedStep(watcher)
 end
 function texts.RearrangedStep(value)
 	--: is(value, RearrangedStep)
+	--: returns(String)
 	return watching.fields("RearrangedStep", watching.field("samples", sounds_watched.texts.Samples(value.samples)) .. watching.field("channels", watching.list_text(watching.list_text(watching.number_text))(value.channels)))
 end
 
@@ -157,6 +167,7 @@ function kinds.ResampledStep(watcher)
 end
 function texts.ResampledStep(value)
 	--: is(value, ResampledStep)
+	--: returns(String)
 	return watching.fields("ResampledStep", watching.field("samples", sounds_watched.texts.Samples(value.samples)) .. watching.field("samples_per_second", watching.number_text(value.samples_per_second)) .. watching.field("count", watching.number_text(value.count)) .. watching.field("from", watching.number_text(value.from)) .. watching.field("step", watching.number_text(value.step)))
 end
 
@@ -173,6 +184,7 @@ function kinds.StretchedStep(watcher)
 end
 function texts.StretchedStep(value)
 	--: is(value, StretchedStep)
+	--: returns(String)
 	return watching.fields("StretchedStep", watching.field("samples", sounds_watched.texts.Samples(value.samples)) .. watching.field("speed", watching.number_text(value.speed)) .. watching.field("count", watching.number_text(value.count)))
 end
 
@@ -181,6 +193,7 @@ function kinds.Step(watcher)
 	--: returns(watching.Kind(mixing.Step, Step))
 	local function note(value)
 		--: is(value, mixing.Step)
+		--: returns(Step)
 		if value.is == "tone" then return kinds.ToneStep(watcher).note(value)
 		elseif value.is == "noise" then return kinds.NoiseStep(watcher).note(value)
 		elseif value.is == "louder" then return kinds.LouderStep(watcher).note(value)
@@ -194,6 +207,7 @@ function kinds.Step(watcher)
 end
 function texts.Step(value)
 	--: is(value, Step)
+	--: returns(String)
 		if value.is == "tone" then return texts.ToneStep(value)
 		elseif value.is == "noise" then return texts.NoiseStep(value)
 		elseif value.is == "louder" then return texts.LouderStep(value)
@@ -245,11 +259,13 @@ function kinds.Mixer(watcher)
 end
 function texts.Mixer(value)
 	--: is(value, mixing.Mixer)
+	--: returns(String)
 	return watching.fields("Mixer", watching.field("name", watching.quoted(value.name)) .. watching.field("most_off", watching.number_text(value.most_off)))
 end
 function walks.Mixer(value, visitor)
 	--: is(value, mixing.Mixer)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Mixer
 	if take then take(value) end
 end
@@ -264,6 +280,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "sounds.SoundSource.read" then
 		sounds_watched.visit(call, sounds_visitor(visitor))
 	elseif call.does == "mixing.Mixer.why_not" then

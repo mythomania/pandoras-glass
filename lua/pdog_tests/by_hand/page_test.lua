@@ -651,7 +651,7 @@ local function check(kind, cases, scale)
 	--: is(drawn_by, Map(String, raster.Surface))
 	local allowed = {}
 	--: is(allowed, Map(String, Number))
-	local done, why = attempt(function()
+	local done, why = pcall(function()
 		directory.write("base.css", pages.BASE)
 		directory.write("same.css", SAME)
 		directory.write("text", tostring(16 * (scale or 1)))
@@ -779,11 +779,10 @@ local function check(kind, cases, scale)
 			for i = 1, math.min(#wrong, keep_all and #wrong or 12) do first[i] = wrong[i] end
 			error(("%d of %d aren't the same in %s:\n%s"):format(#wrong, #jobs, kind, table.concat(first, "\n")), 0)
 		end
-		return true
 	end)
 	local keep = support.setting("KEEP", 0) ~= 0
 	if not keep then directory.remove() end
-	if not done then error((why or "") .. (keep and "\nThe pages are in " .. directory.path or ""), 0) end
+	if not done then error(why .. (keep and "\nThe pages are in " .. directory.path or ""), 0) end
 end
 
 -- Each word ----------------------------------------------------------------------------------------
@@ -1766,10 +1765,9 @@ local function paint_cases()
 		local sheet = unwritten(other and plain_others() or plain())
 		sheet[name] = looks.over(sheet[name], drawn.says)
 		looks.sheet(sheet)
-		if not attempt(function()
+		if not pcall(function()
 			looks.check(kind, sheet[name] or {})
 			if kind == "table" and not other then looks.check("main", sheet[name] or {}) end
-			return true
 		end) then return end
 
 		cases[#cases + 1] = { name = drawn.name .. " of " .. name .. (other and " among others" or ""), sizes = { 480 }, high = other and 1500 or 700, painted = true,
@@ -1924,7 +1922,7 @@ local function drawn_case(kind, seed)
 				else put_paint(rule, looks.over(rule, one.says)) end
 				rule.line = nil
 				-- What this kind can't look like stays out.
-				if not attempt(function() return pages.css(page, cat) end) then
+				if not pcall(function() return pages.css(page, cat) end) then
 					put_paint(rule, before)
 					rule.when = whens
 				end

@@ -42,6 +42,7 @@ end
 
 local function pattern_of(glob)
 	--: is(glob, String)
+	--: returns(String)
 	return "^" .. glob:gsub("[%^%$%(%)%%%.%[%]%+%-]", "%%%0"):gsub("%*", "[^/]*"):gsub("%?", "[^/]") .. "$"
 end
 
@@ -81,6 +82,7 @@ end
 -- Several numbers are separated by a tab when they are read, and by anything when they are written.
 local function plain(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
 end
 
@@ -197,6 +199,7 @@ return function(options)
 		local function is_overruled(files, with_line)
 			--: is(files, List(Read))
 			--: is(with_line, Boolean)
+			--: returns(Boolean)
 			for _, one in ipairs(files) do
 				if one.name <= options.own_file then return false end
 				if said_in(one, path, true) or not with_line and said_in(one, path, false) then return true end

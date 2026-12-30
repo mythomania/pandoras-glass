@@ -34,12 +34,14 @@ local function text(from)
 end
 local function properties(from)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = wire.map(from, text, values.read_variant)
 	--: is(all, Properties)
 	return all
 end
 local function interfaces(from)
 	--: is(from, wire.Reader)
+	--: returns(Interfaces)
 	local all = wire.map(from, text, properties)
 	--: is(all, Interfaces)
 	return all
@@ -50,14 +52,16 @@ local function read(got, signature, f)
 	--: is(got, Got)
 	--: is(signature, String)
 	if got.message.signature ~= signature then return nil, problems.new("unfit", ("%q came, not %q"):format(got.message.signature, signature)) end
-	local result, why = attempt(function() return f(got.body) end)
-	return result, result == nil and problems.new("unfit", why or "") or nil
+	local worked, result_or_why = pcall(function() return f(got.body) end)
+	if not worked then return nil, problems.new("unfit", result_or_why) end
+	return result_or_why, nil
 end
 
 -- old with what comes next in `from`.
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	for name, value in pairs(old) do all[name] = value end
@@ -68,6 +72,7 @@ end
 -- Whether a PropertiesChanged ends with names of properties that have to be asked for.
 local function has_names(from)
 	--: is(from, wire.Reader)
+	--: returns(Boolean)
 	return #wire.items(from, 4, text) > 0
 end
 
@@ -120,6 +125,7 @@ function M.kept(object, interface, options, none, read_more, tell)
 	--: is(object, Object)
 	--: is(interface, String)
 	--: is(options, services.Options)
+	--: returns(Live)
 	local now = none
 	return follow(object, function(done) return object.read_all(interface, options, done) end, function(heard)
 		return { (object.hear_changes(interface, heard)) }
@@ -165,6 +171,7 @@ function M.objects(object, options, tell)
 	local function with(path, own)
 		--: is(path, String)
 		--: is(own, Optional(Interfaces))
+		--: returns()
 		local all = {}
 		--: is(all, Objects)
 		for key, value in pairs(now) do all[key] = value end
@@ -191,6 +198,7 @@ function M.objects(object, options, tell)
 		--: is(own, Interfaces)
 		local function start(from)
 			--: is(from, String)
+			--: returns()
 			path = from
 			for name, value in pairs(now[from] or {}) do own[name] = value end
 		end

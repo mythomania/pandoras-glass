@@ -23,18 +23,21 @@ local writing = {}
 function writing.aay(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.ay)
 end
 
 function writing.aDuhE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(Number, libc.Descriptor))
+	--: returns()
 	wire.write_map(to, value, calls.writing.u, calls.writing.h)
 end
 
 function writing.aDssE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, String))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, calls.writing.s)
 end
 
@@ -47,6 +50,7 @@ function call.HostCommand(object, cwd_path, argv, fds, envs, flags, options, don
 	--: is(flags, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(HostCommandAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "HostCommand", signature = "ayaaya{uh}a{ss}u", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -70,6 +74,7 @@ function call.HostCommandSignal(object, pid, signal, to_process_group, options, 
 	--: is(to_process_group, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "HostCommandSignal", signature = "uub", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -82,6 +87,7 @@ end
 function hear.HostCommandExited(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(HostCommandExitedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "HostCommandExited", "uu", function(from)
 		--: is(from, wire.Reader)
 		local all = { pid = from:u(), exit_status = from:u() }
@@ -94,6 +100,7 @@ function read.version(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
 end
 
@@ -128,6 +135,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

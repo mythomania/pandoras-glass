@@ -207,6 +207,7 @@ function M.new()
 		end
 		local function look_around(kind, name, number)
 			--: is(kind, String); is(name, String); is(number, Number)
+			--: returns()
 			for _, own_name in ipairs({ kind .. "=" .. name, kind }) do
 				local own = by_range[own_name]
 				if own then own.around(number, look) end

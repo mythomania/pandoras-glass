@@ -81,6 +81,7 @@ function M.start(options, arguments, hearing)
 
 	local function hear(text)
 		--: is(text, String)
+		--: returns()
 		local message = json.read(text, DEEPEST)
 		if not message then return end
 		local id = M.number(message, "id")
@@ -113,6 +114,7 @@ function M.start(options, arguments, hearing)
 	local own = run
 	local function ask(method, params, more, told)
 		--: is(method, String); is(params, Fields); is(more, Fields); is(told, Told)
+		--: returns()
 		count = count + 1
 		waiting[count] = told
 		local message = { id = count, method = method, params = M.object(params) } --: is(message, Fields)

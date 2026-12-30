@@ -74,6 +74,7 @@ end
 -- Whether lengths and plain numbers aren't added to each other.
 local function fits(a, b)
 	--: is(a, Sum); is(b, Sum)
+	--: returns(Boolean)
 	return (plain(a) ~= nil) == (plain(b) ~= nil)
 end
 
@@ -99,6 +100,7 @@ end
 
 local function sign_at(words, at)
 	--: is(words, List(Word)); is(at, Number)
+	--: returns(String, Number, Boolean)
 	local word = words[at]
 	local is_spaced = word ~= nil and word.kind == "space"
 	if is_spaced then at = at + 1 end

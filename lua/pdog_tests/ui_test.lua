@@ -33,6 +33,7 @@ local glyphs = support.glyphs()
 
 local function eq(got, want, what)
 	--: is(what, Optional(String))
+	--: returns()
 	if got ~= want then error((what or "") .. ": expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
 end
 
@@ -285,7 +286,7 @@ function T.selecting_with_the_mouse_is_shown()
 	assert(field.stamp > stamp, "told that it is another")
 	t:settle()
 	t.input:up(60, 10) t:settle()
-	assert((field.on:selected_text() or ""):find("^some"))
+	assert(((field.on:selected_text() or ""):find("^some")))
 	-- The middle button puts it where one presses.
 	typing.of(field):move_end(false)
 	t.input:down(290, 10, "middle", mouse) t:settle()
@@ -661,11 +662,10 @@ end
 
 function T.a_trial_finds_names_used_twice_and_what_wasnt_noted()
 	--: returns()
-	local ok, why = attempt(function()
+	local ok, why = pcall(function()
 		start(function() return column({ part("a", words, "x"), part("a", words, "y") }) end)
-		return true
 	end)
-	eq(ok, nil) assert((why or ""):find("two elements are called /a", 1, true), why)
+	eq(ok, false) assert((why or ""):find("two elements are called /a", 1, true), why or "")
 	local text = "before"
 	local function shows()
 		--: returns(elements.Element)
@@ -673,11 +673,10 @@ function T.a_trial_finds_names_used_twice_and_what_wasnt_noted()
 	end
 	local t = start(function() return column({ part("p", shows) }) end)
 	text = "after"
-	ok, why = attempt(function()
+	ok, why = pcall(function()
 		t:settle()
-		return true
 	end)
-	eq(ok, nil) assert((why or ""):find("not shown: ", 1, true), why)
+	eq(ok, false) assert((why or ""):find("not shown: ", 1, true), why or "")
 end
 
 -- Two UIs show the same place, or each its own; only the program says which.

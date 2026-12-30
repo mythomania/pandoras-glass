@@ -272,6 +272,7 @@ end
 
 local function with_keyword(content, name, value)
 	--: is(content, String); is(name, String); is(value, String)
+	--: returns(String)
 	local top = top_of(content)
 	for _, line in ipairs(top.keywords) do
 		if line.name ~= name then continue end

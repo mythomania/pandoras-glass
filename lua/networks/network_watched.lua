@@ -30,6 +30,7 @@ function kinds.NetworkKind(_)
 end
 function texts.NetworkKind(value)
 	--: is(value, network.NetworkKind)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -40,6 +41,7 @@ function kinds.Protection(_)
 end
 function texts.Protection(value)
 	--: is(value, network.Protection)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -50,6 +52,7 @@ function kinds.InIt(_)
 end
 function texts.InIt(_)
 	--: is(_, network.InIt)
+	--: returns(String)
 	return "InIt"
 end
 
@@ -86,11 +89,13 @@ function kinds.NeedsPassword(watcher)
 end
 function texts.NeedsPassword(value)
 	--: is(value, network.NeedsPassword)
+	--: returns(String)
 	return watching.fields("NeedsPassword", watching.field("is_first", watching.boolean_text(value.is_first)))
 end
 function walks.NeedsPassword(value, visitor)
 	--: is(value, network.NeedsPassword)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.NeedsPassword
 	if take then take(value) end
 end
@@ -100,11 +105,13 @@ function kinds.Joined(watcher)
 	--: returns(watching.Kind(network.Joined, network.Joined))
 	local function unwrap(value)
 		--: is(value, network.Joined)
+		--: returns(network.Joined)
 		if value.is == "joined" then return kinds.InIt(watcher).unwrap(value)
 		else return kinds.NeedsPassword(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, network.Joined)
+		--: returns(network.Joined)
 		if value.is == "joined" then return kinds.InIt(watcher).wrap(value)
 		else return kinds.NeedsPassword(watcher).wrap(value) end
 	end
@@ -112,12 +119,14 @@ function kinds.Joined(watcher)
 end
 function texts.Joined(value)
 	--: is(value, network.Joined)
+	--: returns(String)
 		if value.is == "joined" then return texts.InIt(value)
 		else return texts.NeedsPassword(value) end
 end
 function walks.Joined(value, visitor)
 	--: is(value, network.Joined)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "joined" then return
 		else walks.NeedsPassword(value, visitor) end
 end
@@ -167,11 +176,13 @@ function kinds.Network(watcher)
 end
 function texts.Network(value)
 	--: is(value, network.Network)
+	--: returns(String)
 	return watching.fields("Network", watching.field("name", watching.quoted(value.name)) .. watching.field("of_kind", texts.NetworkKind(value.of_kind)) .. watching.field("is_joined", watching.boolean_text(value.is_joined)) .. watching.field("is_known", watching.boolean_text(value.is_known)) .. watching.field("is_in_reach", watching.boolean_text(value.is_in_reach)) .. watching.field("strength", watching.optional_text(watching.number_text)(value.strength)) .. watching.field("protection", texts.Protection(value.protection)))
 end
 function walks.Network(value, visitor)
 	--: is(value, network.Network)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Network
 	if take then take(value) end
 end
@@ -212,11 +223,13 @@ function kinds.Radio(watcher)
 end
 function texts.Radio(_)
 	--: is(_, network.Radio)
+	--: returns(String)
 	return "Radio"
 end
 function walks.Radio(value, visitor)
 	--: is(value, network.Radio)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Radio
 	if take then take(value) end
 end
@@ -260,11 +273,13 @@ function kinds.Networks(watcher)
 end
 function texts.Networks(value)
 	--: is(value, network.Networks)
+	--: returns(String)
 	return watching.fields("Networks", watching.field("radio", watching.optional_text(texts.Radio)(value.radio)))
 end
 function walks.Networks(value, visitor)
 	--: is(value, network.Networks)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Networks
 	if take then take(value) end
 	watching.walk_optional(walks.Radio)(value.radio, visitor)
@@ -301,6 +316,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "network.NeedsPassword.go_on" then
 		walks.NeedsPassword(call.on, visitor)
 		watching.walk_result(walks.Joined)(call.result, visitor)

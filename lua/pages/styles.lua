@@ -50,6 +50,7 @@ local SPECIFICITY = 1e6
 
 local function has_var(words)
 	--: is(words, List(Word))
+	--: returns(Boolean)
 	for _, word in ipairs(words) do if word.kind == "function" and word.text == "var" then return true end end
 	return false
 end
@@ -89,6 +90,7 @@ function M.open(page, options)
 		end
 		local function prepared(list)
 			--: is(list, List(css.Declaration))
+			--: returns(List(Prepared))
 			local out = {}
 			--: is(out, List(Prepared))
 			for _, one in ipairs(list) do
@@ -100,6 +102,7 @@ function M.open(page, options)
 		local rules
 		local function with(condition, inner, list, around, deeper)
 			--: is(condition, Condition); is(inner, List(css.Rule)); is(list, List(css.Declaration)); is(around, Optional(List(Word))); is(deeper, List(Condition))
+			--: returns()
 			local more = {}
 			--: is(more, List(Condition))
 			for i, one in ipairs(deeper) do more[i] = one end
@@ -233,6 +236,7 @@ end
 
 function M.ask(sheets, address, in_sheet, options, seen, read)
 	--: is(sheets, Sheets); is(address, String); is(in_sheet, String); is(options, Options); is(seen, Set(String)); is(read, Function({ String }, {}))
+	--: returns()
 	local key = in_sheet .. "\0" .. address
 	-- A sheet that asks for itself has nothing new.
 	if in_sheet ~= "" and seen[key] then return end
@@ -260,6 +264,7 @@ function M.nested(prelude, around)
 	--: is(out, List(Word))
 	local function put(kind, text)
 		--: is(kind, String); is(text, String)
+		--: returns()
 		out[#out + 1] = { kind = kind, text = text, number = 0, unit = "", from = 0, to = 0, is_whole = false }
 	end
 	local function put_around()
@@ -375,6 +380,7 @@ end
 
 local function add_to(map, key, one)
 	--: is(map, Map(String, List(Active))); is(key, String); is(one, Active)
+	--: returns()
 	local all = map[key]
 	if all then all[#all + 1] = one else map[key] = { one } end
 end
@@ -422,10 +428,12 @@ function M.at(sheets, setting)
 	-- The rules about an element, or about what is beside it.
 	local function rules_of(element)
 		--: is(element, Element)
+		--: returns(List(Match))
 		local out = {}
 		--: is(out, List(Match))
 		local function look(all)
 			--: is(all, Optional(List(Active)))
+			--: returns()
 			for _, one in ipairs(all or {}) do
 				local answer = selectors.match(one.rule.selector, element, is_loose)
 				if answer ~= "no" then out[#out + 1] = { active = one, answer = answer } end
@@ -509,6 +517,7 @@ function M.at(sheets, setting)
 		--: is(marks, List(Mark)); is(marked, Set(Number))
 		local function note(hit, is_pointed, what)
 			--: is(hit, Hit); is(is_pointed, Boolean); is(what, Optional(String))
+			--: returns()
 			local mark = mark_of(hit.declaration, hit.why, is_pointed, what)
 			if not marked[mark.id] then
 				marked[mark.id] = true
@@ -653,6 +662,7 @@ function M.at(sheets, setting)
 		--: is(hits, List(Hit))
 		local function put(declaration, tier, specificity, order, answer, why)
 			--: is(declaration, Prepared); is(tier, Number); is(specificity, Number); is(order, Number); is(answer, selectors.Answer); is(why, String)
+			--: returns()
 			if declaration.is_important then tier = tier == 0 and 7 or tier + 2 end
 			hits[#hits + 1] = { priority = tier * TIER + specificity, order = order, declaration = declaration, answer = answer, why = why }
 		end
@@ -686,6 +696,7 @@ function M.at(sheets, setting)
 
 	local function key_of(parent, found, of)
 		--: is(parent, Computed); is(found, List(Match)); is(of, String)
+		--: returns(String)
 		local parts = { of, ("%d"):format(parent.id) }
 		--: is(parts, List(String))
 		for _, one in ipairs(found) do parts[#parts + 1] = one.active.rule.id .. one.answer end

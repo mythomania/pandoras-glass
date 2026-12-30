@@ -27,6 +27,7 @@ local SAME = 0.01
 
 local function plain(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	return text ~= "" and text ~= "unknown" and text or nil
 end
 

@@ -75,6 +75,7 @@ end
 
 local function pixels(length)
 	--: is(length, Number)
+	--: returns(String)
 	return math.floor(length + 0.5) .. "px"
 end
 
@@ -100,6 +101,7 @@ function M.new(browser, bridge, shared)
 	end
 	local function set_copied(offered)
 		--: is(offered, Optional(selections.Offered))
+		--: returns()
 		local before = copied
 		copied = offered
 		local ended = before and before.ended
@@ -110,6 +112,7 @@ function M.new(browser, bridge, shared)
 	-- Dropped beside what takes it, a file would be opened instead of the page.
 	local function refuse(e)
 		--: is(e, browsers.DragEvent)
+		--: returns()
 		local data = e.dataTransfer
 		if e.defaultPrevented or not data then return end
 		for _, mime in ipairs(data.types) do
@@ -157,6 +160,7 @@ function M.new(browser, bridge, shared)
 		local chooser_noted = changes.new()
 		local function open_chooser(which)
 			--: is(which, Optional(String))
+			--: returns()
 			chooser = which
 			local button = nil --: is(button, Optional(browsers.Element))
 			-- As ui.markup writes the key into an id.
@@ -485,6 +489,7 @@ function M.new(browser, bridge, shared)
 
 		local function take(given)
 			--: is(given, selections.Given)
+			--: returns()
 			passing.take(given)
 			passing.over(false)
 		end
@@ -499,6 +504,7 @@ function M.new(browser, bridge, shared)
 		end, { signal = signal })
 		local function under(e)
 			--: is(e, browsers.DragEvent)
+			--: returns()
 			local x, y = inside(e.clientX, e.clientY)
 			if passing.under then passing.under(at(x, y), x, y) end
 		end
@@ -620,6 +626,7 @@ function M.new(browser, bridge, shared)
 				local out, slots = {}, {} --: is(out, List(things.Item)); is(slots, List(Number))
 				local function add(one, slot)
 					--: is(one, markings.Item); is(slot, Number)
+					--: returns()
 					out[#out + 1] = { states = one.is_destructive and { "destructive" } or nil, key = one.id, text = one.label, press = function() chosen("run", one.id, slot) end }
 				end
 				for slot in pairs(in_slots) do slots[#slots + 1] = slot end

@@ -23,6 +23,7 @@ function M.new(browser, framed, types)
 	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local name = around.thing.name
 		if not formatted.is_pdf(name) then return told(nil) end
 		if not framed then

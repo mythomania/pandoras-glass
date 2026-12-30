@@ -48,6 +48,7 @@ Cover.__index = Cover
 
 function M.new(memory, w)
 	--: is(memory, memories.Memory)
+	--: returns(Cover)
 	return setmetatable({ memory = memory, w = w, acc = memory.Floats(area.stride(w)), other = nil }, Cover)
 end
 
@@ -73,6 +74,7 @@ BoxRows.__index = BoxRows
 
 function Cover:box(b)
 	--: is(b, Box)
+	--: returns(BoxRows)
 	local r = M.fitting(b)
 	local upper, lower = max(r.tly, r.try), max(r.bly, r.bry)
 	local is = { kind = "box", at = b, r = r }
@@ -87,6 +89,7 @@ end
 local function arc(acc, w, y, cx, cy, rx, ry, ya, yb, down)
 	--: is(acc, Floats)
 	--: is(down, Boolean)
+	--: returns()
 	-- The angles at the two heights. The arc between them is split into chords with an error
 	-- of less than 1/250 pixel.
 	local from, to = acos(max(-1, min(1, (ya - cy) / ry))), acos(max(-1, min(1, (yb - cy) / ry)))
@@ -104,6 +107,7 @@ end
 local function side(acc, w, y, x, top, bottom, rx, ry, qx, qy, down)
 	--: is(acc, Floats)
 	--: is(down, Boolean)
+	--: returns()
 	local ya, yb = max(y, top), min(y + 1, bottom)
 	local ta, tb = top + ry, bottom - qy
 	if ry > 0 and ya < ta then arc(acc, w, y, x + rx, ta, -rx, -ry, ya, min(yb, ta), down) end
@@ -123,6 +127,7 @@ end
 
 function BoxRows:row(y, out, x0, x1)
 	--: is(out, Doubles)
+	--: returns(Number, Number, Number, Number, Number)
 	local bx0, bx1, high = self.x0, self.x1, min(y + 1, self.y1) - max(y, self.y0)
 	local a, b = max(x0, floor(bx0)), min(x1, ceil(bx1))
 	if high <= 0 or a >= b then return x0, x0, x0, x0, 0 end
@@ -193,6 +198,7 @@ M.REACH = 3
 -- Corners are cut into slices of equal angle; the part between the corners is a single slice.
 function Cover:soft(b, sigma)
 	--: is(b, Box)
+	--: returns(SoftRows)
 	local r = M.fitting(b)
 	-- A pixel shows the mean over its area, which is equivalent to an additional blur with
 	-- a deviation of 1 / sqrt(12).
@@ -248,6 +254,7 @@ end
 
 function SoftRows:row(y, out, x0, x1)
 	--: is(out, Doubles)
+	--: returns(Number, Number, Number, Number, Number)
 	local a, b = max(x0, self.a), min(x1, self.b)
 	if a >= b or y + 1 <= self.y0 or y >= self.y1 then return x0, x0, x0, x0, 0 end
 	local t = self.table
@@ -286,6 +293,7 @@ MaskRows.__index = MaskRows
 function Cover:outline(contours, by, x0, y0, x1, y1)
 	--: is(contours, List(harfbuzz.Contour))
 	--: is(by, Affine)
+	--: returns(MaskRows)
 	local w, h = max(0, x1 - x0), max(0, y1 - y0)
 	local shape = area.shape(self.memory, contours, area.every)
 	local at = shape.at
@@ -301,6 +309,7 @@ end
 
 function MaskRows:row(y, out, x0, x1)
 	--: is(out, Doubles)
+	--: returns(Number, Number, Number, Number, Number)
 	local a, b = max(x0, self.x0), min(x1, self.x1)
 	if y < self.y0 or y >= self.y1 or a >= b then return x0, x0, x0, x0, 0 end
 	local acc, o = self.acc, (y - self.y0) * self.stride - self.x0
@@ -340,6 +349,7 @@ BentRows.__index = BentRows
 function Cover:bent(source, x0, y0, x1, y1, by, w, h)
 	--: is(source, Source)
 	--: is(by, Affine)
+	--: returns(BentRows)
 	-- With an empty border, for samples outside of the source.
 	local mask, line = self.memory.Floats((w + 2) * (h + 2)), self.memory.Doubles(max(1, w))
 	for y = 0, h - 1 do
@@ -365,6 +375,7 @@ M.between = between
 
 function BentRows:row(y, out, x0, x1)
 	--: is(out, Doubles)
+	--: returns(Number, Number, Number, Number, Number)
 	if y < self.y0 or y >= self.y1 then return x0, x0, x0, x0, 0 end
 	local by, mask, w, h = self.by, self.mask, self.w, self.h
 	-- In pixels of the mask, with their centers at whole numbers.
@@ -397,6 +408,7 @@ function Cover:without(source, hole, nested)
 	--: is(source, Source)
 	--: is(hole, Source)
 	--: is(nested, Boolean)
+	--: returns(HoleRows)
 	local line = self.other
 	if not line then
 		line = self.memory.Doubles(self.w)
@@ -409,6 +421,7 @@ end
 
 function HoleRows:row(y, out, x0, x1)
 	--: is(out, Doubles)
+	--: returns(Number, Number, Number, Number, Number)
 	local source, hole, line, nested = self.source, self.hole, self.line, self.nested
 	local a, b, m0, m1, v = source:row(y, out, x0, x1)
 	if a >= b then return a, b, m0, m1, v end

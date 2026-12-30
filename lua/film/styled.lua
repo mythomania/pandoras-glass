@@ -37,6 +37,7 @@ end
 -- SSA, and \a, count 1 to 3 below, from 5 on above and from 9 on in the middle.
 local function old_place(n)
 	--: is(n, Number)
+	--: returns(Number)
 	local column = n % 4
 	if n < 1 or n > 11 or column == 0 then return 2 end
 	return column + (n > 8 and 3 or n > 4 and 6 or 0)
@@ -70,6 +71,7 @@ local function styles(head)
 				for i, value in ipairs(values) do by_name[names[i] or ""] = value end
 				local function is_on(name)
 					--: is(name, String)
+					--: returns(Boolean)
 					return (tonumber(by_name[name]) or 0) ~= 0
 				end
 				local n = tonumber(by_name.alignment) or 2
@@ -128,6 +130,7 @@ local function styled(event, all)
 	-- One of the tags between { and }. Without a value, it's the style's again.
 	local function tag(what)
 		--: is(what, String)
+		--: returns()
 		local own = style.look
 		local letter, on = what:match("^([bius])%s*(%d*)%s*$")
 		local color = what:match("^1?c%s*(.*)$")

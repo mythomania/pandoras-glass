@@ -28,6 +28,7 @@ local function u32(v) return u16(floor(v / 65536)) .. u16(v % 65536) end
 -- The number of `size` bytes at offset o of a table.
 local function read(t, o, size)
 	--: is(t, Table)
+	--: returns(Optional(Number))
 	local bytes = t:part(o, size)
 	return bytes and number(bytes, 0, size)
 end
@@ -42,6 +43,7 @@ end
 
 local function text(t, from, count)
 	--: is(t, Table)
+	--: returns(Optional(String))
 	local bytes = t:part(from, count)
 	return bytes and bytes:text(0, count)
 end
@@ -60,6 +62,7 @@ local function has(flags, bit) return floor(flags / bit) % 2 == 1 end
 local function renumbered(outline, id_of)
 	--: is(outline, String)
 	--: is(id_of, Function({ Number }, { Number }))
+	--: returns(Optional(String))
 	local high = outline:byte(1)
 	if not high or high < 128 then return outline end -- not a composite
 	local parts, at, done = {}, 11, 1
@@ -80,6 +83,7 @@ end
 -- Items that follow each other, and their offsets, one more than there are items.
 local function packed(items)
 	--: is(items, List(String))
+	--: returns(String, String)
 	local offsets, at = { u32(0) }, 0
 	for _, item in ipairs(items) do
 		at = at + #item
@@ -115,6 +119,7 @@ local function glyf_reader(tables, count)
 	-- What lies between two offsets of a table; "" where there's nothing.
 	local function item(t, from, to, base)
 		--: is(t, Table)
+		--: returns(Optional(String))
 		if from >= to or base + to > t.size then return "" end
 		return text(t, base + from, to - from)
 	end
@@ -190,6 +195,7 @@ local CHARSTRING_TYPE, FD_ARRAY, FD_SELECT = 256 + 6, 256 + 36, 256 + 37
 -- Real numbers and what is blended from masters are nil in the list.
 local function dictionary(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(Map(Number, Map(Number, Number))))
 	local found, list, count = {}, {}, 0
 	--: is(found, Map(Number, Map(Number, Number)))
 	--: is(list, Map(Number, Number))
@@ -265,6 +271,7 @@ end
 local function index_item(t, index, i)
 	--: is(t, Table)
 	--: is(index, Index)
+	--: returns(Optional(String))
 	if i >= index.count then return nil end
 	local from, to = read_pair(t, index.offsets + i * index.offset_size, index.offset_size)
 	if not from or not to or from < 1 or from > to then return nil end
@@ -274,6 +281,7 @@ end
 -- An INDEX of one item.
 local function index_of(item, count_size)
 	--: is(item, String)
+	--: returns(String)
 	return (count_size == 4 and u32(1) or u16(1)) .. char(4) .. u32(1) .. u32(#item + 1) .. item
 end
 

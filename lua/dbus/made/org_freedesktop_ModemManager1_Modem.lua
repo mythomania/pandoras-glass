@@ -156,12 +156,14 @@ end
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
 function writing.SuuE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_uu)
+	--: returns()
 	to:struct()
 	to:u(value.item1)
 	to:u(value.item2)
@@ -170,6 +172,7 @@ end
 function writing.au(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Number))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.u)
 end
 
@@ -178,6 +181,7 @@ function call.Enable(object, enable, options, done)
 	--: is(enable, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Enable", signature = "b", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -189,6 +193,7 @@ function call.ListBearers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(ListBearersAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ListBearers", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ao", function(from)
 		--: is(from, wire.Reader)
@@ -203,6 +208,7 @@ function call.CreateBearer(object, properties, options, done)
 	--: is(properties, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(CreateBearerAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CreateBearer", signature = "a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -220,6 +226,7 @@ function call.DeleteBearer(object, bearer, options, done)
 	--: is(bearer, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "DeleteBearer", signature = "o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -231,6 +238,7 @@ function call.Reset(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Reset", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -240,6 +248,7 @@ function call.FactoryReset(object, code, options, done)
 	--: is(code, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "FactoryReset", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -252,6 +261,7 @@ function call.SetPowerState(object, state, options, done)
 	--: is(state, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetPowerState", signature = "u", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -264,6 +274,7 @@ function call.SetCurrentCapabilities(object, capabilities, options, done)
 	--: is(capabilities, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetCurrentCapabilities", signature = "u", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -276,6 +287,7 @@ function call.SetCurrentModes(object, modes, options, done)
 	--: is(modes, Struct_uu)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetCurrentModes", signature = "(uu)", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -288,6 +300,7 @@ function call.SetCurrentBands(object, bands, options, done)
 	--: is(bands, List(Number))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetCurrentBands", signature = "au", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -300,6 +313,7 @@ function call.SetPrimarySimSlot(object, sim_slot, options, done)
 	--: is(sim_slot, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetPrimarySimSlot", signature = "u", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -311,6 +325,7 @@ function call.GetCellInfo(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetCellInfoAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetCellInfo", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "aa{sv}", function(from)
 		--: is(from, wire.Reader)
@@ -326,6 +341,7 @@ function call.Command(object, cmd, timeout, options, done)
 	--: is(timeout, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(CommandAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Command", signature = "su", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -342,6 +358,7 @@ end
 function hear.StateChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(StateChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "StateChanged", "iiu", function(from)
 		--: is(from, wire.Reader)
 		local all = { old = from:i(), new = from:i(), reason = from:u() }
@@ -354,6 +371,7 @@ function read.Sim(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Sim", "o", calls.reading.o, options, done)
 end
 
@@ -361,6 +379,7 @@ function read.SimSlots(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SimSlots", "ao", reading.ao, options, done)
 end
 
@@ -368,6 +387,7 @@ function read.PrimarySimSlot(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PrimarySimSlot", "u", calls.reading.u, options, done)
 end
 
@@ -375,6 +395,7 @@ function read.Bearers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Bearers", "ao", reading.ao, options, done)
 end
 
@@ -382,6 +403,7 @@ function read.SupportedCapabilities(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Number)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SupportedCapabilities", "au", reading.au, options, done)
 end
 
@@ -389,6 +411,7 @@ function read.CurrentCapabilities(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CurrentCapabilities", "u", calls.reading.u, options, done)
 end
 
@@ -396,6 +419,7 @@ function read.MaxBearers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "MaxBearers", "u", calls.reading.u, options, done)
 end
 
@@ -403,6 +427,7 @@ function read.MaxActiveBearers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "MaxActiveBearers", "u", calls.reading.u, options, done)
 end
 
@@ -410,6 +435,7 @@ function read.MaxActiveMultiplexedBearers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "MaxActiveMultiplexedBearers", "u", calls.reading.u, options, done)
 end
 
@@ -417,6 +443,7 @@ function read.Manufacturer(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Manufacturer", "s", calls.reading.s, options, done)
 end
 
@@ -424,6 +451,7 @@ function read.Model(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Model", "s", calls.reading.s, options, done)
 end
 
@@ -431,6 +459,7 @@ function read.Revision(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Revision", "s", calls.reading.s, options, done)
 end
 
@@ -438,6 +467,7 @@ function read.CarrierConfiguration(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CarrierConfiguration", "s", calls.reading.s, options, done)
 end
 
@@ -445,6 +475,7 @@ function read.CarrierConfigurationRevision(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CarrierConfigurationRevision", "s", calls.reading.s, options, done)
 end
 
@@ -452,6 +483,7 @@ function read.HardwareRevision(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "HardwareRevision", "s", calls.reading.s, options, done)
 end
 
@@ -459,6 +491,7 @@ function read.DeviceIdentifier(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DeviceIdentifier", "s", calls.reading.s, options, done)
 end
 
@@ -466,6 +499,7 @@ function read.Device(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Device", "s", calls.reading.s, options, done)
 end
 
@@ -473,6 +507,7 @@ function read.Physdev(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Physdev", "s", calls.reading.s, options, done)
 end
 
@@ -480,6 +515,7 @@ function read.Drivers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Drivers", "as", reading.as, options, done)
 end
 
@@ -487,6 +523,7 @@ function read.Plugin(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Plugin", "s", calls.reading.s, options, done)
 end
 
@@ -494,6 +531,7 @@ function read.PrimaryPort(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PrimaryPort", "s", calls.reading.s, options, done)
 end
 
@@ -501,6 +539,7 @@ function read.Ports(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_su)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Ports", "a(su)", reading.aSsuE, options, done)
 end
 
@@ -508,6 +547,7 @@ function read.EquipmentIdentifier(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "EquipmentIdentifier", "s", calls.reading.s, options, done)
 end
 
@@ -515,6 +555,7 @@ function read.UnlockRequired(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "UnlockRequired", "u", calls.reading.u, options, done)
 end
 
@@ -522,6 +563,7 @@ function read.UnlockRetries(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Map(Number, Number)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "UnlockRetries", "a{uu}", reading.aDuuE, options, done)
 end
 
@@ -529,6 +571,7 @@ function read.State(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "State", "i", calls.reading.i, options, done)
 end
 
@@ -536,6 +579,7 @@ function read.StateFailedReason(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "StateFailedReason", "u", calls.reading.u, options, done)
 end
 
@@ -543,6 +587,7 @@ function read.AccessTechnologies(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "AccessTechnologies", "u", calls.reading.u, options, done)
 end
 
@@ -550,6 +595,7 @@ function read.SignalQuality(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Struct_ub), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SignalQuality", "(ub)", reading.SubE, options, done)
 end
 
@@ -557,6 +603,7 @@ function read.OwnNumbers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OwnNumbers", "as", reading.as, options, done)
 end
 
@@ -564,6 +611,7 @@ function read.PowerState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PowerState", "u", calls.reading.u, options, done)
 end
 
@@ -571,6 +619,7 @@ function read.SupportedModes(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_uu)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SupportedModes", "a(uu)", reading.aSuuE, options, done)
 end
 
@@ -578,6 +627,7 @@ function read.CurrentModes(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Struct_uu), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CurrentModes", "(uu)", reading.SuuE, options, done)
 end
 
@@ -585,6 +635,7 @@ function read.SupportedBands(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Number)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SupportedBands", "au", reading.au, options, done)
 end
 
@@ -592,6 +643,7 @@ function read.CurrentBands(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Number)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CurrentBands", "au", reading.au, options, done)
 end
 
@@ -599,6 +651,7 @@ function read.SupportedIpFamilies(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SupportedIpFamilies", "u", calls.reading.u, options, done)
 end
 
@@ -843,6 +896,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

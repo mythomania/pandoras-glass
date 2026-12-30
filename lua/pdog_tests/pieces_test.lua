@@ -13,6 +13,7 @@ local BITS = { "a", "word ", "\n", "\r\n", "\r", "é", "日本", "👩", "\128\1
 
 local function deep(all)
 	--: is(all, pieces.Pieces)
+	--: returns(Number)
 	return math.max(1, all.height)
 end
 

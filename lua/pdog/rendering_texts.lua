@@ -45,6 +45,7 @@ end
 local PICTURES = { "\137PNG", "\255\216\255", "GIF8", "BM" } --: is(PICTURES, List(String))
 local function is_picture(bytes)
 	--: is(bytes, String)
+	--: returns(Boolean)
 	for _, one in ipairs(PICTURES) do if bytes:sub(1, #one) == one then return true end end
 	return bytes:sub(1, 4) == "RIFF" and bytes:sub(9, 12) == "WEBP" or bytes:sub(5, 8) == "ftyp" or recognizing.picture(bytes) == "SVG"
 end

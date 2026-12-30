@@ -47,6 +47,7 @@ return function(tools, service)
 		end
 		local function give_up(result)
 			--: is(result, results.Result(nearby.Pairing))
+			--: returns()
 			if ended then return end
 			device_made.call.cancelPairing(device, OPTIONS, function() end)
 			finish(result)
@@ -58,6 +59,7 @@ return function(tools, service)
 		end } --: is(stopped, results.Running)
 		local function fail(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			finish(trouble)
 		end
 		stop_state = device_made.hear.pairStateChanged(device, function(signal, problem)

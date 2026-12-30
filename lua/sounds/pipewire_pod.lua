@@ -12,6 +12,7 @@ local NONE, ID, INT, LONG, STRING, STRUCT = 1, 3, 4, 5, 8, 14
 
 local function word(v)
 	--: is(v, Number)
+	--: returns(String)
 	v = v % 4294967296
 	return char(v % 256, floor(v / 256) % 256, floor(v / 65536) % 256, floor(v / 16777216))
 end
@@ -19,6 +20,7 @@ M.word = word
 
 local function pod(kind, body)
 	--: is(kind, Number); is(body, String)
+	--: returns(String)
 	return word(#body) .. word(kind) .. body .. ("\0"):rep(-#body % 8)
 end
 
@@ -26,15 +28,18 @@ function M.int(v) return pod(INT, word(v)) end
 function M.id(v) return pod(ID, word(v)) end
 function M.text(s)
 	--: is(s, String)
+	--: returns(String)
 	return pod(STRING, s .. "\0")
 end
 M.none = pod(NONE, "")
 function M.struct(parts)
 	--: is(parts, List(String))
+	--: returns(String)
 	return pod(STRUCT, table.concat(parts))
 end
 function M.dict(map)
 	--: is(map, Map(String, String))
+	--: returns(String)
 	local parts, count = {}, 0 --: is(parts, List(String))
 	for key, text in pairs(map) do
 		count = count + 1
@@ -49,6 +54,7 @@ Reader.__index = Reader
 -- The number in the four bytes from pos.
 local function read_word(s, pos)
 	--: is(s, String); is(pos, Number)
+	--: returns(Number)
 	local a, b, c, d = s:byte(pos, pos + 3)
 	if not (a and b and c and d) then error("a message is incomplete") end
 	return a + b * 256 + c * 65536 + d * 16777216
@@ -58,6 +64,7 @@ M.read_word = read_word
 -- Where the content of the next value begins and how long it is, if it is of this kind (nil: of any), and goes past it.
 function Reader:take(kind)
 	--: is(kind, Optional(Number))
+	--: returns(Number, Number, Number)
 	local s, pos = self.bytes, self.pos
 	local size, own = read_word(s, pos), read_word(s, pos + 4)
 	if kind and own ~= kind or pos + 8 + size - 1 > self.last then error("a message isn't as the protocol says") end

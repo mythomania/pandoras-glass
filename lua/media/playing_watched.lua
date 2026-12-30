@@ -39,6 +39,7 @@ local Player_originals = weak_map() --: is(Player_originals, Map(playing.Player,
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -62,6 +63,7 @@ local function images_watcher(watcher)
 end
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Image, images_watched.Image))
 	return images_watched.kinds.Image(images_watcher(watcher))
 end
 
@@ -99,10 +101,12 @@ local function films_visitor(visitor)
 end
 local function kind_films_Line(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(films.Line, films_watched.Line))
 	return films_watched.kinds.Line(films_watcher(watcher))
 end
 local function kind_films_Chapter(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(films.Chapter, films.Chapter))
 	return films_watched.kinds.Chapter(films_watcher(watcher))
 end
 
@@ -113,6 +117,7 @@ function kinds.Choice(_)
 end
 function texts.Choice(value)
 	--: is(value, playing.Choice)
+	--: returns(String)
 	return watching.fields("Choice", watching.field("language", watching.optional_text(watching.quoted)(value.language)) .. watching.field("title", watching.optional_text(watching.quoted)(value.title)))
 end
 
@@ -129,6 +134,7 @@ function kinds.Seen(watcher)
 end
 function texts.Seen(value)
 	--: is(value, Seen)
+	--: returns(String)
 	return watching.fields("Seen", watching.field("image", watching.optional_text(images_watched.texts.Image)(value.image)) .. watching.field("lines", watching.list_text(films_watched.texts.Line)(value.lines)) .. watching.field("at_seconds", watching.number_text(value.at_seconds)) .. watching.field("is_playing", watching.boolean_text(value.is_playing)) .. watching.field("is_over", watching.boolean_text(value.is_over)) .. watching.field("problem", watching.optional_text(watching.quoted)(value.problem)))
 end
 
@@ -233,11 +239,13 @@ function kinds.Player(watcher)
 end
 function texts.Player(value)
 	--: is(value, playing.Player)
+	--: returns(String)
 	return watching.fields("Player", watching.field("seconds", watching.number_text(value.seconds)) .. watching.field("sounds", watching.list_text(texts.Choice)(value.sounds)) .. watching.field("subtitles", watching.list_text(texts.Choice)(value.subtitles)) .. watching.field("chapters", watching.list_text(films_watched.texts.Chapter)(value.chapters)))
 end
 function walks.Player(value, visitor)
 	--: is(value, playing.Player)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Player
 	if take then take(value) end
 end
@@ -252,6 +260,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "pictures.PictureSource.read" then
 		pictures_watched.visit(call, pictures_visitor(visitor))
 	elseif call.does == "sounds.SoundSource.read" then

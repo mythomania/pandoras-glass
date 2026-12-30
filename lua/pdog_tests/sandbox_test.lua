@@ -111,14 +111,8 @@ function T.a_file_changes_only_its_own_globals()
 	eq(math.floor(1.5), 1) eq(("x"):rep(2), "xx")
 end
 
-function T.attempt_says_why_it_failed()
-	eq(run("return attempt(function() return 1, 2 end)"), 1)
-	eq(run("return select('#', attempt(function() return 1, 2 end))"), 1)
-	eq(run("return select(2, attempt(function() error('no song', 0) end))"), "no song")
-	eq(run("return (attempt(function() error('no song') end))"), nil)
-	eq(run("return select(2, attempt(function() error({}) end))"), "an error without a text")
-	eq(run("return select(2, attempt(function() error() end))"), "an error without a text")
-	eq(type(run("return select(2, attempt(nil))")), "string")
+function T.pcall_is_luas_own()
+	eq(run("return pcall"), pcall)
 end
 
 function T.what_runs_in_pieces_stands_still_where_it_can()

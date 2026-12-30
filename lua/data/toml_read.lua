@@ -24,6 +24,7 @@ M.TWICE = "Duplicate key."
 
 function M.is_number(source)
 	--: is(source, String)
+	--: returns(Boolean)
 	local rest = source:gsub("^[-+]", "")
 	if rest == "inf" or rest == "nan" then return true end
 	if find(source, "__", 1, true) or find(source, "_$") or find(source, "^[-+]?_") then return false end
@@ -40,6 +41,7 @@ local function is_time(source)
 end
 function M.is_date(source)
 	--: is(source, String)
+	--: returns(Boolean)
 	if is_time(source) or find(source, "^%d%d%d%d%-%d%d%-%d%d$") then return true end
 	local rest = source:match("^%d%d%d%d%-%d%d%-%d%d[Tt ](.+)$")
 	return rest ~= nil and is_time((rest:gsub("[Zz]$", ""):gsub("[-+]%d%d:%d%d$", "")))
@@ -330,6 +332,7 @@ function M.read(text, pause)
 	end
 	local function hand_out(over)
 		--: is(over, Node)
+		--: returns()
 		for _, one in ipairs(waiting) do over.comments[#over.comments + 1] = one end
 		waiting = {}
 	end

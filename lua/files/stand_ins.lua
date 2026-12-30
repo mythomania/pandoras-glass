@@ -140,13 +140,12 @@ function M.new(files, view)
 		--: returns(Map(String, StandInMarks))
 		local out = {} --: is(out, Map(String, StandInMarks))
 		local text = files.read_file(stand_in .. "/" .. NOTE)
-		attempt(function()
+		pcall(function()
 			for name, one in pairs(values.fields(json.read_any(text or ""))) do
 				local two = values.items(one)
 				local folder, own, coming = values.text(two[1]), values.text(two[2]), values.text(two[3])
 				out[name] = { folder_mark = folder ~= "" and folder or nil, stand_in_mark = own ~= "" and own or nil, coming_mark = coming ~= "" and coming or nil }
 			end
-			return true
 		end)
 		return out
 	end
@@ -181,9 +180,8 @@ function M.new(files, view)
 		--: returns(Map(String, String))
 		local out = {} --: is(out, Map(String, String))
 		local text = files.read_file(folder .. "/" .. RENAMED)
-		if text then attempt(function()
+		if text then pcall(function()
 			for from, to in pairs(values.fields(json.read_any(text))) do out[from] = values.text(to) end
-			return true
 		end) end
 		return out
 	end

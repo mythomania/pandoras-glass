@@ -41,7 +41,8 @@ local function path_of(at)
 	local opened, rest = at:match("^open/open_folder=([^/#]*)([^#]*)")
 	if not opened or not rest then return nil end
 	local given = json.read_any(percent.decoded(opened))
-	local path = attempt(function() return values.text(values.fields(given).path) end)
+	local worked, path = pcall(function() return values.text(values.fields(given).path) end)
+	if not worked then path = nil end
 	if not path then return nil end
 	if path == "/" then path = "" end
 	while rest ~= "" do
@@ -66,11 +67,12 @@ function M.inside_of(at)
 	if not opened or not rest then return nil end
 	local given = json.read_any(percent.decoded(opened))
 	local within, names = {}, {} --: is(within, List(String)); is(names, List(String))
-	local path = attempt(function()
+	local worked, path = pcall(function()
 		local f = values.fields(given)
 		for i, one in ipairs(values.items(f.within)) do within[i] = values.text(one) end
 		return values.text(f.path)
 	end)
+	if not worked then path = nil end
 	if not path then return nil end
 	while rest ~= "" do
 		local name, more = rest:match("^/list/([^/]+)(.*)$")
@@ -93,7 +95,8 @@ function M.place_of(at)
 	if not opened or not rest then return nil end
 	local given = json.read_any(percent.decoded(opened))
 	local names = {} --: is(names, List(String))
-	local address = attempt(function() return values.text(values.fields(given).address) end)
+	local worked, address = pcall(function() return values.text(values.fields(given).address) end)
+	if not worked then address = nil end
 	if not address then return nil end
 	while rest ~= "" do
 		local name, more = rest:match("^/list/([^/]+)(.*)$")

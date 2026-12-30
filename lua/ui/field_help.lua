@@ -78,6 +78,7 @@ local function nothing() end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Help)
 	local on, told = o.on, o.told
 	local all = helped.new({ tools = o.tools, content = function() return on.content end, told = told })
 	local popup, stop, hovered = nil, nothing, nil --: is(popup, Optional(Popup)); is(stop, Function({}, {})); is(hovered, Optional(Number))
@@ -116,6 +117,7 @@ end
 
 function Help:ask_again(helper)
 	--: is(helper, Optional(helpers.Helper))
+	--: returns()
 	self.helped:ask_again(helper)
 end
 
@@ -276,6 +278,7 @@ end
 
 function Help:next_problem(by)
 	--: is(by, Number)
+	--: returns()
 	self:close_popup()
 	local on = self.on
 	self.stop = self.helped:ask_problems(function(is_whole)
@@ -426,6 +429,7 @@ end
 
 function Help:typed(text)
 	--: is(text, String)
+	--: returns()
 	if self.popup or not self.o.wants().completion or not self.on.can_change or not is_single(self) then return end
 	if text:find("^[%w_$\"']$") or text:find("^[\128-\255]") then suggest(self, false) end
 end
@@ -454,6 +458,7 @@ end
 
 function Help:choose(index)
 	--: is(index, Number)
+	--: returns()
 	local popup, on, name = self.popup, self.on, self.o.name
 	local item = popup and popup.items[index]
 	if not popup or not item then return end
@@ -536,6 +541,7 @@ end
 
 function Help:hover(at, text)
 	--: is(at, Optional(Number)); is(text, Optional(String))
+	--: returns()
 	if at == self.hovered then return end
 	self.hovered, self.moves = at, self.moves + 1
 	local popup = self.popup
@@ -556,6 +562,7 @@ end
 
 function Help:hold(is_held)
 	--: is(is_held, Boolean)
+	--: returns()
 	self.is_held, self.moves, self.hovered = is_held, self.moves + 1, nil
 	local popup = self.popup
 	if not is_held and popup and popup.by_pointer then later(self, LEAVE_MS, function() self:close_popup() end) end

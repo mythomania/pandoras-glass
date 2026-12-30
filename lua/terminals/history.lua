@@ -23,6 +23,7 @@ History.__index = History
 
 function M.new(most_bytes)
 	--: is(most_bytes, Number)
+	--: returns(History)
 	local self = setmetatable({ packed = {}, lines = {}, packer = rows.packer(), parts = {}, columns = 0, last_size = 0, first = 1, last = 0, bytes = 0, most_bytes = most_bytes, is_open = false }, History)
 	--: is(self.packed, Map(Number, String)); is(self.lines, Map(Number, Line)); is(self.parts, List(Line))
 	--: is(self.is_open, Boolean)
@@ -31,6 +32,7 @@ end
 
 local function size_of(line)
 	--: is(line, Line)
+	--: returns(Number)
 	local size = PER_LINE + (#line.marks + #line.pictures) * PER_STRETCH
 	for _, one in ipairs(line.stretches) do size = size + PER_STRETCH + #one.text end
 	return size
@@ -46,6 +48,7 @@ end
 
 function History:get(number)
 	--: is(number, Number)
+	--: returns(Optional(Line))
 	if number == self.last then self:whole() end
 	local packed = self.packed[number]
 	return packed and self.packer:line(packed, number) or self.lines[number]
@@ -82,6 +85,7 @@ end
 
 function History:add_row(row)
 	--: is(row, Row)
+	--: returns()
 	local packed = not row.goes_on and not self:has_open() and self.packer:pack(row, rows.columns_of(row)) or nil
 	if packed then
 		self.last, self.parts, self.is_open = self.last + 1, {}, false
@@ -95,6 +99,7 @@ end
 function History:add(line, goes_on)
 	--: is(line, Line)
 	--: is(goes_on, Boolean)
+	--: returns()
 	local size = size_of(line)
 	if self:has_open() then
 		-- One that was packed is open again if somebody took back what came after it.

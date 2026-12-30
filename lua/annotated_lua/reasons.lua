@@ -76,6 +76,8 @@ return function(types, show)
 			return nil
 		elseif types.as_parent(rhs, lhs) then
 			return { is_parent = true }
+		elseif lhs.kind == "prim" then
+			return nil
 		elseif lhs.kind == "function" then
 			return function_reason(lhs, rhs)
 		elseif not (lhs.declared or lhs.class) then

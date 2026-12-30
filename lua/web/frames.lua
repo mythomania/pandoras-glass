@@ -25,6 +25,7 @@ Reader.__index = Reader
 function M.new(memory, most)
 	--: is(memory, memories.Memory)
 	--: is(most, Number)
+	--: returns(Reader)
 	local more, pieces = {}, {}
 	--: is(more, List(String))
 	--: is(pieces, List(String))
@@ -35,6 +36,7 @@ end
 
 function Reader:add(bytes)
 	--: is(bytes, String)
+	--: returns()
 	self.more[#self.more + 1] = bytes
 	self.waiting = self.waiting + #bytes
 end
@@ -43,6 +45,7 @@ end
 local function has(self, n)
 	--: is(self, Reader)
 	--: is(n, Number)
+	--: returns(Boolean)
 	local here = #self.text - self.at + 1
 	if here >= n then return true end
 	if here + self.waiting < n then return false end
@@ -109,6 +112,7 @@ end
 local function frame(kind, data)
 	--: is(kind, Number)
 	--: is(data, String)
+	--: returns(String)
 	local n = #data
 	local length = char(n % 256)
 	if n > 65535 then
@@ -131,6 +135,7 @@ function M.pong(data)
 end
 function M.close(code)
 	--: is(code, Number)
+	--: returns(String)
 	return frame(CLOSE, char(floor(code / 256), code % 256))
 end
 

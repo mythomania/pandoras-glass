@@ -385,7 +385,7 @@ function M.new(o)
 	end, uninstall_from = function(program, extension, done) change_there(program, extension, "uninstall", done) end, update_in = function(program, extension, done) change_there(program, extension, "update", done) end,
 		change_again = function(data)
 			if type(data) ~= "table" or data.is ~= "object" or data.fields.is ~= KIND then return nil end
-			return (attempt(function()
+			local worked, value = pcall(function()
 				local f = data.fields
 				local function text(value)
 					--: is(value, Optional(Json))
@@ -402,7 +402,8 @@ function M.new(o)
 				local own = { change_words = values.text(f.text), change_does = does, changed_program = values.text(f.program), changed_id = values.text(f.id), from_package = text(f.package), package_version = text(f.version),
 					replaced_extensions = replaced, came_ids = came, version_after = text(f.after) } --: is(own, ExtensionChange)
 				return change_of(own)
-			end))
+			end)
+			return worked and value or nil
 		end } --: is(changing, ChangingExtensions)
 	return changing
 end

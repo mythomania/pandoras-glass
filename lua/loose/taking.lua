@@ -176,6 +176,7 @@ local function read_about(given, tools, told)
 		if not mime then return told(about) end
 		local function answer(data)
 			--: is(data, Optional(String))
+			--: returns()
 			if is_answered then return end
 			is_answered = true
 			if data then add_about(about, mime, data) end
@@ -191,12 +192,14 @@ function M.take(given, tools, done)
 	--: is(given, selections.Given)
 	--: is(tools, Tools)
 	--: is(done, Done)
+	--: returns()
 	local tried, address, why = candidates(given.types), nil, nil
 	--: is(address, Optional(String))
 	--: is(why, Optional(String))
 	local about = {} --: is(about, About)
 	local function finish(came)
 		--: is(came, List(Came))
+		--: returns()
 		given.done()
 		done(came, why)
 	end
@@ -209,6 +212,7 @@ function M.take(given, tools, done)
 	end
 	local function go_on(at)
 		--: is(at, Number)
+		--: returns()
 		local mime = tried[at]
 		if not mime then
 			local link = about.picture or address or about.link

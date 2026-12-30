@@ -23,6 +23,7 @@ return function(tools, conversation)
 		local stop_following = function() end
 		local function finish(f)
 			--: is(f, Function({}, {}))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			stop_following()
@@ -70,6 +71,7 @@ return function(tools, conversation)
 		local again = function() end
 		local function fail(why)
 			--: is(why, String)
+			--: returns()
 			if is_stopped then return end
 			steady.interrupted(why)
 			tools.wake(again, tools.now_ms() + 1000)

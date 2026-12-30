@@ -104,6 +104,7 @@ function M.new(o)
 	-- is_typed: the text is another one, so items for the one before it go at once, as somebody could pick them. Otherwise they stay until the first new ones arrive, to avoid flickering.
 	local function ask(words, is_typed)
 		--: is(words, String); is(is_typed, Boolean)
+		--: returns()
 		stop()
 		local mine, is_first = token, true
 		if is_typed then
@@ -165,6 +166,7 @@ function M.new(o)
 	ask(field:text(), false)
 	local function go(by)
 		--: is(by, Number)
+		--: returns()
 		if #order == 0 then return end
 		local at = by_key[choice.active or ""] or 0
 		local item = order[(at - 1 + by) % #order + 1]

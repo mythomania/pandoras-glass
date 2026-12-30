@@ -17,6 +17,7 @@ Coloring.__index = Coloring
 
 function M.new(colored, told)
 	--: is(colored, colorers.Colored); is(told, Function({}, {}))
+	--: returns(Coloring)
 	local marks = {} --: is(marks, List(colorers.Mark))
 	return setmetatable({ colored = colored, told = told, marks = marks, from = 0, to = 0, is_asked = false }, Coloring)
 end
@@ -34,6 +35,7 @@ end
 
 function Coloring:replaced(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
+	--: returns()
 	local edit = { at = from, removed = to - from, added = text }
 	--: is(edit, colorers.Edit)
 	self.marks = colorers.moved(self.marks, { edit })
@@ -46,6 +48,7 @@ end
 
 function Coloring:seen(from, to)
 	--: is(from, Number); is(to, Number)
+	--: returns()
 	if self.is_asked and from >= self.from and to <= self.to then return end
 	from, to = math.max(0, from - BEYOND), to + BEYOND
 	self.from, self.to, self.is_asked = from, to, true
@@ -59,6 +62,7 @@ end
 
 function Coloring:between(from, to)
 	--: is(from, Number); is(to, Number)
+	--: returns(List(colorers.Mark))
 	local out, marks = {}, self.marks
 	--: is(out, List(colorers.Mark))
 	local i = colorers.first(marks, from)

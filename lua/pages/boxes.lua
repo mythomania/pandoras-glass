@@ -46,6 +46,7 @@ local GREEK = "αβγδεζηθικλμνξοπρστυφχψω"
 
 local function letters(value, count, letter)
 	--: is(value, Number); is(count, Number); is(letter, Function({ Number }, { String }))
+	--: returns(String)
 	local out = ""
 	while value > 0 do
 		out = letter((value - 1) % count) .. out
@@ -115,6 +116,7 @@ end
 
 local function count_of(text, most)
 	--: is(text, Optional(String)); is(most, Number)
+	--: returns(Number)
 	local digits = text and text:match("^%s*%+?(%d+)")
 	local value = type(digits) == "string" and tonumber(digits) or 1
 	return math.min(most, math.max(1, value))
@@ -196,8 +198,10 @@ function M.of(page, styling, options)
 
 	local function has_edges(style)
 		--: is(style, Style)
+		--: returns(Boolean)
 		local function is_there(length)
 			--: is(length, Optional(values.Length))
+			--: returns(Boolean)
 			return length ~= nil and (length.px ~= 0 or length.percent ~= 0)
 		end
 		return is_there(style.margin_left) or is_there(style.margin_right) or is_there(style.padding_left) or is_there(style.padding_right) or style.border_left.style ~= "none" and style.border_left.width > 0
@@ -217,6 +221,7 @@ function M.of(page, styling, options)
 	-- What stood in lines until now ends before a block.
 	local function end_lines(into)
 		--: is(into, Gathered)
+		--: returns()
 		local pieces = into.pieces
 		for _ = 1, #into.open do pieces[#pieces + 1] = { is = "close", is_end = false } end
 		if not into.is_blank then
@@ -240,6 +245,7 @@ function M.of(page, styling, options)
 	-- Parts of a table that stand without one get one around them.
 	local function end_parts(into)
 		--: is(into, Gathered)
+		--: returns()
 		local parts = into.parts
 		into.parts = nil
 		if not parts then return end
@@ -249,12 +255,14 @@ function M.of(page, styling, options)
 	end
 	local function add_block(into, box)
 		--: is(into, Gathered); is(box, Box)
+		--: returns()
 		end_parts(into)
 		end_lines(into)
 		into.all[#into.all + 1], into.has_blocks = box, true
 	end
 	local function add_text(into, text, style, element, is_opaque)
 		--: is(is_opaque, Optional(Boolean)); is(into, Gathered); is(text, String); is(style, Style); is(element, Optional(Element))
+		--: returns()
 		if text == "" then return end
 		local is_blank = not text:find("[^ \t\r\n\f]") and (style.white_space == "normal" or style.white_space == "nowrap" or style.white_space == "pre-line" and not text:find("\n", 1, true))
 		if into.parts then
@@ -266,6 +274,7 @@ function M.of(page, styling, options)
 	end
 	local function add_piece(into, piece)
 		--: is(into, Gathered); is(piece, Piece)
+		--: returns()
 		end_parts(into)
 		into.pieces[#into.pieces + 1], into.is_blank = piece, false
 	end
@@ -296,6 +305,7 @@ function M.of(page, styling, options)
 
 	local function generated(into, element, which)
 		--: is(into, Gathered); is(element, Element); is(which, OneOf("before", "after"))
+		--: returns()
 		local own = styling.beside(element, which)
 		if not own or own.style.display == "none" then return end
 		local style = own.style
@@ -329,6 +339,7 @@ function M.of(page, styling, options)
 	-- All that is in an element, with what comes before and after it.
 	local function add_inside(into, element, style)
 		--: is(into, Gathered); is(element, Element); is(style, Style)
+		--: returns()
 		generated(into, element, "before")
 		add_nodes(into, element, style)
 		generated(into, element, "after")
@@ -380,6 +391,7 @@ function M.of(page, styling, options)
 
 	function add_element(into, element)
 		--: is(into, Gathered); is(element, Element)
+		--: returns()
 		local style = styling.of(element).style
 		local display = style.display
 		if display == "none" then return end
@@ -427,6 +439,7 @@ function M.of(page, styling, options)
 
 	function add_nodes(into, element, style)
 		--: is(into, Gathered); is(element, Element); is(style, Style)
+		--: returns()
 		local closed, summary = false, nil
 		--: is(summary, Optional(Element))
 		if element.name == "details" and element.kind == "html" then

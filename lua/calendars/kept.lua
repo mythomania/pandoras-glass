@@ -211,6 +211,7 @@ function M.of(options)
 		--: is(component, Component)
 		--: is(start, fields.Moment)
 		--: is(length, Number)
+		--: returns()
 		fields.put(component, "DTSTART", fields.moment(start))
 		fields.put(component, "DURATION", nil)
 		fields.put(component, "DTEND", fields.moment({ clock = start.clock + length, is_day = start.is_day, zone = start.zone }))
@@ -236,6 +237,7 @@ function M.of(options)
 		--: is(component, Component)
 		--: is(is_new, Boolean)
 		--: is(is_answer, Boolean)
+		--: returns()
 		local now = fields.written(math.floor(tools.unix_time()), false) .. "Z"
 		fields.put(component, "DTSTAMP", fields.property(now, nil))
 		if is_new then return fields.put(component, "CREATED", fields.property(now, nil)) end
@@ -288,6 +290,7 @@ function M.of(options)
 	local function set_labels(component, labels)
 		--: is(component, Component)
 		--: is(labels, List(String))
+		--: returns()
 		fields.put(component, "CATEGORIES", #labels > 0 and fields.property(fields.list(labels), nil) or nil)
 	end
 	-- All but the time.
@@ -409,6 +412,7 @@ function M.of(options)
 		set_time(own, start, length)
 		local function shifted(clocks)
 			--: is(clocks, List(Number))
+			--: returns(List(Number))
 			local all = {}
 			--: is(all, List(Number))
 			for i, clock in ipairs(clocks) do all[i] = clock + by end

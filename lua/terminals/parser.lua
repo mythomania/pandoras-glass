@@ -28,6 +28,7 @@ local STRINGS = { P = "device", ["]"] = "system", _ = "program", ["^"] = "nothin
 
 function M.new(heard)
 	--: is(heard, Heard)
+	--: returns(Function({ String }, {}))
 	-- "ground", "escape", "sequence", "string", or "ending": after an ESC in a string.
 	local state, held, rest = "ground", "", ""
 	local is, parts, size = "nothing", {}, 0

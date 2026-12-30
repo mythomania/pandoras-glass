@@ -34,6 +34,7 @@ function M.open(o, asked)
 	-- Once, however it ends: by a button, a key, or from outside.
 	local function over(is_agreed, run)
 		--: is(is_agreed, Boolean); is(run, Optional(Function({}, {})))
+		--: returns()
 		if is_over then return end
 		is_over = true
 		if opened then opened.close() end

@@ -62,6 +62,8 @@ local FIELDS = {
 	var = { { "level", "value" }, { "is_wrong", "value" }, { "lower", "bounds" }, { "upper", "bounds" }, { "packs", "packs" },
 		{ "items", "types by key" }, { "ends", "ends" }, { "closed", "value" }, { "file", "file" }, { "of", "of" },
 		{ "found_in", "of" }, { "origin", "site" }, { "is_settled", "value" }, { "lower_if", "labels" }, { "upper_if", "labels" } },
+	prim = { { "name", "value" }, { "plain", "value" }, { "declared", "value" }, { "file", "file" }, { "parents", "types" } },
+	stored = { { "of", "type" } },
 	changed = { { "readonly_by", "label" } },
 	["function"] = { { "params", "pack" }, { "results", "pack" }, { "site", "site" }, { "made_for", "type" },
 		{ "is_argument", "value" }, { "is_library", "value" }, { "facts", "values" }, { "forms", "forms" },
@@ -149,6 +151,9 @@ return function(state, types, library, hashes)
 		for _, entry in in_order(type.fields or EMPTY) do
 			add_library(entry.get)
 		end
+	end
+	for _, type in in_order(types.provided) do
+		add_library(type)
 	end
 	add_file("", once, EMPTY, nil)
 

@@ -70,6 +70,7 @@ local HELD = 262144
 
 local function one_line(s)
 	--: is(s, String)
+	--: returns(String)
 	return (s:gsub("\r\n", " "):gsub("[\r\n\v\f]", " "):gsub("\194\133", " "):gsub("\226\128[\168\169]", " "))
 end
 
@@ -109,6 +110,7 @@ end
 
 local function copied(edits)
 	--: is(edits, List(Edit))
+	--: returns(List(Edit))
 	local copy = {}
 	--: is(copy, List(Edit))
 	for i, e in ipairs(edits) do
@@ -123,6 +125,7 @@ end
 local function new_text(opts)
 	--: Options = { text = Optional(String), content = Optional(pieces.Pieces), multiline = Optional(Boolean), password = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), saved = Optional(Saved) }
 	--: is(opts, Options)
+	--: returns(Text)
 	local saved = opts.saved
 	local multiline, password = opts.multiline or false, opts.password or false
 	local content = saved and saved.content or opts.content or pieces.of(opts.text or "")
@@ -167,6 +170,7 @@ end
 
 function Text:hold(content)
 	--: is(content, pieces.Pieces)
+	--: returns()
 	self.content = content
 	for _, one in ipairs(self.twins) do one.content = content end
 end
@@ -224,24 +228,28 @@ local function tell(self, how, e)
 	--: is(self, Text)
 	--: is(how, String)
 	--: is(e, Edit)
+	--: returns()
 	local heard = self.heard
 	if heard then heard(how, e) end
 end
 
 local function before(self)
 	--: is(self, Text)
+	--: returns()
 	local shown = self.shown
 	if shown then shown.before() end
 end
 -- Before the text itself changes, which all twins show.
 local function before_all(self)
 	--: is(self, Text)
+	--: returns()
 	before(self)
 	for _, one in ipairs(self.twins) do if one ~= self then before(one) end end
 end
 
 function Text:let_change(so)
 	--: is(so, Boolean)
+	--: returns()
 	before(self)
 	self.can_change = so
 end
@@ -290,6 +298,7 @@ end
 local function choose(self, all)
 	--: is(self, Text)
 	--: is(all, List(Selection))
+	--: returns()
 	local selected = without_overlaps(all)
 	local main = selected[#selected]
 	if main then self.selected, self.anchor, self.caret, self.affinity = selected, main.anchor, main.caret, main.affinity or "down" end
@@ -323,11 +332,13 @@ function Text:select(anchor, caret, affinity)
 	--: is(anchor, Number)
 	--: is(caret, Number)
 	--: is(affinity, Optional(String))
+	--: returns()
 	self:select_several({ { anchor = anchor, caret = caret, affinity = affinity } })
 end
 
 function Text:select_several(all)
 	--: is(all, List(Selection))
+	--: returns()
 	before(self)
 	choose(self, all)
 	-- Edits before and after a move are undone apart.
@@ -338,6 +349,7 @@ function Text:select_all() self:select(0, self:length()) end
 
 local function is_space(s)
 	--: is(s, String)
+	--: returns(Boolean)
 	return s:find("^%s") ~= nil
 end
 
@@ -390,6 +402,7 @@ end
 local function record(self, e)
 	--: is(self, Text)
 	--: is(e, Edit)
+	--: returns()
 	clear(self.undone)
 	local done = self.done
 	local last = done[#done]
@@ -549,6 +562,7 @@ function Text:replace(a, b, s, kind, anchor, caret)
 	--: is(s, String)
 	--: is(anchor, Optional(Number))
 	--: is(caret, Optional(Number))
+	--: returns()
 	before(self)
 	local removed = self:between(a, b)
 	local after = { anchor = anchor or a + #s, caret = caret or a + #s }
@@ -574,6 +588,7 @@ end
 
 function Text:again(e)
 	--: is(e, Edit)
+	--: returns()
 	if not fits(self.content, e.parts) then error("an edit of another text", 0) end
 	before_all(self)
 	if not apply(self, e.parts, false, e.after) then error("a text that can't be read", 0) end
@@ -585,6 +600,7 @@ end
 local function insert(self, text, kind)
 	--: is(self, Text)
 	--: is(text, String)
+	--: returns()
 	if not self.can_change then return end
 	if self.multiline then text = text:gsub("\r\n", "\n") else text = one_line(text) end
 	local texts = { text }
@@ -601,6 +617,7 @@ end
 function Text:put(texts, kind)
 	--: is(texts, List(String))
 	--: is(kind, String)
+	--: returns()
 	local parts, after, shift = {}, {}, 0
 	--: is(parts, List(Part))
 	--: is(after, List(Selection))
@@ -645,6 +662,7 @@ end
 
 function Text:start_over(text)
 	--: is(text, String)
+	--: returns()
 	self:set_text(text)
 	self:select(0, 0)
 	local last = self.done[#self.done]
@@ -656,12 +674,14 @@ end
 
 function Text:know(content)
 	--: is(content, Optional(pieces.Pieces))
+	--: returns()
 	self.known = content
 	for _, one in ipairs(self.twins) do one.known = content end
 end
 
 local function is_stuck(self, is_forth)
 	--: is(self, Text); is(is_forth, Boolean)
+	--: returns()
 	local tell_ = self.stuck
 	if tell_ then tell_(is_forth) end
 end

@@ -84,6 +84,7 @@ local POSSIBLE = { ["prefers-reduced-motion"] = "reduce", ["prefers-contrast"] =
 
 local function compared(here, op, there)
 	--: is(here, Number); is(op, String); is(there, Number)
+	--: returns(Boolean)
 	if op == "=" then return here == there elseif op == "<" then return here < there elseif op == ">" then return here > there elseif op == "<=" then return here <= there end
 	return here >= there
 end
@@ -255,6 +256,7 @@ end
 
 function M.widths(words, setting, into)
 	--: is(words, List(Word)); is(setting, Setting); is(into, List(Number))
+	--: returns()
 	matches(words, setting, into)
 end
 

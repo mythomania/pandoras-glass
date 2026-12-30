@@ -42,10 +42,12 @@ local way = require("pdog.way")
 local function is_still_png(bytes)
 	--: is(bytes, String)
 	--: returns(Boolean)
-	return bytes:sub(1, 8) == in_png.BEGINS and not attempt(function()
+	if bytes:sub(1, 8) ~= in_png.BEGINS then return false end
+	local worked, is_animated = pcall(function()
 		for _, one in ipairs((in_png.chunks(bytes, 9, function() end))) do if one.kind == "acTL" then return true end end
 		return false
 	end)
+	return not (worked and is_animated)
 end
 
 -- Alpha (of 255) below which a pixel counts as transparent, so that antialiased edges alone don't.
@@ -73,6 +75,7 @@ return function(o)
 		--: returns(views.Opened)
 		local function show(part, timers, told)
 			--: is(part, Optional(pictures.Part))
+			--: returns(views.Showing)
 			local source = part and croppeds.new(picture, part) or picture --: is(source, larges.Source)
 			local large = larges.new(source, timers)
 			local solid, own, opening = nil, nil, nil --: is(solid, Optional(solids.Solid)); is(own, Optional(pictures.Picture)); is(opening, Optional(pictures.Request))
@@ -104,6 +107,7 @@ return function(o)
 		end
 		local function again(around, is_anew, hear)
 			--: is(around, way.Around); is(is_anew, Boolean); is(hear, Function({ views.Again }, {}))
+			--: returns()
 			local out = {} --: is(out, views.Again)
 			around.read_again(function(now)
 				--: is(now, results.Result(String))
@@ -145,11 +149,13 @@ return function(o)
 	end
 	local function of_content(bytes, told)
 		--: is(bytes, String); is(told, Function({ Optional(views.Opened), Optional(String) }, {}))
+		--: returns()
 		o.open({ bytes = bytes }, function(picture, why) told(picture and opened_of(picture, bytes, of_content) or nil, why) end)
 	end
 	local function first(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(views.Opened) }, {}))
+		--: returns()
 		around.begins(function(begins)
 			if begins.is ~= "done" or not recognized.is(begins.value, "picture") then return told(nil) end
 			around.read(function(content)
@@ -166,6 +172,7 @@ return function(o)
 		--: is(read, Function({ results.Told(String) }, {}))
 		--: is(side, Number)
 		--: is(told, Function({ Optional(way.Small) }, {}))
+		--: returns()
 		-- FFmpeg finds a picture in many files that aren't one, such as a texture in a model.
 		if not recognized.is(begins, "picture") then return told(nil) end
 		read(function(content)

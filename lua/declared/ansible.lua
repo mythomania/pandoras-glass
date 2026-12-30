@@ -50,8 +50,10 @@ return function(options)
 	local function here_or(name, elsewhere)
 		--: is(name, String)
 		--: is(elsewhere, String)
+		--: returns(String)
 		local function quoted(text)
 			--: is(text, String)
+			--: returns(String)
 			return "'" .. text:gsub("[\\']", "\\%0") .. "'"
 		end
 		return ("{{ %s if ansible_connection | default(%s) == 'local' else %s }}"):format(quoted(folder .. "/" .. name), quoted(options.connection or "ssh"), quoted(elsewhere))

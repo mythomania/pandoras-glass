@@ -22,6 +22,7 @@ local function language_of(language)
 		if text:find("\0", 1, true) then return nil, "this isn't a text" end
 		local function add(from, to)
 			--: is(from, Number); is(to, Number)
+			--: returns()
 			local own = source.texts(1, reading.marks)
 			own.add(text:sub(from + 1, to), from, to, true, "")
 			local block = { is = "paragraph", text = own.text(), marks = own.marks }

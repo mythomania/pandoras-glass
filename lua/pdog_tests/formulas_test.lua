@@ -49,6 +49,7 @@ end
 -- A slanted letter is written as such: Chromium draws "f" as 𝑓, but takes the height and depth of the upright one for it.
 local function written(node)
 	--: is(node, trees.Node)
+	--: returns(String)
 	if node.is == "text" then
 		local parent, text = node.parent, node.text
 		local cps = utf8.decode(text)
@@ -74,6 +75,7 @@ end
 
 local function picture_of(laid, w, h, x, y)
 	--: is(laid, laid_out.Laid)
+	--: returns(raster.Surface, display.DisplayList)
 	local surface, list = raster.new(support.memory, w, h), display.new()
 	list:fill(0, 0, w, h, 0xFFFFFFFF)
 	laid.draw(list, x, y, 0xFF000000)
@@ -92,21 +94,21 @@ function M.what_is_not_known_is_not_read()
 		"\\begin{matrix}a", "a & b", "$x$", "#1", ("{"):rep(5000), ("x^{"):rep(5000) }) do
 		assert(reads(source, "TeX"):find("^not read: "), source:sub(1, 40))
 	end
-	assert(reads("<p>x</p>", "MathML"):find("^not read: "))
-	assert(reads("<math>" .. ("<mrow>"):rep(5000), "MathML"):find("^not read: "))
+	assert((reads("<p>x</p>", "MathML"):find("^not read: ")))
+	assert((reads("<math>" .. ("<mrow>"):rep(5000), "MathML"):find("^not read: ")))
 end
 
 function M.tex_becomes_mathml()
 	local function inside(source) return (reads(source, "TeX"):match("^<math display=\"block\"><semantics><mrow>(.*)</mrow><annotation encoding=\"application/x%-tex\">")) end
 	eq(inside("\\frac{a}{2}"), "<mfrac><mi>𝑎</mi><mn>2</mn></mfrac>")
 	eq(inside(""), "")
-	assert(reads("a<b", "TeX"):find("<annotation encoding=\"application/x-tex\">a&lt;b</annotation>", 1, true))
+	assert((reads("a<b", "TeX"):find("<annotation encoding=\"application/x-tex\">a&lt;b</annotation>", 1, true)))
 end
 
 function M.what_is_not_laid_out_is_named()
 	local function outside(source, notation)
 		local out = {}
-		for i, one in ipairs(formulas.outside(assert(formulas.read(source, notation)))) do out[i] = one.what end
+		for i, one in ipairs(formulas.outside(assert((formulas.read(source, notation))))) do out[i] = one.what end
 		table.sort(out)
 		return table.concat(out, ", ")
 	end
@@ -120,14 +122,14 @@ end
 
 function M.words_for_those_who_do_not_see_it()
 	local options = { fonts = plain_fonts(), size = 20 } --: is(options, laid_out.Options)
-	eq(formulas.laid(assert(formulas.read("\\frac{a}{b}", "TeX")), options).text, "\\frac{a}{b}")
-	eq(formulas.laid(assert(formulas.read("<math alttext='a over b'><mfrac><mi>a</mi><mi>b</mi></mfrac></math>", "MathML")), options).text, "a over b")
-	eq(formulas.laid(assert(formulas.read("<math><mi>x</mi><mo>=</mo><msqrt><mn>2</mn></msqrt></math>", "MathML")), options).text, "x = 2")
+	eq(formulas.laid(assert((formulas.read("\\frac{a}{b}", "TeX"))), options).text, "\\frac{a}{b}")
+	eq(formulas.laid(assert((formulas.read("<math alttext='a over b'><mfrac><mi>a</mi><mi>b</mi></mfrac></math>", "MathML"))), options).text, "a over b")
+	eq(formulas.laid(assert((formulas.read("<math><mi>x</mi><mo>=</mo><msqrt><mn>2</mn></msqrt></math>", "MathML"))), options).text, "x = 2")
 end
 
 function M.a_font_without_a_table_for_formulas()
 	local fonts = plain_fonts()
-	local function laid(source) return formulas.laid(assert(formulas.read(source, "TeX", true)), { fonts = fonts, size = 20 }) end
+	local function laid(source) return formulas.laid(assert((formulas.read(source, "TeX", true))), { fonts = fonts, size = 20 }) end
 	for _, source in ipairs(TEX) do
 		local one = laid(source)
 		assert(one.w > 0 and one.ascent + one.descent > 0 and one.w < 1000 and one.ascent + one.descent < 1000, source)
@@ -141,6 +143,7 @@ function M.a_font_without_a_table_for_formulas()
 	local low, high = laid("\\left(x\\right)"), laid("\\left(\\frac{\\frac{a}{b}}{\\frac{c}{d}}\\right)")
 	local function fence(one)
 		--: is(one, laid_out.Laid)
+		--: returns(Number)
 		for _, place in ipairs(one.places) do if place.element.name == "mo" then return place.ascent + place.descent end end
 		error("no fence", 0)
 	end
@@ -157,7 +160,7 @@ function M.formulas_of_word()
 	local limits = "<m:sub>" .. run("0") .. "</m:sub><m:sup>" .. run("n") .. "</m:sup><m:e>" .. run("i") .. "</m:e></m:nary>"
 	eq(read("<m:nary><m:naryPr><m:chr m:val='∑'/></m:naryPr>" .. limits), math("<mrow><munderover><mo movablelimits=\"false\">∑</mo><mn>0</mn><mi>𝑛</mi></munderover><mi>𝑖</mi></mrow>"))
 	eq(read("<m:nary>" .. limits), math("<mrow><msubsup><mo>∫</mo><mn>0</mn><mi>𝑛</mi></msubsup><mi>𝑖</mi></mrow>"))
-	assert(read("<m:foo/>"):find("^not read: "))
+	assert((read("<m:foo/>"):find("^not read: ")))
 end
 
 return M

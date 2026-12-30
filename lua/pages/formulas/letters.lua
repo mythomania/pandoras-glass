@@ -50,6 +50,7 @@ local back = {}
 for style in pairs(STYLES) do
 	local function add(cp)
 		--: is(cp, Number)
+		--: returns()
 		local to = styled(cp, style)
 		if to ~= cp then back[to] = { cp = cp, style = style } end
 	end

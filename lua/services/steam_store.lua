@@ -20,6 +20,7 @@ local M = {}
 
 function M.is_something(value)
 	--: is(value, Optional(Json))
+	--: returns(Boolean)
 	return value ~= nil and not (type(value) == "table" and value.is == "null")
 end
 function M.write_any(value)

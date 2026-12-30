@@ -134,6 +134,7 @@ return function(opts)
 	end
 	function Run:write(bytes)
 		--: is(bytes, String)
+		--: returns()
 		if self.is_input_done or bytes == "" then return end
 		self.queue[#self.queue + 1] = bytes
 		self.queued = self.queued + #bytes
@@ -166,6 +167,7 @@ return function(opts)
 	end
 	local function hear(self)
 		--: is(self, Run)
+		--: returns()
 		for which in pairs(self.is_open) do
 			local stream = which == 1 and self.program.from or self.program.said
 			stream:watch(not self.is_held and function() take(self, which) end or nil, "read")

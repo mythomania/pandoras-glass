@@ -41,6 +41,7 @@ local FilmCutter_originals = weak_map() --: is(FilmCutter_originals, Map(saving.
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -68,24 +69,29 @@ local function file_visitor(visitor)
 end
 local function kind_file_Coming(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(file.Coming, file.Coming))
 	return file_watched.kinds.Coming(file_watcher(watcher))
 end
 local function walk_file_Writing(value, visitor)
 	--: is(value, file.Writing)
 	--: is(visitor, Visitor)
+	--: returns()
 	file_watched.walks.Writing(value, file_visitor(visitor))
 end
 local function kind_file_Writing(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(file.Writing, file.Writing))
 	return file_watched.kinds.Writing(file_watcher(watcher))
 end
 local function walk_file_File(value, visitor)
 	--: is(value, file.File)
 	--: is(visitor, Visitor)
+	--: returns()
 	file_watched.walks.File(value, file_visitor(visitor))
 end
 local function kind_file_File(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(file.File, file.File))
 	return file_watched.kinds.File(file_watcher(watcher))
 end
 
@@ -108,6 +114,7 @@ local function images_watcher(watcher)
 end
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Image, images_watched.Image))
 	return images_watched.kinds.Image(images_watcher(watcher))
 end
 
@@ -145,15 +152,18 @@ local function films_visitor(visitor)
 end
 local function kind_films_About(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(films.About, films_watched.About))
 	return films_watched.kinds.About(films_watcher(watcher))
 end
 local function walk_films_Film(value, visitor)
 	--: is(value, films_watched.Film)
 	--: is(visitor, Visitor)
+	--: returns()
 	films_watched.walks.Film(value, films_visitor(visitor))
 end
 local function kind_films_Film(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(films.Film, films_watched.Film))
 	return films_watched.kinds.Film(films_watcher(watcher))
 end
 
@@ -164,6 +174,7 @@ function kinds.PictureFormat(_)
 end
 function texts.PictureFormat(value)
 	--: is(value, saving.PictureFormat)
+	--: returns(String)
 	return watching.fields("PictureFormat", watching.field("name", watching.quoted(value.name)) .. watching.field("ending", watching.quoted(value.ending)) .. watching.field("bits", watching.number_text(value.bits)) .. watching.field("has_opacity", watching.boolean_text(value.has_opacity)) .. watching.field("can_be_exact", watching.boolean_text(value.can_be_exact)) .. watching.field("can_be_smaller", watching.boolean_text(value.can_be_smaller)))
 end
 
@@ -174,6 +185,7 @@ function kinds.Exact(_)
 end
 function texts.Exact(_)
 	--: is(_, saving.Exact)
+	--: returns(String)
 	return "Exact"
 end
 
@@ -184,6 +196,7 @@ function kinds.AtMost(_)
 end
 function texts.AtMost(value)
 	--: is(value, saving.AtMost)
+	--: returns(String)
 	return watching.fields("AtMost", watching.field("bytes", watching.number_text(value.bytes)))
 end
 
@@ -194,6 +207,7 @@ function kinds.Alike(_)
 end
 function texts.Alike(value)
 	--: is(value, saving.Alike)
+	--: returns(String)
 	return watching.fields("Alike", watching.field("similarity", watching.number_text(value.similarity)))
 end
 
@@ -204,6 +218,7 @@ function kinds.Quality(_)
 end
 function texts.Quality(value)
 	--: is(value, saving.Quality)
+	--: returns(String)
 		if value.is == "exact" then return texts.Exact(value)
 		elseif value.is == "at most" then return texts.AtMost(value)
 		else return texts.Alike(value) end
@@ -222,6 +237,7 @@ function kinds.PictureToSave(watcher)
 end
 function texts.PictureToSave(value)
 	--: is(value, PictureToSave)
+	--: returns(String)
 	return watching.fields("PictureToSave", watching.field("image", images_watched.texts.Image(value.image)) .. watching.field("format", texts.PictureFormat(value.format)) .. watching.field("quality", texts.Quality(value.quality)) .. watching.field("about", films_watched.texts.About(value.about)) .. watching.field("exif", watching.optional_text(watching.content_text)(value.exif)) .. watching.field("icc_profile", watching.optional_text(watching.content_text)(value.icc_profile)))
 end
 
@@ -258,11 +274,13 @@ function kinds.PictureSaver(watcher)
 end
 function texts.PictureSaver(value)
 	--: is(value, saving.PictureSaver)
+	--: returns(String)
 	return watching.fields("PictureSaver", watching.field("name", watching.quoted(value.name)) .. watching.field("formats", watching.list_text(texts.PictureFormat)(value.formats)))
 end
 function walks.PictureSaver(value, visitor)
 	--: is(value, saving.PictureSaver)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.PictureSaver
 	if take then take(value) end
 end
@@ -298,11 +316,13 @@ function kinds.NewFile(watcher)
 end
 function texts.NewFile(_)
 	--: is(_, saving.NewFile)
+	--: returns(String)
 	return "NewFile"
 end
 function walks.NewFile(value, visitor)
 	--: is(value, saving.NewFile)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.NewFile
 	if take then take(value) end
 end
@@ -314,6 +334,7 @@ function kinds.FilmFormat(_)
 end
 function texts.FilmFormat(value)
 	--: is(value, saving.FilmFormat)
+	--: returns(String)
 	return watching.fields("FilmFormat", watching.field("name", watching.quoted(value.name)) .. watching.field("ending", watching.quoted(value.ending)) .. watching.field("has_picture", watching.boolean_text(value.has_picture)) .. watching.field("has_opacity", watching.boolean_text(value.has_opacity)) .. watching.field("most_sounds", watching.number_text(value.most_sounds)) .. watching.field("has_subtitles", watching.boolean_text(value.has_subtitles)) .. watching.field("has_chapters", watching.boolean_text(value.has_chapters)) .. watching.field("has_cover", watching.boolean_text(value.has_cover)) .. watching.field("can_be_exact", watching.boolean_text(value.can_be_exact)) .. watching.field("can_be_smaller", watching.boolean_text(value.can_be_smaller)) .. watching.field("picture_bits", watching.number_text(value.picture_bits)) .. watching.field("sample_bits", watching.number_text(value.sample_bits)))
 end
 
@@ -324,6 +345,7 @@ function kinds.BitsPerSecond(_)
 end
 function texts.BitsPerSecond(value)
 	--: is(value, saving.BitsPerSecond)
+	--: returns(String)
 	return watching.fields("BitsPerSecond", watching.field("pictures", watching.number_text(value.pictures)) .. watching.field("each_sound", watching.number_text(value.each_sound)))
 end
 
@@ -334,6 +356,7 @@ function kinds.FilmQuality(_)
 end
 function texts.FilmQuality(value)
 	--: is(value, saving.FilmQuality)
+	--: returns(String)
 		if value.is == "exact" then return texts.Exact(value)
 		elseif value.is == "at most" then return texts.AtMost(value)
 		elseif value.is == "bits per second" then return texts.BitsPerSecond(value)
@@ -371,11 +394,13 @@ function kinds.FilmToSave(watcher)
 end
 function texts.FilmToSave(value)
 	--: is(value, FilmToSave)
+	--: returns(String)
 	return watching.fields("FilmToSave", watching.field("film", films_watched.texts.Film(value.film)) .. watching.field("to", texts.NewFile(value.to)) .. watching.field("format", texts.FilmFormat(value.format)) .. watching.field("quality", texts.FilmQuality(value.quality)) .. watching.field("pictures_per_second", watching.optional_text(watching.number_text)(value.pictures_per_second)) .. watching.field("samples_per_second", watching.optional_text(watching.number_text)(value.samples_per_second)) .. watching.field("channels", watching.optional_text(watching.number_text)(value.channels)))
 end
 function walks.FilmToSave(value, visitor)
 	--: is(value, FilmToSave)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_films_Film(value.film, visitor)
 	walks.NewFile(value.to, visitor)
 end
@@ -413,11 +438,13 @@ function kinds.FilmSaver(watcher)
 end
 function texts.FilmSaver(value)
 	--: is(value, saving.FilmSaver)
+	--: returns(String)
 	return watching.fields("FilmSaver", watching.field("name", watching.quoted(value.name)) .. watching.field("formats", watching.list_text(texts.FilmFormat)(value.formats)))
 end
 function walks.FilmSaver(value, visitor)
 	--: is(value, saving.FilmSaver)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.FilmSaver
 	if take then take(value) end
 end
@@ -444,11 +471,13 @@ function kinds.FileToCut(watcher)
 end
 function texts.FileToCut(value)
 	--: is(value, saving.FileToCut)
+	--: returns(String)
 	return watching.fields("FileToCut", watching.field("file", file_watched.texts.File(value.file)) .. watching.field("to", texts.NewFile(value.to)) .. watching.field("from_seconds", watching.number_text(value.from_seconds)) .. watching.field("to_seconds", watching.number_text(value.to_seconds)))
 end
 function walks.FileToCut(value, visitor)
 	--: is(value, saving.FileToCut)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_file_File(value.file, visitor)
 	walks.NewFile(value.to, visitor)
 end
@@ -474,11 +503,13 @@ function kinds.Cut(watcher)
 end
 function texts.Cut(value)
 	--: is(value, saving.Cut)
+	--: returns(String)
 	return watching.fields("Cut", watching.field("file", file_watched.texts.File(value.file)) .. watching.field("from_seconds", watching.number_text(value.from_seconds)) .. watching.field("to_seconds", watching.number_text(value.to_seconds)))
 end
 function walks.Cut(value, visitor)
 	--: is(value, saving.Cut)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_file_File(value.file, visitor)
 end
 
@@ -502,11 +533,13 @@ function kinds.FilesToJoin(watcher)
 end
 function texts.FilesToJoin(value)
 	--: is(value, saving.FilesToJoin)
+	--: returns(String)
 	return watching.fields("FilesToJoin", watching.field("files", watching.list_text(file_watched.texts.File)(value.files)) .. watching.field("to", texts.NewFile(value.to)))
 end
 function walks.FilesToJoin(value, visitor)
 	--: is(value, saving.FilesToJoin)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walk_file_File)(value.files, visitor)
 	walks.NewFile(value.to, visitor)
 end
@@ -552,11 +585,13 @@ function kinds.FilmCutter(watcher)
 end
 function texts.FilmCutter(value)
 	--: is(value, saving.FilmCutter)
+	--: returns(String)
 	return watching.fields("FilmCutter", watching.field("name", watching.quoted(value.name)) .. watching.field("formats", watching.list_text(watching.quoted)(value.formats)))
 end
 function walks.FilmCutter(value, visitor)
 	--: is(value, saving.FilmCutter)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.FilmCutter
 	if take then take(value) end
 end
@@ -592,6 +627,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "file.Writing.write" then

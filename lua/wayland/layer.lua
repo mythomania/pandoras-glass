@@ -45,6 +45,7 @@ local function tell(self, where, w, h)
 	--: is(self, Layer)
 	--: is(where, places.Pinned)
 	--: is(w, Number); is(h, Number)
+	--: returns()
 	local conn, id, edges, gaps, room = self.place.conn, self.id, where.edges, where.gaps, where.room
 	-- 0 means to fill the available space, which is only allowed between two opposite edges.
 	local wide = edges.left and edges.right and 0 or max(1, ceil(w))
@@ -88,6 +89,7 @@ end
 function Layer:change(where, w, h)
 	--: is(where, places.Pinned)
 	--: is(w, Number); is(h, Number)
+	--: returns(Boolean)
 	if where.level ~= self.level then
 		if self.place.version < LEVEL_CHANGES then return false end
 		self.level = where.level
@@ -99,6 +101,7 @@ end
 
 function Layer:adopt(popup)
 	--: is(popup, Number)
+	--: returns()
 	self.place.conn:send(self.id, 5, u32(popup)) -- get_popup
 end
 

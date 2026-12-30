@@ -34,6 +34,7 @@ local Painter_originals = weak_map() --: is(Painter_originals, Map(painting.Pain
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -51,6 +52,7 @@ local function formulas_watcher(watcher)
 end
 local function kind_formulas_Formula(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(formulas.Formula, formulas.Formula))
 	return formulas_watched.kinds.Formula(formulas_watcher(watcher))
 end
 
@@ -61,14 +63,17 @@ local function images_watcher(watcher)
 end
 local function kind_images_Frame(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Frame, images.Frame))
 	return images_watched.kinds.Frame(images_watcher(watcher))
 end
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Image, images_watched.Image))
 	return images_watched.kinds.Image(images_watcher(watcher))
 end
 local function kind_images_Color(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Color, images.Color))
 	return images_watched.kinds.Color(images_watcher(watcher))
 end
 
@@ -84,14 +89,17 @@ local function pictures_visitor(visitor)
 end
 local function kind_pictures_Mixing(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Mixing, pictures.Mixing))
 	return pictures_watched.kinds.Mixing(pictures_watcher(watcher))
 end
 local function kind_pictures_Blend(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Blend, pictures.Blend))
 	return pictures_watched.kinds.Blend(pictures_watcher(watcher))
 end
 local function kind_pictures_Font(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.Font, pictures_watched.Font))
 	return pictures_watched.kinds.Font(pictures_watcher(watcher))
 end
 
@@ -102,6 +110,7 @@ function kinds.NoiseStep(_)
 end
 function texts.NoiseStep(value)
 	--: is(value, painting.NoiseStep)
+	--: returns(String)
 	return watching.fields("NoiseStep", watching.field("frame", images_watched.texts.Frame(value.frame)) .. watching.field("seed", watching.number_text(value.seed)) .. watching.field("mean", watching.number_text(value.mean)) .. watching.field("standard_deviation", watching.number_text(value.standard_deviation)))
 end
 
@@ -118,6 +127,7 @@ function kinds.TextStep(watcher)
 end
 function texts.TextStep(value)
 	--: is(value, TextStep)
+	--: returns(String)
 	return watching.fields("TextStep", watching.field("frame", images_watched.texts.Frame(value.frame)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("font", pictures_watched.texts.Font(value.font)) .. watching.field("size_px", watching.number_text(value.size_px)) .. watching.field("color", images_watched.texts.Color(value.color)) .. watching.field("left_px", watching.number_text(value.left_px)) .. watching.field("baseline_px", watching.number_text(value.baseline_px)))
 end
 
@@ -134,6 +144,7 @@ function kinds.SvgStep(watcher)
 end
 function texts.SvgStep(value)
 	--: is(value, SvgStep)
+	--: returns(String)
 	return watching.fields("SvgStep", watching.field("frame", images_watched.texts.Frame(value.frame)) .. watching.field("content", watching.content_text(value.content)))
 end
 
@@ -150,6 +161,7 @@ function kinds.BlurredStep(watcher)
 end
 function texts.BlurredStep(value)
 	--: is(value, BlurredStep)
+	--: returns(String)
 	return watching.fields("BlurredStep", watching.field("frame", images_watched.texts.Frame(value.frame)) .. watching.field("image", images_watched.texts.Image(value.image)) .. watching.field("standard_deviation_px", watching.number_text(value.standard_deviation_px)) .. watching.field("mixing", pictures_watched.texts.Mixing(value.mixing)))
 end
 
@@ -160,6 +172,7 @@ function kinds.Smooth(_)
 end
 function texts.Smooth(value)
 	--: is(value, painting.Smooth)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -176,6 +189,7 @@ function kinds.ResizedStep(watcher)
 end
 function texts.ResizedStep(value)
 	--: is(value, ResizedStep)
+	--: returns(String)
 	return watching.fields("ResizedStep", watching.field("frame", images_watched.texts.Frame(value.frame)) .. watching.field("image", images_watched.texts.Image(value.image)) .. watching.field("kernel", texts.Smooth(value.kernel)) .. watching.field("mixing", pictures_watched.texts.Mixing(value.mixing)))
 end
 
@@ -192,6 +206,7 @@ function kinds.MovedStep(watcher)
 end
 function texts.MovedStep(value)
 	--: is(value, MovedStep)
+	--: returns(String)
 	return watching.fields("MovedStep", watching.field("frame", images_watched.texts.Frame(value.frame)) .. watching.field("image", images_watched.texts.Image(value.image)) .. watching.field("degrees_clockwise", watching.number_text(value.degrees_clockwise)) .. watching.field("around_x_px", watching.number_text(value.around_x_px)) .. watching.field("around_y_px", watching.number_text(value.around_y_px)) .. watching.field("right_px", watching.number_text(value.right_px)) .. watching.field("down_px", watching.number_text(value.down_px)) .. watching.field("mixing", pictures_watched.texts.Mixing(value.mixing)))
 end
 
@@ -208,6 +223,7 @@ function kinds.CalculatedStep(watcher)
 end
 function texts.CalculatedStep(value)
 	--: is(value, CalculatedStep)
+	--: returns(String)
 	return watching.fields("CalculatedStep", watching.field("frame", images_watched.texts.Frame(value.frame)) .. watching.field("images", watching.list_text(images_watched.texts.Image)(value.images)) .. watching.field("px_per_unit", watching.number_text(value.px_per_unit)) .. watching.field("red", formulas_watched.texts.Formula(value.red)) .. watching.field("green", formulas_watched.texts.Formula(value.green)) .. watching.field("blue", formulas_watched.texts.Formula(value.blue)) .. watching.field("opacity", formulas_watched.texts.Formula(value.opacity)) .. watching.field("mixing", pictures_watched.texts.Mixing(value.mixing)))
 end
 
@@ -224,6 +240,7 @@ function kinds.MixedStep(watcher)
 end
 function texts.MixedStep(value)
 	--: is(value, MixedStep)
+	--: returns(String)
 	return watching.fields("MixedStep", watching.field("frame", images_watched.texts.Frame(value.frame)) .. watching.field("from", images_watched.texts.Image(value.from)) .. watching.field("to", images_watched.texts.Image(value.to)) .. watching.field("share", watching.number_text(value.share)) .. watching.field("mask", watching.optional_text(images_watched.texts.Image)(value.mask)) .. watching.field("mixing", pictures_watched.texts.Mixing(value.mixing)))
 end
 
@@ -240,6 +257,7 @@ function kinds.LaidStep(watcher)
 end
 function texts.LaidStep(value)
 	--: is(value, LaidStep)
+	--: returns(String)
 	return watching.fields("LaidStep", watching.field("frame", images_watched.texts.Frame(value.frame)) .. watching.field("below", images_watched.texts.Image(value.below)) .. watching.field("above", images_watched.texts.Image(value.above)) .. watching.field("blend", pictures_watched.texts.Blend(value.blend)) .. watching.field("mixing", pictures_watched.texts.Mixing(value.mixing)))
 end
 
@@ -248,6 +266,7 @@ function kinds.Step(watcher)
 	--: returns(watching.Kind(painting.Step, Step))
 	local function note(value)
 		--: is(value, painting.Step)
+		--: returns(Step)
 		if value.is == "noise" then return kinds.NoiseStep(watcher).note(value)
 		elseif value.is == "text" then return kinds.TextStep(watcher).note(value)
 		elseif value.is == "SVG" then return kinds.SvgStep(watcher).note(value)
@@ -262,6 +281,7 @@ function kinds.Step(watcher)
 end
 function texts.Step(value)
 	--: is(value, Step)
+	--: returns(String)
 		if value.is == "noise" then return texts.NoiseStep(value)
 		elseif value.is == "text" then return texts.TextStep(value)
 		elseif value.is == "SVG" then return texts.SvgStep(value)
@@ -314,11 +334,13 @@ function kinds.Painter(watcher)
 end
 function texts.Painter(value)
 	--: is(value, painting.Painter)
+	--: returns(String)
 	return watching.fields("Painter", watching.field("name", watching.quoted(value.name)) .. watching.field("most_off", watching.number_text(value.most_off)))
 end
 function walks.Painter(value, visitor)
 	--: is(value, painting.Painter)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Painter
 	if take then take(value) end
 end
@@ -333,6 +355,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "pictures.PictureSource.read" then
 		pictures_watched.visit(call, pictures_visitor(visitor))
 	elseif call.does == "painting.Painter.why_not" then

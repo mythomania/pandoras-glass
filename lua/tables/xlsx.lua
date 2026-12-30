@@ -366,6 +366,7 @@ end
 
 local function path_from(folder, target)
 	--: is(folder, String); is(target, String)
+	--: returns(String)
 	if target:sub(1, 1) == "/" then return target:sub(2) end
 	return folder .. target
 end

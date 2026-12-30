@@ -17,6 +17,7 @@ end
 -- Regions are in order, don't touch, and putting the new lines in place of the old ones makes the new text.
 local function check(before, after, regions)
 	--: is(before, String); is(after, String); is(regions, List(difference.Region))
+	--: returns()
 	local out, at_before, at_after = {}, 0, 0
 	for i, one in ipairs(regions) do
 		assert(i == 1 or one.from_before > at_before or one.from_after > at_after, "they don't touch")

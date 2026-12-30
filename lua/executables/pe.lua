@@ -289,9 +289,8 @@ function M.read(view)
 		if u16(signature_at + 6) == 2 and length > 8 and length <= math.min(signature_size, MOST_SIGNATURE) then
 			local der = view.part(signature_at + 8, length - 8)
 			-- A signature that can't be read still says that there is one.
-			attempt(function()
+			pcall(function()
 				found.signed_by, found.issuer = read_signer(der)
-				return true
 			end)
 		end
 	end

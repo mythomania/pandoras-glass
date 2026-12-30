@@ -42,6 +42,7 @@ local SURROUNDING_MAX = 4000
 -- returns text, cursor, anchor.
 local function clip_surrounding(text, cursor, anchor, max)
 	--: is(text, String)
+	--: returns(String, Number, Number)
 	if #text <= max then return text, cursor, anchor end
 	local lo, hi = math.min(cursor, anchor), math.max(cursor, anchor)
 	if hi - lo > max then
@@ -178,6 +179,7 @@ end
 
 function TextInput:set(state)
 	--: is(state, Optional(State))
+	--: returns()
 	if not state then self.preedit = nil end
 	self.state = state
 	self:update()

@@ -50,22 +50,27 @@ end
 function M.path_of(gives)
 	--: is(gives, String)
 	--: returns(Optional(String))
-	return (attempt(function()
+	local worked, value = pcall(function()
 		local value = json.read_any(gives)
 		return values.text(values.fields(value).path)
-	end))
+	end)
+	return worked and value or nil
 end
 local function wants_change(gives)
 	--: is(gives, String)
-	return (attempt(function() return values.fields(json.read_any(gives)).can_change == true end)) == true
+	--: returns(Boolean)
+	local worked, can_change = pcall(function() return values.fields(json.read_any(gives)).can_change == true end)
+	return worked and can_change
 end
 M.wants_change = wants_change
 function M.may_change(settings, gives, is_private)
 	--: is(settings, Settings); is(gives, String); is(is_private, Boolean)
+	--: returns(Boolean)
 	return wants_change(gives) and (is_private or settings.changes_without_encryption)
 end
 function M.is_private(link)
 	--: is(link, String)
+	--: returns(Boolean)
 	return link:sub(1, 6) == "https:" or servers.is_here(link)
 end
 
@@ -92,6 +97,7 @@ end
 
 local function same(one, other)
 	--: is(one, Settings); is(other, Settings)
+	--: returns(Boolean)
 	return one.is_on == other.is_on and one.port == other.port and one.changes_without_encryption == other.changes_without_encryption and one.keeps_versions == other.keeps_versions
 		and table.concat(one.listen, "\n") == table.concat(other.listen, "\n") and table.concat(one.addresses, "\n") == table.concat(other.addresses, "\n")
 end
@@ -105,8 +111,8 @@ function M.new(o)
 	local known = {} --: is(known, List(devices.Device))
 	local text = o.read_devices()
 	if text then
-		local all, why = attempt(function() return read_devices(text) end)
-		if all then known = all else o.log("Can't read which devices are connected: " .. (why or "")) end
+		local worked, all = pcall(function() return read_devices(text) end)
+		if worked then known = all else o.log("Can't read which devices are connected: " .. all) end
 	end
 	-- Which start is the last one, as others may have been given up while they were prepared.
 	local starts, is_preparing = 0, false
@@ -122,6 +128,7 @@ function M.new(o)
 		local all, seen = {}, {} --: is(all, List(String)); is(seen, Set(String))
 		local function add(address)
 			--: is(address, String)
+			--: returns()
 			if not seen[address] then all[#all + 1] = address end
 			seen[address] = true
 		end
@@ -148,6 +155,7 @@ function M.new(o)
 		local mine = starts
 		local function start(why)
 			--: is(why, Optional(String))
+			--: returns()
 			if starts ~= mine then return end
 			is_preparing = false
 			if why then
@@ -171,14 +179,15 @@ function M.new(o)
 	end
 	local is_wrong = false
 	o.settings.follow(function(all)
-		local now, why = attempt(function() return read_settings(all.sharing) end)
+		local worked, now_or_why = pcall(function() return read_settings(all.sharing) end)
 		local was_wrong = is_wrong
-		is_wrong = now == nil
-		if not now then
-			problem = "Invalid sharing settings: " .. (why or "")
+		is_wrong = not worked
+		if not worked then
+			problem = "Invalid sharing settings: " .. now_or_why
 			noted:wrote("sharing")
-			return { "sharing: " .. (why or "") }
+			return { "sharing: " .. now_or_why }
 		end
+		local now = now_or_why
 		if same(now, settings) and not was_wrong then return {} end
 		settings = now
 		apply()

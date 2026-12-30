@@ -31,6 +31,7 @@ return function(memory)
 	-- Annex C.2
 	local function codes(huffman)
 		--: is(huffman, Huffman)
+		--: returns(Codes)
 		local all, code, at = { code = memory.Int32s(256), length = memory.Int32s(256) }, 0, 1
 		--: is(all, Codes)
 		for length = 1, 16 do
@@ -58,6 +59,7 @@ return function(memory)
 	local function segment(mark, data)
 		--: is(mark, String)
 		--: is(data, String)
+		--: returns(String)
 		return "\255" .. mark .. two(#data + 2) .. data
 	end
 
@@ -96,6 +98,7 @@ return function(memory)
 		local function put(code, length)
 			--: is(code, Number)
 			--: is(length, Number)
+			--: returns()
 			kept, kept_bits = bor(lshift(kept, length), code), kept_bits + length
 			while kept_bits >= 8 do
 				local byte = band(rshift(kept, kept_bits - 8), 255)
@@ -112,6 +115,7 @@ return function(memory)
 			--: is(all, Codes)
 			--: is(zeros, Number)
 			--: is(value, Number)
+			--: returns()
 			local size, rest = 0, value < 0 and -value or value
 			while rest > 0 do size, rest = size + 1, rshift(rest, 1) end
 			local symbol = zeros * 16 + size

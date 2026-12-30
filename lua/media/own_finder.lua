@@ -43,6 +43,7 @@ return function(tools, memory)
 		local rate = source.samples_per_second
 		local function finish(at)
 			--: is(at, Number)
+			--: returns()
 			if (at - since) / rate >= wanted.at_least_seconds and at > since then found[#found + 1] = { from_seconds = since / rate, seconds = (at - since) / rate } end
 		end
 		return finding.read_all(source, PIECE, function(samples, from)

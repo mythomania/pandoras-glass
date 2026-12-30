@@ -65,6 +65,7 @@ return function(options)
 
 	local function href(path)
 		--: is(path, String)
+		--: returns(String)
 		return http.escape(path, "/")
 	end
 
@@ -74,6 +75,7 @@ return function(options)
 		--: is(path, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(Found) }, {}))
+		--: returns()
 		steps.now(dav.propfind(connection, { href = href(path), depth = "0", propfind = PROPERTIES }, function(answer, outcome)
 			if outcome.is == "refused" and outcome.code == "404" then return next_(nil) end
 			if not answer then return fail(outcomes.trouble(outcome, false)) end
@@ -87,6 +89,7 @@ return function(options)
 
 	local function there(name)
 		--: is(name, String)
+		--: returns(results.Failed)
 		return results.failed(name .. " already exists")
 	end
 
@@ -103,6 +106,7 @@ return function(options)
 		local part = path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
 		local function give_up(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			dav.delete(connection, { href = href(part) }, function() end)
 			told(trouble)
 		end
@@ -135,6 +139,7 @@ return function(options)
 
 	local function changed(name)
 		--: is(name, String)
+		--: returns(results.Failed)
 		return results.failed(name .. " has changed since it was loaded")
 	end
 	-- Compares everything that the server provides.
@@ -344,6 +349,7 @@ return function(options)
 			end
 			local function give_back(trouble)
 				--: is(trouble, results.Trouble)
+				--: returns()
 				steps.now(dav.move(connection, { href = href(aside), destination = href(path), overwrite = "F" }, function(_, outcome)
 					told(outcome.is == "answer" and trouble or results.failed(results.why(trouble) .. ". It's now called " .. part))
 				end))

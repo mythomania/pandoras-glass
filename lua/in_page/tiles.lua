@@ -86,6 +86,7 @@ local function in_tiles(browser, of, part, source, share)
 	end
 	local function add(inside, tile, address, decoded)
 		--: is(inside, Element); is(tile, Tile); is(address, String); is(decoded, Function({}, {}))
+		--: returns()
 		local name = steps.name(tile)
 		if all[name] then return end
 		local img = image(browser, address)

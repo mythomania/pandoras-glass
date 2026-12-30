@@ -24,6 +24,7 @@ local Models_originals = weak_map() --: is(Models_originals, Map(model.Models, m
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -41,6 +42,7 @@ function kinds.Text(watcher)
 end
 function texts.Text(value)
 	--: is(value, Text)
+	--: returns(String)
 	return watching.fields("Text", watching.field("text", watching.content_text(value.text)))
 end
 
@@ -57,6 +59,7 @@ function kinds.Picture(watcher)
 end
 function texts.Picture(value)
 	--: is(value, Picture)
+	--: returns(String)
 	return watching.fields("Picture", watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("content", watching.content_text(value.content)))
 end
 
@@ -67,6 +70,7 @@ function kinds.Speaker(_)
 end
 function texts.Speaker(value)
 	--: is(value, model.Speaker)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -75,6 +79,7 @@ function kinds.MessagePart(watcher)
 	--: returns(watching.Kind(model.MessagePart, MessagePart))
 	local function note(value)
 		--: is(value, model.MessagePart)
+		--: returns(MessagePart)
 		if value.is == "text" then return kinds.Text(watcher).note(value)
 		else return kinds.Picture(watcher).note(value) end
 	end
@@ -82,6 +87,7 @@ function kinds.MessagePart(watcher)
 end
 function texts.MessagePart(value)
 	--: is(value, MessagePart)
+	--: returns(String)
 		if value.is == "text" then return texts.Text(value)
 		else return texts.Picture(value) end
 end
@@ -99,6 +105,7 @@ function kinds.Message(watcher)
 end
 function texts.Message(value)
 	--: is(value, Message)
+	--: returns(String)
 	return watching.fields("Message", watching.field("by", texts.Speaker(value.by)) .. watching.field("parts", watching.list_text(texts.MessagePart)(value.parts)))
 end
 
@@ -115,6 +122,7 @@ function kinds.Question(watcher)
 end
 function texts.Question(value)
 	--: is(value, Question)
+	--: returns(String)
 	return watching.fields("Question", watching.field("instructions", watching.content_text(value.instructions)) .. watching.field("messages", watching.list_text(texts.Message)(value.messages)) .. watching.field("most_tokens", watching.optional_text(watching.number_text)(value.most_tokens)))
 end
 
@@ -125,6 +133,7 @@ function kinds.Why(_)
 end
 function texts.Why(value)
 	--: is(value, model.Why)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -135,6 +144,7 @@ function kinds.End(_)
 end
 function texts.End(value)
 	--: is(value, model.End)
+	--: returns(String)
 	return watching.fields("End", watching.field("why", texts.Why(value.why)))
 end
 
@@ -143,6 +153,7 @@ function kinds.Piece(watcher)
 	--: returns(watching.Kind(model.Piece, Piece))
 	local function note(value)
 		--: is(value, model.Piece)
+		--: returns(Piece)
 		if value.is == "text" then return kinds.Text(watcher).note(value)
 		else return kinds.End(watcher).note(value) end
 	end
@@ -150,6 +161,7 @@ function kinds.Piece(watcher)
 end
 function texts.Piece(value)
 	--: is(value, Piece)
+	--: returns(String)
 		if value.is == "text" then return texts.Text(value)
 		else return texts.End(value) end
 end
@@ -186,11 +198,13 @@ function kinds.Model(watcher)
 end
 function texts.Model(value)
 	--: is(value, model.Model)
+	--: returns(String)
 	return watching.fields("Model", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Model(value, visitor)
 	--: is(value, model.Model)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Model
 	if take then take(value) end
 end
@@ -223,11 +237,13 @@ function kinds.Models(watcher)
 end
 function texts.Models(_)
 	--: is(_, model.Models)
+	--: returns(String)
 	return "Models"
 end
 function walks.Models(value, visitor)
 	--: is(value, model.Models)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Models
 	if take then take(value) end
 end
@@ -239,6 +255,7 @@ function kinds.Answer(_)
 end
 function texts.Answer(value)
 	--: is(value, model.Answer)
+	--: returns(String)
 	return watching.fields("Answer", watching.field("text", watching.quoted(value.text)) .. watching.field("why", texts.Why(value.why)))
 end
 
@@ -259,6 +276,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "model.Model.ask" then
 		walks.Model(call.on, visitor)
 	else

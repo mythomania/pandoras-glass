@@ -17,6 +17,7 @@ return function(o)
 	-- With all in it, as what was unpacked for another program can be a folder (docs/archives.md). Links aren't followed.
 	local function remove_given(path)
 		--: is(path, String)
+		--: returns()
 		for _, each in ipairs(sys.files.list(path) or {}) do
 			local own = path .. "/" .. each.name
 			local there = sys.files.status(own)
@@ -32,6 +33,7 @@ return function(o)
 	end
 	local function file_with(name, content)
 		--: is(name, String); is(content, String)
+		--: returns(Optional(String))
 		local place = given and made(given .. "/" .. hash.hex(hash.sha256(content)):sub(1, 24))
 		local path = place and place .. "/" .. name:gsub("/", " ")
 		local there = path and sys.files.status(path)

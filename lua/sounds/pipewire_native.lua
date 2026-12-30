@@ -45,6 +45,7 @@ Connection.__index = Connection
 
 local function lose(self, why)
 	--: is(self, Connection); is(why, String)
+	--: returns()
 	if self.dead then return end
 	self.dead = why
 	self.socket:close()
@@ -53,6 +54,7 @@ end
 
 local function flush(self)
 	--: is(self, Connection)
+	--: returns()
 	local fd = self.socket.fd
 	while not self.dead do
 		local first = self.out[self.first]
@@ -75,6 +77,7 @@ end
 
 function Connection:send(id, opcode, parts)
 	--: is(id, Number); is(opcode, Number); is(parts, List(String))
+	--: returns()
 	if self.dead then return end
 	local body = pod.struct(parts)
 	self.sent = self.sent + 1
@@ -85,6 +88,7 @@ end
 
 function Connection:claim(hear, fail)
 	--: is(hear, Hear); is(fail, Optional(Function({ String }, {})))
+	--: returns(Number)
 	local id = table.remove(self.free)
 	if not id then
 		id = self.next_id
@@ -96,6 +100,7 @@ end
 
 function Connection:sync(done)
 	--: is(done, Function({}, {}))
+	--: returns()
 	self.syncs = self.syncs + 1
 	self.synced[self.syncs] = done
 	self:send(CORE, M.CORE.sync, { pod.int(CORE), pod.int(self.syncs) })
@@ -103,6 +108,7 @@ end
 
 local function hear_core(self, opcode, r)
 	--: is(self, Connection); is(opcode, Number); is(r, pod.Reader)
+	--: returns()
 	if opcode == CORE_EVENTS.done then
 		local id, seq = r:int(), r:int()
 		local done = id == CORE and self.synced[seq]
@@ -133,6 +139,7 @@ end
 
 local function receive(self)
 	--: is(self, Connection)
+	--: returns()
 	local got, why = self.socket:recv(65536, 0)
 	if not got then return lose(self, why == "closed" and "the sound server went away" or why or "receiving failed") end
 	-- Descriptors come with shared memory, which nothing here asks for.
@@ -166,11 +173,10 @@ function M.connection(opts)
 	local self = setmetatable({ opts = opts, socket = opts.socket, input = "", out = out, first = 1, last = 0, sent = 0, syncs = 0, synced = synced, hears = hears, fails = fails,
 		free = free, next_id = 2, is_full = false, dead = nil, on_ready = function() end }, Connection)
 	function self.on_ready()
-		local ok, why = attempt(function()
+		local ok, why = pcall(function()
 			receive(self)
-			return true
 		end)
-		if not ok then lose(self, "the sound server sends nonsense: " .. (why or "")) end
+		if not ok then lose(self, "the sound server sends nonsense: " .. why) end
 		flush(self)
 	end
 	local fd = opts.socket.fd

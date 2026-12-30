@@ -81,6 +81,7 @@ Connection.__index = Connection
 
 local function wrong(why)
 	--: is(why, String)
+	--: returns()
 	error(why, 0)
 end
 
@@ -103,6 +104,7 @@ M.done = done
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Line)
 	local devices, all = {}, {}
 	--: is(devices, Map(String, Map(String, Page)))
 	--: is(all, List(Connection))
@@ -163,6 +165,7 @@ end
 function Line:connect(device, wire)
 	--: is(device, String)
 	--: is(wire, Wire)
+	--: returns(Connection)
 	local readings, due, later, now = {}, {}, {}, self.now_ms()
 	--: is(readings, Map(Number, Read))
 	--: is(due, List(String))
@@ -197,6 +200,7 @@ end
 local function finish(self, code)
 	--: is(self, Connection)
 	--: is(code, Number)
+	--: returns()
 	if self.over then return end
 	self:gone()
 	self.wire.close(code)
@@ -205,6 +209,7 @@ end
 local function those_of(self, device)
 	--: is(self, Line)
 	--: is(device, Optional(String))
+	--: returns(List(Connection))
 	local some = {}
 	--: is(some, List(Connection))
 	for _, one in ipairs(self.all) do
@@ -215,12 +220,14 @@ end
 
 function Line:pages(device)
 	--: is(device, String)
+	--: returns(Number)
 	self.changes:read(device)
 	return #those_of(self, device)
 end
 
 function Line:forget(device)
 	--: is(device, String)
+	--: returns()
 	self.devices[device], self.handed[device] = nil, nil
 	if self.records then self.records.forget(device, nil) end
 	for _, one in ipairs(those_of(self, device)) do finish(one, NOT_LET_IN) end
@@ -292,6 +299,7 @@ end
 local function read(self, entry)
 	--: is(self, Connection)
 	--: is(entry, List(Json))
+	--: returns()
 	local r, crossing = whole(entry[2], 1), find(self.things, entry[3], entry[4])
 	if r ~= self.next_reading then wrong("a reading out of order") end
 	if crossing.kind ~= "read" then error("not a reading", 0) end
@@ -321,6 +329,7 @@ end
 local function drop(self, entry)
 	--: is(self, Connection)
 	--: is(entry, List(Json))
+	--: returns()
 	for _, item in ipairs(items_of(entry[2])) do
 		local r = whole(item, 1)
 		local reading = self.readings[r]
@@ -333,6 +342,7 @@ end
 local function ask(self, entry)
 	--: is(self, Connection)
 	--: is(entry, List(Json))
+	--: returns()
 	local q, crossing = whole(entry[2], 1), find(self.things, entry[3], entry[4])
 	if q ~= self.next_question then wrong("a question out of order") end
 	if crossing.kind ~= "ask" then error("not a question", 0) end
@@ -341,6 +351,7 @@ local function ask(self, entry)
 	if self.question_count > MOST_QUESTIONS then wrong("too many questions") end
 	local function finished(said)
 		--: is(said, String)
+		--: returns()
 		is_open = false
 		self.question_count = self.question_count - 1
 		self.due[#self.due + 1] = said
@@ -348,18 +359,18 @@ local function ask(self, entry)
 	end
 	local function failed(why)
 		--: is(why, Optional(String))
+		--: returns()
 		if not is_open or self.over then return end
 		line.log("a question failed: " .. (why or "unknown error"))
 		finished('["failed","ask",' .. json.number(q) .. "]")
 	end
-	local ok, why = attempt(function()
+	local ok, why = pcall(function()
 		call(function(write)
 			--: is(write, Function({}, { String }))
 			if not is_open or self.over then return end
-			local text, reason = attempt(write)
-			if text then finished('["answer",' .. json.number(q) .. "," .. text .. "]") else failed(reason) end
+			local worked, text = pcall(write)
+			if worked then finished('["answer",' .. json.number(q) .. "," .. text .. "]") else failed(text) end
 		end)
-		return true
 	end)
 	if not ok then failed(why) end
 end
@@ -367,6 +378,7 @@ end
 local function change(self, entry)
 	--: is(self, Connection)
 	--: is(entry, List(Json))
+	--: returns()
 	local page, line = self.page, self.line
 	if not page then error("a change of a page that isn't known", 0) end
 	local n, crossing = whole(entry[2], 1), find(self.things, entry[3], entry[4])
@@ -411,12 +423,11 @@ local function change(self, entry)
 	if trouble then
 		ended(trouble)
 	else
-		local result, why = attempt(function()
+		local result, why = pcall(function()
 			call(ended)
-			return true
 		end)
 		if not result then
-			line.log("a change failed: " .. (why or "unknown error"))
+			line.log("a change failed: " .. why)
 			ended("")
 		end
 	end
@@ -433,6 +444,7 @@ end
 local function know(self, entry)
 	--: is(self, Connection)
 	--: is(entry, List(Json))
+	--: returns()
 	local page, n = self.page, whole(entry[2], 1)
 	if not page then error("answers to a page that isn't known", 0) end
 	if n < page.known or n > page.last then wrong("an answer that nobody gave") end
@@ -449,9 +461,9 @@ local KINDS = { hello = { parts = 5, deal = hello }, read = { parts = 5, deal = 
 local function strictly(self, f)
 	--: is(self, Connection)
 	--: is(f, Function({}, {}))
-	local ok, why = attempt(function()
+	--: returns()
+	local ok, why = pcall(function()
 		f()
-		return true
 	end)
 	if ok or self.over then return end
 	self.line.log("a page was refused: " .. (why or "unknown error"))
@@ -484,6 +496,7 @@ end
 local function deal(self, message)
 	--: is(self, Connection)
 	--: is(message, String)
+	--: returns()
 	strictly(self, function()
 		local value, reason = json.read(message)
 		if value == nil then error(reason or "not JSON", 0) end
@@ -507,6 +520,7 @@ end
 local function tell(self, now)
 	--: is(self, Connection)
 	--: is(now, Number)
+	--: returns()
 	if self.over or not self.dirty and #self.due == 0 and now - self.sent < STILL_THERE or self.wire.unsent() > FULL then return end
 	local entries, due, start = {}, self.due, 1
 	--: is(entries, List(String))

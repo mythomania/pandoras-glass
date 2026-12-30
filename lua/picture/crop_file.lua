@@ -123,11 +123,10 @@ function M.new(o)
 		local go_on = in_pieces(f)
 		local function some()
 			local until_, is_over = o.now_ms() + SLICE, false
-			local ok, why = attempt(function()
+			local ok, why = pcall(function()
 				repeat is_over = go_on() until is_over or o.now_ms() >= until_
-				return true
 			end)
-			if not ok then return told(why or "") end
+			if not ok then return told(why) end
 			if is_over then told(nil) else o.wake(some, 0) end
 		end
 		some()
@@ -145,6 +144,7 @@ function M.new(o)
 		local rows = max(1, floor(BAND / part.width))
 		local function band(y)
 			--: is(y, Number)
+			--: returns()
 			if y >= part.height then return told(nil) end
 			local high = min(rows, part.height - y)
 			local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.Part)
@@ -164,11 +164,12 @@ function M.new(o)
 		--: returns(Boolean)
 		local jpeg, bytes = wanted.jpeg, wanted.bytes
 		if jpeg then return #jpeg.components == 4 end
-		local kind = attempt(function()
+		local worked, kind = pcall(function()
 			local tiff = tiffs.open(bytes, true)
 			local tag = tiffs.find(tiff, "Image", PHOTOMETRIC)
 			return tag and tiffs.numbers(tiff, tag)[1] or 0
 		end)
+		if not worked then kind = nil end
 		return kind == SEPARATED
 	end
 	-- What says how the values of the pixels are meant.
@@ -226,6 +227,7 @@ function M.new(o)
 		end
 		local function write(has_alpha)
 			--: is(has_alpha, Boolean)
+			--: returns()
 			local rows = new_rows({ w = part.width, h = part.height, bits = is_deep and 16 or 8, is_gray = is_gray, has_alpha = has_alpha, chunks = chunks, has_color = has_color })
 			local top, paint = 0, painter(map)
 			bands(wanted, part, is_deep, function(image, pause)
@@ -325,6 +327,7 @@ function M.new(o)
 			local across, rows = ceil(area.width / step_x), max(1, floor(BAND / area.width / step_y)) * step_y
 			local function band(top)
 				--: is(top, Number)
+				--: returns()
 				if top >= area.height then return done(nil) end
 				local high = min(rows, area.height - top)
 				local seen = turned.as_seen(way, w, h, { x = area.x, y = area.y + top, width = area.width, height = high })
@@ -623,11 +626,13 @@ function M.new(o)
 
 	local function crop(as_wanted, tell)
 		--: is(as_wanted, Wanted); is(tell, Told)
+		--: returns()
 		local new, told, problem = resized(as_wanted, tell)
 		if not new then return tell(nil, problem) end
 		local wanted = new
 		local function go(read)
 			--: is(read, Optional(readings.Read))
+			--: returns()
 			local quality, other = wanted.quality, OTHERS[wanted.format or ""]
 			local most, step = quality and quality.most_bytes, quality and quality.step or ""
 			local number = quality and quality.number

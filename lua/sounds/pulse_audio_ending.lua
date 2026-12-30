@@ -25,6 +25,7 @@ return function(options)
 		local give_up = function() end
 		local function finish(result)
 			--: is(result, results.Result(results.Nothing))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			tools.wake(give_up, nil)
@@ -36,6 +37,7 @@ return function(options)
 		end
 		local function lost(reason)
 			--: is(reason, String)
+			--: returns()
 			if is_asked then finish({ is = "unclear", why = reason }) else finish({ is = "not now", why = reason }) end
 		end
 		give_up = function() lost("the sound server doesn't answer") end

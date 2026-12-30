@@ -19,6 +19,7 @@ function M.written(formula, language)
 	local a, b = parts[1] or language.number(0), parts[2] or language.number(0)
 	local function joined(join)
 		--: is(join, Function({ String, String }, { String }))
+		--: returns(String)
 		local all = a
 		for i = 2, #parts do all = join(all, parts[i] or "") end
 		return all

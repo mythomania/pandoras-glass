@@ -99,8 +99,8 @@ lua/annotated_lua/javascript/known.lua: or (1) -> and: or one.class and one.clas
 lua/annotated_lua/javascript/known.lua: or (2) -> and: if not x[index] or not y[index] or not c.mirrors(x[index], y[index], a, b) then
 lua/annotated_lua/javascript/known.lua: or (2) -> and: or node.type == "Name" and c.is_constant(declarations[node]) or node.type == "Table" and #node.items == 0
 lua/annotated_lua/javascript/known.lua: or (2) -> and: or one.class and one.class.fields and one.class.fields[key.value]) or one.index and one.index.value)
-lua/annotated_lua/javascript/known.lua: or (3) -> and: found = found or not name or name == "attempt" or name:find("^table%.") ~= nil or name == "error"
-lua/annotated_lua/javascript/known.lua: or (4) -> and: found = found or not name or name == "attempt" or name:find("^table%.") ~= nil or name == "error"
+lua/annotated_lua/javascript/known.lua: or (3) -> and: found = found or not name or name == "pcall" or name:find("^table%.") ~= nil or name == "error"
+lua/annotated_lua/javascript/known.lua: or (4) -> and: found = found or not name or name == "pcall" or name:find("^table%.") ~= nil or name == "error"
 lua/annotated_lua/javascript/known.lua: or -> and: elseif name or node.type == "Call" and c.maker_at(node.callee) then
 lua/annotated_lua/javascript/known.lua: or -> and: return entry.get or entry.set
 lua/annotated_lua/javascript/known.lua: ~= (1) -> ==: return x == a and y == b or x == y and x ~= a and x ~= b

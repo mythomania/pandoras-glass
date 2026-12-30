@@ -83,6 +83,7 @@ return function(options)
 
 	local function snapshot(elements)
 		--: is(elements, List(Element))
+		--: returns(String)
 		local all = {} --: is(all, List(String))
 		for i, one in ipairs(elements) do all[i] = one.name .. " " .. one.path end
 		return table.concat(all, "\n")

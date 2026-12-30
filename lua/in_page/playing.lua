@@ -54,12 +54,14 @@ function M.new(browser, put_there, from)
 	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local type_ = contents.media_type(around.thing.name)
 		local node = browser.document.createElement("video")
 		local video = browser.HTMLVideoElement.of(node)
 		if not type_ or not video then return told(nil) end
 		local noted, trouble = changes.new(), nil --: is(trouble, Optional(String))
-		local at = attempt(function() return values.number(values.fields(around.saved).at) end) or 0
+		local worked, at = pcall(function() return values.number(values.fields(around.saved).at) end)
+		at = worked and at or 0
 		node.setAttribute("aria-label", around.thing.name)
 		video.controls, video.preload = true, "metadata"
 		video.src = contents.address(browser, around.part, type_)

@@ -14,6 +14,7 @@ return function(tools, machine, events)
 	--: is(events, Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) }))
 	local function look(told)
 		--: is(told, results.Told(List(Supply)))
+		--: returns(results.Running)
 		local all = {} --: is(all, List(Supply))
 		for _, name in ipairs(machine.devices("power_supply")) do
 			local texts, numbers = {}, {}

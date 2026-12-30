@@ -33,6 +33,7 @@ local TAGS = { emphasized = "em", strong = "strong", struck = "s", underlined = 
 --: is(TAGS, Map(String, String))
 local function set(text)
 	--: is(text, String)
+	--: returns(Set(String))
 	local all = {}
 	--: is(all, Set(String))
 	for one in text:gmatch("%S+") do all[one] = true end
@@ -48,16 +49,19 @@ local STRANGE = set("object video audio iframe svg canvas input button select te
 
 local function is_block(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return BLOCKS[name] or THROUGH[name] or GROUPS[name] ~= nil or false
 end
 
 -- What an element is for ebooks and screen readers: "noteref" or "footnote", among others.
 local function role_of(element)
 	--: is(element, Element)
+	--: returns(String)
 	return " " .. (element.attributes.role or ""):gsub("doc%-", "") .. " " .. (element.attributes["epub:type"] or "") .. " "
 end
 local function has_role(element, name)
 	--: is(element, Element); is(name, String)
+	--: returns(Boolean)
 	return role_of(element):find(" " .. name .. " ", 1, true) ~= nil
 end
 
@@ -107,6 +111,7 @@ function M.collect(reading, part, text, is_xhtml)
 	end
 	local function say(flow, from, to, run)
 		--: is(flow, Flow); is(from, Number); is(to, Number); is(run, String)
+		--: returns()
 		tags.decoded(text, from, to, true, function(said, at, stop, is_exact)
 			if flow.is_code or not is_exact then
 				if is_exact and said:find("\r", 1, true) then
@@ -144,17 +149,20 @@ function M.collect(reading, part, text, is_xhtml)
 	--: is(inline, Optional(Function({ Flow, tags.Node }, {})))
 	local function each(flow, element)
 		--: is(flow, Flow); is(element, Element)
+		--: returns()
 		local go = inline
 		if go then for _, node in ipairs(element.nodes) do go(flow, node) end end
 	end
 	inline = function(flow, node)
 		--: is(flow, Flow); is(node, tags.Node)
+		--: returns()
 		if node.is == "text" then return say(flow, node.from, node.to, "text") end
 		local name, own, attributes = node.name, flow.own, node.attributes
 		if SKIPPED[name] then return end
 		local from_byte = own.length()
 		local function mark(one)
 			--: is(one, Mark)
+			--: returns()
 			own.mark(one, node.from, node.inner_from, node.inner_to, node.to)
 		end
 		if name == "br" then
@@ -227,6 +235,7 @@ function M.collect(reading, part, text, is_xhtml)
 	end
 	local function put(out, block, at)
 		--: is(out, List(Block)); is(block, Block); is(at, source.BlockPlace)
+		--: returns()
 		out[#out + 1] = block
 		reading.blocks_at[block] = at
 	end
@@ -350,6 +359,7 @@ function M.collect(reading, part, text, is_xhtml)
 
 	blocks_in = function(element, out)
 		--: is(element, Element); is(out, List(Block))
+		--: returns()
 		local flow, first, last = nil, 0, 0
 		--: is(flow, Optional(Flow))
 		local function flush()
@@ -401,6 +411,7 @@ end
 
 local function titled(title)
 	--: is(title, Optional(String))
+	--: returns(String)
 	return title and ' title="' .. tags.escaped(title) .. '"' or ""
 end
 
@@ -531,6 +542,7 @@ end
 -- The first number that no note has yet.
 local function free_note(parts)
 	--: is(parts, List(String))
+	--: returns(Number)
 	local most = 0
 	for _, text in ipairs(parts) do for number in text:gmatch("note%-(%d+)") do most = math.max(most, tonumber(number) or 0) end end
 	return most + 1

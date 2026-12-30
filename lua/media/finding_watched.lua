@@ -34,6 +34,7 @@ local SceneFinder_originals = weak_map() --: is(SceneFinder_originals, Map(findi
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -45,14 +46,17 @@ local function images_watcher(watcher)
 end
 local function kind_images_Frame(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Frame, images.Frame))
 	return images_watched.kinds.Frame(images_watcher(watcher))
 end
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Image, images_watched.Image))
 	return images_watched.kinds.Image(images_watcher(watcher))
 end
 local function kind_images_Color(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Color, images.Color))
 	return images_watched.kinds.Color(images_watcher(watcher))
 end
 
@@ -81,10 +85,12 @@ end
 local function walk_pictures_PictureSource(value, visitor)
 	--: is(value, pictures.PictureSource)
 	--: is(visitor, Visitor)
+	--: returns()
 	pictures_watched.walks.PictureSource(value, pictures_visitor(visitor))
 end
 local function kind_pictures_PictureSource(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(pictures.PictureSource, pictures.PictureSource))
 	return pictures_watched.kinds.PictureSource(pictures_watcher(watcher))
 end
 
@@ -101,10 +107,12 @@ end
 local function walk_sounds_SoundSource(value, visitor)
 	--: is(value, sounds.SoundSource)
 	--: is(visitor, Visitor)
+	--: returns()
 	sounds_watched.walks.SoundSource(value, sounds_visitor(visitor))
 end
 local function kind_sounds_SoundSource(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(sounds.SoundSource, sounds.SoundSource))
 	return sounds_watched.kinds.SoundSource(sounds_watcher(watcher))
 end
 
@@ -115,6 +123,7 @@ function kinds.Silence(_)
 end
 function texts.Silence(value)
 	--: is(value, finding.Silence)
+	--: returns(String)
 	return watching.fields("Silence", watching.field("from_seconds", watching.number_text(value.from_seconds)) .. watching.field("seconds", watching.number_text(value.seconds)))
 end
 
@@ -139,11 +148,13 @@ function kinds.SilenceSearch(watcher)
 end
 function texts.SilenceSearch(value)
 	--: is(value, finding.SilenceSearch)
+	--: returns(String)
 	return watching.fields("SilenceSearch", watching.field("source", sounds_watched.texts.SoundSource(value.source)) .. watching.field("quieter_than", watching.number_text(value.quieter_than)) .. watching.field("at_least_seconds", watching.number_text(value.at_least_seconds)))
 end
 function walks.SilenceSearch(value, visitor)
 	--: is(value, finding.SilenceSearch)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_sounds_SoundSource(value.source, visitor)
 end
 
@@ -154,6 +165,7 @@ function kinds.Loudness(_)
 end
 function texts.Loudness(value)
 	--: is(value, finding.Loudness)
+	--: returns(String)
 	return watching.fields("Loudness", watching.field("integrated_lufs", watching.optional_text(watching.number_text)(value.integrated_lufs)) .. watching.field("largest", watching.number_text(value.largest)))
 end
 
@@ -199,11 +211,13 @@ function kinds.SoundFinder(watcher)
 end
 function texts.SoundFinder(value)
 	--: is(value, finding.SoundFinder)
+	--: returns(String)
 	return watching.fields("SoundFinder", watching.field("name", watching.quoted(value.name)) .. watching.field("most_off_seconds", watching.number_text(value.most_off_seconds)) .. watching.field("most_off_decibels", watching.number_text(value.most_off_decibels)))
 end
 function walks.SoundFinder(value, visitor)
 	--: is(value, finding.SoundFinder)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.SoundFinder
 	if take then take(value) end
 end
@@ -221,6 +235,7 @@ function kinds.BorderSearch(watcher)
 end
 function texts.BorderSearch(value)
 	--: is(value, BorderSearch)
+	--: returns(String)
 	return watching.fields("BorderSearch", watching.field("image", images_watched.texts.Image(value.image)) .. watching.field("color", watching.optional_text(images_watched.texts.Color)(value.color)) .. watching.field("tolerance", watching.number_text(value.tolerance)))
 end
 
@@ -231,6 +246,7 @@ function kinds.Inside(_)
 end
 function texts.Inside(value)
 	--: is(value, finding.Inside)
+	--: returns(String)
 	return watching.fields("Inside", watching.field("frame", watching.optional_text(images_watched.texts.Frame)(value.frame)))
 end
 
@@ -247,6 +263,7 @@ function kinds.Pair(watcher)
 end
 function texts.Pair(value)
 	--: is(value, Pair)
+	--: returns(String)
 	return watching.fields("Pair", watching.field("one", images_watched.texts.Image(value.one)) .. watching.field("other", images_watched.texts.Image(value.other)))
 end
 
@@ -291,11 +308,13 @@ function kinds.PictureFinder(watcher)
 end
 function texts.PictureFinder(value)
 	--: is(value, finding.PictureFinder)
+	--: returns(String)
 	return watching.fields("PictureFinder", watching.field("name", watching.quoted(value.name)) .. watching.field("most_off", watching.number_text(value.most_off)))
 end
 function walks.PictureFinder(value, visitor)
 	--: is(value, finding.PictureFinder)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.PictureFinder
 	if take then take(value) end
 end
@@ -307,6 +326,7 @@ function kinds.SceneChange(_)
 end
 function texts.SceneChange(value)
 	--: is(value, finding.SceneChange)
+	--: returns(String)
 	return watching.fields("SceneChange", watching.field("at_seconds", watching.number_text(value.at_seconds)) .. watching.field("difference", watching.number_text(value.difference)))
 end
 
@@ -331,11 +351,13 @@ function kinds.SceneSearch(watcher)
 end
 function texts.SceneSearch(value)
 	--: is(value, finding.SceneSearch)
+	--: returns(String)
 	return watching.fields("SceneSearch", watching.field("source", pictures_watched.texts.PictureSource(value.source)) .. watching.field("least", watching.number_text(value.least)) .. watching.field("pictures_per_second", watching.number_text(value.pictures_per_second)))
 end
 function walks.SceneSearch(value, visitor)
 	--: is(value, finding.SceneSearch)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_pictures_PictureSource(value.source, visitor)
 end
 
@@ -372,11 +394,13 @@ function kinds.SceneFinder(watcher)
 end
 function texts.SceneFinder(value)
 	--: is(value, finding.SceneFinder)
+	--: returns(String)
 	return watching.fields("SceneFinder", watching.field("name", watching.quoted(value.name)) .. watching.field("most_off", watching.number_text(value.most_off)))
 end
 function walks.SceneFinder(value, visitor)
 	--: is(value, finding.SceneFinder)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.SceneFinder
 	if take then take(value) end
 end
@@ -405,6 +429,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "pictures.PictureSource.read" then
 		pictures_watched.visit(call, pictures_visitor(visitor))
 	elseif call.does == "sounds.SoundSource.read" then

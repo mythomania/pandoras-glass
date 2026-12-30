@@ -100,9 +100,11 @@ end
 -- One line of a border or under text, along x or y: how it's drawn if it's not in one piece. at: across it.
 local function pattern(list, how, x0, x1, at, thick, color, is_across)
 	--: is(list, List_); is(how, String); is(x0, Number); is(x1, Number); is(at, Number); is(thick, Number); is(color, Number); is(is_across, Boolean)
+	--: returns()
 	local long = x1 - x0
 	local function put(from, size)
 		--: is(from, Number); is(size, Number)
+		--: returns()
 		if is_across then list:fill(from, at, size, thick, color) else list:fill(at, from, thick, size, color) end
 	end
 	if long <= 0 or thick <= 0 then return end
@@ -138,6 +140,7 @@ end
 
 local function edge_color(edge, style)
 	--: is(edge, Edge); is(style, Style)
+	--: returns(Number)
 	return edge.color or style.color
 end
 
@@ -152,6 +155,7 @@ end
 
 local function border(list, style, x, y, w, h, corners, has_left, has_right, has_top, has_bottom)
 	--: is(list, List_); is(style, Style); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(corners, Optional(List(Number))); is(has_left, Boolean); is(has_right, Boolean); is(has_top, Boolean); is(has_bottom, Boolean)
+	--: returns()
 	local sides = { style.border_top, style.border_right, style.border_bottom, style.border_left }
 	local there = { has_top, has_right, has_bottom, has_left }
 	local widths, first, is_same = {}, nil, true
@@ -174,6 +178,7 @@ local function border(list, style, x, y, w, h, corners, has_left, has_right, has
 		-- So thin that the corners can't be seen: whole pixels.
 		local function line(i, own, x0, y0, wide, high)
 			--: is(i, Number); is(own, Edge); is(x0, Number); is(y0, Number); is(wide, Number); is(high, Number)
+			--: returns()
 			local tint, how = edge_color(own, style), own.style
 			if alpha(tint) == 0 or wide <= 0 or high <= 0 then return end
 			if how == "dashed" or how == "dotted" then
@@ -201,6 +206,7 @@ local function border(list, style, x, y, w, h, corners, has_left, has_right, has
 			local how, part = side.style, lists.new()
 			local function ring(from, to, tint)
 				--: is(from, Number); is(to, Number); is(tint, Number)
+				--: returns()
 				-- Between two parts of its width, from outside.
 				local outer = inset(x, y, w, h, corners, { top * from, right * from, bottom * from, left * from })
 				part:shape({ x = outer.x, y = outer.y, w = outer.w, h = outer.h, corners = outer.corners, border = { top * (to - from), right * (to - from), bottom * (to - from), left * (to - from) } }, tint)
@@ -226,6 +232,7 @@ end
 -- Background, border and shadows of a box, or of a part of one.
 local function decoration(list, style, x, y, w, h, has_left, has_right, has_top, has_bottom, is_bare)
 	--: is(list, List_); is(style, Style); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(has_left, Boolean); is(has_right, Boolean); is(has_top, Boolean); is(has_bottom, Boolean); is(is_bare, Boolean)
+	--: returns()
 	local corners = radii(style, w, h, has_left, has_right, has_top, has_bottom)
 	for i = #style.shadows, 1, -1 do
 		local one = style.shadows[i]
@@ -306,6 +313,7 @@ end
 
 local function text_line(list, bit, one, x, y)
 	--: is(list, List_); is(bit, inline.TextBit); is(one, properties.Decoration); is(x, Number); is(y, Number)
+	--: returns()
 	local thick = max(1, one.thickness or one.size / 10)
 	local metrics = bit.font.metrics(one.size)
 	local at = 0
@@ -361,6 +369,7 @@ end
 local function letters(list, bit, x, y, color, over, colors, halo)
 	--: is(list, List_); is(bit, inline.TextBit); is(x, Number); is(y, Number); is(color, Number); is(over, Optional(lists.Over))
 	--: is(colors, Optional(List(layouts.Colored))); is(halo, Optional(lists.Halo))
+	--: returns()
 	local sized = { size = bit.size }
 	--: is(sized, lists.Sized)
 	if bit.font.is_slanted then
@@ -378,6 +387,7 @@ local draw
 
 local function text(list, content, x, y, options)
 	--: is(list, List_); is(content, placed.LinesIn); is(x, Number); is(y, Number); is(options, Options)
+	--: returns()
 	local laid = content.laid
 	for _, line in ipairs(laid.lines) do
 		for _, box in ipairs(line.boxes) do
@@ -425,6 +435,7 @@ end
 
 local function symbol(list, name, style, x, y, options)
 	--: is(list, List_); is(name, String); is(style, Style); is(x, Number); is(y, Number); is(options, Options); is(options.look, Function({ Number }, { List(Range) }))
+	--: returns()
 	local size = properties.shown_size(style)
 	-- Chromium's.
 	local ascent = floor(size * 0.93 + 0.5)
@@ -445,6 +456,7 @@ end
 
 local function check(list, element, x, y, w, h)
 	--: is(list, List_); is(element, Element); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	--: returns()
 	local is_on, is_round = element.attributes.checked ~= nil, (element.attributes.type or ""):lower() == "radio"
 	local round = is_round and w / 2 or 2
 	if is_on and not is_round then
@@ -459,11 +471,13 @@ end
 
 local function rules(list, own, x, y)
 	--: is(list, List_); is(own, placed.Rules); is(x, Number); is(y, Number)
+	--: returns()
 	for _, line in ipairs(own.lines) do
 		local how, left, top = line.edge.style, x + line.x, y + line.y
 		local thick = line.is_across and line.h or line.w
 		local function part(from, to, color)
 			--: is(from, Number); is(to, Number); is(color, Number)
+			--: returns()
 			if line.is_across then list:fill(left, top + thick * from, line.w, thick * (to - from), color) else list:fill(left + thick * from, top, thick * (to - from), line.h, color) end
 		end
 		if how == "double" and thick >= 3 then
@@ -481,6 +495,7 @@ end
 
 local function inside(list, one, x, y, options)
 	--: is(list, List_); is(one, Placed); is(x, Number); is(y, Number); is(options, Options)
+	--: returns()
 	local content, style = one.content, one.style
 	if not content then return end
 	local cx, cy = x + one.content_x, y + one.content_y

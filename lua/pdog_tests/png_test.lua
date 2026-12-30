@@ -14,6 +14,7 @@ local floor = math.floor
 
 local function fromhex(s)
 	--: is(s, String)
+	--: returns(String)
 	return (s:gsub("..", function(h) return string.char(assert(tonumber(h, 16))) end))
 end
 
@@ -28,6 +29,7 @@ end
 -- A zlib stream holding s in stored blocks.
 local function stored(s)
 	--: is(s, String)
+	--: returns(String)
 	local out, a, b = { "\120\1" }, 1, 0
 	for i = 1, #s do
 		a = (a + assert((s:byte(i)))) % 65521
@@ -56,7 +58,7 @@ end
 
 local function decoded(data)
 	local img, err = png.decode(data)
-	assert(img, err)
+	assert(img, err or "")
 	return img
 end
 
@@ -68,6 +70,7 @@ end
 
 local function px_crc(img)
 	--: is(img, raster.Image)
+	--: returns(Number)
 	return zlib.crc32(0, img.px:bytes():text(0, img.w * img.h * 4))
 end
 

@@ -55,6 +55,7 @@ end
 
 local function from_equals(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("=(%x%x)", function(digits)
 		--: is(digits, String)
 		return string.char(tonumber(digits, 16) or 0)
@@ -195,6 +196,7 @@ function M.take_apart(bytes)
 	local function read(part, depth)
 		--: is(part, String)
 		--: is(depth, Number)
+		--: returns()
 		local headers, body = split(part)
 		local kind, more = parameters(headers["content-type"] or "text/plain")
 		local place, about = parameters(headers["content-disposition"] or "")
@@ -246,6 +248,7 @@ function M.draft(bytes, mail)
 	--: is(losses, List(results.Loss))
 	local function lose(what)
 		--: is(what, String)
+		--: returns()
 		losses[#losses + 1] = { what = what, why = "new mails don't support that here" }
 	end
 	if content.html and content.html:lower():find("[\"'(]%s*cid:") then lose("the position of pictures in the text") end
@@ -297,10 +300,12 @@ local function persons(list)
 end
 local function base64_lines(content)
 	--: is(content, String)
+	--: returns(String)
 	return (hash.base64(content):gsub(("."):rep(76), "%0\r\n"))
 end
 local function parameter(text)
 	--: is(text, String)
+	--: returns(String)
 	text = clean(text)
 	if not text:find('[^%w%-._ ]') then return '="' .. text .. '"' end
 	return "*=utf-8''" .. http.escape(text)
@@ -362,6 +367,7 @@ function M.write(mail, from, stamp)
 	local function add(name, value)
 		--: is(name, String)
 		--: is(value, String)
+		--: returns()
 		lines[#lines + 1] = name .. ": " .. value
 	end
 	if #mail.recipients > 0 then add("To", persons(mail.recipients)) end

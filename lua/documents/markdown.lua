@@ -57,10 +57,12 @@ local PUNCTUATION = "[!-/:-@%[\\%]^_`{-~]"
 
 local function is_blank(line)
 	--: is(line, Optional(Line))
+	--: returns(Boolean)
 	return not line or not line.text:find("[^ \t]")
 end
 local function indent_of(text)
 	--: is(text, String)
+	--: returns(Number)
 	local columns = 0
 	for one in text:gmatch("[ \t]") do
 		if text:sub(1, 1) ~= " " and text:sub(1, 1) ~= "\t" then break end
@@ -127,11 +129,13 @@ end
 
 local function label_of(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("%s+", " "):match("^ ?(.-) ?$") or ""):lower()
 end
 
 local function unescaped(text)
 	--: is(text, String)
+	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
 	-- An escaped "&" begins no entity.
@@ -188,6 +192,7 @@ local RULES = {}
 
 function M.heading(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Optional(Number))
 	local line = lines[number]
 	if not line then return nil end
 	local signs, at = line.text:match("^ ? ? ?(#+)()")
@@ -209,6 +214,7 @@ end }
 
 local function is_line(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	local first = text:match("^ ? ? ?([*_%-])")
 	if not first then return false end
 	local count = 0
@@ -220,6 +226,7 @@ local function is_line(text)
 end
 function M.line(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Optional(Number))
 	local line = lines[number]
 	if not line or not is_line(line.text) then return nil end
 	inside.put({ is = "line" }, number, number)
@@ -261,6 +268,7 @@ local function code_of(lines, first, last, language, inside, columns)
 end
 function M.fenced_code(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Optional(Number))
 	local line = lines[number]
 	if not line then return nil end
 	local columns, fence, info = fence_of(line.text)
@@ -282,6 +290,7 @@ RULES.fenced_code = { read = M.fenced_code, ends_paragraph = function(line) retu
 
 function M.formula(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Optional(Number))
 	local line = lines[number]
 	if not line or not line.text:find("^ ? ? ?%$%$[ \t]*$") then return nil end
 	local last = number + 1
@@ -310,6 +319,7 @@ RULES.formula = { read = M.formula, ends_paragraph = function(line) return line.
 
 function M.quote(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Optional(Number))
 	local inner, at = {}, number
 	--: is(inner, List(Line))
 	while true do
@@ -352,6 +362,7 @@ local function marker_of(text)
 end
 function M.list(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Optional(Number))
 	local first = lines[number]
 	local begins = first and marker_of(first.text)
 	if not first or not begins or first.is_lazy then return nil end
@@ -417,6 +428,7 @@ end }
 
 function M.indented_code(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Optional(Number))
 	local line = lines[number]
 	if not line or is_blank(line) or indent_of(line.text) < 4 then return nil end
 	local last, at = number, number + 1
@@ -457,6 +469,7 @@ local function html_end(text)
 end
 function M.html(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Optional(Number))
 	local line = lines[number]
 	local pattern = line and html_end(line.text)
 	if not line or not pattern then return nil end
@@ -495,6 +508,7 @@ end }
 -- What is in quotes or parentheses, if that is all of it.
 local function quoted(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	local first, inner, last = text:match("^([\"'(])(.*)([\"')])$")
 	if not first or not inner or not last or last ~= (first == "(" and ")" or first) or inner:gsub("\\.", ""):find(last, 1, true) then return nil end
 	return inner
@@ -503,6 +517,7 @@ end
 -- [label]: address "title"
 function M.link_target(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Optional(Number))
 	local line = lines[number]
 	if not line then return nil end
 	local start = line.text:match("^ ? ? ?()%[")
@@ -531,6 +546,7 @@ RULES.link_target = { read = M.link_target, ends_paragraph = never }
 
 function M.note_text(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Optional(Number))
 	local line = lines[number]
 	local label, start = (line and line.text or ""):match("^ ? ? ?%[%^([^%]%s]+)%]:[ \t]*()")
 	if not line or not label or not start then return nil end
@@ -584,6 +600,7 @@ local function cells_of(line)
 end
 function M.table(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Optional(Number))
 	local head, under = lines[number], lines[number + 1]
 	if not head or not under or not head.text:find("|", 1, true) or not under.text:find("^[ \t|:%-]+$") or not under.text:find("-", 1, true) then return nil end
 	local columns = #cells_of(head)
@@ -621,6 +638,7 @@ RULES.table = { read = M.table, ends_paragraph = never }
 
 function M.paragraph(lines, number, inside)
 	--: is(lines, List(Line)); is(inside, Inside)
+	--: returns(Number)
 	local own, at, level = {}, number, nil
 	--: is(own, List(Line)); is(level, Optional(Number))
 	while true do
@@ -654,11 +672,13 @@ RULES.paragraph = { read = M.paragraph, ends_paragraph = never }
 
 local function is_letter(byte)
 	--: is(byte, String)
+	--: returns(Boolean)
 	return byte ~= "" and not byte:find("%s") and not byte:find("^" .. PUNCTUATION)
 end
 
 function M.escape_sign(text, at, run)
 	--: is(text, String); is(run, Run)
+	--: returns(Optional(Number))
 	local follows = text:sub(at + 1, at + 1)
 	if follows == "\n" then
 		local next_at = text:match("^[ ]*()", at + 2) or at + 2
@@ -672,6 +692,7 @@ end
 
 function M.line_break(text, at, run)
 	--: is(text, String); is(run, Run)
+	--: returns(Optional(Number))
 	-- Two spaces before it say that it's to be seen.
 	local start, next_at = text:match("^()[ ]*\n[ ]*()", at)
 	if not start or not next_at then return nil end
@@ -681,6 +702,7 @@ end
 
 function M.entity(text, at, run)
 	--: is(text, String); is(run, Run)
+	--: returns(Optional(Number))
 	local said, next_at = tags.entity(text, at, true)
 	if not said then return nil end
 	run.say(said, at, next_at, false)
@@ -689,6 +711,7 @@ end
 
 function M.code(text, at, run)
 	--: is(text, String); is(run, Run)
+	--: returns(Number)
 	local signs = text:match("^`+", at) or ""
 	local from, ends = at + #signs, at + #signs
 	while true do
@@ -719,6 +742,7 @@ end
 
 function M.address(text, at, run)
 	--: is(text, String); is(run, Run)
+	--: returns(Optional(Number))
 	local inner = text:match("^<(%a[%w+.%-]+:[^%s<>]*)>", at)
 	local mail = not inner and text:match("^<([%w.!#$%%&'*+/=?^_`{|}~%-]+@[%w.%-]+)>", at)
 	local address = inner or mail
@@ -731,6 +755,7 @@ end
 -- A comment of HTML is one here, too.
 function M.html_span(text, at, run)
 	--: is(text, String); is(run, Run)
+	--: returns(Optional(Number))
 	local comment, ends = text:match("^<!%-%-(.-)%-%->()", at)
 	if comment and ends then
 		run.mark(function(from_byte) return { is = "comment", from_byte = from_byte, to_byte = from_byte, by = nil, text = comment:match("^%s*(.-)%s*$") or "" } end, at, ends, ends, ends)
@@ -890,6 +915,7 @@ local function cited_in(inner)
 end
 function M.citation(text, at, run)
 	--: is(text, String); is(run, Run)
+	--: returns(Optional(Number))
 	local to = closing(text, at)
 	if not to then return nil end
 	local cited = text:find("@", at, true) and cited_in(text:sub(at + 1, to - 1))
@@ -902,6 +928,7 @@ end
 
 function M.note(text, at, run)
 	--: is(text, String); is(run, Run)
+	--: returns(Optional(Number))
 	local label, next_at = text:match("^%[%^([^%]%s]+)%]()", at)
 	local note = label and run.inside.notes[label]
 	if not note or not next_at or note.is_used then return nil end
@@ -943,6 +970,7 @@ end
 
 function M.link(text, at, run)
 	--: is(text, String); is(run, Run)
+	--: returns(Optional(Number))
 	local is_picture = text:sub(at, at) == "!"
 	local open = is_picture and at + 1 or at
 	if text:sub(open, open) ~= "[" or not is_picture and not run.can_link then return nil end
@@ -958,6 +986,7 @@ end
 
 function M.formula_span(text, at, run)
 	--: is(text, String); is(run, Run)
+	--: returns(Optional(Number))
 	local is_alone = text:sub(at, at + 1) == "$$"
 	local inner, next_at = nil, nil
 	--: is(inner, Optional(String)); is(next_at, Optional(Number))
@@ -977,6 +1006,7 @@ end
 
 function M.emphasis(text, at, run)
 	--: is(text, String); is(run, Run)
+	--: returns(Number)
 	local sign = text:sub(at, at)
 	local signs = sign == "*" and text:match("^%*+", at) or sign == "_" and text:match("^_+", at) or text:match("^~+", at) or sign
 	if sign == "~" and #signs > 2 then
@@ -1009,6 +1039,7 @@ M.rules = RULES
 -- Pairs what begins with what ends, among these bits (CommonMark, "An algorithm for parsing nested emphasis and links").
 function M.pair(bits, first, last, marked)
 	--: is(bits, List(Bit)); is(first, Number); is(last, Number); is(marked, List(Marked))
+	--: returns()
 	local is_off = {}
 	--: is(is_off, Set(Number))
 	for ends = first, last do
@@ -1057,6 +1088,7 @@ local function read_text(block, lines, kind, inside, parts)
 	local line_number = 1
 	local function at_source(at)
 		--: is(at, Number)
+		--: returns(Number)
 		while line_number > 1 and (starts[line_number] or 0) >= at do line_number = line_number - 1 end
 		while starts[line_number + 1] and (starts[line_number + 1] or 0) < at do line_number = line_number + 1 end
 		local line = lines[line_number]
@@ -1087,6 +1119,7 @@ local function read_text(block, lines, kind, inside, parts)
 		--: is(open, Optional(Marked))
 		local function flush(stop)
 			--: is(stop, Number)
+			--: returns()
 			if stop > plain then say(text:sub(plain, stop - 1), plain, stop, true) end
 		end
 		local run = nil
@@ -1184,6 +1217,7 @@ end
 
 local function lines_of(text)
 	--: is(text, String)
+	--: returns(List(Line))
 	local lines, at = {}, 1
 	--: is(lines, List(Line))
 	while at <= #text do
@@ -1198,6 +1232,7 @@ end
 -- What stands before the text between two lines of "---", as many programs write it: only the title and who wrote it are read.
 local function front(lines, reading, is_certain)
 	--: is(lines, List(Line)); is(reading, Reading); is(is_certain, Boolean)
+	--: returns(Number)
 	local first = lines[1]
 	if not first or not first.text:find("^%-%-%-%s*$") then return 1 end
 	local last, key = 2, ""
@@ -1211,6 +1246,7 @@ local function front(lines, reading, is_certain)
 	if last == 2 and not is_certain then return 1 end
 	local function said(value)
 		--: is(value, String)
+		--: returns(String)
 		return value:match('^"(.*)"%s*$') or value:match("^'(.*)'%s*$") or value:match("^(.-)%s*$") or value
 	end
 	for i = 2, last - 1 do
@@ -1246,6 +1282,7 @@ local function read_with(parts)
 		local depth = 0
 		local function ends_paragraph(line)
 			--: is(line, Line)
+			--: returns(Boolean)
 			if line.is_lazy or indent_of(line.text) >= 4 then return false end
 			for _, rule in ipairs(parts.blocks) do if rule.ends_paragraph(line) then return true end end
 			return false
@@ -1315,6 +1352,7 @@ end
 -- What would begin something else at the beginning of a line.
 local function guarded(line)
 	--: is(line, String)
+	--: returns(String)
 	if line:find("^#+%s") or line:find("^#+$") or line:find("^[%-+]%s") or line:find("^[%-+]$") or line:find("^[=%-]+%s*$") or line:find("^>") or line:find("^:%s") then return "\\" .. line end
 	return (line:gsub("^(%d+)([.)])(%s)", "%1\\%2%3"):gsub("^(%d+)([.)])$", "%1\\%2"))
 end
@@ -1331,11 +1369,13 @@ end
 
 local function address_written(address)
 	--: is(address, String)
+	--: returns(String)
 	if address == "" or address:find("[%s()<>]") then return "<" .. address:gsub("[<>\\]", "\\%0"):gsub("\n", "%%0A") .. ">" end
 	return address
 end
 local function titled(title)
 	--: is(title, Optional(String))
+	--: returns(String)
 	return title and ' "' .. title:gsub('["\\]', "\\%0") .. '"' or ""
 end
 local RULERS = { left = ":---", center = ":---:", right = "---:" } --: is(RULERS, Map(String, String))
@@ -1345,6 +1385,7 @@ local TAGS = { underlined = "u", raised = "sup", lowered = "sub", highlighted = 
 --: is(TAGS, Map(String, String))
 local function fence(text, least)
 	--: is(text, String); is(least, Number)
+	--: returns(String)
 	local longest = least - 1
 	for signs in text:gmatch("`+") do longest = math.max(longest, #signs) end
 	return ("`"):rep(longest + 1)
@@ -1541,6 +1582,7 @@ function M.language(parts)
 	local in_html = html.language(function() return nil, nil end)
 	local function is_html(place)
 		--: is(place, source.TextPlace)
+		--: returns(Boolean)
 		return place.kind == "text" or place.kind == "code"
 	end
 	local function strict(blocks, first)

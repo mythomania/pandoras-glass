@@ -26,6 +26,7 @@ local QUARTER = 0.5522847498
 
 local function put(out, kind, a, b, c, d, e, f)
 	--: is(out, Path); is(kind, Number); is(a, Optional(Number)); is(b, Optional(Number)); is(c, Optional(Number)); is(d, Optional(Number)); is(e, Optional(Number)); is(f, Optional(Number))
+	--: returns()
 	local n = #out
 	out[n + 1] = kind
 	if a and b then out[n + 2], out[n + 3] = a, b end
@@ -52,6 +53,7 @@ end
 -- SVG 2, B.2.4 and B.2.5.
 local function arc(out, x1, y1, rx, ry, turn, is_large, sweeps, x2, y2)
 	--: is(out, Path); is(x1, Number); is(y1, Number); is(rx, Number); is(ry, Number); is(turn, Number); is(is_large, Boolean); is(sweeps, Boolean); is(x2, Number); is(y2, Number)
+	--: returns()
 	if x1 == x2 and y1 == y2 then return end
 	rx, ry = abs(rx), abs(ry)
 	if rx < 1e-12 or ry < 1e-12 then return put(out, LINE, x2, y2) end
@@ -175,6 +177,7 @@ end
 
 function M.ellipse(x, y, rx, ry)
 	--: is(x, Number); is(y, Number); is(rx, Number); is(ry, Number)
+	--: returns(Path)
 	local out, a, b = {}, rx * QUARTER, ry * QUARTER --: is(out, Path)
 	put(out, MOVE, x + rx, y)
 	put(out, CURVE, x + rx, y + b, x + a, y + ry, x, y + ry)
@@ -187,6 +190,7 @@ end
 
 function M.rectangle(x, y, w, h, rx, ry)
 	--: is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(rx, Number); is(ry, Number)
+	--: returns(Path)
 	local out = {} --: is(out, Path)
 	rx, ry = min(rx, w / 2), min(ry, h / 2)
 	if rx <= 0 or ry <= 0 then
@@ -213,6 +217,7 @@ end
 
 function M.lines(points, is_closed)
 	--: is(points, List(Number)); is(is_closed, Boolean)
+	--: returns(Path)
 	local out = {} --: is(out, Path)
 	for i = 1, #points - 1, 2 do put(out, i == 1 and MOVE or LINE, points[i], points[i + 1]) end
 	if is_closed and #out > 0 then put(out, CLOSE) end
@@ -222,8 +227,10 @@ end
 -- Where a cubic curve is furthest in one direction, as parts of it from 0 to 1.
 local function extremes(a, b, c, d, take)
 	--: is(a, Number); is(b, Number); is(c, Number); is(d, Number); is(take, Function({ Number }, {}))
+	--: returns()
 	local function at(t)
 		--: is(t, Number)
+		--: returns()
 		if t > 0 and t < 1 then
 			local u = 1 - t
 			take(u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d)

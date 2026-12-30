@@ -51,11 +51,10 @@ return function(c, memory, turns, log)
 			local one = heard[number]
 			-- What fails for one window mustn't take the input of all.
 			if one then
-				local ok, err = attempt(function()
+				local ok, err = pcall(function()
 					one(event)
-					return true
 				end)
-				if not ok then log(err or "a window's event failed") end
+				if not ok then log(err) end
 			end
 		end
 	end

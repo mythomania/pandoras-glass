@@ -56,6 +56,7 @@ local function identity_in(value)
 	local f = values.fields(value)
 	local function text(given)
 		--: is(given, Optional(Json))
+		--: returns(Optional(String))
 		return type(given) == "string" and given or nil
 	end
 	return { gives = values.boolean(f.gives), kind = values.text(f.kind), application = values.text(f.application):gsub(EARLIER_OWN, OWN), about = text(f.about), program_file = text(f.program_file), icon_name = text(f.icon_name), said = text(f.said) }
@@ -63,19 +64,18 @@ end
 -- What the keeper reads and writes. A file that can't be read is nothing remembered, and it's replaced by the next write.
 local function kept(saving, path, log)
 	--: is(saving, savings.Saving); is(path, String); is(log, Function({ String }, {}))
+	--: returns(Function({}, { List(Remembered) }), Function({ List(Remembered) }, {}))
 	return function()
 		local all = {} --: is(all, List(Remembered))
 		local text = saving.read(path)
 		local read = text and json.read_any(text)
-		attempt(function()
+		pcall(function()
 			for _, one in ipairs(values.items(values.fields(read).remembered)) do
-				attempt(function()
+				pcall(function()
 					local f = values.fields(one)
 					all[#all + 1] = { from = identity_in(f.from), to = identity_in(f.to) }
-					return true
 				end)
 			end
-			return true
 		end)
 		return all
 	end, function(all)
@@ -125,6 +125,7 @@ end
 local saids = weak_map() --: is(saids, Map(abilities.Computer, view.Options))
 function M.said(sys)
 	--: is(sys, abilities.Computer)
+	--: returns(view.Options)
 	local made = saids[sys]
 	if made then return made end
 	local icons = nil --: is(icons, Optional(icon_files.Icons))

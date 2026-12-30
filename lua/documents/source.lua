@@ -213,10 +213,12 @@ end
 -- What both texts begin and end with doesn't change, in whole letters.
 local function same_ends(old, new)
 	--: is(old, String); is(new, String)
+	--: returns(Number, Number)
 	local most, first = math.min(#old, #new), 0
 	while first < most and old:byte(first + 1) == new:byte(first + 1) do first = first + 1 end
 	local function is_inside(text, at)
 		--: is(text, String); is(at, Number)
+		--: returns(Boolean)
 		local byte = text:byte(at) or 0
 		return byte >= 128 and byte < 192
 	end
@@ -321,6 +323,7 @@ end
 --: Said = { is = String, text = String, marks = Optional(Number), block = Optional(TextBlock) }
 local function kind_of(block)
 	--: is(block, TextBlock)
+	--: returns(String)
 	if block.is == "heading" then return "heading " .. block.level end
 	return block.is
 end
@@ -355,6 +358,7 @@ end
 
 local function same_mark(a, b)
 	--: is(a, Mark); is(b, Mark)
+	--: returns(Boolean)
 	if a.is ~= b.is then return false end
 	if a.is == "look" and b.is == "look" then return a.look == b.look else return true end
 end
@@ -385,12 +389,14 @@ function M.document(tools, format, language, held)
 		end
 		local function turn(block, from_byte, to_byte, text)
 			--: is(block, TextBlock); is(from_byte, Number); is(to_byte, Number); is(text, String)
+			--: returns()
 			local own = turned[block] or {}
 			own[#own + 1] = { from_byte = from_byte, to_byte = to_byte, text = text }
 			turned[block], is_marked[block] = own, true
 		end
 		local function has(block, mark)
 			--: is(block, TextBlock); is(mark, Mark)
+			--: returns(Boolean)
 			for _, one in ipairs(block.marks) do if one == mark then return true end end
 			return false
 		end
@@ -459,6 +465,7 @@ function M.document(tools, format, language, held)
 		--: is(expected, List(Said))
 		local function expect(list)
 			--: is(list, List(TextBlock))
+			--: returns()
 			for _, one in ipairs(list) do
 				local own = said(one)
 				own.marks = nil
@@ -521,6 +528,7 @@ function M.document(tools, format, language, held)
 			if own and block and own.text == block.text then
 				local function has(mark, is_all)
 					--: is(mark, Mark); is(is_all, Boolean)
+					--: returns(Boolean)
 					for _, other in ipairs(own.marks) do
 						if same_mark(mark, other) and other.from_byte <= mark.from_byte and other.to_byte >= mark.to_byte and (not is_all or other.from_byte == mark.from_byte and other.to_byte == mark.to_byte) then return true end
 					end

@@ -1,6 +1,7 @@
 -- Which name in a source stands for what: where it is made, by the names of names.lua and, for fields, by the types of the checker.
 --
--- naming(path, chunk, names, about) -> naming. names: the result of names.lua. about: { facts?, file_of, parts_of(path), still? }. facts: of facts.lua, of a file that was
+-- naming(path, chunk, names, about) -> naming. names: the result of names.lua. about: { facts?, file_of, parts_of(path), still?, library? }. library: { path, places = { ["string.rep"] = { from, to }[] } }:
+--   where lua_library.lua declares what every file finds. facts: of facts.lua, of a file that was
 --   checked: facts: of facts.lua. file_of: of the checker. parts_of(path) -> the parts of a file that it requires, or nil if it can't be parsed.
 --   Without facts, fields are only known of what a file that is required returns
 --   about.still: of still_true.lua, if the source was changed since then to one that can't be parsed. Then only what is still true is said, of names that are
@@ -577,7 +578,14 @@ return function(path, chunk, names, about)
 			end
 		end
 		local node, above, kind = occurrence.node, occurrence.above, occurrence.kind
-		if kind == "local" or kind == "type" then
+		local function add_of_library(name)
+			for _, place in ipairs(about.library and about.library.places[name] or {}) do
+				add(about.library.path, place)
+			end
+		end
+		if kind == "global" then
+			add_of_library(declarations[node])
+		elseif kind == "local" or kind == "type" then
 			local declaration = node.type == "Id" and node or declarations[node]
 			if still and not is_same(node) then
 				return found
@@ -614,9 +622,17 @@ return function(path, chunk, names, about)
 					add(module, part)
 				end
 			end
+			local global = above.object.type == "Name" and declarations[above.object]
+			if type(global) == "string" then
+				add_of_library(global .. "." .. occurrence.name)
+			end
 			if #found == 0 then
 				each_owner(occurrence, function(whole)
-					each_origin(whole, occurrence.name, add)
+					if whole.library then
+						add_of_library(whole.library .. "." .. occurrence.name)
+					else
+						each_origin(whole, occurrence.name, add)
+					end
 				end)
 			end
 		end

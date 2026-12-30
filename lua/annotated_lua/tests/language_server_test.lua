@@ -90,7 +90,7 @@ local function start(files)
 		clock = clock + (random(40) == 1 and 1 or 0)
 		return clock
 	end
-	return new_helper(own, { tools = tools, read = function(path) return files[path] end, list = function()
+	return new_helper(own, { tools = tools, read = function(path) return files[path] or path == outside.names.library.path and outside.names.library.source or nil end, list = function()
 		local list = {}
 		for path in in_order(files) do
 			list[#list + 1] = path
@@ -107,6 +107,7 @@ local function serve(files, hear, ended)
 	end })
 end
 
+local LIBRARY = outside.names.library
 local FILES = {
 	["lua/songs.lua"] = [[
 -- Lieder für alle 🎵
@@ -128,7 +129,7 @@ local played = {} --: is(played, List(songs.Song))
 function M.play(name) --: is(name, String)
 	local song = songs.new(name)
 	local note = "𝄞𝄞" song.seconds = 5
-	played[#played + 1] = song
+	table.insert(played, song)
 	return songs.is_long(song), note
 end
 function M.total()
@@ -285,7 +286,7 @@ local function check_editor(line_end)
 	send({ id = registered.id, result = json })
 	same(answer_of(ask("textDocument/moniker", {})).error.code, -32601, "a question that nobody knows")
 
-	local function now_of(path) return texts[path] or files[path] end
+	local function now_of(path) return texts[path] or files[path] or path == LIBRARY.path and LIBRARY.source or nil end
 	local function open(path)
 		texts[path], versions[path] = files[path] or "", (versions[path] or 0) + 1
 		send({ method = "textDocument/didOpen", params = { textDocument = { uri = uri_of(path), languageId = "lua", version = versions[path], text = texts[path] } } })
@@ -398,6 +399,12 @@ local function check_editor(line_end)
 	-- Behind characters that are two halves in UTF-16
 	same(hover("lua/player.lua", "song.seconds = 5"), "```lua\nsong: Song\n```", "a type behind characters outside of ASCII")
 	same(hover("lua/player.lua", "songs.new", 6), "```lua\nnew: Function({ String }, { Song })\n```", "a function of another file")
+	-- What Lua provides is declared in a file of its own.
+	same(hover("lua/player.lua", "table.insert", 6), "```lua\nfunction table.insert(list, item)\n\t--: is(list, Items(T)); is(item, T)\n\t--: returns()\nend\n"
+		.. "function table.insert(list, position, item)\n\t--: is(list, Items(T)); is(position, Number); is(item, T)\n\t--: returns()\nend\n```", "a function of the library")
+	local inserts = answer_of(ask_about("lua/player.lua", "textDocument/definition", now_of("lua/player.lua"):find("table.insert", 1, true) + 5)).result
+	same(#inserts, 2, "both declarations of table.insert")
+	same(path_of(inserts[1].uri), LIBRARY.path, "where the library is declared")
 
 	for round = 1, count do
 		local path = random(3) == 1 and "lua/songs.lua" or random(2) == 1 and "lua/player.lua" or "lua/main.lua"
@@ -468,14 +475,18 @@ end
 
 -- The other side: lsp.lua, with a program that is this server.
 local function through_lsp(files)
-	local folder = { find_one = function(name, done)
-		assert(name == "lua")
-		return results.later(tools, done, results.done({ is = "folder", find_one = function(own, told)
-			return results.later(tools, told, results.done(files["lua/" .. own] and { is = "file", file = { read = function(got)
-				return results.later(tools, got, results.done(files["lua/" .. own]))
-			end } } or nil))
-		end }))
-	end }
+	-- path: "" or one that ends in "/"
+	local function folder_at(path)
+		return { is = "folder", find_one = function(name, told)
+			local own = path .. name
+			local content = files[own] or own == LIBRARY.path and LIBRARY.source or nil
+			local is_folder = LIBRARY.path:sub(1, #own + 1) == own .. "/"
+			return results.later(tools, told, results.done(content and { is = "file", file = { read = function(got)
+				return results.later(tools, got, results.done(content))
+			end } } or is_folder and folder_at(own .. "/") or nil))
+		end }
+	end
+	local folder = folder_at("")
 	local program = { path = "", name = "checker", is_shut_in = true, run = function(_, _, _, on)
 		local say = serve(files, function(bytes) tools.wake(function() on.output(bytes) end, now) end, function() on.ended({}) end)
 		return { write = function(_, bytes) tools.wake(function() say(bytes) end, now) end, finish_input = function() end, waiting = function() return 0 end, hold = function() end,

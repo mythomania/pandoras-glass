@@ -30,6 +30,7 @@ return function(tools, reach)
 	local function send(id, request)
 		--: is(id, Number)
 		--: is(request, ProgramRequest)
+		--: returns()
 		local to = way
 		if not to or not is_ready then return end
 		local fields, body = request.put_request()
@@ -108,6 +109,7 @@ return function(tools, reach)
 			--: is(running, Optional(results.Running))
 			local function finish(happening)
 				--: is(happening, kept_programs.ProgramHappening)
+				--: returns()
 				if running then running.stop() end
 				own.heard(happening)
 			end

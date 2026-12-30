@@ -25,6 +25,7 @@ return function(files, architecture)
 		end
 		local function number(text, at, size)
 			--: is(text, String); is(at, Number); is(size, Number)
+			--: returns(Number)
 			local value = 0
 			for index = at + size, at + 1, -1 do value = value * 256 + (text:byte(index) or 0) end
 			return value
@@ -58,6 +59,7 @@ return function(files, architecture)
 		end
 		local function texts(list)
 			--: is(list, List(Number))
+			--: returns(List(String))
 			local found = {}
 			for index, at in ipairs(list) do found[index] = bytes(strings + at, 16384):match("^[^%z]*") or "" end
 			return found

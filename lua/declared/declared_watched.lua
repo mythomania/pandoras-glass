@@ -28,19 +28,23 @@ end
 local function walk_plan_Plan(value, visitor)
 	--: is(value, plan.Plan)
 	--: is(visitor, Visitor)
+	--: returns()
 	plan_watched.walks.Plan(value, plan_visitor(visitor))
 end
 local function kind_plan_Plan(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(plan.Plan, plan.Plan))
 	return plan_watched.kinds.Plan(plan_watcher(watcher))
 end
 local function walk_plan_Earlier(value, visitor)
 	--: is(value, plan.Earlier)
 	--: is(visitor, Visitor)
+	--: returns()
 	plan_watched.walks.Earlier(value, plan_visitor(visitor))
 end
 local function kind_plan_Earlier(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(plan.Earlier, plan.Earlier))
 	return plan_watched.kinds.Earlier(plan_watcher(watcher))
 end
 
@@ -77,11 +81,13 @@ function kinds.Declared(watcher)
 end
 function texts.Declared(_)
 	--: is(_, declared.Declared)
+	--: returns(String)
 	return "Declared"
 end
 function walks.Declared(value, visitor)
 	--: is(value, declared.Declared)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Declared
 	if take then take(value) end
 end
@@ -96,6 +102,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "plan.Plan.carry_out" then
 		plan_watched.visit(call, plan_visitor(visitor))
 	elseif call.does == "plan.Plan.give_up" then

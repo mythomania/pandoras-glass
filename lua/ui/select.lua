@@ -24,6 +24,7 @@ Select.__index = Select
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Select)
 	return setmetatable({ o = o, source = o.source, changes = changes.new(), open = false, active = nil, asked = 0, asks = false,
 		ahead = type_ahead.new() }, Select)
 end
@@ -35,6 +36,7 @@ end
 
 function Select:is_active(key)
 	--: is(key, String)
+	--: returns(Boolean)
 	self.changes:read("active")
 	return self.active == key
 end
@@ -42,6 +44,7 @@ end
 local function go(self, key)
 	--: is(self, Select)
 	--: is(key, Optional(String))
+	--: returns()
 	if not key then return end
 	self.active, self.asked = key, self.asked + 1
 	self.changes:wrote("active")
@@ -49,6 +52,7 @@ end
 
 local function show(self)
 	--: is(self, Select)
+	--: returns()
 	self.open, self.asks = true, true
 	go(self, self.o.value() or self.source.key_at(1))
 	self.changes:wrote("open")
@@ -63,6 +67,7 @@ end
 local function take(self, key)
 	--: is(self, Select)
 	--: is(key, Optional(String))
+	--: returns()
 	self:hide()
 	if key and key ~= self.o.value() then self.o.set(key) end
 end

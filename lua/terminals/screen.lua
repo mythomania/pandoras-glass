@@ -118,6 +118,7 @@ end
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Screen)
 	local columns, count = max(2, options.columns), max(1, options.rows)
 	local main = side(columns, count, looks.plain())
 	local colors = { text = 0xE5E5E5, back = 0, cursor = 0xE5E5E5, palette = {}, is_dark = true }
@@ -148,6 +149,7 @@ end
 
 function Screen:write(bytes)
 	--: is(bytes, String)
+	--: returns()
 	local read = self.read
 	if read then read(bytes) end
 end
@@ -178,11 +180,13 @@ end
 
 function Screen:tell(event)
 	--: is(event, Event)
+	--: returns()
 	self.options.tell(event)
 end
 
 function Screen:answer(text)
 	--: is(text, String)
+	--: returns()
 	self.options.answer(text)
 end
 
@@ -203,6 +207,7 @@ end
 -- The first row of the main screen goes to the history.
 function Screen:keep(row)
 	--: is(row, Row)
+	--: returns()
 	self.history:add_row(row)
 end
 
@@ -220,6 +225,7 @@ function Screen:scroll_up(top, bottom, n)
 	--: is(top, Number)
 	--: is(bottom, Number)
 	--: is(n, Number)
+	--: returns()
 	n = min(n, bottom - top + 1)
 	if n < 1 then return end
 	local list, style = self.shown.rows, self.pen:erased()
@@ -241,6 +247,7 @@ function Screen:scroll_down(top, bottom, n)
 	--: is(top, Number)
 	--: is(bottom, Number)
 	--: is(n, Number)
+	--: returns()
 	n = min(n, bottom - top + 1)
 	if n < 1 then return end
 	local list, style = self.shown.rows, self.pen:erased()
@@ -263,6 +270,7 @@ function Screen:copy_cells(source, target, from, to, at)
 	--: is(from, Number)
 	--: is(to, Number)
 	--: is(at, Number)
+	--: returns()
 	if to < from then return end
 	local text, styles = {}, {}
 	--: is(text, List(String))
@@ -305,6 +313,7 @@ end
 function Screen:put(text, cells)
 	--: is(text, String)
 	--: is(cells, Number)
+	--: returns()
 	local limit = self.x <= self.right and self.right or self.columns
 	if self.is_past then
 		if self.dec[7] then self:wrap() else self.is_past = false end
@@ -345,6 +354,7 @@ function Screen:text(bytes, from, to)
 	--: is(bytes, String)
 	--: is(from, Number)
 	--: is(to, Number)
+	--: returns()
 	self.version = self.version + 1
 	local at = from
 	while at <= to do
@@ -393,6 +403,7 @@ end
 function Screen:point(cp, text)
 	--: is(cp, Number)
 	--: is(text, String)
+	--: returns()
 	if cp < 160 then return end
 	local cells, can_join = widths.of(cp)
 	if (can_join or cells == 0) and self:join(cp, text, cells) or cells == 0 then return end
@@ -405,6 +416,7 @@ function Screen:join(cp, text, cells)
 	--: is(cp, Number)
 	--: is(text, String)
 	--: is(cells, Number)
+	--: returns(Boolean)
 	local column, row = self.is_past and self.x or self.x - 1, self:row(self.y)
 	if column > 1 and row.text[column] == "" then column = column - 1 end
 	local before = row.text[column]
@@ -436,6 +448,7 @@ end
 function Screen:go(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	self.x, self.y, self.is_past = max(1, min(self.columns, x)), max(1, min(self.count, y)), false
 end
 
@@ -443,6 +456,7 @@ end
 function Screen:go_said(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	if self.dec[6] then
 		self:go(min(self.right, self.left + x - 1), min(self.bottom, self.top + y - 1))
 	else
@@ -452,18 +466,22 @@ end
 
 function Screen:up(n)
 	--: is(n, Number)
+	--: returns()
 	self:go(self.x, max(self.y >= self.top and self.top or 1, self.y - n))
 end
 function Screen:down(n)
 	--: is(n, Number)
+	--: returns()
 	self:go(self.x, min(self.y <= self.bottom and self.bottom or self.count, self.y + n))
 end
 function Screen:forward(n)
 	--: is(n, Number)
+	--: returns()
 	self:go(min(self.x <= self.right and self.right or self.columns, self.x + n), self.y)
 end
 function Screen:back(n)
 	--: is(n, Number)
+	--: returns()
 	local wraps = self.dec[7] and (self.dec[45] or self.dec[1045])
 	if not wraps then return self:go(max(self.x >= self.left and self.left or 1, self.x - n), self.y) end
 	local x, y = self.x, self.y
@@ -489,6 +507,7 @@ end
 
 function Screen:tab(n)
 	--: is(n, Number)
+	--: returns()
 	-- As in xterm, the place behind the last column stays, except with a mode for curses.
 	if self.is_past and not self.dec[41] then return end
 	if self.is_past and self.dec[7] then self:wrap() end
@@ -500,6 +519,7 @@ function Screen:tab(n)
 end
 function Screen:tab_back(n)
 	--: is(n, Number)
+	--: returns()
 	local first, x = self.dec[6] and self.left or 1, self.x
 	for _ = 1, min(n, self.columns) do
 		repeat x = x - 1 until x <= first or self.tabs[x]
@@ -515,6 +535,7 @@ end
 
 function Screen:control(b)
 	--: is(b, Number)
+	--: returns()
 	self.repeated = nil
 	if b == 7 then self:tell({ is = "rang" })
 	elseif b == 8 then self:back(1)
@@ -534,6 +555,7 @@ function Screen:erase(y, from, to, is_selective)
 	--: is(from, Number)
 	--: is(to, Number)
 	--: is(is_selective, Boolean)
+	--: returns()
 	local row, style = self:row(y), self.pen:erased()
 	if is_selective then
 		for column = from, to do
@@ -550,6 +572,7 @@ end
 function Screen:erase_display(kind, is_selective)
 	--: is(kind, Number)
 	--: is(is_selective, Boolean)
+	--: returns()
 	self:touch()
 	self.is_past = false
 	if kind == 3 then
@@ -576,6 +599,7 @@ end
 function Screen:erase_line(kind, is_selective)
 	--: is(kind, Number)
 	--: is(is_selective, Boolean)
+	--: returns()
 	self:touch()
 	self.is_past = false
 	if kind > 2 then return end
@@ -591,6 +615,7 @@ function Screen:insert_cells(row, x, n)
 	--: is(row, Row)
 	--: is(x, Number)
 	--: is(n, Number)
+	--: returns()
 	n = min(n, self.right - x + 1)
 	self:copy_cells(row, row, x, self.right - n, x + n)
 	rows_of.erase(row, x, x + n - 1, self.pen:erased())
@@ -599,6 +624,7 @@ function Screen:delete_cells(row, x, n)
 	--: is(row, Row)
 	--: is(x, Number)
 	--: is(n, Number)
+	--: returns()
 	n = min(n, self.right - x + 1)
 	local used = row.used
 	self:copy_cells(row, row, x + n, self.right, x)
@@ -631,6 +657,7 @@ end
 function Screen:alter(all, turns)
 	--: is(all, looks.Numbers)
 	--: is(turns, Boolean)
+	--: returns()
 	local area = self:rectangle(all, 1)
 	if not area then return end
 	local given = {}
@@ -703,6 +730,7 @@ end
 
 function Screen:show_other(is_other)
 	--: is(is_other, Boolean)
+	--: returns()
 	if is_other == self:is_alternate() then return end
 	self.other = self.other or side(self.columns, self.count, looks.plain())
 	local other = self.other
@@ -721,6 +749,7 @@ end
 function Screen:set_mode(number, is_on)
 	--: is(number, Number)
 	--: is(is_on, Boolean)
+	--: returns()
 	if self.dec[number] == nil then return end
 	if number == 1048 then
 		if is_on then self:save() else self:restore() end
@@ -758,6 +787,7 @@ end
 function Screen:set_ansi(all, is_on)
 	--: is(all, looks.Numbers)
 	--: is(is_on, Boolean)
+	--: returns()
 	for _, own in ipairs(all) do
 		local number = own[1] or 0
 		if self.ansi[number] ~= nil then self.ansi[number] = is_on end
@@ -773,6 +803,7 @@ end
 function Screen:tell_state(what, number)
 	--: is(what, Number)
 	--: is(number, Number)
+	--: returns()
 	if what == 6 then
 		local x, y = self:place()
 		self:answer(("\27[?%d;%d;1R"):format(y, x))
@@ -790,6 +821,7 @@ end
 
 function Screen:escape(final)
 	--: is(final, String)
+	--: returns()
 	local between, last = final:sub(1, -2), final:sub(-1)
 	self.repeated = nil
 	self:touch()
@@ -871,6 +903,7 @@ end
 
 local function written(color)
 	--: is(color, Number)
+	--: returns(String)
 	local r, g, b = floor(color / 65536), floor(color / 256) % 256, color % 256
 	return ("rgb:%04x/%04x/%04x"):format(r * 257, g * 257, b * 257)
 end
@@ -899,6 +932,7 @@ end
 
 function Screen:colors(given)
 	--: is(given, Colors)
+	--: returns()
 	local was = self.own_colors.is_dark
 	self.own_colors = given
 	if self.dec[2031] and was ~= given.is_dark then self:tell_state(996, 0) end
@@ -907,6 +941,7 @@ end
 
 function Screen:system(content)
 	--: is(content, String)
+	--: returns()
 	local number, rest = content:match("^(%d+);?(.*)$")
 	number, rest = number or "", rest or ""
 	self:touch()
@@ -972,6 +1007,7 @@ local MARKS = { A = "prompt", B = "typed", C = "output", D = "ended" }
 -- What a shell says of where its prompt is and where a command begins and ends (FinalTerm's marks, OSC 133).
 function Screen:mark(rest)
 	--: is(rest, String)
+	--: returns()
 	local is = MARKS[rest:sub(1, 1)]
 	if not is or self:is_alternate() then return end
 	local row, code = self:row(self.y), tonumber(rest:match("^D;(%d+)"))
@@ -983,6 +1019,7 @@ end
 
 function Screen:device(content)
 	--: is(content, String)
+	--: returns()
 	local asked = content:match("^%$q(.*)$")
 	if asked then
 		local out = nil --: is(out, Optional(String))
@@ -1013,6 +1050,7 @@ end
 
 function Screen:picture(content)
 	--: is(content, String)
+	--: returns()
 	local done = self.pictures:read(content)
 	local text, place, removal = done.answer, done.place, done.removal
 	if text then self:answer(text) end
@@ -1052,6 +1090,7 @@ end
 function Screen:remove_pictures(row, is_meant)
 	--: is(row, Row)
 	--: is(is_meant, Function({ rows_of.Placed }, { Boolean }))
+	--: returns()
 	if #row.pictures == 0 then return end
 	local left = {}
 	--: is(left, List(rows_of.Placed))
@@ -1076,6 +1115,7 @@ function Screen:lay_again(columns, count, x, y)
 	--: is(count, Number)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Number, Number)
 	local old, plain, history = self.main.rows, looks.plain(), self.history
 	local last = y
 	for i, row in ipairs(old) do if row.used > 0 or #row.pictures > 0 then last = max(last, i) end end
@@ -1162,6 +1202,7 @@ function Screen:resize(columns, count, cell_width, cell_height)
 	--: is(count, Number)
 	--: is(cell_width, Number)
 	--: is(cell_height, Number)
+	--: returns()
 	columns, count = max(2, min(1000, floor(columns))), max(1, min(1000, floor(count)))
 	self.cell_width, self.cell_height = floor(cell_width), floor(cell_height)
 	if columns ~= self.columns or count ~= self.count then
@@ -1192,6 +1233,7 @@ end
 -- Those of Kitty's keyboard protocol that terminals.keys does something with. A program that asks is told the others are off.
 local function known_flags(flags)
 	--: is(flags, Number)
+	--: returns(Number)
 	return flags % 2 + floor(flags / 8) % 4 * 8
 end
 
@@ -1465,6 +1507,7 @@ local known, known_count = {}, 0
 function Screen:sequence(kind, text)
 	--: is(kind, String)
 	--: is(text, String)
+	--: returns()
 	local act = ACTS[kind]
 	if not act then return end
 	local one = known[text]

@@ -24,6 +24,7 @@ local Web_originals = weak_map() --: is(Web_originals, Map(page.Web, page.Web))
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -35,6 +36,7 @@ local function facts_watcher(watcher)
 end
 local function kind_facts_Fact(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(facts.Fact, facts.Fact))
 	return facts_watched.kinds.Fact(facts_watcher(watcher))
 end
 
@@ -69,11 +71,13 @@ function kinds.Link(watcher)
 end
 function texts.Link(value)
 	--: is(value, page.Link)
+	--: returns(String)
 	return watching.fields("Link", watching.field("text", watching.quoted(value.text)) .. watching.field("address", watching.quoted(value.address)) .. watching.field("relation", watching.quoted(value.relation)))
 end
 function walks.Link(value, visitor)
 	--: is(value, page.Link)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Link
 	if take then take(value) end
 end
@@ -85,6 +89,7 @@ function kinds.Choice(_)
 end
 function texts.Choice(value)
 	--: is(value, page.Choice)
+	--: returns(String)
 	return watching.fields("Choice", watching.field("text", watching.quoted(value.text)) .. watching.field("value", watching.quoted(value.value)))
 end
 
@@ -95,6 +100,7 @@ function kinds.FieldType(_)
 end
 function texts.FieldType(value)
 	--: is(value, page.FieldType)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -105,6 +111,7 @@ function kinds.Field(_)
 end
 function texts.Field(value)
 	--: is(value, page.Field)
+	--: returns(String)
 	return watching.fields("Field", watching.field("is", texts.FieldType(value.is)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("label", watching.quoted(value.label)) .. watching.field("value", watching.quoted(value.value)) .. watching.field("choices", watching.list_text(texts.Choice)(value.choices)) .. watching.field("can_be_several", watching.boolean_text(value.can_be_several)) .. watching.field("is_required", watching.boolean_text(value.is_required)) .. watching.field("is_chosen", watching.boolean_text(value.is_chosen)))
 end
 
@@ -121,6 +128,7 @@ function kinds.Answer(watcher)
 end
 function texts.Answer(value)
 	--: is(value, Answer)
+	--: returns(String)
 	return watching.fields("Answer", watching.field("field", texts.Field(value.field)) .. watching.field("values", watching.list_text(watching.content_text)(value.values)))
 end
 
@@ -158,11 +166,13 @@ function kinds.Form(watcher)
 end
 function texts.Form(value)
 	--: is(value, page.Form)
+	--: returns(String)
 	return watching.fields("Form", watching.field("name", watching.quoted(value.name)) .. watching.field("fields", watching.list_text(texts.Field)(value.fields)) .. watching.field("button", watching.quoted(value.button)))
 end
 function walks.Form(value, visitor)
 	--: is(value, page.Form)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Form
 	if take then take(value) end
 end
@@ -174,6 +184,7 @@ function kinds.Feed(_)
 end
 function texts.Feed(value)
 	--: is(value, page.Feed)
+	--: returns(String)
 	return watching.fields("Feed", watching.field("title", watching.quoted(value.title)) .. watching.field("address", watching.quoted(value.address)))
 end
 
@@ -209,11 +220,13 @@ function kinds.Page(watcher)
 end
 function texts.Page(value)
 	--: is(value, Page)
+	--: returns(String)
 	return watching.fields("Page", watching.field("address", watching.quoted(value.address)) .. watching.field("title", watching.quoted(value.title)) .. watching.field("language", watching.quoted(value.language)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("links", watching.list_text(texts.Link)(value.links)) .. watching.field("forms", watching.list_text(texts.Form)(value.forms)) .. watching.field("feeds", watching.list_text(texts.Feed)(value.feeds)) .. watching.field("facts", watching.list_text(facts_watched.texts.Fact)(value.facts)))
 end
 function walks.Page(value, visitor)
 	--: is(value, Page)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.Link)(value.links, visitor)
 	watching.walk_list(walks.Form)(value.forms, visitor)
 end
@@ -249,11 +262,13 @@ function kinds.Web(watcher)
 end
 function texts.Web(_)
 	--: is(_, page.Web)
+	--: returns(String)
 	return "Web"
 end
 function walks.Web(value, visitor)
 	--: is(value, page.Web)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Web
 	if take then take(value) end
 end
@@ -282,6 +297,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "page.Link.open" then
 		walks.Link(call.on, visitor)
 		watching.walk_result(walks.Page)(call.result, visitor)

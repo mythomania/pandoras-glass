@@ -42,6 +42,7 @@ local function lines_of(root, contents, depth)
 	--: is(lines, List(Line))
 	local function add(at, says, is_text)
 		--: is(at, Number); is(says, String); is(is_text, Boolean)
+		--: returns()
 		lines[#lines + 1] = { depth = at, says = says, is_text = is_text }
 	end
 	local function look(element, at)

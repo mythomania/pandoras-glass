@@ -36,23 +36,27 @@ end
 -- Requests the focus for an element, which gets it if it exists after the next update.
 function State:ask(name)
 	--: is(name, String)
+	--: returns()
 	self.wanted = name
 end
 
 function State:hovered(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	self.changes:read("over " .. name)
 	return self.over[name] == true
 end
 
 function State:pressed(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	self.changes:read("down " .. name)
 	return self.down[name] == true
 end
 
 function State:active(name)
 	--: is(name, String)
+	--: returns(Boolean, Boolean)
 	self.changes:read("at " .. name)
 	local active = self.at == name
 	return active, active and self.by_key
@@ -60,12 +64,14 @@ end
 
 function State:holds(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	self.changes:read("in " .. name)
 	return self.at ~= nil and lies_in(self.at, name)
 end
 
 function State:below(w)
 	--: is(w, Number)
+	--: returns(Boolean)
 	self.changes:read(("w %d"):format(w))
 	self.asked[w] = true
 	return self.w < w
@@ -78,6 +84,7 @@ local function other(self, word, before, now)
 	--: is(word, String)
 	--: is(before, Names)
 	--: is(now, Names)
+	--: returns()
 	for name in pairs(before) do
 		if not now[name] then self.changes:wrote(word .. name) end
 	end
@@ -89,6 +96,7 @@ end
 function State:point(over, down)
 	--: is(over, Names)
 	--: is(down, Names)
+	--: returns()
 	local was_over, was_down = self.over, self.down
 	self.over, self.down = over, down
 	other(self, "over ", was_over, over)
@@ -111,6 +119,7 @@ end
 function State:go(name, by_key)
 	--: is(name, Optional(String))
 	--: is(by_key, Boolean)
+	--: returns()
 	local before = self.at
 	if before == name and self.by_key == by_key then return end
 	self.at, self.by_key = name, by_key
@@ -124,6 +133,7 @@ end
 
 function State:resize(w)
 	--: is(w, Number)
+	--: returns()
 	local before = self.w
 	self.w = w
 	for edge in pairs(self.asked) do

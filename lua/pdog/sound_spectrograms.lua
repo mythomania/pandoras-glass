@@ -236,6 +236,7 @@ function M.new(o)
 		end
 		measure = function(job)
 			--: is(job, Making)
+			--: returns(Step)
 			return function(until_)
 				while not job.is_over do
 					local piece = job.pieces[1]
@@ -349,6 +350,7 @@ end
 
 function Tiled:read(wanted, shown)
 	--: is(wanted, pictures.Wanted); is(shown, pictures.Shown)
+	--: returns(Asked)
 	local part = wanted.part or { x = 0, y = 0, width = self.width, height = self.height }
 	local size = wanted.size or { width = ceil(part.width), height = ceil(part.height) }
 	-- How many of the picture's pixels one of the tile's is. The picture's height is a whole number of tiles in every step, so this is exact, which the width of the

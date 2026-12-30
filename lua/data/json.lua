@@ -41,6 +41,7 @@ local part, lines_between, margin, step_in, put_at, in_order, with = parts.part,
 
 local function is_number(source)
 	--: is(source, String)
+	--: returns(Boolean)
 	local whole, rest = source:match("^%-?(%d+)(.*)$")
 	if not whole or not rest or #whole > 1 and byte(whole) == 48 then return false end
 	return rest:gsub("^%.%d+", ""):gsub("^[eE][+-]?%d+", "") == ""
@@ -57,6 +58,7 @@ local function reader(content)
 end
 local function load(r, p)
 	--: is(r, Reader); is(p, Number)
+	--: returns()
 	local lo = p - 1 - (p - 1) % AT_ONCE
 	if lo ~= r.lo then r.lo, r.text = lo, pieces.between(r.content, lo, lo + AT_ONCE) end
 end
@@ -517,6 +519,7 @@ return function(o)
 		-- The first that was at or after this place.
 		local function first_at(place)
 			--: is(place, Number)
+			--: returns(Number)
 			local low, high = 1, #all + 1
 			while low < high do
 				local middle = math.floor((low + high) / 2)
@@ -529,6 +532,7 @@ return function(o)
 		-- Those that were between two places, further on by `off`.
 		local function take(from_, to_, off)
 			--: is(from_, Number); is(to_, Number); is(off, Number)
+			--: returns()
 			for k = first_at(from_), #all do
 				local one = all[k]
 				if not one or one.at >= to_ then break end

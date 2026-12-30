@@ -72,6 +72,7 @@ return function(options)
 				-- next(what is asked for, the oldest and the newest entry of systemd). The oldest is asked for first: it may be gone in a moment.
 				local function read(next_)
 					--: is(next_, Function({ List(journals.Raw), Optional(journals.Raw), Optional(journals.Raw) }, {}))
+					--: returns()
 					journal.read(steps, { journalctl.itself.lines("+1"), OF_SYSTEMD }, told, function(oldest)
 						journal.read(steps, { journalctl.itself.lines("1"), OF_SYSTEMD }, told, function(newest)
 							journal.read(steps, { journalctl.itself.reverse(), journalctl.itself.lines(tostring(LINES)), OF_SYSTEMD, journalctl.itself.text("UNIT=" .. unit) }, told, function(raws)

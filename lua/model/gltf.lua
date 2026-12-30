@@ -142,6 +142,7 @@ end
 
 local function name_of(fields)
 	--: is(fields, Map(String, Json))
+	--: returns(String)
 	return text_of(fields.name) or ""
 end
 
@@ -186,6 +187,7 @@ end
 
 local function is_data(address)
 	--: is(address, String)
+	--: returns(Boolean)
 	return address:sub(1, 5):lower() == "data:"
 end
 
@@ -375,6 +377,7 @@ local function build(root, source, bin, most_made)
 	local function lack(kind, detail)
 		--: is(kind, String)
 		--: is(detail, String)
+		--: returns()
 		local list = details[kind] or {}
 		if #list == 0 then kinds[#kinds + 1] = kind end
 		counts[kind] = (counts[kind] or 0) + 1
@@ -392,6 +395,7 @@ local function build(root, source, bin, most_made)
 	--: is(buffer_problem, Map(Number, String))
 	local function make(bytes)
 		--: is(bytes, String)
+		--: returns(Number)
 		made_left = made_left - #bytes
 		buffers[#buffers + 1] = { from = "made", at = 0, size = #bytes, name = nil, bytes = bytes }
 		return #buffers
@@ -480,6 +484,7 @@ local function build(root, source, bin, most_made)
 
 	local function is_beside(index)
 		--: is(index, Number)
+		--: returns(Boolean)
 		local buffer = buffers[index]
 		return buffer ~= nil and buffer.from == "beside"
 	end
@@ -980,6 +985,7 @@ local function build(root, source, bin, most_made)
 	local function lack_node(position, what)
 		--: is(position, Number)
 		--: is(what, String)
+		--: returns()
 		lack("damaged", ("node %d: %s"):format(position - 1, what))
 	end
 	-- The place in the Scene of the mesh, camera or skin that a node names.

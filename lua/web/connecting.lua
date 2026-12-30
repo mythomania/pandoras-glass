@@ -36,6 +36,7 @@ Connecting.__index = Connecting
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Connecting)
 	return setmetatable({ o = o, link = "", code = nil, copied = "", noted = changes.new(), ticks = false, at = 0 }, Connecting)
 end
 
@@ -65,6 +66,7 @@ M.is_here = is_here
 -- The link that works at the moment.
 local function current(self)
 	--: is(self, Connecting)
+	--: returns(String)
 	local o, noted = self.o, self.noted
 	noted:read("link")
 	local left = o.handing:left(self.link)
@@ -97,6 +99,7 @@ end
 -- It says what it wants, so this is a help for people and nothing to rely on.
 local function name_of(says)
 	--: is(says, String)
+	--: returns(String)
 	local browser, system = found(BROWSERS, says), found(SYSTEMS, says)
 	-- iPads call themselves Macs.
 	if browser == "Safari" and system == "Mac" then system = "Mac or iPad" end
@@ -106,6 +109,7 @@ M.name_of = name_of
 
 local function ago(seconds)
 	--: is(seconds, Number)
+	--: returns(String)
 	local minutes = math.floor(seconds / 60)
 	if minutes < 1 then return "just now" end
 	local count, unit = minutes, "minute"
@@ -117,6 +121,7 @@ M.ago = ago
 -- The time as it is shown: it goes on once a minute, as long as somebody looks.
 local function now(self)
 	--: is(self, Connecting)
+	--: returns(Number)
 	self.noted:read("time")
 	if not self.ticks then
 		self.ticks, self.at = true, self.o.handing.devices.unix_time()

@@ -144,6 +144,7 @@ end
 -- How much of both is the same, from 0 to 1.
 local function likeness(parts)
 	--: is(parts, List(DifferentPart))
+	--: returns(Number)
 	local same, all = 0, 0
 	for _, one in ipairs(parts) do
 		local count = #one.text:gsub("%s", "")
@@ -159,6 +160,7 @@ function M.compare(before, after)
 	local a, b = documents.texts(before), documents.texts(after)
 	local function keys(list)
 		--: is(list, List(TextBlock))
+		--: returns(List(String))
 		local all = {}
 		--: is(all, List(String))
 		for i, one in ipairs(list) do all[i] = kind_of(one) .. "\0" .. one.text end
@@ -242,6 +244,7 @@ local function counts_of(blocks)
 	--: is(look, Optional(Function({ List(Block) }, {})))
 	local function text_of(block)
 		--: is(block, TextBlock)
+		--: returns()
 		for word in documents.accepted(block):gmatch("%S+") do add(words, word, word) end
 		if block.is == "heading" then add(own, "heading " .. block.level .. block.text, ("a heading of level %d"):format(block.level), block.text)
 		elseif block.is == "code" then

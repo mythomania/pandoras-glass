@@ -34,6 +34,7 @@ Trial.__index = Trial
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Trial)
 	local scale, clock = o.scale or 1, o.clock
 	local ui = tree.new({ opens = o.opens, person = o.person, kept = o.kept, root = o.root, w = o.w, h = o.h,
 		scale = scale })
@@ -52,6 +53,7 @@ end
 
 local function show(self)
 	--: is(self, Trial)
+	--: returns()
 	self.ui.hub.kept:timers():run(self.clock.now)
 	local function draw()
 		local list, changed = self.ui:frame()
@@ -73,12 +75,14 @@ end
 function Trial:point(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	self.input:move(x, y)
 	self:settle()
 end
 
 function Trial:wait(ms)
 	--: is(ms, Number)
+	--: returns()
 	self.clock.now = self.clock.now + ms
 	self:settle()
 end
@@ -105,6 +109,7 @@ end
 function Trial:find(role, name)
 	--: is(role, String)
 	--: is(name, String)
+	--: returns(Optional(tree.Node))
 	return search(self.ui.root, role, name, {})
 end
 
@@ -121,6 +126,7 @@ function Trial:press_at(x, y, how)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(how, Optional(How))
+	--: returns()
 	local with = { device = how and how.touch and "touch" or "mouse", shift = how and how.shift or false,
 		ctrl = how and how.ctrl or false, alt = how and how.alt or false, time = self.clock.now }
 	--: is(with, inputs.How)
@@ -135,6 +141,7 @@ function Trial:drag(x, y, to_x, to_y)
 	--: is(y, Number)
 	--: is(to_x, Number)
 	--: is(to_y, Number)
+	--: returns()
 	self.clock.now = self.clock.now + 1000
 	local how = { device = "mouse", shift = false, ctrl = false, time = self.clock.now }
 	--: is(how, inputs.How)
@@ -150,6 +157,7 @@ function Trial:press(role, name, how)
 	--: is(role, String)
 	--: is(name, String)
 	--: is(how, Optional(How))
+	--: returns()
 	local node = self:need(role, name)
 	-- Enough time passes that this doesn't count as a double click.
 	self.clock.now = self.clock.now + 1000
@@ -159,6 +167,7 @@ end
 function Trial:double(role, name)
 	--: is(role, String)
 	--: is(name, String)
+	--: returns()
 	local node = self:need(role, name)
 	local x, y = node.sx + node.w / 2, node.sy + node.h / 2
 	self.clock.now = self.clock.now + 1000
@@ -173,6 +182,7 @@ local function send(self, key, text, shift, ctrl, alt)
 	--: is(shift, Boolean)
 	--: is(ctrl, Boolean)
 	--: is(alt, Boolean)
+	--: returns(Boolean)
 	local e = { key = key, text = text, shift = shift, ctrl = ctrl, alt = alt, super = false, again = false, time = self.clock.now }
 	--: is(e, controls.Key)
 	local took = self.input:key(e)
@@ -184,6 +194,7 @@ end
 function Trial:key(key, mods)
 	--: is(key, String)
 	--: is(mods, Optional(String))
+	--: returns(Boolean)
 	local held = mods or ""
 	local ctrl, shift, alt = held:find("ctrl", 1, true) ~= nil, held:find("shift", 1, true) ~= nil, held:find("alt", 1, true) ~= nil
 	local text = key == "space" and " " or #key == 1 and not ctrl and not alt and key or nil
@@ -192,6 +203,7 @@ end
 
 function Trial:type(text)
 	--: is(text, String)
+	--: returns()
 	for c in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
 		send(self, c, c, false, false, false)
 	end
@@ -203,6 +215,7 @@ function Trial:wheel(x, y, dy, dx, mods)
 	--: is(dy, Number)
 	--: is(dx, Optional(Number))
 	--: is(mods, Optional(String))
+	--: returns(Boolean)
 	local moved = self.input:wheel(x, y, dy, dx, mods == "ctrl")
 	self:settle()
 	return moved

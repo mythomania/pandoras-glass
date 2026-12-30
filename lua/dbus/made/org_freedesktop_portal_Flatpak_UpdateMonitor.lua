@@ -27,6 +27,7 @@ end
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
@@ -34,6 +35,7 @@ function call.Close(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Close", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -44,6 +46,7 @@ function call.Update(object, parent_window, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Update", signature = "sa{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -55,6 +58,7 @@ end
 function hear.UpdateAvailable(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(UpdateAvailableSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "UpdateAvailable", "a{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { update_info = reading.aDsvE(from) }
@@ -66,6 +70,7 @@ end
 function hear.Progress(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ProgressSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Progress", "a{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { info = reading.aDsvE(from) }

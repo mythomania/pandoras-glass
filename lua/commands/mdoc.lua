@@ -40,18 +40,21 @@ local M = {}
 
 function M.is_inline(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return LOOKS[name] ~= nil
 end
 
 function M.text(words, state)
 	--: is(words, List(String))
 	--: is(state, State)
+	--: returns(String)
 	local out, after = {}, {}
 	--: is(out, List(String)); is(after, List(String))
 	local glued = true
 	local function put(text, joins)
 		--: is(text, String)
 		--: is(joins, Boolean)
+		--: returns()
 		if text == "" then return end
 		out[#out + 1] = (glued or joins) and text or " " .. text
 		glued = false

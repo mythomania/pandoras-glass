@@ -32,6 +32,7 @@ return function(options)
 		local unwatch = function() end --: is(unwatch, Function({}, {}))
 		local function tell(f)
 			--: is(f, Function({ results.Follower(lines.Happening) }, {}))
+			--: returns()
 			local all = {} --: is(all, List(results.Follower(lines.Happening)))
 			for one in pairs(following) do all[#all + 1] = one end
 			for _, one in ipairs(all) do if following[one] and not is_closed then f(one) end end
@@ -80,11 +81,13 @@ return function(options)
 
 	local function open(wanted, told)
 		--: is(wanted, lines.Wanted); is(told, results.Told(lines.Line))
+		--: returns(results.Running)
 		local own, code = c.win_sound_open(wanted.channels, wanted.delay_ms)
 		if not own then return results.later(tools, told, results.failed("no sound: " .. why_of(code))) end
 		local about, unwatch, is_told = memory.Doubles(c.WIN_SOUND_ABOUT), function() end, false --: is(unwatch, Function({}, {}))
 		local function finish(result)
 			--: is(result, results.Result(lines.Line))
+			--: returns()
 			if is_told then return end
 			is_told = true
 			unwatch()

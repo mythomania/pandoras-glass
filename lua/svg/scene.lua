@@ -116,6 +116,7 @@ local function corners_of(path)
 	local all, at, x, y, start = {}, 1, 0, 0, 1 --: is(all, List(Corner))
 	local function add(px, py, dx, dy, ex, ey)
 		--: is(px, Number); is(py, Number); is(dx, Number); is(dy, Number); is(ex, Number); is(ey, Number)
+		--: returns()
 		local last = all[#all]
 		if last and last.to_x == 0 and last.to_y == 0 then last.to_x, last.to_y = dx, dy end
 		all[#all + 1] = { x = px, y = py, from_x = ex, from_y = ey, to_x = 0, to_y = 0 }
@@ -163,6 +164,7 @@ function M.read(root, shaped, images)
 
 	local function lack(what)
 		--: is(what, String)
+		--: returns()
 		if not lacking[what] then lacking[what], lacks[#lacks + 1] = true, what end
 	end
 	for _, one in ipairs(tree.all(root)) do
@@ -552,11 +554,13 @@ function M.read(root, shaped, images)
 	end
 	local function add_group(out, group)
 		--: is(out, List(Node)); is(group, Group)
+		--: returns()
 		out[#out + 1] = group
 	end
 
 	local function markers_of(out, element, path, own, around, shape)
 		--: is(out, List(Node)); is(element, Element); is(path, Path); is(own, Style); is(around, Around); is(shape, Optional(Shape))
+		--: returns()
 		local first, middle, last = referred(own["marker-start"]), referred(own["marker-mid"]), referred(own["marker-end"])
 		if not first and not middle and not last then return end
 		local corners = corners_of(path)
@@ -617,6 +621,7 @@ function M.read(root, shaped, images)
 
 	local function add_picture(out, element, own, around)
 		--: is(out, List(Node)); is(element, Element); is(own, Style); is(around, Around)
+		--: returns()
 		local address = element.attributes.href or ""
 		if around.is_clip or own.visibility == "hidden" then return end
 		if not address:find("^%s*data:") then
@@ -648,6 +653,7 @@ function M.read(root, shaped, images)
 
 	local function add_text(out, element, own, around)
 		--: is(out, List(Node)); is(element, Element); is(own, Style); is(around, Around)
+		--: returns()
 		local place = { view = around.view, font_px = font_px, style = function(one, parent) return style.of(sheets, one, parent) end, language = root.attributes["xml:lang"] or root.attributes.lang or "",
 			find = function(key)
 				local found = shaped[key]
@@ -675,6 +681,7 @@ function M.read(root, shaped, images)
 
 	local function add_use(out, element, own, around)
 		--: is(out, List(Node)); is(element, Element); is(own, Style); is(around, Around)
+		--: returns()
 		local target = referred(element.attributes.href)
 		if not target then
 			local address = element.attributes.href or ""

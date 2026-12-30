@@ -37,6 +37,7 @@ return function(options)
 
 		local function say(out)
 			--: is(out, wire.Out)
+			--: returns()
 			if link then link:send(messages.framed(out:bytes())) end
 		end
 		local function answer(id)
@@ -59,6 +60,7 @@ return function(options)
 		local function put(out, own)
 			--: is(out, wire.Out)
 			--: is(own, Terminal)
+			--: returns()
 			local history = own.history
 			out:number(number_of(own))
 			out:text(own.name)
@@ -83,6 +85,7 @@ return function(options)
 		local function refuse(id, why)
 			--: is(id, Number)
 			--: is(why, String)
+			--: returns()
 			local out = answer(id)
 			wire.put_trouble(out, results.failed(why))
 			say(out)
@@ -96,6 +99,7 @@ return function(options)
 			--: is(kept, List(terminal.Happening)); is(latest, Optional(terminal.Screen))
 			local function tell(one)
 				--: is(one, terminal.Happening)
+				--: returns()
 				local out = answer(id)
 				out:text("heard")
 				wire.put_happening(out, one, sent)
@@ -189,6 +193,7 @@ return function(options)
 
 		local function heard(message)
 			--: is(message, String)
+			--: returns()
 			local from = wire.from(message)
 			local id, what = from:number(), from:text()
 			if what == "stop" then
@@ -237,14 +242,13 @@ return function(options)
 			for _, message in ipairs(read(data)) do
 				if is_over then return end
 				-- Only something else than ours could say what isn't understood.
-				local ok, trouble = attempt(function()
+				local ok, trouble = pcall(function()
 					heard(message)
-					return true
 				end)
 				if not ok then
 					local out = answer(0)
 					out:text("interrupted")
-					out:text(trouble or "")
+					out:text(trouble)
 					say(out)
 					return finish()
 				end

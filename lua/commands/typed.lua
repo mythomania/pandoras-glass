@@ -14,6 +14,7 @@ local OWN = { "call", "text", "path", "raw" }
 
 local function identifier(text)
 	--: is(text, String)
+	--: returns(String)
 	local name = text:gsub("^%-+", ""):gsub("^%+", "plus_"):gsub("[^%w_]", "_")
 	if name == "" or name:find("^%d") or name:find("^_+$") then
 		-- "-#" and "-?"
@@ -25,6 +26,7 @@ end
 
 local function type_name(words)
 	--: is(words, List(String))
+	--: returns(String)
 	local out = {}
 	for index, word in ipairs(words) do
 		out[index] = word:gsub("[^%w]+(%w?)", function(letter) return letter:upper() end):gsub("^%l", string.upper)
@@ -34,6 +36,7 @@ end
 
 local function type_of(value)
 	--: is(value, description.Value)
+	--: returns(String)
 	if value.is_closed and #value.choices > 0 then
 		local quoted, known = {}, {} --: is(known, Set(String))
 		for _, choice in ipairs(value.choices) do
@@ -100,6 +103,7 @@ return function(program, commands, from)
 			--: is(types, List(String))
 			--: is(results, String)
 			--: is(body, String)
+			--: returns()
 			local said = {} --: is(said, List(String))
 			for index, parameter in ipairs(parameters) do said[index] = "is(" .. parameter .. ", " .. assert(types[index]) .. ")" end
 			add("\tfunction command.", own, "(", table.concat(parameters, ", "), ")")

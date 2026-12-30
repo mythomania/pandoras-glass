@@ -69,6 +69,7 @@ function M.read(given)
 	local open, at, count = { top }, 1, 0 --: is(open, List(Element))
 	local function say(value)
 		--: is(value, String)
+		--: returns()
 		if value ~= "" and #open > 1 then tree.add(open[#open] or top, tree.text(value)) end
 	end
 	while true do

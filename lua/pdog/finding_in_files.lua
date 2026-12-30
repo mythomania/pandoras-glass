@@ -58,7 +58,8 @@ return function(o)
 	return function(around, of_folder, saved, close)
 		--: is(around, way.Around); is(of_folder, way.Files); is(saved, Optional(Json)); is(close, Function({}, {}))
 		local texts, path = of_folder.texts, of_folder.path
-		local noted, before = changes.new(), saved and attempt(function() return values.fields(saved) end) or {}
+		local worked, was = pcall(function() return saved and values.fields(saved) or {} end)
+		local noted, before = changes.new(), worked and was or {}
 		--: is(before, Map(String, Json))
 		local timer, shows, running = nil, nil, nil --: is(timer, Optional(timers.Timer)); is(shows, Optional(timers.Timer)); is(running, Optional(results.Running))
 		local is_on, checks, typed = true, {}, {} --: is(checks, Map(String, Boolean)); is(typed, Map(String, fields.Field))
@@ -121,6 +122,7 @@ return function(o)
 		end
 		local function open_match(index)
 			--: is(index, Number)
+			--: returns()
 			local own, one = review, matched[index]
 			local entry = own and own.set.entries[index]
 			local part = entry and entry.parts[1]
@@ -168,6 +170,7 @@ return function(o)
 		-- is_again: after the index has looked for changes, which needs no other look
 		local function search(is_again)
 			--: is(is_again, Optional(Boolean))
+			--: returns()
 			stop()
 			deletes = false
 			wrong, skipped, has_more = nil, nil, false
@@ -224,6 +227,7 @@ return function(o)
 		end
 		local function set_deletes(so)
 			--: is(so, Boolean)
+			--: returns()
 			deletes = so
 			show_replacements()
 			noted:wrote("page")
@@ -344,6 +348,7 @@ return function(o)
 			local below = {} --: is(below, List(things.Thing))
 			local function button(key, text, off, press)
 				--: is(key, String); is(text, String); is(off, Boolean); is(press, Function({}, {}))
+				--: returns()
 				below[#below + 1] = { kind = "button", key = key, look = sheet.choice, text = text, off = off, press = press }
 			end
 			if deletes then
@@ -394,6 +399,7 @@ return function(o)
 			local out = {} --: is(out, List(invoking.Action))
 			local function add(id, run)
 				--: is(id, String); is(run, Function({}, {}))
+				--: returns()
 				out[#out + 1] = { id = id, needs = {}, run = function(_, context)
 					run()
 					context.finish()

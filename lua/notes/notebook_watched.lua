@@ -78,6 +78,7 @@ local Changed_whole = weak_map() --: is(Changed_whole, Map(Changed, notebook.Cha
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -89,6 +90,7 @@ local function board_watcher(watcher)
 end
 local function kind_board_File(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(board.File, board_watched.File))
 	return board_watched.kinds.File(board_watcher(watcher))
 end
 
@@ -99,6 +101,7 @@ local function days_watcher(watcher)
 end
 local function kind_days_Day(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(days.Day, days.Day))
 	return days_watched.kinds.Day(days_watcher(watcher))
 end
 
@@ -114,19 +117,23 @@ local function document_visitor(visitor)
 end
 local function kind_document_TextBlock(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(document.TextBlock, document_watched.TextBlock))
 	return document_watched.kinds.TextBlock(document_watcher(watcher))
 end
 local function kind_document_Block(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(document.Block, document_watched.Block))
 	return document_watched.kinds.Block(document_watcher(watcher))
 end
 local function walk_document_Document(value, visitor)
 	--: is(value, document_watched.Document)
 	--: is(visitor, Visitor)
+	--: returns()
 	document_watched.walks.Document(value, document_visitor(visitor))
 end
 local function kind_document_Document(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(document.Document, document_watched.Document))
 	return document_watched.kinds.Document(document_watcher(watcher))
 end
 
@@ -142,10 +149,12 @@ local function property_visitor(visitor)
 end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Property, property_watched.Property))
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 local function kind_property_Condition(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Condition, property_watched.Condition))
 	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
@@ -162,10 +171,12 @@ end
 local function walk_task_Task(value, visitor)
 	--: is(value, task_watched.Task)
 	--: is(visitor, Visitor)
+	--: returns()
 	task_watched.walks.Task(value, task_visitor(visitor))
 end
 local function kind_task_Task(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(task.Task, task_watched.Task))
 	return task_watched.kinds.Task(task_watcher(watcher))
 end
 
@@ -199,11 +210,13 @@ function kinds.AttachedFile(watcher)
 end
 function texts.AttachedFile(value)
 	--: is(value, notebook.AttachedFile)
+	--: returns(String)
 	return watching.fields("AttachedFile", watching.field("name", watching.quoted(value.name)))
 end
 function walks.AttachedFile(value, visitor)
 	--: is(value, notebook.AttachedFile)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.AttachedFile
 	if take then take(value) end
 end
@@ -221,6 +234,7 @@ function kinds.NewFile(watcher)
 end
 function texts.NewFile(value)
 	--: is(value, NewFile)
+	--: returns(String)
 	return watching.fields("NewFile", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 
@@ -268,11 +282,13 @@ function kinds.Note(watcher)
 end
 function texts.Note(value)
 	--: is(value, Note)
+	--: returns(String)
 	return watching.fields("Note", watching.field("key", watching.quoted(value.key)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)) .. watching.field("day", watching.optional_text(days_watched.texts.Day)(value.day)))
 end
 function walks.Note(value, visitor)
 	--: is(value, Note)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Note
 	if take then take(value) end
 end
@@ -290,6 +306,7 @@ function kinds.Saying(watcher)
 end
 function texts.Saying(value)
 	--: is(value, Saying)
+	--: returns(String)
 	return watching.fields("Saying", watching.field("block", document_watched.texts.Block(value.block)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
 end
 
@@ -319,11 +336,13 @@ function kinds.TaskThere(watcher)
 end
 function texts.TaskThere(value)
 	--: is(value, TaskThere)
+	--: returns(String)
 	return watching.fields("TaskThere", watching.field("block", watching.optional_text(document_watched.texts.Block)(value.block)) .. watching.field("task", task_watched.texts.Task(value.task)))
 end
 function walks.TaskThere(value, visitor)
 	--: is(value, TaskThere)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_task_Task(value.task, visitor)
 end
 
@@ -357,11 +376,13 @@ function kinds.Page(watcher)
 end
 function texts.Page(value)
 	--: is(value, Page)
+	--: returns(String)
 	return watching.fields("Page", watching.field("note", texts.Note(value.note)) .. watching.field("document", document_watched.texts.Document(value.document)) .. watching.field("links", watching.list_text(texts.Link)(value.links)) .. watching.field("sayings", watching.list_text(texts.Saying)(value.sayings)) .. watching.field("tasks", watching.list_text(texts.TaskThere)(value.tasks)) .. watching.field("board", watching.optional_text(board_watched.texts.File)(value.board)))
 end
 function walks.Page(value, visitor)
 	--: is(value, Page)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Note(value.note, visitor)
 	walk_document_Document(value.document, visitor)
 	watching.walk_list(walks.Link)(value.links, visitor)
@@ -405,11 +426,13 @@ function kinds.ToNote(watcher)
 end
 function texts.ToNote(value)
 	--: is(value, ToNote)
+	--: returns(String)
 	return watching.fields("ToNote", watching.field("part", watching.optional_text(watching.content_text)(value.part)))
 end
 function walks.ToNote(value, visitor)
 	--: is(value, ToNote)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.ToNote
 	if take then take(value) end
 end
@@ -434,11 +457,13 @@ function kinds.ToFile(watcher)
 end
 function texts.ToFile(value)
 	--: is(value, notebook.ToFile)
+	--: returns(String)
 	return watching.fields("ToFile", watching.field("file", texts.AttachedFile(value.file)))
 end
 function walks.ToFile(value, visitor)
 	--: is(value, notebook.ToFile)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.AttachedFile(value.file, visitor)
 end
 
@@ -455,6 +480,7 @@ function kinds.ToAddress(watcher)
 end
 function texts.ToAddress(value)
 	--: is(value, ToAddress)
+	--: returns(String)
 	return watching.fields("ToAddress", watching.field("address", watching.content_text(value.address)))
 end
 
@@ -471,6 +497,7 @@ function kinds.ToNothing(watcher)
 end
 function texts.ToNothing(value)
 	--: is(value, ToNothing)
+	--: returns(String)
 	return watching.fields("ToNothing", watching.field("title", watching.content_text(value.title)))
 end
 
@@ -481,6 +508,7 @@ function kinds.ToUnknown(_)
 end
 function texts.ToUnknown(value)
 	--: is(value, notebook.ToUnknown)
+	--: returns(String)
 	return watching.fields("ToUnknown", watching.field("why", watching.quoted(value.why)))
 end
 
@@ -489,6 +517,7 @@ function kinds.Target(watcher)
 	--: returns(watching.Kind(notebook.Target, Target))
 	local function note(value)
 		--: is(value, notebook.Target)
+		--: returns(Target)
 		if value.is == "note" then return kinds.ToNote(watcher).note(value)
 		elseif value.is == "file" then return kinds.ToFile(watcher).note(value)
 		elseif value.is == "address" then return kinds.ToAddress(watcher).note(value)
@@ -497,6 +526,7 @@ function kinds.Target(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, notebook.Target)
+		--: returns(notebook.Target)
 		if value.is == "note" then return kinds.ToNote(watcher).unwrap(value)
 		elseif value.is == "file" then return kinds.ToFile(watcher).unwrap(value)
 		elseif value.is == "address" then return kinds.ToAddress(watcher).unwrap(value)
@@ -505,6 +535,7 @@ function kinds.Target(watcher)
 	end
 	local function wrap(value)
 		--: is(value, notebook.Target)
+		--: returns(notebook.Target)
 		if value.is == "note" then return kinds.ToNote(watcher).wrap(value)
 		elseif value.is == "file" then return kinds.ToFile(watcher).wrap(value)
 		elseif value.is == "address" then return kinds.ToAddress(watcher).wrap(value)
@@ -515,6 +546,7 @@ function kinds.Target(watcher)
 end
 function texts.Target(value)
 	--: is(value, Target)
+	--: returns(String)
 		if value.is == "note" then return texts.ToNote(value)
 		elseif value.is == "file" then return texts.ToFile(value)
 		elseif value.is == "address" then return texts.ToAddress(value)
@@ -524,6 +556,7 @@ end
 function walks.Target(value, visitor)
 	--: is(value, Target)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "note" then walks.ToNote(value, visitor)
 		elseif value.is == "file" then walks.ToFile(value, visitor)
 		elseif value.is == "address" then return
@@ -561,11 +594,13 @@ function kinds.Link(watcher)
 end
 function texts.Link(value)
 	--: is(value, Link)
+	--: returns(String)
 	return watching.fields("Link", watching.field("block", watching.optional_text(document_watched.texts.TextBlock)(value.block)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("property_name", watching.optional_text(watching.quoted)(value.property_name)) .. watching.field("is_embedded", watching.boolean_text(value.is_embedded)) .. watching.field("to", texts.Target(value.to)))
 end
 function walks.Link(value, visitor)
 	--: is(value, Link)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Target(value.to, visitor)
 end
 
@@ -596,11 +631,13 @@ function kinds.Spot(watcher)
 end
 function texts.Spot(value)
 	--: is(value, Spot)
+	--: returns(String)
 	return watching.fields("Spot", watching.field("page", texts.Page(value.page)) .. watching.field("block", watching.optional_text(document_watched.texts.Block)(value.block)) .. watching.field("is_part_lost", watching.boolean_text(value.is_part_lost)))
 end
 function walks.Spot(value, visitor)
 	--: is(value, Spot)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Page(value.page, visitor)
 end
 
@@ -630,11 +667,13 @@ function kinds.Reference(watcher)
 end
 function texts.Reference(value)
 	--: is(value, Reference)
+	--: returns(String)
 	return watching.fields("Reference", watching.field("page", texts.Page(value.page)) .. watching.field("link", texts.Link(value.link)))
 end
 function walks.Reference(value, visitor)
 	--: is(value, Reference)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Page(value.page, visitor)
 	walks.Link(value.link, visitor)
 end
@@ -666,11 +705,13 @@ function kinds.GoalNote(watcher)
 end
 function texts.GoalNote(value)
 	--: is(value, GoalNote)
+	--: returns(String)
 	return watching.fields("GoalNote", watching.field("page", texts.Page(value.page)) .. watching.field("block", watching.optional_text(document_watched.texts.Block)(value.block)))
 end
 function walks.GoalNote(value, visitor)
 	--: is(value, GoalNote)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Page(value.page, visitor)
 end
 
@@ -679,6 +720,7 @@ function kinds.Goal(watcher)
 	--: returns(watching.Kind(notebook.Goal, Goal))
 	local function note(value)
 		--: is(value, notebook.Goal)
+		--: returns(Goal)
 		if value.is == "note" then return kinds.GoalNote(watcher).note(value)
 		elseif value.is == "file" then return kinds.ToFile(watcher).note(value)
 		elseif value.is == "address" then return kinds.ToAddress(watcher).note(value)
@@ -686,6 +728,7 @@ function kinds.Goal(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, notebook.Goal)
+		--: returns(notebook.Goal)
 		if value.is == "note" then return kinds.GoalNote(watcher).unwrap(value)
 		elseif value.is == "file" then return kinds.ToFile(watcher).unwrap(value)
 		elseif value.is == "address" then return kinds.ToAddress(watcher).unwrap(value)
@@ -693,6 +736,7 @@ function kinds.Goal(watcher)
 	end
 	local function wrap(value)
 		--: is(value, notebook.Goal)
+		--: returns(notebook.Goal)
 		if value.is == "note" then return kinds.GoalNote(watcher).wrap(value)
 		elseif value.is == "file" then return kinds.ToFile(watcher).wrap(value)
 		elseif value.is == "address" then return kinds.ToAddress(watcher).wrap(value)
@@ -702,6 +746,7 @@ function kinds.Goal(watcher)
 end
 function texts.Goal(value)
 	--: is(value, Goal)
+	--: returns(String)
 		if value.is == "note" then return texts.GoalNote(value)
 		elseif value.is == "file" then return texts.ToFile(value)
 		elseif value.is == "address" then return texts.ToAddress(value)
@@ -710,6 +755,7 @@ end
 function walks.Goal(value, visitor)
 	--: is(value, Goal)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "note" then walks.GoalNote(value, visitor)
 		elseif value.is == "file" then walks.ToFile(value, visitor)
 		elseif value.is == "address" then return
@@ -747,11 +793,13 @@ function kinds.NewNote(watcher)
 end
 function texts.NewNote(value)
 	--: is(value, NewNote)
+	--: returns(String)
 	return watching.fields("NewNote", watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("day", watching.optional_text(days_watched.texts.Day)(value.day)) .. watching.field("blocks", watching.list_text(document_watched.texts.Block)(value.blocks)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)) .. watching.field("board", watching.optional_text(board_watched.texts.File)(value.board)) .. watching.field("links", watching.optional_text(watching.list_text(texts.NewNoteLink))(value.links)))
 end
 function walks.NewNote(value, visitor)
 	--: is(value, NewNote)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_optional(watching.walk_list(walks.NewNoteLink))(value.links, visitor)
 end
 
@@ -782,11 +830,13 @@ function kinds.GoalNew(watcher)
 end
 function texts.GoalNew(value)
 	--: is(value, GoalNew)
+	--: returns(String)
 	return watching.fields("GoalNew", watching.field("note", texts.NewNote(value.note)) .. watching.field("block", watching.optional_text(document_watched.texts.Block)(value.block)))
 end
 function walks.GoalNew(value, visitor)
 	--: is(value, GoalNew)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.NewNote(value.note, visitor)
 end
 
@@ -795,6 +845,7 @@ function kinds.GoalOfNew(watcher)
 	--: returns(watching.Kind(notebook.GoalOfNew, GoalOfNew))
 	local function note(value)
 		--: is(value, notebook.GoalOfNew)
+		--: returns(GoalOfNew)
 		if value.is == "note" then return kinds.GoalNote(watcher).note(value)
 		elseif value.is == "file" then return kinds.ToFile(watcher).note(value)
 		elseif value.is == "address" then return kinds.ToAddress(watcher).note(value)
@@ -803,6 +854,7 @@ function kinds.GoalOfNew(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, notebook.GoalOfNew)
+		--: returns(notebook.GoalOfNew)
 		if value.is == "note" then return kinds.GoalNote(watcher).unwrap(value)
 		elseif value.is == "file" then return kinds.ToFile(watcher).unwrap(value)
 		elseif value.is == "address" then return kinds.ToAddress(watcher).unwrap(value)
@@ -811,6 +863,7 @@ function kinds.GoalOfNew(watcher)
 	end
 	local function wrap(value)
 		--: is(value, notebook.GoalOfNew)
+		--: returns(notebook.GoalOfNew)
 		if value.is == "note" then return kinds.GoalNote(watcher).wrap(value)
 		elseif value.is == "file" then return kinds.ToFile(watcher).wrap(value)
 		elseif value.is == "address" then return kinds.ToAddress(watcher).wrap(value)
@@ -821,6 +874,7 @@ function kinds.GoalOfNew(watcher)
 end
 function texts.GoalOfNew(value)
 	--: is(value, GoalOfNew)
+	--: returns(String)
 		if value.is == "note" then return texts.GoalNote(value)
 		elseif value.is == "file" then return texts.ToFile(value)
 		elseif value.is == "address" then return texts.ToAddress(value)
@@ -830,6 +884,7 @@ end
 function walks.GoalOfNew(value, visitor)
 	--: is(value, GoalOfNew)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "note" then walks.GoalNote(value, visitor)
 		elseif value.is == "file" then walks.ToFile(value, visitor)
 		elseif value.is == "address" then return
@@ -866,11 +921,13 @@ function kinds.NewNoteLink(watcher)
 end
 function texts.NewNoteLink(value)
 	--: is(value, NewNoteLink)
+	--: returns(String)
 	return watching.fields("NewNoteLink", watching.field("block", document_watched.texts.TextBlock(value.block)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("is_embedded", watching.boolean_text(value.is_embedded)) .. watching.field("to", texts.GoalOfNew(value.to)))
 end
 function walks.NewNoteLink(value, visitor)
 	--: is(value, NewNoteLink)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.GoalOfNew(value.to, visitor)
 end
 
@@ -901,11 +958,13 @@ function kinds.NewBoard(watcher)
 end
 function texts.NewBoard(value)
 	--: is(value, NewBoard)
+	--: returns(String)
 	return watching.fields("NewBoard", watching.field("page", texts.Page(value.page)) .. watching.field("board", board_watched.texts.File(value.board)))
 end
 function walks.NewBoard(value, visitor)
 	--: is(value, NewBoard)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Page(value.page, visitor)
 end
 
@@ -937,11 +996,13 @@ function kinds.NewContent(watcher)
 end
 function texts.NewContent(value)
 	--: is(value, NewContent)
+	--: returns(String)
 	return watching.fields("NewContent", watching.field("page", texts.Page(value.page)) .. watching.field("document", document_watched.texts.Document(value.document)) .. watching.field("joins", watching.optional_text(watching.boolean_text)(value.joins)))
 end
 function walks.NewContent(value, visitor)
 	--: is(value, NewContent)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Page(value.page, visitor)
 	walk_document_Document(value.document, visitor)
 end
@@ -973,11 +1034,13 @@ function kinds.NewTitle(watcher)
 end
 function texts.NewTitle(value)
 	--: is(value, NewTitle)
+	--: returns(String)
 	return watching.fields("NewTitle", watching.field("note", texts.Note(value.note)) .. watching.field("title", watching.content_text(value.title)))
 end
 function walks.NewTitle(value, visitor)
 	--: is(value, NewTitle)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Note(value.note, visitor)
 end
 
@@ -1009,11 +1072,13 @@ function kinds.NewProperties(watcher)
 end
 function texts.NewProperties(value)
 	--: is(value, NewProperties)
+	--: returns(String)
 	return watching.fields("NewProperties", watching.field("note", texts.Note(value.note)) .. watching.field("taken", watching.list_text(property_watched.texts.Property)(value.taken)) .. watching.field("put", watching.list_text(property_watched.texts.Property)(value.put)))
 end
 function walks.NewProperties(value, visitor)
 	--: is(value, NewProperties)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Note(value.note, visitor)
 end
 
@@ -1045,11 +1110,13 @@ function kinds.NewHeading(watcher)
 end
 function texts.NewHeading(value)
 	--: is(value, NewHeading)
+	--: returns(String)
 	return watching.fields("NewHeading", watching.field("page", texts.Page(value.page)) .. watching.field("block", document_watched.texts.TextBlock(value.block)) .. watching.field("text", watching.content_text(value.text)))
 end
 function walks.NewHeading(value, visitor)
 	--: is(value, NewHeading)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Page(value.page, visitor)
 end
 
@@ -1082,11 +1149,13 @@ function kinds.NewSayings(watcher)
 end
 function texts.NewSayings(value)
 	--: is(value, NewSayings)
+	--: returns(String)
 	return watching.fields("NewSayings", watching.field("page", texts.Page(value.page)) .. watching.field("block", document_watched.texts.Block(value.block)) .. watching.field("taken", watching.list_text(property_watched.texts.Property)(value.taken)) .. watching.field("put", watching.list_text(property_watched.texts.Property)(value.put)))
 end
 function walks.NewSayings(value, visitor)
 	--: is(value, NewSayings)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Page(value.page, visitor)
 end
 
@@ -1121,11 +1190,13 @@ function kinds.NewLink(watcher)
 end
 function texts.NewLink(value)
 	--: is(value, NewLink)
+	--: returns(String)
 	return watching.fields("NewLink", watching.field("page", texts.Page(value.page)) .. watching.field("block", document_watched.texts.TextBlock(value.block)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("is_embedded", watching.boolean_text(value.is_embedded)) .. watching.field("to", texts.Goal(value.to)))
 end
 function walks.NewLink(value, visitor)
 	--: is(value, NewLink)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Page(value.page, visitor)
 	walks.Goal(value.to, visitor)
 end
@@ -1156,11 +1227,13 @@ function kinds.Removal(watcher)
 end
 function texts.Removal(value)
 	--: is(value, Removal)
+	--: returns(String)
 	return watching.fields("Removal", watching.field("note", texts.Note(value.note)))
 end
 function walks.Removal(value, visitor)
 	--: is(value, Removal)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Note(value.note, visitor)
 end
 
@@ -1169,6 +1242,7 @@ function kinds.Edit(watcher)
 	--: returns(watching.Kind(notebook.Edit, Edit))
 	local function note(value)
 		--: is(value, notebook.Edit)
+		--: returns(Edit)
 		if value.is == "new note" then return kinds.NewNote(watcher).note(value)
 		elseif value.is == "new content" then return kinds.NewContent(watcher).note(value)
 		elseif value.is == "new board" then return kinds.NewBoard(watcher).note(value)
@@ -1181,6 +1255,7 @@ function kinds.Edit(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, notebook.Edit)
+		--: returns(notebook.Edit)
 		if value.is == "new note" then return kinds.NewNote(watcher).unwrap(value)
 		elseif value.is == "new content" then return kinds.NewContent(watcher).unwrap(value)
 		elseif value.is == "new board" then return kinds.NewBoard(watcher).unwrap(value)
@@ -1193,6 +1268,7 @@ function kinds.Edit(watcher)
 	end
 	local function wrap(value)
 		--: is(value, notebook.Edit)
+		--: returns(notebook.Edit)
 		if value.is == "new note" then return kinds.NewNote(watcher).wrap(value)
 		elseif value.is == "new content" then return kinds.NewContent(watcher).wrap(value)
 		elseif value.is == "new board" then return kinds.NewBoard(watcher).wrap(value)
@@ -1207,6 +1283,7 @@ function kinds.Edit(watcher)
 end
 function texts.Edit(value)
 	--: is(value, Edit)
+	--: returns(String)
 		if value.is == "new note" then return texts.NewNote(value)
 		elseif value.is == "new content" then return texts.NewContent(value)
 		elseif value.is == "new board" then return texts.NewBoard(value)
@@ -1220,6 +1297,7 @@ end
 function walks.Edit(value, visitor)
 	--: is(value, Edit)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "new note" then walks.NewNote(value, visitor)
 		elseif value.is == "new content" then walks.NewContent(value, visitor)
 		elseif value.is == "new board" then walks.NewBoard(value, visitor)
@@ -1269,11 +1347,13 @@ function kinds.Changed(watcher)
 end
 function texts.Changed(value)
 	--: is(value, Changed)
+	--: returns(String)
 	return watching.fields("Changed", watching.field("notes", watching.list_text(texts.Note)(value.notes)) .. watching.field("count_others", watching.number_text(value.count_others)) .. watching.field("losses", watching.list_text(watching.loss_text)(value.losses)))
 end
 function walks.Changed(value, visitor)
 	--: is(value, Changed)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Changed
 	if take then take(value) end
 	watching.walk_list(walks.Note)(value.notes, visitor)
@@ -1306,11 +1386,13 @@ function kinds.Foreseen(watcher)
 end
 function texts.Foreseen(value)
 	--: is(value, Foreseen)
+	--: returns(String)
 	return watching.fields("Foreseen", watching.field("pages", watching.list_text(texts.Page)(value.pages)) .. watching.field("count_others", watching.number_text(value.count_others)) .. watching.field("losses", watching.list_text(watching.loss_text)(value.losses)))
 end
 function walks.Foreseen(value, visitor)
 	--: is(value, Foreseen)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.Page)(value.pages, visitor)
 end
 
@@ -1340,11 +1422,13 @@ function kinds.NoteAdded(watcher)
 end
 function texts.NoteAdded(value)
 	--: is(value, NoteAdded)
+	--: returns(String)
 	return watching.fields("NoteAdded", watching.field("note", texts.Note(value.note)))
 end
 function walks.NoteAdded(value, visitor)
 	--: is(value, NoteAdded)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Note(value.note, visitor)
 end
 
@@ -1374,11 +1458,13 @@ function kinds.NoteChanged(watcher)
 end
 function texts.NoteChanged(value)
 	--: is(value, NoteChanged)
+	--: returns(String)
 	return watching.fields("NoteChanged", watching.field("note", texts.Note(value.note)))
 end
 function walks.NoteChanged(value, visitor)
 	--: is(value, NoteChanged)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Note(value.note, visitor)
 end
 
@@ -1408,11 +1494,13 @@ function kinds.NoteRemoved(watcher)
 end
 function texts.NoteRemoved(value)
 	--: is(value, NoteRemoved)
+	--: returns(String)
 	return watching.fields("NoteRemoved", watching.field("note", texts.Note(value.note)))
 end
 function walks.NoteRemoved(value, visitor)
 	--: is(value, NoteRemoved)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Note(value.note, visitor)
 end
 
@@ -1421,18 +1509,21 @@ function kinds.Happening(watcher)
 	--: returns(watching.Kind(notebook.Happening, Happening))
 	local function note(value)
 		--: is(value, notebook.Happening)
+		--: returns(Happening)
 		if value.is == "added" then return kinds.NoteAdded(watcher).note(value)
 		elseif value.is == "changed" then return kinds.NoteChanged(watcher).note(value)
 		else return kinds.NoteRemoved(watcher).note(value) end
 	end
 	local function unwrap(value)
 		--: is(value, notebook.Happening)
+		--: returns(notebook.Happening)
 		if value.is == "added" then return kinds.NoteAdded(watcher).unwrap(value)
 		elseif value.is == "changed" then return kinds.NoteChanged(watcher).unwrap(value)
 		else return kinds.NoteRemoved(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, notebook.Happening)
+		--: returns(notebook.Happening)
 		if value.is == "added" then return kinds.NoteAdded(watcher).wrap(value)
 		elseif value.is == "changed" then return kinds.NoteChanged(watcher).wrap(value)
 		else return kinds.NoteRemoved(watcher).wrap(value) end
@@ -1441,6 +1532,7 @@ function kinds.Happening(watcher)
 end
 function texts.Happening(value)
 	--: is(value, Happening)
+	--: returns(String)
 		if value.is == "added" then return texts.NoteAdded(value)
 		elseif value.is == "changed" then return texts.NoteChanged(value)
 		else return texts.NoteRemoved(value) end
@@ -1448,6 +1540,7 @@ end
 function walks.Happening(value, visitor)
 	--: is(value, Happening)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "added" then walks.NoteAdded(value, visitor)
 		elseif value.is == "changed" then walks.NoteChanged(value, visitor)
 		else walks.NoteRemoved(value, visitor) end
@@ -1538,11 +1631,13 @@ function kinds.Notebook(watcher)
 end
 function texts.Notebook(value)
 	--: is(value, notebook.Notebook)
+	--: returns(String)
 	return watching.fields("Notebook", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Notebook(value, visitor)
 	--: is(value, notebook.Notebook)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Notebook
 	if take then take(value) end
 end
@@ -1603,6 +1698,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "document.Document.change" then
 		document_watched.visit(call, document_visitor(visitor))
 	elseif call.does == "document.Document.suggest" then

@@ -15,7 +15,7 @@ function M.name(s)
 	--: is(s, String)
 	--: returns(Optional(String))
 	local number, part = bytes.number, bytes.part
-	local name = attempt(function()
+	local worked, name = pcall(function()
 		for i = 0, math.min(MOST_TAGS, number(s, 129, 4, false)) - 1 do
 			local at = 133 + i * 12
 			if s:sub(at, at + 3) ~= "desc" then continue end
@@ -35,6 +35,7 @@ function M.name(s)
 		end
 		return nil
 	end)
+	if not worked then name = nil end
 	return name
 end
 

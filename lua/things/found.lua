@@ -101,6 +101,7 @@ local function make_room(memory, list, count)
 	--: is(memory, memories.Memory)
 	--: is(list, Things)
 	--: is(count, Number)
+	--: returns()
 	if count <= list.things:size() then return end
 	local larger = memory.UInt32s(count * 2)
 	larger:copy(0, list.things, 0, list.count)
@@ -111,6 +112,7 @@ local function add(memory, list, thing)
 	--: is(memory, memories.Memory)
 	--: is(list, Things)
 	--: is(thing, Number)
+	--: returns()
 	if list.count == list.things:size() then make_room(memory, list, list.count + 1) end
 	list.things:set(list.count, thing)
 	list.count = list.count + 1
@@ -121,6 +123,7 @@ local function place_for(list, one, by_of)
 	--: is(list, Things)
 	--: is(one, Sorted)
 	--: is(by_of, Function({ Number }, { rows.Value }))
+	--: returns(Number)
 	local low, high = 0, list.count
 	while low < high do
 		local middle = math.floor((low + high) / 2)
@@ -135,6 +138,7 @@ local function take_out(list, few, start)
 	--: is(list, Things)
 	--: is(few, Map(Number, Boolean))
 	--: is(start, Number)
+	--: returns()
 	local things, to, from = list.things, start, start
 	-- What stays is moved together, as whole parts between those that go.
 	for i = start, list.count - 1 do
@@ -150,6 +154,7 @@ end
 local function before(a, b)
 	--: is(a, Sorted)
 	--: is(b, Sorted)
+	--: returns(Boolean)
 	return kept_things.comes_before(a.by, a.thing, b.by, b.thing)
 end
 
@@ -159,6 +164,7 @@ local function put_in(memory, list, few, by_of)
 	--: is(list, Things)
 	--: is(few, List(Sorted))
 	--: is(by_of, Function({ Number }, { rows.Value }))
+	--: returns()
 	table.sort(few, before)
 	local places = {}
 	--: is(places, List(Number))
@@ -180,6 +186,7 @@ local function each_once(memory, list, newest)
 	--: is(memory, memories.Memory)
 	--: is(list, Things)
 	--: is(newest, Number)
+	--: returns()
 	local seen, things, to = memory.Bytes(newest + 1), list.things, 0
 	for i = 0, list.count - 1 do
 		local thing = things:get(i)
@@ -255,6 +262,7 @@ local function merged(streams)
 	--: is(heap, List({ one = Sorted, stream = Stream }))
 	local function sink(i)
 		--: is(i, Number)
+		--: returns()
 		while true do
 			local least, at = heap[i], i
 			for child = 2 * i, 2 * i + 1 do
@@ -309,6 +317,7 @@ local function read_all(self, kinds, order)
 	--: is(self, Found)
 	--: is(kinds, List(Number))
 	--: is(order, Number)
+	--: returns(Job)
 	local kept, memory = self.lists.kept, self.lists.memory
 	local into, kind = none(memory), kinds[1]
 	if not kind then return job(self, order, function() return true end, into) end
@@ -351,6 +360,7 @@ end
 local function take_order(self, from)
 	--: is(self, Found)
 	--: is(from, Found)
+	--: returns()
 	local own = self.job
 	if own then own.order = from.order end
 end
@@ -369,6 +379,7 @@ local function choose(self, base, order)
 	-- Fills a set by pages: page(after) -> the last number, nil if there are no more.
 	local function fill(page)
 		--: is(page, Function({ Number, memories.Bytes }, { Optional(Number) }))
+		--: returns()
 		local set, last = memory.Bytes(size), 0
 		sets[#sets + 1] = set
 		gather[#gather + 1] = function()
@@ -418,6 +429,7 @@ local function choose(self, base, order)
 	local function follow(i, set)
 		--: is(i, Number)
 		--: is(set, memories.Bytes)
+		--: returns()
 		local thing, number, is_link = 0, numbers[i] or i, i <= #wanted.links
 		gather[#gather + 1] = function()
 			local most, followed = math.min(size - 1, thing + AMOUNTS.walked), 0
@@ -677,6 +689,7 @@ local function look_back(self, now, change, order)
 	-- What a thing was on then, and is on now, can have been found by it.
 	local function climb(thing)
 		--: is(thing, Number)
+		--: returns()
 		for _, on in ipairs({ kept:on(thing, change) or 0, kept:on(thing, last) or 0 }) do
 			if on ~= 0 and not marked[on] then changed[#changed + 1], marked[on] = on, true end
 		end
@@ -806,6 +819,7 @@ end
 
 local function begin(self)
 	--: is(self, Found)
+	--: returns()
 	local wanted, change = self.wanted, self.change
 	local kinds, order = sorting(self)
 	local base = self.base
@@ -897,6 +911,7 @@ end
 local function finish(self, job)
 	--: is(self, Found)
 	--: is(job, Job)
+	--: returns()
 	local kept, lists = self.lists.kept, self.lists
 	self.shown, self.order, self.job, self.is_partial = job.into, job.order, nil, false
 	-- The past stays as it was, but for what may be seen of it.
@@ -932,6 +947,7 @@ end
 -- Does as much at once as nobody notices.
 local function hurry(self)
 	--: is(self, Found)
+	--: returns()
 	local lists, steps = self.lists, 0
 	local from = lists.now_ms()
 	while self.job and lists.now_ms() - from < (steps < AMOUNTS.first and MOST_FIRST_MS or FIRST_MS) do
@@ -1106,6 +1122,7 @@ end
 
 function Lists:wanted(wanted)
 	--: is(wanted, Wanted)
+	--: returns(Found)
 	if wanted.root then return make(self, wanted, nil, nil) end
 	local base = base_of(self, wanted)
 	if #wanted.leading + #wanted.links == 0 and not wanted.has_more then return base end
@@ -1114,12 +1131,14 @@ end
 
 function Lists:find(wanted)
 	--: is(wanted, Wanted)
+	--: returns(Result)
 	return source(self:wanted(wanted))
 end
 
 function Lists:past(wanted, change)
 	--: is(wanted, Wanted)
 	--: is(change, Number)
+	--: returns(Result)
 	return source(make(self, wanted, self:wanted(wanted), change))
 end
 
@@ -1142,6 +1161,7 @@ end
 
 function Lists:work(ms)
 	--: is(ms, Number)
+	--: returns(Boolean)
 	local from = self.now_ms()
 	-- All that aren't done, each time: whatever kept them from it may be over.
 	local open = {}

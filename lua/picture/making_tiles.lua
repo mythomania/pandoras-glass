@@ -35,6 +35,7 @@ function M.new(o)
 
 	local function let_go(one)
 		--: is(one, Open)
+		--: returns()
 		for i = #all, 1, -1 do if all[i] == one then table.remove(all, i) end end
 		one.is_gone = true
 		local opened = one.picture
@@ -45,6 +46,7 @@ function M.new(o)
 	end
 	local function done_with(one)
 		--: is(one, Open)
+		--: returns()
 		one.users = one.users - 1
 		if one.is_gone then return let_go(one) end
 		local asked = one.asked
@@ -54,6 +56,7 @@ function M.new(o)
 	local function open(file, told)
 		--: is(file, files.File)
 		--: is(told, results.Told(Open))
+		--: returns()
 		local size, changed_at = file.size_bytes, file.changed_at_unix_seconds
 		for i, one in ipairs(all) do
 			local is_same = one.file.is_same_as(file)
@@ -75,6 +78,7 @@ function M.new(o)
 		if #all > MOST_OPEN and all[1] then let_go(all[1]) end
 		local function tell(result)
 			--: is(result, results.Result(Open))
+			--: returns()
 			local waiting = new.waiting
 			new.waiting = {}
 			if result.is == "done" then
@@ -108,6 +112,7 @@ function M.new(o)
 		local own, is_over = results.steps(), false
 		local function tell(result)
 			--: is(result, results.Result(T))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			told(result)
@@ -139,6 +144,7 @@ function M.new(o)
 	local function look(file, told)
 		--: is(file, files.File)
 		--: is(told, results.Told(tiles.Look))
+		--: returns(results.Running)
 		return with(file, told, function(opened, content, _, tell)
 			local problem = opened.problem
 			local seen = { width = opened.width, height = opened.height, count = opened.count, has_alpha = opened.has_alpha, is_small = is_shown(opened, #content), media_type = SHOWN[opened.format] or "", finest = opened.finest, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, shows_preview = opened.shows_preview }

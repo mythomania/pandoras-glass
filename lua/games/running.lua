@@ -54,6 +54,7 @@ return function(options)
 		local mine = all[start.key] or {}
 		local function hear_text(bytes)
 			--: is(bytes, String)
+			--: returns()
 			said = (said .. bytes):sub(-MOST_SAID)
 		end
 		local started, problem = program:run(command_words.call(program.name, {}, list), { directory = start.directory, environment = options.environment }, { output = hear_text, said = hear_text, ended = function(own)

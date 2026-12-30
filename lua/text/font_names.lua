@@ -12,6 +12,7 @@ local floor = math.floor
 -- The number at byte o, or nil when s ends before.
 local function u16(s, o)
 	--: is(s, String)
+	--: returns(Optional(Number))
 	local high, low = s:byte(o), s:byte(o + 1)
 	return high and low and high * 256 + low
 end
@@ -23,6 +24,7 @@ end
 -- A family name as names are compared.
 function M.family_key(name)
 	--: is(name, String)
+	--: returns(String)
 	return (name:lower():gsub("%s", ""))
 end
 
@@ -49,6 +51,7 @@ end
 function M.names(face, os2)
 	--: is(face, Face)
 	--: is(os2, Optional(String))
+	--: returns(List(String), String, Map(String, Number))
 	local families, localized, langs = {}, {}, {}
 	local seen = {}
 	local style

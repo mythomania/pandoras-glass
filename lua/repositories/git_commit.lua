@@ -48,6 +48,7 @@ return function(o)
 
 	local function complain(why)
 		--: is(why, String)
+		--: returns()
 		if not said[why] then o.log("no marks for changes since the last commit: " .. why) end
 		said[why] = true
 	end
@@ -107,6 +108,7 @@ return function(o)
 	end
 	local function unwatch(repository)
 		--: is(repository, Repository)
+		--: returns()
 		for _, one in pairs(repository.watches) do one.stop() end
 		repository.watches = {}
 	end
@@ -248,6 +250,7 @@ return function(o)
 	end
 	local function ask(repository, listener)
 		--: is(repository, Repository); is(listener, Listener)
+		--: returns()
 		if listener.is_asked then return end
 		listener.is_asked = true
 		waiting[#waiting + 1] = { repository = repository, listener = listener, steps = 0, found = {} }

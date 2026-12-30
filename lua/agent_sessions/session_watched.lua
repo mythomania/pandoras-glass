@@ -87,6 +87,7 @@ local Request_whole = weak_map() --: is(Request_whole, Map(Request, session.Requ
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -104,6 +105,7 @@ function kinds.Written(watcher)
 end
 function texts.Written(value)
 	--: is(value, Written)
+	--: returns(String)
 	return watching.fields("Written", watching.field("path", watching.quoted(value.path)) .. watching.field("content", watching.content_text(value.content)))
 end
 
@@ -120,6 +122,7 @@ function kinds.Part(watcher)
 end
 function texts.Part(value)
 	--: is(value, Part)
+	--: returns(String)
 	return watching.fields("Part", watching.field("old_text", watching.content_text(value.old_text)) .. watching.field("new_text", watching.content_text(value.new_text)))
 end
 
@@ -136,6 +139,7 @@ function kinds.FileEdited(watcher)
 end
 function texts.FileEdited(value)
 	--: is(value, FileEdited)
+	--: returns(String)
 	return watching.fields("FileEdited", watching.field("path", watching.quoted(value.path)) .. watching.field("parts", watching.list_text(texts.Part)(value.parts)))
 end
 
@@ -146,6 +150,7 @@ function kinds.FileRemoved(_)
 end
 function texts.FileRemoved(value)
 	--: is(value, session.FileRemoved)
+	--: returns(String)
 	return watching.fields("FileRemoved", watching.field("path", watching.quoted(value.path)))
 end
 
@@ -156,6 +161,7 @@ function kinds.FileMoved(_)
 end
 function texts.FileMoved(value)
 	--: is(value, session.FileMoved)
+	--: returns(String)
 	return watching.fields("FileMoved", watching.field("path", watching.quoted(value.path)) .. watching.field("to_path", watching.quoted(value.to_path)))
 end
 
@@ -164,6 +170,7 @@ function kinds.FileChange(watcher)
 	--: returns(watching.Kind(session.FileChange, FileChange))
 	local function note(value)
 		--: is(value, session.FileChange)
+		--: returns(FileChange)
 		if value.is == "written" then return kinds.Written(watcher).note(value)
 		elseif value.is == "edited" then return kinds.FileEdited(watcher).note(value)
 		elseif value.is == "removed" then return kinds.FileRemoved(watcher).note(value)
@@ -173,6 +180,7 @@ function kinds.FileChange(watcher)
 end
 function texts.FileChange(value)
 	--: is(value, FileChange)
+	--: returns(String)
 		if value.is == "written" then return texts.Written(value)
 		elseif value.is == "edited" then return texts.FileEdited(value)
 		elseif value.is == "removed" then return texts.FileRemoved(value)
@@ -192,6 +200,7 @@ function kinds.Runs(watcher)
 end
 function texts.Runs(value)
 	--: is(value, Runs)
+	--: returns(String)
 	return watching.fields("Runs", watching.field("command", watching.content_text(value.command)) .. watching.field("directory", watching.optional_text(watching.quoted)(value.directory)))
 end
 
@@ -208,6 +217,7 @@ function kinds.Changes(watcher)
 end
 function texts.Changes(value)
 	--: is(value, Changes)
+	--: returns(String)
 	return watching.fields("Changes", watching.field("files", watching.list_text(texts.FileChange)(value.files)))
 end
 
@@ -238,11 +248,13 @@ function kinds.Delegates(watcher)
 end
 function texts.Delegates(value)
 	--: is(value, Delegates)
+	--: returns(String)
 	return watching.fields("Delegates", watching.field("task", watching.content_text(value.task)) .. watching.field("session", watching.optional_text(texts.Session)(value.session)))
 end
 function walks.Delegates(value, visitor)
 	--: is(value, Delegates)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_optional(walks.Session)(value.session, visitor)
 end
 
@@ -259,6 +271,7 @@ function kinds.OtherDoing(watcher)
 end
 function texts.OtherDoing(value)
 	--: is(value, OtherDoing)
+	--: returns(String)
 	return watching.fields("OtherDoing", watching.field("name", watching.quoted(value.name)) .. watching.field("given", watching.content_text(value.given)))
 end
 
@@ -267,6 +280,7 @@ function kinds.Doing(watcher)
 	--: returns(watching.Kind(session.Doing, Doing))
 	local function note(value)
 		--: is(value, session.Doing)
+		--: returns(Doing)
 		if value.is == "runs" then return kinds.Runs(watcher).note(value)
 		elseif value.is == "changes" then return kinds.Changes(watcher).note(value)
 		elseif value.is == "delegates" then return kinds.Delegates(watcher).note(value)
@@ -274,6 +288,7 @@ function kinds.Doing(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, session.Doing)
+		--: returns(session.Doing)
 		if value.is == "runs" then return kinds.Runs(watcher).unwrap(value)
 		elseif value.is == "changes" then return kinds.Changes(watcher).unwrap(value)
 		elseif value.is == "delegates" then return kinds.Delegates(watcher).unwrap(value)
@@ -281,6 +296,7 @@ function kinds.Doing(watcher)
 	end
 	local function wrap(value)
 		--: is(value, session.Doing)
+		--: returns(session.Doing)
 		if value.is == "runs" then return kinds.Runs(watcher).wrap(value)
 		elseif value.is == "changes" then return kinds.Changes(watcher).wrap(value)
 		elseif value.is == "delegates" then return kinds.Delegates(watcher).wrap(value)
@@ -290,6 +306,7 @@ function kinds.Doing(watcher)
 end
 function texts.Doing(value)
 	--: is(value, Doing)
+	--: returns(String)
 		if value.is == "runs" then return texts.Runs(value)
 		elseif value.is == "changes" then return texts.Changes(value)
 		elseif value.is == "delegates" then return texts.Delegates(value)
@@ -298,6 +315,7 @@ end
 function walks.Doing(value, visitor)
 	--: is(value, Doing)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "runs" then return
 		elseif value.is == "changes" then return
 		elseif value.is == "delegates" then walks.Delegates(value, visitor)
@@ -311,6 +329,7 @@ function kinds.Speaker(_)
 end
 function texts.Speaker(value)
 	--: is(value, session.Speaker)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -321,6 +340,7 @@ function kinds.How(_)
 end
 function texts.How(value)
 	--: is(value, session.How)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -360,11 +380,13 @@ function kinds.Text(watcher)
 end
 function texts.Text(value)
 	--: is(value, Text)
+	--: returns(String)
 	return watching.fields("Text", watching.field("by", texts.Speaker(value.by)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("at_unix_seconds", watching.optional_text(watching.number_text)(value.at_unix_seconds)) .. watching.field("can_go_on_from", watching.boolean_text(value.can_go_on_from)))
 end
 function walks.Text(value, visitor)
 	--: is(value, Text)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Text
 	if take then take(value) end
 end
@@ -404,11 +426,13 @@ function kinds.Thought(watcher)
 end
 function texts.Thought(value)
 	--: is(value, Thought)
+	--: returns(String)
 	return watching.fields("Thought", watching.field("text", watching.content_text(value.text)) .. watching.field("at_unix_seconds", watching.optional_text(watching.number_text)(value.at_unix_seconds)) .. watching.field("can_go_on_from", watching.boolean_text(value.can_go_on_from)))
 end
 function walks.Thought(value, visitor)
 	--: is(value, Thought)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Thought
 	if take then take(value) end
 end
@@ -450,11 +474,13 @@ function kinds.Action(watcher)
 end
 function texts.Action(value)
 	--: is(value, Action)
+	--: returns(String)
 	return watching.fields("Action", watching.field("does", texts.Doing(value.does)) .. watching.field("how", texts.How(value.how)) .. watching.field("result", watching.optional_text(watching.content_text)(value.result)) .. watching.field("at_unix_seconds", watching.optional_text(watching.number_text)(value.at_unix_seconds)) .. watching.field("can_go_on_from", watching.boolean_text(value.can_go_on_from)))
 end
 function walks.Action(value, visitor)
 	--: is(value, Action)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Action
 	if take then take(value) end
 	walks.Doing(value.does, visitor)
@@ -496,11 +522,13 @@ function kinds.Notice(watcher)
 end
 function texts.Notice(value)
 	--: is(value, Notice)
+	--: returns(String)
 	return watching.fields("Notice", watching.field("text", watching.content_text(value.text)) .. watching.field("is_trouble", watching.boolean_text(value.is_trouble)) .. watching.field("at_unix_seconds", watching.optional_text(watching.number_text)(value.at_unix_seconds)) .. watching.field("can_go_on_from", watching.boolean_text(value.can_go_on_from)))
 end
 function walks.Notice(value, visitor)
 	--: is(value, Notice)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Notice
 	if take then take(value) end
 end
@@ -541,11 +569,13 @@ function kinds.Unknown(watcher)
 end
 function texts.Unknown(value)
 	--: is(value, Unknown)
+	--: returns(String)
 	return watching.fields("Unknown", watching.field("called", watching.quoted(value.called)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("at_unix_seconds", watching.optional_text(watching.number_text)(value.at_unix_seconds)) .. watching.field("can_go_on_from", watching.boolean_text(value.can_go_on_from)))
 end
 function walks.Unknown(value, visitor)
 	--: is(value, Unknown)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Unknown
 	if take then take(value) end
 end
@@ -555,6 +585,7 @@ function kinds.Entry(watcher)
 	--: returns(watching.Kind(session.Entry, Entry))
 	local function note(value)
 		--: is(value, session.Entry)
+		--: returns(Entry)
 		if value.is == "text" then return kinds.Text(watcher).note(value)
 		elseif value.is == "thought" then return kinds.Thought(watcher).note(value)
 		elseif value.is == "action" then return kinds.Action(watcher).note(value)
@@ -563,6 +594,7 @@ function kinds.Entry(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, session.Entry)
+		--: returns(session.Entry)
 		if value.is == "text" then return kinds.Text(watcher).unwrap(value)
 		elseif value.is == "thought" then return kinds.Thought(watcher).unwrap(value)
 		elseif value.is == "action" then return kinds.Action(watcher).unwrap(value)
@@ -571,6 +603,7 @@ function kinds.Entry(watcher)
 	end
 	local function wrap(value)
 		--: is(value, session.Entry)
+		--: returns(session.Entry)
 		if value.is == "text" then return kinds.Text(watcher).wrap(value)
 		elseif value.is == "thought" then return kinds.Thought(watcher).wrap(value)
 		elseif value.is == "action" then return kinds.Action(watcher).wrap(value)
@@ -581,6 +614,7 @@ function kinds.Entry(watcher)
 end
 function texts.Entry(value)
 	--: is(value, Entry)
+	--: returns(String)
 		if value.is == "text" then return texts.Text(value)
 		elseif value.is == "thought" then return texts.Thought(value)
 		elseif value.is == "action" then return texts.Action(value)
@@ -590,6 +624,7 @@ end
 function walks.Entry(value, visitor)
 	--: is(value, Entry)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "text" then walks.Text(value, visitor)
 		elseif value.is == "thought" then walks.Thought(value, visitor)
 		elseif value.is == "action" then walks.Action(value, visitor)
@@ -610,6 +645,7 @@ function kinds.Choice(watcher)
 end
 function texts.Choice(value)
 	--: is(value, Choice)
+	--: returns(String)
 	return watching.fields("Choice", watching.field("text", watching.content_text(value.text)) .. watching.field("description", watching.content_text(value.description)))
 end
 
@@ -626,6 +662,7 @@ function kinds.Question(watcher)
 end
 function texts.Question(value)
 	--: is(value, Question)
+	--: returns(String)
 	return watching.fields("Question", watching.field("text", watching.content_text(value.text)) .. watching.field("choices", watching.list_text(texts.Choice)(value.choices)) .. watching.field("can_choose_several", watching.boolean_text(value.can_choose_several)))
 end
 
@@ -642,6 +679,7 @@ function kinds.Chosen(watcher)
 end
 function texts.Chosen(_)
 	--: is(_, Chosen)
+	--: returns(String)
 	return "Chosen"
 end
 
@@ -671,11 +709,13 @@ function kinds.WaitForPermission(watcher)
 end
 function texts.WaitForPermission(value)
 	--: is(value, WaitForPermission)
+	--: returns(String)
 	return watching.fields("WaitForPermission", watching.field("does", texts.Doing(value.does)))
 end
 function walks.WaitForPermission(value, visitor)
 	--: is(value, WaitForPermission)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Doing(value.does, visitor)
 end
 
@@ -724,11 +764,13 @@ function kinds.WaitForAnswer(watcher)
 end
 function texts.WaitForAnswer(value)
 	--: is(value, WaitForAnswer)
+	--: returns(String)
 	return watching.fields("WaitForAnswer", watching.field("questions", watching.list_text(texts.Question)(value.questions)))
 end
 function walks.WaitForAnswer(value, visitor)
 	--: is(value, WaitForAnswer)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.WaitForAnswer
 	if take then take(value) end
 end
@@ -738,16 +780,19 @@ function kinds.Wait(watcher)
 	--: returns(watching.Kind(session.Wait, Wait))
 	local function note(value)
 		--: is(value, session.Wait)
+		--: returns(Wait)
 		if value.is == "permission" then return kinds.WaitForPermission(watcher).note(value)
 		else return kinds.WaitForAnswer(watcher).note(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Wait)
+		--: returns(session.Wait)
 		if value.is == "permission" then return kinds.WaitForPermission(watcher).unwrap(value)
 		else return kinds.WaitForAnswer(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, session.Wait)
+		--: returns(session.Wait)
 		if value.is == "permission" then return kinds.WaitForPermission(watcher).wrap(value)
 		else return kinds.WaitForAnswer(watcher).wrap(value) end
 	end
@@ -755,12 +800,14 @@ function kinds.Wait(watcher)
 end
 function texts.Wait(value)
 	--: is(value, Wait)
+	--: returns(String)
 		if value.is == "permission" then return texts.WaitForPermission(value)
 		else return texts.WaitForAnswer(value) end
 end
 function walks.Wait(value, visitor)
 	--: is(value, Wait)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "permission" then walks.WaitForPermission(value, visitor)
 		else walks.WaitForAnswer(value, visitor) end
 end
@@ -772,6 +819,7 @@ function kinds.Idle(_)
 end
 function texts.Idle(_)
 	--: is(_, session.Idle)
+	--: returns(String)
 	return "Idle"
 end
 
@@ -782,6 +830,7 @@ function kinds.Working(_)
 end
 function texts.Working(_)
 	--: is(_, session.Working)
+	--: returns(String)
 	return "Working"
 end
 
@@ -811,11 +860,13 @@ function kinds.Waiting(watcher)
 end
 function texts.Waiting(value)
 	--: is(value, Waiting)
+	--: returns(String)
 	return watching.fields("Waiting", watching.field("waits_for", watching.list_text(texts.Wait)(value.waits_for)))
 end
 function walks.Waiting(value, visitor)
 	--: is(value, Waiting)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.Wait)(value.waits_for, visitor)
 end
 
@@ -826,6 +877,7 @@ function kinds.Ended(_)
 end
 function texts.Ended(value)
 	--: is(value, session.Ended)
+	--: returns(String)
 	return watching.fields("Ended", watching.field("why", watching.quoted(value.why)))
 end
 
@@ -834,6 +886,7 @@ function kinds.State(watcher)
 	--: returns(watching.Kind(session.State, State))
 	local function note(value)
 		--: is(value, session.State)
+		--: returns(State)
 		if value.is == "idle" then return kinds.Idle(watcher).note(value)
 		elseif value.is == "working" then return kinds.Working(watcher).note(value)
 		elseif value.is == "waiting" then return kinds.Waiting(watcher).note(value)
@@ -841,6 +894,7 @@ function kinds.State(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, session.State)
+		--: returns(session.State)
 		if value.is == "idle" then return kinds.Idle(watcher).unwrap(value)
 		elseif value.is == "working" then return kinds.Working(watcher).unwrap(value)
 		elseif value.is == "waiting" then return kinds.Waiting(watcher).unwrap(value)
@@ -848,6 +902,7 @@ function kinds.State(watcher)
 	end
 	local function wrap(value)
 		--: is(value, session.State)
+		--: returns(session.State)
 		if value.is == "idle" then return kinds.Idle(watcher).wrap(value)
 		elseif value.is == "working" then return kinds.Working(watcher).wrap(value)
 		elseif value.is == "waiting" then return kinds.Waiting(watcher).wrap(value)
@@ -857,6 +912,7 @@ function kinds.State(watcher)
 end
 function texts.State(value)
 	--: is(value, State)
+	--: returns(String)
 		if value.is == "idle" then return texts.Idle(value)
 		elseif value.is == "working" then return texts.Working(value)
 		elseif value.is == "waiting" then return texts.Waiting(value)
@@ -865,6 +921,7 @@ end
 function walks.State(value, visitor)
 	--: is(value, State)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "idle" then return
 		elseif value.is == "working" then return
 		elseif value.is == "waiting" then walks.Waiting(value, visitor)
@@ -897,11 +954,13 @@ function kinds.Added(watcher)
 end
 function texts.Added(value)
 	--: is(value, Added)
+	--: returns(String)
 	return watching.fields("Added", watching.field("entry", texts.Entry(value.entry)))
 end
 function walks.Added(value, visitor)
 	--: is(value, Added)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Entry(value.entry, visitor)
 end
 
@@ -931,11 +990,13 @@ function kinds.EntryChanged(watcher)
 end
 function texts.EntryChanged(value)
 	--: is(value, EntryChanged)
+	--: returns(String)
 	return watching.fields("EntryChanged", watching.field("entry", texts.Entry(value.entry)))
 end
 function walks.EntryChanged(value, visitor)
 	--: is(value, EntryChanged)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Entry(value.entry, visitor)
 end
 
@@ -952,6 +1013,7 @@ function kinds.Writing(watcher)
 end
 function texts.Writing(value)
 	--: is(value, Writing)
+	--: returns(String)
 	return watching.fields("Writing", watching.field("is_thought", watching.boolean_text(value.is_thought)) .. watching.field("piece", watching.content_text(value.piece)))
 end
 
@@ -981,11 +1043,13 @@ function kinds.StateChanged(watcher)
 end
 function texts.StateChanged(value)
 	--: is(value, StateChanged)
+	--: returns(String)
 	return watching.fields("StateChanged", watching.field("state", texts.State(value.state)))
 end
 function walks.StateChanged(value, visitor)
 	--: is(value, StateChanged)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.State(value.state, visitor)
 end
 
@@ -994,6 +1058,7 @@ function kinds.Happening(watcher)
 	--: returns(watching.Kind(session.Happening, Happening))
 	local function note(value)
 		--: is(value, session.Happening)
+		--: returns(Happening)
 		if value.is == "added" then return kinds.Added(watcher).note(value)
 		elseif value.is == "changed" then return kinds.EntryChanged(watcher).note(value)
 		elseif value.is == "writing" then return kinds.Writing(watcher).note(value)
@@ -1001,6 +1066,7 @@ function kinds.Happening(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, session.Happening)
+		--: returns(session.Happening)
 		if value.is == "added" then return kinds.Added(watcher).unwrap(value)
 		elseif value.is == "changed" then return kinds.EntryChanged(watcher).unwrap(value)
 		elseif value.is == "writing" then return kinds.Writing(watcher).unwrap(value)
@@ -1008,6 +1074,7 @@ function kinds.Happening(watcher)
 	end
 	local function wrap(value)
 		--: is(value, session.Happening)
+		--: returns(session.Happening)
 		if value.is == "added" then return kinds.Added(watcher).wrap(value)
 		elseif value.is == "changed" then return kinds.EntryChanged(watcher).wrap(value)
 		elseif value.is == "writing" then return kinds.Writing(watcher).wrap(value)
@@ -1017,6 +1084,7 @@ function kinds.Happening(watcher)
 end
 function texts.Happening(value)
 	--: is(value, Happening)
+	--: returns(String)
 		if value.is == "added" then return texts.Added(value)
 		elseif value.is == "changed" then return texts.EntryChanged(value)
 		elseif value.is == "writing" then return texts.Writing(value)
@@ -1025,6 +1093,7 @@ end
 function walks.Happening(value, visitor)
 	--: is(value, Happening)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "added" then walks.Added(value, visitor)
 		elseif value.is == "changed" then walks.EntryChanged(value, visitor)
 		elseif value.is == "writing" then return
@@ -1044,6 +1113,7 @@ function kinds.About(watcher)
 end
 function texts.About(value)
 	--: is(value, About)
+	--: returns(String)
 	return watching.fields("About", watching.field("program_name", watching.quoted(value.program_name)) .. watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("directory", watching.optional_text(watching.quoted)(value.directory)) .. watching.field("model_name", watching.optional_text(watching.quoted)(value.model_name)) .. watching.field("started_at_unix_seconds", watching.optional_text(watching.number_text)(value.started_at_unix_seconds)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)))
 end
 
@@ -1054,6 +1124,7 @@ function kinds.Usage(_)
 end
 function texts.Usage(value)
 	--: is(value, session.Usage)
+	--: returns(String)
 	return watching.fields("Usage", watching.field("input_tokens", watching.number_text(value.input_tokens)) .. watching.field("cached_input_tokens", watching.number_text(value.cached_input_tokens)) .. watching.field("output_tokens", watching.number_text(value.output_tokens)) .. watching.field("estimated_us_dollars", watching.optional_text(watching.number_text)(value.estimated_us_dollars)))
 end
 
@@ -1099,11 +1170,13 @@ function kinds.Talk(watcher)
 end
 function texts.Talk(value)
 	--: is(value, session.Talk)
+	--: returns(String)
 	return watching.fields("Talk", watching.field("hears_while_working", watching.boolean_text(value.hears_while_working)))
 end
 function walks.Talk(value, visitor)
 	--: is(value, session.Talk)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Talk
 	if take then take(value) end
 end
@@ -1156,11 +1229,13 @@ function kinds.Session(watcher)
 end
 function texts.Session(value)
 	--: is(value, Session)
+	--: returns(String)
 	return watching.fields("Session", watching.field("key", watching.quoted(value.key)) .. watching.field("about", texts.About(value.about)) .. watching.field("talk", watching.optional_text(texts.Talk)(value.talk)))
 end
 function walks.Session(value, visitor)
 	--: is(value, Session)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Session
 	if take then take(value) end
 	watching.walk_optional(walks.Talk)(value.talk, visitor)
@@ -1196,11 +1271,13 @@ function kinds.WayToAllow(watcher)
 end
 function texts.WayToAllow(value)
 	--: is(value, session.WayToAllow)
+	--: returns(String)
 	return watching.fields("WayToAllow", watching.field("allows_what", watching.quoted(value.allows_what)) .. watching.field("is_only_once", watching.boolean_text(value.is_only_once)))
 end
 function walks.WayToAllow(value, visitor)
 	--: is(value, session.WayToAllow)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.WayToAllow
 	if take then take(value) end
 end
@@ -1249,11 +1326,13 @@ function kinds.Request(watcher)
 end
 function texts.Request(value)
 	--: is(value, Request)
+	--: returns(String)
 	return watching.fields("Request", watching.field("does", texts.Doing(value.does)) .. watching.field("why", watching.optional_text(watching.content_text)(value.why)) .. watching.field("who_asks", watching.optional_text(watching.quoted)(value.who_asks)) .. watching.field("hears_reason", watching.boolean_text(value.hears_reason)) .. watching.field("ways_to_allow", watching.list_text(texts.WayToAllow)(value.ways_to_allow)))
 end
 function walks.Request(value, visitor)
 	--: is(value, Request)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Request
 	if take then take(value) end
 	walks.Doing(value.does, visitor)
@@ -1286,11 +1365,13 @@ function kinds.Asked(watcher)
 end
 function texts.Asked(value)
 	--: is(value, Asked)
+	--: returns(String)
 	return watching.fields("Asked", watching.field("request", texts.Request(value.request)))
 end
 function walks.Asked(value, visitor)
 	--: is(value, Asked)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Request(value.request, visitor)
 end
 
@@ -1320,11 +1401,13 @@ function kinds.Settled(watcher)
 end
 function texts.Settled(value)
 	--: is(value, Settled)
+	--: returns(String)
 	return watching.fields("Settled", watching.field("request", texts.Request(value.request)))
 end
 function walks.Settled(value, visitor)
 	--: is(value, Settled)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Request(value.request, visitor)
 end
 
@@ -1333,16 +1416,19 @@ function kinds.Asking(watcher)
 	--: returns(watching.Kind(session.Asking, Asking))
 	local function note(value)
 		--: is(value, session.Asking)
+		--: returns(Asking)
 		if value.is == "asked" then return kinds.Asked(watcher).note(value)
 		else return kinds.Settled(watcher).note(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Asking)
+		--: returns(session.Asking)
 		if value.is == "asked" then return kinds.Asked(watcher).unwrap(value)
 		else return kinds.Settled(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, session.Asking)
+		--: returns(session.Asking)
 		if value.is == "asked" then return kinds.Asked(watcher).wrap(value)
 		else return kinds.Settled(watcher).wrap(value) end
 	end
@@ -1350,12 +1436,14 @@ function kinds.Asking(watcher)
 end
 function texts.Asking(value)
 	--: is(value, Asking)
+	--: returns(String)
 		if value.is == "asked" then return texts.Asked(value)
 		else return texts.Settled(value) end
 end
 function walks.Asking(value, visitor)
 	--: is(value, Asking)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "asked" then walks.Asked(value, visitor)
 		else walks.Settled(value, visitor) end
 end
@@ -1388,11 +1476,13 @@ function kinds.Permissions(watcher)
 end
 function texts.Permissions(_)
 	--: is(_, session.Permissions)
+	--: returns(String)
 	return "Permissions"
 end
 function walks.Permissions(value, visitor)
 	--: is(value, session.Permissions)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Permissions
 	if take then take(value) end
 end
@@ -1433,11 +1523,13 @@ function kinds.SavedSessions(watcher)
 end
 function texts.SavedSessions(_)
 	--: is(_, session.SavedSessions)
+	--: returns(String)
 	return "SavedSessions"
 end
 function walks.SavedSessions(value, visitor)
 	--: is(value, session.SavedSessions)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.SavedSessions
 	if take then take(value) end
 end
@@ -1468,11 +1560,13 @@ function kinds.Started(watcher)
 end
 function texts.Started(value)
 	--: is(value, Started)
+	--: returns(String)
 	return watching.fields("Started", watching.field("session", texts.Session(value.session)) .. watching.field("permissions", texts.Permissions(value.permissions)))
 end
 function walks.Started(value, visitor)
 	--: is(value, Started)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Session(value.session, visitor)
 	walks.Permissions(value.permissions, visitor)
 end
@@ -1526,11 +1620,13 @@ function kinds.Agent(watcher)
 end
 function texts.Agent(_)
 	--: is(_, session.Agent)
+	--: returns(String)
 	return "Agent"
 end
 function walks.Agent(value, visitor)
 	--: is(value, session.Agent)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Agent
 	if take then take(value) end
 end
@@ -1677,6 +1773,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "session.WaitForAnswer.answer" then
 		walks.WaitForAnswer(call.on, visitor)
 	elseif call.does == "session.WaitForAnswer.decline_to_answer" then

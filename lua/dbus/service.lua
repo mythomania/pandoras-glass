@@ -59,6 +59,7 @@ local PROPERTIES = BUS .. ".Properties"
 local function is_below(path, top)
 	--: is(path, String)
 	--: is(top, String)
+	--: returns(Boolean)
 	return top == "/" or path == top or path:sub(1, #top + 1) == top .. "/"
 end
 
@@ -68,6 +69,7 @@ local function allows(limits, use, path, interface, member, with_below)
 	--: is(path, String)
 	--: is(member, Optional(String))
 	--: is(with_below, Boolean)
+	--: returns(Boolean)
 	for _, rules in ipairs(limits) do
 		local is_allowed = false
 		for _, rule in ipairs(rules) do
@@ -85,6 +87,7 @@ end
 local function reaches(limits, path)
 	--: is(limits, Limits)
 	--: is(path, String)
+	--: returns(Boolean)
 	for _, rules in ipairs(limits) do
 		local is_allowed = false
 		for _, rule in ipairs(rules) do
@@ -99,6 +102,7 @@ end
 local function options_of(ask, options)
 	--: is(ask, connections.Request)
 	--: is(options, Options)
+	--: returns(connections.Request)
 	ask.within, ask.no_start, ask.may_ask = options.within, options.no_start, options.may_ask
 	return ask
 end
@@ -116,6 +120,7 @@ return function(connection, notes)
 
 		local function there(tell)
 			--: is(tell, Function({ Boolean, Optional(Problem) }, {}))
+			--: returns(Function({}, {}))
 			local was = nil
 			return connection:owner(name, function(owner, problem)
 				--: is(owner, Optional(String))
@@ -131,6 +136,7 @@ return function(connection, notes)
 		-- The problem of something that wasn't handed out arrives like any other.
 		local function refuse(what, done)
 			--: is(done, Done)
+			--: returns(Function({}, {}))
 			local is_stopped = false
 			connection:later(function()
 				if not is_stopped then done(nil, problems.new("not_allowed", what .. " wasn't handed out here")) end
@@ -144,6 +150,7 @@ return function(connection, notes)
 			local function send(request, done)
 				--: is(request, connections.Request)
 				--: is(done, Done)
+				--: returns(Function({}, {}))
 				return connection:call(request, function(got, problem)
 					--: is(got, Optional(Got))
 					--: is(problem, Optional(Problem))
@@ -156,6 +163,7 @@ return function(connection, notes)
 			local function call(ask, done)
 				--: is(ask, Ask)
 				--: is(done, Done)
+				--: returns(Function({}, {}))
 				-- Otherwise a rule for one property, or for calls alone, could be passed by with these.
 				if #limits > 0 and ask.interface == PROPERTIES or not allows(limits, "call", path, ask.interface, ask.member, false) then
 					return refuse(ask.interface .. "." .. ask.member, done)
@@ -174,6 +182,7 @@ return function(connection, notes)
 				--: is(write, Function({ wire.Writer }, {}))
 				--: is(options, Options)
 				--: is(done, Done)
+				--: returns(Function({}, {}))
 				if not allows(limits, use, path, interface, property, false) then return refuse(interface .. "." .. (property or "*"), done) end
 				local request = { to = name, path = path, interface = PROPERTIES, member = member, signature = signature, write = write }
 				--: is(request, connections.Request)
@@ -186,6 +195,7 @@ return function(connection, notes)
 				--: is(interface, String)
 				--: is(member, Optional(String))
 				--: is(heard, Done)
+				--: returns(Function({}, {}))
 				if not allows(limits, "hear", path, interface, member, with_below) then return refuse(interface .. "." .. (member or "*"), heard) end
 				rule.from = name
 				if with_below then rule.below = path else rule.path = path end
@@ -279,6 +289,7 @@ return function(connection, notes)
 		--: is(signature, String)
 		--: is(write, Function({ wire.Writer }, {}))
 		--: is(done, Done)
+		--: returns(Function({}, {}))
 		local request = { to = BUS, path = BUS_PATH, interface = BUS, member = member, signature = signature, write = write }
 		--: is(request, connections.Request)
 		return connection:call(request, done)
@@ -286,12 +297,14 @@ return function(connection, notes)
 
 	local function names(done)
 		--: is(done, Function({ Optional(List(Name)), Optional(Problem) }, {}))
+		--: returns()
 		local found, list = {}, {}
 		--: is(found, Map(String, Name))
 		--: is(list, List(Name))
 		local function take(got, is_there)
 			--: is(got, Got)
 			--: is(is_there, Boolean)
+			--: returns()
 			for _, name in ipairs(wire.items(got.body, 4, |from| -> from:s())) do
 				if name:sub(1, 1) ~= ":" then
 					local known = found[name]
@@ -323,6 +336,7 @@ return function(connection, notes)
 		--: is(name, String)
 		--: is(serve, connections.Serve)
 		--: is(done, Function({ Optional(Problem) }, {}))
+		--: returns(Function({}, {}))
 		connection:answer(serve)
 		ask_bus("RequestName", "su", function(to)
 			to:s(name)

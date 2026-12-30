@@ -70,6 +70,7 @@ end
 
 local function new_handle(kind, cell, guard)
 	--: is(kind, Kind); is(cell, Optional(Cell)); is(guard, Guard)
+	--: returns(Handle)
 	return setmetatable({ kind = kind, cell = cell, guard = guard }, Handle)
 end
 
@@ -84,6 +85,7 @@ return function(outside)
 
 	function cells.new(pointer)
 		--: is(pointer, Optional(Address))
+		--: returns(Cell)
 		local cell = { pointer = pointer, key = 0, count = 0, blocked = 0, keeps = NONE, users = NONE, owners = NOBODY,
 			stale = 0 }
 		--: is(cell, Cell)
@@ -93,11 +95,13 @@ return function(outside)
 	-- Sets leads_back for everything connected to a cell.
 	local function spread(cell)
 		--: is(cell, Cell)
+		--: returns()
 		cell.leads_back = true
 		local waiting = { cell }
 		--: is(waiting, List(Cell))
 		local function add(other)
 			--: is(other, Cell)
+			--: returns()
 			if not other.leads_back then
 				other.leads_back = true
 				waiting[#waiting + 1] = other
@@ -116,6 +120,7 @@ return function(outside)
 
 	local function link(keeper, kept)
 		--: is(keeper, Cell); is(kept, Cell)
+		--: returns()
 		if keeper == kept or keeper.keeps[kept] then
 			return
 		end
@@ -131,6 +136,7 @@ return function(outside)
 
 	local function keep(keeper, kept)
 		--: is(keeper, Cell); is(kept, Cell)
+		--: returns()
 		link(keeper, kept)
 		if keeper.leads_back ~= kept.leads_back then
 			spread(keeper.leads_back and keeper or kept)
@@ -142,6 +148,7 @@ return function(outside)
 	-- Must not be compiled, because C may call back while freeing. core.lua ensures that.
 	function cells.drop(cell)
 		--: is(cell, Cell)
+		--: returns()
 		local waiting = { cell }
 		--: is(waiting, List(Cell))
 		while #waiting > 0 do
@@ -179,6 +186,7 @@ return function(outside)
 	--: is(gone, List(Cell))
 	function cells.note_gone(cell)
 		--: is(cell, Cell)
+		--: returns()
 		if cell.stale > 0 then
 			cell.stale = cell.stale - 1
 			return
@@ -204,6 +212,7 @@ return function(outside)
 	-- Whether `one` needs `other`, directly or indirectly.
 	local function reaches(one, other)
 		--: is(one, Cell); is(other, Cell)
+		--: returns(Boolean)
 		if one.keeps == NONE then
 			return false
 		end
@@ -226,6 +235,7 @@ return function(outside)
 	-- Whether an object never ends, so that a call that modifies something that needs it can't end it.
 	local function is_static(cell)
 		--: is(cell, Cell)
+		--: returns(Boolean)
 		return cell.kind ~= nil and not cell.ending and #cell.owners == 0
 			and not (cell.is_shown or cell.is_loose or cell.is_unknown)
 	end
@@ -234,6 +244,7 @@ return function(outside)
 	function cells.apart(label, one, other, one_writes, other_writes)
 		--: is(label, String); is(one, Optional(Cell)); is(other, Optional(Cell)); is(one_writes, Boolean)
 		--: is(other_writes, Boolean)
+		--: returns()
 		if one and other then
 			if one == other then
 				error(label .. ": the same object twice in one call, which no claim allows", 3)
@@ -251,6 +262,7 @@ return function(outside)
 
 	local function handle_of(kind, cell)
 		--: is(kind, Kind); is(cell, Cell)
+		--: returns(Handle)
 		local known = handles[cell]
 		if known and known.cell then
 			return known
@@ -271,6 +283,7 @@ return function(outside)
 	-- Detaches the cell from a handle. The caller must drop the handle's count.
 	local function empty(handle, cell)
 		--: is(handle, Handle); is(cell, Cell)
+		--: returns()
 		handle.cell, cell.is_held = nil, false
 		outside.unguard(handle.guard)
 		handles[cell] = nil
@@ -280,6 +293,7 @@ return function(outside)
 	-- because C may use everything that was connected to it, and those connections are no longer known.
 	function cells.handle(label, kind, value)
 		--: is(label, String); is(kind, Kind); is(value, Handle)
+		--: returns()
 		if type(value) ~= "table" or value.kind ~= kind then
 			refuse(label, "a " .. kind.name, value)
 			return
@@ -297,6 +311,7 @@ return function(outside)
 	-- Checks that C may keep it: not objects that end with the callback, unless a reference is taken, and not C's own memory.
 	function cells.keepable(label, cell, refers)
 		--: is(label, String); is(cell, Cell); is(refers, Boolean)
+		--: returns()
 		if cell.is_shown and not refers then
 			error(label .. ": it's only valid during the callback, and no claim says that C takes a reference: takes_reference(it)", 3)
 		elseif cell.pointer and not cell.kind then
@@ -307,6 +322,7 @@ return function(outside)
 	-- Makes `kept` live as long as its keeper.
 	function cells.attach(label, keeper, kept)
 		--: is(label, String); is(keeper, Cell); is(kept, Cell)
+		--: returns()
 		if reaches(kept, keeper) or kept == keeper then
 			error(label .. ": this can't be kept by what it needs itself, because neither would ever be released", 3)
 		elseif keeper.is_shown or keeper.is_loose then
@@ -328,6 +344,7 @@ return function(outside)
 	-- The places called `name` of an object that keeps something in each until something else is put there.
 	function cells.held(label, keeper, name)
 		--: is(label, String); is(keeper, Cell); is(name, String)
+		--: returns(Held)
 		if not keeper.ending or not keeper.is_new then
 			error(label .. ": what keeps it isn't an object that only Lua owns, so nobody knows how long it's needed", 3)
 		end
@@ -343,11 +360,13 @@ return function(outside)
 	end
 	function cells.keep_both(held, index, now)
 		--: is(held, Held); is(index, Number); is(now, String)
+		--: returns()
 		local before = held.kept[index]
 		held.kept[index] = before and { before = before, now = now } or now
 	end
 	function cells.empty_place(keeper, name, index)
 		--: is(keeper, Cell); is(name, String); is(index, Number)
+		--: returns()
 		local held = keeper.places and keeper.places[name]
 		if held then
 			held.kept[index], held.next[index] = nil, nil
@@ -358,6 +377,7 @@ return function(outside)
 
 	local function register(kind, pointer, key)
 		--: is(kind, Kind); is(pointer, Address); is(key, Number)
+		--: returns(Cell)
 		local cell = cells.new(pointer)
 		cell.kind, cell.key = kind, key
 		kind.registry[key] = cell
@@ -368,6 +388,7 @@ return function(outside)
 	-- The cell of an object returned by C, if it's known.
 	local function known_as(kind, key)
 		--: is(kind, Kind); is(key, Number)
+		--: returns(Optional(Cell))
 		local cell = kind.registry[key]
 		if cell and cell.kind ~= kind then
 			local other = cell.kind
@@ -379,6 +400,7 @@ return function(outside)
 	-- For objects that C has ended without our knowledge, as it returned the same address or number for a new one.
 	local function forget(cell)
 		--: is(cell, Cell)
+		--: returns()
 		local kind = cell.kind
 		cell.ending = nil
 		if kind then
@@ -391,6 +413,7 @@ return function(outside)
 	function cells.object(kind, pointer, ending, is_new, owners, needs, other)
 		--: is(kind, Kind); is(pointer, Address); is(ending, Optional(Ending)); is(is_new, Boolean)
 		--: is(owners, List(Cell)); is(needs, List(Cell)); is(other, Optional(Cell))
+		--: returns(Handle)
 		local key = outside.number_of(pointer)
 		local cell = known_as(kind, key)
 		if cell and other and reaches(other, cell) then
@@ -440,6 +463,7 @@ return function(outside)
 	-- the handle is released. symbol: the C function. is_plain: it has no other arguments or results, so C can be called later
 	function cells.ending(label, handle, symbol, is_plain)
 		--: is(label, String); is(handle, Handle); is(symbol, String); is(is_plain, Boolean)
+		--: returns(Optional(Cell))
 		cells.sweep()
 		local cell = handle.cell
 		if not cell then
@@ -466,6 +490,7 @@ return function(outside)
 	-- non-dispatchable handles. ending: nil if it ends together with what it needs
 	function cells.made(kind, pointer, ending, needs)
 		--: is(kind, Kind); is(pointer, Address); is(ending, Optional(Ending)); is(needs, List(Cell))
+		--: returns(Handle)
 		local cell = cells.new(pointer)
 		cell.kind, cell.key, cell.ending = kind, outside.number_of(pointer), ending
 		living = living + 1
@@ -478,6 +503,7 @@ return function(outside)
 	-- Releases a handle. The object ends once nothing else needs it.
 	function cells.let_go(handle)
 		--: is(handle, Handle)
+		--: returns()
 		local cell = handle.cell
 		if cell then
 			empty(handle, cell)
@@ -490,10 +516,12 @@ return function(outside)
 	-- Marks everything connected to these cells as used and keeps it alive. Returns the list, for `leave`.
 	function cells.enter(list)
 		--: is(list, List(Cell))
+		--: returns(List(Cell))
 		local used, seen = {}, {}
 		--: is(used, List(Cell)); is(seen, Map(Cell, Boolean))
 		local function add(cell)
 			--: is(cell, Cell)
+			--: returns()
 			-- At 0, C is currently ending it, and nothing references it any more.
 			if not seen[cell] and cell.count > 0 then
 				seen[cell] = true
@@ -523,6 +551,7 @@ return function(outside)
 	-- They stay alive until the next call begins, because results can point into them.
 	function cells.leave(used)
 		--: is(used, List(Cell))
+		--: returns()
 		for _, cell in ipairs(used) do
 			cell.blocked = cell.blocked - 1
 			gone[#gone + 1] = cell
@@ -533,6 +562,7 @@ return function(outside)
 	-- which it's added. is_new: the callback may use it
 	function cells.show(kind, pointer, is_new, given, shown)
 		--: is(kind, Kind); is(pointer, Address); is(is_new, Boolean); is(given, List(Cell)); is(shown, List(Shown))
+		--: returns(Handle)
 		local key = outside.number_of(pointer)
 		local cell = known_as(kind, key)
 		if not cell then
@@ -554,6 +584,7 @@ return function(outside)
 	-- Called after the callback.
 	function cells.hide(shown)
 		--: is(shown, List(Shown))
+		--: returns()
 		for _, one in ipairs(shown) do
 			local cell = one.cell
 			cell.blocked = cell.blocked - (one.is_new and 0 or 1)

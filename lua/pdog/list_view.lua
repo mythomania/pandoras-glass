@@ -776,6 +776,7 @@ function M.new(o, around, feed)
 	end
 	local function find_text(text)
 		--: is(text, Optional(String))
+		--: returns()
 		find_in_files()
 		local now = searching
 		if now and text then now.set_text(text) end

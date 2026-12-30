@@ -20,7 +20,7 @@ return function(opts)
 		--: returns(String)
 		error("nothing is made here", 0)
 	end
-	local ok, why = attempt(function()
+	local ok, why = pcall(function()
 		helping.serve({ library = opts.library, memory = sys.memory, path = opts.path, now_ms = sys.now_ms, clock = sys.unix_time, random = random,
 		contents = contents.open({ files = sys.files, memory = sys.memory, directory = opts.path .. "-contents", random = random, clock = sys.unix_time }),
 		wait = function(ms)
@@ -30,7 +30,6 @@ return function(opts)
 			heard = {}
 			return said
 		end, say = function(text) link:send(messages.framed(text)) end })
-		return true
 	end)
 	-- Whoever is there says it: nobody hears this process.
 	if not ok and not is_gone then

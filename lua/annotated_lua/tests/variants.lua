@@ -16,7 +16,7 @@ local EXPRESSIONS = { Nil = true, True = true, False = true, Name = true, String
 local OTHERS = { "nil", "1", '"a"', "{}", "true", "false", "function() end", "function(...) return ... end", "{ 1 }", "{ x = 1 }", "(nil)" }
 local AROUND = {
 	{ "if true then ", " end" }, { "if not nil then ", " else error('x') end" }, { "for _ = 1, 2 do ", " end" }, { "while true do ", " break end" },
-	{ "repeat ", " until true" }, { "do ", " end" }, { "local function later() ", " end later()" }, { "attempt(function() ", " end)" },
+	{ "repeat ", " until true" }, { "do ", " end" }, { "local function later() ", " end later()" }, { "pcall(function() ", " end)" },
 	{ "for _, one in ipairs({ 1 }) do ", " end" }, { "if #('a') > 1 then ", " end" }, { "local function never() ", " end" },
 }
 

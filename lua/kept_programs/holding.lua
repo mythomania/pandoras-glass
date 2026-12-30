@@ -58,6 +58,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 	end
 	local function end_with(why)
 		--: is(why, String)
+		--: returns()
 		local own = run
 		if trouble or not own then return end
 		trouble = why
@@ -66,6 +67,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 
 	local function emit(text)
 		--: is(text, String)
+		--: returns()
 		if new.message_framing ~= "lines" then unread = 0 end
 		last_number = log.add_message("program", text, unix_time())
 	end

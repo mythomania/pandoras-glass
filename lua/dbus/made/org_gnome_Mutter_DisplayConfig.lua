@@ -213,18 +213,21 @@ end
 function writing.au(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Number))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.u)
 end
 
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
 function writing.SuiiiuauaDsvEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_uiiiuauaDsvE)
+	--: returns()
 	to:struct()
 	to:u(value.item1)
 	to:i(value.item2)
@@ -238,12 +241,14 @@ end
 function writing.aSuiiiuauaDsvEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Struct_uiiiuauaDsvE))
+	--: returns()
 	wire.write_items(to, 8, value, writing.SuiiiuauaDsvEE)
 end
 
 function writing.SuaDsvEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_uaDsvE)
+	--: returns()
 	to:struct()
 	to:u(value.item1)
 	writing.aDsvE(to, value.item2)
@@ -252,18 +257,21 @@ end
 function writing.aSuaDsvEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Struct_uaDsvE))
+	--: returns()
 	wire.write_items(to, 8, value, writing.SuaDsvEE)
 end
 
 function writing.aq(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Number))
+	--: returns()
 	wire.write_items(to, 2, value, calls.writing.q)
 end
 
 function writing.SssaDsvEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_ssaDsvE)
+	--: returns()
 	to:struct()
 	to:s(value.item1)
 	to:s(value.item2)
@@ -273,12 +281,14 @@ end
 function writing.aSssaDsvEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Struct_ssaDsvE))
+	--: returns()
 	wire.write_items(to, 8, value, writing.SssaDsvEE)
 end
 
 function writing.SiidubaSssaDsvEEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_iidubaSssaDsvEE)
+	--: returns()
 	to:struct()
 	to:i(value.item1)
 	to:i(value.item2)
@@ -291,12 +301,14 @@ end
 function writing.aSiidubaSssaDsvEEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Struct_iidubaSssaDsvEE))
+	--: returns()
 	wire.write_items(to, 8, value, writing.SiidubaSssaDsvEEE)
 end
 
 function writing.StttttttttE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_ttttttttt)
+	--: returns()
 	to:struct()
 	to:t(value.item1)
 	to:t(value.item2)
@@ -313,6 +325,7 @@ function call.GetResources(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetResourcesAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetResources", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ua(uxiiiiiuaua{sv})a(uxiausauaua{sv})a(uxuudu)ii", function(from)
 		--: is(from, wire.Reader)
@@ -330,6 +343,7 @@ function call.ApplyConfiguration(object, serial, persistent, crtcs, outputs, opt
 	--: is(outputs, List(Struct_uaDsvE))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ApplyConfiguration", signature = "uba(uiiiuaua{sv})a(ua{sv})", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -348,6 +362,7 @@ function call.ChangeBacklight(object, serial, output, value, options, done)
 	--: is(value, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(ChangeBacklightAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ChangeBacklight", signature = "uui", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -369,6 +384,7 @@ function call.SetBacklight(object, serial, connector, value, options, done)
 	--: is(value, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetBacklight", signature = "usi", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -384,6 +400,7 @@ function call.GetCrtcGamma(object, serial, crtc, options, done)
 	--: is(crtc, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetCrtcGammaAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetCrtcGamma", signature = "uu", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -406,6 +423,7 @@ function call.SetCrtcGamma(object, serial, crtc, red, green, blue, options, done
 	--: is(blue, List(Number))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetCrtcGamma", signature = "uuaqaqaq", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -421,6 +439,7 @@ function call.GetCurrentState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetCurrentStateAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetCurrentState", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ua((ssss)a(siiddada{sv})a{sv})a(iiduba(ssss)a{sv})a{sv}", function(from)
 		--: is(from, wire.Reader)
@@ -438,6 +457,7 @@ function call.ApplyMonitorsConfig(object, serial, method, logical_monitors, prop
 	--: is(properties, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ApplyMonitorsConfig", signature = "uua(iiduba(ssa{sv}))a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -455,6 +475,7 @@ function call.SetOutputCTM(object, serial, output, ctm, options, done)
 	--: is(ctm, Struct_ttttttttt)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetOutputCTM", signature = "uu(ttttttttt)", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -467,6 +488,7 @@ end
 function hear.MonitorsChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "MonitorsChanged", "", calls.nothing, heard)
 end
 
@@ -474,6 +496,7 @@ function read.Backlight(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Struct_uaaDsvE), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Backlight", "(uaa{sv})", reading.SuaaDsvEE, options, done)
 end
 
@@ -481,6 +504,7 @@ function read.PowerSaveMode(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PowerSaveMode", "i", calls.reading.i, options, done)
 end
 
@@ -489,6 +513,7 @@ function write.PowerSaveMode(object, value, options, done)
 	--: is(value, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "PowerSaveMode", "i", function(to)
 		--: is(to, wire.Writer)
 		to:i(value)
@@ -499,6 +524,7 @@ function read.PanelOrientationManaged(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PanelOrientationManaged", "b", calls.reading.b, options, done)
 end
 
@@ -506,6 +532,7 @@ function read.ApplyMonitorsConfigAllowed(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ApplyMonitorsConfigAllowed", "b", calls.reading.b, options, done)
 end
 
@@ -513,6 +540,7 @@ function read.NightLightSupported(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NightLightSupported", "b", calls.reading.b, options, done)
 end
 
@@ -520,6 +548,7 @@ function read.HasExternalMonitor(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "HasExternalMonitor", "b", calls.reading.b, options, done)
 end
 
@@ -584,6 +613,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)
