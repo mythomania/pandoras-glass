@@ -161,7 +161,7 @@ function tests.a_game_that_breaks_off()
 	local start = { game_key = "x", game_program_path = make_program(own, "game", "#!/bin/sh\necho 'no screen' >&2\nexit 3\n"), program_arguments = {}, working_directory = world.commands.create_path_capability(own.path, "write") }
 	local result = world.ask(function(told) return runner(world).launch(start, told) end)
 	eq(result.discriminator, "failed")
-	eq(result.error_message, "it ended with 3: no screen")
+	eq(result.error_message, "exit code 3: no screen")
 	start.game_program_path = own.path .. "/gone"
 	eq(world.ask(function(told) return runner(world).launch(start, told) end).discriminator, "failed")
 	world.close()

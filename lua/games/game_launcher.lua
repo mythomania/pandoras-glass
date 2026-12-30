@@ -34,7 +34,7 @@ return function(options)
 			--: returns(results.Result(results.NoValue))
 			if exit_result.stopped or exit_result.code == 0 then return results.success_without_value end
 			local last_line = output_tail:match("([^\n]*%S[^\n]*)%s*$") or ""
-			return results.failed((exit_result.code and "it ended with " .. exit_result.code or "it was ended by signal " .. (exit_result.signal or 0)) .. (last_line ~= "" and ": " .. last_line or ""))
+			return results.failed((exit_result.code and "exit code " .. exit_result.code or "ended by signal " .. (exit_result.signal or 0)) .. (last_line ~= "" and ": " .. last_line or ""))
 		end
 		local function wait_for_end(on_ended)
 			--: is(on_ended, EndCallback)

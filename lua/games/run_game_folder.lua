@@ -50,7 +50,7 @@ return function(options)
 			local fields = json_value ~= nil and schema.fields(json_value) or nil
 			local run_game_error = find_string(fields, "error")
 			if run_game_error then return callback(results.failed(run_game_error)) end
-			if not fields or process_result.code ~= 0 then return callback(results.failed(stderr_text ~= "" and stderr_text or "run-game said nothing that can be understood")) end
+			if not fields or process_result.code ~= 0 then return callback(results.failed(stderr_text ~= "" and stderr_text or "no valid output from run-game")) end
 			callback(results.success(fields))
 		end })
 		if not started_process then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end

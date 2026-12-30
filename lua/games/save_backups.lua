@@ -51,10 +51,10 @@ local function copy_entries(operation_sequence, source, destination, on_error, c
 			elseif folder_entry.discriminator == "folder" then
 				operation_sequence.set_current_operation(folders.copy_folder(folder_entry, { folder = destination, name = folder_entry.name }, nil, function(result)
 					if result.discriminator ~= "done" then return on_error(result) end
-					if #result.value.losses > 0 then return on_error(results.failed("something in " .. folder_entry.name .. " can't be copied")) end
+					if #result.value.losses > 0 then return on_error(results.failed("can't copy everything in “" .. folder_entry.name .. "”")) end
 					copy_next_entry()
 				end))
-			else on_error(results.failed(folder_entry.name .. " is neither a file nor a folder")) end
+			else on_error(results.failed("“" .. folder_entry.name .. "” is neither a file nor a folder")) end
 		end
 		copy_next_entry()
 	end))
@@ -71,7 +71,7 @@ local function back_up(event_loop, operation_sequence, entry, backups_folder, ba
 	--: returns()
 	find_saves_unless_running(event_loop, operation_sequence, entry, on_error, function(saves_folder)
 		local add_folder = backups_folder.add_folder
-		if not add_folder then return on_error(results.failed("nothing can be added to the backups")) end
+		if not add_folder then return on_error(results.failed("can't add a folder to the backups")) end
 		operation_sequence.set_current_operation(add_folder(backup_name, function(add_result)
 			if add_result.discriminator ~= "done" then return on_error(add_result) end
 			copy_entries(operation_sequence, saves_folder, add_result.value, on_error, function() continuation(saves_folder, add_result.value) end)
@@ -107,7 +107,7 @@ function M.restore(event_loop, entry, backup, backups_folder, backup_name, callb
 	back_up(event_loop, operation_sequence, entry, backups_folder, backup_name, callback, function(saves_folder, new_backup)
 		local function report_partial_restore(error_result)
 			--: is(error_result, results.ErrorResult)
-			callback(results.failed("the saves are only partly there; what was there is in the backup " .. backup_name .. ": " .. results.error_message_from_result(error_result)))
+			callback(results.failed("the saves are incomplete, the previous ones are in the backup “" .. backup_name .. "”: " .. results.error_message_from_result(error_result)))
 		end
 		--: is(report_partial_restore, ErrorCallback)
 		operation_sequence.set_current_operation(results.list_all(saves_folder.list, function(list_result)
@@ -122,7 +122,7 @@ function M.restore(event_loop, entry, backup, backups_folder, backup_name, callb
 				if not folder_entry then return copy_entries(operation_sequence, backup, saves_folder, report_partial_restore, function() callback(results.success(new_backup)) end) end
 				if folder_entry.discriminator == "folder" then return operation_sequence.set_current_operation(folders.remove_with_contents(folder_entry, remove_next_entry)) end
 				local remove = folder_entry.remove
-				if remove then operation_sequence.set_current_operation(remove(remove_next_entry)) else remove_next_entry(results.failed(folder_entry.name .. " can't be removed")) end
+				if remove then operation_sequence.set_current_operation(remove(remove_next_entry)) else remove_next_entry(results.failed("can't delete “" .. folder_entry.name .. "”")) end
 			end
 			--: is(remove_next_entry, results.ResultCallback(results.NoValue))
 			remove_next_entry(results.success_without_value)

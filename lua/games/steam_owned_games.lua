@@ -18,7 +18,7 @@ return function(connection, api_key, steam_id)
 			if not response then return callback(results_from_responses.error_result_from_outcome(outcome, false)) end
 			local response_games = response.response.games
 			-- If the account keeps its games private, the response is a success without a list.
-			if not response_games then return callback(results.failed("Steam doesn't say which games these are, as that is private there")) end
+			if not response_games then return callback(results.failed("the list of games is private in this Steam account")) end
 			local owned_games = {}
 			--: is(owned_games, List(steam.OwnedGame))
 			for i, response_game in ipairs(response_games) do

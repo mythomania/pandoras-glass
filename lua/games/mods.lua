@@ -33,7 +33,7 @@ local function create_mod_lister(folder, file_name, format)
 				for _, current_mod in ipairs(format.parse_mods(file_text)) do
 					if current_mod.name == parsed_mod.name and file_text:sub(current_mod.start_position, current_mod.end_position) == mod_text then return file_text:sub(1, current_mod.start_position - 1) .. new_mod_text .. file_text:sub(current_mod.end_position + 1), nil end
 				end
-				return nil, "it has changed since it was loaded"
+				return nil, "the file has changed since it was loaded"
 			end, function(result)
 				if result.discriminator ~= "done" then return callback(result) end
 				callback(results.success(create_mod({ name = parsed_mod.name, description = parsed_mod.description, is_on = is_on, start_position = 0, end_position = 0 }, new_mod_text)))

@@ -120,7 +120,7 @@ local function create_steam_library(options)
 				local function check_for_start()
 					if operation_sequence.is_stopped() then return end
 					for _, running_game in ipairs(running_steam_games and running_steam_games.list_running_games() or {}) do if running_game.app_id == app_id and not previous_process_ids[running_game.process_id] then return callback(results.success(create_session(running_game))) end end
-					if not running_steam_games or event_loop.now_ms() >= deadline_ms then return callback({ discriminator = "unclear", error_message = "Steam has it now, but it isn't seen to run" }) end
+					if not running_steam_games or event_loop.now_ms() >= deadline_ms then return callback({ discriminator = "unclear", error_message = "sent to Steam, but no running game was detected" }) end
 					event_loop.schedule(check_for_start, event_loop.now_ms() + POLL_INTERVAL_MS)
 				end
 				check_for_start()
@@ -138,7 +138,7 @@ local function create_steam_library(options)
 		--: returns(Function({ results.ResultCallback(results.NoValue) }, { Operation }))
 		return function(callback)
 			--: is(callback, results.ResultCallback(results.NoValue))
-			return options.open_url(steam_url, function(result) if result.discriminator == "done" then callback({ discriminator = "unclear", error_message = "Steam has it now, and asks the user" }) else callback(result) end end)
+			return options.open_url(steam_url, function(result) if result.discriminator == "done" then callback({ discriminator = "unclear", error_message = "sent to Steam, which asks for confirmation" }) else callback(result) end end)
 		end
 	end
 	local function create_entry(app_id, metadata, is_installed, language_tag)
@@ -157,9 +157,9 @@ local function create_steam_library(options)
 			--: is(callback, results.ResultCallback(people.Picture))
 			local operation_sequence = results.create_operation_sequence()
 			find_subfolder(operation_sequence, options.steam_folder, { "appcache", "librarycache", app_id }, callback, function(folder)
-				if not folder then return callback(results.failed("Steam has no picture of it")) end
+				if not folder then return callback(results.failed("no cover image in Steam's cache")) end
 				read_file(operation_sequence, folder, "library_600x900.jpg", callback, function(content)
-					if not content then return callback(results.failed("Steam has no picture of it")) end
+					if not content then return callback(results.failed("no cover image in Steam's cache")) end
 					local cover = { content_type = "image/jpeg", content = content } --: is(cover, people.Picture)
 					callback(results.success(cover))
 				end)
@@ -179,7 +179,7 @@ local function create_steam_library(options)
 			if not list_owned_games then return callback(results.with_losses(entries, data_losses)) end
 			operation_sequence.set_current_operation(list_owned_games(function(owned_games_result)
 				if owned_games_result.discriminator ~= "done" then
-					data_losses[#data_losses + 1] = { lost_item_description = "what isn't installed", reason = results.error_message_from_result(owned_games_result) }
+					data_losses[#data_losses + 1] = { lost_item_description = "games that aren't installed", reason = results.error_message_from_result(owned_games_result) }
 					return callback(results.with_losses(entries, data_losses))
 				end
 				for _, owned_game in ipairs(owned_games_result.value) do
@@ -201,7 +201,7 @@ local function create_steam_library(options)
 			local app_state = root_block and root_block.blocks_by_key.appstate
 			local app_id, title = app_state and app_state.strings_by_key.appid, app_state and app_state.strings_by_key.name
 			if not app_state or not app_id or not app_id:find("^%d+$") or not title then
-				data_losses[#data_losses + 1] = { lost_item_description = manifest_name, reason = "it isn't what Steam writes" }
+				data_losses[#data_losses + 1] = { lost_item_description = manifest_name, reason = "not a valid app manifest" }
 				return
 			end
 			if metadata_by_app_id[app_id] then return end
@@ -236,7 +236,7 @@ local function create_steam_library(options)
 			operation_sequence.set_current_operation(results.list_all(steamapps_folder.list, function(list_result)
 				--: is(list_result, results.Result(List(folders.Entry)))
 				if list_result.discriminator ~= "done" then
-					data_losses[#data_losses + 1] = { lost_item_description = "a folder of Steam", reason = results.error_message_from_result(list_result) }
+					data_losses[#data_losses + 1] = { lost_item_description = "a Steam library folder", reason = results.error_message_from_result(list_result) }
 					return read_steamapps_folders(steamapps_folders, folder_index + 1)
 				end
 				local manifest_files = {}
@@ -255,7 +255,7 @@ local function create_steam_library(options)
 			end))
 		end
 		find_subfolder(operation_sequence, options.steam_folder, { "steamapps" }, callback, function(main_steamapps_folder)
-			if not main_steamapps_folder then return callback(results.failed("there is no Steam here")) end
+			if not main_steamapps_folder then return callback(results.failed("Steam's folder “steamapps” not found")) end
 			read_file(operation_sequence, main_steamapps_folder, "libraryfolders.vdf", callback, function(library_folders_text)
 				local steamapps_folders, root_block = { main_steamapps_folder }, library_folders_text and vdf.parse(library_folders_text)
 				--: is(steamapps_folders, List(folders.Folder))
@@ -266,14 +266,14 @@ local function create_steam_library(options)
 					local library_block = library_blocks and library_blocks.blocks_by_key[key]
 					local library_path = library_block and library_block.strings_by_key.path
 					local library_folder = library_path and options.find_folder(library_path)
-					if library_folder then library_folders[#library_folders + 1] = library_folder elseif library_path then data_losses[#data_losses + 1] = { lost_item_description = library_path, reason = "it can't be reached" } end
+					if library_folder then library_folders[#library_folders + 1] = library_folder elseif library_path then data_losses[#data_losses + 1] = { lost_item_description = library_path, reason = "folder not accessible" } end
 				end
 				local function find_next_steamapps_folder()
 					--: returns()
 					local library_folder = table.remove(library_folders)
 					if not library_folder then return read_steamapps_folders(steamapps_folders, 1) end
 					find_subfolder(operation_sequence, library_folder, { "steamapps" }, function(error_result)
-						data_losses[#data_losses + 1] = { lost_item_description = "a library of Steam", reason = results.error_message_from_result(error_result) }
+						data_losses[#data_losses + 1] = { lost_item_description = "a Steam library folder", reason = results.error_message_from_result(error_result) }
 						find_next_steamapps_folder()
 					end, function(steamapps_folder)
 						if steamapps_folder then steamapps_folders[#steamapps_folders + 1] = steamapps_folder end
@@ -290,7 +290,7 @@ local function create_steam_library(options)
 		return read_library(key, function(library_result)
 			if library_result.discriminator ~= "done" then return callback(library_result) end
 			local entry, data_loss = library_result.value.value[1], library_result.value.losses[1]
-			if not entry and data_loss then return callback(results.failed("it isn't in what could be read of Steam: " .. data_loss.reason)) end
+			if not entry and data_loss then return callback(results.failed("game not found, and some of Steam's files can't be read: " .. data_loss.reason)) end
 			callback(results.success(entry))
 		end)
 	end }

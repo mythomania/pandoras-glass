@@ -39,14 +39,14 @@ local function create_desktop_entry_library(options)
 		local categories = ";" .. (values_by_key.Categories or "") .. ";"
 		if not categories:find(";Game;", 1, true) or values_by_key.Type ~= "Application" or values_by_key.NoDisplay == "true" or values_by_key.Hidden == "true" or values_by_key.Terminal == "true" then return nil, nil end
 		local title, exec_value = get_localized_value("Name"), values_by_key.Exec
-		if not title or not exec_value then return nil, "it has no name, or nothing to run" end
+		if not title or not exec_value then return nil, "no Name or Exec key" end
 		local command_words = parse_exec(exec_value)
 		local program_name = command_words and command_words[1]
-		if not command_words or not program_name then return nil, "what it runs can't be understood" end
+		if not command_words or not program_name then return nil, "invalid Exec key" end
 		local required_program = values_by_key.TryExec
 		if required_program and not options.find_program(required_program) then return nil, nil end
 		local program_path = options.find_program(program_name)
-		if not program_path then return nil, program_name .. " isn't there" end
+		if not program_path then return nil, "“" .. program_name .. "” not found" end
 		local program_arguments, metadata, working_directory_path = {}, games.create_metadata(title), values_by_key.Path
 		--: is(program_arguments, List(String))
 		for i = 2, #command_words do program_arguments[i - 1] = command_words[i] or "" end
@@ -71,7 +71,7 @@ local function create_desktop_entry_library(options)
 			operation_sequence.set_current_operation(results.list_all(folder.list, function(list_result)
 				--: is(list_result, results.Result(List(folders.Entry)))
 				if list_result.discriminator ~= "done" then
-					data_losses[#data_losses + 1] = { lost_item_description = "a folder of programs", reason = results.error_message_from_result(list_result) }
+					data_losses[#data_losses + 1] = { lost_item_description = "a folder with .desktop files", reason = results.error_message_from_result(list_result) }
 					return read_next_folder()
 				end
 				local desktop_files = {}
