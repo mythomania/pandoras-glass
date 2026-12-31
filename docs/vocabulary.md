@@ -375,6 +375,21 @@ Documents:
 | `part` of a document | one of the texts in its content, such as an XML file in a docx file |
 | `syntax_context`, `segment_context` | what a format needs to know about a place to write text there |
 
+Help while editing and highlighting, with the terms of tree-sitter and the Language Server Protocol where they exist:
+
+| Term | Meaning |
+|---|---|
+| `language_assistant` | finds problems, completions, definitions, references and explanations for a text |
+| `problem`, `diagnostic` | something that an assistant reports about a text; the same as the protocol sends it |
+| `problem_fix`, `file_edit` | edits that solve a problem; one replacement in a file |
+| `reference` | a place where a name is used. The user reads "Uses" |
+| `source_excerpt` | the line of a place and its text, for a list of results |
+| `highlight_name` | what a part of a text is, such as "comment": the name of a capture in a highlight query |
+| `highlighted_range` | a part of a text with its highlight name |
+| `grammar`, `query`, `capture`, `injection` | as in tree-sitter. An injection is a part of a text in another language |
+| `language_id` | what the protocol calls a language, as opposed to the name in `writing.languages` |
+| `shebang` | the first line of a script, starting with `#!` |
+
 In all parts:
 
 | Term | Meaning |

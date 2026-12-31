@@ -753,8 +753,8 @@ local function text_layout(node, el)
 	if not layout then
 		local emphasis = marks and {} or nil --: is(emphasis, Optional(List(layouts.Emphasis)))
 		for _, one in ipairs(marks or {}) do
-			local kind = editor.named(code_colors.emphasis, one.name)
-			if kind and emphasis then emphasis[#emphasis + 1] = { start_byte = one.from_byte, end_byte = one.to_byte, font_style = kind } end
+			local kind = editor.named(code_colors.emphasis, one.highlight_name)
+			if kind and emphasis then emphasis[#emphasis + 1] = { start_byte = one.start_byte, end_byte = one.end_byte, font_style = kind } end
 		end
 		layout = layouts.new(el.text, el.style, emphasis)
 	end

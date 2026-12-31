@@ -88,7 +88,7 @@ local desktop_stillness = require("ui.desktop_stillness")
 local folder = require("folders.folder")
 local places = require("window.window_role")
 local tagged = require("wayland.toplevel_tag_pinning")
-local tree_colors = require("writing.tree_colors")
+local tree_sitter_highlighter = require("writing.tree_sitter_highlighter")
 local lasting = require("wayland.reconnecting_window")
 local connections_to = require("wayland.connection")
 local window = require("wayland.window")
@@ -490,14 +490,14 @@ return function(opts)
 		read_3d_model = of_models.read,
 		set_3d_model_limits = of_models.limit,
 		model_gpu_process = of_models.drawing,
-		syntax_languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
+		syntax_languages = languages.list_built_in_languages(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
 		create_last_commit_source = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return require("repositories.git_commit")({ start = start, files = on_disk, memory = memory, root = opts.root, get_folder = at, schedule = socket.schedule, now_ms = process.now_ms, log = log })
 		end,
 		create_syntax_highlighter = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
-			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, schedule = socket.schedule, now_ms = process.now_ms, languages = list, log = log })
+			return tree_sitter_highlighter.create_tree_sitter_highlighter({ files = on_disk, memory = memory, root = opts.root, start = start, schedule = socket.schedule, now_ms = process.now_ms, list_languages = list, log = log })
 		end,
 		play_video = players({ memory = memory, sound_output = output, schedule = socket.schedule, now_ms = process.now_ms }),
 		wait_for_events = socket.wait,

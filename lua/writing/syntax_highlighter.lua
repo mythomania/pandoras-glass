@@ -1,60 +1,63 @@
--- What stands where in a text, for who draws it: this is a comment, that is a function. It knows no colors: a look has these (ui.code_colors), by the names given here.
---
---   Colorer: open(language, read, around) -> a Colored, or nil if it knows nothing about this language (writing.languages). read(most) -> the text as it is by then, or nil if it has more bytes than that, with all that change was told of: it's called now, and
---       later if the colorer has to begin anew, never within change. around: the name of the language that the text is in besides, as languages.of finds it for a template, or nil
---   Colored: change(edits): what was done to the text, one after the other, each speaking of the text as the one before left it. It's cheap, and nothing waits for it
---     ask(from_byte, to_byte, told): told(marks, is_partial) runs later, as often as something becomes known of this part, until somebody asks again: with the marks as they are in the text by then.
---       is_partial: parts in other languages are missing, and it's told again with them. Never within ask, change or close. Nothing comes while it can't be known, such as of a text that takes too long, until it has become another one
---     close()
---   Mark: from_byte (0 is the first) to before to_byte. name: such as "comment", "keyword" or "function.call": who has nothing for "function.call" takes "function". Those of a list are in the order
---     of the text, and none lies in another
---
--- For any marks:
---   colorer.moved(marks, edits): the list, in which they are where these edits have moved them. One that is typed in or right after grows, until somebody knows better
---   colorer.first(marks, byte) -> the number of the first one that ends after this byte, or one more than there are
+-- Determines which parts of a text are comments, keywords, functions and so on. It has no colors: ui.code_colors assigns them to the
+-- highlight names.
 local M = {}
 
---: HighlightedRange = { from_byte = Number, to_byte = Number, name = String }
--- At the byte `at`, `removed` bytes went and `added` came.
---: Edit = { start_byte = Number, removed = Number, added = String }
---: Told = Function({ List(HighlightedRange), Optional(Boolean) }, {})
---: HighlightingSession = { change = Function({ List(Edit) }, {}), ask = Function({ Number, Number, Told }, {}), close = Function({}, {}) }
---: Colorer = { open = Function({ String, Function({ Number }, { Optional(String) }), Optional(String) }, { Optional(HighlightingSession) }) }
+-- The bytes from start_byte (from 0) to before end_byte. highlight_name: Such as "comment", "keyword" or "function.call". A style without
+-- "function.call" uses the one for "function". The ranges of a list are in the order of the text and don't overlap.
+--: HighlightedRange = { start_byte = Number, end_byte = Number, highlight_name = String }
+-- Replaces removed_byte_count bytes at start_byte with added_text. In a list, each edit refers to the text as the previous one left it.
+--: HighlighterEdit = { start_byte = Number, removed_byte_count = Number, added_text = String }
+-- Receives the ranges in the current text. The Boolean is true if parts in other languages are still missing; the callback is called again
+-- with them.
+--: HighlightCallback = Function({ List(HighlightedRange), Optional(Boolean) }, {})
+-- apply_edits(edits): Reports changes of the text. Doesn't wait for anything.
+-- request_highlights(start_byte, end_byte, callback): Replaces the previous request. Calls back each time that something becomes
+-- known about this part, but never during a call of this session. Doesn't call back while the highlights can't be determined, for example
+-- because it takes too long. An edit starts another attempt.
+--: HighlightingSession = { apply_edits = Function({ List(HighlighterEdit) }, {}), request_highlights = Function({ Number, Number, HighlightCallback }, {}), close = Function({}, {}) }
+-- open_session(language_name, read_text, surrounding_language_name): Returns nil if the language isn't known or can't be highlighted.
+-- read_text(max_byte_count): Returns the current text with all edits that were reported, or nil if it's longer. Can be called at any time
+-- until the session is closed, but not during apply_edits. surrounding_language_name: The other language of a template, as
+-- languages.find_language_by_file returns it.
+--: SyntaxHighlighter = { open_session = Function({ String, Function({ Number }, { Optional(String) }), Optional(String) }, { Optional(HighlightingSession) }) }
 
-function M.find_first_index_after(marks, byte)
-	--: is(marks, List(HighlightedRange)); is(byte, Number)
+-- Returns the index of the first range that ends after this byte, or #ranges + 1.
+function M.find_first_range_index_after(ranges, byte_offset)
+	--: is(ranges, List(HighlightedRange)); is(byte_offset, Number)
 	--: returns(Number)
-	local from, to = 1, #marks + 1
-	while from < to do
-		local middle = math.floor((from + to) / 2)
-		local one = marks[middle]
-		if one and one.to_byte <= byte then from = middle + 1 else to = middle end
+	local low, high = 1, #ranges + 1
+	while low < high do
+		local middle = math.floor((low + high) / 2)
+		local range = ranges[middle]
+		if range and range.end_byte <= byte_offset then low = middle + 1 else high = middle end
 	end
-	return from
+	return low
 end
 
-function M.apply_edits(marks, edits)
-	--: is(marks, List(HighlightedRange)); is(edits, List(Edit))
+-- Returns the ranges as they are after these edits. Text that is inserted within a range extends it. Text directly after a range does, too,
+-- unless it starts with a space or punctuation.
+function M.move_ranges_by_edits(ranges, edits)
+	--: is(ranges, List(HighlightedRange)); is(edits, List(HighlighterEdit))
 	--: returns(List(HighlightedRange))
 	for _, edit in ipairs(edits) do
-		local at, ends, by = edit.start_byte, edit.start_byte + edit.removed, #edit.added - edit.removed
-		-- A new word isn't part of the one before.
-		local grows = edit.added ~= "" and not edit.added:find("^[%s%p]")
-		local out = {} --: is(out, List(HighlightedRange))
-		for _, one in ipairs(marks) do
-			local from, to = one.from_byte, one.to_byte
-			if to < at or to == at and not grows then out[#out + 1] = one
-			elseif from >= ends then
-				out[#out + 1] = { from_byte = from + by, to_byte = to + by, name = one.name }
+		local edit_start, edit_end, offset_change = edit.start_byte, edit.start_byte + edit.removed_byte_count, #edit.added_text - edit.removed_byte_count
+		-- Text that starts a new word isn't part of the range before it.
+		local extends_range = edit.added_text ~= "" and not edit.added_text:find("^[%s%p]")
+		local moved_ranges = {} --: is(moved_ranges, List(HighlightedRange))
+		for _, range in ipairs(ranges) do
+			local start_byte, end_byte = range.start_byte, range.end_byte
+			if end_byte < edit_start or end_byte == edit_start and not extends_range then moved_ranges[#moved_ranges + 1] = range
+			elseif start_byte >= edit_end then
+				moved_ranges[#moved_ranges + 1] = { start_byte = start_byte + offset_change, end_byte = end_byte + offset_change, highlight_name = range.highlight_name }
 			else
-				local new_to = to >= ends and to + by or at
-				local new_from = from <= at and from or ends + by
-				if new_from < new_to then out[#out + 1] = { from_byte = new_from, to_byte = new_to, name = one.name } end
+				local new_end_byte = end_byte >= edit_end and end_byte + offset_change or edit_start
+				local new_start_byte = start_byte <= edit_start and start_byte or edit_end + offset_change
+				if new_start_byte < new_end_byte then moved_ranges[#moved_ranges + 1] = { start_byte = new_start_byte, end_byte = new_end_byte, highlight_name = range.highlight_name } end
 			end
 		end
-		marks = out
+		ranges = moved_ranges
 	end
-	return marks
+	return ranges
 end
 
 return M

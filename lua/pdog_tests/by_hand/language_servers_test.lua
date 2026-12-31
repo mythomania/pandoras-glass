@@ -38,7 +38,7 @@ local function app(world, programs)
 		own.settings[key] = value
 		hear()
 	end
-	local help = code_help(sys, settings, languages.shipped(ROOT .. "/data/languages", ROOT .. "/native/linux-" .. support.architecture .. "/languages", ".so.gz"), function(at) return at end, world.folder)
+	local help = code_help(sys, settings, languages.list_built_in_languages(ROOT .. "/data/languages", ROOT .. "/native/linux-" .. support.architecture .. "/languages", ".so.gz"), function(at) return at end, world.folder)
 	function own.open(path, content)
 		local field = fields.new({ text = content or assert(support.files.read_file(path)), multiline = true, can_change = false, now_ms = world.tools.now_ms }, nil)
 		local around = { is_derived = false, is_draft = false, get_address = function() return path end, resource = { name = path:match("[^/]*$") }, show_message = function(text) own.said[#own.said + 1] = text end,
@@ -113,8 +113,8 @@ for how, said in pairs(BAD) do
 		local own, commands = world.directory(), world.shut_in_commands()
 		own.write("a.txt", "one two\n")
 		local program = assert(commands.open(ROOT .. LUAJIT[1]))
-		local helper = require("writing.lsp").helper({ event_loop = world.tools, server_name = "Bad", program = program, call = words.create_call(program.name, {}, { words.create_raw_argument(ROOT .. LUAJIT[2]), words.create_raw_argument(ROOT .. "/lua/pdog_tests/late_language_server.lua"), words.create_raw_argument(how),
-			{ words = {}, required_path_capabilities = { commands.create_path_capability(ROOT, "read") } } }), folder = world.folder(own.path), folder_capability = commands.create_path_capability(own.path, "read"), work = nil, languages = {}, patience_ms = 1000, most_memory_bytes = 2 ^ 30 })
+		local helper = require("writing.language_client").create_assistant({ event_loop = world.tools, server_name = "Bad", program = program, server_command = words.create_call(program.name, {}, { words.create_raw_argument(ROOT .. LUAJIT[2]), words.create_raw_argument(ROOT .. "/lua/pdog_tests/late_language_server.lua"), words.create_raw_argument(how),
+			{ words = {}, required_path_capabilities = { commands.create_path_capability(ROOT, "read") } } }), folder = world.folder(own.path), folder_capability = commands.create_path_capability(own.path, "read"), home_folder_capability = nil, language_id_by_extension = {}, response_timeout_ms = 1000, max_memory_bytes = 2 ^ 30 })
 		local heard = {}
 		local field = fields.new({ text = "one two\n", multiline = true, now_ms = world.tools.now_ms }, nil)
 		local help = text_help({ resource = { name = "a.txt" }, show_message = function(text) if text ~= "" and text ~= "Searching…" then heard[#heard + 1] = text end end, get_theme = function() return { help = { problems = true, completion = true, explanations = true } } end }, world.tools, field, "text")

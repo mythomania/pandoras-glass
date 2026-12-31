@@ -185,7 +185,7 @@ lua/bind/core.lua Tail: kind ending
 lua/bind/core.lua Carrier: room prepare take
 lua/bind/core.lua Layout: name size links records start check
 lua/bind/core.lua Memory: layout store p length links handles extent
-lua/bind/core.lua Loaded: kinds layouts endings empties callbacks texts ids rounds has_threads starts find
+lua/bind/core.lua Loaded: kinds layouts endings empties callbacks texts ids has_threads starts find
 lua/bind/core.lua Running: library given failed message
 lua/bind/core.lua Shown: given list
 lua/bind/core.lua Region: memory is_written reads
@@ -1433,7 +1433,7 @@ lua/pdog/text_files.lua Read: content form written id is_guess sample
 lua/pdog/text_files.lua Reader: add finish next_id
 lua/pdog/text_files.lua Wrong: letter line
 lua/pdog/text_helping.lua NewText: name text
-lua/pdog/text_helping.lua Place: name text at_byte
+lua/pdog/text_helping.lua Place: name text
 lua/pdog/text_helping.lua Change: from_byte to_byte text
 lua/pdog/text_helping.lua Run: text how
 lua/pdog/text_helping.lua Part: kind depth sign runs
@@ -2097,7 +2097,7 @@ lua/browser_client/javascript_modules.lua Named: id above
 lua/browser_client/javascript_modules.lua Shared: tabs_above log bindings
 lua/browser_client/javascript_modules.lua Shown: colors own activate active is_single name
 lua/browser_client/javascript_modules.lua Region: from_before from_after
-lua/browser_client/javascript_modules.lua Difference: before after regions
+lua/browser_client/javascript_modules.lua Difference: before after
 lua/browser_client/javascript_modules.lua Bridge: picture_of native difference is_read_only is_text
 lua/browser_client/javascript_modules.lua DocumentOptions: documents color pictures picture_at file_of
 lua/browser_client/javascript_modules.lua Helping: name wants colors ask
@@ -2707,7 +2707,7 @@ lua/net/imap.lua Session: send rest close
 lua/net/ipp.lua Kind: name least most
 lua/net/ipp.lua Attribute: is_many kinds members
 lua/net/ipp.lua Registry: groups tags
-lua/net/ipp.lua Options: path uri user
+lua/net/ipp.lua Options: path user
 lua/net/ipp.lua Reader: text at registry
 lua/net/irc.lua Parameter: name is_required mark
 lua/net/irc.lua Reply: name names
@@ -3236,7 +3236,7 @@ lua/image/image_cropper.lua ImageCropper: is_jpeg parse_croppable_jpeg
 lua/image/background_pixels.lua BackgroundImageSource: width height frame_count read
 lua/image/background_pixels.lua BackgroundImageOptions: memory crop_rectangle render_overlay
 lua/image/background_pixels.lua BackgroundImage: changes width height error_message release
-lua/image/flattened.lua FlattenedImageFormat: name label read_facts
+lua/image/flattened.lua FlattenedImageFormat: name label read_facts file_extensions
 lua/image/flattened/krita.lua LayeredImageFacts: width height sections properties problems
 lua/image/flattened_reading.lua FlattenedImageFacts: format facts
 lua/image/flattened_reading.lua FlattenedImageReader: read_facts
@@ -3378,7 +3378,7 @@ lua/programs/package_source.lua Installed: name version size_bytes
 lua/programs/package_source.lua Available: name version about
 lua/programs/package_source.lua ProgramSource: search list_earlier
 lua/programs/run_to_completion.lua How: has_side_effects network
-lua/programs/run_to_completion.lua Whole: code output
+lua/programs/run_to_completion.lua Whole: code output stderr_text
 lua/query_answers/query_answer.lua Answer: discriminator text secondary_text
 lua/query_answers/query_answer.lua AnswerProvider: read
 lua/query_answers/units.lua Unit: kind by offset shown
@@ -3392,7 +3392,7 @@ lua/repositories/git_commit.lua Listener: path known told
 lua/repositories/git_commit.lua Watch: name stop
 lua/repositories/git_commit.lua Repository: own common is_changed look
 lua/repositories/git_commit.lua Job: steps found listener
-lua/repositories/git_commit.lua Run: process film
+lua/repositories/git_commit.lua Run: process
 lua/repositories/git_folder_state.lua GitRunConfiguration: program environment
 lua/repositories/git_folder_state.lua Options: files start
 lua/repositories/git_folder_state.lua Found: root own common
@@ -4118,7 +4118,7 @@ lua/object_store/store_database.lua Item: field item
 lua/object_store/store_database.lua Sorted: thing by
 lua/object_store/store_database.lua Order: kind field
 lua/object_store/store_database.lua Folded: thing properties
-lua/object_store/store_database.lua Side: database queries records changed_at remembered waiting before items written waits ids numbers names texts makers orders folded current
+lua/object_store/store_database.lua Side: database records changed_at remembered waiting before items written waits ids numbers names texts makers orders folded current
 lua/object_store/store_database.lua Going: go_on pause until_ms wrote of side finish
 lua/object_store/store_database.lua -: made ended item place n wrote
 lua/object_store/ordered_keys.lua Ordered: fill insert remove count key_at index_of place_of has
@@ -4152,7 +4152,7 @@ lua/object_store/store.lua Query: links with_parts conditions order
 lua/object_store/store.lua Then: find_object find_objects
 lua/object_store/store.lua Store: receive find_object named change doing find_objects within log at put_back
 lua/object_store/store.lua StoreManager: person notice work take_in path_of erase waiting settle close
-lua/object_store/store.lua Options: library memory path random_bytes clock contents now_ms log later helper
+lua/object_store/store.lua Options: library memory path random_bytes clock contents now_ms log later
 lua/object_store/store.lua Helper: take tidy settle is_there close
 lua/object_store/store.lua Waiting: run ended
 lua/object_store/store.lua Shared: kept now_ms lists queue later tidy log contents take
@@ -4723,58 +4723,55 @@ lua/windows/event_loop.lua Watched: is_ready handler
 lua/windows/event_loop.lua M: watch wake wait
 lua/windows/file_watcher.lua Options: c memory turns
 lua/windows/window.lua Queue: events callbacks
-lua/writing/syntax_error_highlighting.lua Group: words
-lua/writing/external_checker.lua Ended: output said code
-lua/writing/external_checker.lua Change: from_byte to_byte text
-lua/writing/external_checker.lua Fix: title changes
-lua/writing/external_checker.lua Found: from_byte to_byte kind message fixes
-lua/writing/external_checker.lua Checker: name program fits words read
-lua/writing/external_checker.lua Started: program directory environment
-lua/writing/external_checker.lua Limits: seconds
-lua/writing/external_checker.lua Options: event_loop start limits
-lua/writing/syntax_highlighter.lua HighlightedRange: from_byte to_byte name
-lua/writing/syntax_highlighter.lua Edit: start_byte removed added
-lua/writing/syntax_highlighter.lua HighlightingSession: change ask close
-lua/writing/syntax_highlighter.lua Colorer: open
-lua/writing/assisted_text.lua Options: event_loop content
-lua/writing/assisted_text.lua Region: from to
-lua/writing/assisted_text.lua LocatedProblem: from_byte to_byte problem line
-lua/writing/assisted_text.lua Line: helper name text is_busy reading is_closed tries regions waiting listing asked
-lua/writing/assisted_text.lua Waiting: hear
-lua/writing/language_assistant.lua NewText: name content
-lua/writing/language_assistant.lua TextChange: name from_byte to_byte text
-lua/writing/language_assistant.lua TextEdit: from_byte to_byte text
-lua/writing/language_assistant.lua TextPlace: name from_byte to_byte
-lua/writing/language_assistant.lua Fix: title changes
-lua/writing/language_assistant.lua Problem: from_byte to_byte message list_fixes
-lua/writing/language_assistant.lua Completion: label changes
-lua/writing/language_assistant.lua Renaming: at_byte
-lua/writing/language_assistant.lua OpenText: name content list_problems change edit close complete explain rename
+lua/writing/syntax_error_highlighting.lua QueryGroup: keywords
+lua/writing/external_checker.lua CheckerOutput: stderr_text exit_code
+lua/writing/external_checker.lua CheckerEdit: start_byte end_byte new_text
+lua/writing/external_checker.lua CheckerFix: title edits
+lua/writing/external_checker.lua CheckerProblem: start_byte end_byte diagnostic_severity message fixes
+lua/writing/external_checker.lua ExternalChecker: name program fits words read
+lua/writing/external_checker.lua CheckerLaunch: program directory environment
+lua/writing/external_checker.lua CheckerLimits: max_duration_seconds
+lua/writing/external_checker.lua ExternalCheckerOptions: event_loop start limits
+lua/writing/syntax_highlighter.lua HighlightedRange: start_byte end_byte
+lua/writing/syntax_highlighter.lua HighlighterEdit: start_byte
+lua/writing/syntax_highlighter.lua HighlightingSession: apply_edits close
+lua/writing/assisted_text.lua AssistedTextOptions: event_loop
+lua/writing/assisted_text.lua UnsentRegion: start_byte end_byte
+lua/writing/assisted_text.lua LocatedProblem: start_byte end_byte problem
+lua/writing/assisted_text.lua AttachedAssistant: relative_path is_busy is_closed problem_request folder_path error_message
+lua/writing/language_assistant.lua TextToOpen: relative_path content
+lua/writing/language_assistant.lua FileEdit: relative_path start_byte end_byte new_text
+lua/writing/language_assistant.lua TextEdit: start_byte end_byte new_text
+lua/writing/language_assistant.lua FileTextRange: relative_path start_byte end_byte
+lua/writing/language_assistant.lua ProblemFix: title file_edits
+lua/writing/language_assistant.lua TextProblem: start_byte end_byte message list_fixes diagnostic_severity
+lua/writing/language_assistant.lua Completion: label file_edits
+lua/writing/language_assistant.lua RenameRequest: byte_offset
+lua/writing/language_assistant.lua OpenText: relative_path content list_problems close complete explain rename
 lua/writing/language_assistant.lua LanguageAssistant: open close
-lua/writing/hunspell.lua Options: tools program place words
-lua/writing/in_documents.lua ProblemInDocument: problem
-lua/writing/in_documents.lua Laid: block from_byte
-lua/writing/languages.lua Grammar: file symbol queries first_wins inner within is_shipped short_strings outline
-lua/writing/languages.lua Language: name label endings files programs also line block_comment_markers grammar is_hidden is_template blocks
-lua/writing/lsp.lua Options: event_loop program call folder work languages server_name
-lua/writing/lsp.lua Server: peer stop
-lua/writing/lsp.lua Session: peer stop can texts versions stops
-lua/writing/lsp.lua Text: uri language version content problems waiting look
-lua/writing/lsp.lua Spot: uri version range text
-lua/writing/shebang.lua Word: text from_byte to_byte
-lua/writing/shebang.lua Line: text interpreter name words
-lua/writing/shebang.lua Options: event_loop installed path
-lua/writing/shebang.lua Found: from_byte to_byte kind message fixes
-lua/writing/shebang.lua Change: title from_byte to_byte text
-lua/writing/shipped_languages.lua Said: name label endings files programs also line around queries first_wins within is_hidden is_template short_strings outline opens heads closes
-lua/writing/tree_colors.lua Options: files memory root schedule now_ms start languages log
-lua/writing/tree_colors.lua Run: process film titles taken names edits own length rounds back is_busy is_over
-lua/writing/tree_colors.lua Asked: from_byte to_byte told is_new
-lua/writing/tree_colors_work.lua System: colors
-lua/writing/tree_colors_work.lua Asked: path symbol is_shipped first_wins names colors inner
-lua/writing/unclosed_strings.lua Patch: at was is from to
-lua/writing/unpacking.lua Options: start files folder log
-lua/writing/unpacking.lua Question: words told
+lua/writing/hunspell.lua SpellCheckerOptions: event_loop program working_directory
+lua/writing/document_problems.lua DocumentProblem: problem
+lua/writing/document_problems.lua PlacedBlock: block start_byte
+lua/writing/languages.lua Grammar: library_path function_name first_pattern_wins is_shipped single_line_string_quotes
+lua/writing/languages.lua Language: name display_name file_extensions line_comment_marker block_comment_markers grammar is_hidden is_template
+lua/writing/language_client.lua LanguageClientOptions: event_loop program folder language_id_by_extension server_name max_memory_bytes
+lua/writing/language_client.lua ServerProcess: peer stop
+lua/writing/language_client.lua ServerSession: peer stop
+lua/writing/language_client.lua ServerText: text_uri version_number content
+lua/writing/language_client.lua ServerTextEdit: text_uri version_number range new_text
+lua/writing/shebang.lua ShebangWord: text start_byte end_byte
+lua/writing/shebang.lua Shebang: text interpreter name words
+lua/writing/shebang.lua ShebangAssistantOptions: event_loop installed path
+lua/writing/shebang.lua ShebangProblem: start_byte end_byte diagnostic_severity message fixes
+lua/writing/shebang.lua ShebangEdit: title start_byte end_byte new_text
+lua/writing/shipped_languages.lua BuiltInLanguage: name display_name line_comment_marker block_comment_markers first_pattern_wins is_hidden is_template single_line_string_quotes
+lua/writing/tree_sitter_highlighter.lua TreeSitterHighlighterOptions: files memory root schedule now_ms start log
+lua/writing/tree_sitter_highlighter.lua HighlightingRun: process is_busy is_over
+lua/writing/tree_sitter_highlighter.lua HighlightRequest: start_byte end_byte callback is_new
+lua/writing/sandboxed_tree_sitter.lua System: colors
+lua/writing/sandboxed_tree_sitter.lua RequestedLanguage: library_path function_name is_shipped first_pattern_wins
+lua/writing/grammar_unpacker.lua GrammarUnpackerOptions: start files log
+lua/writing/grammar_unpacker.lua WorkerRequest: arguments callback
 lua/x11/clipboard.lua Stream: read write watch close
 lua/x11/clipboard.lua Options: stream schedule now_ms log cookie
 lua/x11/clipboard.lua Reading: target property told pieces size till is_over
@@ -4864,7 +4861,7 @@ lua/audio_io/alsa_pcm_streams.lua StreamOpener: open close
 lua/audio_io/alsa_pcm_streams.lua StreamSubscription: listener is_canceled
 lua/audio_io/alsa_process.lua FileReader: stat list read_file
 lua/audio_io/alsa_process.lua SoundServer: plugin_directory environment allows_unrestricted_sockets
-lua/audio_io/alsa_process.lua AlsaProcessOptions: files event_loop home_directory
+lua/audio_io/alsa_process.lua AlsaProcessOptions: files event_loop home_directory library_path
 lua/audio_io/alsa_process.lua AlsaProcess: read change close
 lua/audio_io/app_recordings.lua AppRecording: process_id stop device_name
 lua/audio_io/app_recordings.lua AppRecordings: add find
@@ -4906,3 +4903,8 @@ lua/media/image_savers.lua ToolImageEncoder: name formats encode decode
 lua/pdog/viewers/sound_pack.lua SoundPackDependencies: sound_output
 lua/persistent_processes/json_rpc_client.lua SaidRequest: request_name
 lua/video/track_decoder.lua TrackOpener: check
+lua/agent_sessions/session.lua Part: new_text
+lua/persistent_processes/persistent_process.lua NewProgram: program_path
+lua/writing/language_server.lua EditorText: relative_path problem_request
+lua/writing/language_servers/server_entry.lua ServerStart: arguments program_path
+lua/writing/language_servers/server_entry.lua ServerEntry: display_name language_id_by_extension

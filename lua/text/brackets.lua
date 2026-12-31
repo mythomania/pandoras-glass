@@ -25,25 +25,25 @@ end
 
 -- What kind of text each place is in, for places asked for in one direction: "string", "comment", or "" for all others.
 local function kinds_of(marks, from, to, is_back)
-	--: is(marks, Optional(colorings.Coloring)); is(from, Number); is(to, Number); is(is_back, Boolean)
+	--: is(marks, Optional(colorings.LiveHighlighting)); is(from, Number); is(to, Number); is(is_back, Boolean)
 	--: returns(Function({ Number }, { String }))
 	local list = marks and marks:get_ranges_between(from, to) or {}
 	local i = is_back and #list or 1
 	return function(at)
 		--: is(at, Number)
 		local one = list[i]
-		while one and (is_back and one.from_byte > at or not is_back and one.to_byte <= at) do
+		while one and (is_back and one.start_byte > at or not is_back and one.end_byte <= at) do
 			i = i + (is_back and -1 or 1)
 			one = list[i]
 		end
-		if not one or at < one.from_byte or at >= one.to_byte then return "" end
-		local kind = one.name:match("^[^.]*")
+		if not one or at < one.start_byte or at >= one.end_byte then return "" end
+		local kind = one.highlight_name:match("^[^.]*")
 		return (kind == "string" or kind == "comment") and kind or ""
 	end
 end
 
 function M.partner(content, at, marks, most)
-	--: is(content, pieces.PieceTree); is(at, Number); is(marks, Optional(colorings.Coloring)); is(most, Number)
+	--: is(content, pieces.PieceTree); is(at, Number); is(marks, Optional(colorings.LiveHighlighting)); is(most, Number)
 	--: returns(Optional(Number))
 	local own = pieces.get_text_range(content, at, at + 1)
 	local is_back = OPENS[own] ~= nil

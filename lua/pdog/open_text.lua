@@ -43,7 +43,7 @@ local M = {}
 -- outliner: another one, with writing.outlines' languages, which outlined() gives.
 -- of(at): of the file at this address, as files.previous_versions has it. later(f): runs f soon.
 --: Since = { of = Function({ String, earlier.PreviousContentCallback }, { Optional(Function({}, {})) }), later = Function({ Function({}, {}) }, {}) }
---: Coloring = { since = Optional(Since), outliner = Optional(colorers.Colorer), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
+--: Coloring = { since = Optional(Since), outliner = Optional(colorers.SyntaxHighlighter), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.SyntaxHighlighter, language = Optional(String) }
 -- is_shared: other windows of the file show the same text, with the same changes.
 --: Text = { is_shared = Boolean, tools = Optional(List(way.Tool)), field = fields.Field, page = Function({ looks.Sheet, List(things.PageElement) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.PageElement) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
@@ -355,25 +355,25 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	end
 	local own_view = { around = around, field = on, show = function() if is_comparing and not since_commit then show_difference() end end, mark = mark, is_changed = is_changed, recoded = recoded, look_again = look_again } --: is(own_view, View_)
 	file.views[#file.views + 1] = own_view
-		local language, outer = languages.find_by_file(coloring.languages, around.resource.name, begins)
+		local language, outer = languages.find_language_by_file(coloring.languages, around.resource.name, begins)
 	if language then
 		local name, around_it = language.name, outer and outer.name
-		on:color(coloring.colorer.open(name, function(most) return fields.text_within(on:version(), most) end, around_it))
+		on:color(coloring.colorer.open_session(name, function(most) return fields.text_within(on:version(), most) end, around_it))
 		colors_of = function(content)
 			--: is(content, Version)
 			--: returns(Optional(colorers.HighlightingSession))
-			return coloring.colorer.open(name, function(most) return fields.text_within(content, most) end, around_it)
+			return coloring.colorer.open_session(name, function(most) return fields.text_within(content, most) end, around_it)
 		end
 	end
 	local is_code = language ~= nil and not PROSE[language.name]
 	if language and is_code then
-		local code = { line = language.line, block_comment_markers = language.block_comment_markers, indent = nil, blocks = language.blocks } --: is(code, fields.Code)
+		local code = { line = language.line_comment_marker, block_comment_markers = language.block_comment_markers, indent = nil, blocks = language.block_words } --: is(code, fields.Code)
 		on:write_as(code)
 	end
 	local outliner, outlined, name_here = coloring.outliner, coloring.outlined, language and language.name
-	if outliner and outlined and name_here and languages.find_by_name(outlined(), name_here) then
-		local reader = outliner --: is(reader, colorers.Colorer)
-		on:outlines_by(function(told) return outlines.read(reader, name_here, on:text(), on:size(), told) end)
+	if outliner and outlined and name_here and languages.find_language_by_name(outlined(), name_here) then
+		local reader = outliner --: is(reader, colorers.SyntaxHighlighter)
+		on:outlines_by(function(told) return outlines.request_outline(reader, name_here, on:text(), on:size(), told) end)
 	end
 	local folding, folds = on.folding, own.folds
 	-- Only where the text is what it was then.

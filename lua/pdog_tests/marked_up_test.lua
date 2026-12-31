@@ -17,7 +17,7 @@ local function texts_of(text, most)
 		for _, one in ipairs(all) do
 			if one.discriminator == "text" then
 				local marks = {}
-				for i, mark in ipairs(one.marks or {}) do marks[i] = mark.name .. " " .. one.text:sub(mark.from_byte + 1, mark.to_byte) end
+				for i, mark in ipairs(one.marks or {}) do marks[i] = mark.highlight_name .. " " .. one.text:sub(mark.start_byte + 1, mark.end_byte) end
 				out[#out + 1] = one.text .. (#marks > 0 and " [" .. table.concat(marks, ", ") .. "]" or "")
 			elseif one.discriminator == "group" then look(one.children)
 			else assert(one.discriminator == "drawing", one.discriminator) end

@@ -1,6 +1,6 @@
 -- Helps with the texts of other devices (pdog.text_helping) on this computer.
 --
---   helping_texts(helper_of, tools) -> a TextHelping. helper_of(name) -> a Helper for a file with this name, or nil. It must read nothing that the text only names, as the text is the device's. tools: of results
+--   helping_texts(helper_of, tools) -> a TextHelping. helper_of(name) -> a LanguageAssistant for a file with this name, or nil. It must read nothing that the text only names, as the text is the device's. tools: of results
 local helpers = require("writing.language_assistant")
 local results = require("results")
 local short_markdown = require("documents.short_markdown")
@@ -65,7 +65,7 @@ return function(helper_of, tools)
 			finish(results.failed("Timed out."))
 		end
 		tools.schedule(too_long, tools.now_ms() + LONGEST_MS)
-		local opening = helper.open({ name = name, content = content }, function(opened)
+		local opening = helper.open({ relative_path = name, content = content }, function(opened)
 			if is_over then return end
 			if opened.discriminator ~= "done" then return finish(results.failed("Can't read the file.")) end
 			running = ask(opened.value, finish)
@@ -76,12 +76,12 @@ return function(helper_of, tools)
 
 	-- Changes in other files are for who can open those.
 	local function changes_in(name, all)
-		--: is(name, String); is(all, List(helpers.TextChange))
+		--: is(name, String); is(all, List(helpers.FileEdit))
 		--: returns(Optional(List(text_helping.Change)))
 		local out = {} --: is(out, List(text_helping.Change))
 		for i, one in ipairs(all) do
-			if one.name ~= name then return nil end
-			out[i] = { from_byte = one.from_byte, to_byte = one.to_byte, text = one.text }
+			if one.relative_path ~= name then return nil end
+			out[i] = { from_byte = one.start_byte, to_byte = one.end_byte, text = one.new_text }
 		end
 		table.sort(out, function(a, b) return a.from_byte < b.from_byte end)
 		return out
@@ -95,7 +95,7 @@ return function(helper_of, tools)
 			local out = {} --: is(out, List(text_helping.Problem))
 			for i, one in ipairs(result.value) do
 				if i > MOST then break end
-				out[i] = { from_byte = one.from_byte, to_byte = one.to_byte, kind = one.diagnostic_severity, message = one.message }
+				out[i] = { from_byte = one.start_byte, to_byte = one.end_byte, kind = one.diagnostic_severity, message = one.message }
 			end
 			local new = { problems = out } --: is(new, text_helping.Problems)
 			told_one(results.success(new))
@@ -109,9 +109,9 @@ return function(helper_of, tools)
 			local current, is_stopped = nil, false --: is(current, Optional(results.Operation))
 			current = text.list_problems(function(result)
 				if result.discriminator ~= "done" then return told_one(results.failed("Can't list the problems.")) end
-				local here, out = {}, {} --: is(here, List(helpers.Problem)); is(out, List(text_helping.Choice))
+				local here, out = {}, {} --: is(here, List(helpers.TextProblem)); is(out, List(text_helping.Choice))
 				for _, one in ipairs(result.value) do
-					if one.from_byte <= place.at_byte and place.at_byte <= one.to_byte then here[#here + 1] = one end
+					if one.start_byte <= place.at_byte and place.at_byte <= one.end_byte then here[#here + 1] = one end
 				end
 				local function next_(i)
 					--: is(i, Number)
@@ -122,7 +122,7 @@ return function(helper_of, tools)
 					current = one.list_fixes(function(fixes)
 						if fixes.discriminator == "done" then
 							for _, fix in ipairs(fixes.value) do
-								local changes = changes_in(place.name, fix.changes)
+								local changes = changes_in(place.name, fix.file_edits)
 								if changes then out[#out + 1] = { label = fix.title, about = {}, changes = changes } end
 							end
 						else end
@@ -149,7 +149,7 @@ return function(helper_of, tools)
 				local out = {} --: is(out, List(text_helping.Choice))
 				for _, one in ipairs(result.value) do
 					if #out >= MOST then break end
-					local changes = changes_in(place.name, one.changes)
+					local changes = changes_in(place.name, one.file_edits)
 					if changes then out[#out + 1] = { label = one.label, about = read(one.explanation or ""), changes = changes } end
 				end
 				told_one(choices_of(out))

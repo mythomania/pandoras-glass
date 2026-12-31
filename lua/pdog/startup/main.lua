@@ -472,7 +472,7 @@ return function(outside, start)
 	end)
 	local outlined_languages = nil --: is(outlined_languages, Optional(List(languages.Language)))
 	local function outlined()
-		outlined_languages = outlined_languages or require("writing.outlines").languages(sys.syntax_languages)
+		outlined_languages = outlined_languages or require("writing.outlines").list_outline_languages(sys.syntax_languages)
 		return outlined_languages
 	end
 	local since = nil --: is(since, Optional(colorers.Since))
@@ -664,7 +664,7 @@ return function(outside, start)
 	clipboard.watch(copies)
 
 	local endings = shipped.supported_file_extensions
-	for _, one in ipairs(sys.syntax_languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
+	for _, one in ipairs(sys.syntax_languages) do if #one.file_extensions > 0 then endings = endings .. " " .. table.concat(one.file_extensions, " ") end end
 
 	local open_address, applications, bus_of = sys.open_url_with_default_app, sys.create_application_list, sys.connect_dbus
 	local open_with_system = sys.find_file_association and sys.find_file_association(endings)

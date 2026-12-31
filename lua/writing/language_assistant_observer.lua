@@ -3,40 +3,40 @@ local language_assistant = require("writing.language_assistant")
 local results = require("results")
 local call_observer = require("call_observer")
 
---: Place = OneOf("Completion.explanation", "Completion.label", "Fix.title", "NewText.content", "OpenText.change", "OpenText.content", "OpenText.explain", "Problem.message", "RelatedPlace.how_related", "Renaming.new_name", "SeenPlace.line_text", "SeenPlace.name_text", "TextChange.text", "TextEdit.text")
---: NewText = { name = String, content = call_observer.ObservedContent }
---: TextChange = { name = String, from_byte = Number, to_byte = Number, text = call_observer.ObservedContent }
---: TextEdit = { from_byte = Number, to_byte = Number, text = call_observer.ObservedContent }
---: SeenPlace = { line_number = Number, line_text = call_observer.ObservedContent, name_text = call_observer.ObservedContent }
---: TextPlace = { name = String, from_byte = Number, to_byte = Number, source_excerpt = Optional(SeenPlace) }
---: Fix = { title = call_observer.ObservedContent, changes = List(TextChange) }
---: RelatedPlace = { related_place = TextPlace, how_related = call_observer.ObservedContent }
---: Problem = { from_byte = Number, to_byte = Number, diagnostic_severity = language_assistant.ProblemKind, message = call_observer.ObservedContent, related_places = Optional(List(RelatedPlace)), list_fixes = Function({ results.ResultCallback(List(language_assistant.Fix)) }, { results.Operation }) }
---: Completion = { label = call_observer.ObservedContent, explanation = Optional(call_observer.ObservedContent), changes = List(TextChange) }
---: Renaming = { at_byte = Number, new_name = call_observer.ObservedContent }
---: OpenText = { name = String, content = call_observer.ObservedContent, list_problems = Function({ results.ResultCallback(List(language_assistant.Problem)) }, { results.Operation }), change = Function({ results.Content(String), results.ResultCallback(language_assistant.OpenText) }, { results.Operation }), edit = Optional(Function({ List(language_assistant.TextEdit), results.ResultCallback(language_assistant.OpenText) }, { results.Operation })), close = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }), complete = Optional(Function({ Number, results.ResultCallback(List(language_assistant.Completion)) }, { results.Operation })), find_definitions = Optional(Function({ Number, results.ResultCallback(List(language_assistant.TextPlace)) }, { results.Operation })), find_uses = Optional(Function({ Number, results.ResultCallback(List(language_assistant.TextPlace)) }, { results.Operation })), explain = Optional(Function({ Number, results.ResultCallback(results.Content(String)) }, { results.Operation })), rename = Optional(Function({ language_assistant.Renaming, results.ResultCallback(List(language_assistant.TextChange)) }, { results.Operation })) }
---: Problem_list_fixes = { does = "language_assistant.Problem.list_fixes", on = Problem, result = Optional(results.Result(List(Fix))) }
---: OpenText_list_problems = { does = "language_assistant.OpenText.list_problems", on = OpenText, result = Optional(results.Result(List(Problem))) }
---: OpenText_change = { does = "language_assistant.OpenText.change", on = OpenText, given = call_observer.ObservedContent, result = Optional(results.Result(OpenText)) }
---: OpenText_edit = { does = "language_assistant.OpenText.edit", on = OpenText, given = List(TextEdit), result = Optional(results.Result(OpenText)) }
+--: Place = OneOf("Completion.explanation", "Completion.label", "FileEdit.new_text", "OpenText.content", "OpenText.explain", "OpenText.replace_content", "ProblemFix.title", "RelatedLocation.relation_description", "RenameRequest.new_name", "SourceExcerpt.line_text", "SourceExcerpt.name_text", "TextEdit.new_text", "TextProblem.message", "TextToOpen.content")
+--: TextToOpen = { relative_path = String, content = call_observer.ObservedContent }
+--: FileEdit = { relative_path = String, start_byte = Number, end_byte = Number, new_text = call_observer.ObservedContent }
+--: TextEdit = { start_byte = Number, end_byte = Number, new_text = call_observer.ObservedContent }
+--: SourceExcerpt = { line_number = Number, line_text = call_observer.ObservedContent, name_text = call_observer.ObservedContent }
+--: FileTextRange = { relative_path = String, start_byte = Number, end_byte = Number, source_excerpt = Optional(SourceExcerpt) }
+--: ProblemFix = { title = call_observer.ObservedContent, file_edits = List(FileEdit) }
+--: RelatedLocation = { related_location = FileTextRange, relation_description = call_observer.ObservedContent }
+--: TextProblem = { start_byte = Number, end_byte = Number, diagnostic_severity = language_assistant.DiagnosticSeverity, message = call_observer.ObservedContent, related_locations = Optional(List(RelatedLocation)), list_fixes = Function({ results.ResultCallback(List(language_assistant.ProblemFix)) }, { results.Operation }) }
+--: Completion = { label = call_observer.ObservedContent, explanation = Optional(call_observer.ObservedContent), file_edits = List(FileEdit) }
+--: RenameRequest = { byte_offset = Number, new_name = call_observer.ObservedContent }
+--: OpenText = { relative_path = String, content = call_observer.ObservedContent, list_problems = Function({ results.ResultCallback(List(language_assistant.TextProblem)) }, { results.Operation }), replace_content = Function({ results.Content(String), results.ResultCallback(language_assistant.OpenText) }, { results.Operation }), apply_text_edits = Optional(Function({ List(language_assistant.TextEdit), results.ResultCallback(language_assistant.OpenText) }, { results.Operation })), close = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }), complete = Optional(Function({ Number, results.ResultCallback(List(language_assistant.Completion)) }, { results.Operation })), find_definitions = Optional(Function({ Number, results.ResultCallback(List(language_assistant.FileTextRange)) }, { results.Operation })), find_references = Optional(Function({ Number, results.ResultCallback(List(language_assistant.FileTextRange)) }, { results.Operation })), explain = Optional(Function({ Number, results.ResultCallback(results.Content(String)) }, { results.Operation })), rename = Optional(Function({ language_assistant.RenameRequest, results.ResultCallback(List(language_assistant.FileEdit)) }, { results.Operation })) }
+--: TextProblem_list_fixes = { does = "language_assistant.TextProblem.list_fixes", on = TextProblem, result = Optional(results.Result(List(ProblemFix))) }
+--: OpenText_list_problems = { does = "language_assistant.OpenText.list_problems", on = OpenText, result = Optional(results.Result(List(TextProblem))) }
+--: OpenText_replace_content = { does = "language_assistant.OpenText.replace_content", on = OpenText, given = call_observer.ObservedContent, result = Optional(results.Result(OpenText)) }
+--: OpenText_apply_text_edits = { does = "language_assistant.OpenText.apply_text_edits", on = OpenText, given = List(TextEdit), result = Optional(results.Result(OpenText)) }
 --: OpenText_close = { does = "language_assistant.OpenText.close", on = OpenText, result = Optional(results.Result(results.NoValue)) }
 --: OpenText_complete = { does = "language_assistant.OpenText.complete", on = OpenText, given = Number, result = Optional(results.Result(List(Completion))) }
---: OpenText_find_definitions = { does = "language_assistant.OpenText.find_definitions", on = OpenText, given = Number, result = Optional(results.Result(List(TextPlace))) }
---: OpenText_find_uses = { does = "language_assistant.OpenText.find_uses", on = OpenText, given = Number, result = Optional(results.Result(List(TextPlace))) }
+--: OpenText_find_definitions = { does = "language_assistant.OpenText.find_definitions", on = OpenText, given = Number, result = Optional(results.Result(List(FileTextRange))) }
+--: OpenText_find_references = { does = "language_assistant.OpenText.find_references", on = OpenText, given = Number, result = Optional(results.Result(List(FileTextRange))) }
 --: OpenText_explain = { does = "language_assistant.OpenText.explain", on = OpenText, given = Number, result = Optional(results.Result(call_observer.ObservedContent)) }
---: OpenText_rename = { does = "language_assistant.OpenText.rename", on = OpenText, given = Renaming, result = Optional(results.Result(List(TextChange))) }
---: LanguageAssistant_open = { does = "language_assistant.LanguageAssistant.open", on = language_assistant.LanguageAssistant, given = NewText, result = Optional(results.Result(OpenText)) }
+--: OpenText_rename = { does = "language_assistant.OpenText.rename", on = OpenText, given = RenameRequest, result = Optional(results.Result(List(FileEdit))) }
+--: LanguageAssistant_open = { does = "language_assistant.LanguageAssistant.open", on = language_assistant.LanguageAssistant, given = TextToOpen, result = Optional(results.Result(OpenText)) }
 --: LanguageAssistant_close = { does = "language_assistant.LanguageAssistant.close", on = language_assistant.LanguageAssistant, result = Optional(results.Result(results.NoValue)) }
---: Call = OneOf(Problem_list_fixes, OpenText_list_problems, OpenText_change, OpenText_edit, OpenText_close, OpenText_complete, OpenText_find_definitions, OpenText_find_uses, OpenText_explain, OpenText_rename, LanguageAssistant_open, LanguageAssistant_close)
+--: Call = OneOf(TextProblem_list_fixes, OpenText_list_problems, OpenText_replace_content, OpenText_apply_text_edits, OpenText_close, OpenText_complete, OpenText_find_definitions, OpenText_find_references, OpenText_explain, OpenText_rename, LanguageAssistant_open, LanguageAssistant_close)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Problem = Optional(Function({ Problem }, {})), OpenText = Optional(Function({ OpenText }, {})), LanguageAssistant = Optional(Function({ language_assistant.LanguageAssistant }, {})) }
+--: Visitor = { TextProblem = Optional(Function({ TextProblem }, {})), OpenText = Optional(Function({ OpenText }, {})), LanguageAssistant = Optional(Function({ language_assistant.LanguageAssistant }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
-local Problem_originals = weak_map() --: is(Problem_originals, Map(language_assistant.Problem, language_assistant.Problem))
+local TextProblem_originals = weak_map() --: is(TextProblem_originals, Map(language_assistant.TextProblem, language_assistant.TextProblem))
 local OpenText_originals = weak_map() --: is(OpenText_originals, Map(language_assistant.OpenText, language_assistant.OpenText))
 local LanguageAssistant_originals = weak_map() --: is(LanguageAssistant_originals, Map(language_assistant.LanguageAssistant, language_assistant.LanguageAssistant))
-local Problem_whole = weak_map() --: is(Problem_whole, Map(Problem, language_assistant.Problem))
+local TextProblem_whole = weak_map() --: is(TextProblem_whole, Map(TextProblem, language_assistant.TextProblem))
 local OpenText_whole = weak_map() --: is(OpenText_whole, Map(OpenText, language_assistant.OpenText))
 
 local function keeps(watcher, place)
@@ -47,38 +47,38 @@ local function keeps(watcher, place)
 	return keeps_content ~= nil and keeps_content(place)
 end
 
-function kinds.NewText(watcher)
+function kinds.TextToOpen(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(language_assistant.NewText, NewText))
+	--: returns(call_observer.ValueWrapper(language_assistant.TextToOpen, TextToOpen))
 	local function create_observed_value(value)
-		--: is(value, language_assistant.NewText)
-		--: returns(NewText)
-		local own = { name = value.name, content = call_observer.create_content_wrapper(keeps(watcher, "NewText.content")).create_observed_value(value.content) } --: is(own, NewText)
+		--: is(value, language_assistant.TextToOpen)
+		--: returns(TextToOpen)
+		local own = { relative_path = value.relative_path, content = call_observer.create_content_wrapper(keeps(watcher, "TextToOpen.content")).create_observed_value(value.content) } --: is(own, TextToOpen)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.NewText(value)
-	--: is(value, NewText)
+function texts.TextToOpen(value)
+	--: is(value, TextToOpen)
 	--: returns(String)
-	return call_observer.format_record("NewText", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)))
+	return call_observer.format_record("TextToOpen", call_observer.format_field("relative_path", call_observer.quote_text(value.relative_path)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)))
 end
 
-function kinds.TextChange(watcher)
+function kinds.FileEdit(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(language_assistant.TextChange, TextChange))
+	--: returns(call_observer.ValueWrapper(language_assistant.FileEdit, FileEdit))
 	local function create_observed_value(value)
-		--: is(value, language_assistant.TextChange)
-		--: returns(TextChange)
-		local own = { name = value.name, from_byte = value.from_byte, to_byte = value.to_byte, text = call_observer.create_content_wrapper(keeps(watcher, "TextChange.text")).create_observed_value(value.text) } --: is(own, TextChange)
+		--: is(value, language_assistant.FileEdit)
+		--: returns(FileEdit)
+		local own = { relative_path = value.relative_path, start_byte = value.start_byte, end_byte = value.end_byte, new_text = call_observer.create_content_wrapper(keeps(watcher, "FileEdit.new_text")).create_observed_value(value.new_text) } --: is(own, FileEdit)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.TextChange(value)
-	--: is(value, TextChange)
+function texts.FileEdit(value)
+	--: is(value, FileEdit)
 	--: returns(String)
-	return call_observer.format_record("TextChange", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)))
+	return call_observer.format_record("FileEdit", call_observer.format_field("relative_path", call_observer.quote_text(value.relative_path)) .. call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("new_text", call_observer.text_from_content(value.new_text)))
 end
 
 function kinds.TextEdit(watcher)
@@ -87,7 +87,7 @@ function kinds.TextEdit(watcher)
 	local function create_observed_value(value)
 		--: is(value, language_assistant.TextEdit)
 		--: returns(TextEdit)
-		local own = { from_byte = value.from_byte, to_byte = value.to_byte, text = call_observer.create_content_wrapper(keeps(watcher, "TextEdit.text")).create_observed_value(value.text) } --: is(own, TextEdit)
+		local own = { start_byte = value.start_byte, end_byte = value.end_byte, new_text = call_observer.create_content_wrapper(keeps(watcher, "TextEdit.new_text")).create_observed_value(value.new_text) } --: is(own, TextEdit)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -95,136 +95,136 @@ end
 function texts.TextEdit(value)
 	--: is(value, TextEdit)
 	--: returns(String)
-	return call_observer.format_record("TextEdit", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)))
+	return call_observer.format_record("TextEdit", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("new_text", call_observer.text_from_content(value.new_text)))
 end
 
-function kinds.SeenPlace(watcher)
+function kinds.SourceExcerpt(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(language_assistant.SeenPlace, SeenPlace))
+	--: returns(call_observer.ValueWrapper(language_assistant.SourceExcerpt, SourceExcerpt))
 	local function create_observed_value(value)
-		--: is(value, language_assistant.SeenPlace)
-		--: returns(SeenPlace)
-		local own = { line_number = value.line_number, line_text = call_observer.create_content_wrapper(keeps(watcher, "SeenPlace.line_text")).create_observed_value(value.line_text), name_text = call_observer.create_content_wrapper(keeps(watcher, "SeenPlace.name_text")).create_observed_value(value.name_text) } --: is(own, SeenPlace)
+		--: is(value, language_assistant.SourceExcerpt)
+		--: returns(SourceExcerpt)
+		local own = { line_number = value.line_number, line_text = call_observer.create_content_wrapper(keeps(watcher, "SourceExcerpt.line_text")).create_observed_value(value.line_text), name_text = call_observer.create_content_wrapper(keeps(watcher, "SourceExcerpt.name_text")).create_observed_value(value.name_text) } --: is(own, SourceExcerpt)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.SeenPlace(value)
-	--: is(value, SeenPlace)
+function texts.SourceExcerpt(value)
+	--: is(value, SourceExcerpt)
 	--: returns(String)
-	return call_observer.format_record("SeenPlace", call_observer.format_field("line_number", call_observer.text_from_number(value.line_number)) .. call_observer.format_field("line_text", call_observer.text_from_content(value.line_text)) .. call_observer.format_field("name_text", call_observer.text_from_content(value.name_text)))
+	return call_observer.format_record("SourceExcerpt", call_observer.format_field("line_number", call_observer.text_from_number(value.line_number)) .. call_observer.format_field("line_text", call_observer.text_from_content(value.line_text)) .. call_observer.format_field("name_text", call_observer.text_from_content(value.name_text)))
 end
 
-function kinds.TextPlace(watcher)
+function kinds.FileTextRange(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(language_assistant.TextPlace, TextPlace))
+	--: returns(call_observer.ValueWrapper(language_assistant.FileTextRange, FileTextRange))
 	local function create_observed_value(value)
-		--: is(value, language_assistant.TextPlace)
-		--: returns(TextPlace)
-		local own = { name = value.name, from_byte = value.from_byte, to_byte = value.to_byte, source_excerpt = call_observer.create_optional_wrapper(kinds.SeenPlace(watcher)).create_observed_value(value.source_excerpt) } --: is(own, TextPlace)
+		--: is(value, language_assistant.FileTextRange)
+		--: returns(FileTextRange)
+		local own = { relative_path = value.relative_path, start_byte = value.start_byte, end_byte = value.end_byte, source_excerpt = call_observer.create_optional_wrapper(kinds.SourceExcerpt(watcher)).create_observed_value(value.source_excerpt) } --: is(own, FileTextRange)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.TextPlace(value)
-	--: is(value, TextPlace)
+function texts.FileTextRange(value)
+	--: is(value, FileTextRange)
 	--: returns(String)
-	return call_observer.format_record("TextPlace", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("source_excerpt", call_observer.create_optional_formatter(texts.SeenPlace)(value.source_excerpt)))
+	return call_observer.format_record("FileTextRange", call_observer.format_field("relative_path", call_observer.quote_text(value.relative_path)) .. call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("source_excerpt", call_observer.create_optional_formatter(texts.SourceExcerpt)(value.source_excerpt)))
 end
 
-function kinds.Fix(watcher)
+function kinds.ProblemFix(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(language_assistant.Fix, Fix))
+	--: returns(call_observer.ValueWrapper(language_assistant.ProblemFix, ProblemFix))
 	local function create_observed_value(value)
-		--: is(value, language_assistant.Fix)
-		--: returns(Fix)
-		local own = { title = call_observer.create_content_wrapper(keeps(watcher, "Fix.title")).create_observed_value(value.title), changes = call_observer.create_list_wrapper(kinds.TextChange(watcher)).create_observed_value(value.changes) } --: is(own, Fix)
+		--: is(value, language_assistant.ProblemFix)
+		--: returns(ProblemFix)
+		local own = { title = call_observer.create_content_wrapper(keeps(watcher, "ProblemFix.title")).create_observed_value(value.title), file_edits = call_observer.create_list_wrapper(kinds.FileEdit(watcher)).create_observed_value(value.file_edits) } --: is(own, ProblemFix)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Fix(value)
-	--: is(value, Fix)
+function texts.ProblemFix(value)
+	--: is(value, ProblemFix)
 	--: returns(String)
-	return call_observer.format_record("Fix", call_observer.format_field("title", call_observer.text_from_content(value.title)) .. call_observer.format_field("changes", call_observer.create_list_formatter(texts.TextChange)(value.changes)))
+	return call_observer.format_record("ProblemFix", call_observer.format_field("title", call_observer.text_from_content(value.title)) .. call_observer.format_field("file_edits", call_observer.create_list_formatter(texts.FileEdit)(value.file_edits)))
 end
 
-function kinds.ProblemKind(_)
+function kinds.DiagnosticSeverity(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(language_assistant.ProblemKind, language_assistant.ProblemKind))
+	--: returns(call_observer.ValueWrapper(language_assistant.DiagnosticSeverity, language_assistant.DiagnosticSeverity))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.ProblemKind(value)
-	--: is(value, language_assistant.ProblemKind)
+function texts.DiagnosticSeverity(value)
+	--: is(value, language_assistant.DiagnosticSeverity)
 	--: returns(String)
 	return call_observer.quote_text(value)
 end
 
-function kinds.RelatedPlace(watcher)
+function kinds.RelatedLocation(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(language_assistant.RelatedPlace, RelatedPlace))
+	--: returns(call_observer.ValueWrapper(language_assistant.RelatedLocation, RelatedLocation))
 	local function create_observed_value(value)
-		--: is(value, language_assistant.RelatedPlace)
-		--: returns(RelatedPlace)
-		local own = { related_place = kinds.TextPlace(watcher).create_observed_value(value.related_place), how_related = call_observer.create_content_wrapper(keeps(watcher, "RelatedPlace.how_related")).create_observed_value(value.how_related) } --: is(own, RelatedPlace)
+		--: is(value, language_assistant.RelatedLocation)
+		--: returns(RelatedLocation)
+		local own = { related_location = kinds.FileTextRange(watcher).create_observed_value(value.related_location), relation_description = call_observer.create_content_wrapper(keeps(watcher, "RelatedLocation.relation_description")).create_observed_value(value.relation_description) } --: is(own, RelatedLocation)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.RelatedPlace(value)
-	--: is(value, RelatedPlace)
+function texts.RelatedLocation(value)
+	--: is(value, RelatedLocation)
 	--: returns(String)
-	return call_observer.format_record("RelatedPlace", call_observer.format_field("related_place", texts.TextPlace(value.related_place)) .. call_observer.format_field("how_related", call_observer.text_from_content(value.how_related)))
+	return call_observer.format_record("RelatedLocation", call_observer.format_field("related_location", texts.FileTextRange(value.related_location)) .. call_observer.format_field("relation_description", call_observer.text_from_content(value.relation_description)))
 end
 
-function kinds.Problem(watcher)
+function kinds.TextProblem(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(language_assistant.Problem, Problem))
+	--: returns(call_observer.ValueWrapper(language_assistant.TextProblem, TextProblem))
 	local function create_observed_value(value)
-		--: is(value, language_assistant.Problem)
-		--: returns(Problem)
-		local own = { from_byte = value.from_byte, to_byte = value.to_byte, diagnostic_severity = value.diagnostic_severity, message = call_observer.create_content_wrapper(keeps(watcher, "Problem.message")).create_observed_value(value.message), related_places = call_observer.create_optional_wrapper(call_observer.create_list_wrapper(kinds.RelatedPlace(watcher))).create_observed_value(value.related_places), list_fixes = value.list_fixes } --: is(own, Problem)
-		if keeps(watcher, "Problem.message") and keeps(watcher, "RelatedPlace.how_related") and keeps(watcher, "SeenPlace.line_text") and keeps(watcher, "SeenPlace.name_text") then Problem_whole[own] = value end
+		--: is(value, language_assistant.TextProblem)
+		--: returns(TextProblem)
+		local own = { start_byte = value.start_byte, end_byte = value.end_byte, diagnostic_severity = value.diagnostic_severity, message = call_observer.create_content_wrapper(keeps(watcher, "TextProblem.message")).create_observed_value(value.message), related_locations = call_observer.create_optional_wrapper(call_observer.create_list_wrapper(kinds.RelatedLocation(watcher))).create_observed_value(value.related_locations), list_fixes = value.list_fixes } --: is(own, TextProblem)
+		if keeps(watcher, "RelatedLocation.relation_description") and keeps(watcher, "SourceExcerpt.line_text") and keeps(watcher, "SourceExcerpt.name_text") and keeps(watcher, "TextProblem.message") then TextProblem_whole[own] = value end
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, language_assistant.Problem)
-		--: returns(language_assistant.Problem)
-		return Problem_originals[value] or value
+		--: is(value, language_assistant.TextProblem)
+		--: returns(language_assistant.TextProblem)
+		return TextProblem_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, language_assistant.Problem)
-		--: returns(language_assistant.Problem)
+		--: is(value, language_assistant.TextProblem)
+		--: returns(language_assistant.TextProblem)
 		local own_list_fixes = value.list_fixes
-		local kept = {} --: is(kept, List(language_assistant.Problem))
+		local kept = {} --: is(kept, List(language_assistant.TextProblem))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			from_byte = value.from_byte,
-			to_byte = value.to_byte,
+			start_byte = value.start_byte,
+			end_byte = value.end_byte,
 			diagnostic_severity = value.diagnostic_severity,
 			message = value.message,
-			related_places = value.related_places,
-			list_fixes = call_observer.wrap_async_function(own_list_fixes, call_observer.create_list_wrapper(kinds.Fix(watcher)), watcher.began, function(result)
-				local call = { does = "language_assistant.Problem.list_fixes", on = on(), result = result } --: is(call, Problem_list_fixes)
+			related_locations = value.related_locations,
+			list_fixes = call_observer.wrap_async_function(own_list_fixes, call_observer.create_list_wrapper(kinds.ProblemFix(watcher)), watcher.began, function(result)
+				local call = { does = "language_assistant.TextProblem.list_fixes", on = on(), result = result } --: is(call, TextProblem_list_fixes)
 				return call
 			end),
-		} --: is(wrapped, language_assistant.Problem)
+		} --: is(wrapped, language_assistant.TextProblem)
 		kept[1] = wrapped
-		Problem_originals[wrapped] = value
+		TextProblem_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Problem(value)
-	--: is(value, Problem)
+function texts.TextProblem(value)
+	--: is(value, TextProblem)
 	--: returns(String)
-	return call_observer.format_record("Problem", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("diagnostic_severity", texts.ProblemKind(value.diagnostic_severity)) .. call_observer.format_field("message", call_observer.text_from_content(value.message)) .. call_observer.format_field("related_places", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.RelatedPlace))(value.related_places)))
+	return call_observer.format_record("TextProblem", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("diagnostic_severity", texts.DiagnosticSeverity(value.diagnostic_severity)) .. call_observer.format_field("message", call_observer.text_from_content(value.message)) .. call_observer.format_field("related_locations", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.RelatedLocation))(value.related_locations)))
 end
-function walks.Problem(value, visitor)
-	--: is(value, Problem)
+function walks.TextProblem(value, visitor)
+	--: is(value, TextProblem)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.Problem
+	local take = visitor.TextProblem
 	if take then take(value) end
 end
 
@@ -234,7 +234,7 @@ function kinds.Completion(watcher)
 	local function create_observed_value(value)
 		--: is(value, language_assistant.Completion)
 		--: returns(Completion)
-		local own = { label = call_observer.create_content_wrapper(keeps(watcher, "Completion.label")).create_observed_value(value.label), explanation = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Completion.explanation"))).create_observed_value(value.explanation), changes = call_observer.create_list_wrapper(kinds.TextChange(watcher)).create_observed_value(value.changes) } --: is(own, Completion)
+		local own = { label = call_observer.create_content_wrapper(keeps(watcher, "Completion.label")).create_observed_value(value.label), explanation = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Completion.explanation"))).create_observed_value(value.explanation), file_edits = call_observer.create_list_wrapper(kinds.FileEdit(watcher)).create_observed_value(value.file_edits) } --: is(own, Completion)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -242,24 +242,24 @@ end
 function texts.Completion(value)
 	--: is(value, Completion)
 	--: returns(String)
-	return call_observer.format_record("Completion", call_observer.format_field("label", call_observer.text_from_content(value.label)) .. call_observer.format_field("explanation", call_observer.create_optional_formatter(call_observer.text_from_content)(value.explanation)) .. call_observer.format_field("changes", call_observer.create_list_formatter(texts.TextChange)(value.changes)))
+	return call_observer.format_record("Completion", call_observer.format_field("label", call_observer.text_from_content(value.label)) .. call_observer.format_field("explanation", call_observer.create_optional_formatter(call_observer.text_from_content)(value.explanation)) .. call_observer.format_field("file_edits", call_observer.create_list_formatter(texts.FileEdit)(value.file_edits)))
 end
 
-function kinds.Renaming(watcher)
+function kinds.RenameRequest(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(language_assistant.Renaming, Renaming))
+	--: returns(call_observer.ValueWrapper(language_assistant.RenameRequest, RenameRequest))
 	local function create_observed_value(value)
-		--: is(value, language_assistant.Renaming)
-		--: returns(Renaming)
-		local own = { at_byte = value.at_byte, new_name = call_observer.create_content_wrapper(keeps(watcher, "Renaming.new_name")).create_observed_value(value.new_name) } --: is(own, Renaming)
+		--: is(value, language_assistant.RenameRequest)
+		--: returns(RenameRequest)
+		local own = { byte_offset = value.byte_offset, new_name = call_observer.create_content_wrapper(keeps(watcher, "RenameRequest.new_name")).create_observed_value(value.new_name) } --: is(own, RenameRequest)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Renaming(value)
-	--: is(value, Renaming)
+function texts.RenameRequest(value)
+	--: is(value, RenameRequest)
 	--: returns(String)
-	return call_observer.format_record("Renaming", call_observer.format_field("at_byte", call_observer.text_from_number(value.at_byte)) .. call_observer.format_field("new_name", call_observer.text_from_content(value.new_name)))
+	return call_observer.format_record("RenameRequest", call_observer.format_field("byte_offset", call_observer.text_from_number(value.byte_offset)) .. call_observer.format_field("new_name", call_observer.text_from_content(value.new_name)))
 end
 
 function kinds.OpenText(watcher)
@@ -268,7 +268,7 @@ function kinds.OpenText(watcher)
 	local function create_observed_value(value)
 		--: is(value, language_assistant.OpenText)
 		--: returns(OpenText)
-		local own = { name = value.name, content = call_observer.create_content_wrapper(keeps(watcher, "OpenText.content")).create_observed_value(value.content), list_problems = value.list_problems, change = value.change, edit = value.edit, close = value.close, complete = value.complete, find_definitions = value.find_definitions, find_uses = value.find_uses, explain = value.explain, rename = value.rename } --: is(own, OpenText)
+		local own = { relative_path = value.relative_path, content = call_observer.create_content_wrapper(keeps(watcher, "OpenText.content")).create_observed_value(value.content), list_problems = value.list_problems, replace_content = value.replace_content, apply_text_edits = value.apply_text_edits, close = value.close, complete = value.complete, find_definitions = value.find_definitions, find_references = value.find_references, explain = value.explain, rename = value.rename } --: is(own, OpenText)
 		if keeps(watcher, "OpenText.content") then OpenText_whole[own] = value end
 		return own
 	end
@@ -281,34 +281,34 @@ function kinds.OpenText(watcher)
 		--: is(value, language_assistant.OpenText)
 		--: returns(language_assistant.OpenText)
 		local own_list_problems = value.list_problems
-		local own_change = value.change
-		local own_edit = value.edit
+		local own_replace_content = value.replace_content
+		local own_apply_text_edits = value.apply_text_edits
 		local own_close = value.close
 		local own_complete = value.complete
 		local own_find_definitions = value.find_definitions
-		local own_find_uses = value.find_uses
+		local own_find_references = value.find_references
 		local own_explain = value.explain
 		local own_rename = value.rename
 		local kept = {} --: is(kept, List(language_assistant.OpenText))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			name = value.name,
+			relative_path = value.relative_path,
 			content = value.content,
-			list_problems = call_observer.wrap_async_function(own_list_problems, call_observer.create_list_wrapper(kinds.Problem(watcher)), watcher.began, function(result)
+			list_problems = call_observer.wrap_async_function(own_list_problems, call_observer.create_list_wrapper(kinds.TextProblem(watcher)), watcher.began, function(result)
 				local call = { does = "language_assistant.OpenText.list_problems", on = on(), result = result } --: is(call, OpenText_list_problems)
 				return call
 			end),
-			change = function(given, told)
-			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "OpenText.change")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.create_content_wrapper(keeps(watcher, "OpenText.change")).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
-				local call = { does = "language_assistant.OpenText.change", on = on(), given = given_noted, result = result } --: is(call, OpenText_change)
+			replace_content = function(given, told)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "OpenText.replace_content")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_replace_content(call_observer.create_content_wrapper(keeps(watcher, "OpenText.replace_content")).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
+				local call = { does = "language_assistant.OpenText.replace_content", on = on(), given = given_noted, result = result } --: is(call, OpenText_replace_content)
 				return call
 			end)(told)
 		end,
-			edit = own_edit and function(given, told)
+			apply_text_edits = own_apply_text_edits and function(given, told)
 			local given_noted = call_observer.create_list_wrapper(kinds.TextEdit(watcher)).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_edit(call_observer.create_list_wrapper(kinds.TextEdit(watcher)).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
-				local call = { does = "language_assistant.OpenText.edit", on = on(), given = given_noted, result = result } --: is(call, OpenText_edit)
+			return call_observer.wrap_async_function(function(own_told) return own_apply_text_edits(call_observer.create_list_wrapper(kinds.TextEdit(watcher)).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
+				local call = { does = "language_assistant.OpenText.apply_text_edits", on = on(), given = given_noted, result = result } --: is(call, OpenText_apply_text_edits)
 				return call
 			end)(told)
 		end or nil,
@@ -325,15 +325,15 @@ function kinds.OpenText(watcher)
 		end or nil,
 			find_definitions = own_find_definitions and function(given, told)
 			local given_noted = call_observer.number_wrapper.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_definitions(call_observer.number_wrapper.unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.TextPlace(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_find_definitions(call_observer.number_wrapper.unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.FileTextRange(watcher)), watcher.began, function(result)
 				local call = { does = "language_assistant.OpenText.find_definitions", on = on(), given = given_noted, result = result } --: is(call, OpenText_find_definitions)
 				return call
 			end)(told)
 		end or nil,
-			find_uses = own_find_uses and function(given, told)
+			find_references = own_find_references and function(given, told)
 			local given_noted = call_observer.number_wrapper.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_uses(call_observer.number_wrapper.unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.TextPlace(watcher)), watcher.began, function(result)
-				local call = { does = "language_assistant.OpenText.find_uses", on = on(), given = given_noted, result = result } --: is(call, OpenText_find_uses)
+			return call_observer.wrap_async_function(function(own_told) return own_find_references(call_observer.number_wrapper.unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.FileTextRange(watcher)), watcher.began, function(result)
+				local call = { does = "language_assistant.OpenText.find_references", on = on(), given = given_noted, result = result } --: is(call, OpenText_find_references)
 				return call
 			end)(told)
 		end or nil,
@@ -345,8 +345,8 @@ function kinds.OpenText(watcher)
 			end)(told)
 		end or nil,
 			rename = own_rename and function(given, told)
-			local given_noted = kinds.Renaming(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_rename(kinds.Renaming(watcher).unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.TextChange(watcher)), watcher.began, function(result)
+			local given_noted = kinds.RenameRequest(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_rename(kinds.RenameRequest(watcher).unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.FileEdit(watcher)), watcher.began, function(result)
 				local call = { does = "language_assistant.OpenText.rename", on = on(), given = given_noted, result = result } --: is(call, OpenText_rename)
 				return call
 			end)(told)
@@ -361,7 +361,7 @@ end
 function texts.OpenText(value)
 	--: is(value, OpenText)
 	--: returns(String)
-	return call_observer.format_record("OpenText", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)))
+	return call_observer.format_record("OpenText", call_observer.format_field("relative_path", call_observer.quote_text(value.relative_path)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)))
 end
 function walks.OpenText(value, visitor)
 	--: is(value, OpenText)
@@ -388,8 +388,8 @@ function kinds.LanguageAssistant(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			open = function(given, told)
-			local given_noted = kinds.NewText(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_open(kinds.NewText(watcher).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
+			local given_noted = kinds.TextToOpen(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_open(kinds.TextToOpen(watcher).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
 				local call = { does = "language_assistant.LanguageAssistant.open", on = on(), given = given_noted, result = result } --: is(call, LanguageAssistant_open)
 				return call
 			end)(told)
@@ -418,11 +418,11 @@ function walks.LanguageAssistant(value, visitor)
 	if take then take(value) end
 end
 
-function M.Problem(value, watcher)
-	--: is(value, language_assistant.Problem)
+function M.TextProblem(value, watcher)
+	--: is(value, language_assistant.TextProblem)
 	--: is(watcher, Watcher)
-	--: returns(language_assistant.Problem)
-	return kinds.Problem(watcher).wrap(value)
+	--: returns(language_assistant.TextProblem)
+	return kinds.TextProblem(watcher).wrap(value)
 end
 
 function M.OpenText(value, watcher)
@@ -439,10 +439,10 @@ function M.LanguageAssistant(value, watcher)
 	return kinds.LanguageAssistant(watcher).wrap(value)
 end
 
-function M.whole_Problem(value)
-	--: is(value, Problem)
-	--: returns(Optional(language_assistant.Problem))
-	return Problem_whole[value]
+function M.whole_TextProblem(value)
+	--: is(value, TextProblem)
+	--: returns(Optional(language_assistant.TextProblem))
+	return TextProblem_whole[value]
 end
 
 function M.whole_OpenText(value)
@@ -455,15 +455,15 @@ function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "language_assistant.Problem.list_fixes" then
-		walks.Problem(call.on, visitor)
+	if call.does == "language_assistant.TextProblem.list_fixes" then
+		walks.TextProblem(call.on, visitor)
 	elseif call.does == "language_assistant.OpenText.list_problems" then
 		walks.OpenText(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_list(walks.Problem))(call.result, visitor)
-	elseif call.does == "language_assistant.OpenText.change" then
+		call_observer.walk_result(call_observer.walk_list(walks.TextProblem))(call.result, visitor)
+	elseif call.does == "language_assistant.OpenText.replace_content" then
 		walks.OpenText(call.on, visitor)
 		call_observer.walk_result(walks.OpenText)(call.result, visitor)
-	elseif call.does == "language_assistant.OpenText.edit" then
+	elseif call.does == "language_assistant.OpenText.apply_text_edits" then
 		walks.OpenText(call.on, visitor)
 		call_observer.walk_result(walks.OpenText)(call.result, visitor)
 	elseif call.does == "language_assistant.OpenText.close" then
@@ -472,7 +472,7 @@ function M.visit(call, visitor)
 		walks.OpenText(call.on, visitor)
 	elseif call.does == "language_assistant.OpenText.find_definitions" then
 		walks.OpenText(call.on, visitor)
-	elseif call.does == "language_assistant.OpenText.find_uses" then
+	elseif call.does == "language_assistant.OpenText.find_references" then
 		walks.OpenText(call.on, visitor)
 	elseif call.does == "language_assistant.OpenText.explain" then
 		walks.OpenText(call.on, visitor)
@@ -489,28 +489,28 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "language_assistant.Problem.list_fixes" then
-		return texts.Problem(call.on) .. ": list_fixes()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Fix))(call.result)
+	if call.does == "language_assistant.TextProblem.list_fixes" then
+		return texts.TextProblem(call.on) .. ": list_fixes()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.ProblemFix))(call.result)
 	elseif call.does == "language_assistant.OpenText.list_problems" then
-		return texts.OpenText(call.on) .. ": list_problems()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Problem))(call.result)
-	elseif call.does == "language_assistant.OpenText.change" then
-		return texts.OpenText(call.on) .. ": change(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.OpenText)(call.result)
-	elseif call.does == "language_assistant.OpenText.edit" then
-		return texts.OpenText(call.on) .. ": edit(" .. call_observer.create_list_formatter(texts.TextEdit)(call.given) .. ")" .. call_observer.create_result_formatter(texts.OpenText)(call.result)
+		return texts.OpenText(call.on) .. ": list_problems()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.TextProblem))(call.result)
+	elseif call.does == "language_assistant.OpenText.replace_content" then
+		return texts.OpenText(call.on) .. ": replace_content(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.OpenText)(call.result)
+	elseif call.does == "language_assistant.OpenText.apply_text_edits" then
+		return texts.OpenText(call.on) .. ": apply_text_edits(" .. call_observer.create_list_formatter(texts.TextEdit)(call.given) .. ")" .. call_observer.create_result_formatter(texts.OpenText)(call.result)
 	elseif call.does == "language_assistant.OpenText.close" then
 		return texts.OpenText(call.on) .. ": close()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "language_assistant.OpenText.complete" then
 		return texts.OpenText(call.on) .. ": complete(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Completion))(call.result)
 	elseif call.does == "language_assistant.OpenText.find_definitions" then
-		return texts.OpenText(call.on) .. ": find_definitions(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.TextPlace))(call.result)
-	elseif call.does == "language_assistant.OpenText.find_uses" then
-		return texts.OpenText(call.on) .. ": find_uses(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.TextPlace))(call.result)
+		return texts.OpenText(call.on) .. ": find_definitions(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.FileTextRange))(call.result)
+	elseif call.does == "language_assistant.OpenText.find_references" then
+		return texts.OpenText(call.on) .. ": find_references(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.FileTextRange))(call.result)
 	elseif call.does == "language_assistant.OpenText.explain" then
 		return texts.OpenText(call.on) .. ": explain(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_content)(call.result)
 	elseif call.does == "language_assistant.OpenText.rename" then
-		return texts.OpenText(call.on) .. ": rename(" .. texts.Renaming(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.TextChange))(call.result)
+		return texts.OpenText(call.on) .. ": rename(" .. texts.RenameRequest(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.FileEdit))(call.result)
 	elseif call.does == "language_assistant.LanguageAssistant.open" then
-		return texts.LanguageAssistant(call.on) .. ": open(" .. texts.NewText(call.given) .. ")" .. call_observer.create_result_formatter(texts.OpenText)(call.result)
+		return texts.LanguageAssistant(call.on) .. ": open(" .. texts.TextToOpen(call.given) .. ")" .. call_observer.create_result_formatter(texts.OpenText)(call.result)
 	else
 		return texts.LanguageAssistant(call.on) .. ": close()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	end

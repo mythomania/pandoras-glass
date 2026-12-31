@@ -130,7 +130,7 @@ all code is gone through once. 2 waits for the rules of form ("Consistency").
      - Processes that lock themselves in: `lua/sandboxed_process/child_start.lua` loads its libraries and opens its files, turns the compiler off and then locks itself; `lua/library_process/child_start.lua`
        holds one library, uses `ffi` for its first calls and hands it, `io` and the lock to `child_main.lua`. What starts them has to load, hand and forget in just that order.
      - The helpers with a start of their own, which only take `dofile`: `pdog/index_start.lua`, `files/disk_worker_start.lua`, `files/save_worker_start.lua`, `search/index_process_start.lua`,
-       `linux/daemon_start.lua`, `object_store/store_worker_start.lua`, `writing/unpacking_start.lua`. Companions can be started with `start=MODULE` now, as the page's is.
+       `linux/daemon_start.lua`, `object_store/store_worker_start.lua`, `writing/grammar_unpacking_process_start.lua`. Companions can be started with `start=MODULE` now, as the page's is.
      - `lua/sandbox.lua` reads the modules with `io` and is loaded before there is anything that could be handed to it.
      - `lua/script_host.lua` takes `ffi`, `io` and `os`, for the tools, the tests and the checker.
      Then the tools and the tests: they are what else `outside` in `lua/pdog/conventions.lua` lists.

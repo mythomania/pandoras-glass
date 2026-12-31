@@ -92,7 +92,7 @@ function M.new(o, saved, beside)
 	local on = other and other.edited_text:twin() or edits.new({ text = o.text, content = o.content, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved_state = before })
 	local together = other and other.together or {} --: is(together, List(Field))
 	local coloring = nil
-	--: is(coloring, Optional(colorings.Coloring))
+	--: is(coloring, Optional(colorings.LiveHighlighting))
 	local code = nil
 	--: is(code, Optional(Code))
 	local comparison = nil
@@ -376,9 +376,9 @@ function Field:list_mark_locations(marks, most)
 	--: returns(List(Spot))
 	local content, out = self.edited_text.content, {} --: is(out, List(Spot))
 	for i, one in ipairs(marks) do
-		local text = pieces.get_text_range(content, one.from_byte, math.min(one.to_byte, one.from_byte + most)):gsub("%s+$", "")
-		local place = { from_byte = one.from_byte, to_byte = one.from_byte + #text, text = text } --: is(place, QuotedTextRange)
-		out[i] = { text_range = place, line = (pieces.measure_before(content, one.from_byte, pieces.lines)[1] or 0) + 1 }
+		local text = pieces.get_text_range(content, one.start_byte, math.min(one.end_byte, one.start_byte + most)):gsub("%s+$", "")
+		local place = { from_byte = one.start_byte, to_byte = one.start_byte + #text, text = text } --: is(place, QuotedTextRange)
+		out[i] = { text_range = place, line = (pieces.measure_before(content, one.start_byte, pieces.lines)[1] or 0) + 1 }
 	end
 	return out
 end
@@ -494,7 +494,7 @@ function Field:color(colored)
 	if colored then
 		local own = colorings.new(colored, told)
 		self.coloring = own
-		self.unfollow = self.edited_text:follow(function(from, to, text) own:replaced(from, to, text) end)
+		self.unfollow = self.edited_text:follow(function(from, to, text) own:on_text_replaced(from, to, text) end)
 	end
 	told()
 end

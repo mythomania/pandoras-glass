@@ -34,7 +34,7 @@ local zips = require("files.formats.zip")
 --: Web = { may = Function({ Optional(String), String }, { Boolean }), read = Function({ String, Optional(String), Boolean, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, { results.Operation }) }
 --: extends(zips.ZipFormatDependencies, results.EventLoop)
 --: PictureOf = Function({ String, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {})
---: Options = { tools = zips.ZipFormatDependencies, picture_of = PictureOf, colorer = colorers.Colorer, languages = Function({}, { List(languages.Language) }), read_picture = Function({ String, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {}), web = Optional(Web), path_of = Function({ String }, { Optional(String) }), screen = Function({}, { parts.Screen }) }
+--: Options = { tools = zips.ZipFormatDependencies, picture_of = PictureOf, colorer = colorers.SyntaxHighlighter, languages = Function({}, { List(languages.Language) }), read_picture = Function({ String, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {}), web = Optional(Web), path_of = Function({ String }, { Optional(String) }), screen = Function({}, { parts.Screen }) }
 
 -- The size of usual text, in logical pixels, and what from_document has as the widest column, in heights of the text.
 local TEXT, COLUMN = 16, 46
@@ -114,13 +114,13 @@ return function(o)
 			--: is(code, documents.CodeBlock); is(told, Function({ List(colorers.HighlightedRange) }, {}))
 			--: returns()
 			local language = code.language
-			local name = language and languages.find_by_name(o.languages(), language:match("^[^%s,{]+") or "")
+			local name = language and languages.find_language_by_name(o.languages(), language:match("^[^%s,{]+") or "")
 			if not name or code_count >= MOST_CODE or #code.text > LONGEST_CODE then return end
 			code_count = code_count + 1
-			local one = o.colorer.open(name.name, function() return code.text end, nil)
+			local one = o.colorer.open_session(name.name, function() return code.text end, nil)
 			if not one then return end
 			coloring[#coloring + 1] = one
-			one.ask(0, #code.text, function(all) if not is_closed then told(all) end end)
+			one.request_highlights(0, #code.text, function(all) if not is_closed then told(all) end end)
 		end
 		local function let_go()
 			for _, one in ipairs(coloring) do one.close() end
