@@ -248,7 +248,7 @@ local MAP = { pixels = support.memory.UInt32s(12 * 18), width = 12, height = 18 
 --: is(MAP, pixel_images.PixelImage)
 for i = 0, 12 * 18 - 1 do MAP.pixels:set(i, 0xff000000 + i * 0x010307) end
 
---: Used = { area = Function({}, { String }), trial = trials.Trial, plane = planes.Plane, kept = keeping.UiState, last = Function({}, { String }), percent = Function({}, { Number }), rtl = Boolean }
+--: Used = { area = Function({}, { String }), trial = trials.Trial, plane = planes.PlaneView, kept = keeping.UiState, last = Function({}, { String }), percent = Function({}, { Number }), rtl = Boolean }
 local function start(rtl, saved)
 	--: is(rtl, Boolean)
 	--: is(saved, Optional(keeping.SavedUiState))
@@ -355,7 +355,7 @@ local function off_edges(used, line)
 	for _ = 1, 20 do
 		local near_x, near_y = false, false
 		for _, mark in ipairs(plane_page.MARKS) do
-			near_x, near_y = near_x or is_near(at_x, all.x, mark.x, mark.w), near_y or is_near(at_y, all.y, mark.y, mark.h)
+			near_x, near_y = near_x or is_near(at_x, all.x, mark.x, mark.width), near_y or is_near(at_y, all.y, mark.y, mark.height)
 		end
 		if not near_x and not near_y then break end
 		at_x, at_y = at_x + (near_x and 3 or 0), at_y + (near_y and 3 or 0)
@@ -403,7 +403,7 @@ local function write_page(directory)
 		local page = plane_page.page({ plane = kept:get_plane_view("map"), w = 1200, h = 1800, turned = function() return 0 end, turn = function() end, list = plane_page.list(kept), area = function() return "" end, give = function() end })
 		directory.write("plane.css", pages.css(page))
 		directory.write(name .. ".html", pages.html(page, { language = "en", rtl = rtl, rows = 1, styles = { "base.css", "plane.css", "same.css" }, scripts = { "plane_program.js" },
-			pictures = function() return { address = "map.bmp", w = 12, h = 18 } end }))
+			pictures = function() return { url = "map.bmp", width = 12, height = 18 } end }))
 	end
 	directory.write("plane_program.js", assert(support.read(support.root .. "/data/tests/page/plane_program.js")))
 	local built, problem = support.run(60, support.root .. "/bin/pdog", "start=annotated_lua.run", "page.lua", directory.path, "lua/pdog_tests/page/plane.lua", "lua/browser_client/dom_renderer.lua")

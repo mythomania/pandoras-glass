@@ -23,11 +23,11 @@ local M = {}
 -- get_text_style(size): as boards.window_renderer needs it.
 -- The other options are those of drawings.drawing_tools and drawings.clipboard.
 --: ImageDrawingOptions = {
---:   plane = zoomable_plane.Plane, get_origin = Function({}, { Number, Number }), get_items = Function({}, { List(Item) }),
+--:   plane = zoomable_plane.PlaneView, get_origin = Function({}, { Number, Number }), get_items = Function({}, { List(Item) }),
 --:   apply_edits = Function({ List(boards.Edit), String }, {}), find_drag_binding_id = Function({ String }, { Optional(String) }),
 --:   create_id = Function({}, { String }), get_text_style = Function({ Number }, { layouts.TextStyle }), now_ms = Function({}, { Number }),
 --:   initial_line_width = Number, show_message = Function({ String }, {}), palette = List(color_choosers.NamedColor),
---:   ask_for_text = drawings.TextPrompt, color_dialog = Optional(color_choosers.Dialog),
+--:   ask_for_text = drawings.TextPrompt, color_dialog = Optional(color_choosers.ColorDialog),
 --:   pick_color = Optional(color_choosers.ScreenColorPicker), saved_state = Optional(json.Json),
 --:   write_clipboard = Function({ data_exchange.DataSource }, {}), read_clipboard = Function({ data_exchange.DataOfferCallback }, {}),
 --: }
@@ -64,11 +64,11 @@ function M.new(options)
 	-- The part of the board that was drawn last.
 	local last_visible_box = nil --: is(last_visible_box, Optional(item_renderer.Box))
 	local function draw_visible_part(list, width, height, visible_area)
-		--: is(list, display_lists.DisplayList); is(width, Number); is(height, Number); is(visible_area, Optional(zoomable_plane.Area))
+		--: is(list, display_lists.DisplayList); is(width, Number); is(height, Number); is(visible_area, Optional(zoomable_plane.PlaneArea))
 		--: returns()
 		local x, y = options.get_origin()
 		local scale = width / plane_width_units
-		last_visible_box = visible_area and { x = x + visible_area.x / scale, y = y + visible_area.y / scale, w = visible_area.w / scale, h = visible_area.h / scale } or { x = x, y = y, w = plane_width_units, h = height / scale }
+		last_visible_box = visible_area and { x = x + visible_area.x / scale, y = y + visible_area.y / scale, w = visible_area.width / scale, h = visible_area.height / scale } or { x = x, y = y, w = plane_width_units, h = height / scale }
 		local displayed_board, item_translation = board_tools.get_displayed_board()
 		if not displayed_board then return end
 		local area = { x = x, y = y, w = plane_width_units, h = height / scale } --: is(area, item_renderer.Box)
@@ -82,7 +82,7 @@ function M.new(options)
 	end
 	local function draw_overlay(list, width, height, _, status)
 		local visible_box = status.visible_box
-		draw_visible_part(list, width, height, visible_box and { x = visible_box.x, y = visible_box.y, w = visible_box.width, h = visible_box.height } or nil)
+		draw_visible_part(list, width, height, visible_box and { x = visible_box.x, y = visible_box.y, width = visible_box.width, height = visible_box.height } or nil)
 	end
 	--: is(draw_overlay, elements.DrawFunction)
 	local clipboard = clipboards.new({ get_board = get_board, get_visible_box = function() return last_visible_box end, copy_selected_items = board_tools.selection_tool.lift, remove_selection = board_tools.selection_tool.remove, paste_board = board_tools.paste, create_text_item = board_tools.create_text_item, measure_text = function(text, size) return board_renderer.measure(text, size) end,
@@ -94,10 +94,10 @@ function M.new(options)
 		return { draw = draw_overlay, version = version }
 	end, is_tool_active = function() return board_tools.get_active_tool_id() ~= nil end, is_selection_tool_active = function() return board_tools.get_active_tool_id() == "draw_select" end, has_selection = function() return board_tools.selection_tool.get_selected_ids()[1] ~= nil end, select_all = board_tools.selection_tool.choose_all, duplicate_selection = board_tools.selection_tool.duplicate, handle_held_key = function(id, is_down, input) return not (is_down and board_tools.get_active_tool_id() == nil) and board_tools.selection_tool.handle_drag_key(id, is_down, input) end, list_item_bounds = function()
 		local x, y = options.get_origin()
-		local out = {} --: is(out, List(zoomable_plane.Area))
+		local out = {} --: is(out, List(zoomable_plane.PlaneArea))
 		for _, item in ipairs(get_board().items) do
 			local box, line = item_renderer.find_bounding_box(drawings.create_board({ item })), (item.style.line_width or 0) / 2
-			if box then out[#out + 1] = { x = box.x - x - line, y = box.y - y - line, w = box.w + 2 * line, h = box.h + 2 * line } end
+			if box then out[#out + 1] = { x = box.x - x - line, y = box.y - y - line, width = box.w + 2 * line, height = box.h + 2 * line } end
 		end
 		return out
 	end }

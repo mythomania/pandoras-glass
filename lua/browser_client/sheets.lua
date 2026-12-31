@@ -27,31 +27,31 @@ local function kinds(thing)
 end
 
 -- Those of pages that are one of several, which share them.
-local shared = weak.create() --: is(shared, weak.WeakTable(looks.Sheet, Shared))
+local shared = weak.create() --: is(shared, weak.WeakTable(looks.StyleSheet, Shared))
 local count = 0
 
 -- What is in the rows of its main table says so in its rules, and isn't asked for only to be looked at here.
 local function without_rows(page)
 	--: is(page, things.Page)
 	--: returns(things.Page)
-	local main = page.main --: is(main, things.PageElement)
+	local main = page.main_element --: is(main, things.PageElement)
 	if main.discriminator ~= "table" then return page end
-	local source = main.source
+	local source = main.item_source
 	local empty = { count_items = function() return 0 end, find_key_at = function() return nil end, find_index_of = function() return nil, false end, get_name = function(id) return source.get_name(id) end, is_partially_loaded = source.is_partially_loaded } --: is(empty, controls.ItemSource)
-	local whole = { like = main.like, discriminator = "table", key = main.key, style_rule = main.style_rule, states = main.states, row_look = main.row_look, name = main.name, columns = main.columns, source = empty, content_key = main.content_key, row = main.row, can_drag = main.can_drag, row_states = main.row_states, list = main.list, keys = main.keys, menu = main.menu } --: is(whole, things.Table)
-	return { menu = page.menu, title = page.title, style_sheet = page.style_sheet, top = page.top, main = whole, sidebar = page.sidebar, dialogs = page.dialogs }
+	local whole = { sample_cells = main.sample_cells, discriminator = "table", key = main.key, style_rule = main.style_rule, state_names = main.state_names, row_style_rule = main.row_style_rule, accessible_name = main.accessible_name, columns = main.columns, item_source = empty, content_key = main.content_key, create_row_cells = main.create_row_cells, is_row_draggable = main.is_row_draggable, get_row_state_names = main.get_row_state_names, list_box = main.list_box, shortcuts = main.shortcuts, list_menu_items = main.list_menu_items } --: is(whole, things.TableElement)
+	return { list_menu_items = page.list_menu_items, title = page.title, style_sheet = page.style_sheet, header_elements = page.header_elements, main_element = whole, sidebar = page.sidebar, dialogs = page.dialogs }
 end
 
 function M.new(browser, pictures, root)
-	--: is(browser, browsers.Window); is(pictures, filling_css.Pictures); is(root, browsers.Element)
+	--: is(browser, browsers.Window); is(pictures, filling_css.GetPictureResource); is(root, browsers.Element)
 	--: returns(Function({ things.Page }, { Boolean }))
 	local worn = nil --: is(worn, Optional(String))
 	return function(page)
 		--: is(page, things.Page)
-		local names, of = { kinds(page.main) }, shared.get(page.style_sheet) or { all = {} } --: is(names, List(String)); is(of, Shared)
+		local names, of = { kinds(page.main_element) }, shared.get(page.style_sheet) or { all = {} } --: is(names, List(String)); is(of, Shared)
 		local side = page.sidebar
 		if side then names[#names + 1] = kinds(side) end
-		for _, one in ipairs(page.top) do names[#names + 1] = kinds(one) end
+		for _, one in ipairs(page.header_elements) do names[#names + 1] = kinds(one) end
 		for _, dialog in ipairs(page.dialogs or {}) do for _, one in ipairs(dialog.children) do names[#names + 1] = kinds(one) end end
 		shared.set(page.style_sheet, of)
 		local key = table.concat(names, ",")

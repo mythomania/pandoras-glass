@@ -31,7 +31,7 @@ local abs, max, min = math.abs, math.max, math.min
 --:   cancel_current_operation = Function({}, { Boolean }),
 --: }
 -- (label, text, area, callback): asks the user to edit the text. area: where the text is going to be, in units of the plane; nil: nowhere.
---: TextPrompt = Function({ String, String, Optional(zoomable_plane.Area), Function({ String }, {}) }, {})
+--: TextPrompt = Function({ String, String, Optional(zoomable_plane.PlaneArea), Function({ String }, {}) }, {})
 -- change_line_width_by_steps(step_count): takes a wider one of LINE_WIDTHS, or a thinner one if step_count is negative.
 -- create_overlay(width): what is seen over a plane of this width.
 -- list_choosers(): for the colors and the line width of what is selected, and of what is drawn next.
@@ -45,7 +45,7 @@ local abs, max, min = math.abs, math.max, math.min
 --:   serialize_state = Function({}, { Json }),
 --:   is_tool_active = Function({}, { Boolean }), is_selection_tool_active = Function({}, { Boolean }),
 --:   has_selection = Function({}, { Boolean }), select_all = Function({}, {}), duplicate_selection = Function({}, {}),
---:   list_item_bounds = Function({}, { List(zoomable_plane.Area) }),
+--:   list_item_bounds = Function({}, { List(zoomable_plane.PlaneArea) }),
 --:   handle_held_key = Function({ String, Boolean, Optional(String) }, { Boolean }),
 --: }
 -- (text, text_size) -> width, height.
@@ -123,7 +123,7 @@ local function item_from_legacy_shape(value, measure)
 	local stop = second_point or start
 	local rectangle, relative_points = dependent_edits.boxed(points) --: is(rectangle, boards.RotatedRectangle)
 	local content = nil --: is(content, Optional(boards.ItemContent))
-	local style = { color = style_sheets.hex(json_validation.expect_number(fields.stroke)), fill = nil, line_width = line_width, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = false } --: is(style, boards.ItemStyle)
+	local style = { color = style_sheets.format_hex_color(json_validation.expect_number(fields.stroke)), fill = nil, line_width = line_width, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = false } --: is(style, boards.ItemStyle)
 	if shape_kind == "pen" then content = { discriminator = "stroke", relative_points = relative_points, is_free = false }
 	elseif shape_kind == "rectangle" or shape_kind == "ellipse" then
 		local width, height = abs(start.x - stop.x), abs(start.y - stop.y)
@@ -131,7 +131,7 @@ local function item_from_legacy_shape(value, measure)
 		local inset = min(line_width, width, height) / 2
 		rectangle = { x = min(start.x, stop.x) + inset, y = min(start.y, stop.y) + inset, width = max(0, width - 2 * inset), height = max(0, height - 2 * inset), turned_radians = 0 }
 		content = { discriminator = "shape", shape = shape_kind == "ellipse" and "ellipse" or "rectangle", text = nil }
-		style.fill = fill >= 2 ^ 24 and style_sheets.hex(fill) or nil
+		style.fill = fill >= 2 ^ 24 and style_sheets.format_hex_color(fill) or nil
 	elseif shape_kind == "arrow" and second_point then
 		content = { discriminator = "line", relative_points = relative_points, source_end = { connected_item_id = nil, has_arrow = false, is_aimed = false }, target_end = { connected_item_id = nil, has_arrow = true, is_aimed = false }, text = nil, is_square = false }
 	elseif shape_kind == "text" then

@@ -35,14 +35,14 @@ local weak = require("web.weak_map")
 local M = {}
 
 --: local Element = browsers.Element
---: local Table = things.Table
+--: local Table = things.TableElement
 --: local Field = fields.Field
 --: Written = { node = Element, thing = things.PageElement }
 --: Native = { write = Function({ Element, String }, {}), put = Function({ Element, Element, Optional(Element) }, {}), draw_over = planes.DrawOver, coalesced = Function({ browsers.PointerEvent }, { List(browsers.PointerEvent) }), when_idle = Function({ Function({}, {}) }, {}),
 --:   texts = Function({ browsers.AbortSignal }, { Function({ List(Written) }, {}) }), select_again = Function({ Element, Field }, {}), note = Function({ Element, Field }, {}), take_focus = Function({ Element, Field }, {}), typed = Function({ Element, Field }, {}) }
 --: extends(Native, matching.Native)
 --: extends(Native, planes.Native)
---: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
+--: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.GetPictureResource), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
 --:   bound = Optional(Function({ controls.Key }, { Boolean })) }
 --: Showing = { keep = Function({}, {}), settle = Function({}, {}), open_menu = Function({ String, Number, Number }, {}) }
 -- A table on the page. shows, active, asked: as it was described last. first: the first line that was seen before that.
@@ -70,15 +70,15 @@ end
 local function asked_of(el)
 	--: is(el, Table)
 	--: returns(Optional(String), Number)
-	local list = el.list
-	local is = list and list:grid()
+	local list = el.list_box
+	local is = list and list:get_grid_control()
 	return is and is.active_item_key, is and is.scroll_request_id or 0
 end
 
 local function shows_of(page)
 	--: is(page, things.Page)
 	--: returns(Optional(String))
-	local main = page.main
+	local main = page.main_element
 	if main.discriminator == "table" then return main.content_key end
 	return nil
 end
@@ -86,10 +86,10 @@ end
 local function is_other_page(was, now)
 	--: is(was, Optional(things.Page)); is(now, things.Page)
 	--: returns(Boolean)
-	if not was or was.style_sheet ~= now.style_sheet or was.main.discriminator ~= now.main.discriminator or was.main.key ~= now.main.key or shows_of(was) ~= shows_of(now) then return true end
-	local main = now.main
+	if not was or was.style_sheet ~= now.style_sheet or was.main_element.discriminator ~= now.main_element.discriminator or was.main_element.key ~= now.main_element.key or shows_of(was) ~= shows_of(now) then return true end
+	local main = now.main_element
 	-- Nothing is there that could stay where it is.
-	if main.discriminator == "table" then return main.source.count_items() == 0 end
+	if main.discriminator == "table" then return main.item_source.count_items() == 0 end
 	return false
 end
 
@@ -146,7 +146,7 @@ function M.new(browser, native, o)
 	end
 	local function range_of(target)
 		--: is(target, Optional(Element))
-		--: returns(Optional(things.Range))
+		--: returns(Optional(things.SliderElement))
 		local thing = thing_at(target)
 		if thing and thing.discriminator == "range" then return thing end
 		return nil
@@ -156,7 +156,7 @@ function M.new(browser, native, o)
 		--: is(target, Optional(browsers.EventTarget))
 		--: returns(Optional(Field))
 		local thing = thing_at(target)
-		if thing and thing.discriminator == "field" then return thing.field end
+		if thing and thing.discriminator == "field" then return thing.text_field end
 		return nil
 	end
 	local function each(selector, act)
@@ -229,9 +229,9 @@ function M.new(browser, native, o)
 	local function update_active(own, had_focus)
 		--: is(own, Shown); is(had_focus, Boolean)
 		--: returns()
-		local list = own.el.list
+		local list = own.el.list_box
 		if not list then return end
-		local is, why = changes.track_reads(own.reader, function() return list:grid() end)
+		local is, why = changes.track_reads(own.reader, function() return list:get_grid_control() end)
 		--: is(is, Optional(controls.ControlProperties))
 		if not is then error(why or "", 0) end
 		local active, asked, node = is.active_item_key, is.scroll_request_id or 0, nil --: is(node, Optional(Element))
@@ -322,7 +322,7 @@ function M.new(browser, native, o)
 			if not thing then return end
 			written[#written + 1] = { node = node, thing = thing }
 			if thing.discriminator ~= "field" then return end
-			local field = thing.field
+			local field = thing.text_field
 			native.select_again(node, field)
 			if not field.is_focus_requested then return end
 			field.is_focus_requested = false
@@ -335,8 +335,8 @@ function M.new(browser, native, o)
 		each("dialog", function(node)
 			local at, dialog = origin(node), browser.HTMLDialogElement.of(node)
 			local from = at and at.from
-			if not dialog or not from or from.discriminator ~= "dialog" or from.dialog.open == dialog.open then return end
-			if from.dialog.open then dialog.showModal() else dialog.close() end
+			if not dialog or not from or from.discriminator ~= "dialog" or from.dialog.is_open == dialog.open then return end
+			if from.dialog.is_open then dialog.showModal() else dialog.close() end
 		end)
 	end
 
@@ -351,7 +351,7 @@ function M.new(browser, native, o)
 		update_drawn()
 		for _, own in pairs(tables) do own.rows:refresh(own.active) end
 		for id, own in pairs(tables) do
-			local list = own.el.list
+			local list = own.el.list_box
 			update_active(own, id == list_with_focus or list ~= nil and list.is_focus_requested)
 			if list then list.is_focus_requested = false end
 		end
@@ -455,7 +455,7 @@ function M.new(browser, native, o)
 		local from = at and at.from
 		if is_closing or all_menus.is_held() or from and from.discriminator == "item" and from.item.is_disabled then e.preventDefault()
 		elseif at and is_control(at) then
-		elseif row and row.table.list and (e.shiftKey or e.detail >= 2) then
+		elseif row and row.table.list_box and (e.shiftKey or e.detail >= 2) then
 			-- Shift and a second press would select text.
 			e.preventDefault()
 			row.node.focus({ preventScroll = true })
@@ -482,15 +482,15 @@ function M.new(browser, native, o)
 		local from = at.from
 		if row and not is_control(at) then
 			-- With these keys, a link is the browser's.
-			local is_link, list = from.discriminator == "thing" and from.page_element.discriminator == "link", row.table.list
+			local is_link, list = from.discriminator == "thing" and from.page_element.discriminator == "link", row.table.list_box
 			if is_link and (e.ctrlKey or e.metaKey or e.altKey) then return end
 			if is_link then e.preventDefault() end
-			local press = list and list:row(row.id).press
+			local press = list and list:get_row_control(row.id).press
 			if press then press(press_of(e)) end
 			return
 		elseif from.discriminator == "item" then
 			-- The menu says whether its submenu is open.
-			if from.item.items then e.preventDefault() end
+			if from.item.list_submenu_items then e.preventDefault() end
 			local is = all_menus.item_at(node)
 			local press = is and is.press
 			if press then press(press_of(e)) end
@@ -501,7 +501,7 @@ function M.new(browser, native, o)
 				if thing.is_disabled then return end
 				local press = thing.press
 				if press then press() end
-				if not thing.menu then return end
+				if not thing.list_menu_items then return end
 				-- The browser would open it as well.
 				e.preventDefault()
 				return all_menus.open(thing, at.node.id, from.id_prefix, nil, nil)
@@ -529,7 +529,7 @@ function M.new(browser, native, o)
 		--: is(node, Optional(Element)); is(is_dragged, Boolean)
 		--: returns(Boolean)
 		local range, input = range_of(node), browser.HTMLInputElement.of(node)
-		if range and input then range.set(input.valueAsNumber / 100, is_dragged) end
+		if range and input then range.set_value(input.valueAsNumber / 100, is_dragged) end
 		return range ~= nil
 	end
 	root.listen.input(function(e)
@@ -569,14 +569,14 @@ function M.new(browser, native, o)
 		local heard, at = {}, origin(node) --: is(heard, List(controls.ControlProperties))
 		if node and node.localName == "figure" then
 			local plane = all_planes.at(node)
-			if plane then heard[#heard + 1] = plane.el.plane:is(plane.el) end
+			if plane then heard[#heard + 1] = plane.el.plane_view:get_control(plane.el) end
 		end
 		local from, list = at and at.from, nil --: is(list, Optional(lists.ListBox))
-		if from and from.discriminator == "row" then list = from.table.list elseif from and from.discriminator == "thing" then
+		if from and from.discriminator == "row" then list = from.table.list_box elseif from and from.discriminator == "thing" then
 			local thing = from.page_element --: is(thing, things.PageElement)
-			if thing.discriminator == "table" then list = thing.list else end
+			if thing.discriminator == "table" then list = thing.list_box else end
 		else end
-		if list then heard[#heard + 1] = list:grid() end
+		if list then heard[#heard + 1] = list:get_grid_control() end
 		local item = all_menus.item_at(node)
 		if item then heard[#heard + 1] = item end
 		for _, is in ipairs(heard) do
@@ -592,19 +592,19 @@ function M.new(browser, native, o)
 		local at, input = origin(e.target), browser.HTMLInputElement.of(e.target)
 		local from = at and at.from
 		if from and from.discriminator == "one" then
-			from.choice_element.set(from.key)
+			from.choice_element.set_selected_key(from.key)
 			reader.on_invalidated(reader)
 		elseif from and from.discriminator == "thing" then
 			local thing, choice = from.page_element, browser.HTMLSelectElement.of(e.target) --: is(thing, things.PageElement)
 			if thing.discriminator == "check" then
-				local set, was = thing.set, thing.checked_state == "true"
+				local set, was = thing.set_checked, thing.checked_state == "true"
 				if input then
 					local checked = input.checked
 					input.checked = was
 					set(checked)
 				end
 			elseif thing.discriminator == "one_of" then
-				local set, was = thing.set, thing.value or ""
+				local set, was = thing.set_selected_key, thing.selected_key or ""
 				if choice then
 					local value = choice.value
 					choice.value = was
@@ -618,7 +618,7 @@ function M.new(browser, native, o)
 		if is_updating then return end
 		local thing, details = thing_at(e.target), browser.HTMLDetailsElement.of(e.target) --: is(thing, Optional(things.PageElement))
 		if thing and thing.discriminator == "unfold" then
-			local set, was = thing.set, thing.open
+			local set, was = thing.set_open, thing.is_open
 			if details and details.open ~= was then set(details.open) end
 		else end
 		settle()
@@ -650,11 +650,11 @@ function M.new(browser, native, o)
 	local function steps_of(id, el, name)
 		--: is(id, String); is(el, Table); is(name, String)
 		--: returns(Optional(Number))
-		local own, list = tables[id], el.list
+		local own, list = tables[id], el.list_box
 		if not own or not list or not MOVES[name] then return nil end
-		local active, index = list:grid().active_item_key, 0
-		if active then index = el.source.find_index_of(active) or 0 end
-		return steps(name, own.rows:across(), is_rtl, own.rows:seen(), index, el.source.count_items())
+		local active, index = list:get_grid_control().active_item_key, 0
+		if active then index = el.item_source.find_index_of(active) or 0 end
+		return steps(name, own.rows:across(), is_rtl, own.rows:seen(), index, el.item_source.count_items())
 	end
 	-- Whether it was taken here; and if not, whether nothing around it is asked any more, either.
 	local function press_on(node, thing, before, key)
@@ -662,15 +662,15 @@ function M.new(browser, native, o)
 		--: returns(Boolean, Boolean)
 		local name = key.key_name or ""
 		if thing.discriminator == "field" then
-			local tell, field = thing.on_editing_ended, thing.field
+			local tell, field = thing.on_editing_ended, thing.text_field
 			if tell and (name == "escape" or name == "enter" and not field:has_lines() and not key.is_repeat) then
 				tell(name)
 				return true, true
 			end
 			return false, keys.is_typing(key, field:has_lines(), field:can_change())
 		elseif thing.discriminator == "table" then
-			local list, by = thing.list, steps_of(node.id, thing, name)
-			local is = list and list:grid()
+			local list, by = thing.list_box, steps_of(node.id, thing, name)
+			local is = list and list:get_grid_control()
 			local hear = is and is.on_key
 			if not is or not hear then return false, false end
 			-- A key that types and that an action is bound to is the action's, as in a window: Space plays the chosen audio file instead of choosing it again. Not in a table of cells, which keeps its keys, nor in a dialog.
@@ -686,7 +686,7 @@ function M.new(browser, native, o)
 		elseif thing.discriminator == "range" then
 			return false, MOVES[name] or name == "home" or name == "end"
 		elseif thing.discriminator == "button" then
-			if thing.menu and not thing.is_disabled and (name == "up" or name == "down") then return all_menus.button_key(thing, node.id, before, key), true end
+			if thing.list_menu_items and not thing.is_disabled and (name == "up" or name == "down") then return all_menus.button_key(thing, node.id, before, key), true end
 		else end
 		if name == "enter" or name == "space" then return key.is_repeat, true end
 		return false, false
@@ -701,7 +701,7 @@ function M.new(browser, native, o)
 			local thing = thing_at(all.item(i)) --: is(thing, Optional(things.PageElement))
 			if thing and thing.discriminator == "button" then
 				local press, is_on, has = thing.press, not thing.is_disabled, false
-				for _, one in ipairs(thing.keys or {}) do has = has or one == name end
+				for _, one in ipairs(thing.shortcuts or {}) do has = has or one == name end
 				if has and is_on then
 					if press then press() end
 					return true
@@ -719,7 +719,7 @@ function M.new(browser, native, o)
 		local inside = node and node.closest("menu")
 		if inside then
 			local menu = all_menus.menu_at(inside)
-			local hear = menu and menu:is().on_key
+			local hear = menu and menu:get_menu_control().on_key
 			return hear ~= nil and hear(key)
 		end
 		local at = origin(target)

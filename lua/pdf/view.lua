@@ -82,7 +82,7 @@ function M.new(options)
 	local self = setmetatable({ options = options, document = options.document, bar = bars.new(), has_fixed_size = false, changes = changes.new(), spots = spots, drawn = drawn, lettered = lettered, waiting = waiting, draws = draws,
 		arranges = arranges, texts = texts, found = found, wanted = "", looked = 0, looking = false, seeks = nil, origin = nil, own_scale = nil, w = 0, h = 0, wide = 0, clock = 0, is_busy = false, is_due = false, is_closed = false,
 		from = nil, to = nil, start = nil, timer = nil, asks = false, own = nil, is = nil, searched = nil, marks = 0, sizes = 0 }, View)
-	--: is(self.own_scale, Optional(Number)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.start, Optional(Point)); is(self.timer, Optional(timers.Timer)); is(self.own, Optional(elements.Element)); is(self.is, Optional(controls.ControlProperties)); is(self.searched, Optional(searching.Searched)); is(self.origin, Optional(Point)); is(self.seeks, Optional(Point)); is(self.has_fixed_size, Optional(Boolean))
+	--: is(self.own_scale, Optional(Number)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.start, Optional(Point)); is(self.timer, Optional(timers.Timer)); is(self.own, Optional(elements.Element)); is(self.is, Optional(controls.ControlProperties)); is(self.searched, Optional(searching.SearchableContent)); is(self.origin, Optional(Point)); is(self.seeks, Optional(Point)); is(self.has_fixed_size, Optional(Boolean))
 	local place = options.ui_state:get_scroll_position("pdf")
 	if not place.item_key and place.item_index == 1 and place.item_offset_px == 0 then place:set_scroll_anchor({ item_key = nil, item_index = 1, item_offset_px = MARGIN, horizontal_offset_px = nil }) end
 	self.searched = searched(self)
@@ -677,7 +677,7 @@ end
 
 function searched(self)
 	--: is(self, View)
-	--: returns(searching.Searched)
+	--: returns(searching.SearchableContent)
 	return { set_search_text = function(text)
 		--: is(text, String)
 		-- While somebody types, each letter counts from where they were at the first.
@@ -698,12 +698,12 @@ function searched(self)
 		end
 		local match = self.found[(at + by - 1) % count + 1]
 		if match then show_match(self, match) end
-	end, state = function()
+	end, get_state = function()
 		self.changes:read("found")
 		self.changes:read("marks")
 		local at = current(self)
 		local match = at and self.found[at]
-		return { count = #self.found, current_match_index = at, is_complete = self.wanted == "" or self.looked >= self.document.count, current_match_text = match and match.said or "" }
+		return { match_count = #self.found, current_match_index = at, is_complete = self.wanted == "" or self.looked >= self.document.count, current_match_text = match and match.said or "" }
 	end }
 end
 
@@ -853,7 +853,7 @@ local function row(child, spot)
 	return setmetatable({ child = child, spot = spot }, Row)
 end
 
-local COLUMN = arrange.grid(nil, 0, MARGIN, MARGIN - GAP)
+local COLUMN = arrange.create_scrolling_grid_layout(nil, 0, MARGIN, MARGIN - GAP)
 
 local function fill(self, items, room, index, offset)
 	--: is(self, View); is(items, elements.LayoutChildren); is(room, elements.AvailableSpace); is(index, Number); is(offset, Number)

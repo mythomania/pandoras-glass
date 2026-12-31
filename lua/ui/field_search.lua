@@ -23,7 +23,7 @@ local MOST_PARTS = 200
 
 function M.new(field, timers)
 	--: is(field, fields.Field); is(timers, timers_of.TimerQueue)
-	--: returns(search.Searched)
+	--: returns(search.SearchableContent)
 	local options = { case = false, word = false, pattern = false } --: is(options, Map(String, Boolean))
 	local on, sought, start = field.edited_text, "", 0
 	local content, all, has_more, is_done = nil, {}, false, true --: is(content, Optional(pieces.PieceTree)); is(all, List(pattern.Match))
@@ -184,11 +184,11 @@ function M.new(field, timers)
 	end
 
 	local function state()
-		--: returns(search.State)
+		--: returns(search.SearchState)
 		field:get_edit_revision()
 		field:colored()
 		up_to_date()
-		return { count = #all, current_match_index = current(), is_complete = is_done and not has_more, current_match_text = "", wrong = wrong }
+		return { match_count = #all, current_match_index = current(), is_complete = is_done and not has_more, current_match_text = "", error_message = wrong }
 	end
 
 
@@ -280,9 +280,9 @@ function M.new(field, timers)
 		return not text:find("[\r\n]") and text or nil
 	end
 
-	local editing = { options = options, check = check, begins = function() start = (on:selection()) end, leaves = leaves, selected = selected, can_replace = function() return field:can_change() end, replace = replace,
-		replace_all = replace_all, go_to_line = go_to_line, count_lines = count_lines }  --: is(editing, search.Editing)
-	local own = { set_search_text = find, move_by_matches = go, state = state, editing = editing } --: is(own, search.Searched)
+	local editing = { is_option_enabled = options, set_option = check, start_at_caret = function() start = (on:selection()) end, create_caret_restorer = leaves, get_selected_text = selected, can_replace = function() return field:can_change() end, replace_current_match = replace,
+		replace_all = replace_all, go_to_line = go_to_line, count_lines = count_lines }  --: is(editing, search.EditableContent)
+	local own = { set_search_text = find, move_by_matches = go, get_state = state, editable_content = editing } --: is(own, search.SearchableContent)
 	return own
 end
 

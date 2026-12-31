@@ -171,7 +171,7 @@ function M.new(o)
 			local surface = nil --: is(surface, Optional(Surface))
 			if from and from.discriminator == "thing" then
 				local thing = from.page_element
-				if thing.discriminator == "document" then surface = o.find(thing.document) else end
+				if thing.discriminator == "document" then surface = o.find(thing.document_name) else end
 			else end
 			if node and surface then
 				local known = nil --: is(known, Optional(One))

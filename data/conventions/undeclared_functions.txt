@@ -446,9 +446,9 @@ lua/text/language.lua: M.maximize M.minimize M.canonical M.script M.covers
 lua/text/layout.lua: break_end Para.offset Para.unchanged Para.cp_index Para.reused_glyphs Para.add_item Para.add_items Para.after_tab Para.reuses Para.shape_piece Para.piece Para.piece_width Para.line_width Para.break_word Para.line_end Para.reused_line Para.intrinsic_width Para.min_width Para.segments Layout.assemble Layout.align_lines Layout.replace Layout.intrinsic_width Layout.min_width Layout.line_direction M.metrics Layout.caret_rect Layout.selection_rects Layout.move_logical Layout.move_visual Layout.line_bounds
 lua/text/system_fonts.lua: return
 lua/text/virtualized_layout.lua: Long.height Long.emphasize Long.line_direction Long.caret_rect Long.hit_line Long.hit_test Long.line_bounds Long.word_at
-lua/ui/adjacent_controls.lua: Beside.hide Beside.hide_until_pointer_moves Beside.call Beside.cancel_press Beside.close_all_popups Beside.run Beside.show_popups Beside.is_drawn Beside.close
+lua/ui/adjacent_controls.lua: AdjacentControls.hide AdjacentControls.hide_until_pointer_moves AdjacentControls.show_without_pointer AdjacentControls.cancel_press AdjacentControls.close_all_popups AdjacentControls.update AdjacentControls.show_popups AdjacentControls.is_drawn AdjacentControls.close
 lua/ui/atspi.lua: Reader.sync Reader.close
-lua/ui/attached_popup.lua: Near.key Near.draw_if_changed Near.is_drawn Near.next_ms Near.close
+lua/ui/attached_popup.lua: AttachedPopup.handle_key AttachedPopup.draw_if_changed AttachedPopup.is_drawn AttachedPopup.get_ms_until_next_event AttachedPopup.close
 lua/ui/compared.lua: comparison.swap Compared.unfollow Compared.swap Compared.close
 lua/ui/desktop_shade.lua: return
 lua/ui/desktop_stillness.lua: return
@@ -459,19 +459,19 @@ lua/ui/grid.lua: Grid.measure
 lua/ui/help_popup.lua: Popup.close Popup.update_popup Popup.is_drawn
 lua/ui/input.lua: Input.hover Input.down Input.move Input.up Input.cancel Input.leave Input.wheel Input.let_go Input.by_pointer Input.field
 lua/ui/key_navigation_steps.lua: return
-lua/ui/layout_functions.lua: M.middle
+lua/ui/layout_functions.lua: M.place_centered
 lua/ui/layouts/column.lua: return
 lua/ui/layouts/grid_areas.lua: return
 lua/ui/layouts/tile_grid.lua: return
 lua/ui/layouts/wrapping_row.lua: return
-lua/ui/list.lua: ListBox.ask
-lua/ui/marking_menu.lua: Menu.is_open Menu.close Menu.next_ms Menu.wait
+lua/ui/list.lua: ListBox.request_focus
+lua/ui/marking_menu.lua: MarkingMenu.is_open MarkingMenu.close MarkingMenu.get_ms_until_shown MarkingMenu.show_if_due
 lua/ui/meaning.lua: Meaning.focus Meaning.show
-lua/ui/menu.lua: Menu.opened Menu.hide
-lua/ui/menu_popup.lua: open Popped.show Popped.is_drawn Popped.next_ms Popped.close
+lua/ui/menu.lua: Menu.get_open_state Menu.close
+lua/ui/menu_popup.lua: open_menu_popup MenuPopup.draw_if_changed MenuPopup.is_drawn MenuPopup.get_ms_until_next_event MenuPopup.close
 lua/ui/offset_drawing.lua: return
 lua/ui/search.lua: Search.close
-lua/ui/select.lua: Select.opened Select.hide
+lua/ui/select.lua: Select.is_open Select.close
 lua/ui/test_window.lua: Trial.settle Trial.need
 lua/ui/text_field.lua: Field.detach Field.text Field.size Field.has_lines Field.can_change Field.go_to_change Field.touched Field.colored Field.recolored Field.get_edit_revision Field.ask
 lua/ui/title_bar.lua: return
@@ -479,7 +479,7 @@ lua/ui/window.lua: Windows.clear_clipboard Windows.tell_places Windows.close_all
 lua/ui/window_border.lua: return
 lua/ui/window_fade.lua: M.new
 lua/ui/window_styles.lua: M.new
-lua/ui/zoomable_plane.lua: Plane.out Plane.get_scale Plane.zoom_again Plane.be_original Plane.ask Plane.yield Plane.keep Plane.cancel_area_selection Plane.cancel_drag Plane.is_selecting_area
+lua/ui/zoomable_plane.lua: PlaneView.create_saved_state PlaneView.get_scale PlaneView.process_pending_zoom PlaneView.reset_zoom PlaneView.request_focus PlaneView.cancel_focus_request PlaneView.accept_area_selection PlaneView.cancel_area_selection PlaneView.cancel_drag PlaneView.is_selecting_area
 lua/unicode/bidi.lua: M.paragraph M.get_level_runs M.line_levels M.get_visual_runs M.visual_order
 lua/unicode/encoding_guess.lua: return
 lua/unicode/folding.lua: return

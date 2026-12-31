@@ -493,7 +493,7 @@ function M.new(o)
 
 	-- Changing ------------------------------------------------------------------------------------
 
-	local function ask_list() if list then list:ask() end end
+	local function ask_list() if list then list:request_focus() end end
 	local function may()
 		if can_change then return true end
 		o.only_looked()
@@ -821,7 +821,7 @@ function M.new(o)
 		return true
 	end
 	local KEPT = { enter = true, f2 = true, delete = true, insert = true } --: is(KEPT, Set(String))
-	local made = lists.new({ name = o.name, source = source, source_queries = o.query_queue:create_queries_for_source(source), choice = choice, open = function(keys)
+	local made = lists.new({ name = o.name, item_source = source, source_queries = o.query_queue:create_queries_for_source(source), list_selection = choice, open_items = function(keys)
 		local key = keys[1]
 		local line = key and line_of(key)
 		if not line then return end
@@ -830,7 +830,7 @@ function M.new(o)
 		if e.is_ctrl_pressed or e.is_super_pressed or e.is_shift_pressed then return false end
 		if e.is_alt_pressed then return e.key_name == "up" or e.key_name == "down" end
 		return KEPT[e.key_name or ""] == true
-	end, copy = function(cut)
+	end, get_copied_text = function(cut)
 		local all = {} --: is(all, List(Entry))
 		for _, one in ipairs(chosen()) do if one.node_type ~= "comment" then all[#all + 1] = one end end
 		if #all == 0 then return nil end
@@ -848,7 +848,7 @@ function M.new(o)
 		end
 		o.show_message((cut and "Cut " or "Copied ") .. said)
 		return text
-	end, paste = paste, level = function(key)
+	end, paste_text = paste, get_tree_position = function(key)
 		local line = line_of(key)
 		if not line then return nil, nil end
 		local level, is_open = { depth = line.level, sibling_index = math.max(1, line.entry.index), sibling_count = line.count }, line.is_expanded --: is(level, controls.TreePosition)

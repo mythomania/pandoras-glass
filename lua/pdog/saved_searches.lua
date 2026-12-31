@@ -536,7 +536,7 @@ function M.new(o)
 					-- Also by what it is, so that "saved" lists them.
 					if not fit and sources.fit(words .. " saved search", folded) then fit = 4 end
 					if fit then
-						local item = { key = at, label = words, secondary_text = "Saved search", run = function() open(at, words) end } --: is(item, palettes.Item)
+						local item = { key = at, label = words, secondary_text = "Saved search", run = function() open(at, words) end } --: is(item, palettes.PaletteItem)
 						out[#out + 1] = { item = item, fit = fit > 3 and fit or nil, opens = at }
 					end
 				end

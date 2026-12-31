@@ -62,7 +62,7 @@ local function packed(around, content)
 	local now, noted, version = content, changes.new(), 1
 	local name = around.resource.name
 	local view = { page = function()
-		return { title = name, style_sheet = around.get_theme("text", around.resource).document.sheet, top = {}, main = { discriminator = "group", key = "nothing", children = {} } }
+		return { title = name, style_sheet = around.get_theme("text", around.resource).document.sheet, header_elements = {}, main_element = { discriminator = "group", key = "nothing", children = {} } }
 	end, size = function() return WIDE, MOST_HIGH end, close = function(tell) tell() end, serialize_state = function() return { discriminator = "object", fields = {} } end, actions = function() return {} end, check_for_changes = way.do_nothing, reload = function(tell)
 		if not now then
 			version = version + 1
@@ -128,7 +128,7 @@ function M.new(o)
 			end
 			--: is(said, scopes.Done)
 			local function asking(sheet)
-				--: is(sheet, looks.Sheet)
+				--: is(sheet, looks.StyleSheet)
 				--: returns(List(things.PageElement))
 				local address, out, choices = asked, {}, {} --: is(out, List(things.PageElement)); is(choices, List(things.PageElement))
 				if not address or not web then return out end
@@ -240,10 +240,10 @@ function M.new(o)
 				if is_text then
 					if is_large then
 						local top = {} --: is(top, List(things.PageElement))
-						for i, one in ipairs(page.top) do top[i] = one end
+						for i, one in ipairs(page.header_elements) do top[i] = one end
 						top[#top + 1] = { discriminator = "text", key = "large", style_rule = page.style_sheet.trouble, text = "Large file: opened as text." }
 						top[#top + 1] = { discriminator = "group", key = "large ways", style_rule = page.style_sheet.both, children = { { discriminator = "button", key = "as_formatted", style_rule = page.style_sheet.choice, text = around.label("as_formatted"), press = function() choose("formatted") end } } }
-						return { title = page.title, style_sheet = page.style_sheet, top = top, main = page.main }
+						return { title = page.title, style_sheet = page.style_sheet, header_elements = top, main_element = page.main_element }
 					end
 					return page
 				end
@@ -255,9 +255,9 @@ function M.new(o)
 					end)
 				end
 				local top = {} --: is(top, List(things.PageElement))
-				for i, one in ipairs(page.top) do top[i] = one end
+				for i, one in ipairs(page.header_elements) do top[i] = one end
 				for _, one in ipairs(asking(page.style_sheet)) do top[#top + 1] = one end
-				return { title = page.title, style_sheet = document.sheet, top = top, main = { discriminator = "document", key = "document", document = "document", label = around.resource.name } }
+				return { title = page.title, style_sheet = document.sheet, header_elements = top, main_element = { discriminator = "document", key = "document", document_name = "document", accessible_name = around.resource.name } }
 			end, documents = function() return draw(look()).shown end, size = function()
 				if is_text then return text.size() end
 				local high = draw(look()).high(WIDE, MOST_HIGH)

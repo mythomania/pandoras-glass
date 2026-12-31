@@ -3,39 +3,39 @@
 --
 --   lays.of(lay) -> arrangement (ui.layouts.layout_interface); always the same one for the same table
 --   lays.NONE: the default if a look doesn't specify one: children below each other
-local across = require("ui.layouts.wrapping_row")
-local down = require("ui.layouts.column")
-local places = require("ui.layouts.grid_areas")
-local tiles = require("ui.layouts.tile_grid")
-local types = require("ui.layouts.layout_interface")
+local wrapping_row = require("ui.layouts.wrapping_row")
+local column = require("ui.layouts.column")
+local grid_areas = require("ui.layouts.grid_areas")
+local tile_grid = require("ui.layouts.tile_grid")
+local layout_interface = require("ui.layouts.layout_interface")
 
 local M = {}
 
---: LayoutStyle = OneOf(down.Down, across.Across, places.Places, tiles.Tiles)
+--: LayoutStyle = OneOf(column.ColumnStyle, wrapping_row.WrappingRowStyle, grid_areas.GridAreasStyle, tile_grid.TileGridStyle)
 
-local made = {}
---: is(made, Map(LayoutStyle, types.Arrangement))
+local layouts_by_style = {}
+--: is(layouts_by_style, Map(LayoutStyle, layout_interface.Layout))
 
-local function make(lay)
-	--: is(lay, LayoutStyle)
-	--: returns(types.Arrangement)
-	if lay.discriminator == "down" then return down(lay)
-	elseif lay.discriminator == "across" then return across(lay)
-	elseif lay.discriminator == "places" then return places(lay)
-	else return tiles(lay) end
+local function create_layout(layout_style)
+	--: is(layout_style, LayoutStyle)
+	--: returns(layout_interface.Layout)
+	if layout_style.discriminator == "down" then return column(layout_style)
+	elseif layout_style.discriminator == "across" then return wrapping_row(layout_style)
+	elseif layout_style.discriminator == "places" then return grid_areas(layout_style)
+	else return tile_grid(layout_style) end
 end
 
-M.NONE = down({ discriminator = "down" })
+M.DEFAULT_LAYOUT = column({ discriminator = "down" })
 
-function M.layout_from_style(lay)
-	--: is(lay, LayoutStyle)
-	--: returns(types.Arrangement)
-	local known = made[lay]
-	if not known then
-		known = make(lay)
-		made[lay] = known
+function M.get_layout(layout_style)
+	--: is(layout_style, LayoutStyle)
+	--: returns(layout_interface.Layout)
+	local layout = layouts_by_style[layout_style]
+	if not layout then
+		layout = create_layout(layout_style)
+		layouts_by_style[layout_style] = layout
 	end
-	return known
+	return layout
 end
 
 return M

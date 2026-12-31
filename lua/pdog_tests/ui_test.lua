@@ -73,7 +73,7 @@ local function box(list, w, h, _, status)
 end
 --: is(box, elements.DrawFunction)
 
-local COLUMN = arrange.column(4)
+local COLUMN = arrange.create_column_layout(4)
 local function column(children)
 	--: is(children, List(elements.Element))
 	--: returns(elements.Element)
@@ -125,7 +125,7 @@ local function boxes(count, kept, place)
 		if heights[key] == -1 then error("broken", 0) end
 		return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = heights[key] or 40 }
 	end
-	local view = { discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.lines,
+	local view = { discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.scrolling_list_layout,
 		scroll_position = place and kept:get_scroll_position(place) }
 	--: is(view, elements.ViewElement)
 	local made = { root = function() return view end, set = function(key, height)
@@ -605,7 +605,7 @@ function T.items_that_are_not_here_yet()
 		--: returns(elements.Element)
 		return words("item " .. index .. " is on its way")
 	end
-	local view = { discriminator = "view", key = "v", item_source = source, create_item_element = item, create_placeholder = waiting, scrolling_layout = arrange.lines }
+	local view = { discriminator = "view", key = "v", item_source = source, create_item_element = item, create_placeholder = waiting, scrolling_layout = arrange.scrolling_list_layout }
 	--: is(view, elements.ViewElement)
 	local t = start(function() return view end)
 	eq(next(asked), nil)
@@ -705,16 +705,16 @@ function T.what_is_chosen_shared_or_not()
 		--: is(in_kept, keeping.UiState)
 		--: is(name, String)
 		local choice = in_kept:get_list_selection("songs")
-		local list = lists.new({ name = "List", source = source, source_queries = in_kept:get_item_query_queue():create_queries_for_source(source), choice = choice,
-			open = function() end })
+		local list = lists.new({ name = "List", item_source = source, source_queries = in_kept:get_item_query_queue():create_queries_for_source(source), list_selection = choice,
+			open_items = function() end })
 		local function row(key)
 			--: is(key, String)
 			--: returns(elements.Element)
 			return { discriminator = "drawing", key = "row", draw = box, draw_arguments = { choice:is_key_selected(key) and 1 or 0 },
-				width = 0, height = 20, control = list:option(key) }
+				width = 0, height = 20, control = list:get_option_control(key) }
 		end
 		return start(function()
-			return { discriminator = "view", key = "v", item_source = source, create_item_element = row, scrolling_layout = arrange.lines, control = list:is() }
+			return { discriminator = "view", key = "v", item_source = source, create_item_element = row, scrolling_layout = arrange.scrolling_list_layout, control = list:get_list_control() }
 		end, kept:get_scoped_state(name)), choice
 	end
 	local one, choice = ui(kept, "one")
@@ -746,10 +746,10 @@ function T.beside_a_view_as_high_as_its_items()
 		told:read("high")
 		return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = high }
 	end
-	local column = arrange.column(0)
+	local column = arrange.create_column_layout(0)
 	local t = start(function()
 		return elements.create_single_element_view({ discriminator = "group", layout_manager = column, children = { elements.create_part("grower", grower, ""),
-			{ discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.lines, scroll_bar_state = inner_bar, should_fit_content = true } } }, arrange.lines, bar, false)
+			{ discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.scrolling_list_layout, scroll_bar_state = inner_bar, should_fit_content = true } } }, arrange.scrolling_list_layout, bar, false)
 	end)
 	local below = t.ui.hub.by_path["/all/all/v"] or error("no view", 0)
 	eq(below.y, 20)
@@ -762,7 +762,7 @@ end
 -- What is below something that gets higher stays where it is in the window, wherever it was scrolled to, and also if all of it is one thing.
 function T.what_is_above_a_view_moves_nothing_in_it()
 	--: returns()
-	local high, told, sheet = 20, changes.new(), looks.sheet({})
+	local high, told, sheet = 20, changes.new(), looks.create_style_sheet({})
 	local function above()
 		--: returns(elements.Element)
 		told:read("high")
@@ -778,11 +778,11 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 		end
 		local source = { count_items = function() return 1 end, find_key_at = function() return "all" end, find_index_of = function() return 1, true end, get_name = function(key) return key end }
 		--: is(source, controls.ItemSource)
-		local column = arrange.column(0, { 0, 1 })
+		local column = arrange.create_column_layout(0, { 0, 1 })
 		local t = start(function()
 			told:read("all")
 			return { discriminator = "group", layout_manager = column, children = { elements.create_part("above", above, ""),
-				{ discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.lines, anchored_style_sheet = sheet } } }
+				{ discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.scrolling_list_layout, anchored_style_sheet = sheet } } }
 		end)
 		local function y_of()
 			--: returns(Number)
@@ -842,9 +842,9 @@ function T.what_grows_in_a_view_after_it_changed_while_it_was_filled()
 		--: returns(elements.Element)
 		return { discriminator = "drawing", width = 0, height = 20, draw = box, draw_arguments = {} }
 	end
-	local inner = { discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.lines, scroll_bar_state = inner_bar, should_fit_content = true }
+	local inner = { discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.scrolling_list_layout, scroll_bar_state = inner_bar, should_fit_content = true }
 	--: is(inner, elements.Element)
-	local t = start(function() return elements.create_single_element_view(column({ column({ inner }) }), arrange.lines, bar, true) end)
+	local t = start(function() return elements.create_single_element_view(column({ column({ inner }) }), arrange.scrolling_list_layout, bar, true) end)
 	local function high()
 		--: returns(Number)
 		local view = t.ui.root.nodes[1] or error("no view", 0)

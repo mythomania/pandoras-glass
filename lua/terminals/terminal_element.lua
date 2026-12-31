@@ -65,7 +65,7 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 
 -- How far a wheel scrolls for each time that a program is told of it, logical pixels.
 local WHEEL = 54
-local WHOLE = arranges.padded_with_background(0, 0)
+local WHOLE = arranges.create_padded_layout(0, 0)
 local SIZE_MS, DRAG_MS = 60, 50
 -- How many rows more than are seen are fetched.
 local AHEAD = 200
@@ -575,7 +575,7 @@ end
 
 local function searched_of(self)
 	--: is(self, Part)
-	--: returns(searching.Searched)
+	--: returns(searching.SearchableContent)
 	return { set_search_text = function(text)
 		self.found_before = nil
 		find(self, text)
@@ -587,12 +587,12 @@ local function searched_of(self)
 		end
 		self.origin = nil
 		if #self.hits > 0 then bring(self, ((self.at or 1) - 1 - by) % #self.hits + 1) end
-	end, state = function()
+	end, get_state = function()
 		self.changes:read("found")
 		local at, count = self.at, #self.hits
 		local hit = at and self.hits[at]
 		local row = hit and row_at(self, hit.row)
-		return { count = count, current_match_index = at and count - at + 1, is_complete = self.finding == nil or self.is_all, current_match_text = row and rows.text_from_runs(row.stretches) or "" }
+		return { match_count = count, current_match_index = at and count - at + 1, is_complete = self.finding == nil or self.is_all, current_match_text = row and rows.text_from_runs(row.stretches) or "" }
 	end }
 end
 
@@ -827,7 +827,7 @@ function M.new(terminal, options)
 	--: is(self.fetching, Optional(results.Operation)); is(self.sizing, Optional(timers.Timer)); is(self.dragging, Optional(timers.Timer)); is(self.selection, Optional(Selection)); is(self.start, Optional(Place)); is(self.finger_y, Optional(Number))
 	--: is(self.seen, List(Seen)); is(self.draws, List(elements.DrawFunction)); is(self.images, Map(terminals.PictureData, Known)); is(self.trouble, Optional(String)); is(self.is, Optional(controls.ControlProperties))
 	--: is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.following, Optional(results.Operation)); is(self.arrange, Optional(elements.LayoutManager))
-	--: is(self.finding, Optional(String)); is(self.found_before, Optional(String)); is(self.hits, List(Hit)); is(self.at, Optional(Number)); is(self.origin, Optional(Number)); is(self.began, Optional(Number)); is(self.searched, Optional(searching.Searched))
+	--: is(self.finding, Optional(String)); is(self.found_before, Optional(String)); is(self.hits, List(Hit)); is(self.at, Optional(Number)); is(self.origin, Optional(Number)); is(self.began, Optional(Number)); is(self.searched, Optional(searching.SearchableContent))
 	self.searched = searched_of(self)
 	self.following = terminal.follow({
 		on_started = function()

@@ -45,7 +45,7 @@ local M = {}
 --: Since = { of = Function({ String, earlier.PreviousContentCallback }, { Optional(Function({}, {})) }), later = Function({ Function({}, {}) }, {}) }
 --: Coloring = { since = Optional(Since), outliner = Optional(colorers.Colorer), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
 -- is_shared: other windows of the file show the same text, with the same changes.
---: Text = { is_shared = Boolean, tools = Optional(List(way.Tool)), field = fields.Field, page = Function({ looks.Sheet, List(things.PageElement) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.PageElement) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
+--: Text = { is_shared = Boolean, tools = Optional(List(way.Tool)), field = fields.Field, page = Function({ looks.StyleSheet, List(things.PageElement) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.StyleSheet }, { List(things.PageElement) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- show: what differs from the file is another now. mark: the text of the last commit reads otherwise. closed: nothing is written any more.
 --: View_ = { around = way.ViewerContext, field = fields.Field, show = Function({}, {}), mark = Function({}, {}), is_changed = Function({}, { Boolean }), recoded = Function({}, {}), look_again = Function({ Optional(String), Boolean, Optional(Boolean) }, {}) }
@@ -432,13 +432,13 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	end
 	local shows = nil --: is(shows, Optional(elements.TextFieldDisplayOptions))
 	local function top(sheet)
-		--: is(sheet, looks.Sheet)
+		--: is(sheet, looks.StyleSheet)
 		--: returns(List(things.PageElement))
 		noted:read("trouble")
 		local out, now = s.encoding.top(sheet.trouble), s.trouble --: is(out, List(things.PageElement))
 		local why = applied and applied.problem()
 		if why then out[#out + 1] = { discriminator = "text", key = "problem", style_rule = sheet.trouble, text = why } end
-		if now then out[#out + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.trouble, text = now, live = "alert" } end
+		if now then out[#out + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.trouble, text = now, live_region_politeness = "alert" } end
 		local choices = {} --: is(choices, List(String))
 		if s.theirs then
 			noted:read("unsaved")
@@ -454,7 +454,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		return out
 	end
 	told({ tools = can_write and { tool } or nil, is_shared = file.at ~= "", field = on, saved = own, top = top, page = function(sheet, more)
-		--: is(sheet, looks.Sheet); is(more, List(things.PageElement))
+		--: is(sheet, looks.StyleSheet); is(more, List(things.PageElement))
 		local above, set = top(sheet), around.get_theme("text", around.resource).editor
 		for _, one in ipairs(more) do above[#above + 1] = one end
 		local numbers, guides, place = set.line_numbers.value, set.indent_guides.value, set.cursor_position.value
@@ -466,7 +466,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		local now = { should_wrap_lines = set.wrap_lines.value, has_indentation_guides = guides, has_visible_whitespace = set.visible_whitespace.value, has_selection_match_highlights = set.selection_match_highlights.value, is_cursor_position_visible = place, is_cursor_position_always_visible = set.cursor_position_always_visible.value } --: is(now, elements.TextFieldDisplayOptions)
 		local old = shows
 		if not old or old.should_wrap_lines ~= now.should_wrap_lines or old.has_indentation_guides ~= now.has_indentation_guides or old.has_visible_whitespace ~= now.has_visible_whitespace or old.has_selection_match_highlights ~= now.has_selection_match_highlights or old.is_cursor_position_visible ~= now.is_cursor_position_visible or old.is_cursor_position_always_visible ~= now.is_cursor_position_always_visible then shows = now end
-		return { title = around.resource.name, style_sheet = sheet, top = above, main = { discriminator = "field", key = "text", label = around.resource.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, should_indent_wrapped_lines = is_code, numbers = numbers, display_options = shows } }
+		return { title = around.resource.name, style_sheet = sheet, header_elements = above, main_element = { discriminator = "field", key = "text", accessible_name = around.resource.name, text_field = on, font_family = is_code and "fixed" or nil, tab_width = is_code and TAB or nil, should_indent_wrapped_lines = is_code, has_line_numbers = numbers, display_options = shows } }
 	end, is_troubled = function()
 		noted:read("trouble")
 		return s.trouble ~= nil or #s.encoding.top(nil) > 0

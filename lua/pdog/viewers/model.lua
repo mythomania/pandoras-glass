@@ -335,13 +335,13 @@ function M.new(o)
 				noted:read("camera")
 				local camera = opened.cameras[standing]
 				return camera and camera.name or nil
-			end, is_kept = function() return false end, clear = nil, field = nil, groups = function()
+			end, is_always_visible = function() return false end, clear_value = nil, text_field = nil, list_groups = function()
 				noted:read("camera")
 				local choices = { { id = "0", label = "Orbit", is_checked = standing == 0 } }
-				--: is(choices, List(choosers.Choice))
+				--: is(choices, List(choosers.ChooserChoice))
 				for index, camera in ipairs(opened.cameras) do choices[#choices + 1] = { id = ("%d"):format(index), label = camera.name, is_checked = standing == index } end
 				return { { label = "", discriminator = "one", choices = choices } }
-			end, pick = function(id)
+			end, select_choice = function(id)
 				if id == "0" then return reset() end
 				for index in ipairs(opened.cameras) do if id == ("%d"):format(index) then return stand(index) end end
 			end }
@@ -400,7 +400,7 @@ function M.new(o)
 					top[#top + 1] = { discriminator = "text", key = "still", style_rule = sheet.trouble, text = STILL }
 					top[#top + 1] = { discriminator = "group", key = "still ways", style_rule = sheet.both, children = { { discriminator = "button", key = "model_load_anyway", style_rule = sheet.choice, text = around.label("model_load_anyway"), press = load } } }
 				end
-				return { title = name, style_sheet = sheet, top = top, main = { discriminator = "document", key = "model", document = "model", label = name } }
+				return { title = name, style_sheet = sheet, header_elements = top, main_element = { discriminator = "document", key = "model", document_name = "model", accessible_name = name } }
 			end, documents = function() return document end, size = function(w, h)
 				return min(WIDE, w or WIDE), min(HIGH, h or HIGH)
 			end, zoom = function(by)

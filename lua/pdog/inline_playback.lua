@@ -46,7 +46,7 @@ local M = {}
 --:   length = Function({}, { Number }),
 --:   problem = Function({}, { Optional(String) }),
 --:   read_audio_analysis = Function({}, { Optional(Look) }),
---:   peaks = Function({}, { Optional(toolbars.Wave) }),
+--:   peaks = Function({}, { Optional(toolbars.Waveform) }),
 --:   about = Optional(Function({}, { Map(String, String) })),
 --: }
 --: Wanted = {
@@ -347,9 +347,9 @@ function M.new(around, voices, host, stage)
 	end
 	local function button(id, sign, text, least)
 		--: is(id, String); is(sign, String); is(text, String); is(least, Optional(Number))
-		--: returns(toolbars.Button)
+		--: returns(toolbars.ToolbarButton)
 		local key = around.key(id)
-		local new = { discriminator = "button", id = id, sign = sign, label = key and text .. " (" .. key .. ")" or text, min_toolbar_width_px = least } --: is(new, toolbars.Button)
+		local new = { discriminator = "button", id = id, icon_name = sign, label = key and text .. " (" .. key .. ")" or text, min_toolbar_width_px = least } --: is(new, toolbars.ToolbarButton)
 		return new
 	end
 	local function position(now)
@@ -415,32 +415,32 @@ function M.new(around, voices, host, stage)
 		if is_playing(now) and not now.dragged then next_frame(whole * 1000 / FINEST) end
 		return min(1, position(now) / whole)
 	end
-	local timeline = { discriminator = "slider", id = "timeline", label = "Position", live = share_now, value = function()
+	local timeline = { discriminator = "slider", id = "timeline", label = "Position", get_live_value = share_now, get_value = function()
 		local now = current
 		return now and length(now) > 0 and min(1, position(now) / length(now)) or 0
-	end, text = function()
+	end, get_value_text = function()
 		local now = current
 		return clock(now and position(now) or 0)
-	end, set = function(value, is_dragged)
+	end, set_value = function(value, is_dragged)
 		local now = current
 		if now then seek(now, value, is_dragged) end
-	end, tip = function(value)
+	end, get_tip = function(value)
 		local now = current
-		return { text = clock(value * (now and length(now) or 0)), picture = nil }
-	end, peaks = function()
+		return { text = clock(value * (now and length(now) or 0)), image = nil }
+	end, get_waveform = function()
 		local voice = current and current.voice
 		return voice and voice.peaks() or nil
-	end } --: is(timeline, toolbars.Slider)
-	local volume = { discriminator = "slider", id = "volume", label = "Volume", width_px = 72, value = function()
+	end } --: is(timeline, toolbars.ToolbarSlider)
+	local volume = { discriminator = "slider", id = "volume", label = "Volume", width_px = 72, get_value = function()
 		local now = current
 		return now and not now.is_muted and now.volume or 0
-	end, text = function()
+	end, get_value_text = function()
 		local now = current
 		return percent(now and not now.is_muted and now.volume or 0)
-	end, set = function(value, is_dragged)
+	end, set_value = function(value, is_dragged)
 		local now = current
 		if now then set_volume(now, value, not is_dragged) end
-	end, tip = function(value) return { text = percent(value), picture = nil } end, min_toolbar_width_px = 330 } --: is(volume, toolbars.Slider)
+	end, get_tip = function(value) return { text = percent(value), image = nil } end, min_toolbar_width_px = 330 } --: is(volume, toolbars.ToolbarSlider)
 	-- Only what draws them reads "levels" (ui.toolbar's `levels`), so nothing else is made anew with them.
 	local function levels_now()
 		-- "now": after a pause nothing moves, until it plays again.
@@ -455,13 +455,13 @@ function M.new(around, voices, host, stage)
 		local whole = clock(length(now))
 		local out = { button("play_pause", is_playing(now) and "pause" or "play", is_playing(now) and "Pause" or "Play", nil), button("previous_audio", "step_back", around.label("previous_audio"), 440),
 			button("next_audio", "step_forward", around.label("next_audio"), 440), timeline,
-			{ discriminator = "text", id = "time", text = clock(position(now)) .. " / " .. whole, widest = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") },
+			{ discriminator = "text", id = "time", text = clock(position(now)) .. " / " .. whole, widest_text = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") },
 			button("mute", (now.is_muted or now.volume == 0) and "no_sound" or "sound", now.is_muted and "Unmute" or around.label("mute"), nil), volume,
-			{ discriminator = "text", id = "name", text = now.name, widest = now.name, min_toolbar_width_px = 640 }, button("close_player", "close", around.label("close_player"), nil) } --: is(out, List(toolbars.ToolbarItem))
+			{ discriminator = "text", id = "name", text = now.name, widest_text = now.name, min_toolbar_width_px = 640 }, button("close_player", "close", around.label("close_player"), nil) } --: is(out, List(toolbars.ToolbarItem))
 		-- A click on what moves plays or pauses, as in the file's own window; the button beside it goes to the next kind, also from none.
 		local kind = voices.display().visualization_type
 		if kind ~= "none" then
-			table.insert(out, #out - 1, { discriminator = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", visualization_type = kind, width_px = WIDE, values = levels_now, min_toolbar_width_px = 600 })
+			table.insert(out, #out - 1, { discriminator = "levels", id = "levels", action_id = "play_pause", label = is_playing(now) and "Pause" or "Play", visualization_type = kind, width_px = WIDE, get_values = levels_now, min_toolbar_width_px = 600 })
 		end
 		table.insert(out, #out - 1, button("next_visualization", "levels", around.label("next_visualization"), 560))
 		return out

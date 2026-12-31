@@ -32,7 +32,7 @@ local way = require("pdog.viewer")
 local M = {}
 
 --: Options = { around = way.ViewerContext, language = Optional(String), saved = Map(String, json.Json) }
---: Encoded = { use = Function({ way.ViewerContext }, {}), earlier = Function({ String }, { Optional(String) }), read = Function({ Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {}), replace = Function({ pieces.PieceTree, text_files.Form, Function({ results.Result(Boolean), Boolean }, {}) }, {}), bytes = Function({ String }, { String }), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.EncodingInfo, String }), ended = Function({ Optional(encodings.EncodingInfo) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.Rule) }, { List(things.PageElement) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
+--: Encoded = { use = Function({ way.ViewerContext }, {}), earlier = Function({ String }, { Optional(String) }), read = Function({ Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {}), replace = Function({ pieces.PieceTree, text_files.Form, Function({ results.Result(Boolean), Boolean }, {}) }, {}), bytes = Function({ String }, { String }), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.EncodingInfo, String }), ended = Function({ Optional(encodings.EncodingInfo) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.StyleRule) }, { List(things.PageElement) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
 
 local EXCERPT = 40
 
@@ -218,7 +218,7 @@ function M.new(o)
 			if count > 0 then
 				out[#out + 1] = { discriminator = "text", key = "encoding_broken", style_rule = rule, text = (count == 1 and "1 byte isn't" or count .. " bytes aren't") .. " valid in " .. text_files.label(id) .. ". Saving keeps " .. (count == 1 and "it" or "them") .. " as in the file." }
 			end
-			out[#out + 1] = { discriminator = "one_of", key = "encoding", label = "Encoding", source = source, value = id, set = choose }
+			out[#out + 1] = { discriminator = "one_of", key = "encoding", accessible_name = "Encoding", item_source = source, selected_key = id, set_selected_key = choose }
 			return out
 		end, is_other = function()
 			noted:read("encoding")

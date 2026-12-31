@@ -23,7 +23,7 @@ local toolbars = require("ui.toolbar")
 --:   after = Function({}, { String }),
 --:   display = Function({}, { moving_levels.Display }),
 --:   show = Function({ String }, {}),
---:   peaks = Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) }),
+--:   peaks = Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Waveform) }),
 --: }
 
 return function(o)

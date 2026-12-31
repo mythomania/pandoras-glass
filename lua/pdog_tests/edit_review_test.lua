@@ -23,9 +23,9 @@ local function start(set)
 	local kept, clock = keeping.new(nil), { now = 0 } --: is(clock, trials.Clock)
 	local own = reviews.new({ set = set, now_ms = function() return clock.now end, ui_state = kept, name = function(address) return address end, colors = function() return nil end, code = function() return nil end })
 	local person = { is_right_to_left = false, get_text_style = function() return style end } --: is(person, elements.UserPreferences)
-	local sheet = looks.sheet({ page = { fill = looks.color("paper", 0xffffffff), color = looks.color("ink", 0xff000000) } })
+	local sheet = looks.create_style_sheet({ page = { background_color = looks.create_color("paper", 0xffffffff), text_color = looks.create_color("ink", 0xff000000) } })
 	local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, clock = clock, w = 1200, h = 600,
-		root = shown.new({ person = person, ui_state = kept, page = function() return { title = "Rename", style_sheet = sheet, top = { { discriminator = "text", key = "status", text = own:status() } }, main = own:main(), sidebar = own:create_side_panel() } end }) })
+		root = shown.new({ person = person, ui_state = kept, page = function() return { title = "Rename", style_sheet = sheet, header_elements = { { discriminator = "text", key = "status", text = own:status() } }, main_element = own:main(), sidebar = own:create_side_panel() } end }) })
 	return t, own
 end
 
@@ -45,7 +45,7 @@ function T.choosing_what_is_applied()
 	t:press("checkbox", "a.txt") eq(own:status(), "1 of 3 changes in 1 file")
 	-- Selecting a row shows its text there, and doesn't change what is chosen.
 	own:show("entry 3 2") t:settle() eq(text_shown(), "\tONE\n") eq(assert(own.field).edited_text.caret, 1) eq(own:checked("entry 3 2"), "true")
-	assert(own.list):ask() t:settle()
+	assert(own.list):request_focus() t:settle()
 	t:key("space") eq(own:status(), "No changes selected") eq(text_shown(), b)
 	t:key("space") t:key("up") t:key("up") eq(text_shown(), a)
 	eq(assert((edit_set.compute_resulting_contents(own.set, own:get_selected_entries())))[2], "\tONE\n")

@@ -54,7 +54,7 @@ function M.new(viewing, options)
 	--: is(known, Map(String, elements.Element))
 	local all = {} --: is(all, List(controls.ControlProperties))
 	local self = setmetatable({ has_fixed_size = false, asks = false, controls = all, bar = options.borrowed and options.borrowed.bar or bars.new(), known = known, viewing = viewing, options = options, spots = spots, draws = draws, arranges = arranges, fills = fills, h = 0, start = nil, timer = nil, seeks = nil, origin = nil, looking = nil, searched = nil }, Part)
-	--: is(self.has_fixed_size, Optional(Boolean)); is(self.start, Optional(viewings.Point)); is(self.timer, Optional(timers.Timer)); is(self.seeks, Optional(viewings.Point)); is(self.origin, Optional(viewings.Point)); is(self.looking, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched))
+	--: is(self.has_fixed_size, Optional(Boolean)); is(self.start, Optional(viewings.Point)); is(self.timer, Optional(timers.Timer)); is(self.seeks, Optional(viewings.Point)); is(self.origin, Optional(viewings.Point)); is(self.looking, Optional(timers.Timer)); is(self.searched, Optional(searching.SearchableContent))
 	self.searched = searched(self)
 	return self
 end
@@ -282,16 +282,16 @@ end
 
 function searched(self)
 	--: is(self, Part)
-	--: returns(searching.Searched)
+	--: returns(searching.SearchableContent)
 	local wanted = ""
 	-- What is searched is what is seen: our own, or an engine's.
 	local function engine()
-		--: returns(Optional(searching.Searched))
+		--: returns(Optional(searching.SearchableContent))
 		local borrowed = self.options.borrowed
 		return borrowed and borrowed:is_shown() and borrowed.searched or nil
 	end
 	local before = nil
-	--: is(before, Optional(searching.Searched))
+	--: is(before, Optional(searching.SearchableContent))
 	local function find(text)
 		--: is(text, String)
 		--: returns()
@@ -312,7 +312,7 @@ function searched(self)
 		self.origin = nil
 		local key = self.viewing:next(by, here(self))
 		if key then self:show(key) end
-	end, state = function()
+	end, get_state = function()
 		local borrowed, other = self.options.borrowed, engine()
 		if borrowed then borrowed.changes:read("") end
 		if other ~= before then
@@ -320,11 +320,11 @@ function searched(self)
 			before = other
 			self.options.ui_state:get_timer_queue():schedule_after(0, function() find(wanted) end)
 		end
-		if other then return other.state() end
+		if other then return other.get_state() end
 		local count, at, is_done = self.viewing:found_now()
 		-- The document has changed since.
 		if not is_done and not self.looking then self.looking = self.options.ui_state:get_timer_queue():schedule_after(0, function() look(self) end) end
-		return { count = count, current_match_index = at, is_complete = is_done, current_match_text = at and self.viewing:around_found(at) or "" }
+		return { match_count = count, current_match_index = at, is_complete = is_done, current_match_text = at and self.viewing:around_found(at) or "" }
 	end }
 end
 
@@ -577,7 +577,7 @@ function Part:element(key, grows)
 			return noted(child, spot)
 		end }
 		--: is(own, elements.LayoutChildren)
-		return arrange.lines.place_visible_items(own, room, index, offset)
+		return arrange.scrolling_list_layout.place_visible_items(own, room, index, offset)
 	end, find_item_delta_for_key = function() return nil end }
 	--: is(lines, elements.ScrollingLayout)
 	local fitted = {

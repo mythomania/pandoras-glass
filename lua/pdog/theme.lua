@@ -22,7 +22,7 @@ local markings = require("ui.marking_menu")
 
 local M = {}
 
-local color = looks.color
+local color = looks.create_color
 -- How far what is around letters goes, in parts of their size; times the look's own.
 local HALO = 0.14
 local floor, max, min = math.floor, math.max, math.min
@@ -40,10 +40,10 @@ local floor, max, min = math.floor, math.max, math.min
 --:   layout = Map(String, String),
 --: }
 -- For a document that lua/pages draws. The sheet is for what is around it. raised: behind code and headings of tables. letters: a factor for their size. own_paper: how opaque the background is that a document brings along itself, 0 to 1: all of it, unless the settings say how opaque windows are.
---: Document = { sheet = looks.Sheet, ink = Number, pale = Number, line = Number, accent = Number, raised = Number, letters = Number, own_paper = Number, halo = Optional({ color = Number, wide = Number }) }
+--: Document = { sheet = looks.StyleSheet, ink = Number, pale = Number, line = Number, accent = Number, raised = Number, letters = Number, own_paper = Number, halo = Optional({ color = Number, wide = Number }) }
 -- opaque: the colors of a control that lies over other text.
 -- edit_on_open: whether editing is on as soon as it's opened.
---: Theme = { readable = Boolean, fade_below = Number, edit_on_open = Boolean, picture_background = Optional(Number), opaque = markings.Colors, background = Optional(Background), picture_mode = String, insets = Optional(List(Number)), document = Document, search = Function({ Number }, { looks.Sheet }), folder = Function({ Number, Optional(List(Number)), Optional(Boolean) }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, font_file = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String, Optional(Number) }, { looks.Sheet }), behind = String, through = Boolean, lists = Map(String, ListLook), help = TextAssistanceSettings, editor = declared_settings.TextEditor, hides = Function({ String }, { Boolean }), button_content = Optional(String), model = declared_settings.Model, font = Optional(choices.Choice), code_font = Optional(choices.Choice), colors = markings.Colors, marking = markings.Colors, panel = markings.Colors, backdrop = Backdrop, marking_opacity = Number, panel_opacity = Number, line = Number, corner_radii_px = { window = Number, control = Number }, window = Number, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
+--: Theme = { readable = Boolean, fade_below = Number, edit_on_open = Boolean, picture_background = Optional(Number), opaque = markings.ControlColors, background = Optional(Background), picture_mode = String, insets = Optional(List(Number)), document = Document, search = Function({ Number }, { looks.StyleSheet }), folder = Function({ Number, Optional(List(Number)), Optional(Boolean) }, { looks.StyleSheet }), data = Function({ Number }, { looks.StyleSheet }), text = Function({ Number }, { looks.StyleSheet }), table = Function({ Number }, { looks.StyleSheet }), cells = grid_shown.Colors, unknown = looks.StyleSheet, font_file = looks.StyleSheet, palette = looks.StyleSheet, sharing = looks.StyleSheet, picture = Function({ String, Optional(Number) }, { looks.StyleSheet }), behind = String, through = Boolean, lists = Map(String, ListLook), help = TextAssistanceSettings, editor = declared_settings.TextEditor, hides = Function({ String }, { Boolean }), button_content = Optional(String), model = declared_settings.Model, font = Optional(choices.Choice), code_font = Optional(choices.Choice), colors = markings.ControlColors, marking = markings.ControlColors, panel = markings.ControlColors, backdrop = Backdrop, marking_opacity = Number, panel_opacity = Number, line = Number, corner_radii_px = { window = Number, control = Number }, window = Number, seen_in = Function({ Number }, { looks.StyleRule }), checkers = { one = Number, other = Number } }
 --: extends(Theme, markings.ButtonAppearance)
 
 -- How large a thing in a folder is, in heights of the text.
@@ -86,7 +86,7 @@ local function thin(value, part)
 	return floor(255 * part + 0.5) * 2 ^ 24 + value % 2 ^ 24
 end
 
-local contrast = highlights.contrast
+local contrast = highlights.compute_contrast
 
 -- The darkest and the lightest that can be behind.
 local BEHIND = { 0xff000000, 0xffffffff } --: is(BEHIND, List(Number))
@@ -176,28 +176,28 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		--: is(halo, Number)
 		--: returns(looks.Color, looks.Color, Optional(List(looks.Shadow)))
 		if halo == 0 then return color("soft", thin(accent, SOFT)), color("over", thin(ink, OVER)), nil end
-		return color("soft", thin(accent, 0.45)), color("over", thin(accent, 0.2)), { { x = 0, y = 0, blur = 0, spread = 0.0625, color = color("around", paper) } }
+		return color("soft", thin(accent, 0.45)), color("over", thin(accent, 0.2)), { { offset_x_rem = 0, offset_y_rem = 0, blur_radius_rem = 0, spread_rem = 0.0625, color = color("around", paper) } }
 	end
 	local window_halo, finder_halo = halo_at(min(window, small), backdrop.window), halo_at(finder, backdrop.finder)
 	-- What is selected has to be recognized over anything there, and by more than an edge of the paper's color, which can be behind it just as well.
 	local window_clear, finder_clear = is_clear(min(window, small), backdrop.window), is_clear(finder, backdrop.finder)
-	local selected = highlights.highlight_from_colors(ink, paper, accent)
+	local selected = highlights.create_highlight(ink, paper, accent)
 	local selected_line = color("selected-line", selected.outline_color)
 	local function chosen_at(clear, soft)
 		--: is(clear, Boolean); is(soft, looks.Color)
 		--: returns(looks.Color, Optional(List(looks.Shadow)))
 		if not clear then return soft, nil end
-		return color("chosen", selected.fill), { { x = 0, y = 0, blur = 0, spread = 0.0625, color = selected_line } }
+		return color("chosen", selected.background_color), { { offset_x_rem = 0, offset_y_rem = 0, blur_radius_rem = 0, spread_rem = 0.0625, color = selected_line } }
 	end
 	-- Behind selected text.
 	local function selected_at(clear)
 		--: is(clear, Boolean)
 		--: returns(looks.Color)
-		return color("selected", clear and selected.fill or thin(accent, 0.35))
+		return color("selected", clear and selected.background_color or thin(accent, 0.35))
 	end
 	local function halo_of(wide)
 		--: is(wide, Number)
-		--: returns(looks.Halo)
+		--: returns(looks.TextHalo)
 		return { color = color("halo", paper), width_em = HALO * wide }
 	end
 	local window_edge, finder_edge = halo_of(window_halo), halo_of(finder_halo)
@@ -214,11 +214,11 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 	end
 	local function colors_at(opacity)
 		--: is(opacity, Number)
-		--: returns(markings.Colors)
+		--: returns(markings.ControlColors)
 		local for_danger = danger_halo(opacity, {}, halo_at(opacity, {}))
 		local clear, halo = is_clear(opacity, {}), halo_at(opacity, {})
-		return { fill = thin(paper, opacity), line = thin(mixed(line, ink, 0.75), edge), ink = ink, secondary_text_color = pale, danger = danger, danger_halo = for_danger > 0 and { color = paper, width_em = HALO * for_danger } or nil,
-			active = clear and selected.fill or thin(mixed(accent, paper, SOFT), opacity), active_line = clear and selected.outline_color or nil, selected_text_background_color = clear and selected.fill or thin(ink, 0.25), marked_line = clear and selected.outline_color or nil, corner_radius_px = CONTROL * round,
+		return { background_color = thin(paper, opacity), border_color = thin(mixed(line, ink, 0.75), edge), text_color = ink, secondary_text_color = pale, destructive_text_color = danger, destructive_text_halo = for_danger > 0 and { color = paper, width_em = HALO * for_danger } or nil,
+			active_background_color = clear and selected.background_color or thin(mixed(accent, paper, SOFT), opacity), active_border_color = clear and selected.outline_color or nil, selected_text_background_color = clear and selected.background_color or thin(ink, 0.25), selected_text_outline_color = clear and selected.outline_color or nil, corner_radius_px = CONTROL * round,
 			text_halo = halo > 0 and { color = paper, width_em = HALO * halo } or nil }
 	end
 	local soft, over, around = marks_at(window_halo)
@@ -232,109 +232,109 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 
 	-- What the search bar is made of (ui.search), in a sheet of its own for each place as a rule belongs to one.
 	local function with_search(rules)
-		--: is(rules, looks.Sheet)
-		--: returns(looks.Sheet)
-		rules.search_field = { element_kind = "field", fill = color("field", thin(paper, 0.5)), line = lined, padding_inline_rem = 0.375, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round, selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil }
-		rules.search_button = { element_kind = "button", fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.5, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, { is_disabled = true, color = palest } } }
-		rules.search_check = { element_kind = "check", size = 0.875, padding_block_rem = 0.125 }
-		rules.search_note = { element_kind = "text", size = 0.875, padding_block_rem = 0.1875 }
+		--: is(rules, looks.StyleSheet)
+		--: returns(looks.StyleSheet)
+		rules.search_field = { element_kind = "field", background_color = color("field", thin(paper, 0.5)), border_color = lined, padding_inline_rem = 0.375, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round, selected_text_background_color = selected_at(window_clear), selected_text_outline_color = window_clear and selected_line or nil }
+		rules.search_button = { element_kind = "button", background_color = pressed.fill, border_color = pressed.line, padding_inline_rem = 0.5, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = soft }, { is_disabled = true, text_color = palest } } }
+		rules.search_check = { element_kind = "check", font_size_rem = 0.875, padding_block_rem = 0.125 }
+		rules.search_note = { element_kind = "text", font_size_rem = 0.875, padding_block_rem = 0.1875 }
 		rules.both = rules.both or { layout = { discriminator = "across", gap_rem = 0.375 } }
-		rules.box = rules.box or { line = lined, corner_radius_rem = 0.1875 * round }
+		rules.box = rules.box or { border_color = lined, corner_radius_rem = 0.1875 * round }
 		return rules
 	end
 	-- Sheets are kept, as a rule that is another table is another rule.
-	local texts, datas, folders, pictures, grids = {}, {}, {}, {}, {} --: is(grids, Map(Number, looks.Sheet))
-	--: is(datas, Map(Number, looks.Sheet)); is(texts, Map(Number, looks.Sheet)); is(folders, Map(String, looks.Sheet)); is(pictures, Map(String, looks.Sheet))
+	local texts, datas, folders, pictures, grids = {}, {}, {}, {}, {} --: is(grids, Map(Number, looks.StyleSheet))
+	--: is(datas, Map(Number, looks.StyleSheet)); is(texts, Map(Number, looks.StyleSheet)); is(folders, Map(String, looks.StyleSheet)); is(pictures, Map(String, looks.StyleSheet))
 	local function text(size)
 		--: is(size, Number)
-		--: returns(looks.Sheet)
-		local known = texts[size] or looks.sheet(with_search({ page = { fill = ground, color = inked, text_halo = window_edge, size = letters, padding_inline_rem = 1.25 * space, padding_block_rem = space }, top = { bottom = 0.375 }, trouble = { size = 0.875 },
-			choice = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft } } }, field = { selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil, size = letters * size, conditional_styles = { { active = true, ring = looks.NONE } } } }))
+		--: returns(looks.StyleSheet)
+		local known = texts[size] or looks.create_style_sheet(with_search({ page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters, padding_inline_rem = 1.25 * space, padding_block_rem = space }, top = { padding_bottom_rem = 0.375 }, trouble = { font_size_rem = 0.875 },
+			choice = { background_color = pressed.fill, border_color = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = soft } } }, field = { selected_text_background_color = selected_at(window_clear), selected_text_outline_color = window_clear and selected_line or nil, font_size_rem = letters * size, conditional_styles = { { is_focused = true, outline_color = looks.NONE } } } }))
 		texts[size] = known
 		return known
 	end
 	-- What is in a file with data: a line for each entry, whose name is further in for each level.
 	local function data(size)
 		--: is(size, Number)
-		--: returns(looks.Sheet)
-		local known = datas[size] or looks.sheet(with_search({
-			page = { fill = ground, color = inked, text_halo = window_edge, size = letters * size, padding_inline_rem = 0.5 * space, padding_block_rem = 0.5 * space },
-			top = { padding_inline_rem = 0.5, bottom = 0.375 },
-			path = { size = 0.875, color = palest }, trouble = { size = 0.875 }, field = { selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil, padding_inline_rem = 0.25 },
-			choice = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft } } },
-			table = { conditional_styles = { { active = true, ring = looks.NONE } } },
+		--: returns(looks.StyleSheet)
+		local known = datas[size] or looks.create_style_sheet(with_search({
+			page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters * size, padding_inline_rem = 0.5 * space, padding_block_rem = 0.5 * space },
+			top = { padding_inline_rem = 0.5, padding_bottom_rem = 0.375 },
+			path = { font_size_rem = 0.875, text_color = palest }, trouble = { font_size_rem = 0.875 }, field = { selected_text_background_color = selected_at(window_clear), selected_text_outline_color = window_clear and selected_line or nil, padding_inline_rem = 0.25 },
+			choice = { background_color = pressed.fill, border_color = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = soft } } },
+			table = { conditional_styles = { { is_focused = true, outline_color = looks.NONE } } },
 			-- Of a graph: the nodes that are selected.
-			plane = { conditional_styles = { { active = true, ring = looks.NONE } } }, mark = { corner_radius_rem = 0.5, conditional_styles = { { is_selected_or_checked = true, ring = accented } } },
-			row = { layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 2 }, { discriminator = "share", flex_factor = 3 } }, lines = { { "name", "value" }, { "comment", "comment" }, { ".", "note" } } }, padding_inline_rem = 0.5, padding_block_rem = 0.1875, corner_radius_rem = 0.375 * round,
-				conditional_styles = { { hovered = true, fill = over }, { is_selected_or_checked = true, fill = chosen, shadows = chosen_around }, { active = true, ring = accented } } },
-			font = { layout = { discriminator = "places", gap_rem = 0.75, columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, lines = { { "one_of", "check" } } } },
-			["in"] = { layout = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fixed", size = 0.625 }, { discriminator = "share", flex_factor = 1 } }, lines = { { "mark", "said" } } } },
-			color = { layout = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fixed", size = 0.75 }, { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, lines = { { "mark", "said", "button" } } } },
+			plane = { conditional_styles = { { is_focused = true, outline_color = looks.NONE } } }, mark = { corner_radius_rem = 0.5, conditional_styles = { { is_selected_or_checked = true, outline_color = accented } } },
+			row = { layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 2 }, { discriminator = "share", flex_factor = 3 } }, area_names_by_row = { { "name", "value" }, { "comment", "comment" }, { ".", "note" } } }, padding_inline_rem = 0.5, padding_block_rem = 0.1875, corner_radius_rem = 0.375 * round,
+				conditional_styles = { { is_hovered = true, background_color = over }, { is_selected_or_checked = true, background_color = chosen, shadows = chosen_around }, { is_focused = true, outline_color = accented } } },
+			font = { layout = { discriminator = "places", gap_rem = 0.75, columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, area_names_by_row = { { "one_of", "check" } } } },
+			["in"] = { layout = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fixed", size_rem = 0.625 }, { discriminator = "share", flex_factor = 1 } }, area_names_by_row = { { "mark", "said" } } } },
+			color = { layout = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fixed", size_rem = 0.75 }, { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, area_names_by_row = { { "mark", "said", "button" } } } },
 			-- Triangles, as only what the row says of itself is read to those who can't see it.
-			closed = { min_height_rem = 0.625, max_height_rem = 0.625, fill = palest, clip_shape = { discriminator = "points", points = { { 0.2, 0 }, { 0.9, 0.5 }, { 0.2, 1 } } } },
-			open = { min_height_rem = 0.625, max_height_rem = 0.625, fill = palest, clip_shape = { discriminator = "points", points = { { 0, 0.2 }, { 1, 0.2 }, { 0.5, 0.9 } } } },
-			box = { line = lined, corner_radius_rem = 0.1875 * round },
+			closed = { min_height_rem = 0.625, max_height_rem = 0.625, background_color = palest, clip_shape = { discriminator = "points", points = { { 0.2, 0 }, { 0.9, 0.5 }, { 0.2, 1 } } } },
+			open = { min_height_rem = 0.625, max_height_rem = 0.625, background_color = palest, clip_shape = { discriminator = "points", points = { { 0, 0.2 }, { 1, 0.2 }, { 0.5, 0.9 } } } },
+			box = { border_color = lined, corner_radius_rem = 0.1875 * round },
 			-- As high in every font.
-			menu = { fill = color("solid", paper), line = lined, corner_radius_rem = INNER * round, padding_block_rem = 0.25, shadows = around }, item = { padding_inline_rem = 0.625, min_height_rem = 1.75, max_height_rem = 1.75, conditional_styles = { { active = true, fill = soft } } },
-			said = {}, swatch = { min_height_rem = 0.75, max_height_rem = 0.75, line = lined, corner_radius_rem = 0.1875 * round }, number = { color = palest }, value = { padding_inline_start_rem = 0.75 }, comment = { color = palest }, note = { padding_inline_start_rem = 0.75, color = palest, size = 0.875 }, much = { padding_inline_start_rem = 0.75, color = palest }, wrong = { padding_inline_start_rem = 0.75, size = 0.875 },
+			menu = { background_color = color("solid", paper), border_color = lined, corner_radius_rem = INNER * round, padding_block_rem = 0.25, shadows = around }, item = { padding_inline_rem = 0.625, min_height_rem = 1.75, max_height_rem = 1.75, conditional_styles = { { is_focused = true, background_color = soft } } },
+			said = {}, swatch = { min_height_rem = 0.75, max_height_rem = 0.75, border_color = lined, corner_radius_rem = 0.1875 * round }, number = { text_color = palest }, value = { padding_inline_start_rem = 0.75 }, comment = { text_color = palest }, note = { padding_inline_start_rem = 0.75, text_color = palest, font_size_rem = 0.875 }, much = { padding_inline_start_rem = 0.75, text_color = palest }, wrong = { padding_inline_start_rem = 0.75, font_size_rem = 0.875 },
 		}))
 		datas[size] = known
 		return known
 	end
-	local smalls = {} --: is(smalls, Map(Number, looks.Rule))
+	local smalls = {} --: is(smalls, Map(Number, looks.StyleRule))
 	local function seen_in(size)
 		--: is(size, Number)
-		--: returns(looks.Rule)
+		--: returns(looks.StyleRule)
 		local side = M.SIDE * size
 		local known = smalls[size]
 		if known then return known end
-		local new = { name = "rounded", element_kind = "picture", max_height_rem = side, max_width_rem = side, clip_shape = round > 0 and { discriminator = "round", corner_radius_rem = INNER * round } or nil } --: is(new, looks.Rule)
+		local new = { name = "rounded", element_kind = "picture", max_height_rem = side, max_width_rem = side, clip_shape = round > 0 and { discriminator = "round", corner_radius_rem = INNER * round } or nil } --: is(new, looks.StyleRule)
 		smalls[size] = new
 		return new
 	end
 	-- What opens over something else is solid.
-	local over_all = { fill = color("solid", paper), line = lined, corner_radius_rem = INNER * round, padding_block_rem = 0.25, shadows = around } --: is(over_all, looks.Rule)
-	local item = { padding_inline_rem = 0.625, padding_block_rem = 0.25, conditional_styles = { { active = true, fill = soft } } } --: is(item, looks.Rule)
+	local over_all = { background_color = color("solid", paper), border_color = lined, corner_radius_rem = INNER * round, padding_block_rem = 0.25, shadows = around } --: is(over_all, looks.StyleRule)
+	local item = { padding_inline_rem = 0.625, padding_block_rem = 0.25, conditional_styles = { { is_focused = true, background_color = soft } } } --: is(item, looks.StyleRule)
 	-- What is around the cells of a table, which are drawn in `cells`.
-	local destructive = { state = "destructive", color = color("danger", danger), text_halo = halo_of(danger_halo(min(window, small), backdrop.window, window_halo)) } --: is(destructive, looks.ConditionalStyle)
+	local destructive = { state_name = "destructive", text_color = color("danger", danger), text_halo = halo_of(danger_halo(min(window, small), backdrop.window, window_halo)) } --: is(destructive, looks.ConditionalStyle)
 	local function table_(size)
 		--: is(size, Number)
-		--: returns(looks.Sheet)
-		local button = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, destructive, { active = true, ring = accented } } } --: is(button, looks.Rule)
-		local known = grids[size] or looks.sheet(with_search({
-			page = { fill = ground, color = inked, text_halo = window_edge, size = letters * size, padding_inline_rem = 0.375 * space, padding_block_rem = 0.375 * space },
-			top = { padding_inline_rem = 0.375, bottom = 0.375 }, trouble = { size = 0.875 }, both = { layout = { discriminator = "across", gap_rem = 0.375 } }, note = { color = palest, size = 0.875 },
-			choice = button, button = button, field = { fill = color("field", thin(paper, 0.5)), line = lined, padding_inline_rem = 0.375, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round },
+		--: returns(looks.StyleSheet)
+		local button = { background_color = pressed.fill, border_color = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = soft }, destructive, { is_focused = true, outline_color = accented } } } --: is(button, looks.StyleRule)
+		local known = grids[size] or looks.create_style_sheet(with_search({
+			page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters * size, padding_inline_rem = 0.375 * space, padding_block_rem = 0.375 * space },
+			top = { padding_inline_rem = 0.375, padding_bottom_rem = 0.375 }, trouble = { font_size_rem = 0.875 }, both = { layout = { discriminator = "across", gap_rem = 0.375 } }, note = { text_color = palest, font_size_rem = 0.875 },
+			choice = button, button = button, field = { background_color = color("field", thin(paper, 0.5)), border_color = lined, padding_inline_rem = 0.375, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round },
 			menu = over_all, item = item,
 		}))
 		grids[size] = known
 		return known
 	end
 	-- Finding and replacing in files: what is typed and chosen above, the matches in a list, and the text of the one that is selected.
-	local searches = {} --: is(searches, Map(Number, looks.Sheet))
+	local searches = {} --: is(searches, Map(Number, looks.StyleSheet))
 	local function search(size)
 		--: is(size, Number)
-		--: returns(looks.Sheet)
+		--: returns(looks.StyleSheet)
 		-- A rule for each place, as something is laid by the name of its rule.
 		local function label()
-			--: returns(looks.Rule)
-			return { size = 0.875, padding_block_rem = 0.1875 }
+			--: returns(looks.StyleRule)
+			return { font_size_rem = 0.875, padding_block_rem = 0.1875 }
 		end
 		local function input()
-			--: returns(looks.Rule)
-			return { fill = color("field", thin(paper, 0.5)), line = lined, padding_inline_rem = 0.375, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round, selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil }
+			--: returns(looks.StyleRule)
+			return { background_color = color("field", thin(paper, 0.5)), border_color = lined, padding_inline_rem = 0.375, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round, selected_text_background_color = selected_at(window_clear), selected_text_outline_color = window_clear and selected_line or nil }
 		end
-		local known = searches[size] or looks.sheet({
+		local known = searches[size] or looks.create_style_sheet({
 			find_label = label(), replace_label = label(), include_label = label(), exclude_label = label(), find = input(), replace = input(), include = input(), exclude = input(),
-			page = { fill = ground, color = inked, text_halo = window_edge, size = letters * size, padding_inline_rem = 0.625 * space, padding_block_rem = 0.625 * space },
-			top = { bottom = 0.5, layout = { discriminator = "down", gap_rem = 0.5 } },
+			page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters * size, padding_inline_rem = 0.625 * space, padding_block_rem = 0.625 * space },
+			top = { padding_bottom_rem = 0.5, layout = { discriminator = "down", gap_rem = 0.5 } },
 			typed = { layout = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } },
-				lines = { { "find_label", "find", "find", "find" }, { "replace_label", "replace", "replace", "replace" }, { "include_label", "include", "exclude_label", "exclude" } } } },
-			status = { size = 0.875, padding_block_rem = 0.3125 },
-			field = { selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil },
-			options = { layout = { discriminator = "across", gap_rem = 0.75 } }, check = { size = 0.875 }, box = { line = lined, corner_radius_rem = 0.1875 * round },
-			choice = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, { is_disabled = true, color = palest } } },
-			row = { padding_inline_rem = 0.375, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = over }, { is_selected_or_checked = true, fill = chosen, shadows = chosen_around }, { active = true, ring = accented } } },
+				area_names_by_row = { { "find_label", "find", "find", "find" }, { "replace_label", "replace", "replace", "replace" }, { "include_label", "include", "exclude_label", "exclude" } } } },
+			status = { font_size_rem = 0.875, padding_block_rem = 0.3125 },
+			field = { selected_text_background_color = selected_at(window_clear), selected_text_outline_color = window_clear and selected_line or nil },
+			options = { layout = { discriminator = "across", gap_rem = 0.75 } }, check = { font_size_rem = 0.875 }, box = { border_color = lined, corner_radius_rem = 0.1875 * round },
+			choice = { background_color = pressed.fill, border_color = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = soft }, { is_disabled = true, text_color = palest } } },
+			row = { padding_inline_rem = 0.375, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = over }, { is_selected_or_checked = true, background_color = chosen, shadows = chosen_around }, { is_focused = true, outline_color = accented } } },
 		})
 		searches[size] = known
 		return known
@@ -344,116 +344,116 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 	-- is_beside: for what is said of several chosen things beside the list, with tiles of this size.
 	local function folder(size, wides, is_beside)
 		--: is(size, Number); is(wides, Optional(List(Number))); is(is_beside, Optional(Boolean))
-		--: returns(looks.Sheet)
+		--: returns(looks.StyleSheet)
 		local side, key = M.SIDE * size, tostring(size) .. (wides and " " .. table.concat(wides, " ") or "") .. (is_beside and " beside" or "")
 		local known = folders[key]
 		if known then return known end
-		local rows = { { hovered = true, fill = over }, { is_selected_or_checked = true, fill = chosen, shadows = chosen_around }, { state = "cut", solid = 0.4 }, { state = "held", solid = 0.4 }, { state = "away", solid = 0 }, { state = "over", ring = accented, fill = soft, shadows = around }, { active = true, ring = accented, shadows = around }, { is_selected_or_checked = true, active = true, shadows = chosen_around } } --: is(rows, List(looks.ConditionalStyle))
-		local table_lay, row_lay, head_lay = { discriminator = "tiles", gap_rem = 0.5 * space, min_column_width_rem = side + 1 }, { discriminator = "down", gap_rem = 0.375, to_start = true }, nil
+		local rows = { { is_hovered = true, background_color = over }, { is_selected_or_checked = true, background_color = chosen, shadows = chosen_around }, { state_name = "cut", opacity = 0.4 }, { state_name = "held", opacity = 0.4 }, { state_name = "away", opacity = 0 }, { state_name = "over", outline_color = accented, background_color = soft, shadows = around }, { is_focused = true, outline_color = accented, shadows = around }, { is_selected_or_checked = true, is_focused = true, shadows = chosen_around } } --: is(rows, List(looks.ConditionalStyle))
+		local table_lay, row_lay, head_lay = { discriminator = "tiles", gap_rem = 0.5 * space, min_column_width_rem = side + 1 }, { discriminator = "down", gap_rem = 0.375, should_align_to_start = true }, nil
 		--: is(table_lay, Optional(lays.LayoutStyle)); is(row_lay, lays.LayoutStyle); is(head_lay, Optional(lays.LayoutStyle))
 		-- Where the columns have no room, what they say is on a second line.
 		local narrow, row_below, head_below = 0, nil, nil --: is(row_below, Optional(lays.LayoutStyle)); is(head_below, Optional(lays.LayoutStyle))
 		if wides then
-			local columns, line, head = { { discriminator = "fixed", size = ICON }, { discriminator = "share", flex_factor = 1 } }, { "icon", "title" }, { ".", "head_title" }
-			--: is(columns, List(lay_types.Size)); is(line, List(String)); is(head, List(String))
+			local columns, line, head = { { discriminator = "fixed", size_rem = ICON }, { discriminator = "share", flex_factor = 1 } }, { "icon", "title" }, { ".", "head_title" }
+			--: is(columns, List(lay_types.ColumnSize)); is(line, List(String)); is(head, List(String))
 			for i, wide in ipairs(wides) do
-				columns[#columns + 1] = { discriminator = "fixed", size = wide }
+				columns[#columns + 1] = { discriminator = "fixed", size_rem = wide }
 				line[#line + 1], head[#head + 1] = "part_" .. i, "head_" .. i
 				narrow = narrow + wide + 0.75
 			end
 			if #wides > 0 then
-				local shares, first, second, head_first, head_second = { { discriminator = "fixed", size = ICON } }, { "icon" }, { "icon" }, { "." }, { "." }
-				--: is(shares, List(lay_types.Size)); is(first, List(String)); is(second, List(String)); is(head_first, List(String)); is(head_second, List(String))
+				local shares, first, second, head_first, head_second = { { discriminator = "fixed", size_rem = ICON } }, { "icon" }, { "icon" }, { "." }, { "." }
+				--: is(shares, List(lay_types.ColumnSize)); is(first, List(String)); is(second, List(String)); is(head_first, List(String)); is(head_second, List(String))
 				for i, wide in ipairs(wides) do
 					shares[#shares + 1] = { discriminator = "share", flex_factor = wide }
 					first[#first + 1], second[#second + 1], head_first[#head_first + 1], head_second[#head_second + 1] = "title", "part_" .. i, "head_title", "head_" .. i
 				end
 				narrow = (narrow + ICON + NAME) * size
-				row_below, head_below = { discriminator = "places", gap_rem = 0.5, columns = shares, lines = { first, second } }, { discriminator = "places", gap_rem = 0.5, columns = shares, lines = { head_first, head_second } }
+				row_below, head_below = { discriminator = "places", gap_rem = 0.5, columns = shares, area_names_by_row = { first, second } }, { discriminator = "places", gap_rem = 0.5, columns = shares, area_names_by_row = { head_first, head_second } }
 				rows[#rows + 1] = { page_width_below_rem = narrow, layout = row_below }
 			end
-			table_lay, row_lay = nil, { discriminator = "places", gap_rem = 0.75, columns = columns, lines = { line } }
-			head_lay = { discriminator = "places", gap_rem = 0.75, columns = columns, lines = { head } }
+			table_lay, row_lay = nil, { discriminator = "places", gap_rem = 0.75, columns = columns, area_names_by_row = { line } }
+			head_lay = { discriminator = "places", gap_rem = 0.75, columns = columns, area_names_by_row = { head } }
 		end
 		local status_marks = code_colors.marks(ink)
 		local rules = {
-			page = { fill = ground, color = inked, text_halo = window_edge, size = letters, padding_inline_rem = 0.5 * space, padding_block_rem = 0.5 * space },
-			table = { layout = table_lay, padding_block_rem = 0.25, conditional_styles = { { active = true, ring = looks.NONE }, { state = "over", fill = soft } } },
+			page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters, padding_inline_rem = 0.5 * space, padding_block_rem = 0.5 * space },
+			table = { layout = table_lay, padding_block_rem = 0.25, conditional_styles = { { is_focused = true, outline_color = looks.NONE }, { state_name = "over", background_color = soft } } },
 			row = { layout = row_lay, padding_inline_rem = 0.5, padding_block_rem = wides and 0.1875 or 0.5, corner_radius_rem = ITEM * round, conditional_styles = rows },
 			-- `of`, as a page writes its style sheet before it knows what is in the rows.
 			small = { element_kind = "cell", min_height_rem = side, max_height_rem = side },
-			middle = { element_kind = "group", min_height_rem = side, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { ".", "seen", "." } } } },
+			middle = { element_kind = "group", min_height_rem = side, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, area_names_by_row = { { ".", "seen", "." } } } },
 			seen = { element_kind = "picture", max_height_rem = side, max_width_rem = side },
 			rounded = seen_in(size),
-			middle_rounded = { element_kind = "group", min_height_rem = side, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { ".", "rounded", "." } } } },
-			words = { element_kind = "cell", fill = sheet_fill, line = lined, corner_radius_rem = INNER * round, padding_inline_rem = 0.5, padding_block_rem = 0.375, size = 0.75, min_height_rem = side, max_height_rem = side },
-			card = { element_kind = "cell", fill = sheet_fill, line = lined, corner_radius_rem = INNER * round, min_height_rem = side, max_height_rem = side },
+			middle_rounded = { element_kind = "group", min_height_rem = side, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, area_names_by_row = { { ".", "rounded", "." } } } },
+			words = { element_kind = "cell", background_color = sheet_fill, border_color = lined, corner_radius_rem = INNER * round, padding_inline_rem = 0.5, padding_block_rem = 0.375, font_size_rem = 0.75, min_height_rem = side, max_height_rem = side },
+			card = { element_kind = "cell", background_color = sheet_fill, border_color = lined, corner_radius_rem = INNER * round, min_height_rem = side, max_height_rem = side },
 			-- Something that others are in.
-			place = { element_kind = "cell", fill = color("place", thin(accent, 0.2 * tint)), line = color("place-line", thin(accent, 0.5 * edge)), corner_radius_rem = INNER * round, padding_inline_rem = 0.5, padding_block_rem = 0.375, size = 0.75, min_height_rem = side, max_height_rem = side },
-			other = { element_kind = "cell", fill = color("other", thin(ink, OVER * tint)), line = lined, corner_radius_rem = INNER * round, color = palest, align = "center", padding_block_rem = side / 2 - 0.75, min_height_rem = side, max_height_rem = side },
-			title = { element_kind = "cell", align = wides and "start" or "center", size = 0.875, min_width_rem = wides and 1 or nil },
-			note = { element_kind = "cell", align = "center", size = 0.75, color = palest },
-			nothing = { color = palest, padding_inline_rem = 1, padding_block_rem = 1 },
+			place = { element_kind = "cell", background_color = color("place", thin(accent, 0.2 * tint)), border_color = color("place-line", thin(accent, 0.5 * edge)), corner_radius_rem = INNER * round, padding_inline_rem = 0.5, padding_block_rem = 0.375, font_size_rem = 0.75, min_height_rem = side, max_height_rem = side },
+			other = { element_kind = "cell", background_color = color("other", thin(ink, OVER * tint)), border_color = lined, corner_radius_rem = INNER * round, text_color = palest, text_align = "center", padding_block_rem = side / 2 - 0.75, min_height_rem = side, max_height_rem = side },
+			title = { element_kind = "cell", text_align = wides and "start" or "center", font_size_rem = 0.875, min_width_rem = wides and 1 or nil },
+			note = { element_kind = "cell", text_align = "center", font_size_rem = 0.75, text_color = palest },
+			nothing = { text_color = palest, padding_inline_rem = 1, padding_block_rem = 1 },
 			-- A row's control keeps its room while it isn't seen, so that nothing moves when the pointer comes. It's seen while the keys are on it, wherever it's hidden otherwise.
-			control = { element_kind = "button", size = 0.75, padding_inline_rem = 0.375, padding_block_rem = 0.0625, corner_radius_rem = INNER * round, solid = 0, conditional_styles = { { ancestor_style_name = "row", hovered = true, solid = 1 }, { ancestor_style_name = "row", is_selected_or_checked = true, solid = 1 }, { state = "on", solid = 1 }, { hovered = true, fill = over }, { active = true, ring = accented, solid = 1 } } },
+			control = { element_kind = "button", font_size_rem = 0.75, padding_inline_rem = 0.375, padding_block_rem = 0.0625, corner_radius_rem = INNER * round, opacity = 0, conditional_styles = { { ancestor_style_name = "row", is_hovered = true, opacity = 1 }, { ancestor_style_name = "row", is_selected_or_checked = true, opacity = 1 }, { state_name = "on", opacity = 1 }, { is_hovered = true, background_color = over }, { is_focused = true, outline_color = accented, opacity = 1 } } },
 			extras = { element_kind = "cell", min_height_rem = 1.375 },
-			extras_group = { element_kind = "group", layout = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { "control", "progress" } } } },
+			extras_group = { element_kind = "group", layout = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, area_names_by_row = { { "control", "progress" } } } },
 			progress = { element_kind = "range" },
 			title_group = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.125 } },
 			-- A sign before a name (list_view's Feed.sign), such as how a file stands in its repository: in the colors of the marks beside changed lines of a text.
-			signed = { element_kind = "group", layout = wides and { discriminator = "places", gap_rem = 0.25, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { "sign", "signed_name" } }, area_by_overlay_name = { signed_link = "signed_name" } }
-				or { discriminator = "places", gap_rem = 0.25, columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { ".", "sign", "signed_name", "." } }, area_by_overlay_name = { signed_link = "signed_name" } } },
-			sign = { element_kind = "text", conditional_styles = { { state = "conflicted", color = color("danger", danger) }, { state = "changed", color = color("status-changed", status_marks.changed) }, { state = "new", color = color("status-new", status_marks.added) }, { state = "ignored", color = palest } } },
-			signed_name = { element_kind = "text", align = wides and "start" or "center" },
-			signed_link = { element_kind = "link", align = wides and "start" or "center" },
+			signed = { element_kind = "group", layout = wides and { discriminator = "places", gap_rem = 0.25, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, area_names_by_row = { { "sign", "signed_name" } }, area_by_overlay_name = { signed_link = "signed_name" } }
+				or { discriminator = "places", gap_rem = 0.25, columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, area_names_by_row = { { ".", "sign", "signed_name", "." } }, area_by_overlay_name = { signed_link = "signed_name" } } },
+			sign = { element_kind = "text", conditional_styles = { { state_name = "conflicted", text_color = color("danger", danger) }, { state_name = "changed", text_color = color("status-changed", status_marks.changed) }, { state_name = "new", text_color = color("status-new", status_marks.added) }, { state_name = "ignored", text_color = palest } } },
+			signed_name = { element_kind = "text", text_align = wides and "start" or "center" },
+			signed_link = { element_kind = "link", text_align = wides and "start" or "center" },
 			-- The layout "squares" (pdog.treemap). "target": where going in leads, which looks as under the pointer.
-			squares = { element_kind = "plane", conditional_styles = { { active = true, ring = looks.NONE } } },
-			square_inside = { element_kind = "mark", fill = color("place", thin(accent, 0.2 * tint)), line = color("place-line", thin(accent, 0.5 * edge)), corner_radius_rem = 0.25 * round, size = 0.6875, padding_inline_rem = 0.25, padding_block_rem = 0.0625, conditional_styles = { { state = "target", fill = soft }, { is_selected_or_checked = true, fill = chosen, shadows = chosen_around } } },
-			square = { element_kind = "mark", fill = color("other", thin(ink, OVER * tint)), line = lined, corner_radius_rem = 0.25 * round, size = 0.6875, padding_inline_rem = 0.25, padding_block_rem = 0.0625, conditional_styles = { { state = "target", fill = soft }, { is_selected_or_checked = true, fill = chosen, shadows = chosen_around } } },
-			square_more = { element_kind = "mark", line = lined, corner_radius_rem = 0.25 * round, size = 0.6875, color = palest, padding_inline_rem = 0.25, padding_block_rem = 0.0625 },
-		} --: is(rules, looks.Sheet)
+			squares = { element_kind = "plane", conditional_styles = { { is_focused = true, outline_color = looks.NONE } } },
+			square_inside = { element_kind = "mark", background_color = color("place", thin(accent, 0.2 * tint)), border_color = color("place-line", thin(accent, 0.5 * edge)), corner_radius_rem = 0.25 * round, font_size_rem = 0.6875, padding_inline_rem = 0.25, padding_block_rem = 0.0625, conditional_styles = { { state_name = "target", background_color = soft }, { is_selected_or_checked = true, background_color = chosen, shadows = chosen_around } } },
+			square = { element_kind = "mark", background_color = color("other", thin(ink, OVER * tint)), border_color = lined, corner_radius_rem = 0.25 * round, font_size_rem = 0.6875, padding_inline_rem = 0.25, padding_block_rem = 0.0625, conditional_styles = { { state_name = "target", background_color = soft }, { is_selected_or_checked = true, background_color = chosen, shadows = chosen_around } } },
+			square_more = { element_kind = "mark", border_color = lined, corner_radius_rem = 0.25 * round, font_size_rem = 0.6875, text_color = palest, padding_inline_rem = 0.25, padding_block_rem = 0.0625 },
+		} --: is(rules, looks.StyleSheet)
 		if is_beside then
 			-- What is said of several chosen things beside their list (pdog.side_preview): their previews as tiles without names, then what they have together, then what can be done with them.
-			rules.page = { fill = ground, color = inked, text_halo = window_edge, size = letters, padding_inline_rem = 0.75 * space, padding_block_rem = 0.75 * space }
-			rules.table = { layout = { discriminator = "tiles", gap_rem = 0.25 * space, min_column_width_rem = side }, max_height_rem = 3 * side + 1.5, conditional_styles = { { active = true, ring = looks.NONE } } }
+			rules.page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters, padding_inline_rem = 0.75 * space, padding_block_rem = 0.75 * space }
+			rules.table = { layout = { discriminator = "tiles", gap_rem = 0.25 * space, min_column_width_rem = side }, max_height_rem = 3 * side + 1.5, conditional_styles = { { is_focused = true, outline_color = looks.NONE } } }
 			rules.row = { layout = row_lay }
-			rules.several = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.75, to_start = true } }
-			rules.facts = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.1875, to_start = true } }
-			rules.count = { element_kind = "text", size = 1.125 }
-			rules.kinds = { element_kind = "text", size = 0.875, color = palest }
-			rules.fact = { element_kind = "group", layout = { discriminator = "places", gap_rem = 0.75, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { "fact_label", "fact_text" } } } }
-			rules.fact_label = { element_kind = "text", size = 0.875, color = palest }
-			rules.fact_text = { element_kind = "text", size = 0.875 }
+			rules.several = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.75, should_align_to_start = true } }
+			rules.facts = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.1875, should_align_to_start = true } }
+			rules.count = { element_kind = "text", font_size_rem = 1.125 }
+			rules.kinds = { element_kind = "text", font_size_rem = 0.875, text_color = palest }
+			rules.fact = { element_kind = "group", layout = { discriminator = "places", gap_rem = 0.75, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, area_names_by_row = { { "fact_label", "fact_text" } } } }
+			rules.fact_label = { element_kind = "text", font_size_rem = 0.875, text_color = palest }
+			rules.fact_text = { element_kind = "text", font_size_rem = 0.875 }
 			rules.unread = { element_kind = "group", layout = { discriminator = "across", gap_rem = 0.5 } }
 			rules.actions = { element_kind = "group", layout = { discriminator = "across", gap_rem = 0.375 } }
-			rules.action = { element_kind = "button", size = 0.875, fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, destructive, { active = true, ring = accented } } }
+			rules.action = { element_kind = "button", font_size_rem = 0.875, background_color = pressed.fill, border_color = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = soft }, destructive, { is_focused = true, outline_color = accented } } }
 		end
 		if wides and head_lay then
 			rules.icon = { element_kind = "cell", min_height_rem = ICON, max_height_rem = ICON }
-			rules.icon_middle = { element_kind = "group", min_height_rem = ICON, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { ".", "icon_seen", "." } }, area_by_overlay_name = { icon_over = "icon_seen", icon_going = "icon_seen" } } }
+			rules.icon_middle = { element_kind = "group", min_height_rem = ICON, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, area_names_by_row = { { ".", "icon_seen", "." } }, area_by_overlay_name = { icon_over = "icon_seen", icon_going = "icon_seen" } } }
 			rules.icon_seen = { element_kind = "picture", max_height_rem = ICON, max_width_rem = ICON }
 			-- A row's control over its picture. Its plate is this opaque whatever the look says of surfaces, as any picture can be under the sign. It hides most of
 			-- the picture, so it's seen while the pointer is over the row, and for what is on but doesn't go (a paused file); what goes has the mark instead.
 			local plate = color("plate", thin(paper, 0.8))
-			rules.icon_over = { element_kind = "button", size = 0.75, padding_inline_rem = 0.375, padding_block_rem = 0.0625, corner_radius_rem = INNER * round, fill = plate, solid = 0, conditional_styles = { { state = "on", solid = 1 }, { state = "going", solid = 0 }, { ancestor_style_name = "row", hovered = true, solid = 1 }, { hovered = true, fill = color("plate-over", thin(mixed(ink, paper, OVER), 0.9)) }, { active = true, ring = accented, solid = 1 } } }
+			rules.icon_over = { element_kind = "button", font_size_rem = 0.75, padding_inline_rem = 0.375, padding_block_rem = 0.0625, corner_radius_rem = INNER * round, background_color = plate, opacity = 0, conditional_styles = { { state_name = "on", opacity = 1 }, { state_name = "going", opacity = 0 }, { ancestor_style_name = "row", is_hovered = true, opacity = 1 }, { is_hovered = true, background_color = color("plate-over", thin(mixed(ink, paper, OVER), 0.9)) }, { is_focused = true, outline_color = accented, opacity = 1 } } }
 			-- The mark of what goes: three bars of 2 pixels on a plate of their own, 10 pixels wide and high, at the lower corner of the picture where a line ends. It
 			-- gives way to the control.
-			rules.icon_going = { element_kind = "group", min_height_rem = ICON, layout = { discriminator = "places", to_end = true, columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, lines = { { ".", "icon_going_sign" } } }, conditional_styles = { { ancestor_style_name = "row", hovered = true, solid = 0 } } }
-			rules.icon_going_sign = { element_kind = "group", fill = plate, corner_radius_rem = 0.125 * round, padding_inline_rem = 0.0625, padding_block_rem = 0.0625, layout = { discriminator = "places", gap_rem = 0.0625, columns = { { discriminator = "fit" }, { discriminator = "fit" }, { discriminator = "fit" } }, lines = { { "icon_going_low", "icon_going_high", "icon_going_middle" } } } }
-			rules.icon_going_low = { element_kind = "group", fill = inked, min_width_rem = 0.125, min_height_rem = 0.25 }
-			rules.icon_going_high = { element_kind = "group", fill = inked, min_width_rem = 0.125, min_height_rem = 0.5 }
-			rules.icon_going_middle = { element_kind = "group", fill = inked, min_width_rem = 0.125, min_height_rem = 0.375 }
-			rules.icon_place = { element_kind = "group", fill = color("place", thin(accent, 0.2 * tint)), line = color("place-line", thin(accent, 0.5 * edge)), corner_radius_rem = INNER * round, min_height_rem = ICON }
-			rules.icon_control = { element_kind = "group", fill = color("other", thin(ink, OVER * tint)), line = lined, corner_radius_rem = INNER * round, min_height_rem = ICON, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { ".", "control", "." } } } }
-			rules.icon_other = { element_kind = "group", fill = color("other", thin(ink, OVER * tint)), line = lined, corner_radius_rem = INNER * round, min_height_rem = ICON }
+			rules.icon_going = { element_kind = "group", min_height_rem = ICON, layout = { discriminator = "places", should_align_to_end = true, columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, area_names_by_row = { { ".", "icon_going_sign" } } }, conditional_styles = { { ancestor_style_name = "row", is_hovered = true, opacity = 0 } } }
+			rules.icon_going_sign = { element_kind = "group", background_color = plate, corner_radius_rem = 0.125 * round, padding_inline_rem = 0.0625, padding_block_rem = 0.0625, layout = { discriminator = "places", gap_rem = 0.0625, columns = { { discriminator = "fit" }, { discriminator = "fit" }, { discriminator = "fit" } }, area_names_by_row = { { "icon_going_low", "icon_going_high", "icon_going_middle" } } } }
+			rules.icon_going_low = { element_kind = "group", background_color = inked, min_width_rem = 0.125, min_height_rem = 0.25 }
+			rules.icon_going_high = { element_kind = "group", background_color = inked, min_width_rem = 0.125, min_height_rem = 0.5 }
+			rules.icon_going_middle = { element_kind = "group", background_color = inked, min_width_rem = 0.125, min_height_rem = 0.375 }
+			rules.icon_place = { element_kind = "group", background_color = color("place", thin(accent, 0.2 * tint)), border_color = color("place-line", thin(accent, 0.5 * edge)), corner_radius_rem = INNER * round, min_height_rem = ICON }
+			rules.icon_control = { element_kind = "group", background_color = color("other", thin(ink, OVER * tint)), border_color = lined, corner_radius_rem = INNER * round, min_height_rem = ICON, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, area_names_by_row = { { ".", "control", "." } } } }
+			rules.icon_other = { element_kind = "group", background_color = color("other", thin(ink, OVER * tint)), border_color = lined, corner_radius_rem = INNER * round, min_height_rem = ICON }
 			rules.head = { element_kind = "group", layout = head_lay, padding_inline_start_rem = 0.5, padding_inline_end_rem = 0.5 + BAR, padding_block_rem = 0.125, conditional_styles = head_below and { { page_width_below_rem = narrow, layout = head_below } } or nil }
-			rules.head_title = { element_kind = "button", size = 0.8125, color = palest, padding_block_rem = 0.125, corner_radius_rem = INNER * round, conditional_styles = { { hovered = true, fill = over }, { active = true, ring = accented } } }
+			rules.head_title = { element_kind = "button", font_size_rem = 0.8125, text_color = palest, padding_block_rem = 0.125, corner_radius_rem = INNER * round, conditional_styles = { { is_hovered = true, background_color = over }, { is_focused = true, outline_color = accented } } }
 			for i in ipairs(wides) do
-				rules["part_" .. i] = { element_kind = "cell", size = 0.8125, color = palest }
-				rules["head_" .. i] = { element_kind = "button", size = 0.8125, color = palest, padding_block_rem = 0.125, corner_radius_rem = INNER * round, conditional_styles = { { hovered = true, fill = over }, { active = true, ring = accented } } }
+				rules["part_" .. i] = { element_kind = "cell", font_size_rem = 0.8125, text_color = palest }
+				rules["head_" .. i] = { element_kind = "button", font_size_rem = 0.8125, text_color = palest, padding_block_rem = 0.125, corner_radius_rem = INNER * round, conditional_styles = { { is_hovered = true, background_color = over }, { is_focused = true, outline_color = accented } } }
 			end
 		end
-		known = looks.sheet(rules)
+		known = looks.create_style_sheet(rules)
 		folders[key] = known
 		return known
 	end
@@ -462,53 +462,53 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 	local own_behind = colors.picture_background.value
 	local function picture(behind, trying)
 		--: is(behind, String); is(trying, Optional(Number))
-		--: returns(looks.Sheet)
+		--: returns(looks.StyleSheet)
 		local filled = trying or own_behind or paper
 		-- What is written on it is in the usual color, which may be hard to read on another ground.
 		local is_hard = behind == "color" and contrast(ink, mixed(filled, paper, floor(filled / 2 ^ 24) % 256 / 255)) < 4.5
-		local page = { color = inked, text_halo = halo_of(outlined or (behind == "nothing" or is_hard) and 1 or 0), size = letters } --: is(page, looks.Rule)
-		if behind == "color" then page.fill = color("behind", filled)
-		elseif behind == "checkerboard" then page.background_layers = { { discriminator = "picture", picture = M.CHECKERS, mode = "tile", image_width_rem = SQUARE * 2 } } end
+		local page = { text_color = inked, text_halo = halo_of(outlined or (behind == "nothing" or is_hard) and 1 or 0), font_size_rem = letters } --: is(page, looks.StyleRule)
+		if behind == "color" then page.background_color = color("behind", filled)
+		elseif behind == "checkerboard" then page.background_layers = { { discriminator = "picture", picture_name = M.CHECKERS, fit_mode = "tile", image_width_rem = SQUARE * 2 } } end
 		local outline = look.crop_tool.outline_scale.value
-		local known = not trying and pictures[behind] or looks.sheet({ page = page, trouble = { size = 0.875 }, both = { layout = { discriminator = "across", gap_rem = 0.375 } },
-			choice = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft } } },
-			plane = { conditional_styles = { { active = true, ring = looks.NONE } } }, mark = { fill = color("cut", thin(colors.crop_shade.value, look.crop_tool.shade_opacity.value)) },
-			draft = { name = "kept", shadows = outline > 0 and { { x = 0, y = 0, blur = 0, spread = 0.125 * outline, color = color("kept-around", paper) }, { x = 0, y = 0, blur = 0, spread = 0.0625 * outline, color = color("kept-line", ink) } } or nil } })
+		local known = not trying and pictures[behind] or looks.create_style_sheet({ page = page, trouble = { font_size_rem = 0.875 }, both = { layout = { discriminator = "across", gap_rem = 0.375 } },
+			choice = { background_color = pressed.fill, border_color = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = soft } } },
+			plane = { conditional_styles = { { is_focused = true, outline_color = looks.NONE } } }, mark = { background_color = color("cut", thin(colors.crop_shade.value, look.crop_tool.shade_opacity.value)) },
+			draft = { name = "kept", shadows = outline > 0 and { { offset_x_rem = 0, offset_y_rem = 0, blur_radius_rem = 0, spread_rem = 0.125 * outline, color = color("kept-around", paper) }, { offset_x_rem = 0, offset_y_rem = 0, blur_radius_rem = 0, spread_rem = 0.0625 * outline, color = color("kept-line", ink) } } or nil } })
 		if not trying then pictures[behind] = known end
 		return known
 	end
-	local own_button = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, { active = true, ring = accented } } } --: is(own_button, looks.Rule)
+	local own_button = { background_color = pressed.fill, border_color = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = soft }, { is_focused = true, outline_color = accented } } } --: is(own_button, looks.StyleRule)
 	local document = { ink = ink, pale = pale, line = thin(line, max(0.5, 0.8 * edge)), accent = accent, raised = thin(ink, 0.08), letters = letters, own_paper = is_opacity_set and window or 1, halo = window_halo > 0 and { color = paper, wide = HALO * window_halo } or nil,
-		sheet = looks.sheet(with_search({ page = { fill = ground, color = inked, text_halo = window_edge, size = letters }, top = { padding_inline_rem = 1.25 * space }, trouble = { size = 0.875, padding_block_rem = 0.375 }, search_bar = { layout = { discriminator = "across", gap_rem = 0.5 }, padding_block_rem = 0.5 },
-			choice = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft } } },
+		sheet = looks.create_style_sheet(with_search({ page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters }, top = { padding_inline_rem = 1.25 * space }, trouble = { font_size_rem = 0.875, padding_block_rem = 0.375 }, search_bar = { layout = { discriminator = "across", gap_rem = 0.5 }, padding_block_rem = 0.5 },
+			choice = { background_color = pressed.fill, border_color = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = soft } } },
 			-- Instead of the document: why it isn't there, and buttons that change that.
 			says = { padding_inline_rem = 1, padding_block_rem = 0.75, layout = { discriminator = "down", gap_rem = 0.625 } }, buttons = { layout = { discriminator = "across", gap_rem = 0.375 } } })) } --: is(document, Document)
 	return {
 		readable = is_readable, fade_below = look.stacking.fade_below.value, edit_on_open = look.edit_on_open.value, document = document, search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, picture_background = own_behind, behind = look.transparent_picture_background.value, background = background, picture_mode = look.picture.scaling_mode.value, insets = look.picture.nine_patch_edges_pixels.value, through = look.click_through_empty_space.value,
 		lists = arranged(look), font = font, code_font = code_font, editor = look.text_editor, hides = hidden_by(look.window_controls), button_content = look.button_content.value, model = look.model, help = { problems = look.typing_help.problem_markers.value, completion = look.typing_help.completion_suggestions.value, explanations = look.typing_help.hover_explanations.value },
-		font_file = looks.sheet({ page = { fill = ground, color = inked, text_halo = window_edge, size = letters }, top = { padding_inline_rem = 1, padding_block_rem = 0.75, layout = { discriminator = "down", gap_rem = 0.25 } }, heading = { size = 1.25 }, about = { element_kind = "text", color = palest, size = 0.875 },
-			buttons = { element_kind = "group", layout = { discriminator = "across", gap_rem = 0.375 } }, choice = { element_kind = "button", fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, { active = true, ring = accented } } },
-			field = { fill = color("field", thin(paper, 0.5)), line = lined, padding_inline_rem = 0.5, padding_block_rem = 0.3125, corner_radius_rem = 0.375 * round, selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil } }),
-		unknown = looks.sheet({ page = { fill = ground, color = inked, text_halo = window_edge, size = letters, padding_inline_rem = 1, padding_block_rem = 1 }, text = {} }),
-		sharing = looks.sheet({
-			page = { fill = ground, color = inked, text_halo = window_edge, size = letters, padding_inline_rem = 1.25 * space, padding_block_rem = 1.25 * space },
-			everything = { layout = { discriminator = "down", gap_rem = 0.75 * space } }, heading = { size = 1.125 },
-			button = own_button, choice = own_button, box = { line = lined, corner_radius_rem = 0.1875 * round }, about = { color = palest, size = 0.875 },
-			scan = { layout = { discriminator = "down", gap_rem = 0.5 * space } }, address = { color = palest, size = 0.875 },
+		font_file = looks.create_style_sheet({ page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters }, top = { padding_inline_rem = 1, padding_block_rem = 0.75, layout = { discriminator = "down", gap_rem = 0.25 } }, heading = { font_size_rem = 1.25 }, about = { element_kind = "text", text_color = palest, font_size_rem = 0.875 },
+			buttons = { element_kind = "group", layout = { discriminator = "across", gap_rem = 0.375 } }, choice = { element_kind = "button", background_color = pressed.fill, border_color = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = soft }, { is_focused = true, outline_color = accented } } },
+			field = { background_color = color("field", thin(paper, 0.5)), border_color = lined, padding_inline_rem = 0.5, padding_block_rem = 0.3125, corner_radius_rem = 0.375 * round, selected_text_background_color = selected_at(window_clear), selected_text_outline_color = window_clear and selected_line or nil } }),
+		unknown = looks.create_style_sheet({ page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters, padding_inline_rem = 1, padding_block_rem = 1 }, text = {} }),
+		sharing = looks.create_style_sheet({
+			page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters, padding_inline_rem = 1.25 * space, padding_block_rem = 1.25 * space },
+			everything = { layout = { discriminator = "down", gap_rem = 0.75 * space } }, heading = { font_size_rem = 1.125 },
+			button = own_button, choice = own_button, box = { border_color = lined, corner_radius_rem = 0.1875 * round }, about = { text_color = palest, font_size_rem = 0.875 },
+			scan = { layout = { discriminator = "down", gap_rem = 0.5 * space } }, address = { text_color = palest, font_size_rem = 0.875 },
 			actions = { layout = { discriminator = "across", gap_rem = 0.5 * space } }, device = { layout = { discriminator = "down", gap_rem = 0.25 * space } },
 			menu = over_all, item = item,
 		}),
-		palette = looks.sheet({
-			page = { fill = color("ground", thin(paper, finder)), color = inked, text_halo = finder_edge, size = letters },
+		palette = looks.create_style_sheet({
+			page = { background_color = color("ground", thin(paper, finder)), text_color = inked, text_halo = finder_edge, font_size_rem = letters },
 			top = { padding_inline_rem = 0.75, padding_block_rem = 0.75 },
-			words = { selected = selected_at(finder_clear), selected_line = finder_clear and selected_line or nil, size = 1.25, padding_inline_rem = 0.25, padding_block_rem = 0.25, conditional_styles = { { active = true, ring = looks.NONE } } },
-			table = { padding_inline_rem = 0.5, bottom = 0.5, conditional_styles = { { active = true, ring = looks.NONE } } },
-			row = { layout = { discriminator = "places", gap_rem = 0.75, columns = { { discriminator = "fixed", size = 2.25 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, lines = { { "small", "label", "note", "hint" } } }, padding_inline_rem = 0.5, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round,
-				conditional_styles = { { hovered = true, fill = found_over }, { is_selected_or_checked = true, fill = found, shadows = found_around } } },
+			words = { selected_text_background_color = selected_at(finder_clear), selected_text_outline_color = finder_clear and selected_line or nil, font_size_rem = 1.25, padding_inline_rem = 0.25, padding_block_rem = 0.25, conditional_styles = { { is_focused = true, outline_color = looks.NONE } } },
+			table = { padding_inline_rem = 0.5, padding_bottom_rem = 0.5, conditional_styles = { { is_focused = true, outline_color = looks.NONE } } },
+			row = { layout = { discriminator = "places", gap_rem = 0.75, columns = { { discriminator = "fixed", size_rem = 2.25 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, area_names_by_row = { { "small", "label", "note", "hint" } } }, padding_inline_rem = 0.5, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round,
+				conditional_styles = { { is_hovered = true, background_color = found_over }, { is_selected_or_checked = true, background_color = found, shadows = found_around } } },
 			small = { min_height_rem = 1.75, max_height_rem = 1.75 }, seen = { max_height_rem = 1.75, max_width_rem = 2.25 },
-			label = { padding_block_rem = 0.125, conditional_styles = { { state = "destructive", color = color("danger", danger), text_halo = halo_of(danger_halo(finder, backdrop.finder, finder_halo)) } } }, note = { padding_block_rem = 0.125, color = palest }, hint = { padding_block_rem = 0.125, color = palest }, key = { color = palest, line = lined, padding_inline_rem = 0.375, corner_radius_rem = 0.1875 * round, conditional_styles = { { hovered = true, fill = soft } } },
-			nothing = { color = palest, padding_inline_rem = 1, padding_block_rem = 0.5 },
-			help = { color = palest, size = 0.875, padding_inline_rem = 0.3 },
+			label = { padding_block_rem = 0.125, conditional_styles = { { state_name = "destructive", text_color = color("danger", danger), text_halo = halo_of(danger_halo(finder, backdrop.finder, finder_halo)) } } }, note = { padding_block_rem = 0.125, text_color = palest }, hint = { padding_block_rem = 0.125, text_color = palest }, key = { text_color = palest, border_color = lined, padding_inline_rem = 0.375, corner_radius_rem = 0.1875 * round, conditional_styles = { { is_hovered = true, background_color = soft } } },
+			nothing = { text_color = palest, padding_inline_rem = 1, padding_block_rem = 0.5 },
+			help = { text_color = palest, font_size_rem = 0.875, padding_inline_rem = 0.3 },
 		}),
 		colors = colors_at(menu), marking = colors_at(marking), panel = colors_at(panel), opaque = colors_at(1), backdrop = backdrop, marking_opacity = marking, panel_opacity = panel,
 		line = thin(mixed(line, ink, 0.75), edge), corner_radii_px = { window = WINDOW * round, control = CONTROL * round }, window = window, checkers = { one = mixed(paper, ink, 0.92), other = mixed(paper, ink, 0.75) },

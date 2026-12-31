@@ -71,7 +71,7 @@ function M.visit(field, around, spots, title)
 	local first, choose, files = spots[1], around.choose_among, around.files
 	if not first then return end
 	if #spots == 1 or not choose then return go(field, files, first) end
-	local items = {} --: is(items, List(palettes.Item))
+	local items = {} --: is(items, List(palettes.PaletteItem))
 	for i, one in ipairs(spots) do
 		local path, seen = one.spot_path or files and files.path or around.resource.name, one.spot_place.source_excerpt
 		local name = path:match("[^/]*$") or path

@@ -155,7 +155,7 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   show_message = Function({ String }, {}),
 --:   say_until = Function({ String }, { Function({}, {}) }),
 --:   on_action_finished = doing.Done,
---:   actions = Function({}, { List(palettes.Item) }),
+--:   actions = Function({}, { List(palettes.PaletteItem) }),
 --:   folder = Function({}, { Optional(Thing) }),
 --: }
 -- Whether the system offers this program to open files with. set(is_on) -> whether that worked, and why not
@@ -278,7 +278,7 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   open_link = Optional(Function({ String, Function({ String }, {}) }, {})),
 --:   download_from = Optional(Function({ String, String, ResourceWindow, Boolean }, {})),
 --:   kept_view = Optional(Function({ String }, { Optional(Json) })), keep_view = Optional(Function({ String, Json }, {})),
---:   color_dialog = Optional(color_choosers.Dialog), palette = Optional(List(color_choosers.NamedColor)), pick_color = Optional(color_choosers.ScreenColorPicker),
+--:   color_dialog = Optional(color_choosers.ColorDialog), palette = Optional(List(color_choosers.NamedColor)), pick_color = Optional(color_choosers.ScreenColorPicker),
 --:   confirm = Function({ confirms.Asked }, {}),
 --:   download = Optional(Function({ List(Thing), ResourceWindow }, {})),
 --:   find_around = Optional(Function({ String, Optional(String), ResourceWindow }, {})),
@@ -296,7 +296,7 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   types = described.TypeDescriptions,
 --:   viewers = List(way.Viewer),
 --:   people = Map(String, shipped.Person),
---:   bindings = bindings.Bound,
+--:   bindings = bindings.BindingIndex,
 --:   follow = following.Follow,
 --:   display_path_from_address = Function({ String }, { Optional(String) }),
 --:   says_of = Function({ String }, { Optional(String) }),
@@ -954,13 +954,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		local label = (people.background_color and people.background_color.label or "background_color"):gsub("…$", "")
 		local own_color = seen_now().picture_background
-		return color_choosers.new({ id = "background_color", label = label, get_color = function()
+		return color_choosers.create_color_chooser({ id = "background_color", label = label, get_color = function()
 			if now_behind ~= "color" or not own_color then return nil end
 			return own_color
-		end, set = function(color) set("change background color", "color", color) end, list_other_choices = function()
+		end, set_color = function(color) set("change background color", "color", color) end, list_other_choices = function()
 			return { { id = "nothing", label = "Transparent", is_checked = now_behind == "nothing" }, { id = "checkerboard", label = "Checkerboard", is_checked = now_behind == "checkerboard" }, { id = "theme", label = "Theme color", is_checked = now_behind == "color" and not own_color } }
-		end, pick = function(id) set("change background", id == "theme" and "color" or id, nil) end, palette = program.palette or {}, ask = function(asks, text, typing, got) ask_text_at(asks, text, nil, got, typing) end,
-			dialog = program.color_dialog, pick_color = program.pick_color, preview_color = try, show_message = say })
+		end, select_other_choice = function(id) set("change background", id == "theme" and "color" or id, nil) end, palette = program.palette or {}, prompt_for_text = function(asks, text, typing, got) ask_text_at(asks, text, nil, got, typing) end,
+			open_color_dialog = program.color_dialog, pick_screen_color = program.pick_color, preview_color = try, show_message = say })
 	end
 	local function choosers_now()
 		--: returns(List(choosers.Chooser))
@@ -1047,9 +1047,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		local now_mode = now_view.mode and now_view.mode()
 		if now_mode then
-			local next_mode = filling.MODES[1] or now_mode
-			for i, one in ipairs(filling.MODES) do
-				if one == now_mode then next_mode = filling.MODES[i + 1] or next_mode
+			local next_mode = filling.FIT_MODES[1] or now_mode
+			for i, one in ipairs(filling.FIT_MODES) do
+				if one == now_mode then next_mode = filling.FIT_MODES[i + 1] or next_mode
 				else offer("mode_" .. one, function() return changes.change(key, function(layer) return { layer.picture.scaling_mode.create_change(one) } end) end) end
 			end
 			add("next_mode", function(context)
@@ -1058,7 +1058,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				did(step and look_change("“" .. label .. "”", step) or nil, why)
 				context.finish()
 			end)
-			if filling.is_nine(now_mode) then add("nine_patch_edges", function(context)
+			if filling.is_nine_patch(now_mode) then add("nine_patch_edges", function(context)
 				ask_line(people.nine_patch_edges and people.nine_patch_edges.asks or "", table.concat(seen_now().insets or {}, " "), function(text)
 					local all = {} --: is(all, List(Number))
 					local worked, given = pcall(function() return json.parse_surrogateescape("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end)
@@ -1275,12 +1275,12 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					-- The views as lines, with a mark on the one that the settings open such files in. run_of(id): what a line does, or nil if it isn't listed.
 					local function lines(words, run_of)
 						--: is(words, String); is(run_of, Function({ String }, { Optional(Function({ Optional(String) }, {})) }))
-						--: returns(List(palettes.Item))
-						local out = {} --: is(out, List(palettes.Item))
+						--: returns(List(palettes.PaletteItem))
+						local out = {} --: is(out, List(palettes.PaletteItem))
 						for _, id in ipairs(ids) do
 							local label, default, run = people[id] and people[id].label or id, defaults[id], run_of(id)
 							if run and finders.matches(label, words) then
-								out[#out + 1] = { key = "view " .. id, label = label, get_thumbnail = function() return default and default.is_now and USUAL or NOT_USUAL end, run = function() run(nil) end, run_in = run }
+								out[#out + 1] = { key = "view " .. id, label = label, get_thumbnail = function() return default and default.is_now and USUAL or NOT_USUAL end, run = function() run(nil) end, run_in_location = run }
 							end
 						end
 						return out
@@ -1747,7 +1747,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	offer_name = function(name)
 		--: is(name, String)
 		--: returns()
-		if not program.bindings.by_id["begin rename"] then return end
+		if not program.bindings.first_key_by_command_id["begin rename"] then return end
 		local tries, last = 0, nil --: is(last, Optional(presentations.Box))
 		local function look()
 			local window, own_things = opened, view and view.things
@@ -1788,10 +1788,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return { one }
 	end
 	local function meant(event, id)
-		--: is(event, bindings.Event)
+		--: is(event, bindings.CommandEvent)
 		--: is(id, Optional(String))
 		--: returns(List(Thing))
-		local x, y, now_open = event.x, event.y, opened
+		local x, y, now_open = event.pointer_x, event.pointer_y, opened
 		local person = id and people[id]
 		if event.control_id or person and person.is_here then return { mine } end
 		if x and y and now_open then return what_at(now_open.list_element_paths_at(x, y)) end
@@ -1862,22 +1862,22 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return own
 	end
 	local function open_menu(event)
-		--: is(event, bindings.Event)
+		--: is(event, bindings.CommandEvent)
 		--: returns(Boolean)
 		local window = opened
 		if not window or typed then return false end
 		local what, point = meant(event, nil), view and view.point
-		if point and what[1] == mine and event.x and event.y and not event.control_id then point(window.box, event.x, event.y) end
+		if point and what[1] == mine and event.pointer_x and event.pointer_y and not event.control_id then point(window.box, event.pointer_x, event.pointer_y) end
 		local actions, order = actions_for(what)
-		local contexts, items = contexts_of(what), {} --: is(items, Map(Number, markings.Item))
+		local contexts, items = contexts_of(what), {} --: is(items, Map(Number, markings.MarkingMenuItem))
 		local arranged = in_slots(what, order)
-		for slot, one in pairs(arranged) do if actions[one] then items[slot] = { id = one, label = label_of(one), sign = sign_of(one), hint = key_of(one), is_destructive = is_destructive(one) } end end
-		local others = {} --: is(others, List(markings.Item))
+		for slot, one in pairs(arranged) do if actions[one] then items[slot] = { id = one, label = label_of(one), icon_name = sign_of(one), shortcut_text = key_of(one), is_destructive = is_destructive(one) } end end
+		local others = {} --: is(others, List(markings.MarkingMenuItem))
 		local is_in_slot = {} --: is(is_in_slot, Set(String))
 		for _, one in pairs(items) do is_in_slot[one.id] = true end
-		for _, one in ipairs(order) do if not is_in_slot[one] then others[#others + 1] = { id = one, label = label_of(one), sign = sign_of(one), hint = key_of(one), is_destructive = is_destructive(one) } end end
+		for _, one in ipairs(order) do if not is_in_slot[one] then others[#others + 1] = { id = one, label = label_of(one), icon_name = sign_of(one), shortcut_text = key_of(one), is_destructive = is_destructive(one) } end end
 		local w, h = window.size()
-		local x, y = event.x or w / 2, event.y or h / 2
+		local x, y = event.pointer_x or w / 2, event.pointer_y or h / 2
 		window.open_menu(x, y, event.is_button_pressed, items, others, function(how, chosen_id, slot)
 			if how == "place" then return program.slots.place_action(contexts[1] or "", chosen_id, slot) end
 			run(chosen_id, what, { input_surface = "menu", position_px = { x = x, y = y } }, nil)
@@ -1913,7 +1913,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		-- An action that the settings bind with its arguments runs with them, on what the action alone would run on.
 		for _, there in pairs(program.bindings.bindings_by_input) do
 			for _, one in ipairs(there) do
-				local id, args = one.command_id, one.args
+				local id, args = one.command_id, one.arguments
 				if not id or not args or out[one.id] or not people[id] then continue end
 				out[one.id] = { run = function(event)
 					local what = meant(event, id)
@@ -1924,7 +1924,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		-- What a key does while it's held is the view's, as what a drag does (Around.drag_of).
 		for id in pairs(program.bindings.active_while_pressed_command_ids) do
 			out[id] = { run = function(event)
-				local hold, is_down, input = view and view.hold, event.is_down, event.input
+				local hold, is_down, input = view and view.hold, event.is_down, event.pointer_input
 				-- Whatever can be moved in the window pans with this key, unless the view has its own way.
 				if id == "pan view" and is_down ~= nil and not typed then
 					local is_used = hold ~= nil and hold(id, is_down, input)
@@ -1933,8 +1933,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					return is_used
 				end
 				-- The key of a pointer input also counts while a tool is in the hand, which had the key before the bindings.
-				if not hold or is_down == nil or is_down and (typed or editing and not event.input) then return false end
-				return hold(id, is_down, event.input)
+				if not hold or is_down == nil or is_down and (typed or editing and not event.pointer_input) then return false end
+				return hold(id, is_down, event.pointer_input)
 			end }
 		end
 		out.menu = { run = function(event)
@@ -1942,7 +1942,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			return open_menu(event)
 		end }
 		out["begin rename"] = { run = function(event)
-			local now, text, press = typed, event.text, event.press
+			local now, text, press = typed, event.text, event.input
 			if not now or not now.is_offered then return false end
 			now.is_offered = false
 			local field = now.field
@@ -1975,7 +1975,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local mine_now = own
 			if mine_now and program.stop_copying(mine_now) then return true end
 			if editing then
-				if editing.yields_escape and not event.is_unused then return false end
+				if editing.yields_escape and not event.is_fallback_pass then return false end
 				if not editing.cancel_current_operation() then edit(false, nil) end
 				return true
 			end
@@ -2043,14 +2043,14 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return out
 	end
 	local function press(name, is_in_text, event)
-		--: is(name, String); is(is_in_text, Boolean); is(event, bindings.Event)
+		--: is(name, String); is(is_in_text, Boolean); is(event, bindings.CommandEvent)
 		--: returns(Boolean)
 		local tool = editing
 		if tool and tool.press and not is_in_text and tool.press(name) then return true end
 		-- It means something in a list, and elsewhere the middle button does other things.
 		if name == "item:middle" and meant(event, nil)[1] == mine then return false end
 		is_pressed, answered = true, nil
-		local is_used = bindings.run(program.bindings, commands(), "thing", name, is_in_text, event)
+		local is_used = bindings.run_bound_command(program.bindings, commands(), "thing", name, is_in_text, event)
 		is_pressed, answered = false, nil
 		return is_used
 	end
@@ -2088,8 +2088,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: returns()
 		local function button(id, is_on)
 			--: is(id, String); is(is_on, Optional(Boolean))
-			--: returns(rows.Button)
-			return { id = id, label = label_of(id), sign = sign_of(id), description = people[id] and people[id].about, hint = key_of(id), is_checked = is_on, is_destructive = is_destructive(id) }
+			--: returns(rows.ButtonDescription)
+			return { id = id, label = label_of(id), icon_name = sign_of(id), description = people[id] and people[id].about, shortcut_text = key_of(id), is_checked = is_on, is_destructive = is_destructive(id) }
 		end
 		local function press_one(id)
 			--: is(id, String)
@@ -2097,7 +2097,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			run(id, is_here(id) and { mine } or picked(), { input_surface = "control", position_px = nil }, nil)
 		end
 		local function add(id, label, is_kept, list, is_cut)
-			--: is(id, String); is(label, String); is(is_kept, Boolean); is(list, Function({}, { List(rows.Button) })); is(is_cut, Optional(Boolean))
+			--: is(id, String); is(label, String); is(is_kept, Boolean); is(list, Function({}, { List(rows.ButtonDescription) })); is(is_cut, Optional(Boolean))
 			--: returns()
 			out[#out + 1] = { is_cut = is_cut, id = id, label = label, lines = {}, is_kept = is_kept, buttons = list, run = press_one }
 		end
@@ -2105,7 +2105,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local now_view, is_unsaved = view, view and view.unsaved and view.unsaved() or false
 		if now_view and editing then
 			add("tools", "Tools", true, function()
-				local all = {} --: is(all, List(rows.Button))
+				local all = {} --: is(all, List(rows.ButtonDescription))
 				for _, tool in ipairs(now_view.tools or {}) do
 					if people[tool.id] then all[#all + 1] = button(tool.id, tool == editing) end
 				end
@@ -2116,7 +2116,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if is_unsaved then
 			add("changes", "Unsaved changes", true, function()
 				noted:read("done")
-				local actions, all = actions_for({ mine }), {} --: is(all, List(rows.Button))
+				local actions, all = actions_for({ mine }), {} --: is(all, List(rows.ButtonDescription))
 				for _, id in ipairs(program.buttons.changes) do if actions[id] then all[#all + 1] = button(id, nil) end end
 				return all
 			end)
@@ -2131,7 +2131,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if is_unsaved then for _, id in ipairs(program.buttons.changes) do has_own[id] = true end end
 		add("actions", "Actions", false, function()
 			noted:read("done")
-			local what, all = picked(), {} --: is(all, List(rows.Button))
+			local what, all = picked(), {} --: is(all, List(rows.ButtonDescription))
 			local actions, order = actions_for(what)
 			-- Next to a folder, "Move to trash" would look as if it meant what is in it.
 			local is_all = now_view ~= nil and now_view.things ~= nil and what[1] == mine
@@ -2148,11 +2148,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			for _, id in ipairs(offered.list_most_used_actions(in_slots(what, order), is_left_out, program.buttons.max_button_count)) do all[#all + 1] = button(id, nil) end
 			return all
 		end, true)
-		local everything = { id = "more", label = people.all_actions and people.all_actions.label or "", is_brief = true, get_value_text = function() return nil end, is_kept = function() return false end, groups = function()
+		local everything = { id = "more", label = people.all_actions and people.all_actions.label or "", is_icon_only = true, get_value_text = function() return nil end, is_always_visible = function() return false end, list_groups = function()
 			local ids = {} --: is(ids, List(String))
 			for i, one in ipairs(offered_now()) do ids[i] = one.id end
-			return offered.groups(ids, program.buttons.groups, function(id) return { id = id, label = label_of(id), sign = sign_of(id), secondary_text = key_of(id), is_checked = false, is_destructive = is_destructive(id) } end)
-		end, pick = press_one } --: is(everything, choosers.Chooser)
+			return offered.groups(ids, program.buttons.groups, function(id) return { id = id, label = label_of(id), icon_name = sign_of(id), secondary_text = key_of(id), is_checked = false, is_destructive = is_destructive(id) } end)
+		end, select_choice = press_one } --: is(everything, choosers.Chooser)
 		out[#out + 1] = { id = "more", label = everything.label, sign = sign_of("all_actions"), lines = {}, is_kept = false, chooser = everything }
 	end
 
@@ -2214,9 +2214,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if ask then
 			local question = ask.question
 			out[#out + 1] = { id = "ask", label = ask.says, lines = question and { question } or {}, is_kept = true, buttons = function()
-				local all = {} --: is(all, List(rows.Button))
+				local all = {} --: is(all, List(rows.ButtonDescription))
 				local yes, no = ask.is_new and "send_ask" or "accept_ask", ask.is_new and "not_send_ask" or "give_up_ask"
-				if ask.can_answer then all[1], all[2] = { id = yes, label = label_of(yes), hint = key_of(yes) }, { id = no, label = label_of(no), hint = key_of(no) } end
+				if ask.can_answer then all[1], all[2] = { id = yes, label = label_of(yes), shortcut_text = key_of(yes) }, { id = no, label = label_of(no), shortcut_text = key_of(no) } end
 				return all
 			end, run = function(id) run(id, { mine }, { input_surface = "control", position_px = nil }, nil) end }
 		end
@@ -2234,7 +2234,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end
 		end
 		for _, one in ipairs(choosers_now()) do
-			out[#out + 1] = { id = one.id, label = one.label, sign = sign_of(one.id), lines = {}, is_kept = one.is_kept(), chooser = one }
+			out[#out + 1] = { id = one.id, label = one.label, sign = sign_of(one.id), lines = {}, is_kept = one.is_always_visible(), chooser = one }
 		end
 		for _, one in ipairs(view and view.toolbars and view.toolbars() or {}) do
 			out[#out + 1] = { id = one.id, label = one.label, lines = {}, is_kept = false, toolbar = one, run = function(id) run(id, { mine }, { input_surface = "control", position_px = nil }, nil) end }
@@ -2303,8 +2303,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 
 	-- What the search window lists for this window: all that can be done now.
 	local function palette_items()
-		--: returns(List(palettes.Item))
-		local all, scores, out = offered_now(), {}, {} --: is(scores, Map(String, Number)); is(out, List(palettes.Item))
+		--: returns(List(palettes.PaletteItem))
+		local all, scores, out = offered_now(), {}, {} --: is(scores, Map(String, Number)); is(out, List(palettes.PaletteItem))
 		-- What is done often comes first, and else the order stays.
 		for i, one in ipairs(all) do scores[one.id] = program.usage.estimate_usage_share((contexts_of(one.what)), one.id) - i * 1e-6 end
 		table.sort(all, function(a, b) return (scores[a.id] or 0) > (scores[b.id] or 0) end)
@@ -2312,7 +2312,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local id, what = each.id, each.what
 			if id == "find" then continue end
 			local one = what[1]
-			out[#out + 1] = { key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), search_terms = people[id] and people[id].words, secondary_text = people[id] and people[id].about or one and (#what > 1 and count_of(what) .. " items" or one.name) or "", hint = key_of(id), run = function() run(id, what, { input_surface = "palette", position_px = nil }, nil) end }
+			out[#out + 1] = { key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), search_terms = people[id] and people[id].words, secondary_text = people[id] and people[id].about or one and (#what > 1 and count_of(what) .. " items" or one.name) or "", shortcut_text = key_of(id), run = function() run(id, what, { input_surface = "palette", position_px = nil }, nil) end }
 		end
 		local places = view and view.places
 		for _, one in ipairs(places and places() or {}) do out[#out + 1] = { key = "go " .. one.key, label = one.label, search_terms = one.words, secondary_text = one.note, run = one.go } end
@@ -2844,7 +2844,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local frame = { move_and_resize = function(within, cannot)
 			local one = opened
 			if one then one.move_and_resize(within, cannot) else cannot() end
-		end, schedule_after = function(ms, f) kept:get_timer_queue():schedule_after(ms, f) end } --: is(frame, planes.Frame)
+		end, schedule_after = function(ms, f) kept:get_timer_queue():schedule_after(ms, f) end } --: is(frame, planes.ResizableWindow)
 		local function make_room(w, h)
 			--: is(w, Number); is(h, Number)
 			--: returns(Function({}, {}))
@@ -2891,7 +2891,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local all, waiting = kept:get_timer_queue(), click_timer
 			if waiting then all:cancel_timer(waiting) end
 			click_timer = nil
-			local event = { x = nil, y = nil, is_button_pressed = false, control_id = nil } --: is(event, bindings.Event)
+			local event = { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil } --: is(event, bindings.CommandEvent)
 			if p.press_count == 2 and press("content:double", false, event) then return end
 			local by_press = program.bindings.bindings_by_input
 			if not by_press["thing content:click"] then return end
@@ -2907,7 +2907,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local follow_link = program.follow_link
 		local compared_at, against = against_at, nil --: is(against, Optional(way.Against))
 		if compared_at then against = { name = against_name, follow = function(hear) return follow_text(compared_at, against_name, hear) end } end
-		by.open({ against = against, is_draft = program.is_draft(mine.address), follow_link = follow_link and function(address) follow_link(mine.address, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, width = at.width, height = at.height } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:get_timer_queue(), click = click, press = function(input) return press(input, false, { x = nil, y = nil, is_button_pressed = false, control_id = nil }) end, refuse = function(why)
+		by.open({ against = against, is_draft = program.is_draft(mine.address), follow_link = follow_link and function(address) follow_link(mine.address, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, width = at.width, height = at.height } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:get_timer_queue(), click = click, press = function(input) return press(input, false, { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil }) end, refuse = function(why)
 			refused = why
 			noted:record_change("refused")
 		end, drag_of = function(input, among)
@@ -2923,7 +2923,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end, is_missing = program.is_broken_link, empty_text = program.empty_text_of and program.empty_text_of(mine.address) or nil, confirm = program.confirm, choose_among = function(title, items) if own then program.choose(own, finders.searchable_list_from_items(title, items)) end end, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil or wanted ~= nil and wanted.views ~= nil, goes_on = own_fields.goes_on == true, nest = not inside and program.open_inside ~= nil and place.windows.nest_in ~= nil and function(one, hear)
 			local now = nester
 			return now and now(one, hear)
-		end or nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.format_property, list = program.list, steps_in = program.steps_in, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut_state.has(at) end, link_to = program.link_to, view_setting = program.find_default_view_setting, opens = function(p) return bindings.is_bound(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
+		end or nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.format_property, list = program.list, steps_in = program.steps_in, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut_state.has(at) end, link_to = program.link_to, view_setting = program.find_default_view_setting, opens = function(p) return bindings.is_bound(program.bindings, "open", "thing", bindings.input_from_press_event(p)) end, frame = frame, make_room = make_room, window_size = function()
 			local window = opened
 			if not window then return 0, 0 end
 			return window.size()

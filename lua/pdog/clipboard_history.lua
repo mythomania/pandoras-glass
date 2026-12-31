@@ -197,8 +197,8 @@ function M.new(o)
 	end
 	local function item(key, label, words, run)
 		--: is(key, String); is(label, String); is(words, String); is(run, Function({}, {}))
-		--: returns(palettes.Item)
-		return { key = "do " .. key, is_last = true, label = label, search_terms = words, secondary_text = "", hint = nil, get_thumbnail = nil, run = run }
+		--: returns(palettes.PaletteItem)
+		return { key = "do " .. key, is_last = true, label = label, search_terms = words, secondary_text = "", shortcut_text = nil, get_thumbnail = nil, run = run }
 	end
 	-- The last copy that was chosen from the list. It keeps where it came from.
 	local picked = nil --: is(picked, Optional({ copy = Copy, offered = selections.DataSource }))
@@ -230,8 +230,8 @@ function M.new(o)
 	-- For the programs of these copies.
 	local function about_programs(found, words)
 		--: is(found, List(Copy)); is(words, String)
-		--: returns(List(palettes.Item))
-		local out, seen, others = {}, {}, o.others --: is(out, List(palettes.Item)); is(seen, Set(String))
+		--: returns(List(palettes.PaletteItem))
+		local out, seen, others = {}, {}, o.others --: is(out, List(palettes.PaletteItem)); is(seen, Set(String))
 		if not others then return out end
 		for i, one in ipairs(found) do
 			local id = one.program
@@ -271,8 +271,8 @@ function M.new(o)
 			.. "\nTo turn it off: “Turn off clipboard history”."
 	end
 	local function commands()
-		--: returns(List(palettes.Item))
-		local out = {} --: is(out, List(palettes.Item))
+		--: returns(List(palettes.PaletteItem))
+		local out = {} --: is(out, List(palettes.PaletteItem))
 		local function pause(seconds)
 			--: is(seconds, Optional(Number))
 			--: returns(Function({}, {}))
@@ -320,7 +320,7 @@ function M.new(o)
 			history.find_copies("", function(every)
 			for _, one in ipairs(about_programs(every, words)) do all[#all + 1] = one end
 			history.find_copies(words, function(found)
-				local out = {} --: is(out, List(palettes.Item))
+				local out = {} --: is(out, List(palettes.PaletteItem))
 				-- What is on the shelf comes first.
 				local ordered = {} --: is(ordered, List(Copy))
 				for _, one in ipairs(found) do if one.is_on_shelf then ordered[#ordered + 1] = one end end
@@ -332,7 +332,7 @@ function M.new(o)
 						local _, addresses = handed.read(all_of(first) or "")
 						if #addresses == 1 then at = addresses[1] or at end
 					end
-					out[#out + 1] = { key = one.id, label = one.title, secondary_text = (one.is_on_shelf and "On the shelf · " or "") .. o.time_text(one.copied_at_unix_seconds) .. source_of(one), hint = nil,
+					out[#out + 1] = { key = one.id, label = one.title, secondary_text = (one.is_on_shelf and "On the shelf · " or "") .. o.time_text(one.copied_at_unix_seconds) .. source_of(one), shortcut_text = nil,
 						get_thumbnail = function() return o.small(at) end, run = function()
 							local now, offered = finder, offered_of(one)
 							picked = { copy = one, offered = offered }
@@ -370,14 +370,14 @@ function M.new(o)
 		--: returns()
 		local first = inside.win:get_data_offer("clipboard")
 		if not first then return o.say("The clipboard is empty") end
-		local types, labels, items = {}, {}, {} --: is(types, List(String)); is(labels, Set(String)); is(items, List(palettes.Item))
+		local types, labels, items = {}, {}, {} --: is(types, List(String)); is(labels, Set(String)); is(items, List(palettes.PaletteItem))
 		for type_ in pairs(first.types) do types[#types + 1] = type_ end
 		table.sort(types)
 		for _, type_ in ipairs(formats.select_media_types_to_read(types)) do
 			local label = formats.label(type_)
 			if not label or labels[label] then continue end
 			labels[label] = true
-			items[#items + 1] = { key = type_, label = label, search_terms = type_, secondary_text = "", hint = nil, get_thumbnail = nil, run = function()
+			items[#items + 1] = { key = type_, label = label, search_terms = type_, secondary_text = "", shortcut_text = nil, get_thumbnail = nil, run = function()
 				when_focused(inside, function()
 					local given = inside.win:get_data_offer("clipboard")
 					if not given then return end
@@ -392,7 +392,7 @@ function M.new(o)
 		end
 		if #items == 0 then return o.say("Nothing on the clipboard can be pasted here") end
 		o.open_list({ title = "Paste as", help = "Format", nothing = function(words) return "No format with “" .. words .. "”" end, ask = function(words, add)
-			local out = {} --: is(out, List(palettes.Item))
+			local out = {} --: is(out, List(palettes.PaletteItem))
 			for _, one in ipairs(items) do if (one.label .. " " .. (one.search_terms or "")):lower():find(words:lower(), 1, true) then out[#out + 1] = one end end
 			add(out)
 			return nil

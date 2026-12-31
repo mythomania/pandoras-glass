@@ -73,7 +73,7 @@ local function beside(width, high)
 		return w + width, max(h, high and 0 or sign_h)
 	end }
 end
-local QUOTED, COLUMN, CLOSE = beside(12, true), arrange.column(6), arrange.column(2)
+local QUOTED, COLUMN, CLOSE = beside(12, true), arrange.create_column_layout(6), arrange.create_column_layout(2)
 local LISTS = {} --: is(LISTS, Map(Number, elements.LayoutManager))
 
 local described = nil --: is(described, Optional(Function({ List(documents.Block), Options, Budget }, { List(elements.Element) })))

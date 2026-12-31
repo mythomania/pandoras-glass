@@ -51,17 +51,17 @@ function M.new(browser, native)
 		if not from then return end
 		local input = browser.HTMLInputElement.of(node)
 		if from.discriminator == "one" then
-			if input then input.checked = from.key == from.choice_element.value end
+			if input then input.checked = from.key == from.choice_element.selected_key end
 			return
 		elseif from.discriminator ~= "thing" then return end
 		local thing = from.page_element
 		if thing.discriminator == "field" then
-			local text, now = thing.field:text(), input and input.value
+			local text, now = thing.text_field:text(), input and input.value
 			local area = browser.HTMLTextAreaElement.of(node)
 			if area then now = area.value end
 			if now and now ~= text then
 				-- It would get the focus right after this.
-				if thing.field.is_focus_requested then node.focus({ preventScroll = true }) end
+				if thing.text_field.is_focus_requested then node.focus({ preventScroll = true }) end
 				native.write(node, text)
 			end
 		elseif thing.discriminator == "check" then
@@ -74,7 +74,7 @@ function M.new(browser, native)
 			if input and not node.matches(":active") then input.valueAsNumber = thing.value * 100 end
 		elseif thing.discriminator == "one_of" then
 			local choice = browser.HTMLSelectElement.of(node)
-			if choice then choice.value = thing.value or "" end
+			if choice then choice.value = thing.selected_key or "" end
 		else end
 	end
 

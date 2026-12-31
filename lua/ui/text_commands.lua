@@ -36,7 +36,7 @@ local function add(id, label, keys, needs, run)
 	--: is(id, String); is(label, Optional(String)); is(keys, List(String)); is(needs, Needs); is(run, Run)
 	--: returns()
 	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, moves = needs.moves == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, swaps = needs.swaps == true, helps = needs.helps, run = run }
-	keys_of[#keys_of + 1] = { id = id, scope = "text", keys = keys, pointer = nil, in_text = true }
+	keys_of[#keys_of + 1] = { id = id, scope = "text", key_inputs = keys, pointer_inputs = nil, applies_in_text = true }
 end
 
 -- Moving the carets --------------------------------------------------------------------------

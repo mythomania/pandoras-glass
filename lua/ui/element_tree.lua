@@ -78,7 +78,7 @@ Node.__index = Node
 --   sheet, sized: elements.View's holds, and hub.sized, at the time when it got its height. over, under: as in elements.Room. is_moved: it's being placed so that its content stays in place, even beyond its beginning or end. has_gone: it's being filled because it was scrolled.
 --   past_end: somebody scrolled a text further than its estimated end; it stays at the end while the lines there turn out higher.
 --: Seen = {
---:   framed = Optional(Framed), high = heights.ItemHeightEstimates, wide = Number, past_end = Boolean, sheet = Optional(looks.Sheet), sized = Number,
+--:   framed = Optional(Framed), high = heights.ItemHeightEstimates, wide = Number, past_end = Boolean, sheet = Optional(looks.StyleSheet), sized = Number,
 --:   over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.ScrollAnchor,
 --:   place = place.ScrollPosition, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number,
 --:   due = Boolean, filling = Boolean, reveal = Optional(String),
@@ -2361,7 +2361,7 @@ local function map_of(as, w, h)
 end
 
 local function cut_of(cut, w, h)
-	--: is(cut, looks.Cut)
+	--: is(cut, looks.ClipShape)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: returns(shapes.Shape)

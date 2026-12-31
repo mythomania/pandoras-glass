@@ -64,12 +64,12 @@ end
 local by_id = {}
 --: is(by_id, Map(String, text_commands.Command))
 for _, command in ipairs(text_commands.list) do by_id[command.id] = command end
-local bound = bindings.bind(text_commands.bindings, {})
+local bound = bindings.create_binding_index(text_commands.bindings, {})
 
 function M.bind(own)
 	--: is(own, Map(String, List(String)))
 	--: returns()
-	bound = bindings.bind(text_commands.bindings, own)
+	bound = bindings.create_binding_index(text_commands.bindings, own)
 end
 
 function M.key_of(id)
@@ -90,7 +90,7 @@ end
 local function command_key(ed, of, e)
 	--: is(ed, editor.Editor); is(of, field.Field); is(e, controls.Key)
 	--: returns(Boolean)
-	local press = bindings.of_key(e)
+	local press = bindings.input_from_key_event(e)
 	for _, binding in ipairs(press and bound.bindings_by_input["text " .. press] or {}) do
 		local command = by_id[binding.id]
 		if command and applies(command, of) and command.run(ed, of, e) then return true end
@@ -101,7 +101,7 @@ end
 function M.is_field_help_key(of, e)
 	--: is(of, field.Field); is(e, controls.Key)
 	--: returns(Boolean)
-	local help, press = of.help, bindings.of_key(e)
+	local help, press = of.help, bindings.input_from_key_event(e)
 	if not help then return false end
 	if help:takes(e) then return true end
 	for _, binding in ipairs(press and bound.bindings_by_input["text " .. press] or {}) do

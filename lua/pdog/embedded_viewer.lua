@@ -198,12 +198,12 @@ function M.route(options, all)
 		end,
 		-- While the focus is in one, a key is its own first, then its content's, and only then the window's: Ctrl+F in a text searches the text, and doesn't filter the folder around it.
 		press = function(name, is_in_text, event)
-			--: is(name, String); is(is_in_text, Boolean); is(event, bindings.Event)
+			--: is(name, String); is(is_in_text, Boolean); is(event, bindings.CommandEvent)
 			local is_inside = false
 			for _, one in ipairs(all()) do
 				local there, box = one.given(), one.box()
 				if not there or not box then continue end
-				local x, y, is_asking, is_on = event.x, event.y, false, false
+				local x, y, is_asking, is_on = event.pointer_x, event.pointer_y, false, false
 				for _, each in ipairs(one.controls()) do
 					is_asking = is_asking or each.id == "typed"
 					is_on = is_on or each.id == event.control_id
@@ -219,11 +219,11 @@ function M.route(options, all)
 				end
 			end
 			if not is_inside then return options.press(name, is_in_text, event) end
-			if not event.is_unused then return false end
+			if not event.is_fallback_pass then return false end
 			if options.press(name, is_in_text, event) then return true end
-			event.is_unused = false
+			event.is_fallback_pass = false
 			local is_taken = options.press(name, is_in_text, event)
-			event.is_unused = true
+			event.is_fallback_pass = true
 			return is_taken
 		end,
 		handle_pick_click = function(paths)

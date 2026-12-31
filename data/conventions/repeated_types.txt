@@ -160,8 +160,7 @@ lua/downloads/aria2.lua: Options Known Fail
 lua/downloads/download.lua: Stage State
 lua/downloads/folder_download.lua: Options Piece Record
 lua/downloads/transmission.lua: Options
-lua/draw/display_list.lua: Halo
-lua/draw/paint.lua: Paint
+lua/draw/paint.lua: Paint ConicGradient LinearGradient RadialGradient
 lua/draw/painter.lua: Painter
 lua/draw/raster.lua: Surface Segment
 lua/draw/resampled_image.lua: Cell Grid
@@ -261,7 +260,7 @@ lua/pdog/clipboard_actions.lua: Opened Options Copying Cut
 lua/pdog/remote_image_edits.lua: Area Wanted Made ToAdd Before
 lua/pdog/image_formats.lua: Format Step
 lua/pdog/inline_playback.lua: Wanted Playing Current
-lua/pdog/presentation.lua: Box Size Tab Control Tool Point Spot Around WindowOptions Window Offer
+lua/pdog/presentation.lua: Box Size Tab Tool Point Spot Around WindowOptions Window Offer PaletteOptions
 lua/pdog/program.lua: Indexes Notebooks Options Program
 lua/pdog/resource_client.lua: Found Got
 lua/pdog/reading_boards.lua: Options
@@ -405,7 +404,7 @@ lua/files/gitignore.lua: Token Piece Rule Rules
 lua/files/container_formats.lua: Inside Format
 lua/files/file_categories.lua: Kind
 lua/files/link_resolution.lua: Place Files Watched
-lua/files/libarchive.lua: Entry Got Next Archive Start
+lua/files/libarchive.lua: Entry Got Archive Start
 lua/files/trash_list.lua: Options Known
 lua/files/move_items.lua: Options
 lua/files/text_properties.lua: Change How
@@ -421,7 +420,7 @@ lua/files/save_queue.lua: Writer Options Order Piece
 lua/files/permanent_drives.lua: Known Done
 lua/files/trashed.lua: Row Changes Listing
 lua/files/decompressed_random_access.lua: Tools Stream
-lua/video/container_metadata.lua: Facts Need Line Track Head Frame
+lua/video/container_metadata.lua: Facts Line Track Head Frame
 lua/video/video.lua: Size Pictures Sound Text Drawn Line Chapter Problem Picture Answered Question Shown Counted Heard Peaks Measured Told
 lua/video/libraries.lua: Libraries Options Visitor Fetching Build
 lua/video/subtitle_lines.lua: Drawn Line Times
@@ -529,7 +528,6 @@ lua/linux/gpu_process.lua: Done File Sent Modifier Export Exported Options Write
 lua/linux/clipboards.lua: Options
 lua/linux/commands.lua: Options Seen Snapshot
 lua/linux/worker_process.lua: Options
-lua/linux/descriptors.lua: Share
 lua/linux/desktops.lua: Files Options
 lua/linux/tcp_client.lua: Options Allowed Found
 lua/linux/drives.lua: Options
@@ -584,7 +582,7 @@ lua/media/live_video.lua: Options Wanted
 lua/media/videos.lua: Line Texts Track Chapter About
 lua/media/media_analysis.lua: Silence Inside Pair
 lua/media/formula_text.lua: Language
-lua/media/formulas.lua: Channel Across Down Sum Difference Formula
+lua/media/formulas.lua: Channel Across Sum Difference Formula
 lua/media/gm_painter.lua: Arguments Work
 lua/media/pixel_buffer.lua: Frame Image Color Difference
 lua/media/kernels.lua: Span
@@ -694,7 +692,7 @@ lua/pages/engine_element.lua: Screen Options
 lua/pages/box_tree.lua: Marker Replaced Blocks Lines Cell Row Group Column Table Box AtomPiece Piece Text Tree Options Part
 lua/pages/chromium.lua: Png Options
 lua/pages/code_highlighting.lua: Known
-lua/pages/css.lua: Word Rule Sheet
+lua/pages/css.lua: Word Rule Sheet StyleRule
 lua/pages/web_engine.lua: Loaded Load Size Source Hearing Pressed Box Found View
 lua/pages/structured_data.lua: Said
 lua/pages/fetched_page.lua: Options
@@ -792,7 +790,7 @@ lua/schedules/service_rows.lua: Row Changes Listing
 lua/schedules/service_sources.lua: Seen Source Known
 lua/schedules/systemd_service_source.lua: Known
 lua/schedules/systemd_tasks.lua: Options
-lua/schedules/task.lua: Outcome Run History Span Holding Task Failed Unknown Missed
+lua/schedules/task.lua: Outcome Run History Span Task Failed Unknown Missed
 lua/screens/screens.lua: Screen
 lua/secrets/keepass.lua: Options
 lua/secrets/secrets.lua: Note NeedsPassword Opening
@@ -892,10 +890,10 @@ lua/text/folding.lua: Fold Reach Open
 lua/text/font_choice.lua: Choice
 lua/text/font_file.lua: File Tables
 lua/text/font_names.lua: Face
-lua/text/fontconfig.lua: Element Open Text Num Truth Value Property Choice Expr Bound Pattern Test Edit Step Rule Item Files Handler Selection Plain Given Exported Options
+lua/text/fontconfig.lua: Element Open Text Num Truth Value Property Choice Expr Pattern Test Edit Step Rule Item Files Handler Selection Plain Given Exported Options
 lua/text/fonts.lua: Box Face Record Database System Files Opened Options Language Declared Cluster Stretch Family Fonts
 lua/text/glyphs.lua: Entry
-lua/text/harfbuzz.lua: Axis Colors Take Point Color Stop Stops Solid Picture Linear Radial Paint Variations
+lua/text/harfbuzz.lua: Axis Colors Take Point Color Stop Stops Solid Picture Paint Variations
 lua/text/language.lua: Tag
 lua/text/layout.lua: Fonts Stops Style Begun Glyph Shaped Item Line Origin Piece Segment Cluster Rect
 lua/text/line_edits.lua: Block Marks Blocks Line
@@ -922,56 +920,43 @@ lua/object_store/sqlite_database.lua: Value Column
 lua/object_store/text_sorted_keys.lua: Search
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Look Said Entry Left Back Doing Then Store Options Waiting Shared There
 lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property
-lua/ui/adjacent_controls.lua: Box Control Told Open Options One Pressed
-lua/ui/input_bindings.lua: Binding Event Command Holding Bound
-lua/ui/buttons.lua: Button Options
-lua/ui/chooser.lua: Choice Group Options
+lua/ui/adjacent_controls.lua: Box
+lua/ui/input_bindings.lua: Binding Command
 lua/ui/code_colors.lua: Group Changed Marks
-lua/ui/color_chooser.lua: Dialog Options
 lua/ui/compared.lua: Colors
 lua/ui/control.lua: Box Key
 lua/ui/desktop_stillness.lua: Source
 lua/ui/window_styles.lua: Options Condition Box Now Rules Worn Size Across Shape Pictured
 lua/ui/window_border.lua: Of
 lua/ui/edit_review.lua: Options Row
-lua/ui/elements.lua: Element
+lua/ui/elements.lua: Element GroupElement LayoutChildren TextElement
 lua/ui/window_fade.lua: Hole
 lua/ui/text_field.lua: Options Code Worn Spot Outline
 lua/ui/field_help.lua: Wants Options Said Item Popup Key
-lua/ui/object_fit_css.lua: Picture Pictures
 lua/ui/grid.lua: Options Line Place Area Seen How About Typed Cut Copied Command Answered Waits Saved Moved
 lua/ui/grid_shown.lua: Colors Small Options Region Box Laid Sides Areas
 lua/ui/help_popup.lua: Options Read
 lua/ui/highlight.lua: Highlight
 lua/ui/input.lua: How Held Row
 lua/ui/persistent_state_json.lua: Fields
-lua/ui/layouts/wrapping_row.lua: Across Line
-lua/ui/layouts/column.lua: Down
-lua/ui/layouts/grid_areas.lua: Places Span Need Track
-lua/ui/layouts/layout_interface.lua: Fixed Fit Share Size Room Limits
-lua/ui/list.lua: Options
-lua/ui/style_sheets.lua: Color Halo Stop Linear Radial Picture Layer Shadow Cut Rule Sheet Shown
+lua/ui/layouts/grid_areas.lua: Track
+lua/ui/style_sheets.lua: Color LinearGradient RadialGradient Shadow StyleRule ConicGradient
 lua/ui/markdown_elements.lua: Options
-lua/ui/marking_menu.lua: Item Colors Open Options Box Shown
+lua/ui/marking_menu.lua: Box
 lua/ui/control_symbols.lua: Corner Mark
 lua/ui/markup.lua: Attribute Element Words Writing Outline
 lua/ui/meaning.lua: Box About Drawn Within
-lua/ui/menu.lua: Item Options
-lua/ui/attached_popup.lua: Options
+lua/ui/menu.lua: MenuItem
 lua/ui/page.lua: Options
-lua/ui/palette.lua: Item SearchFunction Options
+lua/ui/palette.lua: SearchFunction PaletteOptions
 lua/ui/user_preferences.lua: Chosen
-lua/ui/zoomable_plane.lua: Saved Point Area Step Grid On WindowRectCallback Frame Next
-lua/ui/menu_popup.lua: Options
-lua/ui/search.lua: State
-lua/ui/select.lua: Options
-lua/ui/window_renderer.lua: Options Around Table Menu Image Plane Pressed Checking
-lua/ui/icons.lua: Sign
+lua/ui/zoomable_plane.lua: Point WindowRectCallback
+lua/ui/window_renderer.lua: Options Around Table Menu Image Pressed Checking
 lua/ui/styles.lua: Has Condition Sheet Use
-lua/ui/tab_strip.lua: Tab Options
+lua/ui/tab_strip.lua: Tab
 lua/ui/text_commands.lua: Run Command Move
-lua/ui/page_description.lua: Heading Text Picture Link Item Button Field Check Range Group Cell Column Table Plane Document Dialog Page
-lua/ui/toolbar.lua: Button Text Levels Options Outline Live Moving
+lua/ui/page_description.lua: TextElement MenuItem GroupElement Page
+lua/ui/toolbar.lua: Live Moving Waveform
 lua/ui/element_tree.lua: Options Seen Framed Drawn Numbered Leaf Later
 lua/ui/test_window.lua: Clock Options How
 lua/ui/text_field_renderer.lua: Action
@@ -1053,3 +1038,5 @@ lua/pdog_tests/pages/lines.lua: Line
 lua/pdog_tests/screen_reader_test.lua: Texts Shown
 lua/pdog_tests/ui_test.lua: Root
 lua/pdog_tests/web_test.lua: Songs Clock Tab Desk
+lua/audio_analysis/waveforms.lua: Waveform
+lua/ui/layouts/layout_interface.lua: Layout LayoutChildren

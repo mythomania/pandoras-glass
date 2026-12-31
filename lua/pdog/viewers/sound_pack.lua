@@ -46,12 +46,12 @@ local M = {}
 --: }
 --: PackStyles = {
 --:   styled_document = seens.Document,
---:   pack_sheet = looks.Sheet,
+--:   pack_sheet = looks.StyleSheet,
 --: }
 -- key_bounds: in units of the plane.
 --: DrawnKey = {
 --:   physical_key = PhysicalKey,
---:   key_bounds = planes.Area,
+--:   key_bounds = planes.PlaneArea,
 --: }
 
 local FOLDER_TYPE, FILE_TYPE, CONFIG_NAME = "folders.folder.Folder", "files.file.File", "config.json"
@@ -118,11 +118,11 @@ local function layout_keys(pack)
 	for _, key in ipairs(key_places.ALL_KEYS) do
 		local key_x, key_y = key.key_x, key.key_y
 		local width, height = key.key_width * KEY_UNIT, key.key_height * KEY_UNIT
-		if key_x and key_y then drawn_keys[#drawn_keys + 1] = { physical_key = key, key_bounds = { x = key_x * KEY_UNIT, y = VERTICAL_MARGIN + key_y * KEY_UNIT, w = width - KEY_GAP, h = height - KEY_GAP } }
+		if key_x and key_y then drawn_keys[#drawn_keys + 1] = { physical_key = key, key_bounds = { x = key_x * KEY_UNIT, y = VERTICAL_MARGIN + key_y * KEY_UNIT, width = width - KEY_GAP, height = height - KEY_GAP } }
 		-- Most keyboards don't have these keys, so they are only drawn if the pack has a sound for them.
 		elseif pack.key_sounds_by_code[key.w3c_code] then
 			if x + width > key_places.KEYBOARD_WIDTH * KEY_UNIT then x, y = 0, y + KEY_UNIT end
-			drawn_keys[#drawn_keys + 1] = { physical_key = key, key_bounds = { x = x, y = y, w = width - KEY_GAP, h = height - KEY_GAP } }
+			drawn_keys[#drawn_keys + 1] = { physical_key = key, key_bounds = { x = x, y = y, width = width - KEY_GAP, height = height - KEY_GAP } }
 			x, has_extra_keys = x + width, true
 		end
 	end
@@ -234,7 +234,7 @@ function M.new(dependencies)
 			--: returns(Optional(String))
 			for _, drawn_key in ipairs(drawn_keys) do
 				local bounds = drawn_key.key_bounds
-				if x >= bounds.x and y >= bounds.y and x < bounds.x + bounds.w and y < bounds.y + bounds.h then return drawn_key.physical_key.w3c_code end
+				if x >= bounds.x and y >= bounds.y and x < bounds.x + bounds.width and y < bounds.y + bounds.height then return drawn_key.physical_key.w3c_code end
 			end
 			return nil
 		end
@@ -251,25 +251,25 @@ function M.new(dependencies)
 			if not w3c_code or not current_player or current_player.is_key_down(w3c_code) then return end
 			clicked_key = w3c_code
 			press_key(w3c_code)
-		end, move = function() end, on_pointer_up = release_clicked_key, cancel = function()
+		end, on_pointer_move = function() end, on_pointer_up = release_clicked_key, cancel_stroke = function()
 			local was_pressed = clicked_key ~= nil
 			release_clicked_key()
 			return was_pressed
-		end, cursor = function() return nil end } --: is(pointer_handler, planes.PlaneTool)
+		end, get_cursor_shape = function() return nil end } --: is(pointer_handler, planes.PlaneTool)
 
 		local function current_styles()
-			--: returns(looks.Sheet, seens.Document)
+			--: returns(looks.StyleSheet, seens.Document)
 			local document, styles = context.get_theme("sound_pack", context.resource).document, cached_styles
 			if styles and styles.styled_document == document then return styles.pack_sheet, document end
-			local text_color, secondary_text_color = looks.color("pack-ink", document.ink), looks.color("pack-pale", document.pale)
-			local style_sheet = looks.sheet({
-				pack_key = { element_kind = "mark", size = 0.75, color = text_color, align = "center", top = 0.8 },
-				pack_key_silent = { element_kind = "mark", size = 0.75, color = secondary_text_color, align = "center", top = 0.8, solid = 0.6 },
-				pack_top = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.375 }, top = 0.75 },
+			local text_color, secondary_text_color = looks.create_color("pack-ink", document.ink), looks.create_color("pack-pale", document.pale)
+			local style_sheet = looks.create_style_sheet({
+				pack_key = { element_kind = "mark", font_size_rem = 0.75, text_color = text_color, text_align = "center", padding_top_rem = 0.8 },
+				pack_key_silent = { element_kind = "mark", font_size_rem = 0.75, text_color = secondary_text_color, text_align = "center", padding_top_rem = 0.8, opacity = 0.6 },
+				pack_top = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.375 }, padding_top_rem = 0.75 },
 				pack_head = { element_kind = "group", layout = { discriminator = "across", gap_rem = 0.75 } },
 				pack_said = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.125 } },
 				pack_icon = { element_kind = "picture", max_width_rem = 4, max_height_rem = 4 },
-				pack_note = { element_kind = "text", size = 0.875, color = secondary_text_color },
+				pack_note = { element_kind = "text", font_size_rem = 0.875, text_color = secondary_text_color },
 				-- Contains everything of variable length and has a maximum height, so that the keyboard always stays visible.
 				pack_details = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.125 }, max_height_rem = 4.5 },
 				pack_keyboard = { element_kind = "plane" },
@@ -286,7 +286,7 @@ function M.new(dependencies)
 				local is_down = current_player ~= nil and current_player.is_key_down(w3c_code)
 				local fill_color = is_down and with_opacity(document.accent, 0.5) or (has_press_sound or has_release_sound) and document.raised or nil
 				local border_color = is_down and document.accent or with_opacity(document.line, (has_press_sound or has_release_sound) and 1 or 0.4)
-				display_list:round_rect(bounds.x * scale, bounds.y * scale, bounds.w * scale, bounds.h * scale, 5 * scale, fill_color, math.max(1, scale), border_color)
+				display_list:round_rect(bounds.x * scale, bounds.y * scale, bounds.width * scale, bounds.height * scale, 5 * scale, fill_color, math.max(1, scale), border_color)
 			end
 		end } --: is(key_background_layer, planes.PlaneOverlay)
 
@@ -294,10 +294,10 @@ function M.new(dependencies)
 			--: returns(things.Page)
 			change_log:read("")
 			local style_sheet, document = current_styles()
-			if plane.hand ~= pointer_handler then
+			if plane.tool ~= pointer_handler then
 				plane:set_tool(pointer_handler)
-				plane:fit("whole")
-				plane:ask()
+				plane:set_fit_mode("whole")
+				plane:request_focus()
 			end
 			local current_pack, current_decoded_pack, current_player = pack, decoded_pack, player
 			local title = current_pack and current_pack.pack_title or context.resource.name
@@ -312,12 +312,12 @@ function M.new(dependencies)
 				add_note("format", "Mechvibes sound pack, format " .. current_pack.format_version .. (current_pack.pack_version and ". Version " .. current_pack.pack_version or ""))
 			end
 			local header_elements = {} --: is(header_elements, List(things.PageElement))
-			if icon then header_elements[1] = { discriminator = "picture", key = "icon", style_rule = style_sheet.pack_icon, picture = "icon", label = "" } end
+			if icon then header_elements[1] = { discriminator = "picture", key = "icon", style_rule = style_sheet.pack_icon, picture_name = "icon", alternative_text = "" } end
 			header_elements[#header_elements + 1] = { discriminator = "group", key = "said", style_rule = style_sheet.pack_said, children = heading_elements }
 			local page_elements = { { discriminator = "group", key = "head", style_rule = style_sheet.pack_head, children = header_elements } } --: is(page_elements, List(things.PageElement))
 			local description, detail_elements = current_pack and current_pack.pack_description, {} --: is(detail_elements, List(things.PageElement))
 			if current_pack and current_decoded_pack then
-				page_elements[#page_elements + 1] = { discriminator = "text", key = "state", live = "status", style_rule = style_sheet.pack_note, text = current_decoded_pack.has_decoded_all() and instructions or "Loading sounds…" }
+				page_elements[#page_elements + 1] = { discriminator = "text", key = "state", live_region_politeness = "status", style_rule = style_sheet.pack_note, text = current_decoded_pack.has_decoded_all() and instructions or "Loading sounds…" }
 			end
 			local function add_error(error_message)
 				--: is(error_message, String)
@@ -331,18 +331,18 @@ function M.new(dependencies)
 			for _, error_message in ipairs(current_decoded_pack and current_decoded_pack.decoding_error_messages() or {}) do add_error(error_message) end
 			if current_pack and current_pack.has_random_pitch then add_error("Random pitch isn't supported.") end
 			if description then detail_elements[#detail_elements + 1] = { discriminator = "text", key = "about", text = description } end
-			if #detail_elements > 0 then page_elements[#page_elements + 1] = { discriminator = "group", key = "details", label = "Details", style_rule = style_sheet.pack_details, children = detail_elements } end
+			if #detail_elements > 0 then page_elements[#page_elements + 1] = { discriminator = "group", key = "details", accessible_name = "Details", style_rule = style_sheet.pack_details, children = detail_elements } end
 			page_elements[#page_elements + 1] = { discriminator = "group", key = "buttons", style_rule = document.sheet.both, children = { { discriminator = "button", key = "files", style_rule = document.sheet.choice, text = "Show files", press = function() context.run(show_files_action, { context.resource }) end } } }
 			local elements_above_keyboard = { { discriminator = "group", key = "", style_rule = style_sheet.pack_top, children = page_elements } } --: is(elements_above_keyboard, List(things.PageElement))
-			if not current_pack then return { title = title, style_sheet = document.sheet, top = elements_above_keyboard, main = { discriminator = "text", key = "none", text = "" } } end
+			if not current_pack then return { title = title, style_sheet = document.sheet, header_elements = elements_above_keyboard, main_element = { discriminator = "text", key = "none", text = "" } } end
 			local key_marks = {} --: is(key_marks, List(planes.PlaneMark))
 			for i, drawn_key in ipairs(drawn_keys) do
 				local has_press_sound, has_release_sound = find_playable_sounds(drawn_key.physical_key.w3c_code)
 				local bounds = drawn_key.key_bounds
-				key_marks[i] = { key = drawn_key.physical_key.w3c_code, style_rule = (has_press_sound or has_release_sound) and style_sheet.pack_key or style_sheet.pack_key_silent, x = bounds.x, y = bounds.y, w = bounds.w, h = bounds.h, text = drawn_key.physical_key.key_legend }
+				key_marks[i] = { key = drawn_key.physical_key.w3c_code, style_rule = (has_press_sound or has_release_sound) and style_sheet.pack_key or style_sheet.pack_key_silent, x = bounds.x, y = bounds.y, width = bounds.width, height = bounds.height, text = drawn_key.physical_key.key_legend }
 			end
 			key_background_layer.version = key_background_layer.version + 1
-			return { title = title, style_sheet = document.sheet, top = elements_above_keyboard, main = { discriminator = "plane", key = "keyboard", style_rule = style_sheet.pack_keyboard, label = "Keyboard. " .. instructions, w = key_places.KEYBOARD_WIDTH * KEY_UNIT, h = plane_height, plane = plane, overlay = key_background_layer, marks = key_marks } }
+			return { title = title, style_sheet = document.sheet, header_elements = elements_above_keyboard, main_element = { discriminator = "plane", key = "keyboard", style_rule = style_sheet.pack_keyboard, accessible_name = "Keyboard. " .. instructions, content_width = key_places.KEYBOARD_WIDTH * KEY_UNIT, content_height = plane_height, plane_view = plane, overlay = key_background_layer, marks = key_marks } }
 		end
 
 		load(function(is_pack)
@@ -355,7 +355,7 @@ function M.new(dependencies)
 			local view = { page = build_page, pictures = function(picture_name)
 				change_log:read("")
 				return picture_name == "icon" and icon or nil
-			end, size = function(available_width, available_height) return math.min(available_width or 960, 960), math.min(available_height or 560, 560) end, zoom = function(factor) if factor then plane:zoom_by(factor) else plane:be_original() end end, serialize_state = function() return nil end, actions = way.no_actions, check_for_changes = way.do_nothing, reload = function(reload_callback)
+			end, size = function(available_width, available_height) return math.min(available_width or 960, 960), math.min(available_height or 560, 560) end, zoom = function(factor) if factor then plane:zoom_by(factor) else plane:reset_zoom() end end, serialize_state = function() return nil end, actions = way.no_actions, check_for_changes = way.do_nothing, reload = function(reload_callback)
 				load(function(is_pack_now) reload_callback(not is_pack_now and "No longer a sound pack." or nil) end)
 			end, key_moved = function(linux_code, is_down)
 				local current_player = player

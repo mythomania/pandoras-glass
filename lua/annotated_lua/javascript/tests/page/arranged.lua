@@ -87,18 +87,18 @@ function M.run(seed, count, line)
 		local which = roll(5)
 		local w, h = 0, 0
 		if which == 1 then
-			w, h = arrange.column(roll(9), roll(2) == 1 and shares or nil).place_children(items, room)
+			w, h = arrange.create_column_layout(roll(9), roll(2) == 1 and shares or nil).place_children(items, room)
 		elseif which == 2 then
-			local row = arrange.row(roll(9), roll(2) == 1 and shares or nil)
+			local row = arrange.create_row_layout(roll(9), roll(2) == 1 and shares or nil)
 			local narrow, wide = row.measure_intrinsic_widths(items)
 			said[#said + 1] = shown(narrow) .. "-" .. shown(wide)
 			w, h = row.place_children(items, room)
 		elseif which == 3 then
-			w, h = arrange.padded_with_background(roll(9), roll(9)).place_children(items, room)
+			w, h = arrange.create_padded_layout(roll(9), roll(9)).place_children(items, room)
 		elseif which == 4 then
-			w, h = arrange.lines.place_visible_items(items, room, roll(8), roll(700) - 350)
+			w, h = arrange.scrolling_list_layout.place_visible_items(items, room, roll(8), roll(700) - 350)
 		else
-			local tiles = arrange.grid(roll(4) > 1 and 20 + roll(50) or nil, roll(9) - 1, roll(9), roll(9))
+			local tiles = arrange.create_scrolling_grid_layout(roll(4) > 1 and 20 + roll(50) or nil, roll(9) - 1, roll(9), roll(9))
 			local many = { count = 57, get_child = function(i) return child(20, 20, 20, ("%d"):format(i)) end }
 			--: is(many, elements.LayoutChildren)
 			w, h = tiles.place_visible_items(many, room, roll(57), roll(100) - 50)

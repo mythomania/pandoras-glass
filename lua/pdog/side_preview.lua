@@ -206,13 +206,13 @@ return function(o)
 		local ask = side.get_width_px() and side.several
 		local several = ask and ask() or nil
 		if not is_whole then several_shown = several end
-		if not several then return { title = "", style_sheet = options.get_theme().unknown, top = {}, main = { discriminator = "text", key = "says", text = says } } end
+		if not several then return { title = "", style_sheet = options.get_theme().unknown, header_elements = {}, main_element = { discriminator = "text", key = "says", text = says } } end
 		local look, now = several.look, facts
 		local children = {} --: is(children, List(things.PageElement))
 		local function whole()
 			--: returns(things.Page)
 			local all = { discriminator = "group", key = "several", style_rule = look.several, children = children } --: is(all, things.PageElement)
-			return { title = "", style_sheet = look, top = is_whole and { all } or {}, main = is_whole and { discriminator = "text", key = "nothing", text = "" } or all }
+			return { title = "", style_sheet = look, header_elements = is_whole and { all } or {}, main_element = is_whole and { discriminator = "text", key = "nothing", text = "" } or all }
 		end
 		if not is_whole and several.count > MOST then children[1] = several.tiles() end
 		local said = { { discriminator = "text", key = "count", style_rule = look.count, text = json.serialize_number(several.count) .. " items" } } --: is(said, List(things.PageElement))
@@ -235,9 +235,9 @@ return function(o)
 		local buttons = {} --: is(buttons, List(things.PageElement))
 		for i, one in ipairs(now.actions) do
 			local id = one.id
-			buttons[i] = { discriminator = "button", key = "do " .. id, style_rule = look.action, states = one.is_destructive and { "destructive" } or nil, text = one.label, press = function() o.run(id) end }
+			buttons[i] = { discriminator = "button", key = "do " .. id, style_rule = look.action, state_names = one.is_destructive and { "destructive" } or nil, text = one.label, press = function() o.run(id) end }
 		end
-		if #buttons > 0 then children[#children + 1] = { discriminator = "group", key = "actions", style_rule = look.actions, label = "Actions", children = buttons } end
+		if #buttons > 0 then children[#children + 1] = { discriminator = "group", key = "actions", style_rule = look.actions, accessible_name = "Actions", children = buttons } end
 		return whole()
 	end
 	-- Below several previews, where all of it has room. Another one than what scrolls, as that is never asked how high it would be.
@@ -340,7 +340,7 @@ return function(o)
 			end
 			local children = { content } --: is(children, List(elements.Element))
 			if wide then
-				children[2] = { discriminator = "group", key = "side_preview_edge", layout_manager = FULL, control = { role = "separator", name = "Width of the preview", cursor_shape = "col_resize", should_preserve_focus = true, on_drag = drag }, children = { { discriminator = "drawing", width = 0, height = 0, draw = line, draw_arguments = { options.get_theme().colors.line } } } }
+				children[2] = { discriminator = "group", key = "side_preview_edge", layout_manager = FULL, control = { role = "separator", name = "Width of the preview", cursor_shape = "col_resize", should_preserve_focus = true, on_drag = drag }, children = { { discriminator = "drawing", width = 0, height = 0, draw = line, draw_arguments = { options.get_theme().colors.border_color } } } }
 				children[3] = elements.create_part("side_preview", pane)
 			elseif #currents > 0 or wanted_at ~= "" then
 				wanted, wanted_at = {}, ""

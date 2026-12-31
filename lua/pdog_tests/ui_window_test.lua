@@ -32,7 +32,7 @@ local function plain(list, w, h) list:fill(0, 0, w, h, 0xffdddddd) end
 --: is(plain, elements.DrawFunction)
 
 -- 34 px high, with a button at its end.
-local down, across = arrange.column(0, { 0, 1 }), arrange.row(0, { 1 })
+local down, across = arrange.create_column_layout(0, { 0, 1 }), arrange.create_row_layout(0, { 1 })
 local function frame(program, close)
 	--: is(program, elements.Element); is(close, Function({}, {}))
 	--: returns(elements.Element)
@@ -217,7 +217,7 @@ end
 function T.who_has_the_focus_when_a_window_opens()
 	--: returns()
 	local function focus(prepare, opens)
-		--: is(prepare, Function({ keeping.UiState, planes.Plane }, {}))
+		--: is(prepare, Function({ keeping.UiState, planes.PlaneView }, {}))
 		--: is(opens, Boolean)
 		--: returns(String)
 		local kept = keeping.new(nil)
@@ -246,10 +246,10 @@ function T.who_has_the_focus_when_a_window_opens()
 	assert(focus(before, true) == "/actions/whole", "as it was")
 	local function asks(kept, plane)
 		--: is(kept, keeping.UiState)
-		--: is(plane, planes.Plane)
+		--: is(plane, planes.PlaneView)
 		--: returns()
 		before(kept)
-		plane:ask()
+		plane:request_focus()
 	end
 	assert(focus(asks, true) == "/map/all", "who asks")
 end

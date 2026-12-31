@@ -16,18 +16,18 @@ local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
 
-M.MODES = { "fit", "cover", "stretch", "center", "tile", "mirrored_tile", "nine_patch", "tiled_nine_patch" }
---: is(M.MODES, List(String))
-local KNOWN = {} --: is(KNOWN, Set(String))
-for _, one in ipairs(M.MODES) do KNOWN[one] = true end
+M.FIT_MODES = { "fit", "cover", "stretch", "center", "tile", "mirrored_tile", "nine_patch", "tiled_nine_patch" }
+--: is(M.FIT_MODES, List(String))
+local IS_FIT_MODE = {} --: is(IS_FIT_MODE, Set(String))
+for _, one in ipairs(M.FIT_MODES) do IS_FIT_MODE[one] = true end
 
-function M.is_mode(id)
+function M.is_fit_mode(id)
 	--: is(id, String)
 	--: returns(Boolean)
-	return KNOWN[id] == true
+	return IS_FIT_MODE[id] == true
 end
 
-function M.is_nine(mode)
+function M.is_nine_patch(mode)
 	--: is(mode, String)
 	--: returns(Boolean)
 	return mode == "nine_patch" or mode == "tiled_nine_patch"
@@ -39,58 +39,58 @@ function M.is_tiled(mode)
 	return mode == "tile" or mode == "mirrored_tile"
 end
 
-function M.compute_image_rect(mode, w, h, box_w, box_h, scale)
-	--: is(mode, String); is(w, Number); is(h, Number); is(box_w, Number); is(box_h, Number); is(scale, Number)
+function M.compute_image_rect(fit_mode, image_width, image_height, box_width, box_height, scale)
+	--: is(fit_mode, String); is(image_width, Number); is(image_height, Number); is(box_width, Number); is(box_height, Number); is(scale, Number)
 	--: returns(Number, Number, Number, Number)
-	if mode == "stretch" or M.is_nine(mode) then return 0, 0, box_w, box_h end
-	if M.is_tiled(mode) then return 0, 0, w * scale, h * scale end
-	local by = mode == "fit" and min(box_w / w, box_h / h) or mode == "cover" and max(box_w / w, box_h / h) or scale
-	local width, height = w * by, h * by
-	return (box_w - width) / 2, (box_h - height) / 2, width, height
+	if fit_mode == "stretch" or M.is_nine_patch(fit_mode) then return 0, 0, box_width, box_height end
+	if M.is_tiled(fit_mode) then return 0, 0, image_width * scale, image_height * scale end
+	local fit_scale = fit_mode == "fit" and min(box_width / image_width, box_height / image_height) or fit_mode == "cover" and max(box_width / image_width, box_height / image_height) or scale
+	local width, height = image_width * fit_scale, image_height * fit_scale
+	return (box_width - width) / 2, (box_height - height) / 2, width, height
 end
 
-function M.css(mode, wide)
+function M.get_css_background_values(mode, wide)
 	--: is(mode, String); is(wide, Optional(String))
 	--: returns(String, String, String)
 	if mode == "fit" then return "center", "contain", "no-repeat" elseif mode == "cover" then return "center", "cover", "no-repeat" elseif mode == "stretch" then return "0 0", "100% 100%", "no-repeat" end
 	return M.is_tiled(mode) and "0 0" or "center", wide or "auto", M.is_tiled(mode) and "repeat" or "no-repeat"
 end
 
-function M.insets(given, w, h)
-	--: is(given, Optional(List(Number))); is(w, Number); is(h, Number)
+function M.normalize_slice_insets(requested_insets, image_width, image_height)
+	--: is(requested_insets, Optional(List(Number))); is(image_width, Number); is(image_height, Number)
 	--: returns(List(Number))
-	local third = floor(min(w, h) / 3)
-	local all = given or { third, third, third, third }
-	local top, right, bottom, left = all[1] or 0, all[2] or 0, all[3] or 0, all[4] or 0
-	local function both(one, other, size)
+	local default_inset = floor(min(image_width, image_height) / 3)
+	local insets = requested_insets or { default_inset, default_inset, default_inset, default_inset }
+	local top, right, bottom, left = insets[1] or 0, insets[2] or 0, insets[3] or 0, insets[4] or 0
+	local function clamp_pair(one, other, size)
 		--: is(one, Number); is(other, Number); is(size, Number)
 		--: returns(Number, Number)
 		one = max(0, min(size - 1, floor(one + 0.5)))
 		return one, max(0, min(size - 1 - one, floor(other + 0.5)))
 	end
-	left, right = both(left, right, w)
-	top, bottom = both(top, bottom, h)
+	left, right = clamp_pair(left, right, image_width)
+	top, bottom = clamp_pair(top, bottom, image_height)
 	return { top, right, bottom, left }
 end
 
-function M.create_axis_mapping(mode, size, room, scale, first, last, repeats)
-	--: is(mode, String); is(size, Number); is(room, Number); is(scale, Number); is(first, Number); is(last, Number); is(repeats, Number)
+function M.create_axis_mapping(fit_mode, image_length, box_length, scale, start_inset, end_inset, tile_scale)
+	--: is(fit_mode, String); is(image_length, Number); is(box_length, Number); is(scale, Number); is(start_inset, Number); is(end_inset, Number); is(tile_scale, Number)
 	--: returns(Function({ Number }, { Number }))
-	if M.is_tiled(mode) then
+	if M.is_tiled(fit_mode) then
 		return function(at)
 			local place = at / scale
-			local number = floor(place / size)
-			place = place - number * size
-			return mode == "mirrored_tile" and number % 2 == 1 and size - place or place
+			local number = floor(place / image_length)
+			place = place - number * image_length
+			return fit_mode == "mirrored_tile" and number % 2 == 1 and image_length - place or place
 		end
-	elseif not M.is_nine(mode) then return function(at) return at * size / room end end
+	elseif not M.is_nine_patch(fit_mode) then return function(at) return at * image_length / box_length end end
 	-- As draw.paint has it: edges that don't fit are made smaller together.
-	local fit = (first + last) * scale > room and room / ((first + last) * scale) or 1
-	local from, to, middle = first * scale * fit, room - last * scale * fit, size - first - last
-	local times = mode == "tiled_nine_patch" and max(1, floor((to - from) / (middle * repeats) + 0.5)) or 1
+	local inset_scale = (start_inset + end_inset) * scale > box_length and box_length / ((start_inset + end_inset) * scale) or 1
+	local middle_start, middle_end, middle = start_inset * scale * inset_scale, box_length - end_inset * scale * inset_scale, image_length - start_inset - end_inset
+	local tile_count = fit_mode == "tiled_nine_patch" and max(1, floor((middle_end - middle_start) / (middle * tile_scale) + 0.5)) or 1
 	return function(at)
-		if at < from then return at / (scale * fit) elseif at >= to then return size - (room - at) / (scale * fit) end
-		return first + (at - from) / (to - from) * times % 1 * middle
+		if at < middle_start then return at / (scale * inset_scale) elseif at >= middle_end then return image_length - (box_length - at) / (scale * inset_scale) end
+		return start_inset + (at - middle_start) / (middle_end - middle_start) * tile_count % 1 * middle
 	end
 end
 

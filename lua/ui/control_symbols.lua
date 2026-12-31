@@ -59,7 +59,7 @@ function M.polygon(mark)
 	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
-	for i, p in ipairs(mark.points) do parts[i] = types.percent(p[1]) .. " " .. types.percent(p[2]) end
+	for i, p in ipairs(mark.points) do parts[i] = types.format_percentage(p[1]) .. " " .. types.format_percentage(p[2]) end
 	return "polygon(" .. table.concat(parts, ", ") .. ")"
 end
 

@@ -70,7 +70,7 @@ local M = {}
 -- bare: only what root draws, and what is behind the window elsewhere. floats: as window.window has it.
 -- menu: what the right button and the menu key open, if nothing in it has a use for them, with its look; it can be larger than the window.
 -- passing: what goes from here to other programs and comes from them.
---: Menu = { look = looks.Sheet, items = Function({}, { List(things.Item) }) }
+--: Menu = { look = looks.StyleSheet, items = Function({}, { List(things.MenuItem) }) }
 -- lifted(paths): what is to go along with the pointer, which was pressed on those (tree's paths, from the inside out), and the path of what it
 --   is a picture of, "" for all; or nil.
 -- under(paths, x, y): told where what is dragged is, before takes and take are asked, from the inside out.
@@ -378,7 +378,7 @@ local function open_one(system, o, where, heard, uses, native)
 		return paths
 	end
 	local menu = nil
-	--: is(menu, Optional(popped.Popped))
+	--: is(menu, Optional(popped.MenuPopup))
 	local function close_menu()
 		if menu then menu:close() end
 		menu = nil
@@ -392,8 +392,8 @@ local function open_one(system, o, where, heard, uses, native)
 		if not asked then return end
 		close_menu()
 		local problem
-		menu, problem = popped.open({ win = win, person = o.person, now_ms = system.now_ms, look = asked.look, name = title,
-			items = asked.items, place = { x = x, y = y, w = 1, h = 1 } })
+		menu, problem = popped.open({ window = win, user_preferences = o.person, now_ms = system.now_ms, style_sheet = asked.look, accessible_name = title,
+			list_items = asked.items, anchor_rect = { x = x, y = y, w = 1, h = 1 } })
 		if problem then o.log(problem) end
 	end
 	-- What size() said last, and what it got for that.
@@ -548,8 +548,8 @@ local function open_one(system, o, where, heard, uses, native)
 			-- Only a press says that somebody goes on with the pointer.
 		end
 		if with and with.event(e) then return end
-		if menu and menu:event(e) then
-			if menu and menu.gone then close_menu() end
+		if menu and menu:handle_event(e) then
+			if menu and menu.is_closed then close_menu() end
 		elseif e.discriminator == "close" then
 			open, lasting.is_closing = false, true
 		elseif e.discriminator == "drag" then
@@ -610,8 +610,8 @@ local function open_one(system, o, where, heard, uses, native)
 		return ui.hub.stale or display_list ~= nil and (over_is_new or backs_are_new or over ~= nil and over.is_stale())
 	end
 	local function show()
-		if menu and menu.gone then close_menu() end
-		if menu then menu:show() end
+		if menu and menu.is_closed then close_menu() end
+		if menu then menu:draw_if_changed() end
 		if with then with.draw_if_changed() end
 		resize()
 		ui:update()
@@ -667,7 +667,7 @@ local function open_one(system, o, where, heard, uses, native)
 			if is_front then win:set_title(new) end
 			frame:record_change("")
 		end, next_ms = function()
-			local one, other = menu and menu:next_ms(), with and with.next_ms()
+			local one, other = menu and menu:get_ms_until_next_event(), with and with.next_ms()
 			return one and other and min(one, other) or one or other
 		end, closed = function()
 			close_menu()

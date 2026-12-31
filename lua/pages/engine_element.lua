@@ -33,7 +33,7 @@ Borrowed.__index = Borrowed
 
 local function searched(self)
 	--: is(self, Borrowed)
-	--: returns(searching.Searched)
+	--: returns(searching.SearchableContent)
 	local wanted = ""
 	local now, next_by, asked = nil, nil, nil
 	-- next_by: what is still to be asked; asked: the view that hasn't answered yet.
@@ -62,11 +62,11 @@ local function searched(self)
 	end, move_by_matches = function(by)
 		next_by = (next_by or 0) + by
 		ask()
-	end, state = function()
+	end, get_state = function()
 		self.changes:read("found")
 		local found = now
-		if not found then return { count = 0, current_match_index = nil, is_complete = false, current_match_text = "" } end
-		return { count = found.count, current_match_index = found.at > 0 and found.at or nil, is_complete = true, current_match_text = found.said }
+		if not found then return { match_count = 0, current_match_index = nil, is_complete = false, current_match_text = "" } end
+		return { match_count = found.count, current_match_index = found.at > 0 and found.at or nil, is_complete = true, current_match_text = found.said }
 	end }
 end
 
@@ -76,7 +76,7 @@ function M.new(viewing, options)
 	local spoken = {}
 	--: is(spoken, List(engines.Spoken))
 	local self = setmetatable({ viewing = viewing, options = options, changes = changes.new(), bar = bars.new(), view = nil, image = nil, running = nil, shown = nil, trouble = nil, copied = "", spoken = spoken, list = nil, arranged = nil, fill = nil, stamp = 0, w = 0, h = 0, density = 1, dark = false, searched = nil }, Borrowed)
-	--: is(self.arranged, Optional(elements.LayoutManager)); is(self.fill, Optional(elements.ScrollingLayout)); is(self.list, Optional(elements.DrawFunction)); is(self.view, Optional(engines.View)); is(self.image, Optional(pixel_images.PixelImage)); is(self.running, Optional(results.Operation)); is(self.shown, Optional(viewings.Source)); is(self.trouble, Optional(String)); is(self.searched, Optional(searching.Searched))
+	--: is(self.arranged, Optional(elements.LayoutManager)); is(self.fill, Optional(elements.ScrollingLayout)); is(self.list, Optional(elements.DrawFunction)); is(self.view, Optional(engines.View)); is(self.image, Optional(pixel_images.PixelImage)); is(self.running, Optional(results.Operation)); is(self.shown, Optional(viewings.Source)); is(self.trouble, Optional(String)); is(self.searched, Optional(searching.SearchableContent))
 	self.searched = searched(self)
 	return self
 end
@@ -224,7 +224,7 @@ end
 local function nothing() end
 --: is(nothing, elements.DrawFunction)
 
-local BEHIND = arrange.padded_with_background(0, 0)
+local BEHIND = arrange.create_padded_layout(0, 0)
 local function nobody()
 	--: returns(elements.Element)
 	return { discriminator = "drawing", width = 0, height = 0, draw = nothing, draw_arguments = {} }

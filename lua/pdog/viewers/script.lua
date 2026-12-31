@@ -212,8 +212,8 @@ function M.new(o)
 		local view = { page = function()
 			noted:read("state")
 			local sheet = around.get_theme("unknown", around.resource).unknown
-			if part then return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "document", key = "terminal", document = "terminal", label = name } } end
-			return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "text", key = "state", text = trouble or is_starting and "Starting…" or has_run and "Not running." or "Not started." } }
+			if part then return { title = name, style_sheet = sheet, header_elements = {}, main_element = { discriminator = "document", key = "terminal", document_name = "terminal", accessible_name = name } } end
+			return { title = name, style_sheet = sheet, header_elements = {}, main_element = { discriminator = "text", key = "state", text = trouble or is_starting and "Starting…" or has_run and "Not running." or "Not started." } }
 		end, documents = function()
 			local now = part
 			if not now then error("nothing runs", 0) end

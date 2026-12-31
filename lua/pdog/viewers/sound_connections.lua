@@ -95,7 +95,7 @@ local way = require("pdog.viewer")
 --: }
 --: Rules = {
 --:   of = seens.Document,
---:   sheet = looks.Sheet,
+--:   sheet = looks.StyleSheet,
 --: }
 
 -- Logical pixels: how far from a line a press still means it; what moves less is a click.
@@ -618,7 +618,7 @@ return function(o, of)
 			local now = held
 			if not now or now.by_keys then return end
 			now.now_x, now.now_y = at_.x, at_.y
-			if not now.is_moved and (at_.x - now.x) ^ 2 + (at_.y - now.y) ^ 2 < (TINY * at_.unit) ^ 2 then return end
+			if not now.is_moved and (at_.x - now.x) ^ 2 + (at_.y - now.y) ^ 2 < (TINY * at_.units_per_pixel) ^ 2 then return end
 			now.is_moved = true
 			local tile = tile_at(at_.x, at_.y)
 			now.over = tile and takes(tile, now) and tile.key or nil
@@ -646,8 +646,8 @@ return function(o, of)
 			local line, tile = laid.line_by_key[key], laid.by_key[key]
 			local x0, y0, x1, y1 = nil, nil, nil, nil --: is(x0, Optional(Number)); is(y0, Optional(Number)); is(x1, Optional(Number)); is(y1, Optional(Number))
 			if line then x0, y0, x1, y1 = ends_of(line) end
-			if x0 and y0 and x1 and y1 then plane:bring({ x = min(x0, x1), y = min(y0, y1), w = abs(x1 - x0), h = max(1, abs(y1 - y0)) }) end
-			if tile then plane:bring({ x = tile.x, y = tile.y, w = tile.w, h = tile.h }) end
+			if x0 and y0 and x1 and y1 then plane:scroll_into_view({ x = min(x0, x1), y = min(y0, y1), width = abs(x1 - x0), height = max(1, abs(y1 - y0)) }) end
+			if tile then plane:scroll_into_view({ x = tile.x, y = tile.y, width = tile.w, height = tile.h }) end
 			changed()
 		end
 		-- The lines from the top: by where their giver is, then their taker.
@@ -688,7 +688,7 @@ return function(o, of)
 			--: is(now, Held); is(from, Tile); is(target, Tile)
 			--: returns()
 			now.over, now.now_x, now.now_y = target.key, target.column > from.column and target.x or target.x + target.w, target.y + target.h / 2
-			plane:bring({ x = target.x, y = target.y, w = target.w, h = target.h })
+			plane:scroll_into_view({ x = target.x, y = target.y, width = target.w, height = target.h })
 		end
 		-- name: "up", "down", "left", "right", "home" or "end".
 		local function move_keys(name)
@@ -785,19 +785,19 @@ return function(o, of)
 			changed()
 			return true
 		end
-		local hand = { key = press_key, on_pointer_down = function(at_)
+		local hand = { on_key = press_key, on_pointer_down = function(at_)
 			if at_.button ~= "left" then return end
 			uses_keys = false
 			local tile = tile_at(at_.x, at_.y)
 			local line, along = nil, 0 --: is(line, Optional(Line))
-			if not tile then line, along = line_at(at_.x, at_.y, NEAR * at_.unit) end
+			if not tile then line, along = line_at(at_.x, at_.y, NEAR * at_.units_per_pixel) end
 			local key = tile and tile.key or line and line.key or nil
 			if not key then
 				held = nil
 				choice:set_selected_keys({})
 				return changed()
 			end
-			if at_.ctrl then choice:toggle_key(key) else
+			if at_.is_ctrl_pressed then choice:toggle_key(key) else
 				choice:set_selected_keys_and_activate_first({ key })
 				choice:set_active_key(key)
 			end
@@ -805,7 +805,7 @@ return function(o, of)
 			-- The middle of a line holds neither end.
 			if line and along >= END and along <= 1 - END then held = nil end
 			changed()
-		end, move = point, on_pointer_up = function(at_)
+		end, on_pointer_move = point, on_pointer_up = function(at_)
 			point(at_)
 			local now = held
 			held = nil
@@ -832,12 +832,12 @@ return function(o, of)
 				end
 			end
 			changed()
-		end, cancel = function()
+		end, cancel_stroke = function()
 			local was = held ~= nil
 			held = nil
 			if was then changed() end
 			return was
-		end, cursor = function() return nil end } --: is(hand, planes.PlaneTool)
+		end, get_cursor_shape = function() return nil end } --: is(hand, planes.PlaneTool)
 
 		local source = { count_items = function()
 			noted:read("")
@@ -848,23 +848,23 @@ return function(o, of)
 			local tile = laid.by_key[key]
 			return tile and tile.title or key
 		end } --: is(source, controls.ItemSource)
-		local list = lists.new({ name = "Sound connections", source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), choice = choice, open = function() end })
+		local list = lists.new({ name = "Sound connections", item_source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), list_selection = choice, open_items = function() end })
 
 		local function rules_now()
-			--: returns(looks.Sheet, seens.Document)
+			--: returns(looks.StyleSheet, seens.Document)
 			local document, known = around.get_theme("sound_connections", around.resource).document, rules
 			if known and known.of == document then return known.sheet, document end
-			local ink, accent = looks.color("sound-ink", document.ink), looks.color("sound-accent", document.accent)
-			local sheet = looks.sheet({
-				sound_small = { element_kind = "mark", size = 0.75, color = looks.color("sound-pale", document.pale), padding_inline_start_rem = (ICON + 2 * INSET) / 12 - 0.55, padding_inline_end_rem = 0.5, conditional_styles = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 } } },
-				sound_tile = { element_kind = "mark", corner_radius_rem = 8 / 14, size = 0.875, color = ink, padding_inline_start_rem = (ICON + 2 * INSET) / 14, padding_inline_end_rem = 0.5, top = 0.45, conditional_styles = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { is_selected_or_checked = true, line = accent }, { state = KEYS, line = accent, ring = accent } } },
-				sound_head = { element_kind = "mark", size = 0.8125, color = looks.color("sound-pale", document.pale) },
+			local ink, accent = looks.create_color("sound-ink", document.ink), looks.create_color("sound-accent", document.accent)
+			local sheet = looks.create_style_sheet({
+				sound_small = { element_kind = "mark", font_size_rem = 0.75, text_color = looks.create_color("sound-pale", document.pale), padding_inline_start_rem = (ICON + 2 * INSET) / 12 - 0.55, padding_inline_end_rem = 0.5, conditional_styles = { { state_name = ABSENT, opacity = PALE }, { state_name = DIM, opacity = 0.35 } } },
+				sound_tile = { element_kind = "mark", corner_radius_rem = 8 / 14, font_size_rem = 0.875, text_color = ink, padding_inline_start_rem = (ICON + 2 * INSET) / 14, padding_inline_end_rem = 0.5, padding_top_rem = 0.45, conditional_styles = { { state_name = ABSENT, opacity = PALE }, { state_name = DIM, opacity = 0.35 }, { state_name = TARGET, border_color = accent, outline_color = accent }, { is_selected_or_checked = true, border_color = accent }, { state_name = KEYS, border_color = accent, outline_color = accent } } },
+				sound_head = { element_kind = "mark", font_size_rem = 0.8125, text_color = looks.create_color("sound-pale", document.pale) },
 				-- What the keys do while connecting, in the row of the heads.
-				sound_hint = { element_kind = "mark", size = 0.8125, color = ink, align = "center" },
+				sound_hint = { element_kind = "mark", font_size_rem = 0.8125, text_color = ink, text_align = "center" },
 				-- What the keys are on is shown at the tile or line, so the plane itself has no ring.
-				sound_plane = { element_kind = "plane", conditional_styles = { { active = true, ring = looks.NONE } } },
-				sound_program = { element_kind = "mark", size = 0.8125, color = ink, padding_inline_start_rem = (SMALL_ICON * 2) / 13 },
-				sound_place = { element_kind = "mark", corner_radius_rem = 8 / 14, size = 0.875, color = ink, padding_inline_start_rem = INSET / 14, padding_inline_end_rem = 0.5, top = 0.3, conditional_styles = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { is_selected_or_checked = true, line = accent }, { state = KEYS, line = accent, ring = accent } } },
+				sound_plane = { element_kind = "plane", conditional_styles = { { is_focused = true, outline_color = looks.NONE } } },
+				sound_program = { element_kind = "mark", font_size_rem = 0.8125, text_color = ink, padding_inline_start_rem = (SMALL_ICON * 2) / 13 },
+				sound_place = { element_kind = "mark", corner_radius_rem = 8 / 14, font_size_rem = 0.875, text_color = ink, padding_inline_start_rem = INSET / 14, padding_inline_end_rem = 0.5, padding_top_rem = 0.3, conditional_styles = { { state_name = ABSENT, opacity = PALE }, { state_name = DIM, opacity = 0.35 }, { state_name = TARGET, border_color = accent, outline_color = accent }, { is_selected_or_checked = true, border_color = accent }, { state_name = KEYS, border_color = accent, outline_color = accent } } },
 			})
 			rules = { of = document, sheet = sheet }
 			return sheet, document
@@ -1006,13 +1006,13 @@ return function(o, of)
 		local own = { page = function()
 			noted:read("")
 			local sheet, document = rules_now()
-			if plane.hand ~= hand then
+			if plane.tool ~= hand then
 				plane:set_tool(hand)
-				plane:fit("whole")
+				plane:set_fit_mode("whole")
 			end
 			local why = trouble
 			if why then
-				return { title = "Sound connections", style_sheet = document.sheet, top = {}, main = { discriminator = "text", key = "trouble", text = "Can't show sound connections: " .. (why:gsub("%.$", "")) .. "." } }
+				return { title = "Sound connections", style_sheet = document.sheet, header_elements = {}, main_element = { discriminator = "text", key = "trouble", text = "Can't show sound connections: " .. (why:gsub("%.$", "")) .. "." } }
 			end
 			local chosen = {} --: is(chosen, Set(String))
 			for key in pairs(choice:get_selected_key_set()) do chosen[key] = true end
@@ -1023,12 +1023,12 @@ return function(o, of)
 			local aimed = holding and holding.by_keys and holding.over
 			if holding and aimed then
 				-- In place of the heads, so that nothing moves when it comes and goes.
-				marks[1] = { key = "connecting", style_rule = sheet.sound_hint, x = edge, y = edge, w = laid.w - 2 * edge, h = high, text = ("Connect “%s” to “%s”: Enter. Cancel: Escape."):format(name_of(holding.key), name_of(aimed)) }
+				marks[1] = { key = "connecting", style_rule = sheet.sound_hint, x = edge, y = edge, width = laid.w - 2 * edge, height = high, text = ("Connect “%s” to “%s”: Enter. Cancel: Escape."):format(name_of(holding.key), name_of(aimed)) }
 			else
-				marks[1] = { key = "from", style_rule = sheet.sound_head, x = edge, y = edge, w = sound_connections.WIDE, h = high, text = "Audio from" }
-				marks[2] = { key = "to", style_rule = sheet.sound_head, x = edge + sound_connections.WIDE + sound_connections.BETWEEN, y = edge, w = sound_connections.WIDE, h = high, text = "Audio to" }
+				marks[1] = { key = "from", style_rule = sheet.sound_head, x = edge, y = edge, width = sound_connections.WIDE, height = high, text = "Audio from" }
+				marks[2] = { key = "to", style_rule = sheet.sound_head, x = edge + sound_connections.WIDE + sound_connections.BETWEEN, y = edge, width = sound_connections.WIDE, height = high, text = "Audio to" }
 			end
-			for _, group in ipairs(laid.groups) do marks[#marks + 1] = { key = group.key, style_rule = sheet.sound_program, x = group.x, y = group.y, w = group.w, h = sound_connections.NAMED, text = group.title } end
+			for _, group in ipairs(laid.groups) do marks[#marks + 1] = { key = group.key, style_rule = sheet.sound_program, x = group.x, y = group.y, width = group.w, height = sound_connections.NAMED, text = group.title } end
 			for _, tile in ipairs(laid.tiles) do
 				local states = {} --: is(states, List(String))
 				if path and not path[tile.key] then states[#states + 1] = DIM end
@@ -1036,18 +1036,18 @@ return function(o, of)
 				if holding and takes(tile, holding) and tile.key ~= holding.key then states[#states + 1] = TARGET end
 				if uses_keys and (holding and holding.by_keys and holding.over == tile.key or not (holding and holding.by_keys) and choice:is_key_active(tile.key)) then states[#states + 1] = KEYS end
 				if tile.thing.is_busy then states[#states + 1] = BUSY end
-				marks[#marks + 1] = { key = tile.key, style_rule = tile.group and sheet.sound_place or sheet.sound_tile, states = states, x = tile.x, y = tile.y, w = tile.w, h = tile.h, text = tile.title }
+				marks[#marks + 1] = { key = tile.key, style_rule = tile.group and sheet.sound_place or sheet.sound_tile, state_names = states, x = tile.x, y = tile.y, width = tile.w, height = tile.h, text = tile.title }
 				local small = tile.small
-				if small then marks[#marks + 1] = { key = tile.key .. "\nsmall", style_rule = sheet.sound_small, states = states, x = tile.x, y = tile.y + SMALL_AT, w = tile.w, h = tile.h - SMALL_AT - INSET, text = small } end
+				if small then marks[#marks + 1] = { key = tile.key .. "\nsmall", style_rule = sheet.sound_small, state_names = states, x = tile.x, y = tile.y + SMALL_AT, width = tile.w, height = tile.h - SMALL_AT - INSET, text = small } end
 			end
 			over.version = over.version + 1
 			local top = {} --: is(top, List(things.PageElement))
 			if graph and #laid.tiles == 0 then top[1] = { discriminator = "text", key = "none", text = shows_everything and "No audio devices or apps" or "Nothing is playing or recording" } end
-			return { title = "Sound connections", style_sheet = document.sheet, top = top, main = { discriminator = "plane", key = "sounds", style_rule = sheet.sound_plane, label = "Sound connections", w = laid.w, h = laid.h, plane = plane, overlay = over, marks = marks, list = list } }
+			return { title = "Sound connections", style_sheet = document.sheet, header_elements = top, main_element = { discriminator = "plane", key = "sounds", style_rule = sheet.sound_plane, accessible_name = "Sound connections", content_width = laid.w, content_height = laid.h, plane_view = plane, overlay = over, marks = marks, list_box = list } }
 		end, size = function(w, h)
 			return max(320, min(w or laid.w, laid.w)), max(160, min(h or laid.h, laid.h))
 		end, zoom = function(by)
-			if by then plane:zoom_by(by) else plane:be_original() end
+			if by then plane:zoom_by(by) else plane:reset_zoom() end
 		end, serialize_state = function()
 			return { discriminator = "object", fields = { shows_everything = shows_everything } }
 		end, actions = function()

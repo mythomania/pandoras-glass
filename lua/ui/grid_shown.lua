@@ -78,7 +78,7 @@ local DARK, LIGHT = 0xff1c1c1e, 0xfff4f4f5
 -- The maximum number of cached layouts.
 local MOST_LAID = 4000
 
-local WHOLE, PADDED, SIDE_BY_SIDE = arranges.padded_with_background(0, 0), arranges.padded_with_background(8, 3), arranges.row(6)
+local WHOLE, PADDED, SIDE_BY_SIDE = arranges.create_padded_layout(0, 0), arranges.create_padded_layout(8, 3), arranges.create_row_layout(6)
 -- As wide as its content prefers, centered at the bottom.
 local AT_BOTTOM = { measure_intrinsic_widths = function() return 0, 0 end, place_children = function(children, room)
 	local child = children.get_child(1)
@@ -377,7 +377,7 @@ local function fill_chosen(list, colors, x, y, w, h, sides)
 	--: returns()
 	local chosen = colors.selection_highlight
 	if not chosen then return list:fill(x, y, w, h, thin(colors.accent, 0.16)) end
-	list:fill(x, y, w, h, chosen.fill)
+	list:fill(x, y, w, h, chosen.background_color)
 	if sides.above then list:fill(x, y, w, 1, chosen.outline_color) end
 	if sides.below then list:fill(x, y + h - 1, w, 1, chosen.outline_color) end
 	if sides.left then list:fill(x, y, 1, h, chosen.outline_color) end
@@ -638,14 +638,14 @@ function M.new(grid, options)
 	--: is(laid, Laid)
 	local bar, across = bars.new(), bars.new()
 	local self = setmetatable({ grid = grid, options = options, measures = own, colors = options.colors(), is_rtl = options.person.is_right_to_left, bar = bar, across = across, has_fixed_size = options.thumbnail_options ~= nil, searched = not options.thumbnail_options and grid:search() or nil, regions = {}, draws = {}, seen = nil, places = "", laid = laid, w = 0, h = 0, new_w = 0, new_h = 0, gutter = 0, grows = false, is = nil, make = nil, arrange = nil,
-		menu = nil, resizing = nil, is_dragged = false, dragging = nil, pointer_x = 0, pointer_y = 0, is_near_edge = false, sorts = nil, finger = nil, has_moved = false, sizing = nil, typed = nil, field = nil, typed_at = nil, named = nil, typed_place = "", typed_arrange = nil, padded = arranges.padded_with_background(own.gap, floor(own.pad + 0.5)) }, Shown)
+		menu = nil, resizing = nil, is_dragged = false, dragging = nil, pointer_x = 0, pointer_y = 0, is_near_edge = false, sorts = nil, finger = nil, has_moved = false, sizing = nil, typed = nil, field = nil, typed_at = nil, named = nil, typed_place = "", typed_arrange = nil, padded = arranges.create_padded_layout(own.gap, floor(own.pad + 0.5)) }, Shown)
 	--: is(self.typed, Optional(grids.Typed)); is(self.field, Optional(fields.Field)); is(self.typed_at, Optional(Box))
 	--: is(self.named, Optional(List(tables.Column))); is(self.typed_arrange, Optional(elements.LayoutManager))
 	--: is(self.regions, List(Region)); is(self.draws, List(elements.DrawFunction)); is(self.seen, Optional(grids.Seen)); is(self.laid, Laid)
 	--: is(self.is, Optional(controls.ControlProperties)); is(self.make, Optional(Function({ String }, { elements.Element })))
 	--: is(self.arrange, Optional(elements.LayoutManager)); is(self.menu, Optional(Function({ controls.PressEvent }, {})))
 	--: is(self.resizing, Optional(Number)); is(self.dragging, Optional(timers.Timer)); is(self.finger, Optional(controls.PointerInput))
-	--: is(self.sizing, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched)); is(self.has_fixed_size, Optional(Boolean))
+	--: is(self.sizing, Optional(timers.Timer)); is(self.searched, Optional(searching.SearchableContent)); is(self.has_fixed_size, Optional(Boolean))
 	grid.high = function(line) return high_of(self, line) end
 	grid:stack()
 	return self
@@ -1157,7 +1157,7 @@ function Shown:resize(size)
 	--: is(size, Number)
 	--: returns()
 	local own = measures(self.options.person, size, false)
-	self.measures, self.padded, self.laid, self.places = own, arranges.padded_with_background(own.gap, floor(own.pad + 0.5)), { by = {}, count = 0 }, ""
+	self.measures, self.padded, self.laid, self.places = own, arranges.create_padded_layout(own.gap, floor(own.pad + 0.5)), { by = {}, count = 0 }, ""
 	self.grid:stack()
 	if self.w > 0 then tell_room(self) end
 	self.grid.changes:record_change("")
@@ -1214,7 +1214,7 @@ local function make(self)
 	--: is(children, List(elements.Element))
 	for i, _ in ipairs(self.regions) do
 		-- A drawing right in a group isn't cut off by it.
-		local inner = { discriminator = "group", layout_manager = WHOLE, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_region(self, i), draw_arguments = { grid.changes.version, colors.ink, colors.solid, colors.accent, colors.selection_highlight and colors.selection_highlight.fill or 0, m.letter } } } }
+		local inner = { discriminator = "group", layout_manager = WHOLE, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_region(self, i), draw_arguments = { grid.changes.version, colors.ink, colors.solid, colors.accent, colors.selection_highlight and colors.selection_highlight.background_color or 0, m.letter } } } }
 		--: is(inner, elements.Element)
 		children[i] = { discriminator = "group", layout_manager = WHOLE, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { inner } }
 	end

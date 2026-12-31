@@ -92,7 +92,7 @@ function M.new(o)
 		if finder then finder.close() end
 		local function item_of(one, is_first)
 			--: is(one, Found); is(is_first, Boolean)
-			--: returns(palettes.Item)
+			--: returns(palettes.PaletteItem)
 			return { is_first = is_first, key = one.at, label = one.name, secondary_text = one.note, get_thumbnail = function() return o.small_of(one.at) end, run = function()
 				if got then got(one.at) else go(one.at) end
 			end }
@@ -109,7 +109,7 @@ function M.new(o)
 			add_source("actions", true, function() return function(typed, add, ended)
 				local out = {} --: is(out, List(sources.Entry))
 				local function offer(one)
-					--: is(one, palettes.Item)
+					--: is(one, palettes.PaletteItem)
 					--: returns()
 					if not finders.matches_word_prefixes(one.label .. " " .. (one.search_terms or ""), typed) then return end
 					if typed == "" then one.is_first = not one.is_last else one.is_last = nil end
@@ -183,7 +183,7 @@ function M.new(o)
 				add(out)
 			end, function(is_left_out)
 				if is_left_out and not got then
-					add({ { item = { is_offer = true, should_keep_palette_open = true, key = "contents", label = "Search file contents for “" .. (typed:match("^%s*(.-)%s*$") or typed) .. "”", secondary_text = "", run = function()
+					add({ { item = { is_creation_offer = true, should_keep_palette_open = true, key = "contents", label = "Search file contents for “" .. (typed:match("^%s*(.-)%s*$") or typed) .. "”", secondary_text = "", run = function()
 						reads_all = true
 						again()
 					end } } })

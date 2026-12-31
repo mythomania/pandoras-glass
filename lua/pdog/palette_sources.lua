@@ -29,7 +29,7 @@ local texts = require("unicode.text_operations")
 
 local M = {}
 
---: Entry = { item = palettes.Item, fit = Optional(Number), opens = Optional(String), copies = Optional(String) }
+--: Entry = { item = palettes.PaletteItem, fit = Optional(Number), opens = Optional(String), copies = Optional(String) }
 --: SearchFunction = Function({ String, Function({ List(Entry) }, {}), Function({ Optional(String) }, {}), Function({}, {}) }, { Optional(results.Operation) })
 --: Asked = { ask = SearchFunction }
 --: SearchSourceDependencies = { copy = Function({ String }, {}) }

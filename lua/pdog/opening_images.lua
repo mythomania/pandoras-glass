@@ -31,7 +31,7 @@ local way = require("pdog.viewer")
 
 --: Shared = { changes = changes.Changes, users = Number, own = Optional(filled.BackgroundImage), why = Optional(String), stop = Function({}, {}) }
 --: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = png_encoders.PngEncoder, reading = readings.MetadataReader, cropping = crop_files.ImageCropper, pixels = Function({ List(boards.Item), turned.ImageRectangle, Number }, { memories.UInt32s }) }
---: extends(turned.BlockGridAxis, planes.Step)
+--: extends(turned.BlockGridAxis, planes.GridLines)
 --: extends(larges.LargeImageView, shown.LargeImage)
 --: extends(pictures.OpenImage, filled.BackgroundImageSource)
 --: extends(croppeds.CroppedImageSource, larges.ImageSource)
@@ -118,7 +118,7 @@ return function(o)
 				end)
 			end)
 		end
-		local jpeg, is_png, is_jpeg, grid = o.cropping.parse_croppable_jpeg(bytes), is_still_png(bytes), o.cropping.is_jpeg(bytes), nil --: is(grid, Optional(planes.Grid))
+		local jpeg, is_png, is_jpeg, grid = o.cropping.parse_croppable_jpeg(bytes), is_still_png(bytes), o.cropping.is_jpeg(bytes), nil --: is(grid, Optional(planes.PlaneGrid))
 		if jpeg then
 			local x, y = o.cropping.get_lossless_crop_grid(picture, jpeg)
 			grid = { x = x, y = y }

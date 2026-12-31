@@ -28,7 +28,7 @@ local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 
 local SPI, BASE = "org.a11y.atspi.", "/org/a11y/atspi/accessible/"
 local style = support.style(16)
-local ROW, COLUMN = arrange.row(0), arrange.column(0, { [4] = 1 })
+local ROW, COLUMN = arrange.create_row_layout(0), arrange.create_column_layout(0, { [4] = 1 })
 
 local function eq(got, want, what)
 	--: is(what, Optional(String))
@@ -95,8 +95,8 @@ local function start(listening, password, as_table, says)
 	--: is(source, controls.ItemSource)
 	local clock = { now = 0 }
 	--: is(clock, trials.Clock)
-	local list = lists.new({ name = "People", source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), choice = choice,
-		open = function() end })
+	local list = lists.new({ name = "People", item_source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), list_selection = choice,
+		open_items = function() end })
 	local said, texts = things_changes.new(), { status = "", alert = "", done = "" }
 	--: is(texts, Texts)
 	local field = kept:get_text_field("find", { password = password, now_ms = function() return clock.now end })
@@ -111,19 +111,19 @@ local function start(listening, password, as_table, says)
 	local function item(key)
 		--: is(key, String)
 		--: returns(elements.Element)
-		return { discriminator = "group", layout_manager = ROW, control = as_table and list:row(key) or list:option(key),
+		return { discriminator = "group", layout_manager = ROW, control = as_table and list:get_row_control(key) or list:get_option_control(key),
 			children = { { discriminator = "text", key = "first", text = key, style = style, color = 0xff000000, control = as_table and { role = "gridcell", name = key } or nil } } }
 	end
 	local function root()
 		--: returns(elements.Element)
-		local is = as_table and list:grid() or list:is()
+		local is = as_table and list:get_grid_control() or list:get_list_control()
 		if as_table then is.column_names = { "First name" } end
 		local children = {
 			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = 0xff000000, editor = typing.wear(field, style),
 				editor_revision = field:get_edit_revision(), selection_color = 0xff8888ff, caret_color = 0xffff0000,
 				control = typing.edit({ name = "Find", field = field, on_editing_ended = nil }) },
 			button("Go", false), button("Stop", true),
-			{ discriminator = "view", key = "people", scrolling_layout = arrange.lines, item_source = source, create_item_element = item, control = is },
+			{ discriminator = "view", key = "people", scrolling_layout = arrange.scrolling_list_layout, item_source = source, create_item_element = item, control = is },
 		}
 		--: is(children, List(elements.Element))
 		if says then

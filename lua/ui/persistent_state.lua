@@ -21,12 +21,12 @@ local M = {}
 -- Contains only tables, strings, numbers and booleans, and no passwords.
 --: SavedUiState = {
 --:   list_selections = Map(String, list_selections.SavedListSelection), scroll_positions = Map(String, scroll_positions.ScrollAnchor),
---:   text_fields = Map(String, text_fields.SavedFieldState), focus_by_scope = Map(String, SavedFocus), plane_views = Optional(Map(String, plane_views.Saved)),
+--:   text_fields = Map(String, text_fields.SavedFieldState), focus_by_scope = Map(String, SavedFocus), plane_views = Optional(Map(String, plane_views.SavedPlaneView)),
 --: }
 
 -- The state shared by all scopes. unused_saved_state, unused_saved_plane_views: loaded state that no element has requested yet.
 --: UiStateStore = {
---:   plane_views = Map(String, plane_views.Plane), unused_saved_plane_views = Map(String, plane_views.Saved), item_query_queue = item_queries.ItemQueryQueue, timer_queue = timer_queues.TimerQueue,
+--:   plane_views = Map(String, plane_views.PlaneView), unused_saved_plane_views = Map(String, plane_views.SavedPlaneView), item_query_queue = item_queries.ItemQueryQueue, timer_queue = timer_queues.TimerQueue,
 --:   unused_saved_state = SavedUiState, list_selections = Map(String, list_selections.ListSelection), scroll_positions = Map(String, scroll_positions.ScrollPosition), text_fields = Map(String, text_fields.Field),
 --:   focus_by_scope = Map(String, SavedFocus), interaction_states = Map(String, interaction_states.InteractionState), on_field_edited = Optional(FieldEditCallback),
 --: }
@@ -51,8 +51,8 @@ function M.new(saved)
 	--: is(saved, Optional(SavedUiState))
 	--: returns(UiState)
 	local unused_saved_state, selections_by_name, positions_by_name, fields_by_name, focus_by_scope, states_by_scope, planes_by_name, unused_saved_plane_views = create_empty_saved_state(), {}, {}, {}, {}, {}, {}, {}
-	--: is(planes_by_name, Map(String, plane_views.Plane))
-	--: is(unused_saved_plane_views, Map(String, plane_views.Saved))
+	--: is(planes_by_name, Map(String, plane_views.PlaneView))
+	--: is(unused_saved_plane_views, Map(String, plane_views.SavedPlaneView))
 	--: is(states_by_scope, Map(String, interaction_states.InteractionState))
 	--: is(selections_by_name, Map(String, list_selections.ListSelection))
 	--: is(positions_by_name, Map(String, scroll_positions.ScrollPosition))
@@ -114,7 +114,7 @@ end
 
 function UiState:get_plane_view(name)
 	--: is(name, String)
-	--: returns(plane_views.Plane)
+	--: returns(plane_views.PlaneView)
 	local store = self.store
 	name = self.name_prefix .. name
 	local plane_view = store.plane_views[name]
@@ -244,10 +244,10 @@ end
 function UiState:create_saved_state_without_text_fields()
 	--: returns(SavedUiState)
 	local store, saved_state, plane_views_by_name, has_plane_views = self.store, create_empty_saved_state(), {}, false
-	--: is(plane_views_by_name, Map(String, plane_views.Saved))
+	--: is(plane_views_by_name, Map(String, plane_views.SavedPlaneView))
 	for name, value in pairs(store.unused_saved_plane_views) do plane_views_by_name[name], has_plane_views = value, true end
 	for name, plane in pairs(store.plane_views) do
-		if plane.fits ~= "whole" then plane_views_by_name[name], has_plane_views = plane:out(), true end
+		if plane.fit_mode ~= "whole" then plane_views_by_name[name], has_plane_views = plane:create_saved_state(), true end
 	end
 	if has_plane_views then saved_state.plane_views = plane_views_by_name end
 	for name, value in pairs(store.unused_saved_state.list_selections) do saved_state.list_selections[name] = value end

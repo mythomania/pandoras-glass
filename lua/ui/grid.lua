@@ -211,7 +211,7 @@ function M.new(o)
 	--: is(self.by_hand, Map(Number, Number)); is(self.fitting, Map(Number, Number)); is(self.offsets, List(Number))
 	--: is(self.active, Optional(Place)); is(self.areas, List(Area)); is(self.queue, List(Command))
 	--: is(self.running, Optional(results.Operation)); is(self.trouble, Optional(String)); is(self.count, Optional(Number))
-	--: is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.Searched))
+	--: is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.SearchableContent))
 	--: is(self.edited_cell, Optional(Typed)); is(self.copied_last, Optional(Copied)); is(self.cut, Optional(Cut))
 	--: is(self.hint, Optional(String)); is(self.high, Optional(Function({ Line }, { Number }))); is(self.tops, List(Number))
 	--: is(self.by_number, Map(Number, Number)); is(self.waits, Optional(Waits)); is(self.answered, Optional(Answered))
@@ -2134,7 +2134,7 @@ local function seek(self, by)
 end
 
 function Grid:search()
-	--: returns(searching.Searched)
+	--: returns(searching.SearchableContent)
 	local known = self.searched
 	if known then return known end
 	local made = { set_search_text = function(text)
@@ -2151,11 +2151,11 @@ function Grid:search()
 			self.hits = counted.value
 			tell(self)
 		end)
-	end, move_by_matches = function(by) seek(self, by) end, state = function()
+	end, move_by_matches = function(by) seek(self, by) end, get_state = function()
 		self.changes:read("")
 		local hits = self.hits
-		return { count = hits or 0, current_match_index = self.hit, is_complete = hits ~= nil, current_match_text = self:get_status().text }
-	end } --: is(made, searching.Searched)
+		return { match_count = hits or 0, current_match_index = self.hit, is_complete = hits ~= nil, current_match_text = self:get_status().text }
+	end } --: is(made, searching.SearchableContent)
 	self.searched = made
 	return made
 end

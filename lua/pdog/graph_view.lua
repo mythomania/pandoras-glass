@@ -37,7 +37,7 @@ local LONG = 24
 --: Options = { around = around_.ViewerContext, graph = graphs.Graph, name = String, wrote = Function({}, {}) }
 -- part: of the node: "input", "output" or "value", with this index; nil: the node itself.
 --: Line = { key = String, node = graphs.Node, part = Optional(OneOf("input", "output", "value")), index = Number }
---: GraphView = { page = Function({ looks.Sheet, drawings.Colors, List(things.PageElement) }, { things.Page }), large = Function({}, { Optional(shown.LargeImage) }), plane = planes.Plane, ask = Function({}, {}), search = Function({}, {}), end_search = Function({}, { Boolean }), copy_value = Function({}, {}) }
+--: GraphView = { page = Function({ looks.StyleSheet, drawings.Colors, List(things.PageElement) }, { things.Page }), large = Function({}, { Optional(shown.LargeImage) }), plane = planes.PlaneView, ask = Function({}, {}), search = Function({}, {}), end_search = Function({}, { Boolean }), copy_value = Function({}, {}) }
 
 local function kind_at(doc, one)
 	--: is(doc, language.Doc); is(one, language.Entry)
@@ -85,15 +85,15 @@ function M.read(doc, one)
 	return nil, "it isn't a graph"
 end
 
-local NONE = {} --: is(NONE, looks.Rule)
-local MARKED = { name = "mark" } --: is(MARKED, looks.Rule)
+local NONE = {} --: is(NONE, looks.StyleRule)
+local MARKED = { name = "mark" } --: is(MARKED, looks.StyleRule)
 -- Rules are cached, because a new table counts as a new rule.
-local rules = {} --: is(rules, Map(String, looks.Rule))
+local rules = {} --: is(rules, Map(String, looks.StyleRule))
 local function rule_of(name, before, color)
 	--: is(name, String); is(before, Optional(Number)); is(color, Optional(looks.Color))
-	--: returns(looks.Rule)
+	--: returns(looks.StyleRule)
 	local text = ("%s %s %s"):format(name, before or "", color and color.value or "")
-	local known = rules[text] or { name = name, padding_inline_start_rem = before, color = color } --: is(known, looks.Rule)
+	local known = rules[text] or { name = name, padding_inline_start_rem = before, text_color = color } --: is(known, looks.StyleRule)
 	rules[text] = known
 	return known
 end
@@ -170,7 +170,7 @@ function M.new(o)
 		--: is(node, graphs.Node); is(key, Optional(String))
 		--: returns()
 		choice:set_selected_keys_and_activate_first({ key or "n" .. node.index })
-		plane:bring({ x = node.x, y = node.y, w = node.w, h = node.h })
+		plane:scroll_into_view({ x = node.x, y = node.y, width = node.w, height = node.h })
 	end
 	-- Opens it so that as much as possible of what is in it is visible: a view scrolls to its active line, so first the last one is that, and then the node.
 	local function open_whole(node)
@@ -239,8 +239,8 @@ function M.new(o)
 	end
 
 	local list = nil --: is(list, Optional(lists.ListBox))
-	local function ask() if list then list:ask() end end
-	list = lists.new({ name = "Nodes", source = source, source_queries = around.kept:get_item_query_queue():create_queries_for_source(source), choice = choice, open = function(keys)
+	local function ask() if list then list:request_focus() end end
+	list = lists.new({ name = "Nodes", item_source = source, source_queries = around.kept:get_item_query_queue():create_queries_for_source(source), list_selection = choice, open_items = function(keys)
 		local line = line_of(keys[1])
 		if not line then return end
 		if not line.part then
@@ -261,11 +261,11 @@ function M.new(o)
 			if line.part then go_to(line.node, nil) else toggle(line.node, false) end
 		else return false end
 		return true
-	end, copy = function()
+	end, get_copied_text = function()
 		local text, said = copied()
 		if text then around.show_message("Copied: " .. said) end
 		return text
-	end, level = function(key)
+	end, get_tree_position = function(key)
 		local line = line_of(key)
 		if not line then return nil, nil end
 		local level = { depth = line.part and 2 or 1, sibling_index = line.index, sibling_count = line.part and #line.node.values + #line.node.inputs + #line.node.outputs or #graph.nodes } --: is(level, controls.TreePosition)
@@ -320,20 +320,20 @@ function M.new(o)
 
 	local drawing, drawn_with, large, large_of = nil, nil, nil, nil --: is(drawing, Optional(drawings.Drawing)); is(drawn_with, Optional(drawings.Colors)); is(large, Optional(shown.LargeImage)); is(large_of, Optional(graphs.Node))
 	local marks = {} --: is(marks, List(planes.PlaneMark))
-	for i, node in ipairs(graph.nodes) do marks[i] = { key = "n" .. i, style_rule = nil, states = nil, x = node.x, y = node.y, w = node.w, h = node.h } end
+	for i, node in ipairs(graph.nodes) do marks[i] = { key = "n" .. i, style_rule = nil, state_names = nil, x = node.x, y = node.y, width = node.w, height = node.h } end
 
 	local function row_in(sheet)
-		--: is(sheet, looks.Sheet)
-		--: returns(Function({ String }, { List(things.Cell) }))
+		--: is(sheet, looks.StyleSheet)
+		--: returns(Function({ String }, { List(things.TableCell) }))
 		local function pale(name)
 			--: is(name, String)
-			--: returns(looks.Rule)
-			return rule_of(name, 0.75, (sheet.much or NONE).color)
+			--: returns(looks.StyleRule)
+			return rule_of(name, 0.75, (sheet.much or NONE).text_color)
 		end
 		return function(key)
 			--: is(key, String)
 			local line = line_of(key)
-			local out = {} --: is(out, List(things.Cell))
+			local out = {} --: is(out, List(things.TableCell))
 			if not line then return out end
 			local node, part = line.node, line.part
 			if not part then
@@ -360,13 +360,13 @@ function M.new(o)
 			local port, others = (part == "input" and node.inputs or node.outputs)[line.index], {} --: is(others, List(String))
 			for _, link in ipairs(links_of(line)) do others[#others + 1] = (part == "input" and link.source_node or link.target_node).title end
 			local type = port and port.data_type
-			out[1] = { style_rule = rule_of("name", LEVEL + ARROW, (sheet.much or NONE).color), text = port and port.name or "" }
+			out[1] = { style_rule = rule_of("name", LEVEL + ARROW, (sheet.much or NONE).text_color), text = port and port.name or "" }
 			out[2] = { style_rule = pale("value"), text = (#others > 0 and (part == "input" and "from " or "to ") .. table.concat(others, ", ") or "Not connected") .. (type and " · " .. type or "") }
 			return out
 		end
 	end
 	-- A table's rows are kept as long as this function is the same.
-	local row, row_with = nil, nil --: is(row, Optional(Function({ String }, { List(things.Cell) }))); is(row_with, Optional(looks.Sheet))
+	local row, row_with = nil, nil --: is(row, Optional(Function({ String }, { List(things.TableCell) }))); is(row_with, Optional(looks.StyleSheet))
 
 	return { plane = plane, ask = ask, search = function()
 		local own = searched or fields.new({ text = "", now_ms = around.now_ms }, nil)
@@ -390,13 +390,13 @@ function M.new(o)
 		if not large or large_of ~= node then large, large_of = own:showing(node), node end
 		return large
 	end, page = function(sheet, colors, top)
-		--: is(sheet, looks.Sheet); is(colors, drawings.Colors); is(top, List(things.PageElement))
+		--: is(sheet, looks.StyleSheet); is(colors, drawings.Colors); is(top, List(things.PageElement))
 		if colors ~= drawn_with then drawing, large, drawn_with = nil, nil, colors end
 		local now, all = searched, {} --: is(all, List(things.PageElement))
 		for i, one in ipairs(top) do all[i] = one end
 		if graph.omitted_content then all[#all + 1] = { discriminator = "text", key = "left_out", style_rule = sheet.trouble, text = "Too large to show everything. Left out: " .. graph.omitted_content } end
 		if now then
-			all[#all + 1] = { discriminator = "field", key = "search", label = "Find", field = now, search = true, on_editing_ended = function(how)
+			all[#all + 1] = { discriminator = "field", key = "search", accessible_name = "Find", text_field = now, is_search_field = true, on_editing_ended = function(how)
 				if how == "enter" then
 					find(now:text())
 					now:ask()
@@ -406,8 +406,8 @@ function M.new(o)
 		end
 		if not row or row_with ~= sheet then row, row_with = row_in(sheet), sheet end
 		local rows = row
-		return { title = o.name, style_sheet = sheet, top = all, main = { discriminator = "plane", key = "graph", label = o.name, w = graph.w, h = graph.h, picture = "graph", plane = plane, marks = marks, list = list },
-			sidebar = { discriminator = "group", key = "outline", label = "Nodes", children = { { discriminator = "table", key = "nodes", style_rule = sheet.table, row_look = sheet.row, name = "Nodes", columns = { { name = "Name" }, { name = "Value" } }, source = source, row = rows, list = list } } } }
+		return { title = o.name, style_sheet = sheet, header_elements = all, main_element = { discriminator = "plane", key = "graph", accessible_name = o.name, content_width = graph.w, content_height = graph.h, picture_name = "graph", plane_view = plane, marks = marks, list_box = list },
+			sidebar = { discriminator = "group", key = "outline", accessible_name = "Nodes", children = { { discriminator = "table", key = "nodes", style_rule = sheet.table, row_style_rule = sheet.row, accessible_name = "Nodes", columns = { { name = "Name" }, { name = "Value" } }, item_source = source, create_row_cells = rows, list_box = list } } } }
 	end }
 end
 

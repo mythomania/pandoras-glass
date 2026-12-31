@@ -313,8 +313,8 @@ function CHECKS.searched(world, source, eq)
 	local by_name = { bulbs = ours.part, long = long.part }
 	local all = support.fonts("C")
 	local person, kept = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false), keeping.new(nil)
-	local page = { title = "Notes", style_sheet = require("ui.style_sheets").sheet({}), top = {}, main = { discriminator = "group", key = "all", children = {
-		{ discriminator = "document", key = "one", document = "bulbs", label = "Bulbs" }, { discriminator = "document", key = "two", document = "long", label = "The UI" } } } }
+	local page = { title = "Notes", style_sheet = require("ui.style_sheets").create_style_sheet({}), header_elements = {}, main_element = { discriminator = "group", key = "all", children = {
+		{ discriminator = "document", key = "one", document_name = "bulbs", accessible_name = "Bulbs" }, { discriminator = "document", key = "two", document_name = "long", accessible_name = "The UI" } } } }
 	ours.part.options.ui_state, long.part.options.ui_state = kept, kept:get_scoped_state("long")
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 700, h = 600, clock = { now = 0 },
 		root = require("ui.window_renderer").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name) return by_name[name] end }) })
@@ -390,8 +390,8 @@ function CHECKS.in_a_page_of_ours(world, source, eq)
 	local names = {}
 	local function page_of(is_main)
 		local text = { discriminator = "text", key = "text", text = "Beside it" }
-		local document = { discriminator = "document", key = "text of it", document = "bulbs", label = "Bulbs" }
-		return { title = "Notes", style_sheet = require("ui.style_sheets").sheet({}), top = { text }, main = is_main and document or { discriminator = "group", key = "all", children = { document } } }
+		local document = { discriminator = "document", key = "text of it", document_name = "bulbs", accessible_name = "Bulbs" }
+		return { title = "Notes", style_sheet = require("ui.style_sheets").create_style_sheet({}), header_elements = { text }, main_element = is_main and document or { discriminator = "group", key = "all", children = { document } } }
 	end
 	for _, is_main in ipairs({ true, false }) do
 		-- Where one is in it is kept, so each gets its own.

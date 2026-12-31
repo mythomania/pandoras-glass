@@ -33,7 +33,7 @@ local M = {}
 --: Told = Function({ Optional(Number), Optional(String) }, {})
 --: Options = { windows = shows.Windows, person = elements.UserPreferences, stands = Function({}, { Optional(standings.DesktopWindowService) }), take_screens = Optional(Function({ Function({ Optional(Pictures), Optional(String) }, {}) }, {})),
 --:   pick_elsewhere = Optional(Function({ Told }, {})), picture_of = Function({ display.DisplayList, Number, Number, Number }, { raster.Surface }), style = Function({ Number }, { layouts.TextStyle }),
---:   colors = Function({}, { markings.Colors }), write = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}), say = Function({ String }, {}) }
+--:   colors = Function({}, { markings.ControlColors }), write = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}), say = Function({ String }, {}) }
 -- What a window of the program showed when the picking began, by its tag.
 --: Snapshot = { list = display.DisplayList, scale = Number }
 -- color: not premultiplied. is_mixed: it includes what's behind. nil: nothing can be read there
@@ -89,7 +89,7 @@ local function draw_view(o, list, view)
 	--: is(o, Options); is(list, display.DisplayList); is(view, View)
 	--: returns()
 	local colors, read, left, top = o.colors(), view.read, box_of(view)
-	list:round_rect(left, top, BOTH, HIGH, colors.corner_radius_px, colors.fill, 1, colors.line)
+	list:round_rect(left, top, BOTH, HIGH, colors.corner_radius_px, colors.background_color, 1, colors.border_color)
 	local x, y = left + PAD, top + PAD
 	checkers(list, x, y, SIDE, SIDE)
 	for j = -REACH, REACH do for i = -REACH, REACH do
@@ -105,14 +105,14 @@ local function draw_view(o, list, view)
 	if read then
 		checkers(list, x, y, SWATCH, SWATCH)
 		list:fill(x, y, SWATCH, SWATCH, read.color)
-		list:round_rect(x, y, SWATCH, SWATCH, 0, nil, 1, colors.line)
+		list:round_rect(x, y, SWATCH, SWATCH, 0, nil, 1, colors.border_color)
 		x = x + SWATCH + PAD
 		text, note = o.write(read.color), read.is_mixed and "Mixed color" or nil
 	end
 	local size = (read and #text <= 12) and LETTERS or SMALL
 	local laid, room = layouts.new(text, o.style(size)), left + PAD + SIDE - x
 	if laid.width > room then laid = layouts.new(text, o.style(size * room / laid.width)) end
-	list:text(laid, x, y + (note and -2 or 4), colors.ink, nil, colors.text_halo)
+	list:text(laid, x, y + (note and -2 or 4), colors.text_color, nil, colors.text_halo)
 	if note then list:text(layouts.new(note, o.style(SMALL)), x, y + SWATCH / 2, colors.secondary_text_color, nil, colors.text_halo) end
 end
 

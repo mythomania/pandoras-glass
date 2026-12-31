@@ -155,7 +155,7 @@ function M.new(browser, bridge, shared)
 		root.setAttribute("aria-label", title)
 		if not docked then root.setAttribute(OWNER, id) end
 		-- What the menu has now, and the ui.chooser whose panel is open.
-		local items = {} --: is(items, List(things.Item))
+		local items = {} --: is(items, List(things.MenuItem))
 		local chooser = nil --: is(chooser, Optional(String))
 		local chooser_noted = changes.new()
 		local function open_chooser(which)
@@ -177,21 +177,21 @@ function M.new(browser, bridge, shared)
 		local moves = false
 
 		-- The keys of held bindings that are down in this view. key: the key that was pressed, for those.
-		local holding = bindings.holding()
+		local holding = bindings.create_held_keys()
 		local function press(name, is_in_text, text, is_unused, key)
 			--: is(name, String); is(is_in_text, Boolean); is(text, Optional(String)); is(is_unused, Optional(Boolean)); is(key, Optional(controls.Key))
 			--: returns(Boolean)
-			return options.press(name, is_in_text, { is_button_pressed = false, text = text, is_unused = is_unused, holding = key and holding or nil, key = key and key.key_name, is_repeat = key and key.is_repeat })
+			return options.press(name, is_in_text, { is_button_pressed = false, text = text, is_fallback_pass = is_unused, held_keys = key and holding or nil, key_name = key and key.key_name, is_repeat = key and key.is_repeat })
 		end
 		-- The release comes to the document, also when the focus has left this view meanwhile.
 		-- settled: what was set going by a key that is held or let go begins, as browser_client.dom_renderer has had its turn before.
 		local settled = function() end --: is(settled, Function({}, {}))
 		document.listen.keyup(function(e)
-			bindings.release(holding, keys.key_from_event(e).key_name)
+			bindings.release_keys(holding, keys.key_from_event(e).key_name)
 			settled()
 		end, { capture = true, signal = signal })
 		browser.listen.blur(function()
-			bindings.release(holding, nil)
+			bindings.release_keys(holding, nil)
 			settled()
 		end, { signal = signal })
 		-- What ends the offer of a field, if one is offered.
@@ -229,18 +229,18 @@ function M.new(browser, bridge, shared)
 			local sheet = bars.with_rules(own.style_sheet, seen)
 			local function rule(name)
 				--: is(name, String)
-				--: returns(Optional(looks.Rule))
+				--: returns(Optional(looks.StyleRule))
 				return sheet[name]
 			end
 			chooser_noted:read("open")
 			local made = bar.of({ tabs_above = shared.tabs_above(), title = title, above = named.above(), controls = options.controls(), seen = seen, rule = rule, opened = chooser, open_chooser = open_chooser, close = not docked and close_it or nil, menu = function() return items end })
-			local main, side = own.main, own.sidebar
-			local dialogs, top = {}, { made.group } --: is(dialogs, List(things.Dialog)); is(top, List(things.PageElement))
+			local main, side = own.main_element, own.sidebar
+			local dialogs, top = {}, { made.group } --: is(dialogs, List(things.DialogElement)); is(top, List(things.PageElement))
 			for _, one in ipairs(own.dialogs or {}) do dialogs[#dialogs + 1] = one end
 			for _, one in ipairs(made.panels) do dialogs[#dialogs + 1] = one end
-			for _, one in ipairs(own.top) do top[#top + 1] = one end
+			for _, one in ipairs(own.header_elements) do top[#top + 1] = one end
 			if main.discriminator == "field" then
-				local field = main.field
+				local field = main.text_field
 				local difference = nil --: is(difference, Optional(parts.Difference))
 				if field:has_lines() then difference = bridge.difference(field) end
 				if difference then
@@ -252,7 +252,7 @@ function M.new(browser, bridge, shared)
 				-- What can never be changed is a text, and no field.
 				if not field:can_change() and not field.try_begin_editing then main = bridge.read_only(main) end
 			else end
-			local out = { title = own.title, style_sheet = sheet, top = top, main = main, sidebar = side, dialogs = dialogs, menu = own.menu } --: is_whole(out, things.Page)
+			local out = { title = own.title, style_sheet = sheet, header_elements = top, main_element = main, sidebar = side, dialogs = dialogs, list_menu_items = own.list_menu_items } --: is_whole(out, things.Page)
 			return out
 		end
 
@@ -323,7 +323,7 @@ function M.new(browser, bridge, shared)
 		root.listen.keydown(function(e)
 			local target, key = browser.Element.of(e.target), keys.key_from_event(e)
 			if e.isComposing or not target or bridge.is_text(target) or target.closest("menu, dialog, button") then return end
-			for _, one in ipairs(bindings.presses(key)) do
+			for _, one in ipairs(bindings.list_inputs_from_key_event(key)) do
 				if one == "character" and press(one, false, key.text) then
 					e.preventDefault()
 					e.stopImmediatePropagation()
@@ -333,7 +333,7 @@ function M.new(browser, bridge, shared)
 		local shown = showing.new(browser, bridge.native, { root = root, prefix = prefix, signal = signal, kept = options.ui_state, page = page, wear = function(now)
 			local seen, is_paper, style = options.get_theme(), view.is_paper == true, root.style
 			fonts.apply_font_styles(style, seen.font, seen.code_font)
-			style.setProperty("--edge", is_paper and looks.hex(seen.line) or "transparent")
+			style.setProperty("--edge", is_paper and looks.format_hex_color(seen.line) or "transparent")
 			put_backdrop(style, "backdrop", is_paper and seen.backdrop.window or {}, seen.window)
 			put_backdrop(style, "marking", seen.backdrop.marking, seen.marking_opacity)
 			put_backdrop(style, "panel", seen.backdrop.panel, seen.panel_opacity)
@@ -341,7 +341,7 @@ function M.new(browser, bridge, shared)
 			root.classList.toggle("clear", not is_paper or seen.window == 0)
 			return put_on(now)
 		end, pictures = bridge.addressed(function(name) return bar.pictures(name) or picture_in(view, name) end), large = function(name) return large_in(view, name) end, drawn = function(name) return bridge.document_in(view, name) end, share = function() return 1 end, bound = function(key)
-			for _, one in ipairs(bindings.presses(key)) do if press(one, false, key.text, nil, key) then return true end end
+			for _, one in ipairs(bindings.list_inputs_from_key_event(key)) do if press(one, false, key.text, nil, key) then return true end end
 			return false
 		end, noted = function()
 			fit()
@@ -353,7 +353,7 @@ function M.new(browser, bridge, shared)
 			end, SAVE_MS)
 		end, menu = function(x, y)
 			local own_x, own_y = inside(x, y)
-			options.press("right:down", false, { x = own_x, y = own_y, is_button_pressed = false })
+			options.press("right:down", false, { pointer_x = own_x, pointer_y = own_y, is_button_pressed = false })
 		end, keep_still = function(is_still)
 			local keep = view.set_automatic_movement_paused
 			if keep then keep(is_still) end
@@ -401,7 +401,7 @@ function M.new(browser, bridge, shared)
 				-- One notch of a wheel comes as one event, and browsers differ in how far it goes.
 				turned = 0
 				local x, y = inside(e.clientX, e.clientY)
-				is_turn_taken = options.press(name, false, { x = x, y = y, is_button_pressed = false })
+				is_turn_taken = options.press(name, false, { pointer_x = x, pointer_y = y, is_button_pressed = false })
 				settled()
 			end
 			if is_turn_taken then e.preventDefault() end
@@ -434,7 +434,7 @@ function M.new(browser, bridge, shared)
 			local across, down = e.clientX - from.clientX, e.clientY - from.clientY
 			if across * across + down * down < SLOP * SLOP then return end
 			local x, y = inside(from.clientX, from.clientY)
-			moves = options.press("handle:drag", false, { x = x, y = y, is_button_pressed = false, control_id = "handle" })
+			moves = options.press("handle:drag", false, { pointer_x = x, pointer_y = y, is_button_pressed = false, control_id = "handle" })
 			if moves then desk.drag(e) end
 		end, { signal = signal })
 		local function let_go() on_bar = nil end
@@ -452,7 +452,7 @@ function M.new(browser, bridge, shared)
 		root.listen.keydown(function(e)
 			if e.defaultPrevented or e.isComposing then return end
 			local key = keys.key_from_event(e)
-			local name = bindings.of_key(key)
+			local name = bindings.input_from_key_event(key)
 			-- It closes the dialog, which the browser does.
 			if key.key_name == "escape" and root.querySelector("dialog:modal") then return end
 			local is_in_text, selected = types(e, key), browser.getSelection()
@@ -464,7 +464,7 @@ function M.new(browser, bridge, shared)
 				if not key.is_repeat then press(own, is_in_text, nil, nil, key) end
 				return settled()
 			end
-			for _, one in ipairs(bindings.presses(key)) do
+			for _, one in ipairs(bindings.list_inputs_from_key_event(key)) do
 				if press(one, is_in_text, key.text, nil, key) then
 					settled()
 					return e.preventDefault()
@@ -477,7 +477,7 @@ function M.new(browser, bridge, shared)
 			if e.isComposing or bindings.is_modifier(key) then return end
 			local ends, is_in_text = offered(), types(e, key)
 			if not e.defaultPrevented then
-				for _, one in ipairs(bindings.presses(key)) do
+				for _, one in ipairs(bindings.list_inputs_from_key_event(key)) do
 					if press(one, is_in_text, key.text, true) then
 						e.preventDefault()
 						break
@@ -595,7 +595,7 @@ function M.new(browser, bridge, shared)
 			local target = browser.Element.of(e.target)
 			if e.button ~= 1 or not target or target.closest("article > header, menu, dialog") then return end
 			local x, y = inside(e.clientX, e.clientY)
-			if options.press("item:middle", false, { x = x, y = y, is_button_pressed = false }) then e.preventDefault() end
+			if options.press("item:middle", false, { pointer_x = x, pointer_y = y, is_button_pressed = false }) then e.preventDefault() end
 		end, { signal = signal })
 		return { replace = replace, open_tab = not docked and open_beside or nil, come = not docked and come or nil, is_active_tab = function() return docked ~= nil or entry.root == root end, close = docked and docked.close or close_it, forget = function() end, switch_to_window = function() desk.activate(id) end, request_activation = function() desk.activate(id) end, set_title = function(now)
 			title = now
@@ -623,11 +623,11 @@ function M.new(browser, bridge, shared)
 				end
 				return nil
 			end, open_menu = function(x, y, _, in_slots, others, chosen)
-				local out, slots = {}, {} --: is(out, List(things.Item)); is(slots, List(Number))
+				local out, slots = {}, {} --: is(out, List(things.MenuItem)); is(slots, List(Number))
 				local function add(one, slot)
-					--: is(one, markings.Item); is(slot, Number)
+					--: is(one, markings.MarkingMenuItem); is(slot, Number)
 					--: returns()
-					out[#out + 1] = { states = one.is_destructive and { "destructive" } or nil, key = one.id, text = one.label, press = function() chosen("run", one.id, slot) end }
+					out[#out + 1] = { state_names = one.is_destructive and { "destructive" } or nil, key = one.id, text = one.label, press = function() chosen("run", one.id, slot) end }
 				end
 				for slot in pairs(in_slots) do slots[#slots + 1] = slot end
 				table.sort(slots)

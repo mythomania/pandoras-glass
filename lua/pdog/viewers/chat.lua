@@ -204,7 +204,7 @@ return function(o)
 							noted:read("pieces")
 							local own = page()
 							local top = {} --: is(top, List(things.PageElement))
-							for i, one in ipairs(own.top) do top[i] = one end
+							for i, one in ipairs(own.header_elements) do top[i] = one end
 							local from, to = (before[shown] or 0) + 1, before[shown + 1] or messages
 							local said = to < from and "No messages" or "Messages " .. grouped(from) .. "–" .. grouped(to) .. (is_all and " of " .. grouped(messages) or "")
 							local last = is_all and #starts or nil
@@ -215,7 +215,7 @@ return function(o)
 								{ discriminator = "button", key = "later", style_rule = own.style_sheet.choice, text = "Later", is_disabled = is_all and shown >= #starts, press = function() turn(shown + 1) end },
 								{ discriminator = "button", key = "last", style_rule = own.style_sheet.choice, text = "Last", is_disabled = not last or shown >= last, press = function() if last then turn(last) end end },
 							} }
-							return { title = own.title, style_sheet = own.style_sheet, top = top, main = own.main }
+							return { title = own.title, style_sheet = own.style_sheet, header_elements = top, main_element = own.main_element }
 						end
 						view.close = function(tell)
 							is_closed = true

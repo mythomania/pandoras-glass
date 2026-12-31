@@ -22,8 +22,8 @@ local M = {}
 local floor, max, min = math.floor, math.max, math.min
 
 --: Options = {
---:   person = elements.UserPreferences, colors = Function({}, { markings.Colors }), scale = Function({}, { Number }),
---:   open = Function({ Function({ String }, { elements.Element }), nears.AttachedPopupPlacement, Optional(nears.Pointer) }, { Optional(nears.Near) }),
+--:   person = elements.UserPreferences, colors = Function({}, { markings.ControlColors }), scale = Function({}, { Number }),
+--:   open = Function({ Function({ String }, { elements.Element }), nears.AttachedPopupPlacement, Optional(nears.PointerEventCallback) }, { Optional(nears.AttachedPopup) }),
 --: }
 
 -- Logical pixels: the letters, the width of a list and the most of a text, the height that the items get at most, and the room around everything.
@@ -56,7 +56,7 @@ local function around(across, down, least, most)
 	end }
 end
 local LIST, TEXT, ROW = around(AROUND, AROUND, WIDE, WIDE), around(AROUND, AROUND, 0, MOST_WIDE), around(8, 4, 0, math.huge)
-local PARTS, LINES = arranges.column(6), arranges.column(1)
+local PARTS, LINES = arranges.create_column_layout(6), arranges.create_column_layout(1)
 -- As high as the items, up to MOST_HIGH.
 local LIMITED = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, room)
 	local child = children.get_child(1)
@@ -71,7 +71,7 @@ Popup.__index = Popup
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Popup)
-	local near, help, shown = nil, nil, nil --: is(near, Optional(nears.Near)); is(help, Optional(field_help.Help)); is(shown, Optional(field_help.Popup))
+	local near, help, shown = nil, nil, nil --: is(near, Optional(nears.AttachedPopup)); is(help, Optional(field_help.Help)); is(shown, Optional(field_help.Popup))
 	return setmetatable({ o = o, near = near, help = help, shown = shown, at = "" }, Popup)
 end
 
@@ -84,20 +84,20 @@ local function described(o, help, popup, read)
 	local function explained(text, size, ink)
 		--: is(text, String); is(size, Number); is(ink, Number)
 		--: returns(List(elements.Element))
-		if read.ink ~= colors.ink then read.ink, read.texts = colors.ink, {} end
-		local new = read.texts[text] or marked_up.elements(text, { person = person, size = size, ink = ink, line = colors.line, halo = colors.text_halo, wide = true, most_bytes = field_help.MOST })
+		if read.ink ~= colors.text_color then read.ink, read.texts = colors.text_color, {} end
+		local new = read.texts[text] or marked_up.elements(text, { person = person, size = size, ink = ink, line = colors.border_color, halo = colors.text_halo, wide = true, most_bytes = field_help.MOST })
 		read.texts[text] = new
 		return new
 	end
-	local children, explaining, by_kind = {}, {}, code_colors.problems(colors.ink) --: is(children, List(elements.Element)); is(explaining, List(elements.Element))
+	local children, explaining, by_kind = {}, {}, code_colors.problems(colors.text_color) --: is(children, List(elements.Element)); is(explaining, List(elements.Element))
 	for i, text in ipairs(popup.texts) do
 		local kind = text.kind
 		-- What is wrong is a text, what explains is Markdown.
 		if not kind then
-			for j, el in ipairs(explained(text.text, LETTERS, colors.ink)) do explaining[#explaining + 1] = { discriminator = "group", key = "text " .. i .. " " .. j, layout_manager = LINES, children = { el } } end
+			for j, el in ipairs(explained(text.text, LETTERS, colors.text_color)) do explaining[#explaining + 1] = { discriminator = "group", key = "text " .. i .. " " .. j, layout_manager = LINES, children = { el } } end
 			continue
 		end
-		children[#children + 1] = { discriminator = "text", key = "text " .. i, text = field_help.format_popup_text(text), style = person.get_text_style(LETTERS), color = kind and by_kind[kind] or colors.ink, text_halo = colors.text_halo, should_fill_width = true }
+		children[#children + 1] = { discriminator = "text", key = "text " .. i, text = field_help.format_popup_text(text), style = person.get_text_style(LETTERS), color = kind and by_kind[kind] or colors.text_color, text_halo = colors.text_halo, should_fill_width = true }
 	end
 	if #items > 0 then
 		local source = { count_items = function() return #items end, find_key_at = function(i) return items[i] and tostring(i) or nil end, find_index_of = function(key)
@@ -113,18 +113,18 @@ local function described(o, help, popup, read)
 			local i = tonumber(key) or 0
 			local one, is_active = items[i], i == popup.active
 			if not one then return { discriminator = "drawing", width = 0, height = 0, draw = sheet, draw_arguments = {} } end
-			local lines, about = { { discriminator = "text", text = one.label, style = person.get_text_style(LETTERS), color = colors.ink, text_halo = colors.text_halo, is_single_line = true } }, one.about --: is(lines, List(elements.Element))
+			local lines, about = { { discriminator = "text", text = one.label, style = person.get_text_style(LETTERS), color = colors.text_color, text_halo = colors.text_halo, is_single_line = true } }, one.about --: is(lines, List(elements.Element))
 			if is_active and about then lines[2] = { discriminator = "group", layout_manager = PARTS, children = explained(about, LETTERS - 2, colors.secondary_text_color) } end
 			return { discriminator = "group", control = { role = "option", name = one.label, is_selected = is_active, cursor_shape = "pointer", should_preserve_focus = true, press = function() help:choose(i) end }, layout_manager = ROW, children = {
-				{ discriminator = "drawing", width = 0, height = 0, draw = row_back, draw_arguments = { colors.corner_radius_px, colors.active, is_active and 1 or 0, colors.active_line or colors.ink } },
+				{ discriminator = "drawing", width = 0, height = 0, draw = row_back, draw_arguments = { colors.corner_radius_px, colors.active_background_color, is_active and 1 or 0, colors.active_border_color or colors.text_color } },
 				{ discriminator = "group", layout_manager = LINES, children = lines } } }
 		end
-		children[#children + 1] = { discriminator = "group", layout_manager = LIMITED, children = { { discriminator = "view", key = "items", item_source = source, create_item_element = item, scrolling_layout = arranges.lines, should_fit_content = true,
+		children[#children + 1] = { discriminator = "group", layout_manager = LIMITED, children = { { discriminator = "view", key = "items", item_source = source, create_item_element = item, scrolling_layout = arranges.scrolling_list_layout, should_fit_content = true,
 			control = { role = "listbox", name = popup.kind == "completion" and "Suggestions" or "Fixes", active_item_key = popup.active > 0 and tostring(popup.active) or nil, scroll_request_id = popup.active } } } }
 	end
 	-- Fixes stand next to what they fix, however long the explanation is.
 	for _, one in ipairs(explaining) do children[#children + 1] = one end
-	return { discriminator = "group", layout_manager = #items > 0 and LIST or TEXT, children = { { discriminator = "drawing", width = 0, height = 0, draw = sheet, draw_arguments = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", layout_manager = PARTS, children = children } } }
+	return { discriminator = "group", layout_manager = #items > 0 and LIST or TEXT, children = { { discriminator = "drawing", width = 0, height = 0, draw = sheet, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", layout_manager = PARTS, children = children } } }
 end
 
 function Popup:close()
@@ -151,8 +151,8 @@ function Popup:update_popup(field, x, y, w, h)
 		return
 	end
 	local scale = self.o.scale()
-	local place = { rect = { x = floor((x + left) * scale), y = floor((y + top) * scale), w = 1, h = max(1, floor(height * scale)) }, anchor = "bottom_left", gravity = "bottom_right", dx = 0, dy = floor(2 * scale), constraint_adjustments = { "flip_y", "slide_x" } } --: is(place, nears.AttachedPopupPlacement)
-	local at = place.rect.x .. " " .. place.rect.y
+	local place = { anchor_rect = { x = floor((x + left) * scale), y = floor((y + top) * scale), w = 1, h = max(1, floor(height * scale)) }, anchor = "bottom_left", gravity = "bottom_right", offset_x = 0, offset_y = floor(2 * scale), constraint_adjustments = { "flip_y", "slide_x" } } --: is(place, nears.AttachedPopupPlacement)
+	local at = place.anchor_rect.x .. " " .. place.anchor_rect.y
 	-- Another kind of popup is another one, so that it isn't seen in the size of the one before.
 	local shown = self.shown
 	if near and shown and (shown.kind ~= now.kind or help ~= self.help) then
@@ -185,14 +185,14 @@ function Popup:event(e)
 	--: is(e, windows.WindowEvent)
 	--: returns(Boolean)
 	local near = self.near
-	return near ~= nil and near:event(e)
+	return near ~= nil and near:handle_event(e)
 end
 
 function Popup:backs(out)
 	--: is(out, List(behinds.BackdropArea))
 	--: returns()
 	local near = self.near
-	if near then near:backs(out) end
+	if near then near:add_backdrop_areas(out) end
 end
 
 function Popup:is_drawn()
@@ -203,7 +203,7 @@ end
 function Popup:next_ms()
 	--: returns(Optional(Number))
 	local near = self.near
-	return near and near:next_ms()
+	return near and near:get_ms_until_next_event()
 end
 
 M.Popup = Popup

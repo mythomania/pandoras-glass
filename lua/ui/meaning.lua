@@ -170,8 +170,8 @@ local function within(self, id)
 	local node = above and self.ui.hub.by_path[above]
 	local inner = node and node.el.control and node.el.control.list_inner_controls
 	if not above or not node or not inner then return nil end
-	for i, one in ipairs(inner()) do
-		if one.key == key then return { path = above, node = node, one = one, index = i } end
+	for i, inner_control in ipairs(inner()) do
+		if inner_control.key == key then return { path = above, node = node, one = inner_control, index = i } end
 	end
 	return nil
 end
@@ -258,8 +258,8 @@ function Meaning:child(id, i)
 	end
 	local inner = inner_of(node)
 	if inner then
-		local one = inner[i]
-		return one and node.path .. "#~" .. one.key or nil
+		local inner_control = inner[i]
+		return inner_control and node.path .. "#~" .. inner_control.key or nil
 	end
 	local child = below(node)[i]
 	return child and child.path
@@ -353,9 +353,9 @@ function Meaning:at(x, y)
 	local control = self.ui.hub.by_path[id]
 	if control then
 		local left, top = tree.box_of(control)
-		for _, one in ipairs(inner_of(control) or {}) do
-			local box = one.box
-			if box and x - left >= box.x and y - top >= box.y and x - left < box.x + box.width and y - top < box.y + box.height then return id .. "#~" .. one.key end
+		for _, inner_control in ipairs(inner_of(control) or {}) do
+			local box = inner_control.box
+			if box and x - left >= box.x and y - top >= box.y and x - left < box.x + box.width and y - top < box.y + box.height then return id .. "#~" .. inner_control.key end
 		end
 	end
 	local table_node = self.ui.hub.by_path[id]

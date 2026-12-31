@@ -49,12 +49,12 @@ local WIDE, LEAST_HIGH, MOST_HIGH, AROUND, LETTERS, MOST_WIDE = 640, 120, 640, 7
 local GRAPH_WIDE = 1000
 -- In text heights: the indentation per level, the space before the names at the first level, and the width of the expand arrow before them.
 local LEVEL, BEFORE, MARK = 1.125, 0.5, 1
-local NONE = {} --: is(NONE, looks.Rule)
+local NONE = {} --: is(NONE, looks.StyleRule)
 -- How many entries of the file's top-level record are searched for a list of records.
 local NEAR = 100
 
-local SAID = { name = "said" } --: is(SAID, looks.Rule)
-local swatches = {} --: is(swatches, Map(looks.Rule, Map(Number, looks.Rule)))
+local SAID = { name = "said" } --: is(SAID, looks.StyleRule)
+local swatches = {} --: is(swatches, Map(looks.StyleRule, Map(Number, looks.StyleRule)))
 -- is_general: a default instead of an installed family
 --: Family = { name = String, label = String, is_fixed = Boolean, is_general = Boolean }
 -- A text that is shown as a document: what draws it, and what it shows and how it looks by now.
@@ -65,39 +65,39 @@ local swatches = {} --: is(swatches, Map(looks.Rule, Map(Number, looks.Rule)))
 --:   scale = Number,
 --: }
 local function swatch_of(color, rule)
-	--: is(color, Number); is(rule, looks.Rule)
-	--: returns(looks.Rule)
-	local all = swatches[rule] or {} --: is(all, Map(Number, looks.Rule))
+	--: is(color, Number); is(rule, looks.StyleRule)
+	--: returns(looks.StyleRule)
+	local all = swatches[rule] or {} --: is(all, Map(Number, looks.StyleRule))
 	local known = all[color]
 	if known then return known end
-	local new = { name = "mark", min_height_rem = rule.min_height_rem, max_height_rem = rule.max_height_rem, line = rule.line, corner_radius_rem = rule.corner_radius_rem, fill = looks.color(("swatch-%06x"):format(color % 2 ^ 24), color) } --: is(new, looks.Rule)
+	local new = { name = "mark", min_height_rem = rule.min_height_rem, max_height_rem = rule.max_height_rem, border_color = rule.border_color, corner_radius_rem = rule.corner_radius_rem, background_color = looks.create_color(("swatch-%06x"):format(color % 2 ^ 24), color) } --: is(new, looks.StyleRule)
 	all[color] = new
 	swatches[rule] = all
 	return new
 end
 
-local MARKED = { name = "mark" } --: is(MARKED, looks.Rule)
+local MARKED = { name = "mark" } --: is(MARKED, looks.StyleRule)
 -- Copies of rules with a different name. They're cached, because a new table counts as a new rule.
-local placed = {} --: is(placed, Map(looks.Rule, looks.Rule))
+local placed = {} --: is(placed, Map(looks.StyleRule, looks.StyleRule))
 local function seen_as(name, rule)
-	--: is(name, String); is(rule, looks.Rule)
-	--: returns(looks.Rule)
+	--: is(name, String); is(rule, looks.StyleRule)
+	--: returns(looks.StyleRule)
 	local known = placed[rule]
 	if known then return known end
-	local new = { name = name, padding_inline_start_rem = rule.padding_inline_start_rem, color = rule.color, size = rule.size, weight = rule.weight } --: is(new, looks.Rule)
+	local new = { name = name, padding_inline_start_rem = rule.padding_inline_start_rem, text_color = rule.text_color, font_size_rem = rule.font_size_rem, font_weight = rule.font_weight } --: is(new, looks.StyleRule)
 	placed[rule] = new
 	return new
 end
 
 -- Rules that only differ in the indentation of each level.
-local by_level = {} --: is(by_level, Map(String, looks.Rule))
+local by_level = {} --: is(by_level, Map(String, looks.StyleRule))
 local function at_level(name, level, color)
 	--: is(name, String); is(level, Number); is(color, Optional(looks.Color))
-	--: returns(looks.Rule)
+	--: returns(looks.StyleRule)
 	local step = name .. " " .. level .. " " .. (color and color.value or "")
 	local known = by_level[step]
 	if known then return known end
-	local new = { name = name, padding_inline_start_rem = (level - 1) * LEVEL, color = color } --: is(new, looks.Rule)
+	local new = { name = name, padding_inline_start_rem = (level - 1) * LEVEL, text_color = color } --: is(new, looks.StyleRule)
 	by_level[step] = new
 	return new
 end
@@ -146,13 +146,13 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 
 			local function rule(name)
 				--: is(name, String)
-				--: returns(looks.Rule)
+				--: returns(looks.StyleRule)
 				return around.get_theme("data", around.resource).data(scale)[name] or NONE
 			end
 			local function field_cell(now, look)
-				--: is(now, structures.InlineEdit); is(look, looks.Rule)
-				--: returns(things.Cell)
-				return { style_rule = look, page_element = { discriminator = "field", key = "typed", label = now.edited_part == "name" and "Name" or "Value", field = now.field, on_editing_ended = structure.done } }
+				--: is(now, structures.InlineEdit); is(look, looks.StyleRule)
+				--: returns(things.TableCell)
+				return { style_rule = look, page_element = { discriminator = "field", key = "typed", accessible_name = now.edited_part == "name" and "Name" or "Value", text_field = now.field, on_editing_ended = structure.done } }
 			end
 
 			local sources = {} --: is(sources, Map(String, controls.ItemSource))
@@ -200,8 +200,8 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			end
 			-- Shows a color next to its text.
 			local function color_cell(said, look, key)
-				--: is(said, String); is(look, looks.Rule); is(key, String)
-				--: returns(things.Cell)
+				--: is(said, String); is(look, looks.StyleRule); is(key, String)
+				--: returns(things.TableCell)
 				local digits = said:match("^#(%x%x%x%x%x%x)$")
 				local value = digits and tonumber(digits, 16)
 				if not value then return { style_rule = look, text = said } end
@@ -263,12 +263,12 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 
 			local function row(key)
 				--: is(key, String)
-				--: returns(List(things.Cell))
+				--: returns(List(things.TableCell))
 				local line, now, out = structure.line(key), structure.typing(), {}
-				--: is(out, List(things.Cell))
+				--: is(out, List(things.TableCell))
 				if not line then return { { style_rule = rule("value"), text = "" } } end
 				local one, level, unset, options = line.entry, line.level, line.unset, structure.can_change() and descriptions.choices(line.data_type) or nil
-				if one.node_type == "comment" then return { { style_rule = at_level("comment", level + 1, rule("comment").color), text = structure.shown(one) } } end
+				if one.node_type == "comment" then return { { style_rule = at_level("comment", level + 1, rule("comment").text_color), text = structure.shown(one) } } end
 				local typed = now and now.key == key and now or nil
 				noted:read("unfolded")
 				local rendered = not typed and rendered_of(line) or nil
@@ -288,22 +288,22 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				local missing = nil --: is(missing, Optional(String))
 				if typed and typed.edited_part == "value" then out[2] = field_cell(typed, look)
 				elseif one.key == "new" then out[2] = { style_rule = look, text = "" }
-				elseif rendered and unfolded[key] then out[2] = { style_rule = look, page_element = { discriminator = "document", key = "rendered", document = key, label = one.name or "" } }
+				elseif rendered and unfolded[key] then out[2] = { style_rule = look, page_element = { discriminator = "document", key = "rendered", document_name = key, accessible_name = one.name or "" } }
 				elseif rendered then out[2] = { style_rule = seen_as("value", rule("much")), text = rendered.summary }
 				elseif options and options[1] ~= "true" then
 					local now = unset and unset.default_text or not unset and structure.typed_of(one) or nil
 					local is_known = false
 					for _, each in ipairs(options) do is_known = is_known or each == now end
-					out[2] = { style_rule = look, page_element = { discriminator = "group", key = "of", children = { { discriminator = "one_of", key = "one", label = one.name or "", source = options_of(options, not is_known and now or nil), value = now, set = function(text) if text ~= now then structure.pick(key, text) end end } } } }
+					out[2] = { style_rule = look, page_element = { discriminator = "group", key = "of", children = { { discriminator = "one_of", key = "one", accessible_name = one.name or "", item_source = options_of(options, not is_known and now or nil), selected_key = now, set_selected_key = function(text) if text ~= now then structure.pick(key, text) end end } } } }
 				elseif is_font then
 					noted:read("font list")
 					local now, type_ = unset and unset.default_text or not unset and structure.typed_of(one) or nil, line.data_type
 					local is_known = false
 					for _, each in ipairs(families_of and families_of() or {}) do is_known = is_known or each.name == now end
 					if now and not is_known and not now:find("^~?/") then missing = "Not installed" end
-					if not structure.can_change() then out[2] = { style_rule = unset and seen_as("value", rule("much")) or look, page_element = { discriminator = "text", key = "said", style_rule = SAID, text = now or "not set", letters = is_known and now or nil } }
-					else out[2] = { style_rule = look, page_element = { discriminator = "group", key = "of", style_rule = rule("font"), children = { { discriminator = "one_of", key = "one", label = one.name or "Font", source = fonts_of(type_ ~= nil and type_.discriminator == "text" and type_.format == "code font", now), value = now, set = function(text) if text ~= now then structure.pick(key, text) end end },
-						{ discriminator = "check", key = "only", text = "Fixed-width only", checked_state = tostring(fixed_only), set = function(is_on)
+					if not structure.can_change() then out[2] = { style_rule = unset and seen_as("value", rule("much")) or look, page_element = { discriminator = "text", key = "said", style_rule = SAID, text = now or "not set", font_family = is_known and now or nil } }
+					else out[2] = { style_rule = look, page_element = { discriminator = "group", key = "of", style_rule = rule("font"), children = { { discriminator = "one_of", key = "one", accessible_name = one.name or "Font", item_source = fonts_of(type_ ~= nil and type_.discriminator == "text" and type_.format == "code font", now), selected_key = now, set_selected_key = function(text) if text ~= now then structure.pick(key, text) end end },
+						{ discriminator = "check", key = "only", text = "Fixed-width only", checked_state = tostring(fixed_only), set_checked = function(is_on)
 							fixed_only = is_on
 							noted:record_change("font list")
 						end } } } } end
@@ -318,7 +318,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					out[2] = { style_rule = seen_as("value", rule("much")), text = much }
 				elseif one.node_type == "yes or no" and structure.can_change() then
 					local said = structure.shown(one)
-					out[2] = { style_rule = look, page_element = { discriminator = "check", key = "yes", text = said, checked_state = said:lower() == "true" and "true" or "false", set = function() structure.press(key) end } }
+					out[2] = { style_rule = look, page_element = { discriminator = "check", key = "yes", text = said, checked_state = said:lower() == "true" and "true" or "false", set_checked = function() structure.press(key) end } }
 				elseif one.node_type == "nothing" or one.node_type == "yes or no" or one.node_type == "number" then out[2] = { style_rule = look, text = structure.shown(one) }
 				elseif descriptions.is_color(line.data_type) then out[2] = color_cell(structure.shown(one), look, key)
 				else out[2] = { style_rule = look, text = structure.shown(one) } end
@@ -357,7 +357,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			local function end_search()
 				searched = nil
 				noted:record_change("page")
-				list:ask()
+				list:request_focus()
 			end
 			local function search()
 				local own = searched or fields.new({ text = "", now_ms = around.now_ms }, nil)
@@ -424,7 +424,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				noted:record_change("page")
 			end
 			local function schema_things(sheet)
-				--: is(sheet, looks.Sheet)
+				--: is(sheet, looks.StyleSheet)
 				--: returns(List(things.PageElement))
 				local out, now = {}, found --: is(out, List(things.PageElement))
 				if not now or around.applied then return out end
@@ -465,7 +465,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				local top, path, wrong, many = text.top(sheet), structure.path(), structure.wrong(), structure.mistakes()
 				--: is(top, List(things.PageElement))
 				if now then
-					top[#top + 1] = { discriminator = "field", key = "search", label = "Find", field = now, search = true, on_editing_ended = function(how)
+					top[#top + 1] = { discriminator = "field", key = "search", accessible_name = "Find", text_field = now, is_search_field = true, on_editing_ended = function(how)
 						if how == "enter" then
 							structure.find(now:text())
 							now:ask()
@@ -479,7 +479,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				if about then top[#top + 1] = { discriminator = "text", key = "about", style_rule = sheet.path, text = about } end
 				if wrong then top[#top + 1] = { discriminator = "text", key = "wrong", style_rule = sheet.trouble, text = wrong } end
 				if many and many > 0 then top[#top + 1] = { discriminator = "button", key = "next_mistake", style_rule = sheet.choice, text = (many == 1 and "1 error" or many .. " errors") .. ": go to next", press = structure.next_mistake } end
-				return { title = around.resource.name, style_sheet = sheet, top = top, main = { discriminator = "table", key = "all", style_rule = sheet.table, row_look = sheet.row, name = around.resource.name, columns = { { name = "Name" }, { name = "Value" }, { name = "Note" } }, source = list.list_options.source, row = row, list = list } }
+				return { title = around.resource.name, style_sheet = sheet, header_elements = top, main_element = { discriminator = "table", key = "all", style_rule = sheet.table, row_style_rule = sheet.row, accessible_name = around.resource.name, columns = { { name = "Name" }, { name = "Value" }, { name = "Note" } }, item_source = list.list_options.item_source, create_row_cells = row, list_box = list } }
 			end
 
 			local tool = { id = "structure", is_active_after_undo = true, usage_hint = "Enter: edit value · Insert: add · Delete: delete · Alt+↑ ↓: move", activate = function() structure.let_change(true) end, finish = function() structure.let_change(false) end, cancel_current_operation = function()
@@ -624,7 +624,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				if is_text ~= was_text then help_with_text(is_text) end
 				if now then now.tools = tools_now() end
 				if as == "tree" then
-					if was_text then structure.from_text() else list:ask() end
+					if was_text then structure.from_text() else list:request_focus() end
 					told_schema()
 				end
 				noted:record_change("page")
@@ -691,7 +691,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					local data_sheet = around.get_theme("data", around.resource).data(scale)
 					local top, path = text.top(data_sheet), structure.path()
 					top[#top + 1] = { discriminator = "text", key = "path", style_rule = data_sheet.path, text = path == "" and "Whole file" or path }
-					return { title = around.resource.name, style_sheet = around.get_theme("table", around.resource).table(scale), top = top, main = { discriminator = "document", key = "cells", document = "table", label = around.resource.name } }
+					return { title = around.resource.name, style_sheet = around.get_theme("table", around.resource).table(scale), header_elements = top, main_element = { discriminator = "document", key = "cells", document_name = "table", accessible_name = around.resource.name } }
 				end
 				local drawn = graph
 				if drawn then
@@ -723,7 +723,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					return math.floor(math.max(WIDE, math.min(MOST_WIDE, w + AROUND))), math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, h + AROUND)))
 				end
 				if graph then return GRAPH_WIDE, MOST_HIGH end
-				local lines, source = 1, list.list_options.source
+				local lines, source = 1, list.list_options.item_source
 				for i = 1, math.min(source.count_items(), 40) do
 					local key = source.find_key_at(i)
 					local line = key and structure.line(key)
@@ -883,7 +883,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				return id == "remove_entry" and structure.removing() or nil
 			end, tools = tools_now(), history = history, find_large_image = function() return graph and graph.large() end, cancel = function() return graph ~= nil and graph.end_search() end, zoom = function(by)
 				if graph then
-					if by then graph.plane:zoom_by(by) else graph.plane:be_original() end
+					if by then graph.plane:zoom_by(by) else graph.plane:reset_zoom() end
 					return
 				end
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1

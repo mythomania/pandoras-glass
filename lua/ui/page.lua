@@ -21,7 +21,7 @@ M.BASE, M.css = styles.BASE, styles.css
 -- first: JSON for the scripts, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
 --: Options = {
 --:   language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)),
---:   initial_data_json = Optional(String), scripts = Optional(List(String)), pictures = Optional(filling_css.Pictures),
+--:   initial_data_json = Optional(String), scripts = Optional(List(String)), pictures = Optional(filling_css.GetPictureResource),
 --:   documents = Optional(Function({ String }, { String })),
 --: }
 

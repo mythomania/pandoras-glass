@@ -123,7 +123,7 @@ function M.serve(o)
 		if one and one.shows then at = AT .. one.shows end
 		local scripts = {} --: is(scripts, List(String))
 		if one then scripts[1] = files:get_relative_url("pdog.js") end
-		return pages.html({ title = "Pandora's Glass", style_sheet = {}, top = {}, main = { discriminator = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
+		return pages.html({ title = "Pandora's Glass", style_sheet = {}, header_elements = {}, main_element = { discriminator = "text", key = "loading", text = one and "Loading…" or trouble or "", live_region_politeness = "status" } }, { language = "en", rtl = false, rows = 0,
 			styles = { files:get_relative_url("base.css") }, scripts = scripts, initial_data_json = '{"look":' .. json.serialize_text(look) .. ',"begins":' .. json.serialize_surrogateescape_text(at) .. ',"name":' .. json.serialize_surrogateescape_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
 	handing, why = o.web:host_site({ site_name = "pdog", port = o.port, listen_addresses = o.places, saved_devices = o.devices, save_devices = o.keep, get_base_urls = function(port)

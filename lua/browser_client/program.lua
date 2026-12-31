@@ -218,7 +218,7 @@ return function(browser, parts)
 	-- What is behind the windows, and what a page of one is on. A look can be transparent, for the desktop behind a window; here it's this.
 	local function dress()
 		local style = document.documentElement.style
-		style.background = looks.hex(0xff000000 + seen(nil, nil).colors.fill % 2 ^ 24)
+		style.background = looks.format_hex_color(0xff000000 + seen(nil, nil).colors.background_color % 2 ^ 24)
 		style.colorScheme = look.is_dark() and "dark" or "light"
 	end
 	local is_dark = browser.matchMedia("(prefers-color-scheme: dark)")
@@ -230,7 +230,7 @@ return function(browser, parts)
 	local here = look_here.new({ browser = browser, log = log, look = look, computer = declared.fields_at(computer, { "appearance" }), share = first.name, changed = dress })
 
 	-- These keys are the browser's: its zoom also enlarges the menus, it reloads the page, and Ctrl+N, Ctrl+Tab and Ctrl+Page Down are for its own windows and tabs, which a page never hears of.
-	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {}, reopen_closed = {}, new_tab = {}, next_tab = {}, previous_tab = {} })
+	local bound = bindings.create_binding_index(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {}, reopen_closed = {}, new_tab = {}, next_tab = {}, previous_tab = {} })
 	-- What isn't there in a page yet, and what this device isn't allowed to do.
 	local without = { quit = true, edit_look = true, behind_picture = true, click_through = true, not_click_through = true } --: is(without, Set(String))
 	for _, id in ipairs(first.can_change and {} or { "save", "edit", "crop" }) do without[id] = true end
@@ -444,7 +444,7 @@ return function(browser, parts)
 		--: is(at, String)
 		--: returns(Optional(palettes.ItemThumbnail))
 		local small = smalls.find_thumbnail_by_address(at)
-		return small and { picture = small.picture, text = small.text }
+		return small and { image = small.picture, text = small.text }
 	end
 
 	-- Files --------------------------------------------------------------------------------------------------------------

@@ -225,11 +225,11 @@ M.STOPPED = "It was stopped."
 --:   is_missing = Optional(Function({ thing.Resource }, { Boolean })),
 --:   empty_text = Optional(String),
 --:   follow_link = Optional(Function({ String }, {})),
---:   color_dialog = Optional(color_choosers.Dialog), pick_color = Optional(color_choosers.ScreenColorPicker), tried_background = Function({}, { Optional(Number) }),
+--:   color_dialog = Optional(color_choosers.ColorDialog), pick_color = Optional(color_choosers.ScreenColorPicker), tried_background = Function({}, { Optional(Number) }),
 --:   ask_text = Optional(Function({ String, String, Optional(controls.Box), Function({ String }, {}) }, {})),
 --:   kept_view = Optional(Function({ String }, { Optional(Json) })), keep_view = Optional(Function({ String, Json }, {})),
 --:   confirm = Optional(Function({ confirms.Asked }, {})),
---:   choose_among = Optional(Function({ String, List(palettes.Item) }, {})),
+--:   choose_among = Optional(Function({ String, List(palettes.PaletteItem) }, {})),
 --:   change_files = Optional(ChangeFiles),
 --:   version = Optional(Function({}, { Optional(String) })),
 --:   is_still = Optional(Function({ String, Function({ Boolean }, {}) }, {})),
@@ -255,7 +255,7 @@ M.STOPPED = "It was stopped."
 --:   written = Optional(arranging.PropertyFormatter),
 --:   opens = Function({ controls.PressEvent }, { Boolean }),
 --:   link_to = Optional(Function({ thing.Resource }, { String })),
---:   frame = Optional(planes.Frame),
+--:   frame = Optional(planes.ResizableWindow),
 --:   has_side_preview = Optional(Boolean),
 --:   nest = Optional(Function({ thing.Resource, Function({ Boolean, String }, {}) }, { Optional(Nest) })),
 --:   starts_still = Optional(Boolean),
@@ -304,7 +304,7 @@ M.STOPPED = "It was stopped."
 --: Indexing = { can_add = Function({}, { Boolean }), add = Function({}, {}), searched = Function({}, {}), info = Function({}, { Optional(IndexInfo) }), open = Function({}, {}), recheck = Function({ Function({}, {}) }, {}) }
 --: Files = { indexing = Optional(Indexing), path = String, texts = texts_at.Texts, open = Function({ String, fields.QuotedTextRange, Optional(Function({ fields.Field }, {})) }, {}) }
 -- Something that a folder's window shows in place of its items (pdog.finding_in_files). set_text(text): searches for this. ask(): it gets the keyboard. again(): the files or texts have changed
---: Searching = { set_text = Function({ String }, {}), page = Function({ looks.Sheet }, { things.Page }), out = Function({}, { Json }), actions = Function({}, { List(invoking.Action) }), ask = Function({}, {}), again = Function({}, {}), close = Function({}, {}) }
+--: Searching = { set_text = Function({ String }, {}), page = Function({ looks.StyleSheet }, { things.Page }), out = Function({}, { Json }), actions = Function({}, { List(invoking.Action) }), ask = Function({}, {}), again = Function({}, {}), close = Function({}, {}) }
 --: Tool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), is_active_after_undo = Optional(Boolean), id = String, usage_hint = String, activate = Function({}, {}), finish = Function({}, {}), cancel_current_operation = Function({}, { Boolean }) }
 -- A selection of very many things (pdog.large_selection): a List(Thing) with a few of them stands for it. of(list): nil: the list is all there is.
 -- status(i): as in pdog.folder_snapshot, "": unknown. is_folder(i)
@@ -324,7 +324,7 @@ M.STOPPED = "It was stopped."
 --: Several = {
 --:   count = Number,
 --:   tiles = Function({}, { things.PageElement }),
---:   look = looks.Sheet,
+--:   look = looks.StyleSheet,
 --:   pictures = Function({ String }, { Optional(pixel_images.PixelImage) }),
 --:   documents = Function({ String }, { shown.DocumentView }),
 --:   summed = Function({}, { arranging.Summed }),

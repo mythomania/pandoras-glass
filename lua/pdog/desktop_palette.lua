@@ -11,7 +11,7 @@ local selections = require("window.data_exchange")
 local shown = require("ui.window_renderer")
 local ui_windows = require("ui.window")
 
---: Options = { windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.Bound, blurs = Function({ Boolean }, {}), log = Function({ String }, {}) }
+--: Options = { windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, blurs = Function({ Boolean }, {}), log = Function({ String }, {}) }
 
 local WIDE, HIGH = 620, 440
 
@@ -44,8 +44,8 @@ local function desktop_palette(tools)
 					if e.discriminator ~= "key" then return false end
 					local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms } --: is(key, controls.Key)
 					if o.hear and o.hear(key) then return true end
-					local name = bindings.of_key(key)
-					return name ~= nil and bindings.run(tools.bindings, commands, "palette", name, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
+					local name = bindings.input_from_key_event(key)
+					return name ~= nil and bindings.run_bound_command(tools.bindings, commands, "palette", name, true, { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil })
 				end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
 			end, on_closed = o.on_closed })
 	end

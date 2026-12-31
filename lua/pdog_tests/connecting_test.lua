@@ -90,11 +90,11 @@ local function start(origin)
 	local kept, person = keeping.new(nil), persons.new(support.style(16).fonts, 1, false)
 	local view = connecting.new({ hosted_site = handing, access_description = "Whoever is connected can see and change your songs.", copy_to_clipboard = function(text) copied[#copied + 1] = text end,
 		timers = kept:get_timer_queue(), memory = support.memory })
-	local look = looks.sheet({ page = { layout = { discriminator = "down", gap_rem = 0.5 } }, scan = { layout = { discriminator = "down", gap_rem = 0.5 } }, device = { layout = { discriminator = "across", gap_rem = 0.5 } } })
+	local look = looks.create_style_sheet({ page = { layout = { discriminator = "down", gap_rem = 0.5 } }, scan = { layout = { discriminator = "down", gap_rem = 0.5 } }, device = { layout = { discriminator = "across", gap_rem = 0.5 } } })
 	local function page()
 		local group = { discriminator = "group", key = "all", children = view:create_elements(look) }
-		--: is(group, things.Group)
-		local all = { title = "Connect a device", style_sheet = look, top = {}, main = group }
+		--: is(group, things.GroupElement)
+		local all = { title = "Connect a device", style_sheet = look, header_elements = {}, main_element = group }
 		--: is(all, things.Page)
 		return all
 	end

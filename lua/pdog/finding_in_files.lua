@@ -324,7 +324,7 @@ return function(o)
 			return replaces() and is_ready()
 		end
 		local function page(sheet)
-			--: is(sheet, looks.Sheet)
+			--: is(sheet, looks.StyleSheet)
 			--: returns(things.Page)
 			noted:read("page")
 			local lines, options = {}, {} --: is(lines, List(things.PageElement)); is(options, List(things.PageElement))
@@ -332,13 +332,13 @@ return function(o)
 				local field, label = typed[id], LABELS[id] or ""
 				if field then
 					lines[#lines + 1] = { discriminator = "text", key = id .. "_label", style_rule = sheet[id .. "_label"], text = label }
-					lines[#lines + 1] = { discriminator = "field", key = id, style_rule = sheet[id], label = label, field = field, on_editing_ended = function(how)
+					lines[#lines + 1] = { discriminator = "field", key = id, style_rule = sheet[id], accessible_name = label, text_field = field, on_editing_ended = function(how)
 						if how == "enter" and (id == "find" or id == "include" or id == "exclude") then search() end
 					end }
 				end
 			end
 			for _, id in ipairs(CHECKS) do
-				options[#options + 1] = { discriminator = "check", key = id, text = LABELS[id] or "", checked_state = checks[id] and "true" or "false", set = function(so)
+				options[#options + 1] = { discriminator = "check", key = id, text = LABELS[id] or "", checked_state = checks[id] and "true" or "false", set_checked = function(so)
 					checks[id] = so
 					search_soon()
 					around.on_state_changed()
@@ -359,7 +359,7 @@ return function(o)
 				if replaces() then button("apply", "Replace", not can_apply(), apply) else button("delete", around.label("delete_matches"), not is_ready(), function() set_deletes(true) end) end
 				button("close", around.label("close_search"), false, close)
 			end
-			below[#below + 1] = { discriminator = "text", key = "status", style_rule = sheet.status, text = status(), live = "status" }
+			below[#below + 1] = { discriminator = "text", key = "status", style_rule = sheet.status, text = status(), live_region_politeness = "status" }
 			-- Only where it makes a difference that somebody notices.
 			local info, now = indexing and indexing.info(), skipped
 			if indexing and info and not info.is_done then
@@ -372,9 +372,9 @@ return function(o)
 			local top = { { discriminator = "group", key = "typed", style_rule = sheet.typed, children = lines }, { discriminator = "group", key = "options", style_rule = sheet.options, children = options },
 				{ discriminator = "group", key = "below", style_rule = sheet.options, children = below } } --: is(top, List(things.PageElement))
 			local trouble = own and own:find_error_message()
-			if trouble then top[#top + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.status, text = trouble, live = "alert" } end
-			if not own then return { title = around.resource.name, style_sheet = sheet, top = top, main = { discriminator = "text", key = "nothing", text = "" } } end
-			return { title = around.resource.name, style_sheet = sheet, top = top, main = own:main(), sidebar = own:create_side_panel(sheet.row) }
+			if trouble then top[#top + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.status, text = trouble, live_region_politeness = "alert" } end
+			if not own then return { title = around.resource.name, style_sheet = sheet, header_elements = top, main_element = { discriminator = "text", key = "nothing", text = "" } } end
+			return { title = around.resource.name, style_sheet = sheet, header_elements = top, main_element = own:main(), sidebar = own:create_side_panel(sheet.row) }
 		end
 
 		local first = typed.find

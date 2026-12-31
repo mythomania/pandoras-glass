@@ -842,12 +842,12 @@ return function(o)
 						for i, name in ipairs(names) do if name == key then return i, true end end
 						return 1, false
 					end, get_name = function(key) return key end } --: is(source, controls.ItemSource)
-					out[1] = { discriminator = "one_of", key = "table", label = "Table", source = source, value = names[at], set = go_to }
+					out[1] = { discriminator = "one_of", key = "table", accessible_name = "Table", item_source = source, selected_key = names[at], set_selected_key = go_to }
 				end
 				if kind == "csv" then for _, each_ in ipairs(encoding.top(sheet.note)) do out[#out + 1] = each_ end end
 				local unsaved, others = count()
 				local why = others > 0 and (others == 1 and "Another app changed 1 of the rows you changed." or "Another app changed " .. others .. " of the rows you changed.") or is_behind and "Another app changed this file. Your changes aren't saved." or trouble
-				if why then out[#out + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.trouble, text = why, live = "alert" } end
+				if why then out[#out + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.trouble, text = why, live_region_politeness = "alert" } end
 				if others > 0 or is_behind then
 					local choices_ = {}
 					--: is(choices_, List(things.PageElement))
@@ -875,7 +875,7 @@ return function(o)
 				local one = current
 				if one then one.grid.changes:read("about") end
 				local top, sheet = top_of()
-				return { title = around.resource.name, style_sheet = sheet, top = top, main = { discriminator = "document", key = "cells", document = one and "table " .. one.name or "list", label = one and one.name or around.resource.name } }
+				return { title = around.resource.name, style_sheet = sheet, header_elements = top, main_element = { discriminator = "document", key = "cells", document_name = one and "table " .. one.name or "list", accessible_name = one and one.name or around.resource.name } }
 			end
 
 			-- Actions ----------------------------------------------------------------------------------

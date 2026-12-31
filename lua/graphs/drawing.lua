@@ -104,7 +104,7 @@ local function curve_of(self, link)
 	local bend, colors = max(abs(x1 - x0) / 2, 40), self.o.colors
 	local color = color_of(link.type) or mixed(colors.ink, colors.solid, 0.5)
 	-- ComfyUI's colors are for a dark background.
-	if highlights.contrast(color, colors.solid) < 2 then color = mixed(color, colors.ink, 0.7) end
+	if highlights.compute_contrast(color, colors.solid) < 2 then color = mixed(color, colors.ink, 0.7) end
 	return { x0 = min(x0, x1 - bend) - 2, y0 = min(y0, y1) - 2, x1 = max(x0 + bend, x1) + 2, y1 = max(y0, y1) + 2, from_x = x0, from_y = y0, to_x = x1, to_y = y1, bend = bend, color = color, link = link }
 end
 
@@ -166,7 +166,7 @@ local function node_list(self, node, detail)
 	local function ink_on(color)
 		--: is(color, Number)
 		--: returns(Number)
-		return highlights.contrast(0xffffffff, color) > highlights.contrast(0xff000000, color) and 0xffffffff or 0xff000000
+		return highlights.compute_contrast(0xffffffff, color) > highlights.compute_contrast(0xff000000, color) and 0xffffffff or 0xff000000
 	end
 	local ink, edge = faded(mixed(ink_on(ground), ground, 0.9)), mixed(colors.ink, colors.solid, 0.35)
 	list:round_rect(0, 0, w, h, 8, ground, 1, edge)

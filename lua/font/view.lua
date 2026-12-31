@@ -37,7 +37,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   colors = Function({}, { Colors }),
 --:   copy = Function({ String }, {}),
 --:   show_message = Function({ String }, {}),
---:   controls = Function({}, { markings.Colors }),
+--:   controls = Function({}, { markings.ControlColors }),
 --:   set_axis = Function({ String, Number }, {}),
 --: }
 -- w, epoch: for which width and which axes, features and text. tries: how often it was asked for in this epoch.
@@ -60,9 +60,9 @@ local SLIDER = 560
 local View = {}
 View.__index = View
 
-local PADDED, COLUMN, ROW, HINTED = arrange.padded_with_background(MARGIN, 0), arrange.column(2), arrange.row(0), arrange.padded_with_background(8, 5)
-local ON = arrange.padded_with_background(0, 0)
-local ROWS = arrange.grid(nil, 0, MARGIN, MARGIN)
+local PADDED, COLUMN, ROW, HINTED = arrange.create_padded_layout(MARGIN, 0), arrange.create_column_layout(2), arrange.create_row_layout(0), arrange.create_padded_layout(8, 5)
+local ON = arrange.create_padded_layout(0, 0)
+local ROWS = arrange.create_scrolling_grid_layout(nil, 0, MARGIN, MARGIN)
 
 local function back(list, w, h, args, status)
 	if status.is_hovered then list:round_rect(1, 1, w - 2, h - 2, 6, args[1] or 0) end
@@ -327,10 +327,10 @@ local function axis_row(self, axis)
 		if #name > #widest then widest = name end
 	end
 	local bar = { id = "axis", label = label, is_idle_hidden = function() return false end, list_items = function()
-		return { { discriminator = "text", id = "name", text = label, widest = widest, min_toolbar_width_px = nil }, { discriminator = "slider", id = "value", label = label, width_px = nil, value = function() return (value - axis.min) / range end, text = function() return written(value) end,
-			set = function(part) self.options.set_axis(axis.tag, axis.min + part * range) end, tip = nil, on_pointer_leave = nil, min_toolbar_width_px = nil }, { discriminator = "text", id = "said", text = written(value), widest = written(-axis.max - 0.1), min_toolbar_width_px = nil } }
+		return { { discriminator = "text", id = "name", text = label, widest_text = widest, min_toolbar_width_px = nil }, { discriminator = "slider", id = "value", label = label, width_px = nil, get_value = function() return (value - axis.min) / range end, get_value_text = function() return written(value) end,
+			set_value = function(part) self.options.set_axis(axis.tag, axis.min + part * range) end, get_tip = nil, on_pointer_leave = nil, min_toolbar_width_px = nil }, { discriminator = "text", id = "said", text = written(value), widest_text = written(-axis.max - 0.1), min_toolbar_width_px = nil } }
 	end } --: is(bar, toolbars.Toolbar)
-	return toolbars.create_toolbar_element(bar, { person = self.options.person, colors = self.options.controls(), width_px = max(200, min(SLIDER, self.w - 2 * MARGIN)), run = function() end, on_hovered_tip_changed = function() end, wheel = function() end })
+	return toolbars.create_toolbar_element(bar, { user_preferences = self.options.person, colors = self.options.controls(), width_px = max(200, min(SLIDER, self.w - 2 * MARGIN)), run_action = function() end, on_hovered_tip_changed = function() end, on_slider_wheel = function() end })
 end
 
 local function item(self, key)
@@ -449,7 +449,7 @@ function M.new(o)
 	local self = setmetatable({ options = o, face = o.face, text = o.face.sample, bar = bars.new(), changes = changes.new(), searched = nil, has_fixed_size = nil, sections = characters.sections(o.face.ranges, o.names.blocks), columns = 16, epoch = 0, w = 600, axes = {}, features = {},
 		sizes = {}, chunks = {}, wanted_sizes = {}, wanted_chunks = {}, wanted_colors = {}, colored = {}, painted = {}, paintings = 0, drawn = weak_map(), keys = {}, rows = {}, places = {}, over = nil, why = nil, own = nil,
 		is_busy = false, is_waiting = false, is_closed = false, draw_cell = space }, View)
-	--: is(self.searched, Optional(searching.Searched)); is(self.has_fixed_size, Optional(Boolean))
+	--: is(self.searched, Optional(searching.SearchableContent)); is(self.has_fixed_size, Optional(Boolean))
 	--: is(self.axes, Map(String, Number)); is(self.features, Map(String, Number)); is(self.sizes, List(Size)); is(self.chunks, Map(Number, Chunk)); is(self.wanted_sizes, Map(Number, Number)); is(self.wanted_chunks, Map(Number, Chunk))
 	--: is(self.wanted_colors, Map(String, { glyph = Number, size = Number, color = Number })); is(self.colored, Map(String, { picture = Optional(readings.Colored) }))
 	--: is(self.painted, Map(Number, Number))

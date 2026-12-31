@@ -7,7 +7,7 @@ local things = require("ui.page_description")
 
 local M = {}
 
---: Layout = Function({ things.Page, Function({}, { List(palettes.Item) }) }, { things.Page })
+--: Layout = Function({ things.Page, Function({}, { List(palettes.PaletteItem) }) }, { things.Page })
 
 function M.identity_layout(page, _) return page end
 --: is(M.identity_layout, Layout)

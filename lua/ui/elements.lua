@@ -106,7 +106,7 @@ local M = {}
 -- begins: when a window opens and nothing has or requests the focus, the first focusable element in here gets it. last: drawn above all others. bare: its width when empty, in logical pixels.
 --: GroupEffects = {
 --:   backdrop = Optional(GroupBackdrop), opacity = Optional(Number), rotation_radians = Optional(Number), scale = Optional(Number),
---:   blend_mode = Optional(blend_modes.BlendMode), clip_shape = Optional(style_sheets.Cut),
+--:   blend_mode = Optional(blend_modes.BlendMode), clip_shape = Optional(style_sheets.ClipShape),
 --: }
 --: ClipBorder = { border_width_px = Number, corner_radius_px = Number }
 --: GroupElement = {
@@ -123,7 +123,7 @@ local M = {}
 -- only: the content of a view with a single element (M.only).
 --: ViewElement = {
 --:   discriminator = "view", single_element = Optional(Element), should_fit_content = Optional(Boolean), reports_content_height = Optional(Boolean),
---:   anchored_style_sheet = Optional(style_sheets.Sheet), key = Optional(String), control = Optional(controls.ControlProperties),
+--:   anchored_style_sheet = Optional(style_sheets.StyleSheet), key = Optional(String), control = Optional(controls.ControlProperties),
 --:   scroll_position = Optional(scroll_positions.ScrollPosition), scroll_bar_state = Optional(scroll_bars.ScrollBarState), create_placeholder = Optional(Function({ String }, { Element })),
 --:   item_source = controls.ItemSource, create_item_element = Function({ String }, { Element }), scrolling_layout = ScrollingLayout,
 --: }
@@ -161,7 +161,7 @@ local function create_empty_drawing()
 end
 
 function M.create_single_element_view(element, scrolling_layout, scroll_bar_state, should_fit_content, anchored_style_sheet)
-	--: is(anchored_style_sheet, Optional(style_sheets.Sheet))
+	--: is(anchored_style_sheet, Optional(style_sheets.StyleSheet))
 	--: is(element, Element)
 	--: is(scrolling_layout, ScrollingLayout)
 	--: is(scroll_bar_state, scroll_bars.ScrollBarState)

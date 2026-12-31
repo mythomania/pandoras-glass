@@ -37,7 +37,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --: }
 --: Service = {
 --:   of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean }),
---:   wave = Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) }),
+--:   wave = Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Waveform) }),
 --: }
 -- stamp: the file's size and modification time when it was asked for. used: the service's count when it was last asked for.
 --: Entry = {
@@ -46,7 +46,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   is_settled = Boolean,
 --:   used = Number,
 --:   hearing = List(Function({}, {})),
---:   wave = Optional(toolbars.Wave),
+--:   wave = Optional(toolbars.Waveform),
 --:   wave_of = Optional(films.Peaks),
 --:   wave_length = Number,
 --: }
@@ -73,8 +73,8 @@ local A_DAY = 86400
 -- What ui.toolbar's Slider draws of them, in a file of `length` seconds.
 function M.waveform_from_peaks(peaks, length)
 	--: is(peaks, films.Peaks); is(length, Number)
-	--: returns(toolbars.Wave)
-	local wave = { pairs = peaks.pairs, count = peaks.count, share = length > 0 and peaks.count * peaks.per / peaks.rate / length or 1 } --: is(wave, toolbars.Wave)
+	--: returns(toolbars.Waveform)
+	local wave = { sample_pairs = peaks.pairs, pair_count = peaks.count, known_fraction = length > 0 and peaks.count * peaks.per / peaks.rate / length or 1 } --: is(wave, toolbars.Waveform)
 	return wave
 end
 

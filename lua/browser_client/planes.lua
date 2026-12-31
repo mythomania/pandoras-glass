@@ -24,8 +24,8 @@ local M = {}
 --: local PointerEvent = browsers.PointerEvent
 --: DrawOver = Function({ Element, planes.PlaneOverlay, Number, Number, Optional(controls.Box) }, {})
 --: Native = { draw_over = DrawOver, coalesced = Function({ PointerEvent }, { List(PointerEvent) }) }
---: Options = { browser = browsers.Window, native = Native, matcher = matching.Matcher, root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, soon = Function({}, {}), settle = Function({}, {}), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), pictures = Optional(filling_css.Pictures) }
---: At = { node = Element, el = things.Plane }
+--: Options = { browser = browsers.Window, native = Native, matcher = matching.Matcher, root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, soon = Function({}, {}), settle = Function({}, {}), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), pictures = Optional(filling_css.GetPictureResource) }
+--: At = { node = Element, el = things.PlaneElement }
 --: Planes = { at = Function({ Optional(browsers.EventTarget) }, { Optional(At) }), has_way = Function({ Element, String }, { Boolean }), key = Function({ At, controls.Key }, { Boolean }), press = Function({ At, browsers.MouseEvent, controls.PressEvent }, {}), update = Function({}, {}), keep = Function({}, {}) }
 -- at: where it was when it was as wide as that. drawn: which version of what lies over it was drawn, and how large. seen: the part that was drawn, of what is drawn only where it's seen.
 --: One = { node = Element, reader = changes.ChangeReader, style = String, at = Optional(spots.ScrollAnchor), wide = Number, tiles = Optional(tiles.Shown), drawn = String, seen = Optional(controls.Box) }
@@ -64,7 +64,7 @@ local function stand(at)
 	--: returns()
 	local node = at.node
 	local around, all = node.getBoundingClientRect(), (node.firstElementChild or node).getBoundingClientRect()
-	at.el.plane:set_position(all.left - around.left - node.clientLeft, all.top - around.top - node.clientTop)
+	at.el.plane_view:set_position(all.left - around.left - node.clientLeft, all.top - around.top - node.clientTop)
 end
 
 function M.new(o)
@@ -115,13 +115,13 @@ function M.new(o)
 
 	-- What lies over the picture, and the pointer of the tool in use, which a finger would scroll away from, as from an area that is being drawn.
 	local function draw(one, el)
-		--: is(one, One); is(el, things.Plane)
+		--: is(one, One); is(el, things.PlaneElement)
 		--: returns()
-		local node, hand, over = one.node, el.plane.hand, el.overlay
-		local cursor = hand and (el.plane.pointer or hand.cursor(nil) or ""):gsub("_", "-") or ""
+		local node, hand, over = one.node, el.plane_view.tool, el.overlay
+		local cursor = hand and (el.plane_view.tool_cursor_shape or hand.get_cursor_shape(nil) or ""):gsub("_", "-") or ""
 		local style = node.style
 		if style.cursor ~= cursor then style.cursor = cursor end
-		local touch = (hand or el.plane:is_selecting_area()) and "none" or ""
+		local touch = (hand or el.plane_view:is_selecting_area()) and "none" or ""
 		if style.touchAction ~= touch then style.touchAction = touch end
 		local svg = over and node.querySelector(":scope > span > svg")
 		if not svg or not over then return end
@@ -129,7 +129,7 @@ function M.new(o)
 		local w, h = box.width, box.height
 		local function key() return over.version .. " " .. w .. " " .. h .. " " .. svg.children.length end
 		local visible, was, wide = nil, one.seen, nil --: is(visible, Optional(controls.Box)); is(wide, Optional(controls.Box))
-		if over.parted then
+		if over.needs_visible_box then
 			local around = node.getBoundingClientRect()
 			visible = { x = around.left + node.clientLeft - box.left, y = around.top + node.clientTop - box.top, width = node.clientWidth, height = node.clientHeight }
 		end
@@ -149,13 +149,13 @@ function M.new(o)
 		local at, on, one = plane_at(node), node.firstElementChild, known_of(node)
 		if not at or not on then return end
 		local el = at.el
-		local plane, before = el.plane, nil --: is(before, Optional(spots.ScrollAnchor))
+		local plane, before = el.plane_view, nil --: is(before, Optional(spots.ScrollAnchor))
 		if not one then
 			before = o.kept:get_scroll_position(name_of(node)):get_scroll_anchor()
 			one = add(node)
 		elseif is_resized then before = one.at end
 		local where, style = before or place_of(node, on), markup.plane_style(el, o.pictures)
-		local name = el.picture
+		local name = el.picture_name
 		local of, shown = name and o.large(name) or nil, one.tiles
 		if (shown and shown.of) ~= of then
 			if shown then shown.stop() end
@@ -163,7 +163,7 @@ function M.new(o)
 		end
 		changes.track_reads(one.reader, function()
 			plane.changes:read("wanted")
-			plane:follow(el)
+			plane:scroll_to_active_mark(el)
 			if of then
 				of.changes:read("")
 				o.share()
@@ -176,11 +176,11 @@ function M.new(o)
 		end
 		-- Its bars take up room, and are there as long as it is so large. To the fraction, which clientWidth hasn't.
 		local box, is_rtl = node.getBoundingClientRect(), document.dir == "rtl"
-		local room = { w = box.width - node.offsetWidth + node.clientWidth, h = box.height - node.offsetHeight + node.clientHeight } --: is(room, planes.ViewSize)
-		local _, top, start = plane:update_layout(el.w, el.h, room, is_rtl, where.horizontal_offset_px or 0, where.item_offset_px)
+		local room = { width = box.width - node.offsetWidth + node.clientWidth, height = box.height - node.offsetHeight + node.clientHeight } --: is(room, planes.ViewSize)
+		local _, top, start = plane:update_layout(el.content_width, el.content_height, room, is_rtl, where.horizontal_offset_px or 0, where.item_offset_px)
 		-- With a part of it fitted, the rest has bars, whose room the units of the style (cqw, cqh) don't leave out.
 		local scale = plane.displayed_scale
-		if plane.fitted_area and plane.fits and scale then node.style.setProperty("--wide", tostring(el.w * scale) .. "px") end
+		if plane.fitted_area and plane.fit_mode and scale then node.style.setProperty("--wide", tostring(el.content_width * scale) .. "px") end
 		local left, down = max(0, -start) * (is_rtl and -1 or 1), max(0, -top)
 		if abs(node.scrollLeft - left) >= 1 or abs(node.scrollTop - down) >= 1 then node.scrollTo({ left = left, top = down, behavior = "instant" }) end
 		stand(at)
@@ -219,7 +219,7 @@ function M.new(o)
 		local node = at.node
 		local x, y = inside(node, e.clientX, e.clientY)
 		stand(at)
-		local point, button = at.el.plane:is(at.el).on_pointer_input, nil --: is(button, Optional(String))
+		local point, button = at.el.plane_view:get_control(at.el).on_pointer_input, nil --: is(button, Optional(String))
 		if is == "press" then button = "left" end
 		return point ~= nil and point({ discriminator = is, button = button, x = x, y = y, element_width = node.clientWidth, element_height = node.clientHeight, scroll_dx = 0, scroll_dy = 0, press_count = last.count, is_shift_pressed = e.shiftKey, is_ctrl_pressed = e.ctrlKey or e.metaKey, device = e.pointerType })
 	end
@@ -230,7 +230,7 @@ function M.new(o)
 		if not at then return end
 		local x, y = inside(node, e.clientX, e.clientY)
 		stand(at)
-		local by = at.el.plane:is(at.el).on_drag
+		local by = at.el.plane_view:get_control(at.el).on_drag
 		if by then by({ x = x, y = y, element_width = node.clientWidth, element_height = node.clientHeight, is_start = starts, is_end = ends, is_ctrl_pressed = e.ctrlKey, device = e.pointerType }) end
 		settle()
 	end
@@ -239,7 +239,7 @@ function M.new(o)
 		if not held or held.up then return end
 		held.up = true
 		local at = plane_at(held.node)
-		if at then at.el.plane:cancel_drag() end
+		if at then at.el.plane_view:cancel_drag() end
 		settle()
 	end
 	root.listen.wheel(function(e)
@@ -247,7 +247,7 @@ function M.new(o)
 		local at = e.ctrlKey and plane_at(e.target) or nil
 		if not at then return end
 		e.preventDefault()
-		local zoom, x, y = at.el.plane:is(at.el).zoom_at, inside(at.node, e.clientX, e.clientY)
+		local zoom, x, y = at.el.plane_view:get_control(at.el).zoom_at, inside(at.node, e.clientX, e.clientY)
 		if zoom then zoom(e.deltaY, x, y) end
 		settle()
 	end, { capture = true, passive = false, signal = signal })
@@ -256,8 +256,8 @@ function M.new(o)
 		held = nil
 		local at = plane_at(e.target)
 		if not at or e.button ~= 0 then return end
-		local node, plane = at.node, at.el.plane
-		local is_hand = plane.hand ~= nil
+		local node, plane = at.node, at.el.plane_view
+		local is_hand = plane.tool ~= nil
 		-- A finger scrolls it by itself, as long as it has nothing to draw.
 		if e.pointerType == "touch" and not plane:is_selecting_area() and not is_hand then return end
 		local x, y = inside(node, e.clientX, e.clientY)
@@ -276,7 +276,7 @@ function M.new(o)
 		if not own or own.id ~= e.pointerId or own.up then
 			local over = nil --: is(over, Optional(At))
 			if e.pointerType ~= "touch" then over = plane_at(e.target) end
-			if over and over.el.plane.hand and not hand_on(over, "move", e) then settle() end
+			if over and over.el.plane_view.tool and not hand_on(over, "move", e) then settle() end
 			return
 		end
 		if own.is_hand then
@@ -340,8 +340,8 @@ function M.new(o)
 		local now = between(at.node, e.touches)
 		pinch = now
 		if not now then return end
-		at.el.plane:zoom_by(now.apart / before.apart, now.x, now.y)
-		at.el.plane:move(before.x - now.x, before.y - now.y)
+		at.el.plane_view:zoom_by(now.apart / before.apart, now.x, now.y)
+		at.el.plane_view:scroll_by(before.x - now.x, before.y - now.y)
 		settle()
 	end, { capture = true, passive = false, signal = signal })
 
@@ -357,14 +357,14 @@ function M.new(o)
 		return false
 	end, key = function(at, key)
 		stand(at)
-		local hear = at.el.plane:is(at.el).on_key
+		local hear = at.el.plane_view:get_control(at.el).on_key
 		return hear ~= nil and hear(key)
 	end, press = function(at, e, press)
 		local node, own = at.node, held
 		local x, y = inside(node, e.clientX, e.clientY)
 		if own and (own.moved or own.is_hand) or x >= node.clientWidth or y >= node.clientHeight then return end
 		stand(at)
-		local hear = at.el.plane:is(at.el).press
+		local hear = at.el.plane_view:get_control(at.el).press
 		if hear then hear({ x = x, y = y, element_width = node.clientWidth, element_height = node.clientHeight, press_count = press.press_count, is_shift_pressed = press.is_shift_pressed, is_ctrl_pressed = press.is_ctrl_pressed, device = press.device }) end
 	end, update = function()
 		for i = #all, 1, -1 do
