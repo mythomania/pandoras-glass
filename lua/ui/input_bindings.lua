@@ -1,63 +1,58 @@
--- Key and pointer bindings, as data: which inputs run which command. Neither the code that defines a command nor the code that displays one refers to specific keys. Based on ~/git/interact, packages/keybinds, with
--- the features that windows need so far: no sequences or gamepads.
+-- Key and pointer bindings, as data: which input runs which command. This way, neither the code that defines a command nor the code that
+-- displays it depends on specific keys. Sequences of keys and gamepads aren't supported.
 --
---   Binding: id: of the command. scope: where it applies, defined by the caller. keys: such as "ctrl+shift+z", with the modifiers in this order: ctrl, alt, shift, super; key names are those of
---     window.window. pointer: inputs named by the caller, such as "right:down" or "handle:drag"; they contain a colon, which no key does.
---     runs, args: the binding runs the command with this id, with these arguments, which the caller gives it; nil: its own, without any
---     The key "character" stands for each that types one, except a space and with Ctrl, Alt or Super held. if_unused: only applies if neither what has the focus nor another binding has a use for the key. in_text: also applies while typing in a text, and takes precedence over the text
---     held: the command isn't run once but told when the key goes down and when it comes up (event.is_down), as for moving while it's held. Its repeats do nothing. It applies with Shift held too,
---     so that Shift can be bound as a held key of its own ("shift", "ctrl", "alt", "super")
---     A pointer input can name a key that is held for it, after the colon and before what the pointer does: "content:space+drag". In its scope the binding is then a held one of that key
---     (event.input says for which input), and whoever makes the names of pointer inputs puts the key in while a command holds it. What the key is bound to otherwise waits while it's held:
---     it runs when the key comes up, and not at all if a command says at the release that it used the hold, or if the focus was lost. If no command takes the hold, the key is as without it.
---     Ctrl, Alt, Shift and Super in such a name aren't held keys: pointer events say themselves whether they're down. A part that is no key's name, such as a button, is never pressed
---   Holding: the keys of held bindings that are down in one window. The caller keeps one, gives it with each key (event.holding, event.key, event.again), and says when a key came up
---   Command: run(event) -> whether it handled the input; if false, others get it. when(): whether it's currently available. For a held one: at is_down true, whether it has a use for the
---     key, and only then it's told the release; at is_down false, whether it used the hold, which only matters to what waited for the key
---   Event: the position of the pointer in the window, in logical pixels, and whether its button is still down; both are nil for keys. on: the control. text: what the key types. press: what was bound, set by run
---     is_unused: nobody else had a use for the key: only the bindings with if_unused are asked
+-- Inputs are texts. A key is written as "ctrl+shift+z", with the modifiers in the order ctrl, alt, shift, super, and the key names of
+-- window.window. "character" stands for every key that types a character, except Space and keys with Ctrl, Alt or Super. The caller defines
+-- the names of pointer inputs, such as "right:down" or "handle:drag". They contain a colon, which keys never do.
 --
---   bindings.of_key(key) -> the key in this notation, or nil
---   bindings.of_text(key) -> the key by the character it types, without Shift, or nil if that isn't different: "ctrl++" for Ctrl+Shift+1 where that types +. nil for letters, since bindings for those
---     include Shift. Look it up after of_key
---   bindings.presses(key) -> all that it can be bound as, in the order in which they are to be tried. bindings.is_modifier(key): it's only held for others
---   bindings.bind(list, own, own_pointer) -> bound, for lookups. own: the user's keys, by id, which replace the defaults; none if the list is empty. own_pointer: the same for pointer inputs, or nil
---   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command handled it. press: a key in this notation, or a pointer input
---   bindings.has(bound, id, scope, press): whether this input is bound to this command
---   bindings.holding() -> a Holding. bindings.is_down(holding, key): whether a held binding has this key now
---   bindings.release(holding, key): the key came up: each command that it holds is told (is_down false), and then the press that waited for it is run, unless one of them used the hold.
---     key nil: all of them, as when the focus is lost or the window closes; no press is run then
---   bindings.of_press(press) -> the notation of a press on something, such as "mouse:double" or "mouse:ctrl+double"
---   A key of the user's that types or edits doesn't apply in a text, also if the default keys of its command do
---   bindings.name_of(key) -> a key of this notation as shown to users: "Ctrl+Shift+Z"
---   bindings.shown(bound, id, is_in_text) -> the key of the command as shown to users, or nil. is_in_text: while a text is typed; a key that belongs to the text then, such as Delete, isn't shown
+-- The name of a pointer input can contain a key that has to be held, between the colon and the action: "content:space+drag". In its scope,
+-- this binding is then active while the key is pressed (CommandEvent.input contains the pointer input), and the caller has to include the
+-- key in the names of pointer inputs while a command holds it. If the key itself is bound to something else, that waits: it runs when the
+-- key is released, unless a command reports then that it has used the hold, or the focus was lost. If no command holds the key, the key
+-- works as usual. Ctrl, Alt, Shift and Super aren't held keys, because pointer events contain their state. Other parts that aren't key
+-- names, such as buttons, have no effect.
 local text_operations = require("unicode.text_operations")
 local controls = require("ui.control")
 local json = require("web.json")
 
 local M = {}
 
+-- id: that of the command. scope: where the binding applies, defined by the caller.
+-- command_id, arguments: run the command with this id and these arguments. nil: run the command `id` without arguments.
+-- is_fallback: only applies if neither the focused element nor another binding uses the key. applies_in_text: also applies while the user
+-- types in a text field, and takes precedence over it.
+-- is_active_while_pressed: the command is called when the key is pressed and when it's released (CommandEvent.is_down), but not for
+-- repeats. It also applies while Shift is pressed, so that Shift itself can be bound in this way ("shift", "ctrl", "alt", "super").
 --: Binding = {
 --:   id = String, scope = String, key_inputs = Optional(List(String)), pointer_inputs = Optional(List(String)), applies_in_text = Optional(Boolean),
 --:   is_fallback = Optional(Boolean), is_active_while_pressed = Optional(Boolean), command_id = Optional(String),
 --:   arguments = Optional(Map(String, json.Json)),
 --: }
--- key: without modifiers, as the release names it. again: a repeat. is_down: only for a held binding. input: only for the key of a pointer input: that input.
+-- pointer_x, pointer_y: the position in the window in logical pixels, nil for keys. text: what the key types. input: for a key that is held
+-- for a pointer input, the latter.
+-- is_fallback_pass: nothing else has used the key, so only bindings with is_fallback apply.
 --: CommandEvent = { pointer_x = Optional(Number), pointer_y = Optional(Number), is_button_pressed = Boolean, control_id = Optional(String), text = Optional(String), input = Optional(String), is_fallback_pass = Optional(Boolean),
 --:     held_keys = Optional(HeldKeys), key_name = Optional(String), is_repeat = Optional(Boolean), is_down = Optional(Boolean), pointer_input = Optional(String) }
+-- run: returns whether it handled the input. If not, others receive it. is_available: returns whether the command can be used at the
+-- moment. nil: always.
+-- For a binding with is_active_while_pressed, the result for the press means whether the command uses the key, and only then is it called
+-- for the release. The result for the release means whether it has used the hold. This only matters if another command waits for the key.
 --: Command = { run = Function({ CommandEvent }, { Boolean }), is_available = Optional(Function({}, { Boolean })) }
--- late: by key, what runs the press that waits for its release. replayed: the key whose press is run now, after its release.
+-- The pressed keys in one window that commands hold. The caller creates it with create_held_keys(), passes it in every event, and calls
+-- release_keys().
+-- deferred_presses: by key, what runs the press that waits for the release. replayed_key: the key whose press is being run after its
+-- release.
 --: HeldKeys = { commands_by_key = Map(String, List(Command)), deferred_presses = Map(String, Function({}, {})), replayed_key = Optional(String) }
 --: PointerInputBinding = { command_id = String, pointer_input = String }
 --: Commands = Map(String, Command)
--- by_press: by scope and input, in the order of the list. by_id: the keys of each command. in_text: whether they apply in a text. held: the ids of held bindings, also of those that
--- hold a key for a pointer input. with_key: by scope and key, the pointer inputs that the key is held for.
+-- bindings_by_input: by scope and input, in the order of the list. active_while_pressed_command_ids: includes those that hold a key for a
+-- pointer input. pointer_inputs_by_key: by scope and key, the pointer inputs for which the key is held.
 --: BindingIndex = {
 --:   bindings_by_input = Map(String, List(Binding)), first_key_by_command_id = Map(String, String), applies_in_text_by_command_id = Map(String, Boolean),
 --:   active_while_pressed_command_ids = Set(String), pointer_inputs_by_key = Map(String, List(PointerInputBinding)),
 --: }
 
--- A command that always handles its input.
+-- Returns a command that always handles its input.
 function M.command_from_function(run)
 	--: is(run, Function({}, {}))
 	--: returns(Command)
@@ -67,6 +62,7 @@ function M.command_from_function(run)
 	end }
 end
 
+-- Returns nil if the key has no name.
 function M.input_from_key_event(key_event)
 	--: is(key_event, controls.Key)
 	--: returns(Optional(String))
@@ -75,12 +71,16 @@ function M.input_from_key_event(key_event)
 	return (key_event.is_ctrl_pressed and "ctrl+" or "") .. (key_event.is_alt_pressed and "alt+" or "") .. (key_event.is_shift_pressed and "shift+" or "") .. (key_event.is_super_pressed and "super+" or "") .. key
 end
 
+-- Returns the input for a press on something, such as "mouse:double" or "mouse:ctrl+double".
 function M.input_from_press_event(press_event)
 	--: is(press_event, controls.PressEvent)
 	--: returns(String)
 	return press_event.device .. ":" .. (press_event.is_ctrl_pressed and "ctrl+" or "") .. (press_event.is_shift_pressed and "shift+" or "") .. (press_event.press_count == 2 and "double" or "click")
 end
 
+-- Returns the input for the character that a key types, without Shift, such as "ctrl++" for Ctrl+Shift+1 on a layout where that types a +.
+-- Use it if the result of input_from_key_event() isn't bound. Returns nil if that is the same, and for letters, because bindings for
+-- letters include Shift.
 function M.input_from_typed_character(key_event)
 	--: is(key_event, controls.Key)
 	--: returns(Optional(String))
@@ -89,9 +89,10 @@ function M.input_from_typed_character(key_event)
 	return (key_event.is_ctrl_pressed and "ctrl+" or "") .. (key_event.is_alt_pressed and "alt+" or "") .. (key_event.is_super_pressed and "super+" or "") .. text
 end
 
--- In the name of a pointer input, these are what the pointer event says of itself.
+-- In the name of a pointer input, these aren't held keys.
 local POINTER_MODIFIERS = { ctrl = true, alt = true, shift = true, super = true } --: is(POINTER_MODIFIERS, Set(String))
 local MODIFIER_KEYS = { shift = true, ctrl = true, control = true, alt = true, altgraph = true, super = true, meta = true, os = true, capslock = true, caps_lock = true } --: is(MODIFIER_KEYS, Set(String))
+-- Returns whether the key is a modifier.
 function M.is_modifier(key_event)
 	--: is(key_event, controls.Key)
 	--: returns(Boolean)
@@ -99,6 +100,7 @@ function M.is_modifier(key_event)
 	return not key_event.text and (not key or MODIFIER_KEYS[key] == true)
 end
 
+-- Returns all inputs that a key can be bound as, in the order in which they have to be tried.
 function M.list_inputs_from_key_event(key_event)
 	--: is(key_event, controls.Key)
 	--: returns(List(String))
@@ -120,6 +122,8 @@ local function get_text_key_use(key)
 	return types, types or EDITING_KEYS[last] == true
 end
 
+-- user_keys, user_pointer_inputs: those of the user by command id, which replace the defaults. An empty list means that the command has
+-- none. In a text field, a key of the user that types or edits text doesn't run its command, even if the default keys of the command do.
 function M.create_binding_index(list, user_keys, user_pointer_inputs)
 	--: is(list, List(Binding))
 	--: is(user_keys, Map(String, List(String)))
@@ -140,7 +144,7 @@ function M.create_binding_index(list, user_keys, user_pointer_inputs)
 				local at = one.scope .. " " .. press
 				local bindings = by_press[at] or {} --: is(bindings, List(Binding))
 				local types, edits = get_text_key_use(press)
-				-- The search field's own commands can be put on Tab and the like.
+				-- The commands of the search field itself can use Tab and similar keys.
 				local is_outside = presses == keys and user_keys[one.id] ~= nil and one.scope ~= "text" and (types or edits and one.scope ~= "palette")
 				bindings[#bindings + 1], by_press[at] = is_outside and outside or one, bindings
 				if one.is_active_while_pressed and presses == keys and not press:find("shift+", 1, true) and press ~= "shift" then
@@ -160,6 +164,7 @@ function M.create_binding_index(list, user_keys, user_pointer_inputs)
 		return { bindings_by_input = by_press, first_key_by_command_id = by_id, applies_in_text_by_command_id = in_text, active_while_pressed_command_ids = active_while_pressed_command_ids, pointer_inputs_by_key = with_key }
 end
 
+-- Returns whether an input is bound to a command.
 function M.is_bound(binding_index, command_id, scope, input)
 	--: is(binding_index, BindingIndex); is(command_id, String); is(scope, String); is(input, String)
 	--: returns(Boolean)
@@ -167,6 +172,7 @@ function M.is_bound(binding_index, command_id, scope, input)
 	return false
 end
 
+-- Returns whether a command handled the input.
 function M.run_bound_command(bound, commands, scope, press, is_in_text, event)
 	--: is(bound, BindingIndex)
 	--: is(commands, Commands)
@@ -177,7 +183,7 @@ function M.run_bound_command(bound, commands, scope, press, is_in_text, event)
 	--: returns(Boolean)
 	event.input = press
 	local held_in, pressed = event.held_keys, event.key_name
-	-- The key of a pointer input: whoever has a use for it holds it, and the press waits.
+	-- The key is held for a pointer input. A command that uses it holds it, and the press waits.
 	local inputs = pressed == press and not is_in_text and event.is_fallback_pass ~= true and bound.pointer_inputs_by_key[scope .. " " .. press] or nil
 	if held_in and pressed and inputs and held_in.replayed_key ~= pressed then
 		if held_in.deferred_presses[pressed] then return true end
@@ -200,7 +206,7 @@ function M.run_bound_command(bound, commands, scope, press, is_in_text, event)
 			local when = command and command.is_available
 			if not binding.is_active_while_pressed then
 				if command and (not when or when()) and command.run(event) then return true end
-			-- A press that is run after its release holds nothing.
+			-- A press that runs after its release doesn't hold anything.
 			elseif not held_in or held_in.replayed_key ~= pressed then
 				local holding, key = event.held_keys, event.key_name
 				if holding and key then
@@ -229,12 +235,15 @@ function M.create_held_keys()
 	return { commands_by_key = {}, deferred_presses = {}, replayed_key = nil }
 end
 
+-- Returns whether a binding with is_active_while_pressed is holding a key.
 function M.is_key_held(held_keys, key_name)
 	--: is(held_keys, HeldKeys); is(key_name, String)
 	--: returns(Boolean)
 	return held_keys.commands_by_key[key_name] ~= nil
 end
 
+-- Must be called when a key was released. Calls the commands that hold it, and then runs the press that was waiting, unless one of the
+-- commands has used the hold. key_name: nil releases all keys without running any press, for when the window loses the focus or closes.
 function M.release_keys(held_keys, key_name)
 	--: is(held_keys, HeldKeys); is(key_name, Optional(String))
 	--: returns()
@@ -253,16 +262,17 @@ function M.release_keys(held_keys, key_name)
 	end
 end
 
--- As labeled on keyboards. A key without a name here is shown in capitals, which is right for letters and F keys only.
+-- As printed on keyboards. The label of any other key is its name in capitals, which is only correct for letters and F keys.
 local KEY_LABELS = { ctrl = "Ctrl", alt = "Alt", shift = "Shift", super = "Super", escape = "Esc", enter = "Enter", delete = "Delete", space = "Space", menu = "Menu", up = "↑", down = "↓", left = "←", right = "→",
 	page_up = "Page Up", page_down = "Page Down", home = "Home", ["end"] = "End", tab = "Tab", backspace = "Backspace" }
 --: is(KEY_LABELS, Map(String, String))
 
+-- Returns an input as shown to users, such as "Ctrl+Shift+Z".
 function M.get_key_label(key)
 	--: is(key, String)
 	--: returns(String)
 	local parts = {} --: is(parts, List(String))
-	-- The key itself can be +.
+	-- The key itself can be "+".
 	local before, last = key:match("^(.*%+)(.+)$")
 	for part in (before or ""):gmatch("[^+]+") do parts[#parts + 1] = KEY_LABELS[part] or text_operations.capital(part) end
 	last = last or key
@@ -270,6 +280,8 @@ function M.get_key_label(key)
 	return table.concat(parts, "+")
 end
 
+-- Returns the key of a command as shown to users, or nil. is_in_text: while the user types in a text field. Leaves out keys that the text
+-- field uses then, such as Delete.
 function M.find_command_key_label(binding_index, command_id, is_in_text)
 	--: is(binding_index, BindingIndex)
 	--: is(command_id, String)
@@ -277,7 +289,7 @@ function M.find_command_key_label(binding_index, command_id, is_in_text)
 	--: returns(Optional(String))
 	local key = binding_index.first_key_by_command_id[command_id]
 	if not key then return nil end
-	-- What a text does with other keys, such as Ctrl+Z, is what the command does, too.
+	-- Other keys that a text field uses, such as Ctrl+Z, do the same as the command.
 	if is_in_text and not binding_index.applies_in_text_by_command_id[command_id] and not key:match("ctrl%+") and not key:match("alt%+") and not key:match("super%+") then return nil end
 	return M.get_key_label(key)
 end

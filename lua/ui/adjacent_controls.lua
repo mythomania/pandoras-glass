@@ -1,22 +1,16 @@
--- Controls that are shown next to a window's content, because they're easier to use there and don't cover anything. If there's no space, such as at the edge of the
--- screen, they are placed over the edge instead. They appear when the pointer is over the content or when requested, and stay while the pointer moves to them or is on them (WCAG 1.4.13).
+-- Controls next to a window, where they are easier to use and don't cover the content. If there is no space, for example at the edge of the
+-- screen, they are placed over the edge of the window. They appear when the pointer is over the content or when requested, and stay while
+-- the pointer moves to them or is on them (WCAG 1.4.13). Each control is a popup (ui.attached_popup).
 --
---   beside.new({ controls, place, open, told, is_open }) -> beside. is_open(): whether something that was opened from a control is open, such as a menu; as long as it is, all controls stay that are there. controls(): the current ones, in order: those on the same side stand next to each other
---     place(control, before, above, no_room, past, is_back) -> its ui.attached_popup Place. before: the box of the one before it on that side, or in the same box `at`, as near:box() has it. above: for a corner at the bottom, the box around those on the side "bottom", which are between it and the window. no_room: below those there was none, so the compositor has put it on them
---       past: it begins a line of its own, and this is the box around all that are before it on its side: it goes beyond that, away from the window. is_back: to the other side of that box instead, as beyond it there was no room either
---     inside(control) -> the row that is between this control's and the window, as "tabs", or nil: its box is `above` then, as for the bottom
---   No two on a side cover each other, and none covers the row between it and the window: where the compositor has put one onto those, as the screen ends there, it begins a new line (`past`), and what begins a row goes to the other side of the row between (`no_room`). That is found out before it's drawn first, and
---     one that was drawn isn't moved to another line while the pointer is in its row. Those with a box `at` are outside of this: they stand in a column anyway
---     gap: between two in a row (logical pixels)
---     open(control, place, pointer) -> a ui.attached_popup for it, or nil
---     told(what, key, x, y): pointer events on a control: "enter", "over" when it moves and "leave"; for `raw` controls also "press", then "drag" when it has moved far enough and "move" from then on, and at the end "drop", or "click" if it hasn't been dragged
---   Control: key. side: "top", "right", "bottom", "left", or a corner such as "top_right". at: the box in the window that `side` refers to, instead of the whole window (logical pixels). make: creates its content. is_kept: it's shown wherever the pointer is
---   beside:over(is_over): whether the pointer is over the content, each time that it moves. beside:rest(): they disappear until it moves again. beside:hide(): until the pointer enters again. beside:call(): shows the controls without a pointer
---   While the pointer is in a row, and until it has been away from it for THAW_MS, no control of that row changes its place or its width, so that what the pointer is on, or goes to, is still there
---     when the button is pressed: one that is no longer among controls() keeps its room, one whose content takes another width keeps its own (ui.attached_popup's hold) unless nothing follows it, and a new one
---     comes at once only if it's after all that are there. Not while is_open(): then the person is at work there, as typing a filter, and sees what that does
---   beside:event(e) -> whether it was for one of them. beside:moved(): has to be called when the window's size has changed. beside:near(key)
---   beside:run(): opens and closes controls that are due. show(), is_drawn(), next_ms(), close(): for all of them
+-- Controls on the same side form a row. They cover neither each other nor the row between them and the window. If the compositor has moved
+-- a control onto one of those because the screen ends there, it starts a new line, and the first control of a row moves to the other side
+-- of the row in between. This is determined before a control is drawn for the first time. A control that has been drawn doesn't move to
+-- another line while the pointer is in its row. Controls with an anchor_box aren't part of rows.
+--
+-- While the pointer is in a row, and until it has been away for ROW_RELEASE_DELAY_MS, no control of this row changes its position or width,
+-- so that what the user is about to press is still there. A control that isn't listed anymore keeps its space. A control whose content
+-- needs another width keeps its own, unless it's the last one. A new control appears only if it comes after all existing ones. None of this
+-- applies while has_open_popup() returns true, because the user is working in that popup and has to see the effects.
 local elements = require("ui.elements")
 local backdrop_renderer = require("backdrop.backdrop_renderer")
 local attached_popup = require("ui.attached_popup")
@@ -27,54 +21,75 @@ local M = {}
 
 local abs, max, min = math.abs, math.max, math.min
 
--- Delays in ms before they appear, so that a pointer passing over the window doesn't trigger them, and before they disappear, so that the pointer can reach them. SLOP: how far the pointer has to move to start dragging (logical pixels).
+-- In milliseconds: how long the pointer has to be over the content before the controls appear, so that passing over the window doesn't show
+-- them, and how long they stay, so that the pointer can reach them. DRAG_THRESHOLD_PX: how far the pointer has to move to start a drag.
 local SHOW_DELAY_MS, HIDE_DELAY_MS, DRAG_THRESHOLD_PX = 180, 500, 4
--- How long the pointer has to be away from a row before its controls move again: longer than crossing the gap between two of them takes.
+-- Longer than the pointer needs to cross the gap between two controls.
 local ROW_RELEASE_DELAY_MS = 400
 
 --: Box = { x = Number, y = Number, width = Number, height = Number }
+-- placement: "top", "right", "bottom", "left", or a corner such as "top_right". anchor_box: the box in the window that the placement refers
+-- to, in logical pixels. nil: the whole window. is_always_visible: visible wherever the pointer is.
 --: AdjacentControl = {
 --:   key = String, placement = String, anchor_box = Optional(Box), create_content = Function({ String }, { elements.Element }),
 --:   receives_raw_pointer_input = Boolean, is_always_visible = Boolean,
 --: }
+-- Receives an event type, the key of the control, and the position of the pointer.
+-- "enter", "over" for a movement, "leave". For controls with receives_raw_pointer_input also "press", and then either "click", or "drag"
+-- when the pointer has moved far enough, "move" for each movement after that, and "drop".
 --: ControlPointerCallback = Function({ String, String, Number, Number }, {})
+-- Returns where a control is placed. Its arguments:
+-- the control;
+-- the box of the previous one on the same side or with the same anchor_box;
+-- the box of the row between the control and the window, for the bottom corners that of the controls with the placement "bottom";
+-- whether there was no space beyond that row, so that the compositor has moved the control onto it;
+-- for a control that starts a new line, the box of all previous ones on its side, to be placed beyond them;
+-- whether to place it on the other side of that box instead, because there was no space beyond it either.
 --: ComputePopupPlacement = Function({ AdjacentControl, Optional(popups.Rect), Optional(popups.Rect), Boolean, Optional(popups.Rect), Boolean }, { attached_popup.AttachedPopupPlacement })
 --: OpenAttachedPopup = Function({ AdjacentControl, attached_popup.AttachedPopupPlacement, attached_popup.PointerEventCallback }, { Optional(attached_popup.AttachedPopup) })
+-- gap_px: the space between two controls of a row. list_controls: returns the current controls in order.
+-- find_inner_row: returns the name of the row between a control and the window, or nil if there is none.
+-- has_open_popup: returns whether something that was opened from a control is open, such as a menu. All controls stay visible until it's
+-- closed.
 --: AdjacentControlsOptions = {
 --:   gap_px = Number, list_controls = Function({}, { List(AdjacentControl) }), compute_popup_placement = ComputePopupPlacement,
 --:   find_inner_row = Function({ AdjacentControl }, { Optional(String) }), open_popup = OpenAttachedPopup, on_pointer_event = ControlPointerCallback, now_ms = Function({}, { Number }),
 --:   has_open_popup = Function({}, { Boolean }),
 --: }
--- no_room: those that it stands below leave no room for it; above_y, above_h: where they were then. line: it begins a line: "after" those before it, or "back" on their other side.
--- is_fit: it's where it can stay, so it's drawn. is_seen: it has been drawn.
+-- has_no_room_below: there is no space beyond the row between the control and the window. inner_row_y, inner_row_height: the position of
+-- that row when this was determined.
+-- line_start: set if the control starts a line. "after": beyond the previous controls. "back": on their other side.
+-- is_position_final: the control can be drawn at its position.
 --: PlacedPopup = {
 --:   inner_row_y = Optional(Number), inner_row_height = Optional(Number), has_no_room_below = Boolean, line_start = Optional(String), is_position_final = Boolean,
 --:   was_drawn = Boolean, popup = attached_popup.AttachedPopup, placement = String, offset_x = Number, offset_y = Number, gravity = String,
 --: }
 --: PressedControl = { key = String, x = Number, y = Number, is_dragged = Boolean }
--- The row that the pointer is in. keys: its controls in their order, with those that are no longer asked for. was: each as it was asked for last. away_ms: since when the pointer isn't in it.
+-- The row that contains the pointer. control_keys: its controls in order, including those that aren't listed anymore. last_controls: the
+-- last listed version of each. pointer_left_at_ms: nil while the pointer is in the row.
 --: FrozenRow = { row_key = String, control_keys = List(String), last_controls = Map(String, AdjacentControl), pointer_left_at_ms = Optional(Number) }
 
--- The controls are asked for once in this time at most: the main loop can turn thousands of times a second, and asking takes up to a millisecond.
+-- The main loop can run thousands of times per second, and listing the controls takes up to a millisecond.
 local MIN_REFRESH_INTERVAL_MS = 16
 
--- The rows that begin at the left.
+-- The rows that start at the left.
 local LEFT_ALIGNED_PLACEMENTS = { top_left = true, bottom_left = true } --: is(LEFT_ALIGNED_PLACEMENTS, Set(String))
 
--- An unfitted one is looked at again after this time, as a compositor may never say where a moved one is (ms).
+-- A control whose position isn't final is checked again after this time, because a compositor might never report the position of a popup
+-- that was moved.
 local UNPLACED_CHECK_INTERVAL_MS = 100
 
 local AdjacentControls = {}
 AdjacentControls.__index = AdjacentControls
 
--- Whether one lies on the other, by more than the pixel that rounding can give.
+-- Returns whether two boxes overlap by more than a rounding error of one pixel.
 local function overlaps(a, b)
 	--: is(a, popups.Rect); is(b, popups.Rect)
 	--: returns(Boolean)
 	return a.x + 1 < b.x + b.w and b.x + 1 < a.x + a.w and a.y + 1 < b.y + b.h and b.y + 1 < a.y + a.h
 end
 
--- The box around both.
+-- Returns the box around both.
 local function unite_rects(a, b)
 	--: is(a, Optional(popups.Rect)); is(b, popups.Rect)
 	--: returns(popups.Rect)
@@ -83,13 +98,13 @@ local function unite_rects(a, b)
 	return { x = x, y = y, w = max(a.x + a.w, b.x + b.w) - x, h = max(a.y + a.h, b.y + b.h) - y }
 end
 
--- how: as One's line. span: the box around those before it on its side.
+-- how: as in PlacedPopup.line_start. span: the box around the previous controls on the same side.
 local function compute_placement(self, control, before, above, span, how, no_room)
 	--: is(self, AdjacentControls); is(control, AdjacentControl); is(before, Optional(popups.Rect)); is(above, Optional(popups.Rect))
 	--: is(span, Optional(popups.Rect)); is(how, Optional(String)); is(no_room, Boolean)
 	--: returns(attached_popup.AttachedPopupPlacement)
 	if not how or not span then return self.options.compute_popup_placement(control, before, above, no_room, nil, false) end
-	-- Back from all that is on that side of the window.
+	-- On the other side of everything that is on this side of the window.
 	return self.options.compute_popup_placement(control, nil, above, no_room, how == "back" and above and unite_rects(above, span) or span, how == "back")
 end
 
@@ -103,7 +118,7 @@ function M.new(o)
 	--: is(o, AdjacentControlsOptions)
 	--: returns(AdjacentControls)
 	local self = setmetatable({ options = o, popups_by_key = {}, is_pointer_over_content = false, hovered_control_key = nil, pointer_changed_at_ms = 0, is_shown_by_request = false, is_hidden = false, pressed_control = nil, are_controls_visible = false, is_hidden_until_pointer_moves = false, had_open_popup = false, controls = {}, placed_controls = {}, row_boxes = {}, undrawn_rows = {}, frozen_row = nil, next_refresh_at_ms = 0, is_refresh_pending = false }, AdjacentControls)
-	-- spans, waited: as run() left its `spans` and `waits`.
+	-- row_boxes, undrawn_rows: the `spans` and `waits` of the last update().
 	--: is(self.row_boxes, Map(String, popups.Rect)); is(self.undrawn_rows, Set(String))
 	--: is(self.controls, List(AdjacentControl)); is(self.placed_controls, List(AdjacentControl)); is(self.frozen_row, Optional(FrozenRow)); is(self.next_refresh_at_ms, Number)
 	--: is(self.popups_by_key, Map(String, PlacedPopup)); is(self.hovered_control_key, Optional(String)); is(self.pointer_changed_at_ms, Number)
@@ -111,7 +126,7 @@ function M.new(o)
 	return self
 end
 
--- With a box of its own, a control has nothing to do with those of the window.
+-- Controls with an anchor_box don't depend on the rows of the window.
 local function get_row_key(control)
 	--: is(control, AdjacentControl)
 	--: returns(String)
@@ -131,7 +146,7 @@ local function release_row(self)
 	self.frozen_row = nil
 end
 
--- The pointer has come onto a control.
+-- Keeps the controls of the row in place, because the pointer is on one of them.
 local function freeze_row(self, key)
 	--: is(self, AdjacentControls); is(key, String)
 	--: returns()
@@ -150,7 +165,8 @@ local function freeze_row(self, key)
 	self.frozen_row = new
 end
 
--- The controls to place: those that are asked for, and for the row that the pointer is in, those that were there, in the order they had, and of the new ones only those after them.
+-- Returns the controls to place. For the row that contains the pointer, these are the existing ones in their order, followed only by the
+-- new ones that come after them.
 local function list_controls_to_place(self)
 	--: is(self, AdjacentControls)
 	--: returns(List(AdjacentControl))
@@ -183,6 +199,7 @@ local function should_be_visible(self)
 	return self.are_controls_visible and self.options.has_open_popup() or not self.is_hidden and (self.is_pointer_over_content or self.hovered_control_key ~= nil or self.is_shown_by_request or self.pressed_control ~= nil)
 end
 
+-- Must be called for each movement of the pointer.
 function AdjacentControls:set_pointer_over_content(is_over)
 	--: is(is_over, Boolean)
 	--: returns()
@@ -192,6 +209,7 @@ function AdjacentControls:set_pointer_over_content(is_over)
 	if is_over then self.is_hidden = false end
 end
 
+-- Hides the controls until the pointer enters the content again.
 function AdjacentControls:hide() self.is_hidden, self.is_shown_by_request, self.are_controls_visible = true, false, false end
 
 function AdjacentControls:hide_until_pointer_moves()
@@ -200,6 +218,7 @@ function AdjacentControls:hide_until_pointer_moves()
 	self.is_hidden_until_pointer_moves = true
 end
 
+-- Shows the controls for users who don't use the pointer.
 function AdjacentControls:show_without_pointer() self.is_hidden, self.is_shown_by_request, self.are_controls_visible = false, true, true end
 
 function AdjacentControls:find_attached_popup(key)
@@ -239,7 +258,7 @@ local function create_pointer_callback(self, key)
 				pressed.is_dragged = true
 				self.options.on_pointer_event("drag", pressed.key, pressed.x, pressed.y)
 			end
-			-- The callback may have called let_go.
+			-- The callback may have called cancel_press().
 			if self.pressed_control then self.options.on_pointer_event("move", pressed.key, x, y) end
 			return true
 		elseif what == "release" and pressed then
@@ -251,7 +270,7 @@ local function create_pointer_callback(self, key)
 	end
 end
 
--- Has to be called when the system takes over the drag.
+-- Must be called when the system takes over the drag.
 function AdjacentControls:cancel_press()
 	self.pressed_control, self.hovered_control_key = nil, nil
 	release_row(self)
@@ -269,6 +288,7 @@ function AdjacentControls:add_backdrop_areas(out)
 	end
 end
 
+-- Returns whether the event was for one of the controls.
 function AdjacentControls:handle_event(e)
 	--: is(e, windows.WindowEvent)
 	--: returns(Boolean)
@@ -278,13 +298,15 @@ function AdjacentControls:handle_event(e)
 	return false
 end
 
+-- Must be called when the size of the window has changed. update() opens them again.
 function AdjacentControls:close_all_popups()
 	for _, one in pairs(self.popups_by_key) do one.popup:close() end
 	self.popups_by_key, self.frozen_row, self.row_boxes, self.undrawn_rows = {}, nil, {}, {}
 end
 
+-- Opens, moves and closes controls as needed.
 function AdjacentControls:update()
-	-- What was opened has just been closed: from now on it counts whether the pointer is over the window or the controls.
+	-- Something that was opened from a control was just closed. From now on, visibility depends on the pointer again.
 	local is_open = self.options.has_open_popup()
 	if self.had_open_popup and not is_open then self.pointer_changed_at_ms = self.options.now_ms() end
 	self.had_open_popup = is_open
@@ -292,8 +314,9 @@ function AdjacentControls:update()
 	if wanted ~= self.are_controls_visible and waited >= (wanted and SHOW_DELAY_MS or HIDE_DELAY_MS) then self.are_controls_visible = wanted end
 	local still, last = {}, {} --: is(still, Set(String)); is(last, Map(String, PlacedPopup))
 	local is_new = {} --: is(is_new, Set(String))
-	-- Of each row, as far as the loop has come. spans: the box around all of it; lines: around its last line. moves: one of it isn't where it stays yet, so nothing is known of what
-	-- follows it. waits: not all of it is drawn, so what stands beyond the row waits.
+	-- For each row up to the current control. spans: the box around the whole row. lines: the box around its last line. moves: a control
+	-- doesn't have its final position yet, so the positions of the following ones aren't known. waits: a control hasn't been drawn yet, so
+	-- rows beyond this one have to wait.
 	local spans, lines = {}, {} --: is(spans, Map(String, popups.Rect)); is(lines, Map(String, popups.Rect))
 	local moves, waits = {}, {} --: is(moves, Set(String)); is(waits, Set(String))
 	local was_spans, was_waited = self.row_boxes, self.undrawn_rows --: is(was_spans, Map(String, popups.Rect)); is(was_waited, Set(String))
@@ -316,9 +339,10 @@ function AdjacentControls:update()
 				there = nil
 			end
 			local at, row = control.anchor_box, get_row_key(control)
-			-- A control's popup reaches over those that follow it in its row (near's lead), and Hyprland gives the pointer to the popup that was opened last wherever its box is,
-			-- whatever its input region says. So one that follows a new one is opened anew, after it: otherwise a control that was there first, as one that is kept while the
-			-- window loads, lies under its neighbors and takes no clicks.
+			-- The popup of a control extends over the following ones in its row, and Hyprland sends pointer events to the popup that was
+			-- opened last wherever its box is, regardless of its input region. So a control that follows a new one is opened again after
+			-- it. Otherwise, a control that existed before, such as one that is visible while the window loads, would be below its
+			-- neighbors and receive no clicks.
 			if there and is_new[row] and not at then
 				there.popup:close()
 				self.popups_by_key[control.key], there = nil, nil
@@ -327,7 +351,8 @@ function AdjacentControls:update()
 			local before, box = last[row], nil --: is(box, Optional(popups.Rect))
 			if before then
 				box = before.popup:get_box()
-				-- It goes next to where the other one really is, as the screen's edge can have moved that: so once that one is drawn.
+				-- Place it next to the actual position of the previous one, which is only known when that is drawn, because the compositor
+				-- can have moved it at the edge of the screen.
 				if not box or not at and not before.was_drawn then
 					waits[row] = true
 					continue
@@ -335,7 +360,8 @@ function AdjacentControls:update()
 			end
 			local above = nil --: is(above, Optional(popups.Rect))
 			if control.placement ~= "bottom" and control.placement:find("^bottom") and not at then
-				-- As the run before this one left them if this one hasn't come to them: the row that the pointer is in comes first.
+				-- If this update hasn't reached the bottom row yet, use the result of the last one. The row that contains the pointer comes
+				-- first.
 				local is_reached = last.bottom ~= nil or waits.bottom
 				if waits.bottom or not is_reached and was_waited.bottom then
 					waits[row] = true
@@ -343,7 +369,7 @@ function AdjacentControls:update()
 				end
 				above = is_reached and spans.bottom or was_spans.bottom
 			elseif not at then
-				-- A row that is between its own and the window, as the tab strip: as the run before this one left it, since it may come later in the order.
+				-- The row between the control and the window can come later in the order, so use the result of the last update.
 				local inner = self.options.find_inner_row(control)
 				if inner and was_waited[inner] then
 					waits[row] = true
@@ -355,18 +381,18 @@ function AdjacentControls:update()
 			local span, line = spans[row], lines[row]
 			local how, no_room = nil, false --: is(how, Optional(String))
 			if there then how, no_room = there.line_start, there.has_no_room_below end
-			-- What follows another one in its line is on the same side of the rows between as that one.
+			-- A control that follows another one in its line is on the same side of the rows in between.
 			if before and not at and not how then no_room = before.has_no_room_below end
 			local place = compute_placement(self, control, box, above, span, how, no_room)
 			local is_other = there ~= nil and has_different_placement(there, place)
 			if there and at then there.is_position_final = true
 			elseif there and not is_other and not moves[row] and there.popup:is_placement_confirmed() then
 				local rect = there.popup:get_box()
-				-- One that was drawn stays in its line while the pointer is in the row.
+				-- A control that was drawn stays in its line while the pointer is in the row.
 				if rect and not (frozen and frozen.row_key == row and there.was_drawn) then
 					local against = how and span or line
 					local is_on_above = above ~= nil and not no_room and overlaps(rect, above)
-					-- What begins its row or a line goes to the other side of the rows between it and the window; another one begins a line first.
+					-- The first control of a row or line moves to the other side of the rows in between. The others start a new line first.
 					if is_on_above and (how or not box) then no_room = true
 					elseif how ~= "back" and (is_on_above or against and overlaps(rect, against)) then how = how and "back" or "after" end
 				end
@@ -382,7 +408,7 @@ function AdjacentControls:update()
 					there.offset_x, there.offset_y, there.gravity = place.offset_x or 0, place.offset_y or 0, place.gravity
 					there.popup:set_placement(place)
 				else
-					-- A popup that wasn't drawn yet can't be moved (xdg_popup.reposition), and needn't be: it's opened where it belongs.
+					-- A popup that hasn't been drawn can't be moved (xdg_popup.reposition), so open it again at the right position.
 					there.popup:close()
 					self.popups_by_key[control.key], there = nil, nil
 					if self.hovered_control_key == control.key then self.hovered_control_key = nil end
@@ -402,7 +428,7 @@ function AdjacentControls:update()
 				last[row] = there
 				local rect = there.popup:get_box()
 				if not there.is_position_final or not there.popup:is_placement_confirmed() then moves[row] = true end
-				-- While its size changes it has no box, and what stands beyond its row keeps its place.
+				-- While the size of a control changes, its box isn't known. The rows beyond keep their position.
 				if not rect then waits[row] = true end
 				if rect and not at then
 					spans[row] = unite_rects(span, rect)
@@ -412,7 +438,7 @@ function AdjacentControls:update()
 		end
 	end
 	if frozen then
-		-- The last one moves nothing when its width changes.
+		-- A change of the last one's width doesn't move any others.
 		for i, key in ipairs(frozen.control_keys) do
 			local one = self.popups_by_key[key]
 			if one then one.popup:hold_width(i < #frozen.control_keys) end
@@ -426,7 +452,7 @@ function AdjacentControls:update()
 		end
 	end
 	self.row_boxes, self.undrawn_rows = spans, waits
-	-- The edge of the screen has to move a whole row, instead of one control onto the other.
+	-- At the edge of the screen, the compositor has to move the whole row and not one control onto another.
 	local taken = {} --: is(taken, Map(String, Number))
 	for i = #self.placed_controls, 1, -1 do
 		local control = self.placed_controls[i]
@@ -434,7 +460,7 @@ function AdjacentControls:update()
 		if control and one and LEFT_ALIGNED_PLACEMENTS[control.placement] and not control.anchor_box then
 			local by = taken[control.placement] or 0
 			if one.was_drawn then one.popup:set_trailing_space(by) end
-			-- What begins a line has its own room, and leaves the line before it alone.
+			-- A new line has its own space.
 			taken[control.placement] = one.line_start and 0 or by + one.popup.w + self.options.gap_px
 		end
 	end

@@ -1,12 +1,5 @@
--- All commands for editing text, except typing itself. ui.text_field_renderer runs them by their shortcuts, and programs offer those with a label in menus and the command palette (typing.actions).
---
---   text_commands.list: Command:
---     id. label: for users; without it, the command is only useful with a shortcut. keys: as in ui.input_bindings
---     changes: only for editable texts. moves: only moves the caret, so with several lines also only for editable ones: elsewhere no caret is seen, and the key scrolls lines: only for texts with several lines. code: only for texts with a ui.text_field Code. compares: only while the text is compared with another version
---     swaps: only if that other version can be edited too (ui.compared)
---     helps: only where the field's help can do this now (ui.field_help's can)
---     run(ed, field, e): returns whether it did something; if not, the key is passed to the elements around the text. e: the event, nil if it wasn't run by a key
---   text_commands.bindings: the shortcuts, for bindings.bind, with the scope "text"
+-- All commands for editing text except typing. ui.text_field_renderer runs them for their keys. Programs also show those with a label in
+-- menus and the command palette (typing.actions).
 local input_bindings = require("ui.input_bindings")
 local brackets = require("text.brackets")
 local controls = require("ui.control")
@@ -18,14 +11,22 @@ local line_edits = require("text.line_edits")
 
 local M = {}
 
+-- Returns whether it had an effect. If not, the elements around the text field receive the key. The last argument is the key event, nil if
+-- the command wasn't run by a key.
 --: RunCommandFunction = Function({ editor.Editor, text_fields.Field, Optional(controls.Key) }, { Boolean })
+-- label: nil if the command is only useful with a key. default_key_inputs: as in ui.input_bindings.
+-- requires_editable_text, requires_multiline_text: only for such texts. requires_code: only for fields with CodeOptions.
+-- requires_comparison: only while the text is compared with another version. requires_swappable_comparison: only if that version can be
+-- edited too (ui.compared). required_help_feature: only if the help of the field supports this at the moment.
+-- only_moves_caret: the command only moves the caret. In a multiline text, it's only available if the text is editable. Otherwise, the
+-- caret isn't visible, and the key scrolls.
 --: Command = {
 --:   id = String, label = Optional(String), default_key_inputs = List(String), requires_editable_text = Boolean, only_moves_caret = Optional(Boolean), requires_multiline_text = Boolean,
---:   requires_code = Boolean, requires_comparison = Boolean, requires_swappable_comparison = Boolean, required_help_feature = Optional(String), run = RunCommandFunction,
+--:   requires_code = Boolean, requires_comparison = Boolean, requires_swappable_comparison = Boolean, required_help_feature = Optional(field_help.HelpFeature), run = RunCommandFunction,
 --: }
 --: CommandRequirements = {
 --:   requires_editable_text = Optional(Boolean), only_moves_caret = Optional(Boolean), requires_multiline_text = Optional(Boolean), requires_code = Optional(Boolean),
---:   requires_comparison = Optional(Boolean), requires_swappable_comparison = Optional(Boolean), required_help_feature = Optional(String),
+--:   requires_comparison = Optional(Boolean), requires_swappable_comparison = Optional(Boolean), required_help_feature = Optional(field_help.HelpFeature),
 --: }
 
 local commands, key_bindings = {}, {}
@@ -42,7 +43,7 @@ end
 -- Moving the carets --------------------------------------------------------------------------
 
 --: MoveCaretFunction = Function({ editor.Editor, Boolean, Optional(controls.Key) }, { Boolean })
--- in_all: also where no caret is seen.
+-- works_in_read_only_text: available even if the caret isn't visible.
 local function add_caret_command(movement_name, key_input, move_caret, works_in_read_only_text)
 	--: is(works_in_read_only_text, Optional(Boolean))
 	--: is(movement_name, String); is(key_input, String); is(move_caret, MoveCaretFunction)
@@ -65,7 +66,7 @@ add_caret_command("left", "left", run_and_handle(function(ed, extend) ed:move_le
 add_caret_command("right", "right", run_and_handle(function(ed, extend) ed:move_right(extend) end))
 add_caret_command("word_left", "ctrl+left", run_and_handle(function(ed, extend) ed:move_word_left(extend) end))
 add_caret_command("word_right", "ctrl+right", run_and_handle(function(ed, extend) ed:move_word_right(extend) end))
--- Without a caret, Home and End go to the ends of the text, as in documents.
+-- Without a visible caret, Home and End move to the ends of the text, as in documents.
 local function is_read_only_move(text_editor, should_extend)
 	--: is(text_editor, editor.Editor); is(should_extend, Boolean)
 	--: returns(Boolean)
@@ -75,7 +76,7 @@ add_caret_command("line_start", "home", run_and_handle(function(ed, extend) if i
 add_caret_command("line_end", "end", run_and_handle(function(ed, extend) if is_read_only_move(ed, extend) then ed:move_end(false) else ed:move_line_end(extend) end end), true)
 add_caret_command("start", "ctrl+home", run_and_handle(function(ed, extend) ed:move_start(extend) end), true)
 add_caret_command("end", "ctrl+end", run_and_handle(function(ed, extend) ed:move_end(extend) end), true)
--- e.by: the number of lines for page up and down, which only the view around it knows.
+-- e.item_delta: the number of lines for Page Up and Page Down, which only the enclosing view knows.
 local function move_by_lines(ed, extend, e)
 	--: is(ed, editor.Editor); is(extend, Boolean); is(e, Optional(controls.Key))
 	local by = e and e.item_delta
@@ -131,13 +132,13 @@ add_search_command("find_text", "Find…", "ctrl+f", "find", false)
 add_search_command("replace_text", "Replace…", "ctrl+h", "replace", true)
 add_search_command("go_to_line", "Go to line…", "ctrl+g", "line", false)
 
--- The maximum distance at which a matching bracket is searched.
+-- The maximum distance at which a matching bracket is found.
 local MAX_BRACKET_DISTANCE_BYTES = 4194304
 add_command("go_to_bracket", "Go to matching bracket", { "ctrl+shift+\\" }, { requires_code = true }, function(ed, one)
 	local content, caret = ed.edited_text.content, ed.edited_text.caret
 	local at = brackets.find_adjacent(content, caret)
 	local other = at and brackets.partner(content, at, one.live_highlighting, MAX_BRACKET_DISTANCE_BYTES)
-	-- On the same side of the bracket, so that running it twice returns to the start.
+	-- Stay on the same side of the bracket, so that running the command twice returns to the start.
 	if at and other then ed.edited_text:select(other + caret - at, other + caret - at) end
 	return true
 end)
@@ -149,7 +150,7 @@ local function add_folding_command(id, label, key, run)
 	--: returns()
 	add_command(id, label, { key }, { requires_code = true, requires_multiline_text = true }, function(ed, one)
 		local folding = one.folding
-		-- While it's compared, what is folded are the unchanged lines.
+		-- During a comparison, unchanged lines are folded instead.
 		if folding and not one.comparison then run(folding, ed.edited_text.caret) end
 		return true
 	end)
@@ -162,11 +163,11 @@ add_folding_command("unfold_all", "Unfold all", "ctrl+alt+]", function(folding) 
 -- Help ---------------------------------------------------------------------------------------
 
 --: local Help = field_help.Help
-local function add_help_command(id, label, key, what, run)
-	--: is(id, String); is(label, String); is(key, String); is(what, String); is(run, Function({ Help }, {}))
+local function add_help_command(id, label, key, help_feature, run)
+	--: is(id, String); is(label, String); is(key, String); is(help_feature, field_help.HelpFeature); is(run, Function({ Help }, {}))
 	--: returns()
-	add_command(id, label, { key }, { required_help_feature = what, requires_editable_text = what == "complete" or what == "fix" }, function(_, one)
-		local help = one.help
+	add_command(id, label, { key }, { required_help_feature = help_feature, requires_editable_text = help_feature == "complete" or help_feature == "fix" }, function(_, text_field)
+		local help = text_field.help
 		if help then run(help) end
 		return help ~= nil
 	end)
@@ -221,7 +222,7 @@ end)
 -- Changing -----------------------------------------------------------------------------------
 
 add_command("undo_edit", nil, { "ctrl+z" }, { requires_editable_text = true }, function(ed)
-	-- In an empty text, the key applies to what is around the field.
+	-- In an empty text, the key is for the elements around the field.
 	if #ed.edited_text.undo_stack == 0 then return false end
 	ed.edited_text:undo()
 	return true
@@ -244,7 +245,7 @@ add_delete_command("delete_after", { "delete" }, 1, "char")
 add_delete_command("delete_word_before", { "ctrl+backspace" }, -1, "word")
 add_delete_command("delete_word_after", { "ctrl+delete" }, 1, "word")
 
--- One level of indentation: detected from the text, or else the default for its language.
+-- Returns one level of indentation as found in the text, or the default of its language.
 local function get_indentation(text_editor, text_field)
 	--: is(text_editor, editor.Editor); is(text_field, text_fields.Field)
 	--: returns(String)
@@ -259,7 +260,7 @@ local function find_code_lines(text_editor, text_field)
 	return code and { unit = get_indentation(text_editor, text_field), line = code.line_comment_marker, blocks = code.block_words } or nil
 end
 
--- After a letter was typed.
+-- Must be called after the user has typed something. If it was a closing bracket at the start of a line, corrects the indentation.
 function M.format_on_type(text_editor, text_field, typed_text)
 	--: is(text_editor, editor.Editor); is(text_field, text_fields.Field); is(typed_text, String)
 	--: returns()

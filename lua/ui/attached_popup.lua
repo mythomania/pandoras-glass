@@ -1,22 +1,5 @@
--- Something that belongs to a window and is shown beside or over it, possibly outside of its bounds: a separate popup that is as large as its content. It doesn't receive keys from the system, because the window has the keyboard focus;
--- the caller passes on the keys that are meant for it.
---
---   near.open(options) -> near, or nil and an error. options:
---     root: the content. kept: its ui.persistent_state. copy_text(which, text): as in ui.window's Inside. place: the position, as for open_popup in window.window, without a size
---       It's never larger than the window's room() on its screen: the content is laid out in that width, and what is still beyond it is cut off. Content that can be longer
---       has to scroll by itself, as ui.chooser's panel does. The compositor may always slide it to keep it on the screen, whatever the place's `adjust` says
---       passes: the pointer goes to what is below it
---     pointer(what, x, y, e) -> whether the event was handled: called for pointer events before the content gets them: "enter", "move", "leave", "press", "release". x, y: from the window's top left corner, in
---       logical pixels. cursor(shape): called when the pointer's shape changes
---   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:give_up(): as ui.input's. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
---     backdrop(): what is done to what lies behind its backgrounds (elements' ground). near:backs(out): adds where they lie over the window, as backdrop.backdrop_renderer has it
---   near:box() -> where it is, in device pixels from the window's top left corner; nil: the compositor hasn't said yet
---   near:lead(by): this much after its end belongs to it when it's fitted to the screen, but is empty and lets the pointer through (logical pixels): for what follows it.
---     With it, it's never wider than room(): what follows and has no room there is fitted to the screen by itself
---   near:is_placed() -> whether box() answers the place it has now: not while the compositor still has to say where a moved one is
---   near:put(place): moves it. near:show(): draws if something changed. near:is_drawn(). near:next_ms(). near:close()
---   near:hold(is_held): while held it keeps the width it has, whatever its content would take: wider content is cut off at its end, and narrower content leaves the rest empty
---   near.gone: whether the compositor has closed it
+-- A popup that belongs to a window and is displayed beside or above it, possibly outside of its bounds. It's as large as its content. The
+-- window has the keyboard focus, so the system sends no keys to the popup, and the caller passes on those that are for it.
 local backdrop_renderer = require("backdrop.backdrop_renderer")
 local effects = require("backdrop.effects")
 local controls = require("ui.control")
@@ -33,20 +16,25 @@ local M = {}
 
 local ceil, max, min = math.ceil, math.max, math.min
 
--- Larger than any content, for measuring its preferred size (logical pixels).
+-- Larger than any content, for measuring its preferred size. In logical pixels.
 local MEASURING_SIZE_PX = 4000
--- What a step of a wheel scrolls, in logical pixels.
-local STEP = 60
 local BUTTON_NAMES = { "left", "middle", "right" }
--- A compositor that hasn't said for this long where a moved one is, is taken not to say it (ms).
+-- If the compositor hasn't reported the new position of a popup for this long after it was moved, assume that it won't. In milliseconds.
 local PLACEMENT_TIMEOUT_MS = 300
 --: is(BUTTON_NAMES, List(String))
 
+-- As for open_popup() in window.window, but without a size. The compositor can always move the popup to keep it on the screen, regardless
+-- of constraint_adjustments.
+-- is_pointer_transparent: pointer events go to what is below the popup.
 --: AttachedPopupPlacement = {
 --:   anchor_rect = popups.Rect, anchor = String, gravity = String, offset_x = Optional(Number), offset_y = Optional(Number),
 --:   constraint_adjustments = Optional(List(String)), is_pointer_transparent = Optional(Boolean),
 --: }
+-- Called for pointer events before the content receives them. Returns whether it handled the event. The arguments are "enter", "move",
+-- "leave", "press" or "release", the position relative to the top left corner of the window in logical pixels, and the event.
 --: PointerEventCallback = Function({ String, Number, Number, windows.WindowEvent }, { Boolean })
+-- get_backdrop_effects: returns the effects for what is behind the backgrounds of the popup. copy_text(selection, text): as in ui.window.
+-- ui_state: that of the content. set_cursor: called when the shape of the pointer changes.
 --: AttachedPopupOptions = {
 --:   get_backdrop_effects = Function({}, { List(effect_interface.Effect) }), copy_text = Function({ String, String }, {}), window = windows.Window,
 --:   user_preferences = elements.UserPreferences, now_ms = Function({}, { Number }), ui_state = persistent_state.UiState,
@@ -54,13 +42,14 @@ local PLACEMENT_TIMEOUT_MS = 300
 --:   on_pointer_event = Optional(PointerEventCallback),
 --: }
 
--- How far one step of a wheel scrolls (logical pixels), as in ui.window.
-local STEP = 108
+-- How far one step of a wheel scrolls, in logical pixels. As in ui.window.
+local WHEEL_STEP_PX = 108
 
 local AttachedPopup = {}
 AttachedPopup.__index = AttachedPopup
 
--- What the place allows, and sliding: without it, a popup with no room on either side of its anchor would reach off the screen.
+-- Returns the adjustments of the placement and those for moving the popup along the edge. Without them, a popup without enough space on
+-- either side of its anchor would extend beyond the screen.
 local function add_slide_adjustments(adjust)
 	--: is(adjust, Optional(List(String)))
 	--: returns(List(String))
@@ -79,14 +68,17 @@ local function create_popup_placement(place, w, h, after)
 	return { reserved_right_px = ceil(after), rect = place.anchor_rect, w = max(1, ceil(w)) + ceil(after), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.offset_x, dy = place.offset_y, constraint_adjustments = add_slide_adjustments(place.constraint_adjustments), is_pointer_transparent = place.is_pointer_transparent, grab = false, is_translucent = true }
 end
 
+-- Returns nil and an error message if the popup can't be opened.
+-- The popup is never larger than the available size on the screen of the window. The content is laid out in this width, and clipped where
+-- it's still larger. Content that can be longer has to scroll by itself, like the panel of ui.chooser.
 function M.open(o)
 	--: is(o, AttachedPopupOptions)
 	--: returns(Optional(AttachedPopup), Optional(String))
 	local win = o.window
 	local wants = { w = 1, h = 1 }
-	-- w: the width it's held at (logical pixels).
+	-- w: the width that the popup keeps, in logical pixels, nil if it can change.
 	local held = { w = nil } --: is(held, { w = Optional(Number) })
-	-- Gives the content its preferred size regardless of the available space.
+	-- Gives the content its preferred size, regardless of the available space.
 	local arrange = { measure_intrinsic_widths = function(children)
 		local child = children.get_child(1)
 		return child:measure_intrinsic_widths()
@@ -97,11 +89,12 @@ function M.open(o)
 		child:set_position(0, 0)
 		return room.width, room.height or h
 	end } --: is(arrange, elements.LayoutManager)
-	-- Saves the content's preferred size for the popup. What a held one has beyond its width would lie in the room after it, which belongs to what follows.
+	-- Records the preferred size of the content for the popup. If the popup keeps its width, wider content is clipped, because it would
+	-- otherwise extend into the space of what comes after the popup.
 	local cut = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, room)
 		local child = children.get_child(1)
 		local narrow, width = child:measure_intrinsic_widths()
-		-- Logical pixels of the window, which are the popup's.
+		-- The logical pixels of the window are also those of the popup.
 		local most_w, most_h = win:get_available_size()
 		if most_w then width = max(narrow, min(width, most_w)) end
 		local w, h = child:measure(width, nil)
@@ -115,7 +108,7 @@ function M.open(o)
 	ui:update()
 	local popup, error_message = win:open_popup(create_popup_placement(o.placement, wants.w * win.scale, wants.h * win.scale, 0))
 	if not popup then
-		-- What it has read would go on telling it, and keep the whole window.
+		-- Otherwise, what the content has read would keep notifying it, and the whole window would stay in memory.
 		ui:close()
 		return nil, error_message
 	end
@@ -130,12 +123,13 @@ local function update_cursor(self)
 	self.options.set_cursor(self.input:get_cursor_shape())
 end
 
+-- Returns whether the event was for this popup.
 function AttachedPopup:handle_event(e)
 	--: is(e, windows.WindowEvent)
 	--: returns(Boolean)
 	local popup, input, tell = self.popup, self.input, self.options.on_pointer_event
 	if self.is_closed or e.discriminator == "key" or e.discriminator == "key_up" or e.discriminator == "modifier" or e.discriminator == "ime" or e.discriminator == "close" or e.discriminator == "focus" or e.discriminator == "decoration" then return false end
-	-- Drags and touches are handled elsewhere, wherever they are.
+	-- The window handles drags and touches, also those over the popup.
 	if e.discriminator == "drag" or e.discriminator == "touch_down" or e.discriminator == "touch_move" or e.discriminator == "touch_up" or e.discriminator == "touch_cancel" then return false end
 	if e.popup ~= popup then return false end
 	local left, top = popup:get_position()
@@ -164,11 +158,12 @@ function AttachedPopup:handle_event(e)
 		local how = { device = "mouse", is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, time_ms = e.time_ms } --: is(how, input_handlers.PointerModifiers)
 		if name and e.is_pressed then input:press_button(x, y, name, how) elseif name then input:release_button(x, y, name) end
 	elseif e.discriminator == "scroll" then
-		input:scroll_wheel(e.x / popup.scale, e.y / popup.scale, e.steps_y and e.steps_y * STEP or e.dy / popup.scale, e.steps_x and e.steps_x * STEP or e.dx / popup.scale)
+		input:scroll_wheel(e.x / popup.scale, e.y / popup.scale, e.steps_y and e.steps_y * WHEEL_STEP_PX or e.dy / popup.scale, e.steps_x and e.steps_x * WHEEL_STEP_PX or e.dx / popup.scale)
 	else return true end
 	return true
 end
 
+-- Returns whether the content handled the key.
 function AttachedPopup:handle_key(e)
 	--: is(e, controls.Key)
 	return self.input:press_key(e)
@@ -185,6 +180,8 @@ function AttachedPopup:get_focused_text_field()
 	return field, x, y
 end
 
+-- Returns the box of the popup in device pixels, relative to the top left corner of the window, or nil if the compositor hasn't reported it
+-- yet.
 function AttachedPopup:get_box()
 	--: returns(Optional(popups.Rect))
 	local popup = self.popup
@@ -193,6 +190,7 @@ function AttachedPopup:get_box()
 	return { x = x, y = y, w = ceil(self.w * self.window.scale), h = popup.h }
 end
 
+-- Adds the areas of the window that are behind the backgrounds of the popup, for backdrop.backdrop_renderer.
 function AttachedPopup:add_backdrop_areas(out)
 	--: is(out, List(backdrop_renderer.BackdropArea))
 	--: returns()
@@ -214,18 +212,23 @@ function AttachedPopup:set_placement(place)
 	self.popup:move(create_popup_placement(place, self.w * self.window.scale, self.h * self.window.scale, after * self.window.scale))
 end
 
+-- Returns whether get_box() returns the current box, and not one from before the popup was moved.
 function AttachedPopup:is_placement_confirmed()
 	--: returns(Boolean)
 	if self.is_closed or not self.popup:can_draw_frame() then return false end
 	return self.popup:is_placed() or self.options.now_ms() - self.placement_requested_at_ms >= PLACEMENT_TIMEOUT_MS
 end
 
+-- While is_held is true, the popup keeps its current width. Wider content is clipped, and beside narrower content the popup is empty.
 function AttachedPopup:hold_width(is_held)
 	--: is(is_held, Boolean)
 	--: returns()
 	self.held_width.w = is_held and self.w or nil
 end
 
+-- Reserves space after the popup for others that follow it. In logical pixels. This space counts when the compositor moves the popup onto
+-- the screen, but it's empty and lets pointer events through. The popup with this space is never wider than the available size, so that
+-- others without space there are moved onto the screen separately.
 function AttachedPopup:set_trailing_space(by)
 	--: is(by, Number)
 	--: returns()
@@ -252,7 +255,7 @@ function AttachedPopup:draw_if_changed()
 	if not list then return end
 	popup:present_frame(list, changed)
 	self.input:update_hover()
-	-- Another element may lie under the pointer now.
+	-- Another element may be under the pointer now.
 	if self.is_pointer_inside then update_cursor(self) end
 end
 

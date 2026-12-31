@@ -1,22 +1,6 @@
--- Help while typing in a field (ui.text_field): marked problems, suggestions for how it goes on, and explanations, from any number of Helpers (writing.language_assistant). This is its state and what the keys do;
--- ui.help_popup shows the popup, and ui.element_tree the marks.
---
---   field_help.new({ on, tools, name, wants, say, told, visit }) -> help, for ui.text_field's help_with. on: the text (text.edit). name: what the Helpers call it, as in their changes. wants(): the settings now
---     say(text): tells the user. told(): the marks or the popup have changed
---     elsewhere(changes): makes changes in several files, which the user sees first; nil: such changes aren't offered. They have the paths of other files as names, if the folder of the Helper is known
---     visit(spots, title): goes to the only TextSpot, or lets the user choose one of several; nil: only what is in this text can be gone to
---   help:add(helper, name, folder, waits) -> remove(). name: what this Helper calls the text; nil: as all do. The rest is as writing.assisted_text's, as is help:ask_again(helper)
---   help:edits(): the text is going to be edited
---   help:marks(from, to) -> the problems to mark in these bytes, sorted. {}: the user doesn't want any
---   help:can(what) -> whether this command makes sense now: "problems", "complete", "explain", "fix", "definitions", "uses"
---   help:next_problem(by), help:complete(), help:explain(), help:fix(), help:go_to_definition(), help:list_uses(): the commands
---   help.popup: the Popup, or nil. at: the byte that it's about. texts: what it says. items: what can be chosen, active: the index of the current one, 0: none
---     has_keys: whether Up, Down, Enter and Tab are for the items
---     help:choose(index), help:close_popup()
---   For the field: help:typed(text) after something was typed, help:touched() after any change to the text or the selection, help:key(e) and help:takes(e): whether a key is for the popup,
---     help:hover(at, text): the pointer is over this byte, nil: over none. text: what stands there instead, as Markdown, if it's more than its own words, such as folded lines. help:hold(whether): the pointer is over the popup, which stays then
---   help:says() -> the popup in words, for a screen reader; "": there is none. field_help.plain(text): Markdown as text. field_help.said(one): one of texts with its kind
---   help.changes: whoever shows the popup reads it. help:close()
+-- Help while the user types in a field: marks problems, suggests completions, and explains what the text means, based on any number of
+-- assistants (writing.language_assistant). This module contains the state and handles the keys. ui.help_popup displays the popup, and
+-- ui.element_tree the marks. Pass the result of new() to Field:set_help().
 local change_tracking = require("object_store.change_tracking")
 local text_edit = require("text.edit")
 local assisted_text = require("writing.assisted_text")
@@ -29,38 +13,51 @@ local M = {}
 
 local max, min = math.max, math.min
 
--- HOVER_MS: how long the pointer rests before something is explained. LEAVE_MS: how long the popup stays after the pointer has left, so that the pointer can reach it (WCAG 2.2, 1.4.13). PAGE: the items that Page Up and Page Down move by.
+-- In milliseconds. EXPLANATION_DELAY_MS: how long the pointer has to rest before an explanation appears. POPUP_CLOSE_DELAY_MS: how long the
+-- popup stays after the pointer has left the text, so that the pointer can reach it (WCAG 2.2, 1.4.13). ITEMS_PER_PAGE: by how many items
+-- Page Up and Page Down move.
 local EXPLANATION_DELAY_MS, POPUP_CLOSE_DELAY_MS, ITEMS_PER_PAGE = 450, 350, 8
--- After so long without an answer, the user is told that somebody looks for it.
+-- If the assistants need longer than this, a message tells the user that they are still searching.
 local SEARCH_MESSAGE_DELAY_MS = 700
--- The most bytes of a word that is completed.
+-- The maximum length of a word that is completed.
 local MAX_WORD_BYTES = 200
 
--- problems: marked, and explained under the pointer. completion: suggestions appear while typing. explanations: what is under the pointer is explained. The commands work without these, except that nothing is marked without problems.
+-- should_mark_problems: mark problems, and explain them when the pointer is over them. The commands work regardless of these settings,
+-- except that nothing is marked if should_mark_problems is false.
 --: HelpSettings = { should_mark_problems = Boolean, should_suggest_while_typing = Boolean, should_explain_on_hover = Boolean }
+-- document_name: what the assistants call the text, also in their changes. get_help_settings: returns the current settings.
+-- on_help_changed: called when the marks, the popup or the available features have changed.
+-- review_multi_file_changes: lets the user review changes that affect other files, which have the paths of these files as names if the
+-- folder of the assistant is known. nil: such changes aren't offered.
+-- visit_locations(locations, title): goes to the location if there is only one. Otherwise lets the user choose. nil: only locations in this
+-- text are supported.
 --: FieldHelpOptions = {
 --:   edited_text = text_edit.Text, event_loop = results.EventLoop, document_name = String, get_help_settings = Function({}, { HelpSettings }),
 --:   show_message = Function({ String }, {}), on_help_changed = Function({}, {}),
 --:   review_multi_file_changes = Optional(Function({ List(language_assistant.TextChange) }, {})),
 --:   visit_locations = Optional(Function({ List(TextLocation), String }, {})),
 --: }
--- A place that somebody can go to. spot_path: of its file; nil: it's in this text
+-- spot_path: the path of the file, nil for this text.
 --: TextLocation = { spot_path = Optional(String), spot_place = language_assistant.TextPlace }
--- kind: of a problem, else nil.
+-- problem_kind: nil if it isn't about a problem.
 --: PopupText = { problem_kind = Optional(language_assistant.ProblemKind), text = String }
 --: PopupItem = { label = String, explanation = Optional(String), text_changes = List(language_assistant.TextChange) }
+--: HelpFeature = OneOf("problems", "complete", "explain", "fix", "definitions", "uses")
 --: PopupKind = OneOf("completion", "fixes", "about")
--- to: the end of what it's about. caret: where the caret was when it was opened, or after the last typed letter. is_called: the user asked for it with a command. by_pointer: it belongs to the pointer and not to the caret.
+-- start_byte, end_byte: the range that it's about. caret_byte: the position of the caret when the popup opened, or after the last typed
+-- letter.
+-- active_item_index: 0 if no item is active. captures_item_keys: Up, Down, Enter and Tab are for the items.
+-- was_opened_by_pointer: it closes when the pointer moves away, and not when the caret does.
 --: HelpPopupContent = {
 --:   kind = PopupKind, start_byte = Number, popup_texts = List(PopupText), popup_items = List(PopupItem), active_item_index = Number, captures_item_keys = Boolean, caret_byte = Number,
 --:   was_requested_by_command = Boolean, was_opened_by_pointer = Boolean, end_byte = Number,
 --: }
--- As ui.control's Key.
+-- The fields of control.Key that are needed here.
 --: Key = { key_name = Optional(String), is_shift_pressed = Boolean, is_ctrl_pressed = Boolean, is_alt_pressed = Boolean, is_super_pressed = Boolean }
 
--- Not only the color says what kind of problem it is.
+-- The color must not be the only sign of the kind of a problem.
 local PROBLEM_LABELS_BY_KIND = { mistake = "Error", doubt = "Warning", hint = "Hint" } --: is(PROBLEM_LABELS_BY_KIND, Map(String, String))
--- An explanation is cut after so many bytes.
+-- Longer explanations are cut off.
 local MAX_EXPLANATION_BYTES = 1200
 
 local function convert_markdown_to_text(markdown)
@@ -69,7 +66,7 @@ local function convert_markdown_to_text(markdown)
 	return short_markdown.plain(markdown, MAX_EXPLANATION_BYTES)
 end
 
--- Only an explanation is Markdown: the message of a problem can have a "*" or "_" that means itself.
+-- Only explanations are in Markdown. The message of a problem can contain a literal "*" or "_".
 local function format_popup_text(popup_text)
 	--: is(popup_text, PopupText)
 	--: returns(String)
@@ -90,14 +87,15 @@ function M.new(options)
 	local on, told = options.edited_text, options.on_help_changed
 	local all = assisted_text.new({ event_loop = options.event_loop, content = function() return on.content end, on_problems_changed = told })
 	local popup, stop, hovered = nil, do_nothing, nil --: is(popup, Optional(HelpPopupContent)); is(stop, Function({}, {})); is(hovered, Optional(Number))
-	-- stop: ends the question that the next popup waits for. moves: another number each time that the pointer moves to something else.
+	-- cancel_request: cancels the request whose result opens the next popup. hover_change_count: changes whenever the pointer moves to
+	-- something else.
 	local self = setmetatable({ options = options, edited_text = on, assisted_text = all, popup = popup, cancel_request = stop, hovered_byte = hovered, hover_change_count = 0, is_popup_hovered = false, has_unhandled_edit = false, stop_following_edits = do_nothing, changes = change_tracking.new() }, Help)
 	self.stop_following_edits = on:follow(function(from, to, text)
 		all:replaced(from, to, text)
 		self.has_unhandled_edit = true
 		local open = self.popup
 		if not open then return end
-		-- What is suggested stays right while the word is typed on, until the Helpers have said what fits now.
+		-- The previous suggestions stay valid while the user continues the word, until the assistants have returned new ones.
 		local by, is_lost = #text - (to - from), false
 		for _, item in ipairs(open.popup_items) do
 			for _, change in ipairs(item.text_changes) do
@@ -113,25 +111,28 @@ function M.new(options)
 	return self
 end
 
+-- Adds an assistant and returns a function that removes it. document_name: what this assistant calls the text. nil: the name from the
+-- options. folder_path, should_wait: as in writing.assisted_text.
 function Help:add_helper(assistant, document_name, folder_path, should_wait)
 	--: is(assistant, language_assistant.LanguageAssistant); is(document_name, Optional(String)); is(folder_path, Optional(String)); is(should_wait, Optional(Boolean))
 	--: returns(Function({}, {}))
 	local remove = self.assisted_text:add_assistant(assistant, document_name or self.options.document_name, folder_path, should_wait)
 	if self.edited_text.can_change then self.assisted_text:need() end
-	-- What can be done may be another now.
 	self.options.on_help_changed()
 	return remove
 end
 
+-- As ask_again() in writing.assisted_text.
 function Help:request_problems_again(assistant)
 	--: is(assistant, Optional(language_assistant.LanguageAssistant))
 	--: returns()
 	self.assisted_text:ask_again(assistant)
 end
 
+-- Must be called when a read-only text becomes editable.
 function Help:prepare_for_editing() self.assisted_text:need() end
 
--- The same changes, with the names that hold for all Helpers: of this text its own, and of others their paths.
+-- Returns the changes with names that are independent of the assistant: document_name for this text, and paths for other files.
 local function rename_text_changes(self, all, by)
 	--: is(self, Help); is(all, List(language_assistant.TextChange)); is(by, assisted_text.Line)
 	--: returns(List(language_assistant.TextChange))
@@ -142,6 +143,7 @@ local function rename_text_changes(self, all, by)
 	return text_changes
 end
 
+-- Returns the problems to mark in a range, sorted. The list is empty if the user has turned marks off.
 function Help:marks(start_byte, end_byte)
 	--: is(start_byte, Number); is(end_byte, Number)
 	--: returns(List(assisted_text.LocatedProblem))
@@ -149,8 +151,9 @@ function Help:marks(start_byte, end_byte)
 	return self.assisted_text:problems_between(start_byte, end_byte)
 end
 
+-- Returns whether a command makes sense at the moment.
 function Help:is_feature_available(feature)
-	--: is(feature, String)
+	--: is(feature, HelpFeature)
 	--: returns(Boolean)
 	if not self.assisted_text:has_assistants() then return false end
 	if feature == "problems" then return self.options.get_help_settings().should_mark_problems end
@@ -188,7 +191,7 @@ local function create_problem_texts(located_problems)
 	return out
 end
 
--- Whether all of these changes can be made from here.
+-- Returns whether all of these changes can be applied from here.
 local function can_apply_changes(self, all)
 	--: is(self, Help); is(all, List(language_assistant.TextChange))
 	--: returns(Boolean)
@@ -197,7 +200,7 @@ local function can_apply_changes(self, all)
 	return true
 end
 
--- told: the fixes for what is wrong at this place, once they are known.
+-- callback: receives the fixes for the problems at a position when they are known.
 local function find_fixes(self, at, callback)
 	--: is(self, Help); is(at, Number); is(callback, Function({ List(assisted_text.LocatedProblem), List(PopupItem) }, {}))
 	--: returns(Function({}, {}))
@@ -232,6 +235,7 @@ local function find_fixes(self, at, callback)
 	end
 end
 
+-- Returns the byte range of the word around an offset.
 function Help:get_word_range_at(byte_offset)
 	--: is(byte_offset, Number)
 	--: returns(Number, Number)
@@ -241,7 +245,7 @@ function Help:get_word_range_at(byte_offset)
 	return byte_offset - #(before or ""), byte_offset + #(after or "")
 end
 
--- What is known about a place: its problems at once, and what the Helpers say about it when that comes.
+-- Shows the problems at a position immediately, and adds the explanation of the assistants when it arrives.
 local function show_information(self, at, by_pointer, with_explanation)
 	--: is(self, Help); is(at, Number); is(by_pointer, Boolean); is(with_explanation, Boolean)
 	--: returns()
@@ -251,7 +255,7 @@ local function show_information(self, at, by_pointer, with_explanation)
 	local from, to = self:get_word_range_at(at)
 	local popup = { kind = "about", start_byte = first and first.from_byte or from, end_byte = first and first.to_byte or to, popup_texts = create_problem_texts(located_problems), popup_items = {}, active_item_index = 0, captures_item_keys = false, caret_byte = self.edited_text.caret, was_requested_by_command = not by_pointer, was_opened_by_pointer = by_pointer } --: is(popup, HelpPopupContent)
 	local function shown_now()
-		-- It was closed meanwhile.
+		-- The popup was closed in the meantime.
 		if self.popup ~= popup and #popup.popup_texts > 0 then return end
 		local texts = create_problem_texts(located_problems)
 		for _, one in ipairs(explained) do texts[#texts + 1] = one end
@@ -284,6 +288,7 @@ local function show_information(self, at, by_pointer, with_explanation)
 	end
 end
 
+-- Moves the caret to the next problem (1) or the previous one (-1) and explains it.
 function Help:select_adjacent_problem(direction)
 	--: is(direction, Number)
 	--: returns()
@@ -322,7 +327,8 @@ end
 
 -- Places -------------------------------------------------------------------------------------
 
--- find(text, at, told): asks one Helper for places, or nil if it can't. none: said if there are none. title: of the list of several.
+-- find(text, position, callback): asks one assistant for locations. Returns nil if the assistant doesn't support this. none: the message if
+-- there are no locations. title: that of the list if there are several.
 local function find_locations(self, title, none, find)
 	--: is(self, Help); is(title, String); is(none, String)
 	--: is(find, Function({ language_assistant.OpenText, Number, results.ResultCallback(List(language_assistant.TextPlace)) }, { Optional(results.Operation) }))
@@ -412,7 +418,7 @@ local function request_completions(self, is_called)
 				items[#items + 1] = { label = completion.label, explanation = completion.explanation, text_changes = text_changes }
 			end
 		end
-		-- What is there already isn't suggested, unless the user asks.
+		-- Don't suggest what is already in the text, unless the user has asked for suggestions.
 		local only = #items == 1 and items[1]
 		local change = only and only.text_changes[1]
 		if change and not is_called and on:get_text_range(change.from_byte, change.to_byte) == change.text then items = {} end
@@ -436,6 +442,7 @@ function Help:show_completions()
 	if has_single_caret(self) then request_completions(self, true) end
 end
 
+-- Must be called after the user has typed something.
 function Help:handle_typed_text(typed_text)
 	--: is(typed_text, String)
 	--: returns()
@@ -443,7 +450,7 @@ function Help:handle_typed_text(typed_text)
 	if typed_text:find("^[%w_$\"']$") or typed_text:find("^[\128-\255]") then request_completions(self, false) end
 end
 
--- Only what goes on as the word was typed so far.
+-- Returns the items that match what the user has typed of the word so far.
 local function filter_items(self, popup)
 	--: is(self, Help); is(popup, HelpPopupContent)
 	--: returns(List(PopupItem))
@@ -453,6 +460,7 @@ local function filter_items(self, popup)
 	return items
 end
 
+-- Must be called after each change of the text or the selection.
 function Help:handle_field_change()
 	local popup, on, was_edited = self.popup, self.edited_text, self.has_unhandled_edit
 	self.has_unhandled_edit = false
@@ -465,6 +473,7 @@ function Help:handle_field_change()
 	request_completions(self, popup.was_requested_by_command)
 end
 
+-- Applies the changes of an item and closes the popup.
 function Help:apply_item(item_index)
 	--: is(item_index, Number)
 	--: returns()
@@ -490,7 +499,7 @@ function Help:apply_item(item_index)
 		if text_change.from_byte < ends or text_change.to_byte > on:length() then return end
 		parts[i] = { pos = text_change.from_byte, removed = on:get_text_range(text_change.from_byte, text_change.to_byte), inserted = text_change.text }
 		ends = text_change.to_byte
-		-- Behind what was put in where the caret is.
+		-- If the text at the caret was replaced, move the caret to the end of the new text.
 		if text_change.from_byte <= at and at <= text_change.to_byte then caret = text_change.from_byte + by + #text_change.text elseif text_change.to_byte < at then caret = caret + #text_change.text - (text_change.to_byte - text_change.from_byte) end
 		by = by + #text_change.text - (text_change.to_byte - text_change.from_byte)
 	end
@@ -499,6 +508,7 @@ function Help:apply_item(item_index)
 	self.options.on_help_changed()
 end
 
+-- Returns the content of the popup as text for screen readers, or "" if there is no popup.
 function Help:get_announcement()
 	--: returns(String)
 	self.changes:read("")
@@ -513,6 +523,7 @@ end
 
 -- Keys and the pointer -----------------------------------------------------------------------
 
+-- Returns whether a key is for the popup.
 function Help:should_capture_key(event)
 	--: is(event, Key)
 	--: returns(Boolean)
@@ -548,6 +559,8 @@ local function run_after_pointer_rest(self, ms, f)
 	self.options.event_loop.schedule(function() if self.hover_change_count == moves then f() end end, self.options.event_loop.now_ms() + ms)
 end
 
+-- Must be called when the pointer moves over the text. byte_offset: nil if it isn't over the text. replacement_markdown: explains what is
+-- displayed there instead of the text, such as folded lines.
 function Help:handle_pointer_hover(byte_offset, replacement_markdown)
 	--: is(byte_offset, Optional(Number)); is(replacement_markdown, Optional(String))
 	--: returns()
@@ -569,6 +582,7 @@ function Help:handle_pointer_hover(byte_offset, replacement_markdown)
 	end)
 end
 
+-- Must be called when the pointer enters or leaves the popup, which stays open while the pointer is over it.
 function Help:set_popup_hovered(is_hovered)
 	--: is(is_hovered, Boolean)
 	--: returns()

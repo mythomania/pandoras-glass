@@ -1,4 +1,5 @@
--- Layouts, as ordinary functions. Programs can write their own; nothing has to be registered.
+-- Layouts for elements (LayoutManager and ScrollingLayout in ui.elements). Programs can also create their own, which don't have to be
+-- registered.
 local controls = require("ui.control")
 local scroll_bars = require("ui.bar")
 local elements = require("ui.elements")
@@ -10,9 +11,9 @@ local M = {}
 
 local ceil, floor, max, min, huge = math.ceil, math.floor, math.max, math.min, math.huge
 
--- shares: by child number, its fraction of the remaining space; children without one get the size they need.
+-- flex_factors: by child index, the share of the remaining space. Children without a factor get the size that they need.
 
--- Children below each other.
+-- Returns a layout that places children below each other.
 function M.create_column_layout(gap_px, flex_factors)
 	--: is(gap_px, Number)
 	--: is(flex_factors, Optional(List(Number)))
@@ -52,7 +53,8 @@ function M.create_column_layout(gap_px, flex_factors)
 	}
 end
 
--- Three children: one that is always visible; one that fills the rest; and one beside that, with width `wide`, or below it if there is less space than `least`. All of them have a fixed height then.
+-- Returns a layout for three children: a header, the main content, and a sidebar with this width. The sidebar is beside the main content,
+-- or below it if the available width is less than min_two_column_width_px. The main content and the sidebar have a fixed height.
 function M.create_sidebar_layout(width, min_two_column_width_px)
 	--: is(width, Number)
 	--: is(min_two_column_width_px, Number)
@@ -83,8 +85,8 @@ function M.create_sidebar_layout(width, min_two_column_width_px)
 	}
 end
 
--- Children side by side in reading direction, vertically centered. If there isn't enough space, they get narrower,
--- each in proportion to how much it can shrink.
+-- Returns a layout that places children beside each other in reading direction, vertically centered. If there isn't enough space, each
+-- child gets narrower in proportion to how much it can shrink.
 function M.create_row_layout(gap_px, flex_factors)
 	--: is(gap_px, Number)
 	--: is(flex_factors, Optional(List(Number)))
@@ -131,7 +133,7 @@ function M.create_row_layout(gap_px, flex_factors)
 	}
 end
 
--- The last child determines the size, with a margin around it; the others are behind it and fill that size.
+-- Returns a layout in which the last child with a padding determines the size, and the others fill the whole area behind it.
 function M.create_padded_layout(horizontal_padding_px, vertical_padding_px)
 	--: is(horizontal_padding_px, Number)
 	--: is(vertical_padding_px, Number)
@@ -159,11 +161,12 @@ function M.create_padded_layout(horizontal_padding_px, vertical_padding_px)
 	}
 end
 
--- For a view: items below each other. Starts at an item whose position is known and continues in both directions until the view is
--- full. So it doesn't need the heights of invisible items, and visible items don't move when such a height turns out to be
--- different. While scrolling, it measures at most one view height of the skipped items. The rest is assumed to have their average
--- height, because nothing that was visible before remains visible anyway.
--- lead, tail: space before the first and after the last item, which scrolls with them.
+-- Places the items of a view below each other. Starts at an item whose position is known, and continues in both directions until the view
+-- is full. So the heights of invisible items don't have to be known, and visible items don't move when such a height turns out to be
+-- different.
+-- While scrolling, it measures the skipped items for at most one view height. It assumes that the others have the average height of these,
+-- because nothing that was visible before stays visible anyway.
+-- leading_space_px, trailing_space_px: scroll with the items.
 local function place_visible_lines(children, space, first_index, first_offset_px, leading_space_px, trailing_space_px)
 	--: is(children, elements.LayoutChildren)
 	--: is(space, elements.AvailableSpace)
@@ -198,7 +201,7 @@ local function place_visible_lines(children, space, first_index, first_offset_px
 		while first_index <= count and y < height do
 			local child = children.get_child(first_index)
 			local w, h = child:measure(space.width, nil)
-			-- Narrower items are aligned to the side where reading starts.
+			-- Narrower items are aligned with the side where reading starts.
 			child:set_position(space.is_right_to_left and space.width - w or 0, y)
 			y, first_index, past, passed = y + h, first_index + 1, past + h, passed + 1
 			if past >= height and y < 0 then
@@ -209,12 +212,12 @@ local function place_visible_lines(children, space, first_index, first_offset_px
 		end
 		if first_index > count then y = y + trailing_space_px + (space.max_overscroll_after or 0) end
 		if y >= height or first == 1 and first_offset >= leading_space_px then return first, first_offset end
-		-- The content ends above the bottom of the view although there is more above.
+		-- The content ends above the bottom of the view, although there is more above.
 		first_index, first_offset_px = first, first_offset + height - y
 	end
 end
 
--- columns(room) -> the number of columns.
+-- columns: returns the number of columns for a size.
 local function create_key_navigation(columns)
 	--: is(columns, Function({ elements.AvailableSpace }, { Number }))
 	--: returns(Function({ String, elements.AvailableSpace, Number, Number, Number }, { Optional(Number) }))
@@ -223,7 +226,7 @@ local function create_key_navigation(columns)
 	end
 end
 
--- Several items side by side, as an item for lines(). below: the space below it.
+-- Several items beside each other, as one item for place_visible_lines(). It includes the space below the row.
 local ItemRow = {}
 ItemRow.__index = ItemRow
 
@@ -254,7 +257,7 @@ function ItemRow:set_position(_, y)
 	--: returns()
 	for i = self.first, self.last do
 		local column = i - self.first
-		-- Items narrower than the column are aligned to the side where reading starts.
+		-- Items that are narrower than the column are aligned with the side where reading starts.
 		local child = self.items.get_child(i)
 		local w = child:measure(self.w, self.high)
 		child:set_position((self.rtl and self.n - 1 - column or column) * (self.w + self.gap) + (self.rtl and self.w - w or 0), y)
@@ -271,9 +274,9 @@ local function layout_child_from_item_row(line)
 	return line
 end
 
--- For a view: items in as many equal columns of at least `least` as fit, each row as high as
--- its highest item; without `least`, a single column. ui.layouts.tile_grid and ui.layouts.column do the same for few items.
--- lead, tail: space above and below all of them.
+-- Returns a layout for a view with columns of the same width, as many as fit with this minimum width. Each row is as high as its highest
+-- item. min_column_width_px: nil for a single column. ui.layouts.tile_grid and ui.layouts.column do the same for small numbers of elements
+-- that don't scroll.
 function M.create_scrolling_grid_layout(min_column_width_px, gap_px, leading_space_px, trailing_space_px)
 	--: is(min_column_width_px, Optional(Number))
 	--: is(gap_px, Number)
@@ -306,20 +309,20 @@ function M.create_scrolling_grid_layout(min_column_width_px, gap_px, leading_spa
 	end }
 end
 
--- For a view with a single item that can be larger than the view, such as a text: at least as high as the view.
+-- For a view with a single item that can be larger than the view, such as a text. The item is at least as high as the view.
 M.single_item_layout = { place_visible_items = function(items, room, _, offset)
 	if items.count == 0 then return 1, 0 end
 	local child, height = items.get_child(1), room.height or 0
 	local _, h = child:measure(room.width, room.height)
-	-- Never beyond its beginning, as a text with a gap above it looks wrong.
+	-- Never scroll above the start, because a gap above a text looks wrong.
 	offset = max(min(offset, 0), min(0, height - h) - (room.max_overscroll_after or 0))
 	child:set_position(0, offset)
 	return 1, offset
 end, find_item_delta_for_key = function() return nil end }
 --: is(M.single_item_layout, elements.ScrollingLayout)
 
--- For the view of a plane, whose only item is as large as the scaled plane. w, h: in the plane's units; across: the horizontal
--- scroll bar; path: of the view; on(): the marks on the plane.
+-- Returns the layout for the view of a plane. Its only item is as large as the scaled plane. content_width, content_height: in units of the
+-- plane. view_path: identifies the view for the horizontal scroll bar. get_plane_content: returns the marks on the plane.
 function M.create_plane_layout(plane, content_width, content_height, horizontal_scroll_bar, view_path, get_plane_content)
 	--: is(plane, zoomable_planes.PlaneView)
 	--: is(content_width, Number)
@@ -338,7 +341,7 @@ function M.create_plane_layout(plane, content_width, content_height, horizontal_
 		if from then x, horizontal_scroll_bar.requested_visible_start = room.is_right_to_left and room.width - width + from * width or -from * width, nil end
 		local left, top
 		left, top, room.horizontal_scroll_position = plane:update_layout(content_width, content_height, all, room.is_right_to_left, x, offset)
-		-- put() may have changed the scale.
+		-- update_layout() may have changed the scale.
 		width, height = plane:compute_scaled_size(content_width, content_height, all)
 		local child = items.get_child(1)
 		child:measure(width, height)
@@ -348,7 +351,8 @@ function M.create_plane_layout(plane, content_width, content_height, horizontal_
 	end, find_item_delta_for_key = function() return nil end }
 end
 
--- The content of a plane: its picture below all others, which are placed at these positions. w, h: of the plane.
+-- Returns the layout for the content of a plane: the first child is the picture, and the others are placed in these areas above it.
+-- plane_width, plane_height: in units of the plane.
 function M.create_plane_content_layout(areas, plane_width, plane_height)
 	--: is(areas, List(zoomable_planes.PlaneArea))
 	--: is(plane_width, Number)
@@ -381,7 +385,7 @@ M.scrolling_list_layout = { place_visible_items = function(items, room, index, o
 end }
 --: is(M.scrolling_list_layout, elements.ScrollingLayout)
 
--- Positions a group above the others, limited to the bounds of the UI.
+-- The following functions place an overlay (OverlayPlacement.measure_and_place). They keep it within the bounds of the UI.
 
 local function place_within_ui(child, width, height, x, y, space)
 	--: is(child, elements.LayoutChild)
@@ -406,7 +410,7 @@ local function measure_overlay(child, min_width, space)
 	return cw, ch
 end
 
--- Below the element it belongs to, or above if there's only space there; at least as wide as that element.
+-- Places it below the element that it belongs to, or above it if there is only space there. It's at least as wide as that element.
 function M.place_below(child, anchor_box, space)
 	--: is(child, elements.LayoutChild)
 	--: is(anchor_box, controls.Box)
@@ -418,7 +422,7 @@ function M.place_below(child, anchor_box, space)
 	place_within_ui(child, w, h, space.is_right_to_left and anchor_box.x + anchor_box.width - w or anchor_box.x, y, space)
 end
 
--- After the element in reading direction, or before it if there's only space there: for submenus.
+-- Places it after the element in reading direction, or before it if there is only space there. For submenus.
 function M.place_beside(child, anchor_box, space)
 	--: is(child, elements.LayoutChild)
 	--: is(anchor_box, controls.Box)
@@ -431,7 +435,7 @@ function M.place_beside(child, anchor_box, space)
 	place_within_ui(child, w, h, x, anchor_box.y, space)
 end
 
--- With its corner at a point in the element: for context menus.
+-- Returns a function that places its corner at a point relative to the element. For context menus.
 function M.create_placement_at_point(x, y)
 	--: is(x, Number)
 	--: is(y, Number)

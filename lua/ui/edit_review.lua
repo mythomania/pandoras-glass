@@ -1,25 +1,8 @@
--- Edits that are proposed for one or several texts (text.edit_set), looked at before they are made: a list of them by text, each with a checkbox, and the text of the selected one as it would become, compared with
--- what it is now. As parts of a page, which its owner puts together. Nothing is changed here: applying is up to the owner.
+-- Lets the user review proposed edits of one or several texts (text.edit_set) before they are applied: a list of the edits by text, each
+-- with a checkbox, and a preview that compares the text of the selected row with the result. It creates parts of a page and doesn't apply
+-- anything itself.
 --
---   edit_review.new(options) -> own. options:
---     set; now_ms; kept: from ui.persistent_state
---     name(address) -> how a text is called in the list
---     colors(index, read) -> the text that read() returns in a writing.syntax_highlighter, as the text of that index in the set; or nil
---     code(index) -> what its lines are written with (fields.Code), or nil if it isn't code
---     open(entry): Enter or a double press on the row of that entry; nil: nothing
---   own:active() -> the entry whose row is active, or nil
---     proposes: false: only the places are shown, without checkboxes, and in the text as it is. nil: true
---   own:propose(so): changes that. own.set; own:chosen() -> which entries are chosen (edit_set.Chosen); at first all of them
---   own:choose(entries, so): the entries of these indices are chosen from now on, or not
---   own:show(row): selects a row of the list, by its key
---   own:replace(set, left_out): the same proposal for texts that have changed, as edit_set.moved returns it
---   own:add(texts, entries): more of them, after those that are there, which stay as they are. In the entries, 1 is the first of all texts of the set. They're chosen
---   own:changed(): the replacements or labels of entries of own.set were changed, and nothing else
---   own:status() -> such as "3 of 5 changes in 2 files"; own:trouble() -> why what is chosen can't be applied, or nil
---   own:main(), own:side() -> for things.Page; own:side(row_look): row_look: of the rows of the list (things.Table); nil if there are no edits, as a page has nothing beside a main that is only a line
---   own:close()
---   edit_review.line(content, from, to, replacement) -> how the line with these bytes is called if they become that
--- The page's look needs a rule "box", since without one a checkbox that isn't checked shows nothing.
+-- The style sheet of the page needs a rule for "box". Without it, unchecked checkboxes would be invisible.
 local change_tracking = require("object_store.change_tracking")
 local list_selections = require("ui.choice")
 local syntax_highlighter = require("writing.syntax_highlighter")
@@ -36,15 +19,19 @@ local page_description = require("ui.page_description")
 
 local M = {}
 
--- How much of a line is shown in the list, and how much of it before the edit, in bytes.
+-- In bytes: how much of a line the list shows, and how much of that is before the edit.
 local MAX_LINE_BYTES, MAX_BYTES_BEFORE_EDIT = 200, 60
 
+-- get_text_name(address): returns what a text is called in the list. create_highlighting_session(text_index, get_text): returns the syntax
+-- highlighting for a text, or nil. get_code_options(text_index): returns nil if the text isn't code.
+-- open_entry(entry_index): called for Enter or a double press on a row. nil: nothing happens.
+-- is_proposal: if false, only the places are shown, in the current text and without checkboxes. true by default.
 --: EditReviewOptions = {
 --:   edit_set = edit_sets.EditSet, now_ms = Function({}, { Number }), ui_state = persistent_state.UiState, get_text_name = Function({ String }, { String }),
 --:   create_highlighting_session = Function({ Number, Function({}, { String }) }, { Optional(syntax_highlighter.HighlightingSession) }),
 --:   get_code_options = Function({ Number }, { Optional(text_fields.CodeOptions) }), is_proposal = Optional(Boolean), open_entry = Optional(Function({ Number }, {})),
 --: }
--- text: its index. at, count: which one it is of how many on its level. entry: nil for the row of the text itself. part: the first one of the entry in that text.
+-- entry_index: nil for the row of the text itself. edit_part: the first part of the entry in this text.
 --: ReviewRow = { text_index = Number, entry_index = Optional(Number), edit_part = Optional(edit_sets.EditPart), sibling_index = Number, sibling_count = Number }
 
 local EditReview = {}
@@ -92,7 +79,7 @@ local function index_rows(self)
 	self.row_keys, self.rows_by_key, self.row_index_by_key, self.rows_by_text = keys, rows, index_of, by_text
 end
 
--- The label beside the checkbox, also where it takes several lines.
+-- Places the label beside the checkbox, also if it needs several lines.
 local CHECKBOX_LAYOUT = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, area_names_by_row = { { "check", "text" } } } --: is(CHECKBOX_LAYOUT, layout_styles.LayoutStyle)
 local TEXT_ROW_STYLE = { layout = CHECKBOX_LAYOUT } --: is(TEXT_ROW_STYLE, style_sheets.StyleRule)
 local ENTRY_ROW_STYLE = { padding_inline_start_rem = 1.25, layout = CHECKBOX_LAYOUT } --: is(ENTRY_ROW_STYLE, style_sheets.StyleRule)
@@ -133,7 +120,7 @@ function M.new(options)
 		if self.is_proposal and (e.key_name == "space" or e.text == " ") and not e.is_ctrl_pressed and not e.is_alt_pressed then
 			local all = list and list:list_selected_keys() or {}
 			if #all == 0 then return false end
-			-- What the first one becomes, all of them do.
+			-- All of them get the new state of the first one.
 			local so = self:get_checked_state(all[1] or "") ~= "true"
 			for _, key in ipairs(all) do self:set_entries_selected(self:list_entry_indices(key), so) end
 			return true
@@ -158,12 +145,12 @@ function M.new(options)
 			local place = { style_rule = PLAIN_STYLE, page_element = { discriminator = "group", key = "in", style_rule = own and own.entry_index and MATCH_STYLE or PLAIN_STYLE, children = { { discriminator = "text", key = "place", text = label } } } } --: is(place, page_description.TableCell)
 			return { place }
 		end
-		-- The label isn't part of it, so that a press there selects the row.
+		-- The checkbox doesn't include the label, so that a press on the label selects the row.
 		local check = { discriminator = "check", key = "on", text = "", accessible_name = label, checked_state = self:get_checked_state(key), set_checked = function(so) self:set_entries_selected(self:list_entry_indices(key), so) end } --: is(check, page_description.CheckboxElement)
 		local cell = { style_rule = PLAIN_STYLE, page_element = { discriminator = "group", key = "in", style_rule = own and own.entry_index and ENTRY_ROW_STYLE or TEXT_ROW_STYLE, children = { check, { discriminator = "text", key = "label", text = label } } } } --: is(cell, page_description.TableCell)
 		return { cell }
 	end
-	-- Kept, as a table with another function is shown anew.
+	-- Keep the function, because the table is created again if its function changes.
 	self.row = row
 	self.change_reader = change_tracking.reader(function() self:preview_active_row() end)
 	self:select_row(self.row_keys[2] or self.row_keys[1])
@@ -171,7 +158,7 @@ function M.new(options)
 	return self
 end
 
--- Shows the text of the row that is active, whenever that is another one.
+-- Shows the text of the active row if another row has become active.
 function EditReview:preview_active_row()
 	local reader, choice, active = self.change_reader, self.list_selection, nil --: is(active, Optional(String))
 	if not reader then return end
@@ -196,6 +183,7 @@ function EditReview:toggle_text_row(row_key)
 	self.changes:record_change("rows")
 end
 
+-- Returns the entries that belong to a row.
 function EditReview:list_entry_indices(row_key)
 	--: is(row_key, String)
 	--: returns(List(Number))
@@ -206,7 +194,7 @@ function EditReview:list_entry_indices(row_key)
 	return out
 end
 
--- "true", "false", or "mixed" for a text with only some of its entries.
+-- Returns "true", "false", or "mixed" for a text for which only some entries are selected.
 function EditReview:get_checked_state(row_key)
 	--: is(row_key, String)
 	--: returns(String)
@@ -216,6 +204,7 @@ function EditReview:get_checked_state(row_key)
 	return count == 0 and "false" or count == #all and "true" or "mixed"
 end
 
+-- Selects or deselects the entries with these indices.
 function EditReview:set_entries_selected(entry_indices, is_selected)
 	--: is(entry_indices, List(Number)); is(is_selected, Boolean)
 	--: returns()
@@ -229,12 +218,13 @@ function EditReview:set_proposal(is_proposal)
 	--: returns()
 	if self.is_proposal == is_proposal then return end
 	self.is_proposal = is_proposal
-	-- The preview is made anew, as it's another kind of text.
+	-- The preview has to show a different text, so it's created again.
 	self:close()
 	self:update_preview(self.list_selection.active_key)
 	self.changes:record_change("proposes")
 end
 
+-- Returns the entry of the active row, or nil.
 function EditReview:get_active_entry_index()
 	--: returns(Optional(Number))
 	self.list_selection.changes:read("active")
@@ -243,12 +233,13 @@ function EditReview:get_active_entry_index()
 	return row and row.entry_index
 end
 
+-- Returns the entries that would be applied. At first, these are all.
 function EditReview:get_selected_entries()
 	self.changes:read("chosen")
 	return self.selected_entries
 end
 
--- What is before and after these bytes in their line. Of a long line, only so much before that they can be seen.
+-- Returns the text before and after a range in its line. If the line is long, only includes so much before it that the range is visible.
 local function get_text_around(content, start_byte, end_byte)
 	--: is(content, String); is(start_byte, Number); is(end_byte, Number)
 	--: returns(String, String)
@@ -257,7 +248,7 @@ local function get_text_around(content, start_byte, end_byte)
 	local finish, before = content:find("\n", end_byte + 1, true) or #content + 1, content:sub(start + 1, start_byte):gsub("^%s+", "")
 	if #before > MAX_BYTES_BEFORE_EDIT then
 		before = before:sub(-MAX_BYTES_BEFORE_EDIT):gsub("^[\128-\191]+", "")
-		-- From the beginning of a word, if there is one.
+		-- Start at the beginning of a word if there is one.
 		before = "…" .. (before:match("%s(%S.*)$") or before)
 	end
 	return before, content:sub(end_byte + 1, math.min(finish - 1, end_byte + MAX_LINE_BYTES))
@@ -271,7 +262,7 @@ local function format_changed_line(content, start_byte, end_byte, replacement)
 	return line
 end
 
--- What a row is called: the text, what the entry says about itself, or the line as it would become.
+-- Returns the label of a row: the name of the text, the label of the entry, or the resulting line.
 function EditReview:get_row_label(row_key)
 	--: is(row_key, String)
 	--: returns(String)
@@ -295,7 +286,7 @@ function EditReview:select_row(row_key)
 	self.list_selection:set_active_key(row_key)
 end
 
--- Shows the text of this row, or the one that is shown already, with the entries that are chosen.
+-- Shows the text of a row with the selected entries. row_key: nil for the text that is already shown.
 function EditReview:update_preview(row_key)
 	--: is(row_key, Optional(String))
 	--: returns()
@@ -339,6 +330,7 @@ function EditReview:update_preview(row_key)
 	self.changes:record_change("shown")
 end
 
+-- Adds texts and entries after the existing ones, and selects them. In the entries, text 1 is the first text of the whole set.
 function EditReview:add_entries(texts, entries)
 	--: is(texts, List(edit_sets.EditedText)); is(entries, List(edit_sets.EditEntry))
 	--: returns()
@@ -354,12 +346,14 @@ function EditReview:add_entries(texts, entries)
 	if not self.preview_field then self:select_row(self.row_keys[2] or self.row_keys[1]) end
 end
 
+-- Must be called when the replacements or labels of existing entries have changed. Other changes of the edit set aren't supported.
 function EditReview:refresh()
 	self:update_preview(nil)
 	self.changes:record_change("rows")
 	self.changes:record_change("chosen")
 end
 
+-- Shows the same proposal for texts that have changed. The arguments are the results of edit_set.moved().
 function EditReview:replace_edit_set(new_edit_set, removed_entry_indices)
 	--: is(new_edit_set, edit_sets.EditSet); is(removed_entry_indices, List(Number))
 	--: returns()
@@ -381,6 +375,7 @@ function EditReview:replace_edit_set(new_edit_set, removed_entry_indices)
 	self.changes:record_change("chosen")
 end
 
+-- Returns a text such as "3 of 5 changes in 2 files".
 function EditReview:get_status_text()
 	self.changes:read("chosen")
 	self.changes:read("rows")
@@ -399,6 +394,7 @@ function EditReview:get_status_text()
 	return ("%s in %s"):format(count == all and (all == 1 and "1 change" or all .. " changes") or ("%d of %d changes"):format(count, all), texts == 1 and "1 file" or texts .. " files")
 end
 
+-- Returns why the selected entries can't be applied, or nil.
 function EditReview:find_error_message()
 	self.changes:read("shown")
 	return self.error_message
@@ -414,7 +410,7 @@ function EditReview:create_preview_element()
 	return { discriminator = "field", key = ("preview %d"):format(index), accessible_name = self.options.get_text_name(text.address), text_field = field, font_family = code and "fixed" or nil, should_indent_wrapped_lines = code ~= nil, has_line_numbers = code ~= nil }
 end
 
--- row_look: as things.Table has it, or nil for the one that the page has for rows.
+-- Returns the sidebar for the page, or nil if there are no edits. row_style_rule: that of the rows, nil for the rule of the page.
 function EditReview:create_side_panel(row_style_rule)
 	--: is(row_style_rule, Optional(style_sheets.StyleRule))
 	--: returns(Optional(page_description.GroupElement))
@@ -425,7 +421,7 @@ function EditReview:create_side_panel(row_style_rule)
 	return { discriminator = "group", key = "changes", accessible_name = self.edit_set.title, children = table_ }
 end
 
--- Ends what the preview needs; own:show begins it again.
+-- Releases what the preview uses. select_row() creates it again.
 function EditReview:close()
 	local field = self.preview_field
 	if field then

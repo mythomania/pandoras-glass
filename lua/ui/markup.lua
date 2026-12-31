@@ -1,17 +1,14 @@
--- Converts a description (ui.page_description) to HTML: elements with attributes, children and texts, as data. ui.page writes them
--- to a file. In a page, the same code determines the needed elements, so only the code that updates the DOM and
--- passes on events is written by hand. Because this file is also compiled to JavaScript, it can only use what lua/annotated_lua/page.lua supports.
+-- Creates HTML elements from a page description (ui.page_description), as data. ui.page writes them to a file. In browsers, the same code
+-- creates the elements, so that only the code that updates the DOM and handles events is written by hand. This file is therefore also
+-- compiled to JavaScript, and can only use what lua/annotated_lua/page.lua supports.
 --
---   markup.page(page, options) -> the content of the body
---   markup.thing(page, thing, options, before), markup.row(page, table, id, index, options, before): the same for one thing or row;
---     index: the number of the row; before: as given in `from` of the thing's or table's element
---   An element's `from` is what it was made from, for passing on events.
---   An id is the path of a thing, as in a window: the keys of its ancestors, and its own, separated by "/"; in a row also the
---   name of the cell. So ids are unique if no two siblings have the same key, and don't change when
---   other things are added or removed. The prefixes "main:", "side:" and "dialog:" stand for these parts of the page, and "menu:" for the menu of
---   the thing that follows; after "//" come the parts of that menu. Keys in ids never contain ":" and are never empty.
---   Links, menus of buttons, dialogs, unfolding, fields and checkboxes work without scripts. Context menus
---   exist, but need a script to open; screen readers also need one to know that a checkbox is partly checked.
+-- The id of an HTML element is the path of its page element, as in windows: the keys of its ancestors and its own key, separated by "/",
+-- and for table cells also the name of the cell. So ids are unique if siblings have different keys, and they stay the same when other
+-- elements are added or removed. The prefixes "main:", "side:" and "dialog:" stand for these parts of the page, and "menu:" for the menu of
+-- the element whose path follows. The parts of a menu come after "//". Encoded keys never contain ":" and are never empty.
+--
+-- Links, button menus, dialogs, collapsible sections, fields and checkboxes work without scripts. Context menus are part of the HTML but
+-- need a script to open. Screen readers need a script to know that a checkbox is partly checked.
 local object_fit_css = require("ui.object_fit_css")
 local style_sheets = require("ui.style_sheets")
 local zoomable_plane = require("ui.zoomable_plane")
@@ -20,10 +17,10 @@ local toolbar = require("ui.toolbar")
 
 local M = {}
 
--- address: the URL for the browser; w, h: the original size in CSS pixels.
+-- The URL for the browser, and the original size in CSS pixels.
 --: local Picture = object_fit_css.PictureResource
 
--- Attributes without a value have "".
+-- The name and the value. The value is "" for attributes without one.
 --: Attribute = { String, String }
 --: ElementOrigin = OneOf(
 --:   { discriminator = "thing", page_element = page_description.PageElement, id_prefix = String }, { discriminator = "item", item = page_description.MenuItem },
@@ -36,9 +33,14 @@ local M = {}
 --: HtmlText = { discriminator = "words", text = String }
 --: HtmlNode = OneOf(Element, HtmlText)
 
--- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.sandboxed_iframe). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas; is_written(name): or fills it with elements, so it's a <div>. rows(table) -> the first and the last row to include; the markup
--- states the total. is_unseen: as for the rows of ui.page_description' Table.
--- prefix: what all ids begin with. A page that has one is in an article, as one of several in a document.
+-- id_prefix: what all ids start with. A page with a prefix is written as an article, for documents with several pages.
+-- get_picture_resource: returns the picture with a name. is_picture_tiled: returns whether the picture of a plane is available in tiles,
+-- which a script adds to a <picture> element while the user scrolls.
+-- get_document_url: returns the address of a frame with a document, on the same server (pages.sandboxed_iframe). is_canvas_document:
+-- returns whether a script draws the document (page/drawn.js), so that it needs a canvas. is_script_document: returns whether a script
+-- creates the elements of the document, so that it needs a <div>.
+-- get_visible_rows: returns the first and the last row to include. The HTML also contains the total number.
+-- is_unseen: passed to TableElement.create_row_cells.
 --: MarkupOptions = {
 --:   id_prefix = Optional(String), get_picture_resource = Optional(object_fit_css.GetPictureResource), is_picture_tiled = Optional(Function({ String }, { Boolean })),
 --:   get_document_url = Optional(Function({ String }, { String })), is_canvas_document = Optional(Function({ String }, { Boolean })),
@@ -46,8 +48,8 @@ local M = {}
 --:   is_unseen = Optional(Boolean),
 --: }
 
--- Encodes a key as a part of an id: unique for each key, and without spaces, which ids can't contain. Most keys don't change.
--- "\0" is kept, because HTML can't contain it.
+-- Encodes a key as part of an id. The result is unique and contains no spaces, which ids don't support. Most keys stay the same. "\0" is
+-- kept because HTML can't contain it anyway.
 local function encode_key(key)
 	--: is(key, String)
 	--: returns(String)
@@ -70,7 +72,7 @@ local KEYBOARD_EVENT_KEYS = { ctrl = "Control", alt = "Alt", shift = "Shift", su
 for small, large in ("aA bB cC dD eE fF gG hH iI jJ kK lL mM nN oO pP qQ rR sS tT uU vV wW xX yY zZ"):gmatch("(%l)(%u)") do KEYBOARD_EVENT_KEYS[small] = large end
 for i = 1, 12 do KEYBOARD_EVENT_KEYS[("f%d"):format(i)] = ("F%d"):format(i) end
 
--- In the format of aria-keyshortcuts: the names of KeyboardEvent.key, with letters as printed on keys.
+-- Returns shortcuts in the format of aria-keyshortcuts: names from KeyboardEvent.key, with letters as on the keys.
 local function format_aria_shortcuts(keys)
 	--: is(keys, Optional(List(String)))
 	--: returns(String)
@@ -108,7 +110,7 @@ local function create_attribute_list()
 	--: is(list, List(Attribute))
 	return setmetatable({ list = list }, AttributeList)
 end
--- Attributes whose value is nil are left out.
+-- Does nothing if the value is nil.
 function AttributeList:add(name, value)
 	--: is(name, String)
 	--: is(value, Optional(String))
@@ -121,6 +123,7 @@ function AttributeList:add(name, value)
 	return self
 end
 
+-- Adds an attribute without a value if is_present is true.
 function AttributeList:add_if(name, is_present)
 	--: is(name, String)
 	--: is(is_present, Optional(Boolean))
@@ -128,7 +131,7 @@ function AttributeList:add_if(name, is_present)
 	return self:add(name, is_present and "" or nil)
 end
 
--- The class attribute: the names of the rule and the states.
+-- Returns the class attribute: the names of the style rule and of the states.
 local function format_class_names(style_rule, state_names)
 	--: is(style_rule, Optional(style_sheets.StyleRule))
 	--: is(state_names, Optional(List(String)))
@@ -141,8 +144,9 @@ local function format_class_names(style_rule, state_names)
 	return #names > 0 and table.concat(names, " ") or nil
 end
 
--- look: all rules. asks: the attributes of the last field that requests the focus. before: the prefix of the ids that are being
--- written. thing: creates the elements of a thing; here because things can be nested in each other.
+-- focused_attributes: the attributes of the last field that requests the focus. id_prefix: the prefix of the ids of the current children.
+-- create_nodes: creates the nodes of any page element. It's a field because the functions for the element kinds call it for the elements
+-- inside.
 --: MarkupWriter = {
 --:   style_sheet = style_sheets.StyleSheet, options = MarkupOptions, focused_attributes = Optional(AttributeList), id_prefix = String, is_in_list = Boolean,
 --:   create_nodes = Function({ MarkupWriter, page_description.PageElement }, { List(HtmlNode) }),
@@ -161,7 +165,7 @@ local function create_field_element(writer, page_element, id)
 	return page_element.is_search_field and create_element("search", {}, { input }) or input
 end
 
--- from: nil if it belongs to something else.
+-- element_origin: nil if the picture is a part of another element.
 local function create_picture_element(writer, picture_name, attribute_list, alternative_text, element_origin)
 	--: is(writer, MarkupWriter)
 	--: is(picture_name, String)
@@ -174,7 +178,7 @@ local function create_picture_element(writer, picture_name, attribute_list, alte
 	return create_element("img", attribute_list:add("src", picture.url):add("alt", alternative_text):add("width", ("%d"):format(picture.width)):add("height", ("%d"):format(picture.height)).list, {}, element_origin)
 end
 
--- The content of something that can be pressed. The text only gets its own element if there's something beside it.
+-- Returns the content of a button or link. The text only gets an element of its own if there is something beside it.
 local function create_button_content(writer, text, picture_name, has_symbol)
 	--: is(writer, MarkupWriter)
 	--: is(text, String)
@@ -187,8 +191,7 @@ local function create_button_content(writer, text, picture_name, has_symbol)
 	return picture_name and { create_picture_element(writer, picture_name, create_attribute_list(), "", nil), span } or { span }
 end
 
--- id: of the menu; top: of the outermost menu. Without a script, choosing an item closes all of them, unless
--- it's disabled.
+-- outermost_menu_id: without a script, choosing an item closes this menu with all submenus, unless the item is disabled.
 local function create_menu_element(writer, menu_items, accessible_name, menu_id, outermost_menu_id)
 	--: is(writer, MarkupWriter)
 	--: is(menu_items, List(page_description.MenuItem))
@@ -217,7 +220,7 @@ local function create_menu_element(writer, menu_items, accessible_name, menu_id,
 	return create_element("menu", { { "id", menu_id }, { "role", "menu" }, { "aria-label", accessible_name }, { "popover", "" } }, html_nodes)
 end
 
--- The elements of a menu, next to the one it belongs to.
+-- Returns the nodes of an element with those of its menu.
 local function create_nodes_with_menu(writer, html_node, list_menu_items, accessible_name, id)
 	--: is(writer, MarkupWriter)
 	--: is(html_node, HtmlNode)
@@ -230,15 +233,14 @@ local function create_nodes_with_menu(writer, html_node, list_menu_items, access
 end
 
 
--- The style of a plane's element, which base.css uses: its size, and the width at which it's shown.
--- The last waves and their outlines: the same one is asked for each time its slider moves.
+-- The most recent waveforms. The shape of the same one is needed whenever its slider moves.
 --: CachedWaveShape = {
 --:   waveform = toolbar.Waveform,
 --:   shape = String,
 --: }
 local cached_wave_shapes = {} --: is(cached_wave_shapes, List(CachedWaveShape))
--- The outline of a waveform as a CSS polygon() in shares of the slider: along the largest samples and back along the least ones; a thin line where the
--- sound is silent or not known.
+-- Returns the shape of a waveform as a CSS polygon() relative to the size of the slider. Silence and the part that isn't known yet are a
+-- thin line.
 function M.get_wave_shape(waveform)
 	--: is(waveform, toolbar.Waveform)
 	--: returns(String)
@@ -273,6 +275,7 @@ function M.get_wave_shape(waveform)
 	return shape
 end
 
+-- Returns the `style` attribute of a plane for BASE_CSS (ui.style_sheet_css): its size, and the width at which it's displayed.
 function M.format_plane_style(plane_element, get_picture_resource)
 	--: is(plane_element, page_description.PlaneElement); is(get_picture_resource, Optional(object_fit_css.GetPictureResource))
 	--: returns(String)
@@ -288,11 +291,11 @@ function M.format_plane_style(plane_element, get_picture_resource)
 	elseif plane.fit_mode == "cover" then wide = ("; scrollbar-width: none; --wide: max(100cqw, 100cqh * %d / %d)"):format(plane_element.content_width, plane_element.content_height)
 	elseif plane.fit_mode == "original" then wide = ("; --wide: %dpx"):format(plane_element.content_width)
 	elseif not plane.fit_mode then wide = ("; --wide: calc(%dpx * %d / 1000000)"):format(plane_element.content_width, math.floor(plane.scale * 1000000 + 0.5)) end
-	-- While an area is being drawn, touches draw instead of scrolling.
+	-- While the user selects an area, touches draw instead of scrolling.
 	return ("--w: %d; --h: %d"):format(plane_element.content_width, plane_element.content_height) .. wide .. (plane:is_selecting_area() and "; touch-action: none" or "") .. (plane_element.background_images and get_picture_resource and "; " .. object_fit_css.format_background_declarations(plane_element.background_images, get_picture_resource) or "")
 end
 
--- The style that positions something on a plane.
+-- Returns the `style` attribute that positions a box on a plane.
 local function format_plane_position(plane_element, box)
 	--: is(plane_element, page_description.PlaneElement)
 	--: is(box, zoomable_plane.PlaneArea)
@@ -310,7 +313,7 @@ local function create_mark_element(plane_element, mark, id_prefix)
 	local states, list = {}, plane_element.list_box
 	--: is(states, List(String))
 	for i, state in ipairs(mark.state_names or {}) do states[i] = state end
-	-- This has no ARIA equivalent, because it's hidden from screen readers.
+	-- ARIA has no equivalent, because the marks are hidden from screen readers.
 	if list and list.list_options.list_selection:is_key_selected(mark.key) then states[#states + 1] = "is-chosen" end
 	return create_element("span", create_attribute_list():add("id", id_prefix .. encode_key(mark.key)):add("class", format_class_names(mark.style_rule, states)):add("style", format_plane_position(plane_element, { x = mark.x, y = mark.y, width = mark.width, height = mark.height })).list, mark.text and mark.text ~= "" and { create_text_node(mark.text) } or {})
 end
@@ -328,7 +331,7 @@ local function create_plane_element(writer, plane_element, attribute_list, eleme
 	local area = plane_element.plane_view:get_visible_selected_area()
 	local is_stepped = writer.options.is_picture_tiled
 	if name and is_stepped and is_stepped(name) then inside[1] = create_element("picture", {}, {}) elseif name then inside[1] = create_picture_element(writer, name, create_attribute_list(), "", nil) end
-	-- The script draws in it what lies over the picture (browser_client.planes).
+	-- browser_client.planes draws the overlay in this element.
 	if plane_element.overlay then inside[#inside + 1] = create_element("svg", { { "aria-hidden", "true" } }, {}) end
 	for _, mark in ipairs(plane_element.marks or {}) do inside[#inside + 1] = create_mark_element(plane_element, mark, id .. "/") end
 	if area then inside[#inside + 1] = create_element("b", create_attribute_list():add("style", format_plane_position(plane_element, area)).list, {}) end
@@ -344,7 +347,7 @@ local function create_row_element(writer, table_element, row_key, row_index)
 	local cells, list, states, before = {}, table_element.list_box, table_element.get_row_state_names, writer.id_prefix
 	--: is(cells, List(HtmlNode))
 	local own = before .. encode_key(table_element.key) .. "/" .. encode_key(row_key)
-	-- Tab gets to the active row, not to each link in all of them.
+	-- Tab moves to the active row, and not to each link in all rows.
 	writer.is_in_list = list ~= nil
 	for i, cell in ipairs(table_element.create_row_cells(row_key, writer.options.is_unseen or false)) do
 		local inside = cell.page_element
@@ -384,13 +387,12 @@ local function create_table_nodes(writer, table_element)
 	local all = create_attribute_list():add("id", own):add("class", format_class_names(table_element.style_rule, table_element.state_names)):add("role", list and (list.list_options.get_tree_position and "treegrid" or "grid") or nil):add("aria-label", table_element.accessible_name)
 		:add("aria-multiselectable", list and "true" or nil):add("aria-rowcount", ("%d"):format(count + 1))
 	local keys = format_aria_shortcuts(table_element.shortcuts)
-	-- Tab moves to the active row, or to the whole table if that row isn't in the page.
+	-- Tab moves to the active row, or to the whole table if the page doesn't contain that row.
 	all:add("aria-keyshortcuts", keys ~= "" and keys or nil):add("tabindex", list and (reached and "-1" or "0") or nil)
 	return create_nodes_with_menu(writer, create_element("table", all.list, { create_element("thead", {}, { create_element("tr", {}, heads) }), create_element("tbody", {}, rows) }, { discriminator = "thing", page_element = table_element, id_prefix = writer.id_prefix }),
 		table_element.list_menu_items, table_element.accessible_name, own)
 end
 
--- before: the prefix of their ids.
 local function create_child_nodes(writer, page_elements, id_prefix)
 	--: is(writer, MarkupWriter)
 	--: is(page_elements, List(page_description.PageElement))
@@ -406,7 +408,7 @@ local function create_child_nodes(writer, page_elements, id_prefix)
 	return html_nodes
 end
 
--- A checkbox or radio button with its text. name: of the radio group; value: of the radio button in it. label: its name if it isn't the text.
+-- Returns a checkbox or radio button with its label. accessible_name: nil if it's the same as the text.
 local function create_checkbox_element(attribute_list, state_names, text, is_checked, is_disabled, radio_group_name, radio_value, element_origin, accessible_name)
 	--: is(attribute_list, AttributeList)
 	--: is(state_names, Optional(List(String)))
@@ -474,14 +476,14 @@ local function create_nodes_from_page_element(writer, page_element)
 		elseif closes then all:add("command", "close"):add("commandfor", format_dialog_id(writer.options, closes)) end
 		return create_nodes_with_menu(writer, create_element("button", all.list, create_button_content(writer, page_element.text, page_element.picture_name, items ~= nil), from), items, page_element.accessible_name or page_element.text, id)
 	elseif page_element.discriminator == "range" then
-		-- With 100 for all of it, an arrow key goes 1 further in every browser.
+		-- With a maximum of 100, an arrow key changes the value by 1 in every browser.
 		all:add("type", "range"):add("tabindex", writer.is_in_list and "-1" or nil):add("min", "0"):add("max", "100"):add("step", "any"):add("value", ("%d"):format(math.floor(page_element.value * 100)))
-		-- Its waveform: ui.styles clips the track with --wave and colors it up to --at.
+		-- The CSS clips the track with --wave and colors it up to --at.
 		local wave = page_element.waveform
 		if wave and wave.samples then all:add("data-wave", "1"):add("style", "--at: " .. math.floor(page_element.value * 1000 + 0.5) / 10 .. "%; --wave: " .. M.get_wave_shape(wave)) end
 		return { create_element("input", all:add("aria-label", page_element.accessible_name):add("aria-valuetext", page_element.value_text):add_if("disabled", page_element.is_disabled).list, {}, from) }
 	elseif page_element.discriminator == "meter" then
-		-- ui.styles fills it up to --at.
+		-- The CSS fills it up to --at.
 		local share = math.max(0, math.min(1, page_element.value))
 		all:add("role", "meter"):add("aria-label", page_element.accessible_name):add("aria-valuemin", "0"):add("aria-valuemax", "100"):add("aria-valuenow", ("%d"):format(math.floor(share * 100 + 0.5))):add("aria-valuetext", page_element.value_text)
 		return { create_element("span", all:add("style", "--at: " .. math.floor(share * 1000 + 0.5) / 10 .. "%").list, {}, from) }
@@ -512,16 +514,16 @@ local function create_nodes_from_page_element(writer, page_element)
 	elseif page_element.discriminator == "plane" then return { create_plane_element(writer, page_element, all, from, id) }
 	elseif page_element.discriminator == "document" then
 		local documents, is_drawn, is_written = writer.options.get_document_url, writer.options.is_canvas_document, writer.options.is_script_document
-		-- One without a label is a picture of what is named beside it.
+		-- A document without a name is a picture of what is named beside it.
 		if is_written and is_written(page_element.document_name) and page_element.accessible_name == "" then return { create_element("div", all:add("role", "document"):add("aria-hidden", "true").list, {}, from) } end
 		if is_written and is_written(page_element.document_name) then return { create_element("div", all:add("role", "document"):add("aria-label", page_element.accessible_name):add("tabindex", "0").list, {}, from) } end
 		if is_drawn and is_drawn(page_element.document_name) then return { create_element("canvas", all:add("role", "img"):add("aria-label", page_element.accessible_name):add("tabindex", "0").list, {}, from) } end
 		if not documents then error("nobody has said where the document " .. page_element.document_name .. " is", 0) end
 		if page_element.style_rule then error("the document " .. page_element.document_name .. " looks as it says itself, not as a look does", 0) end
 		local address = documents(page_element.document_name)
-		-- A different server could return anything.
+		-- Another server could return anything.
 		if address:find("^[/\\][/\\]") or address:find("^[%w+.-]*:") or address:find("[%z\1-\32]") then error("a document has to be on the same server, not at " .. address, 0) end
-		-- The sandbox prevents any scripts in it from running.
+		-- The sandbox prevents scripts in the document from running.
 		return { create_element("iframe", all:add("src", address):add("title", page_element.accessible_name):add("sandbox", "allow-same-origin"):add("referrerpolicy", "no-referrer").list, {}, from) }
 	else return create_table_nodes(writer, page_element) end
 end
@@ -534,6 +536,7 @@ local function create_writer(page, options, id_prefix)
 	return { style_sheet = page.style_sheet, options = options, focused_attributes = nil, id_prefix = id_prefix, is_in_list = false, create_nodes = create_nodes_from_page_element }
 end
 
+-- Returns the nodes of a single page element. id_prefix: that of the element's origin.
 function M.create_nodes_from_page_element(page, page_element, options, id_prefix)
 	--: is(page, page_description.Page)
 	--: is(page_element, page_description.PageElement)
@@ -543,6 +546,7 @@ function M.create_nodes_from_page_element(page, page_element, options, id_prefix
 	return create_nodes_from_page_element(create_writer(page, options, id_prefix), page_element)
 end
 
+-- Returns a single row of a table. id_prefix: that of the table's origin.
 function M.create_row_from_table(page, table_element, row_key, row_index, options, id_prefix)
 	--: is(page, page_description.Page)
 	--: is(table_element, page_description.TableElement)
@@ -554,12 +558,13 @@ function M.create_row_from_table(page, table_element, row_key, row_index, option
 	return create_row_element(create_writer(page, options, id_prefix), table_element, row_key, row_index)
 end
 
+-- Returns the content of <body>.
 function M.create_body_nodes(page, options)
 	--: is(page, page_description.Page)
 	--: is(options, MarkupOptions)
 	--: returns(List(HtmlNode))
 	local on, before = create_writer(page, options, ""), options.id_prefix or ""
-	-- A document has one main at most.
+	-- An HTML document can only have one <main>.
 	local html_nodes = { create_element("header", {}, create_child_nodes(on, page.header_elements, before)), create_element(before == "" and "main" or "section", {}, create_child_nodes(on, { page.main_element }, before .. "main:")) }
 	--: is(html_nodes, List(HtmlNode))
 	local side = page_description.get_sidebar(page)
