@@ -242,7 +242,7 @@ local function over_screens(o, standing, pictures, done)
 	for _, screen in ipairs(standing.screens) do
 		local picture, point = pictures and pictures[screen.name] or nil, new_point()
 		local where = { discriminator = "pinned", level = PINNED.level, edges = PINNED.edges, reserved_space_mode = PINNED.reserved_space_mode, screen = screen.name, keyboard_focus_mode = "all" } --: is(where, places.PinnedWindow)
-		local window, why = o.windows:open_window({ title = "Pick a color", person = o.person, ui_state = keeping.new(nil), is_undecorated = true, compute_size = function() return screen.w, screen.h end, min_width = 1, min_height = 1, wrap_in_frame = function(root) return root end,
+		local window, why = o.windows:open_window({ title = "Pick a color", user_preferences = o.person, ui_state = keeping.new(nil), is_undecorated = true, compute_size = function() return screen.w, screen.h end, min_width = 1, min_height = 1, wrap_in_frame = function(root) return root end,
 			on_focus_lost = function() end, log = o.log, create_root_element = empty, on_closed = function() finish(nil, nil) end, create_extension = function(inside)
 				--: is(inside, shows.WindowContext)
 				local win = inside.window

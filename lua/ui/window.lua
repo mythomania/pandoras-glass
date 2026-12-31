@@ -141,7 +141,7 @@ local M = {}
 --:   min_height = Optional(Number), is_undecorated = Optional(Boolean),
 --:   wrap_in_border = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })),
 --:   get_blur_corner_radius_px = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), prefers_floating = Optional(Boolean),
---:   menu = Optional(WindowMenu), data_transfer_callbacks = Optional(DataTransferCallbacks), title = String, person = elements.UserPreferences, ui_state = persistent_state.UiState,
+--:   menu = Optional(WindowMenu), data_transfer_callbacks = Optional(DataTransferCallbacks), title = String, user_preferences = elements.UserPreferences, ui_state = persistent_state.UiState,
 --:   create_root_element = Function({ String }, { elements.Element }),
 --:   wrap_in_frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), on_focus_lost = Function({}, {}),
 --:   on_events_handled = Optional(Function({}, {})), on_closed = Function({ Optional(String) }, {}), log = Function({ String }, {}),
@@ -373,7 +373,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 	end
 	local data_transfer_callbacks = options.data_transfer_callbacks
 	local extension = nil --: is(extension, Optional(WindowExtension))
-	local ui = element_tree.new({ should_focus_first_element = true, person = options.person, ui_state = options.ui_state, create_root_element = create_root_element,
+	local ui = element_tree.new({ should_focus_first_element = true, user_preferences = options.user_preferences, ui_state = options.ui_state, create_root_element = create_root_element,
 		width = window.w / window.scale, height = window.h / window.scale, scale = window.scale })
 	-- is_overlay_new: the overlay was added, replaced or removed since the window was last drawn.
 	local overlay, is_overlay_new = nil, false --: is(overlay, Optional(WindowOverlay)); is(is_overlay_new, Boolean)
@@ -418,7 +418,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		if not window_menu then return end
 		close_menu()
 		local error_message
-		menu, error_message = menu_popups.open({ window = window, user_preferences = options.person, now_ms = system.now_ms, style_sheet = window_menu.style_sheet, accessible_name = title,
+		menu, error_message = menu_popups.open({ window = window, user_preferences = options.user_preferences, now_ms = system.now_ms, style_sheet = window_menu.style_sheet, accessible_name = title,
 			list_items = window_menu.list_items, anchor_rect = { x = x, y = y, w = 1, h = 1 } })
 		if error_message then options.log(error_message) end
 	end

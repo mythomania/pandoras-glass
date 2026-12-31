@@ -64,7 +64,7 @@ function M.open(options)
 	local page = { title = options.accessible_name, style_sheet = style_sheet, header_elements = {}, main_element = { discriminator = "group", key = "all", accessible_name = options.accessible_name, list_menu_items = options.list_items, children = {
 		{ discriminator = "text", key = "room", text = " " } } } }
 	--: is(page, page_description.Page)
-	local ui = element_tree.new({ should_focus_first_element = true, person = options.user_preferences, ui_state = ui_state,
+	local ui = element_tree.new({ should_focus_first_element = true, user_preferences = options.user_preferences, ui_state = ui_state,
 		create_root_element = window_renderer.new({ user_preferences = options.user_preferences, ui_state = ui_state, get_page = function() return page end }), width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = window.scale })
 	ui:update()
 	local input = input_handlers.new(ui, options.now_ms, { set_text = function() end, read_text = function(_, fn) fn(nil) end })

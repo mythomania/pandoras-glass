@@ -18,7 +18,7 @@ local M = {}
 -- should_focus_first_element: behave like a window that opens. In browsers, no element gets the initial focus.
 -- process_external_input: returns whether something has arrived from outside. Called after each step until it returns false.
 --: TestWindowOptions = {
---:   person = elements.UserPreferences, glyphs = glyphs.M, memory = memory.Memory, ui_state = persistent_state.UiState,
+--:   user_preferences = elements.UserPreferences, glyphs = glyphs.M, memory = memory.Memory, ui_state = persistent_state.UiState,
 --:   create_root_element = Function({ String }, { elements.Element }), width = Number, height = Number, scale = Optional(Number), clock = TestClock,
 --:   process_external_input = Optional(Function({}, { Boolean })), should_focus_first_element = Optional(Boolean),
 --: }
@@ -31,7 +31,7 @@ function M.new(options)
 	--: is(options, TestWindowOptions)
 	--: returns(TestWindow)
 	local scale, clock = options.scale or 1, options.clock
-	local ui = element_tree.new({ should_focus_first_element = options.should_focus_first_element, person = options.person, ui_state = options.ui_state, create_root_element = options.create_root_element, width = options.width, height = options.height,
+	local ui = element_tree.new({ should_focus_first_element = options.should_focus_first_element, user_preferences = options.user_preferences, ui_state = options.ui_state, create_root_element = options.create_root_element, width = options.width, height = options.height,
 		scale = scale })
 	ui:resize(options.width, options.height, scale)
 	local copied = { clipboard = "", primary = "" }

@@ -36,7 +36,7 @@ function M.open(o, text, clicked)
 	end
 	if lines > 1 then lines = lines + 1 end
 	local kept = keeping.new(nil)
-	local window, why = o.windows:open_window({ title = "Pandora's Glass", person = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return math.min(MOST_WIDE, wide + AROUND), HIGH + (lines - 1) * LINE end, min_width = 120, min_height = 32,
+	local window, why = o.windows:open_window({ title = "Pandora's Glass", user_preferences = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return math.min(MOST_WIDE, wide + AROUND), HIGH + (lines - 1) * LINE end, min_width = 120, min_height = 32,
 		wrap_in_border = window_borders.create_border_wrapper(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window

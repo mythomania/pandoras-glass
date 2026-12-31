@@ -52,7 +52,7 @@ function M.open(o, asked)
 		if field and typed then typed(field:get_text()) end
 		over(true)
 	end
-	local window, why = o.windows:open_window({ title = asked.question, person = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return WIDE, HIGH end, min_width = 280, min_height = 120,
+	local window, why = o.windows:open_window({ title = asked.question, user_preferences = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return WIDE, HIGH end, min_width = 280, min_height = 120,
 		wrap_in_border = window_borders.create_border_wrapper(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window

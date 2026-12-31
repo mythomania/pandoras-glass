@@ -246,7 +246,7 @@ local function window(case, page, kept, w, rtl, scale)
 	local person, clock, so = persons.new(case.weighted and weighing(400) or fonts, scale, rtl, case.weighted and weighing or nil), { now_ms = 0 }, case.so or ""
 	person.prefers_dark_colors, person.prefers_reduced_motion, person.has_no_hover = so == "dark", so == "still", so == "no_hover"
 	--: is(clock, trials.TestClock)
-	local t = trials.new({ person = person, glyphs = case.weighted and support.glyphs() or glyphs, memory = support.memory, ui_state = kept, width = w, height = case.high or HIGH, clock = clock,
+	local t = trials.new({ user_preferences = person, glyphs = case.weighted and support.glyphs() or glyphs, memory = support.memory, ui_state = kept, width = w, height = case.high or HIGH, clock = clock,
 		create_root_element = shown.new({ user_preferences = person, ui_state = kept, get_page = function()
 				opened:read("dialog")
 				return page

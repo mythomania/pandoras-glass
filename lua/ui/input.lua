@@ -1263,10 +1263,10 @@ local function dispatch_key(self, key_event)
 		local control = node.element.control
 		local on_key = control and control.on_key
 		local path = node.path
-		key_event.item_delta = find_item_delta(node, key_event.key_name, self.ui.tree_state.person.is_right_to_left, nil)
+		key_event.item_delta = find_item_delta(node, key_event.key_name, self.ui.tree_state.user_preferences.is_right_to_left, nil)
 		key_event.compute_item_delta_from = key_event.item_delta and function(active)
 			local current_node = find_node(self, path)
-			return current_node and find_item_delta(current_node, key_event.key_name, self.ui.tree_state.person.is_right_to_left, active)
+			return current_node and find_item_delta(current_node, key_event.key_name, self.ui.tree_state.user_preferences.is_right_to_left, active)
 		end or nil
 		if on_key and control and not control.is_disabled and on_key(key_event) then return true end
 		local view = node.element.discriminator == "view" and node or find_node(self, control and control.key_scroll_bar and control.key_scroll_bar.view_path)

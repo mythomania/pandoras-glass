@@ -21,7 +21,7 @@ local M = {}
 -- find_text_style_in_font(size, font): font: "fixed" for a monospace font, or a family name. Returns nil if the font isn't available.
 -- em_px: the unit of lengths in style sheets: the size of normal text without the scale factor of the user's fonts. nil: that of
 -- get_text_style(16).
--- prefers_dark_colors, prefers_reduced_motion, has_no_hover: nothing detects these yet.
+-- prefers_dark_colors, has_no_hover: nothing detects these yet.
 --: UserPreferences = {
 --:   em_px = Optional(Number), get_text_style = Function({ Number, Optional(Number) }, { text_layouts.TextStyle }),
 --:   find_text_style_in_font = Optional(Function({ Number, String }, { Optional(text_layouts.TextStyle) })), has_font_weights = Optional(Boolean), is_right_to_left = Boolean,

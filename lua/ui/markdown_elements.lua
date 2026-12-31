@@ -16,7 +16,7 @@ local max, min = math.max, math.min
 -- line_color: the color of lines. should_fill_width: the elements use the whole available width.
 --: MarkdownElementsOptions = {
 --:   user_preferences = elements.UserPreferences, text_size_px = Number, text_color = Number, line_color = Number, text_halo = Optional(display_lists.Halo), should_fill_width = Boolean,
---:   most_bytes = Number,
+--:   max_bytes = Number,
 --: }
 --: ByteBudget = { remaining_bytes = Number }
 
@@ -129,7 +129,7 @@ function M.create_elements(markdown, options)
 	--: is(markdown, String); is(options, MarkdownElementsOptions)
 	--: returns(List(elements.Element))
 	local block_elements = create_block_elements
-	return block_elements and block_elements(short_markdown.blocks(markdown), options, { remaining_bytes = options.most_bytes }) or {}
+	return block_elements and block_elements(short_markdown.blocks(markdown), options, { remaining_bytes = options.max_bytes }) or {}
 end
 
 

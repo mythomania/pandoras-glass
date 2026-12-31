@@ -610,7 +610,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		local where = { discriminator = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, gaps = { top = gy - screen.y, right = 0, bottom = 0, left = gx - screen.x },
 			width = w, height = h, reserved_space_mode = { discriminator = "ignores" }, screen = screen.name, keyboard_focus_mode = "never" }
 		--: is(where, places.PinnedWindow)
-		local opened, why = o.windows:open_window({ title = kind.label, person = o.person, ui_state = keeping.new(nil), is_undecorated = true, compute_size = function() return w, h end, min_width = 1, min_height = 1, wrap_in_frame = function(root) return root end,
+		local opened, why = o.windows:open_window({ title = kind.label, user_preferences = o.person, ui_state = keeping.new(nil), is_undecorated = true, compute_size = function() return w, h end, min_width = 1, min_height = 1, wrap_in_frame = function(root) return root end,
 			on_focus_lost = function() end, log = o.log, create_root_element = empty, on_closed = function()
 				panes[screen.name] = nil
 				if not next(panes) then close() end

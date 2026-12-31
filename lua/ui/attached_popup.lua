@@ -103,7 +103,7 @@ function M.open(options)
 		return held_width.w or available_space.width, available_space.height or height
 	end } --: is(content_layout, elements.LayoutManager)
 	local inner = { discriminator = "group", layout_manager = content_layout, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { elements.create_part("near", options.create_content) } } --: is(inner, elements.Element)
-	local ui = element_tree.new({ should_focus_first_element = false, person = options.user_preferences, ui_state = options.ui_state, width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = window.scale,
+	local ui = element_tree.new({ should_focus_first_element = false, user_preferences = options.user_preferences, ui_state = options.ui_state, width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = window.scale,
 		create_root_element = function() return { discriminator = "group", layout_manager = root_layout, children = { inner } } end })
 	ui:update()
 	local popup, error_message = window:open_popup(create_popup_placement(options.placement, preferred_size.w * window.scale, preferred_size.h * window.scale, 0))

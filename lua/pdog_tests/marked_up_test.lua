@@ -23,7 +23,7 @@ local function texts_of(text, most)
 			else assert(one.discriminator == "drawing", one.discriminator) end
 		end
 	end
-	look(marked_up.create_elements(text, { user_preferences = { get_text_style = function() return style end, is_right_to_left = false }, text_size_px = 14, text_color = 0xff000000, line_color = 0xff888888, should_fill_width = true, most_bytes = most or 1000 }))
+	look(marked_up.create_elements(text, { user_preferences = { get_text_style = function() return style end, is_right_to_left = false }, text_size_px = 14, text_color = 0xff000000, line_color = 0xff888888, should_fill_width = true, max_bytes = most or 1000 }))
 	return table.concat(out, "\n")
 end
 

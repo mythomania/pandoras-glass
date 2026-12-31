@@ -102,7 +102,7 @@ function T.a_title_bar_where_the_compositor_draws_none()
 		open_window = function() return comp:open({ width = 300, height = 200 }), nil end }
 	--: is(system, shows.WindowSystem)
 	local shown, closed = shows.new(system), 0
-	local ok = shown:open_window({ title = "Test", person = persons.new(support.style(16).fonts, 1, false), ui_state = keeping.new(nil),
+	local ok = shown:open_window({ title = "Test", user_preferences = persons.new(support.style(16).fonts, 1, false), ui_state = keeping.new(nil),
 		create_root_element = function() return button end, wrap_in_frame = frame, on_focus_lost = function() paused = paused + 1 end,
 		on_closed = function() closed = closed + 1 end, log = function(message) error(message, 0) end })
 	shown:run()
@@ -207,7 +207,7 @@ function T.a_wheel_with_ctrl_and_shift()
 	end }
 	--: is(system, shows.WindowSystem)
 	local all = shows.new(system)
-	all:open_window({ title = "Test", person = person, ui_state = kept, wrap_in_frame = frame, on_focus_lost = function() end, on_closed = function() end, log = function(message) error(message, 0) end,
+	all:open_window({ title = "Test", user_preferences = person, ui_state = kept, wrap_in_frame = frame, on_focus_lost = function() end, on_closed = function() end, log = function(message) error(message, 0) end,
 		create_root_element = shown.new({ user_preferences = person, ui_state = kept, get_page = function() return plane_page.page(model) end, find_picture = function() return picture end }) })
 	all:run()
 	assert(at == #steps)
@@ -229,7 +229,7 @@ function T.who_has_the_focus_when_a_window_opens()
 		local picture = { pixels = support.memory.UInt32s(1), width = 1, height = 1 }
 		--: is(picture, pixel_images.PixelImage)
 		local person = persons.new(support.style(16).fonts, 1, false)
-		local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = 700, height = 700, clock = clock, should_focus_first_element = opens,
+		local t = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = 700, height = 700, clock = clock, should_focus_first_element = opens,
 			create_root_element = shown.new({ user_preferences = person, ui_state = kept, get_page = function() return plane_page.page(model) end, find_picture = function() return picture end }) })
 		return t.ui.tree_state.focused_path or "nobody"
 	end
@@ -263,7 +263,7 @@ function T.a_window_that_comes_after_all_were_closed_does_not_open()
 	end } --: is(system, shows.WindowSystem)
 	local shown = shows.new(system)
 	shown:close_all()
-	local ok, why = shown:open_window({ title = "Late", person = persons.new(support.style(16).fonts, 1, false), ui_state = keeping.new(nil),
+	local ok, why = shown:open_window({ title = "Late", user_preferences = persons.new(support.style(16).fonts, 1, false), ui_state = keeping.new(nil),
 		create_root_element = function() return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = 0 } end, wrap_in_frame = frame, on_focus_lost = function() end, on_closed = function() end, log = function(message) error(message, 0) end })
 	assert(not ok and why == "the app is ending" and opened == 0 and not shown:has_open_windows())
 end

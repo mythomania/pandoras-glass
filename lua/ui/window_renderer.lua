@@ -551,7 +551,7 @@ function M.new(options)
 			menu = { menu = menus.new({ name = name, item_query_queue = item_query_queue, timer_queue = options.ui_state:get_timer_queue(), is_right_to_left = is_right_to_left, list_items = list_current_items }), list_page_items = items }
 			--: is(menu, CachedMenu)
 		end
-		menu.list_page_items, menu.menu.o.name = items, name
+		menu.list_page_items, menu.menu.menu_options.name = items, name
 		cached_menus[path] = menu
 		return menu.menu
 	end
@@ -623,7 +623,7 @@ function M.new(options)
 		end
 		local bar = get_scroll_bar_state(path)
 		return styler.create_scrolling_box(element_style, active_conditions, deferred_conditions, inner_surroundings.inherited_text_style, { key = "menu", control = menu:get_menu_control(), is_blending_isolated = prepared_style_sheet.has_blend_modes, has_side_padding = false, is_limited_to_available_width = true, scroll_bar_state = bar,
-			scroll_bar_thumb = create_scroll_bar_thumb(menu.o.name, bar, inner_surroundings.inherited_text_style, path),
+			scroll_bar_thumb = create_scroll_bar_thumb(menu.menu_options.name, bar, inner_surroundings.inherited_text_style, path),
 			scrolling_view = elements.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, inner_surroundings.inherited_text_style, { child_style_names = names, children = children }), layout_functions.scrolling_list_layout, bar, true),
 			-- A press outside of the menu only closes it.
 			overlay = { measure_and_place = menu.parent_menu and layout_functions.place_beside or x and y and layout_functions.create_placement_at_point(x, y) or layout_functions.place_below, on_outside_press = not menu.parent_menu and away or nil } })
@@ -847,7 +847,7 @@ function M.new(options)
 			cached_selects[path] = cached_select
 			cached = cached_selects[path]
 		end
-		cached.page_element, cached.select.o.name = page_element, page_element.accessible_name
+		cached.page_element, cached.select.select_options.name = page_element, page_element.accessible_name
 		if spread then
 			local radio_group_options = { name = page_element.accessible_name, source = source, selected_key = page_element.selected_key, on_value_changed = page_element.set_selected_key, disabled = page_element.is_disabled, is_right_to_left = is_right_to_left }
 			--: is(radio_group_options, radios.RadioGroupOptions)

@@ -82,7 +82,7 @@ local function create_popup_element(options, help, popup, explanation_cache)
 		--: is(text, String); is(text_size_px, Number); is(text_color, Number)
 		--: returns(List(elements.Element))
 		if explanation_cache.text_color ~= colors.text_color then explanation_cache.text_color, explanation_cache.elements_by_markdown = colors.text_color, {} end
-		local explanation_elements = explanation_cache.elements_by_markdown[text] or markdown_elements.create_elements(text, { user_preferences = user_preferences, text_size_px = text_size_px, text_color = text_color, line_color = colors.border_color, text_halo = colors.text_halo, should_fill_width = true, most_bytes = field_help.MAX_EXPLANATION_BYTES })
+		local explanation_elements = explanation_cache.elements_by_markdown[text] or markdown_elements.create_elements(text, { user_preferences = user_preferences, text_size_px = text_size_px, text_color = text_color, line_color = colors.border_color, text_halo = colors.text_halo, should_fill_width = true, max_bytes = field_help.MAX_EXPLANATION_BYTES })
 		explanation_cache.elements_by_markdown[text] = explanation_elements
 		return explanation_elements
 	end

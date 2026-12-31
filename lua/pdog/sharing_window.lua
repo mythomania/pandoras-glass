@@ -164,7 +164,7 @@ function M.open(o, path)
 		if opened and not is_over then opened.close() end
 		is_over = true
 	end
-	local window, why = o.windows:open_window({ title = "Share “" .. name .. "”", person = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return WIDE, HIGH end, min_width = 320, min_height = 240,
+	local window, why = o.windows:open_window({ title = "Share “" .. name .. "”", user_preferences = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return WIDE, HIGH end, min_width = 320, min_height = 240,
 		wrap_in_border = window_borders.create_border_wrapper(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window

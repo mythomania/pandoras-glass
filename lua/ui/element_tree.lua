@@ -33,7 +33,7 @@ Node.__index = Node
 -- should_focus_first_element: true for a window that has just been opened. Its first focusable element gets the focus and shows it, as if
 -- the user had pressed Tab.
 --: ElementTreeOptions = {
---:   should_focus_first_element = Optional(Boolean), person = elements.UserPreferences, ui_state = persistent_state.UiState, create_root_element = Function({ String }, { elements.Element }),
+--:   should_focus_first_element = Optional(Boolean), user_preferences = elements.UserPreferences, ui_state = persistent_state.UiState, create_root_element = Function({ String }, { elements.Element }),
 --:   width = Number, height = Number, scale = Number,
 --: }
 
@@ -56,7 +56,7 @@ Node.__index = Node
 -- page_path: the part with the page. The conditions of a style sheet that depend on the page's width refer to its width.
 --: TreeState = {
 --:   page_path = Optional(String), nested_ui_contexts_by_path = Map(String, elements.NestedUiContext), should_focus_first_element = Boolean, is_root_or_page_rebuilt = Boolean, resize_count = Number,
---:   picture_count = Number, overlays = List(Node), opened_modal_overlay = Optional(Node), person = elements.UserPreferences, ui_state = persistent_state.UiState, parts_to_rebuild = List(Node),
+--:   picture_count = Number, overlays = List(Node), opened_modal_overlay = Optional(Node), user_preferences = elements.UserPreferences, ui_state = persistent_state.UiState, parts_to_rebuild = List(Node),
 --:   views_to_fill = List(Node), nodes_by_path = Map(String, Node), damage_rects = List(regions.PixelBounds), damage_rect_count = Number, is_redraw_needed = Boolean,
 --:   scale = Number, focused_path = Optional(String), is_focused_by_keyboard = Boolean, is_window_active = Boolean, hovered_path = Optional(String), pressed_path = Optional(String),
 --:   previous_focus_by_path = Map(String, String), errors = List(String), nodes_with_same_path = List(NodesWithSamePath), requested_focus_path = Optional(String), path_to_scroll_into_view = Optional(String),
@@ -959,7 +959,7 @@ local function place_view_items(node, view_state, view_element)
 	end
 	local items = { count = count, get_child = function(i) return tree_state.create_layout_child(at_index(i)) end }
 	--: is(items, elements.LayoutChildren)
-	local available_space = { width = node.width, height = node.height, is_right_to_left = tree_state.person.is_right_to_left, horizontal_scroll_position = scroll_anchor.horizontal_offset_px, max_overscroll_before = view_state.is_content_held_in_place and huge or view_state.max_overscroll_before, max_overscroll_after = view_state.is_content_held_in_place and huge or view_state.max_overscroll_after }
+	local available_space = { width = node.width, height = node.height, is_right_to_left = tree_state.user_preferences.is_right_to_left, horizontal_scroll_position = scroll_anchor.horizontal_offset_px, max_overscroll_before = view_state.is_content_held_in_place and huge or view_state.max_overscroll_before, max_overscroll_after = view_state.is_content_held_in_place and huge or view_state.max_overscroll_after }
 	--: is(available_space, elements.AvailableSpace)
 	-- If the item at the scroll position doesn't exist anymore, the item that replaced it takes its position.
 	local index, find_scroll_anchor = scroll_anchor.item_index, source.find_scroll_anchor
@@ -1187,7 +1187,7 @@ function Node:measure(available_width, height)
 	elseif element.discriminator == "drawing" then
 		self.width, self.height = element.width > 0 and min(available_width, element.width) or available_width, element.height > 0 and element.height or height or 0
 	elseif element.discriminator == "group" then
-		local available_space = { width = available_width, height = height, is_right_to_left = self.tree_state.person.is_right_to_left }
+		local available_space = { width = available_width, height = height, is_right_to_left = self.tree_state.user_preferences.is_right_to_left }
 		--: is(available_space, elements.AvailableSpace)
 		self.width, self.height = element.layout_manager.place_children(create_layout_children(self), available_space)
 	elseif element.discriminator == "view" then
@@ -1265,7 +1265,7 @@ function M.new(options)
 	local ui_state = options.ui_state
 	local focus = ui_state:get_focus()
 	local guests = {} --: is(guests, Map(String, elements.NestedUiContext))
-	local tree_state = { nested_ui_contexts_by_path = guests, should_focus_first_element = options.should_focus_first_element == true, is_root_or_page_rebuilt = false, resize_count = 0, picture_count = 0, overlays = {}, opened_modal_overlay = nil, person = options.person, ui_state = ui_state, parts_to_rebuild = {}, views_to_fill = {}, nodes_by_path = {}, damage_rects = {}, damage_rect_count = 0, is_redraw_needed = true,
+	local tree_state = { nested_ui_contexts_by_path = guests, should_focus_first_element = options.should_focus_first_element == true, is_root_or_page_rebuilt = false, resize_count = 0, picture_count = 0, overlays = {}, opened_modal_overlay = nil, user_preferences = options.user_preferences, ui_state = ui_state, parts_to_rebuild = {}, views_to_fill = {}, nodes_by_path = {}, damage_rects = {}, damage_rect_count = 0, is_redraw_needed = true,
 		scale = options.scale, focused_path = focus and focus.path, is_focused_by_keyboard = focus ~= nil and focus.is_focused_by_keyboard, is_window_active = true, hovered_path = nil, pressed_path = nil, previous_focus_by_path = {},
 		errors = {}, nodes_with_same_path = {}, requested_focus_path = nil, path_to_scroll_into_view = nil, node_count = 0, long_text_nodes = {}, create_layout_child = layout_child_from_node, interaction_state = ui_state:get_interaction_state() }
 	--: is(tree_state, TreeState)
@@ -1653,7 +1653,7 @@ local function place_overlays(self)
 		while owner and not owner.element.control and owner.parent do owner = owner.parent end
 		local box, x, y, width, height = owner and compute_node_box(owner), top.x, top.y, top.width, top.height
 		if box and placement then
-			local available_space = { width = self.width, height = self.height, is_right_to_left = tree_state.person.is_right_to_left }
+			local available_space = { width = self.width, height = self.height, is_right_to_left = tree_state.user_preferences.is_right_to_left }
 			--: is(available_space, elements.AvailableSpace)
 			placement.measure_and_place(tree_state.create_layout_child(top), box, available_space)
 		else top.y = -huge end
@@ -2167,7 +2167,7 @@ local function draw_text(display_list, node, text_element)
 	local slide = text_view_state.hidden_start_width
 	if layout.width <= visible_width then
 		-- The whole text fits, so align it to the side where reading starts.
-		slide = node.tree_state.person.is_right_to_left and layout.width - visible_width or 0
+		slide = node.tree_state.user_preferences.is_right_to_left and layout.width - visible_width or 0
 	else
 		slide = max(0, min(slide, layout.width - visible_width))
 		if x then slide = max(x - visible_width, min(slide, x)) end
@@ -2525,7 +2525,7 @@ function UI:scroll_by(path, dy, dx)
 	local view_state = node and node.view_state
 	if not node or not view_state then return false end
 	local key, offset, x = view_state.scroll_anchor.item_key, view_state.scroll_anchor.item_offset_px, view_state.scroll_anchor.horizontal_offset_px
-	set_scroll_anchor(node, view_state, key, view_state.scroll_anchor.item_index, offset - dy, x and x - (dx or 0) * (self.tree_state.person.is_right_to_left and -1 or 1))
+	set_scroll_anchor(node, view_state, key, view_state.scroll_anchor.item_index, offset - dy, x and x - (dx or 0) * (self.tree_state.user_preferences.is_right_to_left and -1 or 1))
 	view_state.stays_at_end = dy > 0 and node.element.discriminator == "view" and node.element.single_element ~= nil and view_state.scroll_anchor.item_offset_px > offset - dy + 0.5
 	if dx and dx ~= 0 then
 		for text_node in pairs(self.tree_state.long_text_nodes) do

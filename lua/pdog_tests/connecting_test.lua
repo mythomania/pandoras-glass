@@ -99,7 +99,7 @@ local function start(origin)
 		return all
 	end
 	local function picture() return view:find_image("code") end
-	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = 640, height = 900, clock = clock,
+	local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = 640, height = 900, clock = clock,
 		create_root_element = shown.new({ user_preferences = person, ui_state = kept, get_page = page, find_picture = function(name) return view:find_image(name) end }) })
 	return { trial = trial, handing = handing, copied = copied, picture = picture, time = time }
 end

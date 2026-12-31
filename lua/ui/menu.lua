@@ -33,7 +33,7 @@ local function create_menu(options)
 	--: returns(Menu)
 	local subs = {}
 	--: is(subs, Map(String, Menu))
-	return setmetatable({ o = options, items = options.list_items, changes = change_tracking.new(), is_menu_open = false, open_x = nil, open_y = nil, active_key = nil, is_focus_requested = false,
+	return setmetatable({ menu_options = options, items = options.list_items, changes = change_tracking.new(), is_menu_open = false, open_x = nil, open_y = nil, active_key = nil, is_focus_requested = false,
 		parent_menu = nil, submenus = subs, type_ahead = type_ahead.new(), timer = nil, pending_item_key = nil, previous_pointer = nil, key_with_closed_submenu = nil, parent_item_key = nil }, Menu)
 end
 M.new = create_menu
@@ -49,7 +49,7 @@ end
 local function cancel_timer(self)
 	--: is(self, Menu)
 	--: returns()
-	if self.timer then self.o.timer_queue:cancel_timer(self.timer) end
+	if self.timer then self.menu_options.timer_queue:cancel_timer(self.timer) end
 	self.timer = nil
 end
 
@@ -100,7 +100,7 @@ end
 function Menu:get_submenu(item)
 	--: is(item, MenuItem)
 	--: returns(Menu)
-	local submenu, options = self.submenus[item.key], self.o
+	local submenu, options = self.submenus[item.key], self.menu_options
 	if not submenu then
 		submenu = create_menu({ name = item.name, list_items = function() return item.list_submenu_items and item.list_submenu_items() or {} end, item_query_queue = options.item_query_queue, timer_queue = options.timer_queue, is_right_to_left = options.is_right_to_left })
 		submenu.parent_menu, submenu.parent_item_key = self, item.key
@@ -177,7 +177,7 @@ local function schedule_submenu(self, item)
 	--: returns()
 	cancel_timer(self)
 	self.pending_item_key = item.key
-	self.timer = self.o.timer_queue:schedule_after(SUBMENU_DELAY_MS, function()
+	self.timer = self.menu_options.timer_queue:schedule_after(SUBMENU_DELAY_MS, function()
 		self.timer = nil
 		if self.active_key ~= item.key then set_active_item(self, item.key) end
 		if item.list_submenu_items and not item.is_disabled then open_without_active_item(self:get_submenu(item)) end
@@ -247,7 +247,7 @@ local function handle_key(self, key_event)
 	local items = self.items()
 	local index, count, key, typed = find_item_index(items, self.active_key), #items, key_event.key_name, type_ahead.typed_text_from_key_event(key_event)
 	local item = items[index]
-	local opening_key, closing_key = self.o.is_right_to_left and "left" or "right", self.o.is_right_to_left and "right" or "left"
+	local opening_key, closing_key = self.menu_options.is_right_to_left and "left" or "right", self.menu_options.is_right_to_left and "right" or "left"
 	local has_open_submenu = item and item.list_submenu_items and self:get_submenu(item).is_menu_open
 	cancel_timer(self)
 	cancel_parent_timers(self)
@@ -284,7 +284,7 @@ local function handle_key(self, key_event)
 			end }
 		--: is(source, controls.ItemSource)
 		local text, later = self.type_ahead:add_typed_text(typed, key_event.time_ms)
-		self.o.item_query_queue:create_queries_for_source(source).find_next_by_name_prefix(text, self.active_key, later, function(found_key)
+		self.menu_options.item_query_queue:create_queries_for_source(source).find_next_by_name_prefix(text, self.active_key, later, function(found_key)
 			if found_key and self.is_menu_open then set_active_item(self, found_key) end
 		end)
 	end
@@ -296,7 +296,7 @@ function Menu:get_button_control()
 	--: returns(controls.ControlProperties)
 	local is_open = self:get_open_state()
 	return {
-		role = "button", name = self.o.name, is_focusable = true, popup_role = "menu", is_expanded = is_open,
+		role = "button", name = self.menu_options.name, is_focusable = true, popup_role = "menu", is_expanded = is_open,
 		press = function() self:open_menu() end,
 		on_key = function(key_event)
 			if key_event.key_name ~= "enter" and key_event.text ~= " " and key_event.key_name ~= "down" and key_event.key_name ~= "up" then return false end
@@ -308,7 +308,7 @@ end
 
 function Menu:get_menu_control()
 	--: returns(controls.ControlProperties)
-	return { role = "menu", name = self.o.name, on_key = function(key_event) return handle_key(self, key_event) end }
+	return { role = "menu", name = self.menu_options.name, on_key = function(key_event) return handle_key(self, key_event) end }
 end
 
 -- Returns the control for the element of an item, whose key must be that of the item.

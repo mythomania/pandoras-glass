@@ -4389,7 +4389,7 @@ lua/ui/style_sheets.lua EllipseShape: discriminator
 lua/ui/style_sheets.lua PolygonShape: discriminator points
 lua/ui/style_sheets.lua StyleRule: name layout padding_inline_rem padding_block_rem padding_inline_start_rem padding_inline_end_rem padding_top_rem padding_bottom_rem min_width_rem max_width_rem min_height_rem max_height_rem font_size_rem font_weight text_color text_halo selected_text_background_color selected_text_outline_color text_align background_color border_color corner_radius_rem outline_color background_layers foreground_layers shadows opacity rotation_degrees scale blend_mode clip_shape element_kind
 lua/ui/style_sheets.lua ConditionalStyle: is_hovered is_pressed is_focused is_open is_disabled layout padding_inline_rem padding_block_rem padding_inline_start_rem padding_inline_end_rem padding_top_rem padding_bottom_rem min_width_rem max_width_rem min_height_rem max_height_rem font_size_rem font_weight text_color text_halo selected_text_background_color selected_text_outline_color text_align background_color border_color corner_radius_rem outline_color background_layers foreground_layers shadows opacity rotation_degrees scale blend_mode clip_shape has_no_hover prefers_dark_colors prefers_reduced_motion is_selected_or_checked
-lua/ui/markdown_elements.lua MarkdownElementsOptions: user_preferences text_size_px text_color line_color text_halo should_fill_width most_bytes
+lua/ui/markdown_elements.lua MarkdownElementsOptions: user_preferences text_size_px text_color line_color text_halo should_fill_width
 lua/ui/marking_menu.lua MarkingMenuItem: is_destructive id label shortcut_text icon_name
 lua/ui/marking_menu.lua ControlColors: background_color border_color text_color secondary_text_color corner_radius_px text_halo selected_text_background_color selected_text_outline_color
 lua/ui/marking_menu.lua MarkingMenuOptions: user_preferences now_ms open_popup get_colors
@@ -4486,8 +4486,8 @@ lua/ui/toolbar.lua SoundLevelsDisplay: discriminator id label visualization_type
 lua/ui/toolbar.lua Toolbar: id label list_items
 lua/ui/toolbar.lua ToolbarOptions: user_preferences colors width_px on_hint_changed
 lua/ui/toolbar.lua WaveformOutline: height_px point_count
-lua/ui/element_tree.lua ElementTreeOptions: should_focus_first_element person ui_state create_root_element width height scale
-lua/ui/element_tree.lua TreeState: should_focus_first_element person ui_state scale is_focused_by_keyboard pressed_path errors interaction_state is_redraw_needed
+lua/ui/element_tree.lua ElementTreeOptions: should_focus_first_element user_preferences ui_state create_root_element width height scale
+lua/ui/element_tree.lua TreeState: should_focus_first_element user_preferences ui_state scale is_focused_by_keyboard pressed_path errors interaction_state is_redraw_needed
 lua/ui/element_tree.lua ViewState: selection_frame anchored_style_sheet max_overscroll_before max_overscroll_after scroll_position first_index last_index item_count is_filling
 lua/ui/element_tree.lua DrawnSelectionFrame: position display_list
 lua/ui/element_tree.lua DrawnPosition: x y width height
@@ -4500,7 +4500,7 @@ lua/ui/element_tree.lua DeferredNode: node owner rounded_clip x y clip_left_px c
 lua/ui/element_tree.lua DrawingPass: rounded_clip
 lua/ui/element_tree.lua ElementBackground: x y width height corner_radius_px
 lua/ui/test_window.lua TestClock: now_ms
-lua/ui/test_window.lua TestWindowOptions: person glyphs memory ui_state create_root_element width height scale clock should_focus_first_element
+lua/ui/test_window.lua TestWindowOptions: user_preferences glyphs memory ui_state create_root_element width height scale clock should_focus_first_element
 lua/ui/test_window.lua PressModifiers: is_shift_pressed is_ctrl_pressed is_alt_pressed
 lua/ui/text_field_renderer.lua AvailableCommand: id label run
 lua/ui/text_field_renderer.lua TextFieldControlOptions: accessible_name text_field on_editing_ended
@@ -4512,7 +4512,7 @@ lua/ui/window.lua PendingUseCallbacks: callbacks
 lua/ui/window.lua WindowContext: window ui input now_ms list_element_paths_at copy_text start_drag paste_data_offer get_cursor_shape
 lua/ui/window.lua WindowExtension: hide get_ms_until_next_event close draw_if_changed
 lua/ui/window.lua InitialSize: width height
-lua/ui/window.lua UiWindowOptions: initial_size session prefers_floating menu title person ui_state create_root_element on_closed log min_height min_width
+lua/ui/window.lua UiWindowOptions: initial_size session prefers_floating menu title user_preferences ui_state create_root_element on_closed log min_height min_width
 lua/ui/window.lua PendingClipboardRead: callback deadline_ms
 lua/ui/window.lua WindowInputState: pointer_x pointer_y
 lua/ui/window.lua SharedWindow: window options placement
