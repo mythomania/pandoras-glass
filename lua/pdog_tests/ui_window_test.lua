@@ -221,17 +221,17 @@ function T.who_has_the_focus_when_a_window_opens()
 		--: is(opens, Boolean)
 		--: returns(String)
 		local kept = keeping.new(nil)
-		local plane, list, clock = kept:get_plane_view("map"), plane_page.list(kept), { now = 0 }
-		--: is(clock, trials.Clock)
+		local plane, list, clock = kept:get_plane_view("map"), plane_page.list(kept), { now_ms = 0 }
+		--: is(clock, trials.TestClock)
 		local model = { area = function() return "" end, give = function() end, list = list, plane = plane, turned = function() return 0 end, turn = function() end, w = 1200, h = 1800 }
 		--: is(model, plane_page.Model)
 		prepare(kept, plane)
 		local picture = { pixels = support.memory.UInt32s(1), width = 1, height = 1 }
 		--: is(picture, pixel_images.PixelImage)
 		local person = persons.new(support.style(16).fonts, 1, false)
-		local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 700, h = 700, clock = clock, opens = opens,
-			root = shown.new({ person = person, ui_state = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
-		return t.ui.hub.focus or "nobody"
+		local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = 700, height = 700, clock = clock, should_focus_first_element = opens,
+			create_root_element = shown.new({ person = person, ui_state = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
+		return t.ui.tree_state.focused_path or "nobody"
 	end
 	local function nothing()
 		--: returns()

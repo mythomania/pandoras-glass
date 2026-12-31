@@ -338,7 +338,7 @@ function M.new(o)
 							picked = { copy = one, offered = offered }
 							if now then now.copy(offered) end
 							-- Where text can be typed, it's pasted right away. Everywhere else the user decides where it goes.
-							if not inside or not inside.input:paste(selections.create_local_offer(offered, later)) then o.say("Copied: " .. (formats.line(one.title, 60) or "")) end
+							if not inside or not inside.input:paste_data_offer(selections.create_local_offer(offered, later)) then o.say("Copied: " .. (formats.line(one.title, 60) or "")) end
 						end }
 				end
 				for _, one in ipairs(all) do
@@ -359,7 +359,7 @@ function M.new(o)
 		--: returns()
 		local last = o.now_ms() + PATIENCE_MS
 		local function look()
-			if inside.ui.hub.active or o.now_ms() > last then return go_on() end
+			if inside.ui.tree_state.is_window_active or o.now_ms() > last then return go_on() end
 			o.wake(look, o.now_ms() + 10)
 		end
 		look()

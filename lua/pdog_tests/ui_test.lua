@@ -57,9 +57,9 @@ local function start(root, kept, w, h, rtl)
 	--: is(w, Optional(Number))
 	--: is(h, Optional(Number))
 	--: is(rtl, Optional(Boolean))
-	--: returns(trials.Trial)
-	return trials.new({ person = person(rtl or false), glyphs = glyphs, memory = support.memory, kept = kept or keeping.new(nil),
-		root = root, w = w or 300, h = h or 400, clock = { now = 0 } })
+	--: returns(trials.TestWindow)
+	return trials.new({ person = person(rtl or false), glyphs = glyphs, memory = support.memory, ui_state = kept or keeping.new(nil),
+		create_root_element = root, width = w or 300, height = h or 400, clock = { now_ms = 0 } })
 end
 
 local function words(text)
@@ -138,10 +138,10 @@ end
 
 -- The first item seen, and where it starts.
 local function top(t)
-	--: is(t, trials.Trial)
+	--: is(t, trials.TestWindow)
 	--: returns(Optional(String))
-	local view = t.ui.hub.by_path["/v"]
-	local first = view and view.nodes[1]
+	local view = t.ui.tree_state.nodes_by_path["/v"]
+	local first = view and view.children[1]
 	return first and first.key .. " " .. first.y
 end
 
@@ -155,17 +155,17 @@ function T.a_button_by_mouse_and_keyboard()
 		noted:read("off")
 		return column({ control("b", behaviors.create_button_control({ name = "Go", is_disabled = off, press = function() pressed = pressed + 1 end })) })
 	end)
-	t:press("button", "Go") eq(pressed, 1, "mouse")
-	eq(t.ui.hub.focus, "/b") t:key("space") t:key("enter") eq(pressed, 3, "keys")
-	t.input:key({ key_name = "enter", is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false, is_super_pressed = false, is_repeat = true, time_ms = 0 })
+	t:press_element("button", "Go") eq(pressed, 1, "mouse")
+	eq(t.ui.tree_state.focused_path, "/b") t:press_key("space") t:press_key("enter") eq(pressed, 3, "keys")
+	t.input:press_key({ key_name = "enter", is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false, is_super_pressed = false, is_repeat = true, time_ms = 0 })
 	eq(pressed, 3, "a held key")
-	t.input:down(10, 10, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
-	eq(t.ui.hub.pressed, "/b")
-	t.input:move(200, 200) eq(t.ui.hub.pressed, nil, "away from it")
-	t.input:up(200, 200) t:settle() eq(pressed, 3, "let go elsewhere")
+	t.input:press_button(10, 10, "left", { device = "mouse", is_shift_pressed = false, is_ctrl_pressed = false, time_ms = t.clock.now_ms })
+	eq(t.ui.tree_state.pressed_path, "/b")
+	t.input:move_pointer(200, 200) eq(t.ui.tree_state.pressed_path, nil, "away from it")
+	t.input:release_button(200, 200) t:process_pending_changes() eq(pressed, 3, "let go elsewhere")
 	off = true
-	noted:record_change("off") t:settle()
-	t:press("button", "Go") t:key("enter") eq(pressed, 3, "disabled")
+	noted:record_change("off") t:process_pending_changes()
+	t:press_element("button", "Go") t:press_key("enter") eq(pressed, 3, "disabled")
 end
 
 function T.a_text_drawn_larger_covers_a_button()
@@ -178,13 +178,13 @@ function T.a_text_drawn_larger_covers_a_button()
 	end)
 	local function press()
 		--: returns()
-		t.input:down(40, 4, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
-		t.input:up(40, 4)
-		t:settle()
+		t.input:press_button(40, 4, "left", { device = "mouse", is_shift_pressed = false, is_ctrl_pressed = false, time_ms = t.clock.now_ms })
+		t.input:release_button(40, 4)
+		t:process_pending_changes()
 	end
 	press() eq(pressed, 1, "beside it")
 	larger = 4
-	noted:record_change("larger") t:settle()
+	noted:record_change("larger") t:process_pending_changes()
 	press() eq(pressed, 1, "behind it")
 end
 
@@ -206,13 +206,13 @@ function T.tab_goes_through_what_can_be_used()
 	local seen = {}
 	--: is(seen, List(String))
 	for _ = 1, 4 do
-		t:key("tab")
-		seen[#seen + 1] = t.ui.hub.focus or ""
+		t:press_key("tab")
+		seen[#seen + 1] = t.ui.tree_state.focused_path or ""
 	end
 	eq(table.concat(seen, " "), "/a /f /c /a")
-	eq(t.ui.hub.by_key, true)
-	t:key("tab", "shift") eq(t.ui.hub.focus, "/c")
-	t:press("button", "a") eq(t.ui.hub.by_key, false)
+	eq(t.ui.tree_state.is_focused_by_keyboard, true)
+	t:press_key("tab", "shift") eq(t.ui.tree_state.focused_path, "/c")
+	t:press_element("button", "a") eq(t.ui.tree_state.is_focused_by_keyboard, false)
 end
 
 -- As in browsers: from where the focus was, though it can't be used any more.
@@ -233,8 +233,8 @@ function T.tab_goes_on_from_what_was_disabled()
 		return column(all)
 	end)
 	for _, one in ipairs({ { "", "/c" }, { "shift", "/a" } }) do
-		off = false noted:record_change("off") t:settle()
-		t:press("button", "b") t:key("tab", one[1]) eq(t.ui.hub.focus, one[2])
+		off = false noted:record_change("off") t:process_pending_changes()
+		t:press_element("button", "b") t:press_key("tab", one[1]) eq(t.ui.tree_state.focused_path, one[2])
 	end
 end
 
@@ -246,14 +246,14 @@ function T.a_text_field()
 	local field = kept:get_text_field("f", { text = "one", now_ms = zero,
 		on_text_changed = function(text) saved[#saved + 1] = text() end })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
-	t:key("tab") t:type(" two")
+	t:press_key("tab") t:type_text(" two")
 	eq(field.edited_text:text(), "one two") eq(saved[#saved], "one two") eq(#saved, 4)
-	t:key("left", "ctrl shift") t:key("c", "ctrl") eq(t.copied.clipboard, "two")
-	t:key("x", "ctrl") eq(field.edited_text:text(), "one ")
-	t:key("v", "ctrl") t:key("v", "ctrl") eq(field.edited_text:text(), "one twotwo")
-	t:key("z", "ctrl") eq(field.edited_text:text(), "one two")
-	t:key("z", "ctrl shift") eq(field.edited_text:text(), "one twotwo")
-	t:double("textbox", "f") eq(field.edited_text:selected_text(), "twotwo", "a word") eq(t.copied.primary, "twotwo")
+	t:press_key("left", "ctrl shift") t:press_key("c", "ctrl") eq(t.copied.clipboard, "two")
+	t:press_key("x", "ctrl") eq(field.edited_text:text(), "one ")
+	t:press_key("v", "ctrl") t:press_key("v", "ctrl") eq(field.edited_text:text(), "one twotwo")
+	t:press_key("z", "ctrl") eq(field.edited_text:text(), "one two")
+	t:press_key("z", "ctrl shift") eq(field.edited_text:text(), "one twotwo")
+	t:double_press_element("textbox", "f") eq(field.edited_text:selected_text(), "twotwo", "a word") eq(t.copied.primary, "twotwo")
 end
 
 -- One that is there for reading only: chosen and copied from, but not changed, and what would change it is left to others.
@@ -262,15 +262,15 @@ function T.a_text_that_cant_be_changed()
 	local kept = keeping.new(nil)
 	local field = kept:get_text_field("f", { text = "one two", can_change = false, now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
-	t:key("tab") eq(t:key("left", "ctrl shift"), true) t:key("c", "ctrl") eq(t.copied.clipboard, "two")
+	t:press_key("tab") eq(t:press_key("left", "ctrl shift"), true) t:press_key("c", "ctrl") eq(t.copied.clipboard, "two")
 	t.copied.clipboard = "three"
-	t:key("x", "ctrl") t:key("v", "ctrl") eq(t.copied.clipboard, "three")
-	for _, key in ipairs({ "backspace", "delete", "enter" }) do eq(t:key(key), false, key) end
-	t:type("x") eq(field.edited_text:text(), "one two") eq(#field.edited_text.undo_stack, 0)
-	field:let_change(true) t:settle()
-	t:type("x") eq(field.edited_text:text(), "one x")
-	kept:get_text_field("f", { can_change = false, now_ms = zero }) t:settle()
-	eq(t:key("z", "ctrl"), false) eq(field.edited_text:text(), "one x")
+	t:press_key("x", "ctrl") t:press_key("v", "ctrl") eq(t.copied.clipboard, "three")
+	for _, key in ipairs({ "backspace", "delete", "enter" }) do eq(t:press_key(key), false, key) end
+	t:type_text("x") eq(field.edited_text:text(), "one two") eq(#field.edited_text.undo_stack, 0)
+	field:let_change(true) t:process_pending_changes()
+	t:type_text("x") eq(field.edited_text:text(), "one x")
+	kept:get_text_field("f", { can_change = false, now_ms = zero }) t:process_pending_changes()
+	eq(t:press_key("z", "ctrl"), false) eq(field.edited_text:text(), "one x")
 end
 
 function T.selecting_with_the_mouse_is_shown()
@@ -278,18 +278,18 @@ function T.selecting_with_the_mouse_is_shown()
 	local kept = keeping.new(nil)
 	local field = kept:get_text_field("f", { text = "some words", now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
-	local mouse = { device = "mouse", shift = false, ctrl = false, time = 0 }
-	--: is(mouse, inputs.How)
-	t.input:down(1, 10, "left", mouse) t:settle()
+	local mouse = { device = "mouse", is_shift_pressed = false, is_ctrl_pressed = false, time_ms = 0 }
+	--: is(mouse, inputs.PointerModifiers)
+	t.input:press_button(1, 10, "left", mouse) t:process_pending_changes()
 	local stamp = field.stamp
-	t.input:move(60, 10)
+	t.input:move_pointer(60, 10)
 	assert(field.stamp > stamp, "told that it is another")
-	t:settle()
-	t.input:up(60, 10) t:settle()
+	t:process_pending_changes()
+	t.input:release_button(60, 10) t:process_pending_changes()
 	assert(((field.edited_text:selected_text() or ""):find("^some")))
 	-- The middle button puts it where one presses.
 	typing.get_editor(field):move_end(false)
-	t.input:down(290, 10, "middle", mouse) t:settle()
+	t.input:press_button(290, 10, "middle", mouse) t:process_pending_changes()
 	eq(field.edited_text:text(), "some words" .. (t.copied.primary or "nothing"))
 end
 
@@ -300,13 +300,13 @@ function T.a_long_text_slides()
 		local kept = keeping.new(nil)
 		local field = kept:get_text_field("f", { text = ("long "):rep(30), now_ms = zero })
 		local t = start(function() return column({ field_element("f", field) }) end, kept, 200, 60, rtl)
-		t:key("tab")
-		local node, x = t:need("textbox", "f"), typing.get_editor(field):caret_rect()
-		assert(x and x - tree.slide_of(node) <= 200 and x - tree.slide_of(node) >= 0, "the caret is seen")
-		assert(tree.slide_of(node) > 100)
-		t:press_at(node.sx + 198, node.sy + 8)
+		t:press_key("tab")
+		local node, x = t:get_node("textbox", "f"), typing.get_editor(field):caret_rect()
+		assert(x and x - tree.get_hidden_start_width(node) <= 200 and x - tree.get_hidden_start_width(node) >= 0, "the caret is seen")
+		assert(tree.get_hidden_start_width(node) > 100)
+		t:press_at(node.drawn_x + 198, node.drawn_y + 8)
 		assert(field.edited_text.caret > 140, "caret " .. field.edited_text.caret)
-		t:key("home") eq(tree.slide_of(node), 0, "back to the start")
+		t:press_key("home") eq(tree.get_hidden_start_width(node), 0, "back to the start")
 	end
 end
 
@@ -315,9 +315,9 @@ function T.a_password_is_kept_from_everybody()
 	local kept = keeping.new(nil)
 	local field = kept:get_text_field("f", { password = true, now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
-	t:key("tab") t:type("secret") t:key("a", "ctrl") t:key("c", "ctrl")
+	t:press_key("tab") t:type_text("secret") t:press_key("a", "ctrl") t:press_key("c", "ctrl")
 	eq(field.edited_text:text(), "secret") eq(t.copied.clipboard, "")
-	local is = t:need("textbox", "f").el.control
+	local is = t:get_node("textbox", "f").element.control
 	eq(is and is.value_text, "")
 	eq(kept:create_saved_state().text_fields.f, nil)
 end
@@ -333,17 +333,17 @@ function T.a_text_of_code()
 		if el.discriminator == "text" then el.line_number_color = INK else error("a field is a text", 0) end
 		return column({ el, field_element("g", kept:get_text_field("g", { now_ms = zero })) })
 	end, kept)
-	t:key("tab")
-	local node = t:need("textbox", "f")
-	assert(tree.slide_of(node) < -16, "room for the numbers")
-	t:key("home", "ctrl")
-	t:key("/", "ctrl") eq(field:text(), "-- one(\n\ttwo)\n")
-	t:key("z", "ctrl") eq(field:text(), "one(\n\ttwo)\n")
-	t:key("tab") eq(field:text(), "\tone(\n\ttwo)\n") t:key("tab", "shift")
-	t:key("down", "ctrl alt") t:type("x") eq(field:text(), "xone(\nx\ttwo)\n") eq(#field.edited_text.selected, 2)
-	t:key("escape") eq(#field.edited_text.selected, 1)
-	t:key("z", "ctrl") eq(field:text(), "one(\n\ttwo)\n")
-	field.edited_text:select(3, 3) field:touched() t:settle()
+	t:press_key("tab")
+	local node = t:get_node("textbox", "f")
+	assert(tree.get_hidden_start_width(node) < -16, "room for the numbers")
+	t:press_key("home", "ctrl")
+	t:press_key("/", "ctrl") eq(field:text(), "-- one(\n\ttwo)\n")
+	t:press_key("z", "ctrl") eq(field:text(), "one(\n\ttwo)\n")
+	t:press_key("tab") eq(field:text(), "\tone(\n\ttwo)\n") t:press_key("tab", "shift")
+	t:press_key("down", "ctrl alt") t:type_text("x") eq(field:text(), "xone(\nx\ttwo)\n") eq(#field.edited_text.selected, 2)
+	t:press_key("escape") eq(#field.edited_text.selected, 1)
+	t:press_key("z", "ctrl") eq(field:text(), "one(\n\ttwo)\n")
+	field.edited_text:select(3, 3) field:touched() t:process_pending_changes()
 	eq(#typing.get_editor(field):visible(0, 100).pair, 2)
 	for _, action in ipairs(typing.actions(field)) do
 		if action.id == "go_to_bracket" then action.run() eq(field.edited_text.caret, 9) end
@@ -353,10 +353,10 @@ function T.a_text_of_code()
 		end
 	end
 	-- A press with Alt adds a caret where it is, beside the numbers' room.
-	field.edited_text:select(0, 0) field:touched() t:settle()
-	t:press_at(node.sx - tree.slide_of(node) + 1, node.sy + 25, { alt = true })
+	field.edited_text:select(0, 0) field:touched() t:process_pending_changes()
+	t:press_at(node.drawn_x - tree.get_hidden_start_width(node) + 1, node.drawn_y + 25, { is_alt_pressed = true })
 	eq(#field.edited_text.selected, 2) eq(field.edited_text.caret, 6)
-	t:key("tab", "ctrl") t:type("y") eq(field:text(), "\ttwo)\none(\n", "Ctrl+Tab leaves it")
+	t:press_key("tab", "ctrl") t:type_text("y") eq(field:text(), "\ttwo)\none(\n", "Ctrl+Tab leaves it")
 end
 
 -- What a screen reader gets of a comparison, which is only drawn.
@@ -372,7 +372,7 @@ function T.a_comparison_is_said()
 	field:compare(pieces.from_text(before), nil, nil)
 	local t = start(function() return column({ field_element("f", field) }) end, kept, 300, 2000)
 	local said = meanings.new(t.ui)
-	local id = t:need("textbox", "f").path
+	local id = t:get_node("textbox", "f").path
 	local function all()
 		--: returns(String)
 		local about, out = said:about(id), {} --: is(out, List(String))
@@ -390,9 +390,9 @@ function T.a_comparison_is_said()
 	local about = said:about(fold)
 	local box = about and about.box
 	assert(box and said:at(box.x + 20, box.y + 5) == fold, "it is where it is drawn")
-	assert(said:press(fold)) t:settle()
+	assert(said:press(fold)) t:process_pending_changes()
 	eq(all(), "deletion Removed before line 2: line 2|insertion Added lines 2 to 3|deletion Removed before line 30: line 29")
-	field:compare(nil, nil, nil) t:settle()
+	field:compare(nil, nil, nil) t:process_pending_changes()
 	eq(all(), "")
 end
 
@@ -536,11 +536,11 @@ function T.copying_from_the_base()
 	local field = kept:get_text_field("f", { text = "one\nnew\nthree\n", multiline = true, now_ms = zero })
 	field:compare(pieces.from_text("one\nold\nthree\n"), nil, nil)
 	local t = start(function() return column({ field_element("f", field) }) end, kept, 1800, 200)
-	local node = t:need("textbox", "f")
+	local node = t:get_node("textbox", "f")
 	local parts = typing.get_editor(field).virtualized_layout
 	local high = parts and parts.line_height or 0
-	t:drag(node.sx + 15, node.sy + high * 1.5, node.sx + 400, node.sy + high * 1.5)
-	local is = node.el.control
+	t:drag(node.drawn_x + 15, node.drawn_y + high * 1.5, node.drawn_x + 400, node.drawn_y + high * 1.5)
+	local is = node.element.control
 	eq(is and is.get_copied_text and is.get_copied_text(false), "old")
 	eq(is and is.get_copied_text and is.get_copied_text(true), "old") eq(field.edited_text:text(), "one\nnew\nthree\n")
 end
@@ -561,26 +561,26 @@ function T.a_text_of_several_lines()
 	local view = { discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.single_item_layout, scroll_bar_state = bar }
 	--: is(view, elements.ViewElement)
 	local t = start(function() return view end, kept)
-	t:key("tab")
-	local node = t:need("textbox", "f")
+	t:press_key("tab")
+	local node = t:get_node("textbox", "f")
 	eq(bar.visible_end, 1, "the caret is at the end, and seen")
-	assert(node.list and #node.list.operations < 100, "drawn: " .. (node.list and #node.list.operations or 0))
-	t:key("page_up") t:key("page_up")
+	assert(node.display_list and #node.display_list.operations < 100, "drawn: " .. (node.display_list and #node.display_list.operations or 0))
+	t:press_key("page_up") t:press_key("page_up")
 	local _, y = typing.get_editor(field):caret_rect()
-	assert(y and node.sy + y >= 0 and node.sy + y < 400, "it is seen")
+	assert(y and node.drawn_y + y >= 0 and node.drawn_y + y < 400, "it is seen")
 	assert(bar.visible_end < 1)
-	t:wheel(100, 100, -1e6) eq(bar.visible_start, 0, "a wheel leaves the caret behind")
-	t:type("x") assert(bar.visible_start > 0.9, "typing goes back to it")
-	t:key("home", "ctrl") eq(bar.visible_start, 0)
-	t:key("enter") eq(field.edited_text:text():sub(1, 2), "\na") t:key("up") eq(field.edited_text.caret, 0)
+	t:scroll_wheel(100, 100, -1e6) eq(bar.visible_start, 0, "a wheel leaves the caret behind")
+	t:type_text("x") assert(bar.visible_start > 0.9, "typing goes back to it")
+	t:press_key("home", "ctrl") eq(bar.visible_start, 0)
+	t:press_key("enter") eq(field.edited_text:text():sub(1, 2), "\na") t:press_key("up") eq(field.edited_text.caret, 0)
 	-- Down to the last line, seen all the way.
 	for _ = 1, 40 do
-		t:key("down")
+		t:press_key("down")
 		_, y = typing.get_editor(field):caret_rect()
-		assert(y and node.sy + y >= 0 and node.sy + y <= 400 - 16)
+		assert(y and node.drawn_y + y >= 0 and node.drawn_y + y <= 400 - 16)
 	end
 	-- With less text than room, a press below it still goes to it.
-	field.edited_text:set_text("short") field:touched() t:settle()
+	field.edited_text:set_text("short") field:touched() t:process_pending_changes()
 	t:press_at(100, 390) eq(field.edited_text.caret, 5)
 end
 
@@ -609,21 +609,21 @@ function T.items_that_are_not_here_yet()
 	--: is(view, elements.ViewElement)
 	local t = start(function() return view end)
 	eq(next(asked), nil)
-	t:wheel(100, 100, 39 * 100) t:wheel(100, 100, 95)
-	local node = t.ui.hub.by_path["/v"] or error("no view", 0)
-	local seen = node.seen
+	t:scroll_wheel(100, 100, 39 * 100) t:scroll_wheel(100, 100, 95)
+	local node = t.ui.tree_state.nodes_by_path["/v"] or error("no view", 0)
+	local seen = node.view_state
 	assert(asked[101] and not asked[300], "only what is seen is asked for")
-	local first, y = node.nodes[1], (node.nodes[1] or { y = 0 }).y
+	local first, y = node.children[1], (node.children[1] or { y = 0 }).y
 	here = 1000
-	noted:record_change("") t:settle()
-	eq(node.nodes[1], first) eq((node.nodes[1] or { y = 1 }).y, y)
-	for _, child in ipairs(node.nodes) do eq(child.key:sub(1, 1), "k") end
+	noted:record_change("") t:process_pending_changes()
+	eq(node.children[1], first) eq((node.children[1] or { y = 1 }).y, y)
+	for _, child in ipairs(node.children) do eq(child.key:sub(1, 1), "k") end
 	-- Where only absent ones are seen, it holds on to the index.
-	here = 100 noted:record_change("") t:settle()
-	t:wheel(100, 100, 4000)
-	local index = seen and seen.first
-	here = 1000 noted:record_change("") t:settle()
-	eq(seen and seen.first, index)
+	here = 100 noted:record_change("") t:process_pending_changes()
+	t:scroll_wheel(100, 100, 4000)
+	local index = seen and seen.first_index
+	here = 1000 noted:record_change("") t:process_pending_changes()
+	eq(seen and seen.first_index, index)
 end
 
 function T.sizes_that_come_later_move_nothing_that_is_seen()
@@ -631,18 +631,18 @@ function T.sizes_that_come_later_move_nothing_that_is_seen()
 	local kept = keeping.new(nil)
 	local made = boxes(1000, kept)
 	local t = start(made.root, kept)
-	t:wheel(100, 100, 4010)
+	t:scroll_wheel(100, 100, 4010)
 	eq(top(t), "b101 -10")
 	for i = 60, 101 do made.set("b" .. i, 170) end
-	t:settle()
+	t:process_pending_changes()
 	eq(top(t), "b101 -140", "b102 is still where it was")
 	for _ = 1, 100 do
-		local view = t.ui.hub.by_path["/v"]
-		local first = view and view.nodes[1]
+		local view = t.ui.tree_state.nodes_by_path["/v"]
+		local first = view and view.children[1]
 		assert(first)
-		local before = first.sy
-		t:wheel(100, 100, -30)
-		if first.parent then eq(first.sy, before + 30, "scrolling back up") end
+		local before = first.drawn_y
+		t:scroll_wheel(100, 100, -30)
+		if first.parent then eq(first.drawn_y, before + 30, "scrolling back up") end
 	end
 end
 
@@ -654,10 +654,10 @@ function T.a_part_that_fails_keeps_what_it_showed()
 	made.set("b3", -1) made.set("b2", 60)
 	t.ui:update()
 	eq(#t.ui:take_errors(), 1)
-	local b3 = t.ui.hub.by_path["/v/b3"]
-	eq(b3 and b3.y, 100, "below the one that is higher now") eq(b3 and b3.h, 40)
-	made.set("b3", 50) t:settle()
-	eq(b3 and b3.h, 50)
+	local b3 = t.ui.tree_state.nodes_by_path["/v/b3"]
+	eq(b3 and b3.y, 100, "below the one that is higher now") eq(b3 and b3.height, 40)
+	made.set("b3", 50) t:process_pending_changes()
+	eq(b3 and b3.height, 50)
 end
 
 function T.a_trial_finds_names_used_twice_and_what_wasnt_noted()
@@ -674,7 +674,7 @@ function T.a_trial_finds_names_used_twice_and_what_wasnt_noted()
 	local t = start(function() return column({ part("p", shows) }) end)
 	text = "after"
 	ok, why = pcall(function()
-		t:settle()
+		t:process_pending_changes()
 	end)
 	eq(ok, false) assert((why or ""):find("not shown: ", 1, true), why or "")
 end
@@ -684,14 +684,14 @@ function T.places_shared_or_not()
 	--: returns()
 	local kept = keeping.new(nil)
 	local one = start(boxes(1000, kept, "where").root, kept:get_scoped_state("one"))
-	one:wheel(100, 100, 1234)
+	one:scroll_wheel(100, 100, 1234)
 	local other = start(boxes(1000, kept, "where").root, kept:get_scoped_state("other"), 300, 200)
 	eq(top(other), top(one), "it starts where the other is")
-	other:wheel(100, 100, 500) one:settle()
+	other:scroll_wheel(100, 100, 500) one:process_pending_changes()
 	eq(top(one), top(other), "and they go along")
 	local second = start(boxes(1000, kept:get_scoped_state("second"), "where").root, kept:get_scoped_state("second"))
 	eq(top(second), "b1 0", "a second view starts fresh")
-	second:wheel(100, 100, 77) one:settle()
+	second:scroll_wheel(100, 100, 77) one:process_pending_changes()
 	eq(top(one), top(other)) eq(top(second), "b2 -37")
 end
 
@@ -720,8 +720,8 @@ function T.what_is_chosen_shared_or_not()
 	local one, choice = ui(kept, "one")
 	local other = ui(kept, "other")
 	local second, its_own = ui(kept:get_scoped_state("second"), "second")
-	one:press("option", "k3") other:settle() second:settle()
-	other:key("tab") other:key("down", "shift") one:settle()
+	one:press_element("option", "k3") other:process_pending_changes() second:process_pending_changes()
+	other:press_key("tab") other:press_key("down", "shift") one:process_pending_changes()
 	eq(choice.selected_count, 2) eq(choice.active_key, "k4") eq(its_own.selected_count, 0) eq(its_own.active_key, nil)
 	local saved = keeping.new(kept:create_saved_state())
 	eq(saved:get_list_selection("songs").active_key, "k4")
@@ -751,11 +751,11 @@ function T.beside_a_view_as_high_as_its_items()
 		return elements.create_single_element_view({ discriminator = "group", layout_manager = column, children = { elements.create_part("grower", grower, ""),
 			{ discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.scrolling_list_layout, scroll_bar_state = inner_bar, should_fit_content = true } } }, arrange.scrolling_list_layout, bar, false)
 	end)
-	local below = t.ui.hub.by_path["/all/all/v"] or error("no view", 0)
+	local below = t.ui.tree_state.nodes_by_path["/all/all/v"] or error("no view", 0)
 	eq(below.y, 20)
 	high = 50
 	told:record_change("high")
-	t:settle()
+	t:process_pending_changes()
 	eq(below.y, 50)
 end
 
@@ -786,40 +786,40 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 		end)
 		local function y_of()
 			--: returns(Number)
-			local view = t.ui.hub.by_path["/v"]
-			local one = view and view.nodes[1]
-			return one and one.sy or error("nothing is there", 0)
+			local view = t.ui.tree_state.nodes_by_path["/v"]
+			local one = view and view.children[1]
+			return one and one.drawn_y or error("nothing is there", 0)
 		end
 		local function set(to)
 			--: is(to, Number)
 			--: returns()
 			high = to
-			told:record_change("high") told:record_change("all") t:settle()
+			told:record_change("high") told:record_change("all") t:process_pending_changes()
 		end
 		eq(y_of(), 20)
-		high = 30 told:record_change("high") t:settle()
+		high = 30 told:record_change("high") t:process_pending_changes()
 		eq(y_of(), 30, "only another look of what is above")
-		high = 20 told:record_change("high") t:settle()
+		high = 20 told:record_change("high") t:process_pending_changes()
 		eq(y_of(), 20)
 		set(50) eq(y_of(), 20, "it grows")
-		more = 14 told:record_change("item") t:settle()
-		more = 0 told:record_change("item") t:settle()
+		more = 14 told:record_change("item") t:process_pending_changes()
+		more = 0 told:record_change("item") t:process_pending_changes()
 		eq(y_of(), 20, "what was higher for a while took none of the room below")
 		set(20) eq(y_of(), 20, "and is as before")
 		set(50)
-		t:wheel(100, 200, -100) eq(y_of(), 50, "scrolled up while it is higher")
+		t:scroll_wheel(100, 200, -100) eq(y_of(), 50, "scrolled up while it is higher")
 		set(20) eq(y_of(), 50, "with room above")
 		if most == 1000 then
-			t:wheel(100, 200, 40) eq(y_of(), 10)
-			t:wheel(100, 200, -100) eq(y_of(), 20, "that room is gone")
-			t:wheel(100, 200, 5000) eq(y_of(), -600, "at the end")
+			t:scroll_wheel(100, 200, 40) eq(y_of(), 10)
+			t:scroll_wheel(100, 200, -100) eq(y_of(), 20, "that room is gone")
+			t:scroll_wheel(100, 200, 5000) eq(y_of(), -600, "at the end")
 			set(60) eq(y_of(), -600) set(10) eq(y_of(), -600)
 		end
 		-- Whoever makes the window larger or smaller sees it start below that.
-		t:wheel(100, 200, -5000)
+		t:scroll_wheel(100, 200, -5000)
 		high = 30
 		t.ui:resize(300, 300, 1)
-		told:record_change("high") t:settle()
+		told:record_change("high") t:process_pending_changes()
 		eq(y_of(), 30, "another size")
 	end
 end
@@ -847,16 +847,16 @@ function T.what_grows_in_a_view_after_it_changed_while_it_was_filled()
 	local t = start(function() return elements.create_single_element_view(column({ column({ inner }) }), arrange.scrolling_list_layout, bar, true) end)
 	local function high()
 		--: returns(Number)
-		local view = t.ui.root.nodes[1] or error("no view", 0)
-		return view.h
+		local view = t.ui.root.children[1] or error("no view", 0)
+		return view.height
 	end
 	eq(high(), 0)
 	is_asked = true
-	change:record_change("") t:settle()
+	change:record_change("") t:process_pending_changes()
 	eq(count, 1)
 	for n = 2, 4 do
 		count = n
-		change:record_change("") t:settle()
+		change:record_change("") t:process_pending_changes()
 		eq(high(), n * 20, "with " .. n)
 	end
 end
@@ -872,7 +872,7 @@ function T.what_is_held_down()
 		return { discriminator = "group", key = "all", is_hover_tracked = true, layout_manager = COLUMN, children = { felt("title", "Title"),
 			{ discriminator = "group", key = "row", control = { role = "button", name = "Row", press = function() end }, layout_manager = COLUMN, children = { felt("first", "First"), felt("second", "Second") } } } }
 	end)
-	local state = t.ui.hub.state
+	local state = t.ui.tree_state.interaction_state
 	local function so(want, what)
 		--: is(want, String)
 		--: is(what, String)
@@ -887,22 +887,22 @@ function T.what_is_held_down()
 	local function middle(path)
 		--: is(path, String)
 		--: returns(Number, Number)
-		local node = t.ui.hub.by_path[path] or error("no " .. path, 0)
-		return node.sx + 5, node.sy + node.h / 2
+		local node = t.ui.tree_state.nodes_by_path[path] or error("no " .. path, 0)
+		return node.drawn_x + 5, node.drawn_y + node.height / 2
 	end
 	local function down(path)
 		--: is(path, String)
 		--: returns()
 		local x, y = middle(path)
-		t.input:move(x, y)
-		t.input:down(x, y, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
+		t.input:move_pointer(x, y)
+		t.input:press_button(x, y, "left", { device = "mouse", is_shift_pressed = false, is_ctrl_pressed = false, time_ms = t.clock.now_ms })
 	end
 	down("/all/title") so("hp hp -- -- --", "a text that does nothing")
-	eq(t.ui.hub.pressed, nil, "nothing happens there")
-	t.input:up(middle("/all/title")) so("h- h- -- -- --", "let go")
+	eq(t.ui.tree_state.pressed_path, nil, "nothing happens there")
+	t.input:release_button(middle("/all/title")) so("h- h- -- -- --", "let go")
 	down("/all/row/first") so("hp -- hp hp --", "a part of what is pressed")
-	eq(t.ui.hub.pressed, "/all/row")
-	t.input:cancel() so("h- -- h- h- --", "taken away")
+	eq(t.ui.tree_state.pressed_path, "/all/row")
+	t.input:cancel_gesture() so("h- -- h- h- --", "taken away")
 end
 
 return T

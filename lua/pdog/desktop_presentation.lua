@@ -904,12 +904,12 @@ local function open_window(o, options, over, is_added)
 				if not near:handle_key(key) and name then options.press(name, true, event) end
 				return true
 			end
-			local typed_in = given.input:field()
+			local typed_in = given.input:get_focused_text_field()
 			if typed_in and typing.is_field_help_key(typed_in, key) then return false end
 			if not typed_in and given.input:can_focused_element_handle_key(key) then return false end
 			-- Typing hides the controls, so that they don't cover the text.
 			if key.text and not key.is_ctrl_pressed and not bar_now() then shown_now:hide_until_pointer_moves() end
-			local is_in_text, uses_key = given.input:types(key), options.view.uses_key
+			local is_in_text, uses_key = given.input:does_text_field_take_key(key), options.view.uses_key
 			if uses_key and not is_in_text and uses_key(key, not win.lacks_key_release_events) then return true end
 			for _, press in ipairs(bindings.list_inputs_from_key_event(key)) do if options.press(press, is_in_text, event) then return true end end
 			return false
@@ -923,7 +923,7 @@ local function open_window(o, options, over, is_added)
 			local pressed = win:get_pressed_modifiers()
 			local shift, ctrl, alt, super = pressed.shift, pressed.ctrl, pressed.alt, pressed.super
 			local x, y, steps = e.x / win.scale, e.y / win.scale, e.steps_y
-			if not on and ctrl and given.input:zooms(x, y) then
+			if not on and ctrl and given.input:can_zoom_at(x, y) then
 				turned = 0
 				return false
 			end
@@ -938,7 +938,7 @@ local function open_window(o, options, over, is_added)
 			local event = { pointer_x = x, pointer_y = y, is_button_pressed = false, control_id = on } --: is(event, bindings.CommandEvent)
 			while math.abs(turned) >= 1 do
 				turned = turned - (turned < 0 and -1 or 1)
-				is_taken_here = options.press(name, given.input:types(nil), event)
+				is_taken_here = options.press(name, given.input:does_text_field_take_key(nil), event)
 			end
 			return is_taken_here or ctrl or alt or super
 		end
@@ -960,7 +960,7 @@ local function open_window(o, options, over, is_added)
 			local hear = options.view.key_moved
 			if not hear or not kernel_number then return end
 			-- One that is let go counts everywhere, or it would stay down.
-			if not is_down or not (marks:is_open() or panel or shown_now:find_attached_popup("typed") or given.input:types(nil)) then hear(kernel_number, is_down) end
+			if not is_down or not (marks:is_open() or panel or shown_now:find_attached_popup("typed") or given.input:does_text_field_take_key(nil)) then hear(kernel_number, is_down) end
 		end
 		return { holes = function()
 			local all, tag = o.states, win.tag
@@ -1001,7 +1001,7 @@ local function open_window(o, options, over, is_added)
 				tell_moved(e.kernel_number, true)
 				-- Only a held binding can have it, and only where a key would get to the bindings.
 				if marks:is_open() or panel or shown_now:find_attached_popup("typed") then return true end
-				options.press(e.key, given.input:types(nil), { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, held_keys = holding, key_name = e.key, is_repeat = false })
+				options.press(e.key, given.input:does_text_field_take_key(nil), { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, held_keys = holding, key_name = e.key, is_repeat = false })
 				return true
 			elseif e.discriminator == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e, nil)
 			elseif e.discriminator == "focus" then
@@ -1068,7 +1068,7 @@ local function open_window(o, options, over, is_added)
 			if e.discriminator ~= "key" then return end
 			local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms } --: is(key, controls.Key)
 			for _, press in ipairs(bindings.list_inputs_from_key_event(key)) do
-				if options.press(press, given.input:types(key), { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, text = e.text, is_fallback_pass = true }) then return end
+				if options.press(press, given.input:does_text_field_take_key(key), { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, text = e.text, is_fallback_pass = true }) then return end
 			end
 		end, draw_if_changed = function()
 			local all, tag = o.states, win.tag
@@ -1095,7 +1095,7 @@ local function open_window(o, options, over, is_added)
 			show_tip()
 			show_hover()
 			show_panel()
-			local field, x, y = given.input:field()
+			local field, x, y = given.input:get_focused_text_field()
 			helps:update_popup(field, x, y, win.w / win.scale, win.h / win.scale)
 			take_pointer()
 		end, backs = function()
@@ -1207,7 +1207,7 @@ local function open_window(o, options, over, is_added)
 		end, pan = function(is_on)
 			-- Without the release, what the key does otherwise would never come.
 			if not inside or is_on and inside.win.lacks_key_release_events then return false end
-			return inside.input:pans(is_on)
+			return inside.input:set_panning(is_on)
 		end, hide_controls = function()
 			local now = beside
 			if not now or not now.are_controls_visible then return false end

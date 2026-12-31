@@ -134,9 +134,9 @@ local function box_in(node, seen, at)
 	--: is(seen, List(Seen))
 	--: is(at, Number)
 	--: returns()
-	local box = { kind = "box", name = node.path, numbers = { node.sx, node.sy, node.w, node.h, 0 }, colors = { hex(nil), hex(nil), hex(nil) } }
+	local box = { kind = "box", name = node.path, numbers = { node.drawn_x, node.drawn_y, node.width, node.height, 0 }, colors = { hex(nil), hex(nil), hex(nil) } }
 	--: is(box, Seen)
-	local ops = node.list and node.list.operations or {}
+	local ops = node.display_list and node.display_list.operations or {}
 	local first = ops[1]
 	-- One with round corners is cut to them.
 	if first and first.discriminator == "group" and first.clip_shape and #ops == 1 then ops = first.contents.operations else end
@@ -151,7 +151,7 @@ local function box_in(node, seen, at)
 			if type(paint) == "table" and paint.discriminator == "image" and (shape.width or 0) <= 0 then
 				-- Nothing is seen of it.
 			elseif type(paint) == "table" and paint.discriminator == "image" then
-				local numbers = { node.sx + (shape.x or 0), node.sy + (shape.y or 0), shape.width or 0, shape.height or 0 }
+				local numbers = { node.drawn_x + (shape.x or 0), node.drawn_y + (shape.y or 0), shape.width or 0, shape.height or 0 }
 				--: is(numbers, List(Number))
 				seen[#seen + 1] = { kind = "picture", name = "", numbers = numbers, colors = {} }
 			else
@@ -173,14 +173,14 @@ local function lines_in(node, words, color, seen)
 	--: is(color, Number)
 	--: is(seen, List(Seen))
 	--: returns()
-	local layout = node.layout
+	local layout = node.text_layout
 	for _, line in ipairs(layout and layout.lines or {}) do
 		local text = words:sub(line.start + 1, line.finish):gsub("^%s+", ""):gsub("%s+$", "")
 		if text ~= "" and layout then
 			local over = line.width - layout.max_width
 			-- A mark of direction can stand alone here where there is no room for a single letter, but not in browsers.
 			local one = { kind = "text", name = text, tight = over > -NEAR and over < NEAR or text == "\226\128\143", room = layout.max_width, colors = { hex(color) },
-				numbers = { node.sx + line.x, node.sy + line.top + line.height / 2, line.width, layout and layout.size or 0 } }
+				numbers = { node.drawn_x + line.x, node.drawn_y + line.top + line.height / 2, line.width, layout and layout.size or 0 } }
 			--: is(one, Seen)
 			seen[#seen + 1] = one
 		end
@@ -193,7 +193,7 @@ local function walk(node, seen, last)
 	--: is(seen, List(Seen))
 	--: is(last, List(Seen))
 	--: returns()
-	local el = node.el
+	local el = node.element
 	if node.y == -math.huge or el.control and el.control.role == "scrollbar" then return end
 	if el.control and el.control.role == "dialog" and seen ~= last then return walk(node, last, last) end
 
@@ -201,8 +201,8 @@ local function walk(node, seen, last)
 		if not el.editor then lines_in(node, el.text, el.color, seen) end
 	else
 		local before = #seen + 1
-		for _, child in ipairs(node.nodes) do
-			if child.el.discriminator == "drawing" and not child.el.control then box_in(child, seen, before)
+		for _, child in ipairs(node.children) do
+			if child.element.discriminator == "drawing" and not child.element.control then box_in(child, seen, before)
 			-- Browsers don't say where they write what is chosen.
 			elseif not (el.control and el.control.role == "combobox") then walk(child, seen, last) end
 		end
@@ -228,8 +228,8 @@ local function on_an_edge(node, x, y)
 	--: is(node, tree.Node)
 	--: is(y, Number)
 	--: returns(Boolean)
-	if x >= node.sx and x <= node.sx + node.w and (math.abs(node.sy - y) < 1 or math.abs(node.sy + node.h - y) < 1) then return true end
-	for _, child in ipairs(node.nodes) do
+	if x >= node.drawn_x and x <= node.drawn_x + node.width and (math.abs(node.drawn_y - y) < 1 or math.abs(node.drawn_y + node.height - y) < 1) then return true end
+	for _, child in ipairs(node.children) do
 		if on_an_edge(child, x, y) then return true end
 	end
 	return false
@@ -243,30 +243,30 @@ local function window(case, page, kept, w, rtl, scale)
 	--: is(w, Number)
 	--: is(rtl, Boolean)
 	--: returns(List(Seen), raster.Surface, Number, Number, Boolean, tree.UI)
-	local person, clock, so = persons.new(case.weighted and weighing(400) or fonts, scale, rtl, case.weighted and weighing or nil), { now = 0 }, case.so or ""
+	local person, clock, so = persons.new(case.weighted and weighing(400) or fonts, scale, rtl, case.weighted and weighing or nil), { now_ms = 0 }, case.so or ""
 	person.prefers_dark_colors, person.prefers_reduced_motion, person.has_no_hover = so == "dark", so == "still", so == "no_hover"
-	--: is(clock, trials.Clock)
-	local t = trials.new({ person = person, glyphs = case.weighted and support.glyphs() or glyphs, memory = support.memory, kept = kept, w = w, h = case.high or HIGH, clock = clock,
-		root = shown.new({ person = person, ui_state = kept, page = function()
+	--: is(clock, trials.TestClock)
+	local t = trials.new({ person = person, glyphs = case.weighted and support.glyphs() or glyphs, memory = support.memory, ui_state = kept, width = w, height = case.high or HIGH, clock = clock,
+		create_root_element = shown.new({ person = person, ui_state = kept, page = function()
 				opened:read("dialog")
 				return page
 			end, pictures = function() return CAT end }) })
 	local act, x, y, clear = case.act, 0, 0, true
-	local node = act and t.ui.hub.by_path[act.path]
+	local node = act and t.ui.tree_state.nodes_by_path[act.path]
 	-- Where data/tests/browser.js leaves the pointer, too, if something fills the page and so is there. A table doesn't: in a window it reaches down to
 	-- the edge, in a page to its last row.
 	local main, fills = page.main_element, false
 	if main.discriminator == "plane" then fills = true elseif main.discriminator == "field" then fills = main.text_field.edited_text.multiline else fills = false end
 	local function away()
 		--: returns()
-		if fills then t.input:move(w - 1, (case.high or HIGH) - 1) else t.input:move(0, 0) end
+		if fills then t.input:move_pointer(w - 1, (case.high or HIGH) - 1) else t.input:move_pointer(0, 0) end
 	end
 	if fills and (not act or act.does == "focus") then
 		away()
-		t:settle()
+		t:process_pending_changes()
 	end
 	if act and node then
-		local at_x, at_y = tree.box_around(node, node.sx + math.min(node.w / 2, 30), node.sy + node.h / 2, 0, 0)
+		local at_x, at_y = tree.compute_bounding_box(node, node.drawn_x + math.min(node.width / 2, 30), node.drawn_y + node.height / 2, 0, 0)
 		-- Between two boxes, browsers round to one or the other.
 		x, y = floor(at_x), floor(at_y)
 		for _ = 1, 5 do
@@ -277,20 +277,20 @@ local function window(case, page, kept, w, rtl, scale)
 			local over = nil
 			--: is(over, Optional(String))
 			for _, by in ipairs(case.painted and { { -2, 0 }, { 2, 0 }, { 0, -2 }, { 0, 2 } } or {}) do
-				t.input:move(x + by[1], y + by[2])
-				local there = t.input.over or ""
+				t.input:move_pointer(x + by[1], y + by[2])
+				local there = t.input.innermost_hovered_path or ""
 				clear, over = clear and (over or there) == there, there
 			end
-			t.input:move(x, y)
-			if act.does == "press" or act.does == "click" then t.input:down(x, y, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now }) end
+			t.input:move_pointer(x, y)
+			if act.does == "press" or act.does == "click" then t.input:press_button(x, y, "left", { device = "mouse", is_shift_pressed = false, is_ctrl_pressed = false, time_ms = t.clock.now_ms }) end
 			if act.does == "click" then
-				t:settle()
-				t.input:up(x, y)
-				t:settle()
+				t:process_pending_changes()
+				t.input:release_button(x, y)
+				t:process_pending_changes()
 				away()
 			end
 		end
-		t:settle()
+		t:process_pending_changes()
 	end
 	local seen, last = {}, {}
 	--: is(seen, List(Seen))
@@ -298,9 +298,9 @@ local function window(case, page, kept, w, rtl, scale)
 	walk(t.ui.root, seen, last)
 	for _, one in ipairs(last) do seen[#seen + 1] = one end
 	-- A browser opens its list as the button goes down on a select, which may be what lies over the thing that was meant.
-	local held = t.ui.hub.pressed
-	local under = held and t.ui.hub.by_path[held]
-	if case.painted and under and under.el.control and under.el.control.role == "combobox" then return seen, t.surface, x, y, false, t.ui end
+	local held = t.ui.tree_state.pressed_path
+	local under = held and t.ui.tree_state.nodes_by_path[held]
+	if case.painted and under and under.element.control and under.element.control.role == "combobox" then return seen, t.surface, x, y, false, t.ui end
 	return seen, t.surface, x, y, clear and (not act or node ~= nil and x >= 0 and x < w and y >= 0 and y < (case.high or HIGH)), t.ui
 end
 

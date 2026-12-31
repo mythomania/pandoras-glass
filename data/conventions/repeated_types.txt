@@ -877,7 +877,7 @@ lua/terminals/cell_rows.lua: Placed Row Line
 lua/terminals/screen.lua: Event Colors Options Input Saved Side Act Known
 lua/terminals/server.lua: Options Known
 lua/terminals/starting.lua: Size Command ExitStatus
-lua/terminals/terminal.lua: Numbered Exact Color Look Mark Part Stretch Character Named Key Button Point Size Picture Row Line Cursor ExitStatus Progress Screen Seen Happening Typed History Variable
+lua/terminals/terminal.lua: Exact Color Look Mark Part Stretch Character Named Key Button Point Size Picture Row Line Cursor ExitStatus Progress Screen Seen Happening Typed History Variable
 lua/terminals/tmux.lua: Options Listing Answered Asked Pane Listener
 lua/terminals/terminal_automation.lua: Found Cell
 lua/terminals/protocol.lua: Sent Got
@@ -937,7 +937,6 @@ lua/ui/grid.lua: Options Line Place Area Seen How About Typed Cut Copied Command
 lua/ui/grid_shown.lua: Colors Small Options Region Box Laid Sides Areas
 lua/ui/help_popup.lua: Options Read
 lua/ui/highlight.lua: Highlight
-lua/ui/input.lua: How Held Row
 lua/ui/persistent_state_json.lua: Fields
 lua/ui/layouts/grid_areas.lua: Track
 lua/ui/style_sheets.lua: Color LinearGradient RadialGradient Shadow StyleRule ConicGradient
@@ -957,8 +956,6 @@ lua/ui/tab_strip.lua: Tab
 lua/ui/text_commands.lua: Run Command Move
 lua/ui/page_description.lua: TextElement MenuItem GroupElement Page
 lua/ui/toolbar.lua: Live Moving Waveform
-lua/ui/element_tree.lua: Options Seen Framed Drawn Numbered Leaf Later
-lua/ui/test_window.lua: Clock Options How
 lua/ui/text_field_renderer.lua: Action
 lua/ui/window.lua: Wanted System Menu Box Heard Uses Size Waiting Native Shown
 lua/unicode/bidi.lua: Para Run Open
@@ -999,7 +996,7 @@ lua/windows/sandboxed_process.lua: Options
 lua/windows/sandboxed_process_child.lua: Read System
 lua/windows/network.lua: Options
 lua/windows/native_window.lua: System
-lua/windows/data_exchange.lua: Later M Offer
+lua/windows/data_exchange.lua: M Offer
 lua/windows/sound_lines.lua: Options
 lua/windows/standing.lua: System
 lua/windows/starting.lua: What Program

@@ -174,7 +174,7 @@ local function states_of(object)
 	if about.many then states[MANAGES] = true end
 	if is.item_selection and is.item_selection.is_multiple then states[MULTISELECTABLE] = true end
 	if is.role == "scrollbar" then states[is.is_horizontal and HORIZONTAL or VERTICAL] = true end
-	if object.id == "" and object.window.ui.hub.active then states[ACTIVE] = true end
+	if object.id == "" and object.window.ui.tree_state.is_window_active then states[ACTIVE] = true end
 	return states
 end
 
@@ -389,7 +389,7 @@ local function know(object)
 	--: returns(Optional(Known))
 	local window, id = object.window, object.id
 	local known = window.known[id]
-	if known or id ~= "" and not window.ui.hub.by_path[id] then return known end
+	if known or id ~= "" and not window.ui.tree_state.nodes_by_path[id] then return known end
 	known = { name = name_of(object), value = VALUED[object.about.is.role] and object.about.is.value_text or nil, states = states_of(object), children = nil, count = 0 }
 	--: is(known, Known)
 	window.known[id] = known
@@ -529,12 +529,12 @@ local function range_box(o, shown, first, last)
 	--: is(first, Number)
 	--: is(last, Number)
 	--: returns(List(Number))
-	local node = o.window.ui.hub.by_path[o.id]
+	local node = o.window.ui.tree_state.nodes_by_path[o.id]
 	if not node or not o.about.box then return { 0, 0, 0, 0 } end
 	local x0, y0, _, h0 = shown.ed.tl:caret_rect(byte_of(shown, first), "down")
 	local x1, y1, _, h1 = shown.ed.tl:caret_rect(byte_of(shown, last), "up")
-	if y1 ~= y0 then x0, x1 = 0, node.w end
-	return { node.sx - tree.slide_of(node) + min(x0, x1), node.sy + y0, math.abs(x1 - x0), y1 + h1 - y0 }
+	if y1 ~= y0 then x0, x1 = 0, node.width end
+	return { node.drawn_x - tree.get_hidden_start_width(node) + min(x0, x1), node.drawn_y + y0, math.abs(x1 - x0), y1 + h1 - y0 }
 end
 
 local TEXT = {
@@ -580,9 +580,9 @@ local TEXT = {
 	end,
 	GetRangeExtents = function(o, s, args) return numbers("iiii", range_box(o, s, number_at(args, 1), number_at(args, 2))) end,
 	GetOffsetAtPoint = function(o, s, args)
-		local node = o.window.ui.hub.by_path[o.id]
+		local node = o.window.ui.tree_state.nodes_by_path[o.id]
 		if not node then return numbers("i", { -1 }) end
-		return numbers("i", { point_of(s, (s.ed:position_at(number_at(args, 1) - node.sx + tree.slide_of(node), number_at(args, 2) - node.sy))) })
+		return numbers("i", { point_of(s, (s.ed:position_at(number_at(args, 1) - node.drawn_x + tree.get_hidden_start_width(node), number_at(args, 2) - node.drawn_y))) })
 	end,
 	ScrollSubstringTo = function(o) return flag(o.window.meaning:show(o.id)) end,
 }
@@ -715,8 +715,8 @@ local function columns_of(o)
 	--: returns(Number)
 	local columns = o.about.is.column_names
 	if columns and #columns > 0 then return #columns end
-	local node = o.window.ui.hub.by_path[o.id]
-	local row = node and node.nodes[1]
+	local node = o.window.ui.tree_state.nodes_by_path[o.id]
+	local row = node and node.children[1]
 	return row and #cells_in(o, row.path) or 0
 end
 
@@ -1087,7 +1087,7 @@ local function tell(self, window, id, known)
 	--: is(known, Known)
 	--: returns()
 	local about = window.meaning:about(id)
-	if not about or id ~= "" and not window.ui.hub.by_path[id] then
+	if not about or id ~= "" and not window.ui.tree_state.nodes_by_path[id] then
 		window.known[id] = nil
 		if not about then object_event(self, window, id, "StateChanged", "defunct", 1, nil) end
 		return
@@ -1179,8 +1179,8 @@ local function announce(self, window)
 	--: returns()
 	local said = {}
 	--: is(said, Map(String, String))
-	for path, node in pairs(window.ui.hub.by_path) do
-		local is = node.el.control
+	for path, node in pairs(window.ui.tree_state.nodes_by_path) do
+		local is = node.element.control
 		local soon, words = is and (SOON[is.role] or is.announcement and 1), is and (is.announcement or is.name) or ""
 		if soon then
 			said[path] = words
@@ -1193,7 +1193,7 @@ end
 function Reader:sync()
 	if self.listeners == 0 or self.conn.dead then return end
 	for _, window in ipairs(self.order) do
-		local active = window.ui.hub.active
+		local active = window.ui.tree_state.is_window_active
 		if active ~= window.active then
 			window.active = active
 			emit(self, window, "", "Window", active and "Activate" or "Deactivate", "", 0, 0, v.variant("s", v.text(window.title)))

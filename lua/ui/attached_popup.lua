@@ -110,8 +110,8 @@ function M.open(o)
 		return held.w or room.width, room.height or h
 	end } --: is(cut, elements.LayoutManager)
 	local inner = { discriminator = "group", layout_manager = cut, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { elements.create_part("near", o.create_content) } } --: is(inner, elements.Element)
-	local ui = element_tree.new({ opens = false, person = o.user_preferences, kept = o.ui_state, w = MEASURING_SIZE_PX, h = MEASURING_SIZE_PX, scale = win.scale,
-		root = function() return { discriminator = "group", layout_manager = arrange, children = { inner } } end })
+	local ui = element_tree.new({ should_focus_first_element = false, person = o.user_preferences, ui_state = o.ui_state, width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = win.scale,
+		create_root_element = function() return { discriminator = "group", layout_manager = arrange, children = { inner } } end })
 	ui:update()
 	local popup, error_message = win:open_popup(create_popup_placement(o.placement, wants.w * win.scale, wants.h * win.scale, 0))
 	if not popup then
@@ -119,7 +119,7 @@ function M.open(o)
 		ui:close()
 		return nil, error_message
 	end
-	local input = input_handlers.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:read_clipboard_text(which, fn) end })
+	local input = input_handlers.new(ui, o.now_ms, { set_text = o.copy_text, read_text = function(which, fn) win:read_clipboard_text(which, fn) end })
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
 	return setmetatable({ ui = ui, input = input, popup = popup, window = win, options = o, preferred_size = wants, w = wants.w, h = wants.h, placement = o.placement, trailing_space_px = 0, placement_requested_at_ms = o.now_ms(), is_closed = false, is_pointer_inside = false, held_width = held }, AttachedPopup)
 end
@@ -127,7 +127,7 @@ end
 local function update_cursor(self)
 	--: is(self, AttachedPopup)
 	--: returns()
-	self.options.set_cursor(self.input:cursor())
+	self.options.set_cursor(self.input:get_cursor_shape())
 end
 
 function AttachedPopup:handle_event(e)
@@ -151,27 +151,27 @@ function AttachedPopup:handle_event(e)
 		self.is_pointer_inside = true
 		if is_new then told("enter", e.x, e.y) end
 		if not told("move", e.x, e.y) then
-			input:move(e.x / popup.scale, e.y / popup.scale)
+			input:move_pointer(e.x / popup.scale, e.y / popup.scale)
 			update_cursor(self)
 		end
 	elseif e.discriminator == "pointer_leave" then
 		self.is_pointer_inside = false
 		told("leave", 0, 0)
-		input:leave()
+		input:leave_window()
 	elseif e.discriminator == "pointer_button" then
 		if told(e.is_pressed and "press" or "release", e.x, e.y) then return true end
 		local x, y, name = e.x / popup.scale, e.y / popup.scale, BUTTON_NAMES[e.button]
-		local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time_ms } --: is(how, input_handlers.How)
-		if name and e.is_pressed then input:down(x, y, name, how) elseif name then input:up(x, y, name) end
+		local how = { device = "mouse", is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, time_ms = e.time_ms } --: is(how, input_handlers.PointerModifiers)
+		if name and e.is_pressed then input:press_button(x, y, name, how) elseif name then input:release_button(x, y, name) end
 	elseif e.discriminator == "scroll" then
-		input:wheel(e.x / popup.scale, e.y / popup.scale, e.steps_y and e.steps_y * STEP or e.dy / popup.scale, e.steps_x and e.steps_x * STEP or e.dx / popup.scale)
+		input:scroll_wheel(e.x / popup.scale, e.y / popup.scale, e.steps_y and e.steps_y * STEP or e.dy / popup.scale, e.steps_x and e.steps_x * STEP or e.dx / popup.scale)
 	else return true end
 	return true
 end
 
 function AttachedPopup:handle_key(e)
 	--: is(e, controls.Key)
-	return self.input:key(e)
+	return self.input:press_key(e)
 end
 
 function AttachedPopup:cancel_selection_frame_or_painting()
@@ -181,7 +181,7 @@ end
 
 function AttachedPopup:get_focused_text_field()
 	--: returns(Optional(text_fields.Field), Number, Number)
-	local field, x, y = self.input:field()
+	local field, x, y = self.input:get_focused_text_field()
 	return field, x, y
 end
 
@@ -200,8 +200,8 @@ function AttachedPopup:add_backdrop_areas(out)
 	if self.is_closed or #wanted == 0 or not popup:can_draw_frame() then return end
 	local left, top, scale = 0, 0, self.window.scale
 	left, top = popup:get_position()
-	for _, one in ipairs(self.ui:grounds()) do
-		out[#out + 1] = { x = left / scale + one.x, y = top / scale + one.y, width = one.w, height = one.h, corner_radius_px = min(one.round, one.w / 2, one.h / 2), effects = wanted }
+	for _, one in ipairs(self.ui:list_backgrounds()) do
+		out[#out + 1] = { x = left / scale + one.x, y = top / scale + one.y, width = one.width, height = one.height, corner_radius_px = min(one.corner_radius_px, one.width / 2, one.height / 2), effects = wanted }
 	end
 end
 
@@ -245,20 +245,20 @@ function AttachedPopup:draw_if_changed()
 	end
 	local parts = {} --: is(parts, List(popups.RoundedRect))
 	if effects.asks_blur(self.options.get_backdrop_effects()) then
-		for i, one in ipairs(ui:grounds()) do parts[i] = { x = one.x, y = one.y, w = one.w, h = one.h, corner_radius_px = one.round } end
+		for i, one in ipairs(ui:list_backgrounds()) do parts[i] = { x = one.x, y = one.y, w = one.width, h = one.height, corner_radius_px = one.corner_radius_px } end
 	end
-	if popup:set_background_blur(parts) then ui.hub.stale = true end
-	local list, changed = ui:frame()
+	if popup:set_background_blur(parts) then ui.tree_state.is_redraw_needed = true end
+	local list, changed = ui:create_frame()
 	if not list then return end
 	popup:present_frame(list, changed)
-	self.input:hover()
+	self.input:update_hover()
 	-- Another element may lie under the pointer now.
 	if self.is_pointer_inside then update_cursor(self) end
 end
 
-function AttachedPopup:is_drawn() return self.is_closed or not (self.ui.hub.stale and self.popup:can_draw_frame()) end
+function AttachedPopup:is_drawn() return self.is_closed or not (self.ui.tree_state.is_redraw_needed and self.popup:can_draw_frame()) end
 
-function AttachedPopup:get_ms_until_next_event() return self.ui:run_timers(self.options.now_ms()) end
+function AttachedPopup:get_ms_until_next_event() return self.ui:run_due_timers(self.options.now_ms()) end
 
 function AttachedPopup:close()
 	self.is_closed = true

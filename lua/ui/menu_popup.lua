@@ -34,9 +34,9 @@ MenuPopup.__index = MenuPopup
 local function find_menu_node(node)
 	--: is(node, element_tree.Node)
 	--: returns(Optional(element_tree.Node))
-	local is = node.el.control
+	local is = node.element.control
 	if is and is.role == "menu" then return node end
-	for _, child in ipairs(node.nodes) do
+	for _, child in ipairs(node.children) do
 		local found = find_menu_node(child)
 		if found then return found end
 	end
@@ -65,19 +65,19 @@ local function open_menu_popup(o)
 	local page = { title = o.accessible_name, style_sheet = look, header_elements = {}, main_element = { discriminator = "group", key = "all", accessible_name = o.accessible_name, list_menu_items = o.list_items, children = {
 		{ discriminator = "text", key = "room", text = " " } } } }
 	--: is(page, page_description.Page)
-	local ui = element_tree.new({ opens = true, person = o.user_preferences, kept = kept,
-		root = window_renderer.new({ person = o.user_preferences, ui_state = kept, page = function() return page end }), w = MEASURING_SIZE_PX, h = MEASURING_SIZE_PX, scale = win.scale })
+	local ui = element_tree.new({ should_focus_first_element = true, person = o.user_preferences, ui_state = kept,
+		create_root_element = window_renderer.new({ person = o.user_preferences, ui_state = kept, page = function() return page end }), width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = win.scale })
 	ui:update()
-	local input = input_handlers.new(ui, o.now_ms, { set = function() end, get = function(_, fn) fn(nil) end })
+	local input = input_handlers.new(ui, o.now_ms, { set_text = function() end, read_text = function(_, fn) fn(nil) end })
 	-- Opened with the key, because the menu's position is determined by the popup, not by a pointer.
-	input:key({ key_name = "menu", text = nil, is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false, is_super_pressed = false, is_repeat = false, time_ms = o.now_ms() })
+	input:press_key({ key_name = "menu", text = nil, is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false, is_super_pressed = false, is_repeat = false, time_ms = o.now_ms() })
 	ui:update()
 	local menu = find_menu_node(ui.root)
 	if not menu then
 		ui:close()
 		return nil, "there is nothing in the menu"
 	end
-	local _, _, w, h = element_tree.box_of(menu)
+	local _, _, w, h = element_tree.compute_visible_box(menu)
 	local popup, error_message = win:open_popup({ rect = o.anchor_rect, w = ceil(w * win.scale), h = ceil(h * win.scale), anchor = "top_left",
 		gravity = "bottom_right", constraint_adjustments = { "flip_x", "flip_y", "slide_x", "slide_y" }, grab = true, is_translucent = true })
 	if not popup then
@@ -98,23 +98,23 @@ function MenuPopup:handle_event(e)
 	elseif e.discriminator == "key" then
 		local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms }
 		--: is(key, controls.Key)
-		input:key(key)
+		input:press_key(key)
 	elseif e.discriminator == "resize" and e.popup == popup then
 		self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
 	elseif e.discriminator == "pointer_move" and e.popup == popup then
-		input:move(e.x / popup.scale, e.y / popup.scale)
+		input:move_pointer(e.x / popup.scale, e.y / popup.scale)
 	elseif e.discriminator == "pointer_leave" and e.popup == popup then
-		input:leave()
+		input:leave_window()
 	elseif e.discriminator == "pointer_button" then
 		if e.popup ~= popup then
 			-- A press outside only closes the menu.
 			self.is_closed = self.is_closed or e.is_pressed
 		elseif e.button == 1 and e.is_pressed then
-			local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time_ms }
-			--: is(how, input_handlers.How)
-			input:down(e.x / popup.scale, e.y / popup.scale, "left", how)
+			local how = { device = "mouse", is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, time_ms = e.time_ms }
+			--: is(how, input_handlers.PointerModifiers)
+			input:press_button(e.x / popup.scale, e.y / popup.scale, "left", how)
 		elseif e.button == 1 then
-			input:up(e.x / popup.scale, e.y / popup.scale)
+			input:release_button(e.x / popup.scale, e.y / popup.scale)
 		end
 	else
 		return (e.discriminator == "scale" or e.discriminator == "frame") and e.popup == popup
@@ -128,13 +128,13 @@ function MenuPopup:draw_if_changed()
 	local popup, ui = self.popup, self.ui
 	if self.is_closed or not popup:can_draw_frame() then return end
 	ui:update()
-	if not ui.hub.stale then return end
-	local list, changed = ui:frame()
+	if not ui.tree_state.is_redraw_needed then return end
+	local list, changed = ui:create_frame()
 	if list then popup:present_frame(list, changed) end
-	self.input:hover()
+	self.input:update_hover()
 end
 
-function MenuPopup:is_drawn() return self.is_closed or not (self.ui.hub.stale and self.popup:can_draw_frame()) end
+function MenuPopup:is_drawn() return self.is_closed or not (self.ui.tree_state.is_redraw_needed and self.popup:can_draw_frame()) end
 
 function MenuPopup:get_ms_until_next_event() return self.ui_state:get_timer_queue():run_due_timers(self.now_ms()) end
 

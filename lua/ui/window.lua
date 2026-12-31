@@ -347,26 +347,26 @@ local function open_one(system, o, where, heard, uses, native)
 	end
 	local passing = o.passing
 	local with = nil --: is(with, Optional(WindowExtension))
-	local ui = tree.new({ opens = true, person = o.person, kept = o.ui_state, root = root,
-		w = win.w / win.scale, h = win.h / win.scale, scale = win.scale })
+	local ui = tree.new({ should_focus_first_element = true, person = o.person, ui_state = o.ui_state, create_root_element = root,
+		width = win.w / win.scale, height = win.h / win.scale, scale = win.scale })
 	-- over_is_new: it's another overlay than when the window was drawn last, or there is none any more
 	local overlay, over_is_new = nil, false --: is(overlay, Optional(Overlay)); is(over_is_new, Boolean)
 	-- What was shown last, without the overlay
 	local display_list = nil
 	--: is(display_list, Optional(display.DisplayList))
 	local input = inputs.new(ui, system.now_ms, {
-		set = function(which, text) offer_from(win, heard, which, selections.create_text_source(text)) end,
-		get = function(which, fn) win:read_clipboard_text(which, fn) end,
-		offer = function(which, offered) offer_from(win, heard, which, offered) end,
-		given = function(which) return win:get_data_offer(which) end,
+		set_text = function(which, text) offer_from(win, heard, which, selections.create_text_source(text)) end,
+		read_text = function(which, fn) win:read_clipboard_text(which, fn) end,
+		set_data_source = function(which, offered) offer_from(win, heard, which, offered) end,
+		get_data_offer = function(which) return win:get_data_offer(which) end,
 	}, passing and function(what)
-		--: is(what, inputs.Dragged)
+		--: is(what, inputs.DraggedContent)
 		if what.text then return win:start_drag(selections.create_text_source(what.text), nil) end
-		local offered, path = passing.find_draggable_content(what.paths)
+		local offered, path = passing.find_draggable_content(what.element_paths)
 		if not offered then return false end
-		local node = path and path ~= "" and ui.hub.by_path[path]
-		local x, y, w, h = 0, 0, ui.w, ui.h
-		if node then x, y, w, h = tree.box_of(node) end
+		local node = path and path ~= "" and ui.tree_state.nodes_by_path[path]
+		local x, y, w, h = 0, 0, ui.width, ui.height
+		if node then x, y, w, h = tree.compute_visible_box(node) end
 		return win:start_drag(offered, display_list and along_of(display_list, x, y, w, h) or nil)
 	end or nil)
 	local function paths_at(x, y)
@@ -436,7 +436,7 @@ local function open_one(system, o, where, heard, uses, native)
 		--: is(e, windows.KeyPressEvent)
 		--: returns(Boolean)
 		if not passing or e.alt or e.is_super_pressed or not (e.ctrl or e.shift) then return false end
-		local field = input:field()
+		local field = input:get_focused_text_field()
 		if e.ctrl and (e.key == "c" and not e.shift or e.key == "insert") then
 			if field and field.edited_text:selected_text() then return false end
 			local offered = passing.create_clipboard_data_source()
@@ -454,20 +454,20 @@ local function open_one(system, o, where, heard, uses, native)
 		--: is(e, windows.DataDragEvent)
 		if not passing or e.popup then return e.drag_phase == "drop" and e.data_offer.finish_reading() end
 		if e.drag_phase == "leave" then
-			input:let_go()
+			input:end_drag_over()
 			return passing.on_drag_over_changed(false)
 		end
 		local x, y, under = e.x / win.scale, e.y / win.scale, passing.on_drag_moved
 		if under then under(paths_at(x, y), x, y) end
 		local as = passing.find_accepted_media_type(e.data_offer, true)
 		-- A text takes texts, but not files, even if those have a name as text.
-		local text = (not as or as == selections.find_text_type(e.data_offer.types)) and input:hold(x, y, e.data_offer) or nil
+		local text = (not as or as == selections.find_text_type(e.data_offer.types)) and input:drag_over(x, y, e.data_offer) or nil
 		if text then
 			passing.on_drag_over_changed(false)
-			if e.drag_phase == "drop" then return input:drop(x, y, e.data_offer) end
+			if e.drag_phase == "drop" then return input:drop_data_offer(x, y, e.data_offer) end
 			return e.data_offer.accept_type(text)
 		end
-		input:let_go()
+		input:end_drag_over()
 		if e.drag_phase == "drop" then
 			passing.on_drag_over_changed(false)
 			if as then return passing.on_drop_or_paste(e.data_offer, x, y) end
@@ -482,8 +482,8 @@ local function open_one(system, o, where, heard, uses, native)
 	-- After a frame, as only then it is known where things are.
 	local function show_cursor()
 		if not has_pointer then return end
-		local edge = (win.uses_client_side_decorations or win.needs_client_side_resize_edges) and not win.is_maximized and edge_at(input.x, input.y, ui.w, ui.h)
-		local wanted = edge and edge .. "_resize" or input:cursor()
+		local edge = (win.uses_client_side_decorations or win.needs_client_side_resize_edges) and not win.is_maximized and edge_at(input.x, input.y, ui.width, ui.height)
+		local wanted = edge and edge .. "_resize" or input:get_cursor_shape()
 		local over = overlay
 		if over then wanted = over.cursor(wanted) end
 		if wanted ~= shape then
@@ -498,13 +498,13 @@ local function open_one(system, o, where, heard, uses, native)
 		local x, y, name = e.x / win.scale, e.y / win.scale, BUTTONS[e.button]
 		if not name then return end
 		if (win.uses_client_side_decorations or win.needs_client_side_resize_edges) and e.is_pressed then
-			local edge = name == "left" and not win.is_maximized and edge_at(x, y, ui.w, ui.h)
+			local edge = name == "left" and not win.is_maximized and edge_at(x, y, ui.width, ui.height)
 			if edge then
 				pulled = #edge == 1 and edge or ""
 				return win:begin_resize(edge, o.shape and o.shape() or nil)
 			end
 			local under = input:list_nodes_at(x, y)[1]
-			local is = under and under.el.control
+			local is = under and under.element.control
 			if is and is.role == "title bar" then
 				local before = title_pressed
 				title_pressed = nil
@@ -517,12 +517,12 @@ local function open_one(system, o, where, heard, uses, native)
 			end
 		end
 		if e.is_pressed then
-			local is_open = input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time_ms })
+			local is_open = input:press_button(x, y, name, { device = "mouse", is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, time_ms = e.time_ms })
 			if name == "right" and not is_open then
 				open_menu(e.x, e.y)
 				if with then with.on_unhandled_event(e) end
 			end
-		else input:up(x, y, name) end
+		else input:release_button(x, y, name) end
 	end
 	local function handle(e)
 		--: is(e, windows.WindowEvent)
@@ -543,7 +543,7 @@ local function open_one(system, o, where, heard, uses, native)
 		end
 		if is_typed then ui:update() end
 		if e.discriminator == "pointer_button" then
-			if e.is_pressed and not e.popup then input:by_pointer() end
+			if e.is_pressed and not e.popup then input:hide_focus_indicator() end
 		else
 			-- Only a press says that somebody goes on with the pointer.
 		end
@@ -571,11 +571,11 @@ local function open_one(system, o, where, heard, uses, native)
 			-- While the desktop has the pointer for resizing, nothing of it comes here.
 			pulled = ""
 			has_pointer, pointer_x, pointer_y = true, e.x, e.y
-			input:move(e.x / win.scale, e.y / win.scale)
+			input:move_pointer(e.x / win.scale, e.y / win.scale)
 			show_cursor()
 		elseif e.discriminator == "pointer_leave" then
 			has_pointer = false
-			input:leave()
+			input:leave_window()
 		elseif e.discriminator == "pointer_button" then
 			button(e)
 		elseif e.discriminator == "scroll" then
@@ -584,17 +584,17 @@ local function open_one(system, o, where, heard, uses, native)
 			local dx, dy = across and across * STEP or e.dx / win.scale, steps and steps * STEP or e.dy / win.scale
 			-- As in browsers.
 			if shift and dx == 0 then dx, dy = dy, 0 end
-			input:wheel(e.x / win.scale, e.y / win.scale, dy, dx, ctrl)
+			input:scroll_wheel(e.x / win.scale, e.y / win.scale, dy, dx, ctrl)
 		elseif e.discriminator == "key" then
 			local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms }
 			--: is(key, controls.Key)
-			if not input:keeps(key) and key_for_all(e) then return end
-			local is_taken = input:key(key)
+			if not input:does_focused_element_capture_key(key) and key_for_all(e) then return end
+			local is_taken = input:press_key(key)
 			if not is_taken and (e.key == "menu" or e.key == "f10" and e.shift) and not key.is_repeat then open_menu(win.w / 2, win.h / 2) end
 			local above = overlay
 			if not is_taken and not (above and above.on_unhandled_key(e)) and with then with.on_unhandled_event(e) end
 		elseif e.discriminator == "ime" then
-			local field = input:field()
+			local field = input:get_focused_text_field()
 			if field then
 				typing.get_editor(field):ime(update_of(e))
 				field:touched()
@@ -607,7 +607,7 @@ local function open_one(system, o, where, heard, uses, native)
 	local function is_stale()
 		--: returns(Boolean)
 		local over = overlay
-		return ui.hub.stale or display_list ~= nil and (over_is_new or backs_are_new or over ~= nil and over.is_stale())
+		return ui.tree_state.is_redraw_needed or display_list ~= nil and (over_is_new or backs_are_new or over ~= nil and over.is_stale())
 	end
 	local function show()
 		if menu and menu.is_closed then close_menu() end
@@ -621,7 +621,7 @@ local function open_one(system, o, where, heard, uses, native)
 		if behind then
 			local round = behind(win.can_blur, is_free())
 			-- It counts from the next drawing on.
-			if win:set_background_blur(round and ui.w or nil, ui.h, round or 0) then ui.hub.stale = true end
+			if win:set_background_blur(round and ui.width or nil, ui.height, round or 0) then ui.tree_state.is_redraw_needed = true end
 		end
 		local backs = with and with.backs
 		if backs and below:update_areas(backs()) then backs_are_new = true end
@@ -630,8 +630,8 @@ local function open_one(system, o, where, heard, uses, native)
 		if is_stale() and win:can_draw_frame() then
 			local list, changed = display_list, {}
 			--: is(list, Optional(display.DisplayList)); is(changed, List(regions.PixelBounds))
-			if ui.hub.stale then
-				local new, where = ui:frame()
+			if ui.tree_state.is_redraw_needed then
+				local new, where = ui:create_frame()
 				if new then list, changed = new, where end
 			end
 			if list then
@@ -645,12 +645,12 @@ local function open_one(system, o, where, heard, uses, native)
 				win:present_frame(list, changed)
 				drawn = drawn + 1
 				-- Another element may lie under the pointer now.
-				input:hover()
+				input:update_hover()
 				show_cursor()
 			end
 		end
 		for _, message in ipairs(ui:take_errors()) do o.log(message) end
-		local field, x, y = input:field()
+		local field, x, y = input:get_focused_text_field()
 		local popup = nil --: is(popup, Optional(popups.Popup))
 		if with then
 			local other_field, left, top, on = with.field()
@@ -686,22 +686,22 @@ local function open_one(system, o, where, heard, uses, native)
 	--: is(shown, Shown)
 	local inside = { win = win, ui = ui, input = input, now_ms = system.now_ms, list_element_paths_at = paths_at, scale_at = function(x, y)
 			for _, node in ipairs(input:list_nodes_at(x, y)) do
-				local is = node.el.control
+				local is = node.element.control
 				if is and is.get_pixels_per_unit then return is.get_pixels_per_unit() end
 			end
 			return nil
 		end, box = function(is_it)
 			local best = nil --: is(best, Optional(String))
-			for path in pairs(ui.hub.by_path) do if (not best or #path < #best) and is_it(path) then best = path end end
-			local node = best and ui.hub.by_path[best]
+			for path in pairs(ui.tree_state.nodes_by_path) do if (not best or #path < #best) and is_it(path) then best = path end end
+			local node = best and ui.tree_state.nodes_by_path[best]
 			if not node then return nil end
-			local x, y, w, h = tree.box_of(node)
+			local x, y, w, h = tree.compute_visible_box(node)
 			return { x = x, y = y, width = w, height = h }
 		end, boxes = function(is_it)
 			local boxes = {} --: is(boxes, List(Box))
-			for path, node in pairs(ui.hub.by_path) do
+			for path, node in pairs(ui.tree_state.nodes_by_path) do
 				if not is_it(path) then continue end
-				local x, y, w, h = tree.box_of(node)
+				local x, y, w, h = tree.compute_visible_box(node)
 				boxes[#boxes + 1] = { x = x, y = y, width = w, height = h }
 			end
 			return boxes
@@ -710,9 +710,9 @@ local function open_one(system, o, where, heard, uses, native)
 			shape = wanted
 			win:set_cursor(wanted)
 		end, get_draw_count = function() return drawn end, list = function() return display_list end, drag = function(offered, popup)
-			return win:start_drag(offered, display_list and along_of(display_list, 0, 0, ui.w, ui.h) or nil, popup)
+			return win:start_drag(offered, display_list and along_of(display_list, 0, 0, ui.width, ui.height) or nil, popup)
 		end, set_overlay = function(new) overlay, over_is_new = new, true end, has_pointer_overlay = function() return overlay ~= nil and overlay.uses_pointer end, paste = function(given)
-			if input:paste(given) then return true end
+			if input:paste_data_offer(given) then return true end
 			if not passing or not passing.find_accepted_media_type(given, false) then return false end
 			passing.on_drop_or_paste(given)
 			return true
@@ -745,7 +745,7 @@ local function open_one(system, o, where, heard, uses, native)
 		win:set_title(title)
 		-- The window may have another size by now, and shows something else.
 		ui:resize(win.w / win.scale, win.h / win.scale, win.scale)
-		ui.hub.stale, over_is_new, shape = true, true, ""
+		ui.tree_state.is_redraw_needed, over_is_new, shape = true, true, ""
 		stand(before)
 	end
 	if native and not is_behind then stand(native.stands) end
@@ -1013,7 +1013,7 @@ function Windows:run()
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
-		for i, shown in ipairs(self.all) do nexts[i] = shown.ui:run_timers(time) end
+		for i, shown in ipairs(self.all) do nexts[i] = shown.ui:run_due_timers(time) end
 		-- What one of them changed, another may show.
 		for _, shown in ipairs(self.all) do shown.show() end
 		if self.reader then self.reader:sync() end

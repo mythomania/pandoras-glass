@@ -42,7 +42,7 @@ end
 local function is_text(node)
 	--: is(node, tree.Node)
 	--: returns(Boolean)
-	return node.el.discriminator == "text"
+	return node.element.discriminator == "text"
 end
 
 -- Whether node is an item of a view that has an `is`.
@@ -50,7 +50,7 @@ local function is_item(node)
 	--: is(node, tree.Node)
 	--: returns(Boolean)
 	local above = node.parent
-	return above ~= nil and above.seen ~= nil and above.el.control ~= nil
+	return above ~= nil and above.view_state ~= nil and above.element.control ~= nil
 end
 
 -- The closest descendants of node that have an `is`, in the order of the description.
@@ -59,15 +59,15 @@ local function collect(node, whole, nodes)
 	--: is(whole, Boolean)
 	--: is(nodes, List(tree.Node))
 	--: returns()
-	for _, child in ipairs(node.nodes) do
-		if child.el.control or is_text(child) and not whole then nodes[#nodes + 1] = child else collect(child, whole, nodes) end
+	for _, child in ipairs(node.children) do
+		if child.element.control or is_text(child) and not whole then nodes[#nodes + 1] = child else collect(child, whole, nodes) end
 	end
 end
 
 local function below(node)
 	--: is(node, tree.Node)
 	--: returns(List(tree.Node))
-	local nodes, is = {}, node.el.control
+	local nodes, is = {}, node.element.control
 	--: is(nodes, List(tree.Node))
 	collect(node, is ~= nil and WHOLE[is.role] == true, nodes)
 	return nodes
@@ -76,7 +76,7 @@ end
 local function view_of(node)
 	--: is(node, tree.Node)
 	--: returns(Optional(elements.ViewElement))
-	local el = node.el
+	local el = node.element
 	if el.discriminator == "view" and el.control then return el end
 	return nil
 end
@@ -102,7 +102,7 @@ local function unmade(self, id)
 	--: is(id, String)
 	--: returns(Optional(tree.Node), Optional(elements.ViewElement), Optional(String))
 	local above, last = id:match("^(.*)/([^/]*)$")
-	local node = above and self.ui.hub.by_path[above]
+	local node = above and self.ui.tree_state.nodes_by_path[above]
 	local view = node and view_of(node)
 	if not node or not view or not last then return nil, nil, nil end
 	local key = tree.key_from_path_component(last)
@@ -117,7 +117,7 @@ local function node_of(self, id)
 	--: is(id, String)
 	--: returns(Optional(tree.Node))
 	if id == "" then return self.ui.root end
-	local node = self.ui.hub.by_path[id]
+	local node = self.ui.tree_state.nodes_by_path[id]
 	if node and node.parent then return node end
 	return nil
 end
@@ -125,8 +125,8 @@ end
 local function box_of(node)
 	--: is(node, tree.Node)
 	--: returns(Optional(Box))
-	if node.y == -huge or node.sx == -huge or not node.drawn and #node.nodes == 0 then return nil end
-	local x, y, w, h = tree.box_of(node)
+	if node.y == -huge or node.drawn_x == -huge or not node.drawn_position and #node.children == 0 then return nil end
+	local x, y, w, h = tree.compute_visible_box(node)
 	return { x = x, y = y, width = w, height = h }
 end
 
@@ -136,8 +136,8 @@ local function column_in(self, id)
 	--: is(id, String)
 	--: returns(Optional(String), Optional(String))
 	local above, number = id:match("^(.*[^/])#(%d+)$")
-	local node = above and self.ui.hub.by_path[above]
-	local columns = node and node.el.control and node.el.control.column_names
+	local node = above and self.ui.tree_state.nodes_by_path[above]
+	local columns = node and node.element.control and node.element.control.column_names
 	return columns and columns[tonumber(number) or 0], above
 end
 
@@ -148,8 +148,8 @@ local function drawn(self, id)
 	--: is(id, String)
 	--: returns(Optional(Drawn))
 	local above, number, key = id:match("^(.-)##(%d+)#(.*)$")
-	local node = above and self.ui.hub.by_path[above]
-	local is = node and node.el.control
+	local node = above and self.ui.tree_state.nodes_by_path[above]
+	local is = node and node.element.control
 	local cells = is and is.table_cells
 	if not above or not node or not is or not cells or not key then return nil end
 	return { path = above, node = node, cells = cells, columns = #(is.column_names or {}), column = tonumber(number) or 0, key = key }
@@ -167,8 +167,8 @@ local function within(self, id)
 	--: is(id, String)
 	--: returns(Optional(Within))
 	local above, key = id:match("^(.-)#~(.*)$")
-	local node = above and self.ui.hub.by_path[above]
-	local inner = node and node.el.control and node.el.control.list_inner_controls
+	local node = above and self.ui.tree_state.nodes_by_path[above]
+	local inner = node and node.element.control and node.element.control.list_inner_controls
 	if not above or not node or not inner then return nil end
 	for i, inner_control in ipairs(inner()) do
 		if inner_control.key == key then return { path = above, node = node, one = inner_control, index = i } end
@@ -179,7 +179,7 @@ end
 local function inner_of(node)
 	--: is(node, tree.Node)
 	--: returns(Optional(List(controls.InnerControl)))
-	local inner = node.el.control and node.el.control.list_inner_controls
+	local inner = node.element.control and node.element.control.list_inner_controls
 	return inner and inner() or nil
 end
 
@@ -226,11 +226,11 @@ function Meaning:about(id)
 	if id == "" then
 		local is = { role = "window" }
 		--: is(is, controls.ControlProperties)
-		return { is = is, focused = false, box = { x = 0, y = 0, width = self.ui.w, height = self.ui.h }, count = #below(node), many = false }
+		return { is = is, focused = false, box = { x = 0, y = 0, width = self.ui.width, height = self.ui.height }, count = #below(node), many = false }
 	end
 	local said = node
-	if is_item(node) then said = tree.speaker(node) or node end
-	local el, view = said.el, view_of(said)
+	if is_item(node) then said = tree.find_outermost_control_element(node) or node end
+	local el, view = said.element, view_of(said)
 	local is = el.control or { role = "text", name = el.discriminator == "text" and el.text or nil }
 	--: is(is, controls.ControlProperties)
 	local cells = is.table_cells
@@ -245,8 +245,8 @@ function Meaning:child(id, i)
 	--: returns(Optional(String))
 	local node = node_of(self, id)
 	if not node then return nil end
-	if id ~= "" and is_item(node) then node = tree.speaker(node) or node end
-	local is, view = node.el.control, view_of(node)
+	if id ~= "" and is_item(node) then node = tree.find_outermost_control_element(node) or node end
+	local is, view = node.element.control, view_of(node)
 	local cells, columns = is and is.table_cells, is and is.column_names
 	if cells and columns then
 		local key = cells.find_row_key(math.floor((i - 1) / #columns) + 1)
@@ -286,7 +286,7 @@ function Meaning:parent(id)
 		local view = view_of(above)
 		return above.path, view and view.item_source.find_index_of(node.key) or 0
 	end
-	while above and above.parent and not above.el.control do above = above.parent end
+	while above and above.parent and not above.element.control do above = above.parent end
 	if not above then return nil, 0 end
 	local index = 0
 	for i, child in ipairs(below(above)) do
@@ -296,20 +296,20 @@ function Meaning:parent(id)
 	-- The element that has the `is` of an item uses the item's id.
 	local item = above
 	while item and not is_item(item) do item = item.parent end
-	if item and tree.speaker(item) == above then return item.path, index end
+	if item and tree.find_outermost_control_element(item) == above then return item.path, index end
 	return above.path, index
 end
 
 function Meaning:focus()
-	local path = self.ui.hub.focus
-	local node = path and self.ui.hub.by_path[path]
-	local is = node and node.el.control
+	local path = self.ui.tree_state.focused_path
+	local node = path and self.ui.tree_state.nodes_by_path[path]
+	local is = node and node.element.control
 	local cells = is and is.table_cells
 	if path and cells then
 		local key, column = cells.get_active_cell()
 		if key and column then return cell_id(path, column, key) end
 	end
-	if path and is and is.active_item_key and node and node.seen then return path .. "/" .. tree.path_component_from_key(is.active_item_key) end
+	if path and is and is.active_item_key and node and node.view_state then return path .. "/" .. tree.path_component_from_key(is.active_item_key) end
 	return path
 end
 
@@ -318,7 +318,7 @@ local function is_at(node, x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(Boolean)
-	local left, top, w, h = tree.box_of(node)
+	local left, top, w, h = tree.compute_visible_box(node)
 	return x >= left and y >= top and x < left + w and y < top + h
 end
 
@@ -330,18 +330,18 @@ function Meaning:at(x, y)
 	local function into(node)
 		--: is(node, tree.Node)
 		--: returns()
-		if node.sx == -huge or node.y == -huge then return end
-		for i = #node.nodes, 1, -1 do
-			local child = node.nodes[i]
-			if child and not tree.above_of(child.el) and is_at(child, x, y) then
-				local is = child.el.control
+		if node.drawn_x == -huge or node.y == -huge then return end
+		for i = #node.children, 1, -1 do
+			local child = node.children[i]
+			if child and not tree.get_overlay_placement(child.element) and is_at(child, x, y) then
+				local is = child.element.control
 				if is_item(child) then id = child.path elseif is or is_text(child) then id = child.path end
 				if not is or not WHOLE[is.role] then into(child) end
 				return
 			end
 		end
 	end
-	local tops = self.ui.hub.tops
+	local tops = self.ui.tree_state.overlays
 	for i = #tops, 1, -1 do
 		local top = tops[i]
 		if id == "" and top and top.y ~= -huge and is_at(top, x, y) then
@@ -350,28 +350,28 @@ function Meaning:at(x, y)
 		end
 	end
 	if id == "" then into(self.ui.root) end
-	local control = self.ui.hub.by_path[id]
+	local control = self.ui.tree_state.nodes_by_path[id]
 	if control then
-		local left, top = tree.box_of(control)
+		local left, top = tree.compute_visible_box(control)
 		for _, inner_control in ipairs(inner_of(control) or {}) do
 			local box = inner_control.box
 			if box and x - left >= box.x and y - top >= box.y and x - left < box.x + box.width and y - top < box.y + box.height then return id .. "#~" .. inner_control.key end
 		end
 	end
-	local table_node = self.ui.hub.by_path[id]
-	local cells = table_node and table_node.el.control and table_node.el.control.table_cells
+	local table_node = self.ui.tree_state.nodes_by_path[id]
+	local cells = table_node and table_node.element.control and table_node.element.control.table_cells
 	if table_node and cells then
-		local left, top = tree.box_of(table_node)
+		local left, top = tree.compute_visible_box(table_node)
 		local key, column = cells.find_cell_at(x - left, y - top)
 		if key and column then return cell_id(id, column, key) end
 	end
 	-- The element that has the `is` of an item uses the item's id, and so do texts in the item, except in rows, whose cells have their own ids.
-	local innermost = self.ui.hub.by_path[id]
-	local node, speaks = innermost, innermost ~= nil and innermost.el.control ~= nil
+	local innermost = self.ui.tree_state.nodes_by_path[id]
+	local node, speaks = innermost, innermost ~= nil and innermost.element.control ~= nil
 	while node do
 		if is_item(node) then
-			local speaker = tree.speaker(node) or node
-			local is = speaker.el.control
+			local speaker = tree.find_outermost_control_element(node) or node
+			local is = speaker.element.control
 			local whole = not is or WHOLE[is.role] == true
 			return (whole or not speaks or innermost == speaker) and node.path or id
 		end
@@ -386,17 +386,17 @@ function Meaning:press(id)
 	local about = self:about(id)
 	local press = about and about.is.press
 	local node = node_of(self, id)
-	if not about or not press or about.is.is_disabled or node and not self.ui:in_reach(node) then return false end
+	if not about or not press or about.is.is_disabled or node and not self.ui:is_node_reachable(node) then return false end
 	local box = about.box
 	press({ x = box and box.width / 2 or 0, y = box and box.height / 2 or 0, element_width = box and box.width or 0, element_height = box and box.height or 0, press_count = 1,
 		is_shift_pressed = false, is_ctrl_pressed = false, device = "reader" })
-	self.ui:answer()
+	self.ui:process_item_queries()
 	return true
 end
 
 function Meaning:show(id)
 	--: is(id, String)
-	return self.ui:show(id)
+	return self.ui:scroll_into_view(id)
 end
 
 function Meaning:take_focus(id)
@@ -404,7 +404,7 @@ function Meaning:take_focus(id)
 	--: returns(Boolean)
 	local about = self:about(id)
 	local node = node_of(self, id)
-	if not about or not about.is.is_focusable or about.is.is_disabled or not node or not self.ui:in_reach(node) then return false end
+	if not about or not about.is.is_focusable or about.is.is_disabled or not node or not self.ui:is_node_reachable(node) then return false end
 	self.ui:set_focus(id, true)
 	return true
 end
