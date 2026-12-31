@@ -1,11 +1,11 @@
-// The line of line.js over a WebSocket, with the clock, the timers and the network of a browser.
+// Connects line.js to the program over a WebSocket, with the browser's clock and timers.
 import { line } from "./line.js";
 /** @import { Options } from "./line.js" */
 
-/** For which stamp the page was loaded again, so that it isn't done over and over. */
+/** Key in sessionStorage. Its value is the stamp for which the page was last reloaded, so that it isn't reloaded repeatedly. */
 const LOADED_FOR = "loaded for another stamp than";
 
-/** What came with the page: a list of [thing, name, arguments, value]. */
+/** The JSON that was sent with the page: a list of [thing, name, arguments, value]. */
 const FIRST = 'head > script[type="application/json"]';
 
 /** @param {Pick<Options, "stamp" | "say" | "latest">} o */

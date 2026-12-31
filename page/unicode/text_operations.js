@@ -1,4 +1,4 @@
-// Operations on text that mean the same in UTF-8 and in UTF-16. In a page this stands for lua/unicode/text_operations.lua.
+// Text operations that have the same result for UTF-8 and UTF-16. In a page, this replaces lua/unicode/text_operations.lua.
 
 /**
  * @param {string} text
@@ -9,7 +9,7 @@ export function starts(text, beginning) {
 }
 
 /**
- * What follows that beginning, or undefined if it begins with something else.
+ * Returns the text after a prefix, or undefined if it doesn't start with that.
  * @param {string} text
  * @param {string} beginning
  */
@@ -18,7 +18,7 @@ export function strip_prefix(text, beginning) {
 }
 
 /**
- * Small letters for A to Z, and nothing else.
+ * Converts A to Z to lowercase, and nothing else.
  * @param {string} text
  */
 export function fold(text) {
@@ -26,7 +26,7 @@ export function fold(text) {
 }
 
 /**
- * Capital letters for a to z, and nothing else.
+ * Converts a to z to uppercase, and nothing else.
  * @param {string} text
  */
 export function capital(text) {
@@ -34,7 +34,7 @@ export function capital(text) {
 }
 
 /**
- * Whether text is part again and again, at least once.
+ * Returns whether the text consists of one or more repetitions of `part`.
  * @param {string} text
  * @param {string} part
  */
@@ -44,17 +44,18 @@ export function is_repetition_of(text, part) {
 }
 
 /**
- * Its first characters, that many or all it has.
+ * Returns the first `count` characters (code points), or the whole text if it has fewer.
  * @param {string} text
  * @param {number} count
  */
 export function first_characters(text, count) {
-	// A character is one or two units.
+	// A character has at most two UTF-16 code units.
 	return Array.from(text.slice(0, 2 * count)).slice(0, count).join("");
 }
 
 /**
- * Its last characters, likewise.
+ * Returns the last `count` characters (code points), or the whole text if it has fewer. For 0, it returns the whole text, unlike the Lua
+ * module.
  * @param {string} text
  * @param {number} count
  */
@@ -65,7 +66,7 @@ export function last_characters(text, count) {
 const utf8 = new TextEncoder();
 
 /**
- * How many bytes it takes in UTF-8.
+ * Returns the length in UTF-8 bytes.
  * @param {string} text
  */
 export function size(text) {

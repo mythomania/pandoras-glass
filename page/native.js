@@ -1,4 +1,5 @@
-// What browser_client/dom_renderer.lua needs of the browser that Lua has no words for: positions in UTF-16, functions that only some browsers have, and what is written for fields in JavaScript.
+// The functions that lua/browser_client/dom_renderer.lua needs in JavaScript: they use UTF-16 positions, functions that not all browsers
+// have, or the modules for text fields.
 import { ColoredTexts } from "./colored.js";
 import { EditedTexts } from "./edited.js";
 import { HelpedTexts } from "./helped.js";
@@ -10,7 +11,8 @@ import { Over } from "./drawings/over.js";
 /** @typedef {HTMLInputElement | HTMLTextAreaElement} Text */
 
 /**
- * Gives a field another text, which the browser can take back.
+ * Sets the text of a field. If it is a focused, editable text area, only replaces the part that differs, so that the browser can undo
+ * it and the selection and scroll position are kept. Page handlers don't receive input events for that.
  * @param {Text} node
  * @param {string} text
  */
@@ -19,15 +21,15 @@ function write(node, text) {
 		const before = node.value, most = Math.min(before.length, text.length);
 		let from = 0, same = 0;
 		while (from < most && before[from] === text[from]) from++;
-		// Never within a surrogate pair.
+		// Don't split a surrogate pair.
 		if (/[\uD800-\uDBFF]/.test(before[from - 1] ?? "")) from--;
 		while (same < most - from && before[before.length - 1 - same] === text[text.length - 1 - same]) same++;
 		if (/[\uDC00-\uDFFF]/.test(before[before.length - same] ?? "")) same--;
 		const to = before.length - same, inserted = text.slice(from, text.length - same), top = node.scrollTop;
 		const { selectionStart, selectionEnd, selectionDirection } = node;
-		/** The place in the new text. @param {number} at */
+		/** Converts a position in the old text to the new text. @param {number} at */
 		const moved = (at) => at <= from ? at : at >= to ? at + text.length - before.length : from + inserted.length;
-		/** Nobody has typed this. @param {Event} e */
+		/** Hides the input events, because the user hasn't typed this. @param {Event} e */
 		const hush = (e) => e.stopImmediatePropagation();
 		addEventListener("input", hush, { capture: true });
 		addEventListener("beforeinput", hush, { capture: true });
@@ -44,7 +46,7 @@ function write(node, text) {
 export const native = {
 	write,
 	put(/** @type {Element} */ parent, /** @type {Element} */ node, /** @type {Element | undefined} */ before) {
-		// So that what it has loaded, and who has the focus in it, stays.
+		// moveBefore keeps the state of the element, such as the focus and loaded content.
 		if (parent.isConnected && node.isConnected && "moveBefore" in parent) /** @type {any} */ (parent).moveBefore(node, before ?? null);
 		else parent.insertBefore(node, before ?? null);
 	},

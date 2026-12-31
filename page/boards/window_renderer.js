@@ -1,4 +1,5 @@
-// Draws a board (boards/board.js) in a page. There this replaces lua/boards/window_renderer.lua: each item is a <g> of an SVG, and letters are the browser's. What is drawn is up to boards/painting.js.
+// Draws a board (boards/board.js) in a page, each item as a <g> of an SVG. In a page, this replaces lua/boards/window_renderer.lua.
+// item_renderer.js decides what an item looks like and draws it with a Pen, which this module provides. The browser draws the text.
 import * as painting from "./item_renderer.js";
 import { family } from "../drawings/drawing_pixels.js";
 /** @import { Board, Item } from "./board.js" */
@@ -6,14 +7,14 @@ import { family } from "../drawings/drawing_pixels.js";
 
 /** @typedef {painting.Box} Box */
 /** @typedef {painting.ItemTranslation} ItemTranslation */
-/** @typedef {{ color: number, width_em: number }} Halo width_em: as a part of the size of the letters */
+/** @typedef {{ color: number, width_em: number }} Halo width_em: relative to the font size */
 /** @typedef {{ background_color: number | undefined, colors: painting.Colors, text_halo: Halo | undefined, sources: painting.Sources }} BoardRenderOptions */
-/** item: what it was made of. */
+/** The element of an item, and everything that it was made from. is_far: The text was too small to read, so bars are drawn instead. */
 /** @typedef {{ item: Item, node: SVGGElement, is_far: boolean, colors: painting.Colors, halo: Halo | undefined, there: painting.FilePreview | undefined, image: unknown, why: string }} Kept */
 /** @typedef {{ lines: string[], width: number, height: number, ascent: number, high: number }} Laid */
 
 const SVG = "http://www.w3.org/2000/svg";
-/** What letters are measured at, as some browsers round what is small. */
+/** The font size at which text is measured (px). The result is scaled, because some browsers round the widths of small text. */
 const MEASURED = 100;
 /** @param {number} n */
 const at = (n) => `${Math.round(n * 1000) / 1000}`;
@@ -37,8 +38,9 @@ let measuring;
 const words_in = new Intl.Segmenter(undefined, { granularity: "word" }), letters_in = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /**
+ * Breaks a text into lines and measures it.
  * @param {painting.Words} words
- * @param {number} width that its lines are broken at, if they are
+ * @param {number} width The maximum width of a line. Only used if `is_wrapped`.
  * @returns {Laid}
  */
 function lay_out({ text, size, is_wrapped }, width) {
@@ -56,7 +58,7 @@ function lay_out({ text, size, is_wrapped }, width) {
 			continue;
 		}
 		let now = "";
-		// Spaces at the end of a line may stand out.
+		// Spaces at the end of a line may exceed the width.
 		const add = (/** @type {string} */ part) => {
 			if (now === "" || wide((now + part).trimEnd()) <= width) return void (now += part);
 			lines.push(now.trimEnd());
@@ -81,7 +83,7 @@ function pen_on(into, halo) {
 		: element("rect", { x: at(x), y: at(y), width: at(Math.max(0, w)), height: at(Math.max(0, h)), rx: at(Math.max(0, round)), ...look }));
 	return /** @type {any} */ ({
 		shape: (/** @type {string} */ kind, /** @type {Box} */ box, /** @type {number} */ round, /** @type {number} */ color) => shaped(kind, box, round, { fill: paint(color) }),
-		// It lies inside the box.
+		// The border is inside the box.
 		border: (/** @type {string} */ kind, /** @type {Box} */ { x, y, w, h }, /** @type {number} */ round, /** @type {number} */ wide, /** @type {number} */ color) =>
 			shaped(kind, { x: x + wide / 2, y: y + wide / 2, w: w - wide, h: h - wide }, round - wide / 2, { fill: "none", stroke: paint(color), "stroke-width": at(wide) }),
 		polygon: (/** @type {number[]} */ points, /** @type {number} */ color) => into.append(element("polygon", { points: points.map(at).join(" "), fill: paint(color) })),
@@ -113,11 +115,11 @@ function pen_on(into, halo) {
 	});
 }
 
-/** For what is new in one drawing (ms), as in lua/boards/window_renderer.lua. */
+/** How long one call may create new items (ms), as in lua/boards/window_renderer.lua. */
 const MOST_MS = 6;
 
 /**
- * As lua/boards/window_renderer.lua has it. The font is that of the page.
+ * Creates a renderer. lua/boards/window_renderer.lua describes its functions. It uses the font of the page.
  * @param {unknown} _
  * @param {() => number} now_ms
  */
@@ -128,14 +130,20 @@ function create(_, now_ms) {
 	const by_what = new WeakMap();
 	const all = document.createElementNS(SVG, "g");
 	const back = document.createElementNS(SVG, "rect");
-	/** What was left out. @type {(() => void)[]} */
+	/** Functions that create the items for which there was no time. @type {(() => void)[]} */
 	let left = [];
-	/** Its node, and what makes it anew, if it has to be. @param {Item} item @param {BoardRenderOptions} look @param {number} scale @returns {[Kept | undefined, (() => Kept) | undefined]} */
+	/**
+	 * Returns the existing element of an item, if any, and a function that creates a new one if it is missing or outdated.
+	 * @param {Item} item
+	 * @param {BoardRenderOptions} look
+	 * @param {number} scale
+	 * @returns {[Kept | undefined, (() => Kept) | undefined]}
+	 */
 	function made(item, { colors, text_halo: halo, sources }, scale) {
 		const [there, image, why] = painting.get_item_resources(item, sources), is_far = painting.is_text_too_small(item, scale);
 		let one = known.get(item);
 		if (!one) {
-			// The same one at another place.
+			// An item that was only moved or turned is a new object with the same content. Its element can be reused.
 			const other = by_what.get(item.content), was = other?.item.rectangle;
 			if (other && was && other.item.id === item.id && other.item.style === item.style && Math.abs(was.width - item.rectangle.width) < 0.001 && Math.abs(was.height - item.rectangle.height) < 0.001) known.set(item, one = other);
 		}
@@ -149,7 +157,12 @@ function create(_, now_ms) {
 			return kept;
 		}];
 	}
-	/** moved: as painting.visible has it. @param {Kept} kept @param {Item} item @param {ItemTranslation | undefined} moved */
+	/**
+	 * Moves and turns the element of an item to its current place. moved: See `visible` in lua/boards/item_renderer.lua.
+	 * @param {Kept} kept
+	 * @param {Item} item
+	 * @param {ItemTranslation | undefined} moved
+	 */
 	function placed({ item: { rectangle: was }, node }, { id, rectangle: place }, moved) {
 		const by = moved?.ids.has(id) ? moved : undefined;
 		const turned = place.turned_radians * 180 / Math.PI;

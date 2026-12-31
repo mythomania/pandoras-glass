@@ -1,4 +1,4 @@
-// Percent-encoding (RFC 3986, 2.1). In a page this replaces lua/web/percent_encoding.lua.
+// Percent-encoding for URLs (RFC 3986, section 2.1). In a page, this replaces lua/web/percent_encoding.lua, which describes the functions.
 import { bytes_from_text, text_from_bytes } from "./bytes.js";
 
 /** @param {string} text */
@@ -12,7 +12,7 @@ const encode_byte = (byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0
 /** @param {string} text */
 export function encode_key(text) {
 	const out = text.replace(/[\0-\x1f/#%+~]/g, (one) => encode_byte(one.charCodeAt(0)));
-	// Not UTF-8: each byte that isn't ASCII, of which some are halves of pairs here.
+	// A lone surrogate represents a byte that isn't valid UTF-8. Then all bytes that aren't ASCII are encoded, as in Lua.
 	return text.isWellFormed() ? out : out.replace(/[^\0-\x7f]+/g, (some) => [...bytes_from_text(some)].map(encode_byte).join(""));
 }
 

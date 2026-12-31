@@ -1,5 +1,5 @@
-// What page/handed.js reads and writes the values of the line with. What comes is checked like anything from outside, as a
-// mistake in it means that page and program don't belong together. What goes is what JSON has.
+// Checks the values that page/line.js and the generated handed.js receive. An invalid value raises an error: it means that the page and the
+// program don't match.
 /** @typedef {string | number | boolean | null | undefined | Json[] | { [name: string]: Json }} Json */
 
 /** @returns {never} */
@@ -48,7 +48,7 @@ function is_record(v) {
 }
 
 /**
- * A record that has no other fields than these.
+ * Returns the value if it is an object without any other fields than these. Fields may be missing.
  * @param {unknown} v
  * @param {string[]} names
  */
@@ -57,7 +57,7 @@ export function fields(v, names) {
 }
 
 /**
- * The field that tells which of several records it is.
+ * Returns a field of an object, for the field that tells the cases of a union apart.
  * @param {unknown} v
  * @param {string} name
  */

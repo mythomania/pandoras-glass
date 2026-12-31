@@ -1,7 +1,6 @@
-// Shows Markdown files for lua/pdog/viewers/document.lua in a page: the computer reads them (lua/pdog/rendered_texts.lua), and the browser lays them out, scrolls, searches and copies.
-// lua/pdog/drawn_document.lua is the one for windows.
-//
-//   drawing_documents({ documents, color, language_of, pictures, picture_at, file_at, file_of }) -> { draw(around, offer) -> a Drawn, glance(content, format, told, of), reads }. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/browser_client/javascript_modules.lua
+// Shows formatted documents, such as Markdown files, in a page, for lua/pdog/viewers/document.lua. The computer converts them to HTML
+// (lua/pdog/rendered_texts.lua). The browser handles layout, scrolling, search and copying. In windows, lua/pdog/drawn_document.lua is
+// used.
 import { ColoredTexts, places_in, SHEET } from "../colored.js";
 import { PACKED } from "./formatted_document_types.js";
 import * as links from "./link_targets.js";
@@ -14,7 +13,7 @@ import * as looks from "../ui/style_sheets.js";
 /** @import { Operation } from "../results.js" */
 /** @import { File } from "./rendered_texts.js" */
 
-/** What the rules of from_document don't say, as they are for a whole page. */
+/** Rules in addition to those of lua/pages/from_document.lua, which are for a whole page. */
 const OWN = new CSSStyleSheet();
 OWN.replaceSync(`
 :host { display: block; }
@@ -25,18 +24,18 @@ OWN.replaceSync(`
 
 code, pre { font-weight: var(--code-weight, 400); font-feature-settings: var(--code-features, normal); font-variation-settings: var(--code-axes, normal); }
 `);
-/** So far below what is seen are pictures and colors asked for. */
+/** How far outside of the visible area images, colors and the next part of a text are requested. */
 const AHEAD = "600px";
 
 /** @param {number} color 0xAARRGGBB */
 const css = (color) => `${looks.hex(0xff000000 + color % 2 ** 24)}${Math.floor(color / 2 ** 24).toString(16).padStart(2, "0")}`;
 
-/** The colors that the rules of from_document leave open. @param {HTMLElement} host @param {Document} document */
+/** Sets the colors that the rules of lua/pages/from_document.lua use as variables. @param {HTMLElement} host @param {Document} document */
 function put_colors(host, document) {
 	for (const name of /** @type {const} */ (["pale", "line", "accent", "raised"])) host.style.setProperty(`--${name}`, css(document[name]));
 }
 
-/** For previews, which have the size that they are given and are only looked at, whatever the page has for documents. */
+/** Rules for previews, which have a given size and don't react to the pointer. They override those for documents. */
 const STILL = new CSSStyleSheet();
 STILL.replaceSync(`
 :host { overflow: clip !important; pointer-events: none !important; }
@@ -44,7 +43,7 @@ STILL.replaceSync(`
 .body > * { content-visibility: visible; }
 .body > :first-child { margin-block-start: 0; }
 `);
-/** By the rules of from_document, which are the same for all previews. @type {Map<string, CSSStyleSheet>} */
+/** Style sheets by their text. All previews with the same rules share one. @type {Map<string, CSSStyleSheet>} */
 const sheets = new Map();
 /** @param {string} rules */
 function sheet_of(rules) {
@@ -56,7 +55,7 @@ function sheet_of(rules) {
 	return made;
 }
 
-/** A preview of a document, as pdog.viewer has it. @param {string} html @param {string} rules @returns {Thumbnail} */
+/** Creates the Thumbnail of a document (lua/pdog/viewer.lua). @param {string} html @param {string} rules @returns {Thumbnail} */
 function small_of(html, rules) {
 	const template = document.createElement("template");
 	template.innerHTML = html;
@@ -73,7 +72,7 @@ function small_of(html, rules) {
 		/** @type {Surface} */
 		const surface = {
 			is() {
-				// Asked whenever the page has changed, as when its colors have.
+				// This is called after each update of the page, so apply new colors here.
 				const { document } = o.get_theme();
 				if (document !== worn) {
 					worn = document;
@@ -94,12 +93,15 @@ function small_of(html, rules) {
 	return { text: [...body?.children ?? []].map((one) => one.textContent).join("\n"), create_renderer: drawn };
 }
 
-/** @param {DocumentOptions} o */
+/**
+ * Returns the Drawing of lua/pdog/viewers/document.lua. lua/browser_client/javascript_modules.lua describes the options.
+ * @param {DocumentOptions} o
+ */
 export default function drawing_documents({ documents, color, language_of, pictures, picture_at, file_at, file_of }) {
 	/** @param {ViewerContext} around @param {(address: string) => void} offer @returns {Drawn} */
 	const draw = (around, offer) => {
 		const host = document.createElement("div"), inside = document.createElement("div"), looked = new CSSStyleSheet();
-		/** What is stopped when another text is shown. @type {(() => void)[]} */
+		/** Functions that cancel loading images and release them, called before another text is shown. @type {(() => void)[]} */
 		let stops = [];
 		/** @type {Operation | undefined} */
 		let running;
@@ -107,13 +109,16 @@ export default function drawing_documents({ documents, color, language_of, pictu
 		let node;
 		let asks = false, is_closed = false, css_now = "", down = 0, text_now = "", format_now = "", is_once = false;
 		let shown_count = 0;
-		/** The one that is shown, for its own rules about pictures. @type {File | undefined} */
+		/**
+		 * The file of the current text, passed with each request, because a file can have its own rules for images.
+		 * @type {File | undefined}
+		 */
 		let own_file;
 		const colored = new ColoredTexts();
 		/** @type {Parameters<ColoredTexts["update"]>[0]} */
 		let codes = [];
 
-		/** What is done with these once they're seen, or nearly. @type {Map<Element, () => void>} */
+		/** Functions to call once when their element is near the visible area. @type {Map<Element, () => void>} */
 		const waits = new Map();
 		/** @type {IntersectionObserver | undefined} */
 		let near;
@@ -122,7 +127,9 @@ export default function drawing_documents({ documents, color, language_of, pictu
 			waits.set(one, run);
 			near?.observe(one);
 		}
-		/** The margin only counts for the root itself, and `node` is what scrolls. */
+		/**
+		 * Observes the elements in `waits`. rootMargin only applies to the root of the observer, so that has to be `node`, which scrolls.
+		 */
 		function watch() {
 			near?.disconnect();
 			near = new IntersectionObserver((entries) => { for (const { target, isIntersecting } of entries) if (isIntersecting) {
@@ -147,7 +154,12 @@ export default function drawing_documents({ documents, color, language_of, pictu
 			to?.scrollIntoView({ block: "start" });
 			return to !== undefined;
 		}
-		/** Says why a picture from the web isn't there, in its place. @param {HTMLImageElement} image @param {string} address @param {string} why */
+		/**
+		 * Replaces an image from the web that couldn't be loaded with a link that says why. Clicking it tries again.
+		 * @param {HTMLImageElement} image
+		 * @param {string} address
+		 * @param {string} why
+		 */
 		function failed(image, address, why) {
 			const link = document.createElement("a"), { label } = links.failure(address, why);
 			Object.assign(link, { href: "#", title: address, textContent: image.alt ? `${image.alt} · ${label}` : label });
@@ -186,7 +198,7 @@ export default function drawing_documents({ documents, color, language_of, pictu
 					if (!found) return;
 					revoke = () => URL.revokeObjectURL(found.address);
 					if (is_over) return revoke();
-					// An own width in the text goes before that of the file.
+					// A width in the document has precedence over that of the file.
 					if (!image.hasAttribute("width")) image.width = found.width;
 					image.src = found.address;
 				});
@@ -199,23 +211,27 @@ export default function drawing_documents({ documents, color, language_of, pictu
 			codes.push({ node: code, coloring: { ask: (text, told) => color({ language, host_language: undefined, text }, told) } });
 			colored.update(codes);
 		}
-		/** @param {string} html @param {string | undefined} after where the next piece begins, if this isn't all */
+		/**
+		 * Replaces the content.
+		 * @param {string} html
+		 * @param {string | undefined} after Where the next part starts, or undefined if this is the last one.
+		 */
 		function put(html, after) {
 			let_go();
 			inside.replaceChildren();
 			add(html, after);
 			if (node) node.scrollTop = down;
 		}
-		/** Puts a piece below what is there. @param {string} html @param {string | undefined} after */
+		/** Appends a part. @param {string} html @param {string | undefined} after See `put`. */
 		function add(html, after) {
-			// Nothing in a template is loaded or run.
+			// The content of a template doesn't load or run anything.
 			const template = document.createElement("template");
 			template.innerHTML = html;
 			for (const link of template.content.querySelectorAll("a[href]")) if (link instanceof HTMLAnchorElement) {
 				const to = link.getAttribute("href") ?? "";
 				link.dataset.to = to;
 				if (/^(https?:|mailto:|\/\/)/i.test(to)) Object.assign(link, { target: "_blank", rel: "noopener noreferrer" });
-				// Where a file is in the app isn't where a browser would look for it.
+				// Other links are paths in the app, which the browser can't open. The click handler below follows them.
 				else if (!to.startsWith("#")) link.href = "#";
 			}
 			for (const one of template.content.querySelectorAll("img[data-src], pre > code")) {
@@ -227,7 +243,7 @@ export default function drawing_documents({ documents, color, language_of, pictu
 			const end = inside.appendChild(document.createElement("p"));
 			once_near(end, () => read_on(end, after));
 		}
-		/** @param {Element} end where the next piece goes @param {string} from */
+		/** Loads the next part. @param {Element} end The element to replace with it. @param {string} from */
 		function read_on(end, from) {
 			end.textContent = "Loading…";
 			documents((there) => {
@@ -273,11 +289,11 @@ export default function drawing_documents({ documents, color, language_of, pictu
 			} else if (link?.getAttribute("href") === "#") {
 				e.preventDefault();
 				if (to.startsWith("?load=")) offer(to.slice("?load=".length));
-				// A link inside a book leads to a part of this page, or to nothing.
+				// Links to other parts of a packed document, such as a book, start with "#". This one has no target.
 				else if (PACKED.has(format_now)) around.show_message("The link's target isn't in the document.");
 				else around.follow_link?.(to);
 			}
-			// Everything else is the browser's.
+			// The browser handles all other links, so page handlers must not receive the click.
 			e.stopPropagation();
 		});
 		/** @type {Surface} */

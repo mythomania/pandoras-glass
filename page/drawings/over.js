@@ -1,10 +1,11 @@
-// What is drawn over a plane (ui/zoomable_plane.lua's Over), as the elements of an SVG: a display list as far as drawings use one.
+// Replaces draw.list's DisplayList for an overlay of a plane (PlaneOverlay in lua/ui/zoomable_plane.lua) in a page: draws it as elements
+// of an SVG. Only has the methods that drawings use.
 /** @typedef {{ x: number, y: number, w: number, h: number, corners?: number[] | undefined, border?: number }} Box */
-/** node: made and kept by whoever draws it. */
+/** node: An element that the caller created and updates. */
 /** @typedef {{ tag: string, all: Record<string, string>, node?: Element }} Piece */
 
 const SVG = "http://www.w3.org/2000/svg";
-/** Enough for a tenth of a pixel, and shorter. @param {number} n */
+/** Rounds to two decimals, to keep the attributes short. @param {number} n */
 const at = (n) => `${Math.round(n * 100) / 100}`;
 /** @param {number} color 0xAARRGGBB */
 const paint = (color) => `#${(color % 2 ** 24).toString(16).padStart(6, "0")}${Math.floor(color / 2 ** 24).toString(16).padStart(2, "0")}`;
@@ -13,7 +14,7 @@ export class Over {
 	/** @type {Piece[]} */
 	#pieces = [];
 
-	/** The border lies inside the box. @param {Box} box @param {number} color */
+	/** Draws a rectangle or, with `corners`, an ellipse. The border is inside the box. @param {Box} box @param {number} color */
 	shape({ x, y, w, h, corners, border }, color) {
 		const wide = border === undefined ? 0 : Math.min(border, w / 2, h / 2), half = wide / 2;
 		const look = border === undefined ? { fill: paint(color) } : { fill: "none", stroke: paint(color), "stroke-width": at(wide) };
@@ -26,7 +27,7 @@ export class Over {
 	 * @param {number} round
 	 * @param {number | undefined} fill
 	 * @param {number} [border]
-	 * @param {number} [color] of the border
+	 * @param {number} [color] The color of the border.
 	 */
 	round_rect(x, y, w, h, round, fill, border = 0, color = 0) {
 		this.#pieces.push({ tag: "rect", all: { x: at(x + border / 2), y: at(y + border / 2), width: at(Math.max(0, w - border)), height: at(Math.max(0, h - border)), rx: at(Math.max(0, round - border / 2)),
@@ -38,12 +39,12 @@ export class Over {
 		this.#pieces.push({ tag: "polyline", all: { points: line.map(at).join(" "), fill: "none", stroke: paint(color), "stroke-width": at(wide), "stroke-linecap": "round", "stroke-linejoin": "round" } });
 	}
 
-	/** @param {Element} node whose attributes and content stay as they are */
+	/** Adds an existing element. put() doesn't change its attributes and content. @param {Element} node */
 	node(node) {
 		this.#pieces.push({ tag: node.localName, all: {}, node });
 	}
 
-	/** Has the SVG show what is in it, with the elements that it has already. @param {Element} svg */
+	/** Updates the SVG to show what was drawn, reusing its elements. @param {Element} svg */
 	put(svg) {
 		this.#pieces.forEach(({ tag, all, node: own }, i) => {
 			let node = svg.children[i];

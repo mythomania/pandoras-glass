@@ -1,5 +1,5 @@
-// Errors, suggestions and explanations for the text fields of a page. In a window ui/field_help.lua and ui/help_popup.lua do it, and this does the same in the same way, but the computer says what there is
-// to say (lua/pdog/text_helping.lua), and gets the whole text for it each time.
+// Shows problems, suggestions and explanations for the text areas of a page, with the same behavior as lua/ui/field_help.lua and
+// lua/ui/help_popup.lua in a window. The computer finds them (lua/pdog/text_helping.lua) and receives the whole text with each request.
 import * as code_colors from "./ui/code_colors.js";
 import * as looks from "./ui/style_sheets.js";
 import { lay_over, places_in, put_behind } from "./colored.js";
@@ -9,17 +9,26 @@ import { foreign_elements } from "./browser_client/dom_update.js";
 /** @import { Operation, Result } from "./results.js" */
 
 /**
- * name: of the file. ask: calls one function of the computer's TextHelping. wants, colors: as they are now.
+ * name: The name of the file. ask: Calls a function of the computer's TextHelping. wants: Returns which kinds of help are enabled now.
+ * colors: Returns the current colors.
  * @typedef {object} Helping
  * @property {string} name
  * @property {(act: (helping: TextHelping) => Operation) => Operation} ask
  * @property {() => { problems: boolean, completion: boolean, explanations: boolean }} wants
  * @property {() => Colors} colors
  */
-/** from, to: UTF-16. @typedef {{ from: number, to: number, kind: string, message: string }} Found */
-/** changes: UTF-16, in the text as it was when they were asked for. @typedef {{ label: string, about: Part[], changes: { from: number, to: number, text: string }[] }} Item */
+/** A problem, with UTF-16 positions. @typedef {{ from: number, to: number, kind: string, message: string }} Found */
 /**
- * What is shown at a place. text: what the field had then. at: where what it's about begins. active: of the items, -1 for none.
+ * A suggestion or fix. The changes have UTF-16 positions in the text of the request.
+ * @typedef {{ label: string, about: Part[], changes: { from: number, to: number, text: string }[] }} Item
+ */
+/**
+ * The content of the popup.
+ * text, caret: The text of the field and the position of the caret when it was requested.
+ * at: The UTF-16 position of the text that the popup is about. It is shown next to that.
+ * active: The index of the selected item, or -1 if none is.
+ * is_called: The user requested it with a key or a tap, rather than by typing or pointing.
+ * by_pointer: It was opened by the pointer resting on the text, so it closes when the pointer leaves.
  * @typedef {object} Popup
  * @property {"about" | "fixes" | "completion"} kind
  * @property {string} text
@@ -33,12 +42,15 @@ import { foreign_elements } from "./browser_client/dom_update.js";
  * @property {boolean} by_pointer
  */
 
-/** Longer texts get no help (UTF-16 units), as each request brings all of it. */
+/** Longer texts (UTF-16 code units) get no help, because each request sends the whole text. */
 const LONGEST = 2 ** 18;
-/** After typing, before the pointer's place is asked about, and before what it left is closed (ms). */
+/**
+ * Delays (ms). RESTS_MS: between an edit and the check for problems. HOVER_MS: until the popup opens for the text under the pointer.
+ * LEAVE_MS: until it closes after the pointer has left.
+ */
 const RESTS_MS = 300, HOVER_MS = 450, LEAVE_MS = 350;
 const PAGE = 8;
-/** Not only the color says what kind it is. */
+/** The names are shown with the messages, so that the color isn't the only sign of the kind. */
 const KINDS = new Map([["mistake", "Error"], ["doubt", "Warning"], ["hint", "Hint"]]);
 const LINES = new Map([["mistake", "wavy"], ["doubt", "dashed"], ["hint", "dotted"]]);
 
@@ -87,19 +99,19 @@ function described(parts) {
 class HelpedField {
 	#node;
 	#helping;
-	/** The text again below the field's own, for the lines under it and to measure where a place is. */
+	/** Covers the field with the same, invisible text, to underline problems and to measure positions. */
 	#over = document.createElement("pre");
 	#popup_node = document.createElement("div");
 	#text = "";
 	/** @type {Found[]} */
 	#found = [];
-	/** What #found is about; undefined: another text. @type {string | undefined} */
+	/** The text that #found was made for, or undefined if the text has changed since. @type {string | undefined} */
 	#found_in;
-	/** The computer knows nothing about such files. Until it has said so, it's asked about an empty one only. */
+	/** Whether the computer can check files of this type. Until this is known, the only request is one with an empty text. */
 	#is_known = false;
 	/** @type {Popup | undefined} */
 	#popup;
-	/** What the next popup waits for. */
+	/** Cancels the requests for the popup. */
 	#stop = nothing;
 	/** @type {Operation | undefined} */
 	#checking;
@@ -109,9 +121,9 @@ class HelpedField {
 	#hovers;
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	#leaves;
-	/** The place under the pointer that was asked about. @type {number | undefined} */
+	/** The position under the pointer for which the popup was last requested. @type {number | undefined} */
 	#hovered;
-	/** The field changes because a suggestion was taken. */
+	/** True while a suggestion or fix is inserted, so that its input events aren't treated as typing. */
 	#is_taking = false;
 	#sizes = new ResizeObserver(() => this.#place());
 	#ended = new AbortController();
@@ -129,7 +141,7 @@ class HelpedField {
 		popup.id = `help_popup_${++count}`;
 		popup.popover = "manual";
 		foreign_elements.set(popup, true);
-		// The field keeps the focus.
+		// Keep the focus in the field.
 		popup.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") e.preventDefault(); });
 		popup.addEventListener("mousedown", (e) => e.preventDefault());
 		popup.addEventListener("click", ({ target }) => {
@@ -165,7 +177,7 @@ class HelpedField {
 		return this.#helping === helping;
 	}
 
-	/** The page has been described again. */
+	/** Must be called after the page was updated. */
 	update() {
 		const node = this.#node;
 		put_behind(node, this.#over);
@@ -187,7 +199,7 @@ class HelpedField {
 
 	// Problems -----------------------------------------------------------------------------------
 
-	/** Moves the marks along, until it's known what is wrong with the text as it is now. */
+	/** Moves the underlines with the text and requests a new check after a delay. */
 	#changed() {
 		const { value } = this.#node, before = this.#text, most = Math.min(value.length, before.length);
 		let from = 0, same = 0;
@@ -233,12 +245,15 @@ class HelpedField {
 		const begins = places_in(text);
 		return problems.map(({ from_byte, to_byte, kind, message }) => {
 			const from = begins(from_byte);
-			// It may reach further than where the next one begins.
+			// `begins` can't go back, and a problem can end after the start of the next one. So calculate the end separately.
 			return { from, to: from + new TextDecoder().decode(new TextEncoder().encode(text.slice(from, from + to_byte - from_byte)).slice(0, to_byte - from_byte)).length, kind, message };
 		});
 	}
 
-	/** A mark is in its first line only, and at the end of a line on what stands before it. @param {Found} one */
+	/**
+	 * Returns the range to underline: the part of the problem in its first line. If that is empty, the character before it in the line.
+	 * @param {Found} one
+	 */
 	#marked({ from, to }) {
 		const text = this.#text, line = text.indexOf("\n", from), end = Math.min(to, line < 0 ? text.length : line);
 		if (end > from) return [from, end];
@@ -260,7 +275,7 @@ class HelpedField {
 			pieces.push(text.slice(at, from), mark);
 			at = to;
 		}
-		// Otherwise a line break at the end would have no line of its own, as it has one in a field.
+		// A `pre-wrap` element doesn't show an empty line after a line break at the end, but a field does. The zero-width space adds it.
 		over.replaceChildren(...pieces, `${text.slice(at)}\u200b`);
 		this.#place();
 	}
@@ -277,7 +292,7 @@ class HelpedField {
 		this.#put();
 	}
 
-	/** Those that this place is in, or at the end of. @param {number} at */
+	/** Returns the problems whose range or underline contains or touches a position. @param {number} at */
 	#found_at(at) {
 		return this.#found.filter((one) => {
 			const [from = 0, to = 0] = this.#marked(one);
@@ -287,14 +302,14 @@ class HelpedField {
 
 	// The popup ----------------------------------------------------------------------------------
 
-	/** Where the browser shows that place. @param {number} at */
+	/** Returns the rectangle of the character at a position, in the viewport. @param {number} at */
 	#rect(at) {
 		const texts = document.createTreeWalker(this.#over, NodeFilter.SHOW_TEXT), range = document.createRange();
 		for (let node = texts.nextNode(), before = 0; node instanceof Text; before += node.length, node = texts.nextNode()) {
 			if (at >= before + node.length) continue;
 			range.setStart(node, at - before);
 			range.setEnd(node, at - before + 1);
-			// One at a break in the line can have two.
+			// A character where a line is wrapped can have two rectangles.
 			return [...range.getClientRects()].at(-1) ?? range.getBoundingClientRect();
 		}
 		return this.#over.getBoundingClientRect();
@@ -337,7 +352,7 @@ class HelpedField {
 			}
 			list.append(option);
 		});
-		// Fixes stand next to what they fix, however long the explanation is.
+		// Fixes come before the explanation, which can be long.
 		el.replaceChildren(...said, ...popup.items.length > 0 ? [list] : [], ...described(popup.about));
 		if (!el.matches(":popover-open")) el.showPopover();
 		this.#put();
@@ -347,7 +362,10 @@ class HelpedField {
 		for (const [name = "", id = ""] of said_by) if (id) node.setAttribute(name, id); else node.removeAttribute(name);
 	}
 
-	/** Below the line that it's about, or above it where there's more room, and never outside of what is seen. */
+	/**
+	 * Positions the popup below the line of its text, or above it if it doesn't fit below and there is more space above. Keeps it inside
+	 * the visible part of the page. Closes it if its text was scrolled out of the field.
+	 */
 	#put() {
 		const popup = this.#popup, el = this.#popup_node;
 		if (!popup) return;
@@ -394,7 +412,7 @@ class HelpedField {
 			this.#show(popup);
 		};
 		show();
-		/** @type {Running[]} */
+		/** @type {Operation[]} */
 		const running = [];
 		this.#stop = () => {
 			is_over = true;
@@ -434,7 +452,7 @@ class HelpedField {
 		this.#show_about(next.from, false, false);
 	}
 
-	/** Browsers bring a caret into view that was typed at, but not one that was set. @param {number} at */
+	/** Scrolls to a position, because browsers don't scroll to a selection that was set by a script. @param {number} at */
 	#show_in_view(at) {
 		const node = this.#node, rect = this.#rect(at), field = node.getBoundingClientRect();
 		if (rect.top < field.top || rect.bottom > field.bottom) node.scrollTop += rect.top - field.top - field.height / 2;
@@ -448,7 +466,7 @@ class HelpedField {
 		const running = ask(({ complete }) => complete({ name, text, at_byte: byte_of(text, at) }, (result) => {
 			if (text !== node.value || node.selectionStart !== at || document.activeElement !== node) return;
 			const items = result.discriminator === "done" ? this.#items_of(text, result.value.choices) : [], only = items.length === 1 ? items[0]?.changes[0] : undefined;
-			// What is there already isn't suggested, unless the person asks.
+			// Don't suggest only what is already there, unless the user requested suggestions.
 			if (items.length === 0 || (only && !is_called && text.slice(only.from, only.to) === only.text)) return this.#close_popup();
 			let begins = at;
 			for (const { changes } of items) for (const { from, to } of changes) if (from <= at && at <= to) begins = Math.min(begins, from);
@@ -466,12 +484,12 @@ class HelpedField {
 		if (e?.isComposing || node.selectionStart !== node.selectionEnd) return this.#close_popup();
 		if (popup?.kind === "completion") {
 			if (node.selectionStart < popup.at || (node.selectionStart === popup.at && !popup.is_called)) return this.#close_popup();
-			// What was asked about the text before doesn't fit any more; it stays in sight until the answer about this one is there.
+			// The current suggestions are outdated, but stay visible until the new ones arrive.
 			this.#suggest(popup.is_called);
 		} else if (e?.inputType === "insertText" && /^[\w$"'\u0080-\uffff]/.test(e.data ?? "") && this.#helping.wants().completion) this.#suggest(false);
 	}
 
-	/** The caret went elsewhere. */
+	/** Closes the popup if the caret was moved. */
 	#moved() {
 		const popup = this.#popup, node = this.#node;
 		if (!popup || popup.by_pointer || node.value !== popup.text) return;
@@ -487,10 +505,10 @@ class HelpedField {
 		node.focus();
 		this.#is_taking = true;
 		let after = caret;
-		// From the last to the first, so that the places of the others stay right.
+		// Apply the last change first, so that the positions of the others stay valid.
 		for (const { from, to, text } of item.changes.toReversed()) {
 			node.setSelectionRange(from, to);
-			// The browser can undo it, unlike setRangeText, and tells of it as if it were typed.
+			// Unlike setRangeText, execCommand can be undone by the user and sends input events.
 			if (from !== to || text !== "") document.execCommand(text === "" ? "delete" : "insertText", false, text);
 			if (from <= caret && caret <= to) after = from + text.length;
 			else if (to < caret) after += text.length - (to - from);
@@ -501,7 +519,7 @@ class HelpedField {
 
 	// The pointer --------------------------------------------------------------------------------
 
-	/** The place in the text there, if the pointer is on a letter. @param {PointerEvent} e */
+	/** Returns the position of the character or underline under the pointer, or undefined if there is none. @param {PointerEvent} e */
 	#place_at({ clientX: x, clientY: y }) {
 		const is_on = (/** @type {number} */ at) => {
 			const rect = this.#rect(at);
@@ -541,7 +559,7 @@ class HelpedField {
 		this.#leaves = setTimeout(() => { if (this.#popup?.by_pointer) this.#close_popup(); }, LEAVE_MS);
 	}
 
-	/** A finger points at nothing, so it says what is wrong where it puts the caret. */
+	/** Shows the problems at the caret after a tap, because #hover only handles a mouse. */
 	#tapped() {
 		const at = this.#node.selectionStart;
 		if (this.#found_at(at).length > 0) this.#show_about(at, false, false);
@@ -549,7 +567,7 @@ class HelpedField {
 
 	// Keys ---------------------------------------------------------------------------------------
 
-	/** @param {KeyboardEvent} e @returns {boolean} whether it was for this */
+	/** Handles a key. Returns false if it isn't for the help. @param {KeyboardEvent} e @returns {boolean} */
 	key(e) {
 		if (!this.#is_known || e.isComposing || e.metaKey) return false;
 		const popup = this.#popup, named = `${e.ctrlKey ? "ctrl+" : ""}${e.altKey ? "alt+" : ""}${e.shiftKey ? "shift+" : ""}${e.code === "Space" ? "space" : e.key.toLowerCase()}`;
@@ -565,7 +583,7 @@ class HelpedField {
 				this.#show({ ...popup, active: to });
 				return true;
 			}
-			// While the answer about what was typed last isn't there, the items are about another text.
+			// While new suggestions are being loaded, the visible ones are for another text and can't be inserted.
 			if ((named === "enter" || named === "tab") && active >= 0 && popup.text === this.#node.value) {
 				this.#choose(active);
 				return true;
@@ -581,14 +599,14 @@ class HelpedField {
 	}
 }
 
-/** Those of one page. */
+/** The help of all text areas of a page. */
 export class HelpedTexts {
 	/** @type {Map<HTMLTextAreaElement, HelpedField>} */
 	#all = new Map();
 
 	/** @param {AbortSignal | undefined} signal */
 	constructor(signal) {
-		// Before the page's own keys, as Ctrl+Space means something else there.
+		// Capture the keys before the page handles them, because it uses some of them too, such as Ctrl+Space.
 		addEventListener("keydown", (e) => {
 			if (!(e.target instanceof HTMLTextAreaElement) || !this.#all.get(e.target)?.key(e)) return;
 			e.preventDefault();
@@ -597,7 +615,7 @@ export class HelpedTexts {
 		signal?.addEventListener("abort", () => this.update([]));
 	}
 
-	/** @param {{ node: HTMLTextAreaElement, helping: Helping }[]} fields all that are there now */
+	/** @param {{ node: HTMLTextAreaElement, helping: Helping }[]} fields All current ones. The others are closed. */
 	update(fields) {
 		const wanted = new Map(fields.map(({ node, helping }) => [node, helping]));
 		for (const [node, one] of this.#all) {

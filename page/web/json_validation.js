@@ -1,4 +1,5 @@
-// Reading what came as JSON: each gives an error if it isn't what it says. In a page this stands for lua/web/json_validation.lua.
+// Checks the types of parsed JSON. The expect_ functions raise an error if the value isn't as expected. In a page, this replaces
+// lua/web/json_validation.lua.
 /** @import { Json } from "./json.js" */
 
 /**
