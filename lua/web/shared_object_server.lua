@@ -450,7 +450,8 @@ local function handle_change(self, entry)
 		--: is(running_change, RunningChange)
 		server.running_changes[#server.running_changes + 1] = running_change
 	end
-	-- If the change is still running, there is no response yet, and finish_change calls this again.
+	-- Also called if the change is still running: a store that makes its writes in order then saves the state after the change. Without a
+	-- response this sends nothing, and finish_change calls it again.
 	save_change_response()
 	has_returned = true
 end
