@@ -2418,7 +2418,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if window then window.request_activation() end
 		end, view = new.serialize_state, serialize_state = function()
 			-- What is typed is written down by itself (pdog.edited_texts).
-			local out, spots = new.serialize_state(), kept:create_saved_state(true)
+			local out, spots = new.serialize_state(), kept:create_saved_state_without_text_fields()
 			local fields_out = { at = mine.address, kept = kept_json.write(spots) } --: is(fields_out, Map(String, Json))
 			if out ~= nil then fields_out.view = out end
 			if as then fields_out.as = as end

@@ -250,7 +250,7 @@ function M.new(o, around, feed)
 		local keys = list and list:list_selected_keys() or {}
 		if is_squared then
 			keys = {}
-			for key in pairs(choice:get_individually_selected_keys()) do keys[#keys + 1] = key end
+			for key in pairs(choice:get_selected_key_set()) do keys[#keys + 1] = key end
 			table.sort(keys)
 		end
 		local is_known = last_version == version and #keys == #last_keys
@@ -303,7 +303,7 @@ function M.new(o, around, feed)
 		if was_squares and wanted.as ~= "squares" then
 			-- What was chosen inside other things isn't in the list.
 			local still = {} --: is(still, List(String))
-			for key in pairs(choice:get_individually_selected_keys()) do if has.thing(key) then still[#still + 1] = key end end
+			for key in pairs(choice:get_selected_key_set()) do if has.thing(key) then still[#still + 1] = key end end
 			choice:set_selected_keys(still)
 		end
 		if (wanted.as or kind.layout.as) ~= "list" then return end
@@ -373,7 +373,7 @@ function M.new(o, around, feed)
 			changed = function()
 				local at = new and new.pointed()
 				if at then find_deep(at, nil) end
-				for key in pairs(choice:get_individually_selected_keys()) do find_deep(key, nil) end
+				for key in pairs(choice:get_selected_key_set()) do find_deep(key, nil) end
 				noted:record_change("page")
 			end, open = function(key) find_deep(key, function(one) around.run("open", { one }) end) end, size = function()
 				local w, h, size = 0, 0, around.window_size
@@ -537,7 +537,7 @@ function M.new(o, around, feed)
 	local function choice_now()
 		--: returns(String)
 		local all = {} --: is(all, List(String))
-		for key in pairs(choice:get_individually_selected_keys()) do all[#all + 1] = key end
+		for key in pairs(choice:get_selected_key_set()) do all[#all + 1] = key end
 		table.sort(all)
 		return table.concat(all, "/")
 	end
@@ -597,7 +597,7 @@ function M.new(o, around, feed)
 		-- What isn't shown can't stay chosen. Those that stay, in the order they had.
 		local still, at = {}, {} --: is(still, List(String)); is(at, Map(String, Number))
 		if is_chosen then
-			for key in pairs(choice:get_individually_selected_keys()) do
+			for key in pairs(choice:get_selected_key_set()) do
 				if order.has(key) then still[#still + 1], at[key] = key, order.index_of(key) end
 			end
 			table.sort(still, function(a, b) return (at[a] or 0) < (at[b] or 0) end)

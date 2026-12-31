@@ -255,7 +255,7 @@ function M.new(o)
 		local active = choice.active_key
 		if active and choice:is_key_selected(active) and is_below(active, root) then return active end
 		local first = nil --: is(first, Optional(String))
-		for key in pairs(choice:get_individually_selected_keys()) do if is_below(key, root) and (not first or key < first) then first = key end end
+		for key in pairs(choice:get_selected_key_set()) do if is_below(key, root) and (not first or key < first) then first = key end end
 		if first then return first end
 		local held, at = pin, pointer
 		if held then return held.key end

@@ -1,6 +1,6 @@
--- Converts the state in ui.persistent_state to JSON, for programs that save it until the next start.
+-- Converts the saved state of ui.persistent_state to JSON and back, for programs that keep it until the next start.
 --
---   kept_json.write(saved) -> Json. kept_json.read(json) -> the valid parts of it, for ui.persistent_state; anything else is left out
+-- The names in the JSON are those of files that users already have, so they stay as they are, even where the names in Lua have changed.
 local choices = require("ui.choice")
 local edits = require("text.edit")
 local fields = require("ui.text_field")
@@ -150,11 +150,9 @@ function M.write(saved)
 	local by_choice, by_place, by_field, by_focus, by_plane = {}, {}, {}, {}, {}
 	--: is(by_choice, Fields); is(by_place, Fields); is(by_field, Fields); is(by_focus, Fields); is(by_plane, Fields)
 	for name, one in pairs(saved.list_selections) do
-		local own, many, but = { keys = texts(one.selected_keys) }, one.many, one.but --: is(own, Fields)
+		local own = { keys = texts(one.selected_keys) } --: is(own, Fields)
 		if one.active_key then own.active = one.active_key end
 		if one.range_start_key then own.from = one.range_start_key end
-		if many then own.many = object({ name = many.name, count = many.count }) end
-		if but then own.but = texts(but) end
 		by_choice[name] = object(own)
 	end
 	for name, one in pairs(saved.scroll_positions) do
@@ -192,18 +190,13 @@ local function each(value, name, read)
 	return out
 end
 
+-- Returns the valid parts of the JSON and leaves out everything else.
 function M.read(value)
 	--: is(value, Json)
 	--: returns(keeping.SavedUiState)
 	return {
 		list_selections = each(value, "choices", function(own)
-			local many, some = nil, nil --: is(many, Optional(choices.Many)); is(some, Optional(List(String)))
-			if own.many ~= nil then
-				local f = values.expect_fields(own.many)
-				many = { name = values.expect_text(f.name), count = values.expect_number(f.count) }
-			end
-			if own.but ~= nil then some = read_texts(own.but) end
-			local one = { selected_keys = read_texts(own.keys), many = many, but = some, active_key = text_or_nil(own.active), range_start_key = text_or_nil(own.from) } --: is(one, choices.SavedListSelection)
+			local one = { selected_keys = read_texts(own.keys), active_key = text_or_nil(own.active), range_start_key = text_or_nil(own.from) } --: is(one, choices.SavedListSelection)
 			return one
 		end),
 		scroll_positions = each(value, "places", function(own)

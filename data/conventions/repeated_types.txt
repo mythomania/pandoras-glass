@@ -346,7 +346,7 @@ lua/pdog/condition_input.lua: Options
 lua/pdog/query_tokens.lua: Piece
 lua/pdog/versions.lua: Files Options
 lua/pdog/navigation_history.lua: Entry
-lua/pdog/viewer.lua: Change Drawing Held Given Shown Rendered Content Files Tool Many Things Several History Place View
+lua/pdog/viewer.lua: Change Drawing Held Given Shown Rendered Content Files Tool Things Several History Place View
 lua/pdog/viewers/alternative_views.lua: Kind Options
 lua/pdog/viewers/text_alternative.lua: Options
 lua/pdog/viewers/archive.lua: Options Archive
@@ -926,7 +926,6 @@ lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown 
 lua/ui/adjacent_controls.lua: Box Control Told Open Options One Pressed
 lua/ui/input_bindings.lua: Binding Event Command Holding Bound
 lua/ui/buttons.lua: Button Options
-lua/ui/choice.lua: Many
 lua/ui/chooser.lua: Choice Group Options
 lua/ui/code_colors.lua: Group Changed Marks
 lua/ui/color_chooser.lua: Dialog Options

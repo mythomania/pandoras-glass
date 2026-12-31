@@ -1,13 +1,5 @@
--- The current state of a window that can affect its look: pointer position, focus and
--- width. ui.element_tree updates it. Parts that read it are described again when it changes. Get it from
--- ui.persistent_state. It isn't saved for the next start.
---
---   state:hovered(name), state:pressed(name): whether the pointer is over, or pressing, the element with that name or something in it
---   state:active(name) -> whether it has the focus, and whether it got it by Tab; also for the active item of a view
---   state:holds(name): whether it or something in it has the focus
---   state:ask(name): requests the focus for it; state.wanted: the name until it gets the focus. In a guest (ui.elements), "" is the first element in it that can have the focus
---   state:below(w): whether the page has less width than w logical pixels. That is less than the window has if something is beside it
---   Names are those of ui.element_tree's nodes: the keys from the outermost element on, each with "/" before it.
+-- The state of a window that its style can depend on: the pointer, the focus and the width. Elements are identified by their path in ui.element_tree: the
+-- keys from the outermost element on, each after a "/". A part that reads the state is created again when what it read changes. The state isn't saved.
 local change_tracking = require("object_store.change_tracking")
 local text_operations = require("unicode.text_operations")
 
@@ -25,7 +17,11 @@ local function is_at_or_inside(path, outer_path)
 	return path == outer_path or text_operations.starts(path, outer_path .. "/")
 end
 
+-- hovered_paths, pressed_paths: include all elements around the one under the pointer. queried_widths: the arguments of is_narrower_than so far.
+-- requested_focus_path: the element that gets the focus as soon as it exists. In a nested UI (ui.elements' NestedUiContext), "" is its first focusable element.
+-- changes: records "over ", "down ", "at " and "in " with a path, for the pointer over it, a press, the focus, and the focus within it; "w " with a width.
 function M.new()
+	--: returns(InteractionState)
 	local hovered_paths, pressed_paths, queried_widths = {}, {}, {}
 	--: is(hovered_paths, PathSet)
 	--: is(pressed_paths, PathSet)
@@ -33,13 +29,14 @@ function M.new()
 	return setmetatable({ hovered_paths = hovered_paths, pressed_paths = pressed_paths, queried_widths = queried_widths, width = 0, focused_path = nil, is_focused_by_keyboard = false, requested_focus_path = nil, changes = change_tracking.new() }, InteractionState)
 end
 
--- Requests the focus for an element, which gets it if it exists after the next update.
+-- Requests the focus for the element, which gets it if it exists after the next update.
 function InteractionState:request_focus(path)
 	--: is(path, String)
 	--: returns()
 	self.requested_focus_path = path
 end
 
+-- Returns whether the pointer is over the element or something in it.
 function InteractionState:is_hovered(path)
 	--: is(path, String)
 	--: returns(Boolean)
@@ -47,6 +44,7 @@ function InteractionState:is_hovered(path)
 	return self.hovered_paths[path] == true
 end
 
+-- Returns whether the pointer presses the element or something in it.
 function InteractionState:is_pressed(path)
 	--: is(path, String)
 	--: returns(Boolean)
@@ -54,6 +52,7 @@ function InteractionState:is_pressed(path)
 	return self.pressed_paths[path] == true
 end
 
+-- Returns whether the element has the focus, and whether it got the focus by Tab. Also applies to the active item of a view.
 function InteractionState:is_focused(path)
 	--: is(path, String)
 	--: returns(Boolean, Boolean)
@@ -69,6 +68,7 @@ function InteractionState:has_focus_within(path)
 	return self.focused_path ~= nil and is_at_or_inside(self.focused_path, path)
 end
 
+-- Returns whether the page is narrower than this width in logical pixels. A page is narrower than its window if something is beside it.
 function InteractionState:is_narrower_than(width)
 	--: is(width, Number)
 	--: returns(Boolean)
@@ -77,7 +77,7 @@ function InteractionState:is_narrower_than(width)
 	return self.width < width
 end
 
--- For ui.element_tree ------------------------------------------------------------------------------------
+-- Updates by ui.element_tree -----------------------------------------------------------------------------
 
 local function record_path_set_changes(self, key_prefix, previous_paths, current_paths)
 	--: is(self, InteractionState)
@@ -103,7 +103,7 @@ function InteractionState:set_hovered_and_pressed(hovered_paths, pressed_paths)
 	record_path_set_changes(self, "down ", previous_pressed_paths, pressed_paths)
 end
 
--- Notifies the ancestors of a that aren't ancestors of b.
+-- Records a change for the ancestors of left_path that aren't ancestors of entered_path.
 local function record_focus_within_changes(self, left_path, entered_path)
 	--: is(self, InteractionState)
 	--: is(left_path, Optional(String))

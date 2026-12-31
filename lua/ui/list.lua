@@ -55,13 +55,13 @@ local function active_now(self)
 	return (there or not index) and active or source.key_at(math.min(index or 1, source.count()))
 end
 
--- The selected keys, without order, including those that aren't in the list. Doesn't include items selected as a set.
+-- The selected keys, without order, including those that aren't in the list.
 local function all_chosen(self)
 	--: is(self, ListBox)
 	--: returns(List(String))
 	local keys = {}
 	--: is(keys, List(String))
-	for key in pairs(self.list_options.choice:get_individually_selected_keys()) do keys[#keys + 1] = key end
+	for key in pairs(self.list_options.choice:get_selected_key_set()) do keys[#keys + 1] = key end
 	return keys
 end
 
@@ -101,17 +101,7 @@ end
 
 function ListBox:list_selected_keys()
 	--: returns(List(String))
-	local source, choice = self.list_options.source, self.list_options.choice
-	if choice.many then
-		local keys = {}
-		--: is(keys, List(String))
-		for i = 1, source.count() do
-			local key = source.key_at(i)
-			if key and choice:is_key_selected(key) then keys[#keys + 1] = key end
-		end
-		return keys
-	end
-	return asking.create_immediate_queries(self.list_options.source).list_existing_keys(all_chosen(self))
+		return asking.create_immediate_queries(self.list_options.source).list_existing_keys(all_chosen(self))
 end
 
 local function key_down(self, e)
@@ -132,7 +122,7 @@ local function key_down(self, e)
 	elseif e.key == "home" then turn(function() go(self, e, true, 1) end)
 	elseif e.key == "end" then turn(function() go(self, e, true, huge) end)
 	elseif e.ctrl and e.key == "a" then
-		o.source_queries.get_all_items(function(some) choice:set_selected_items(some) end)
+		o.source_queries.list_all_keys(function(keys) choice:set_selected_keys(keys) end)
 	elseif e.key == "enter" and not e.is_repeat then
 		turn(function()
 			o.source_queries.list_existing_keys(all_chosen(self), function(keys)

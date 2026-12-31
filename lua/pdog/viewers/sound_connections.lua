@@ -875,7 +875,7 @@ return function(o, of)
 			local scale = w / max(1, laid.w)
 			local now, moves = levels_now()
 			local chosen = {} --: is(chosen, Set(String))
-			for key in pairs(choice:get_individually_selected_keys()) do chosen[key] = true end
+			for key in pairs(choice:get_selected_key_set()) do chosen[key] = true end
 			local path, holding = sound_connections.on_path(laid, chosen), held
 			if holding and not holding.is_moved then holding = nil end
 			local time = around.now_ms()
@@ -1015,7 +1015,7 @@ return function(o, of)
 				return { title = "Sound connections", style_sheet = document.sheet, top = {}, main = { discriminator = "text", key = "trouble", text = "Can't show sound connections: " .. (why:gsub("%.$", "")) .. "." } }
 			end
 			local chosen = {} --: is(chosen, Set(String))
-			for key in pairs(choice:get_individually_selected_keys()) do chosen[key] = true end
+			for key in pairs(choice:get_selected_key_set()) do chosen[key] = true end
 			local path, holding = sound_connections.on_path(laid, chosen), held
 			if holding and not holding.is_moved then holding = nil end
 			local marks = {} --: is(marks, List(planes.PlaneMark))

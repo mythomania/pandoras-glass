@@ -1,8 +1,5 @@
--- ARIA's radio group, with the keyboard behavior of its Authoring Practices: Tab moves to the selected
--- radio button; arrow keys move to the next one and select it. It doesn't define the appearance.
---
---   radios.new() -> radios; create one for each UI, outside of its parts
---   radios:is(o): for the group; radios:radio(o, key): for each radio button
+-- ARIA's radio group, with the keyboard behavior of the ARIA Authoring Practices: Tab moves to the selected radio button, and the arrow keys move to the next
+-- one and select it. Doesn't define the appearance. Create a RadioGroup outside of the parts of a UI.
 local change_tracking = require("object_store.change_tracking")
 local controls = require("ui.control")
 
@@ -16,9 +13,13 @@ local M = {}
 local RadioGroup = {}
 RadioGroup.__index = RadioGroup
 
--- wants: the key of the radio button that should get the focus as soon as possible.
-function M.new() return setmetatable({ focus_requested_key = nil, changes = change_tracking.new() }, RadioGroup) end
+-- focus_requested_key: the radio button that gets the focus when its element is created again.
+function M.new()
+	--: returns(RadioGroup)
+	return setmetatable({ focus_requested_key = nil, changes = change_tracking.new() }, RadioGroup)
+end
 
+-- In left-to-right text.
 local ITEM_DELTA_BY_KEY = { up = -1, down = 1, left = -1, right = 1 }
 --: is(ITEM_DELTA_BY_KEY, Map(String, Number))
 

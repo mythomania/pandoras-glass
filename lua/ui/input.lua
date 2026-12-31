@@ -66,7 +66,7 @@ Input.__index = Input
 -- from its row on. x, y: where the pointer was last. was: what those that were changed had, by path, and order: these in the order of their change. stroke: ui.persistent_state's, of where it's made.
 --: Painting = {
 --:   path = String, so = Boolean, within = Optional(String), rest = String, x = Number, y = Number, was = Map(String, String),
---:   order = List(String), stroke = Function({ String }, {}),
+--:   order = List(String), stroke = Function({ controls.StrokePhase }, {}),
 --: }
 --: Gesture = {
 --:   painting = Optional(Painting), framing = Optional(Framing), lifting = Optional(String), how = How, x = Number, y = Number,
@@ -638,7 +638,7 @@ local function begin_stroke(self, gesture, path)
 	local set = is and is.set
 	if not path or not node or not is or not set or node.path ~= node.name then return false end
 	local kept = hub.kept
-	local stroke = function(how) kept:set_stroke_phase(how) end --: is(stroke, Function({ String }, {}))
+	local stroke = function(how) kept:set_stroke_phase(how) end --: is(stroke, Function({ controls.StrokePhase }, {}))
 	local around = node --: is(around, Optional(tree.Node))
 	while around do
 		local guest = hub.guests[around.path]
@@ -651,7 +651,7 @@ local function begin_stroke(self, gesture, path)
 	end
 	local so = is.checked ~= "true"
 	gesture.painting = { path = path, so = so, within = nil, rest = "", x = gesture.x, y = gesture.y, was = { [path] = is.checked or "" }, order = { path }, stroke = stroke }
-	stroke("begins")
+	stroke("started")
 	set(so)
 	self.ui:answer()
 	return true
@@ -662,7 +662,7 @@ local function end_stroke(self, gesture)
 	--: returns()
 	local painting = gesture.painting
 	gesture.painting, gesture.over = nil, true
-	if painting then painting.stroke("ends") end
+	if painting then painting.stroke("finished") end
 	self.ui:answer()
 end
 
@@ -1277,7 +1277,7 @@ function Input:cancel_selection_frame_or_painting()
 	if painting then
 		self.gesture = nil
 		-- What keeps undo steps takes its own back first; `set` is for what is still different then.
-		painting.stroke("gives up")
+		painting.stroke("canceled")
 		catch_up(self)
 		for i = #painting.order, 1, -1 do
 			local path = painting.order[i] or ""

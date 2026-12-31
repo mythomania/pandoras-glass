@@ -133,7 +133,7 @@ local M = {}
 --   at: the path of the part, while it exists; set by ui.element_tree.
 --   stroke(how): as its ui.persistent_state's, for a stroke that is made in it.
 --: NestedUiContext = {
---:   stroke = Optional(Function({ String }, {})), part_path = Optional(String), is_quiet = Boolean,
+--:   stroke = Optional(Function({ controls.StrokePhase }, {})), part_path = Optional(String), is_quiet = Boolean,
 --:   place = Function({ String }, { place.ScrollPosition }), let_go = Function({ String }, {}), state = states.InteractionState, timers = timers.TimerQueue,
 --:   asking = asking.ItemQueryQueue,
 --: }

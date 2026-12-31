@@ -4226,9 +4226,9 @@ lua/times/recurrence.lua RecurrenceRule: unit months weekdays hours minutes seco
 lua/times/time_zones.lua TimeZone: name
 lua/times/time_zones.lua TransitionRule: month nth weekday
 lua/times/time_zones.lua Observance: offset_seconds
-lua/ui/item_queries.lua ItemQueryFunctions: find_key_at_delta list_keys_between get_all_items find_next_by_name_prefix list_existing_keys
-lua/ui/item_queries.lua ItemQueries: find_key_at_delta list_keys_between get_all_items find_next_by_name_prefix list_existing_keys
-lua/ui/item_queries.lua ImmediateItemQueries: find_key_at_delta list_keys_between find_next_by_name_prefix list_existing_keys
+lua/ui/item_queries.lua ItemQueryFunctions: find_key_at_delta list_keys_between list_all_keys find_next_by_name_prefix list_existing_keys
+lua/ui/item_queries.lua ItemQueries: find_key_at_delta list_keys_between list_all_keys find_next_by_name_prefix list_existing_keys
+lua/ui/item_queries.lua ImmediateItemQueries: find_key_at_delta list_keys_between find_next_by_name_prefix list_existing_keys list_all_keys
 lua/ui/atspi.lua Role: number name
 lua/ui/atspi.lua Known: name value states children count
 lua/ui/atspi.lua Typed: id content caret anchor
@@ -4256,9 +4256,7 @@ lua/ui/input_bindings.lua Keyed: id input
 lua/ui/input_bindings.lua Bound: by_id in_text
 lua/ui/buttons.lua Button: description is_destructive id label hint is_checked sign
 lua/ui/buttons.lua Options: label buttons person colors run on_hint_changed room fits
-lua/ui/choice.lua Many: name count
-lua/ui/choice.lua SelectedItems: selected_keys many but
-lua/ui/choice.lua SavedListSelection: selected_keys many but active_key
+lua/ui/choice.lua SavedListSelection: active_key
 lua/ui/chooser.lua Choice: is_destructive color id label secondary_text is_checked sign hint
 lua/ui/chooser.lua Group: label discriminator choices
 lua/ui/chooser.lua Chooser: color id label is_kept clear field fill groups pick

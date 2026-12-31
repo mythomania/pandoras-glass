@@ -1,30 +1,10 @@
--- Queries that lists, selects and menus make about their items, some of which may not be loaded: the position of End,
--- the items between two others, or the next one that starts with the typed text. Results are never delivered immediately, even if they are known, but
--- after the current event has been processed. So the callers work the same if the answer takes time.
+-- Queries that lists, selects and menus make about their items, some of which may not be loaded, such as the item at the end or the next one whose name starts
+-- with the typed text.
 --
---   asking.new() -> asking; get the one of a UI from ui.persistent_state
---   asking:of(source) -> asked: gets results from the source, which has all of its items loaded
---   asking:asked(answers) -> asked: gets results from functions with the same parameters as asked.step etc., which call back now or later
---   asking:answer(): ui.input calls it after each event, before it processes the next one. A result that arrives later calls it by itself
---   asking:let_go(): cancels all queries and waiting functions, because a result won't arrive
---   asking:is_busy() -> whether something is waiting or unfinished, so that the available actions may still change
---   asking.answers(source) -> the same queries with immediate results. step and next also return the index
---
---   asked.step(from, by, f): f(the key `by` items after `from`), or counted from before the first item if from is nil; limited to
---     the ends; nil if there are no items
---   asked.between(a, b, f): f(the keys from a to b, in either order)
---   asked.all(f): f(all keys, or a set of them, as in ui.choice)
---   asked.next(text, from, later, f): f(the key of the next item whose name starts with text, beginning at `from` and wrapping around),
---     or nil. text: case-folded, see texts.fold. later: `from` itself is tried last.
---   asked.among(keys, f): f(the keys that exist, in the order of the items)
---   asked.turn(f): calls f() once all previous queries have been answered; immediately if none are waiting. Everything that uses the active item or the selection has to do so
---     in f. Otherwise the second of two quick keys would use the state before the first.
---   asked.act(f): the same, but following queries also wait until the function passed to f is called: for changes whose
---     result isn't known yet
---   If a key no longer exists, the item that took its place is used. Results are delivered in the order of the queries. Queries made
---   in a callback are processed before all others that are waiting.
+-- Results are never delivered immediately, even if they are known, but after the current event has been processed. So the callers work the same if a result takes
+-- time. Results are delivered in the order of the queries; queries that are made in a callback are processed before all others that are pending. If a key no
+-- longer exists, the item that took its place is used.
 local change_tracking = require("object_store.change_tracking")
-local list_selections = require("ui.choice")
 local controls = require("ui.control")
 local text_operations = require("unicode.text_operations")
 
@@ -32,20 +12,31 @@ local M = {}
 
 local huge, max, min = math.huge, math.max, math.min
 
+-- Finds the key that is this many items after the given key, limited to the first and the last item. nil as the key: counts from before the first item. The result is nil if there are no items.
 --: FindKeyAtDelta = Function({ Optional(String), Number, Function({ Optional(String) }, {}) }, {})
+-- Lists the keys from one key to the other, which can be given in either order.
 --: ListKeysBetween = Function({ String, String, Function({ List(String) }, {}) }, {})
---: GetAllItems = Function({ Function({ list_selections.SelectedItems }, {}) }, {})
+--: ListAllKeys = Function({ Function({ List(String) }, {}) }, {})
+-- Finds the next item whose name starts with a text, wrapping around at the end. Parameters: the case-folded text (text_operations.fold), the key at which the
+-- search starts, and whether the item with that key is tried last.
 --: FindNextByNamePrefix = Function({ String, Optional(String), Boolean, Function({ Optional(String) }, {}) }, {})
+-- Lists those of the given keys that exist, in the order of the items.
 --: ListExistingKeys = Function({ List(String), Function({ List(String) }, {}) }, {})
---: ItemQueryFunctions = { find_key_at_delta = FindKeyAtDelta, list_keys_between = ListKeysBetween, get_all_items = GetAllItems, find_next_by_name_prefix = FindNextByNamePrefix, list_existing_keys = ListExistingKeys }
+-- The implementation of the queries by the owner of the items. The functions call the callback immediately or later.
+--: ItemQueryFunctions = { find_key_at_delta = FindKeyAtDelta, list_keys_between = ListKeysBetween, list_all_keys = ListAllKeys, find_next_by_name_prefix = FindNextByNamePrefix, list_existing_keys = ListExistingKeys }
+-- The queries for the items of one list.
+-- run_after_pending_queries: runs a function after all previous queries have been answered, or immediately if there are none. Everything that uses the active
+-- item or the selection has to be run this way.
+-- run_blocking_change: does the same, but following queries also wait until the function passed to the callback is called. This is for changes whose result takes time.
 --: ItemQueries = {
---:   find_key_at_delta = FindKeyAtDelta, list_keys_between = ListKeysBetween, get_all_items = GetAllItems, find_next_by_name_prefix = FindNextByNamePrefix, list_existing_keys = ListExistingKeys, run_after_pending_queries = Function({ Function({}, {}) }, {}),
+--:   find_key_at_delta = FindKeyAtDelta, list_keys_between = ListKeysBetween, list_all_keys = ListAllKeys, find_next_by_name_prefix = FindNextByNamePrefix, list_existing_keys = ListExistingKeys, run_after_pending_queries = Function({ Function({}, {}) }, {}),
 --:   run_blocking_change = Function({ Function({ Function({}, {}) }, {}) }, {}),
 --: }
 
 -- Calls the function it's given, once, with a function that processes the result.
 --: PendingQuery = Function({ Function({ Function({}, {}) }, {}) }, {})
 
+-- The queries with immediate results, for items that are all loaded. The number is the index of the found item, 0 if there is none.
 --: ImmediateItemQueries = {
 --:   find_key_at_delta = Function({ Optional(String), Number }, { Optional(String), Number }), list_keys_between = Function({ String, String }, { List(String) }),
 --:   list_all_keys = Function({}, { List(String) }), find_next_by_name_prefix = Function({ String, Optional(String), Boolean }, { Optional(String), Number }),
@@ -54,63 +45,63 @@ local huge, max, min = math.huge, math.max, math.min
 local function create_immediate_queries(source)
 	--: is(source, controls.Source)
 	--: returns(ImmediateItemQueries)
-	-- 0 is before the first item.
-	local function place(key)
+	-- Returns 0 for the place before the first item.
+	local function get_index(key)
 		--: is(key, Optional(String))
 		--: returns(Number)
 		if not key then return 0 end
 		return (source.index_of(key)) or 0
 	end
-	local function from_to(a, b)
-		--: is(a, Number)
-		--: is(b, Number)
+	local function list_keys_in_range(first_index, last_index)
+		--: is(first_index, Number)
+		--: is(last_index, Number)
 		--: returns(List(String))
 		local keys = {}
 		--: is(keys, List(String))
-		for i = a, b do
-			local key = source.key_at(i)
+		for index = first_index, last_index do
+			local key = source.key_at(index)
 			if key then keys[#keys + 1] = key end
 		end
 		return keys
 	end
-	local now = {
-		find_key_at_delta = function(from, by)
-			local index = max(1, min(place(from) + by, source.count()))
+	local immediate_queries = {
+		find_key_at_delta = function(start_key, item_delta)
+			local index = max(1, min(get_index(start_key) + item_delta, source.count()))
 			return source.key_at(index), index
 		end,
-		list_keys_between = function(a, b)
-			local x, y = place(a), place(b)
-			return from_to(min(x, y), max(x, y))
+		list_keys_between = function(first_key, last_key)
+			local first_index, last_index = get_index(first_key), get_index(last_key)
+			return list_keys_in_range(min(first_index, last_index), max(first_index, last_index))
 		end,
-		list_all_keys = function() return from_to(1, source.count()) end,
-		find_next_by_name_prefix = function(text, from, later)
-			local count, at = source.count(), place(from)
-			if not later then at = at - 1 end
+		list_all_keys = function() return list_keys_in_range(1, source.count()) end,
+		find_next_by_name_prefix = function(prefix, start_key, is_start_last)
+			local count, start_index = source.count(), get_index(start_key)
+			if not is_start_last then start_index = start_index - 1 end
 			for i = 1, count do
-				local index = (at + i - 1) % count + 1
+				local index = (start_index + i - 1) % count + 1
 				local key = source.key_at(index)
-				if key and text_operations.starts(text_operations.fold(source.name(key)), text) then return key, index end
+				if key and text_operations.starts(text_operations.fold(source.name(key)), prefix) then return key, index end
 			end
 			return nil, 0
 		end,
 		list_existing_keys = function(keys)
-			local there, at = {}, {}
-			--: is(there, List(String))
-			--: is(at, Map(String, Number))
+			local existing_keys, index_by_key = {}, {}
+			--: is(existing_keys, List(String))
+			--: is(index_by_key, Map(String, Number))
 			for _, key in ipairs(keys) do
-				local index, is_there = source.index_of(key)
-				if is_there then there[#there + 1], at[key] = key, index or huge end
+				local index, does_exist = source.index_of(key)
+				if does_exist then existing_keys[#existing_keys + 1], index_by_key[key] = key, index or huge end
 			end
-			table.sort(there, function(a, b)
-				--: is(a, String)
-				--: is(b, String)
-				return (at[a] or 0) < (at[b] or 0)
+			table.sort(existing_keys, function(key, other_key)
+				--: is(key, String)
+				--: is(other_key, String)
+				return (index_by_key[key] or 0) < (index_by_key[other_key] or 0)
 			end)
-			return there
+			return existing_keys
 		end,
 	}
-	--: is(now, ImmediateItemQueries)
-	return now
+	--: is(immediate_queries, ImmediateItemQueries)
+	return immediate_queries
 end
 M.create_immediate_queries = create_immediate_queries
 
@@ -118,16 +109,19 @@ local ItemQueryQueue = {}
 ItemQueryQueue.__index = ItemQueryQueue
 
 function M.new()
+	--: returns(ItemQueryQueue)
 	local pending_queries = {}
 	--: is(pending_queries, List(PendingQuery))
-	-- waits: whether the first query has been started, but has no result yet. round: incremented by let_go, to recognize late results.
-	-- changes: "busy" is written when it changes.
+	-- is_waiting_for_result: a query has been started, but has no result yet. cancellation_count: recognizes results that arrive after cancel_all_queries.
+	-- nested_queries: the queries that the current callback has made. changes: records "busy" when is_busy() changes.
 	local query_queue = setmetatable({ pending_queries = pending_queries, is_waiting_for_result = false, is_processing = false, cancellation_count = 0, nested_queries = nil, has_unfinished_work = false, changes = change_tracking.new() }, ItemQueryQueue)
 	--: is(query_queue.nested_queries, Optional(List(PendingQuery)))
 	return query_queue
 end
 
+-- Returns whether a query or a change is unfinished, so that the available actions may still change.
 function ItemQueryQueue:is_busy()
+	--: returns(Boolean)
 	self.changes:read("busy")
 	return self.has_unfinished_work
 end
@@ -171,6 +165,7 @@ local function process_result(self, process)
 	if not is_successful then error(error_message, 0) end
 end
 
+-- Processes the pending queries. ui.input calls this after each event, before it processes the next one. A result that arrives later calls it by itself.
 function ItemQueryQueue:process_queries()
 	--: returns()
 	if self.is_processing then return end
@@ -204,51 +199,54 @@ local function is_idle(self)
 	return not self.nested_queries and not self.is_waiting_for_result and #self.pending_queries == 0
 end
 
+-- Cancels all queries and the functions that wait for them, because a result won't arrive.
 function ItemQueryQueue:cancel_all_queries()
+	--: returns()
 	local pending_queries = {}
 	--: is(pending_queries, List(PendingQuery))
 	self.pending_queries, self.is_waiting_for_result, self.cancellation_count = pending_queries, false, self.cancellation_count + 1
 	set_has_unfinished_work(self, false)
 end
 
+-- Creates the queries for items that may not be loaded.
 function ItemQueryQueue:create_queries(functions)
 	--: is(functions, ItemQueryFunctions)
 	--: returns(ItemQueries)
 	local item_queries = {
-		find_key_at_delta = function(from, by, f)
+		find_key_at_delta = function(start_key, item_delta, callback)
 			add_query(self, function(answer)
-				functions.find_key_at_delta(from, by, function(key) answer(function() f(key) end) end)
+				functions.find_key_at_delta(start_key, item_delta, function(key) answer(function() callback(key) end) end)
 			end)
 		end,
-		list_keys_between = function(a, b, f)
+		list_keys_between = function(first_key, last_key, callback)
 			add_query(self, function(answer)
-				functions.list_keys_between(a, b, function(keys) answer(function() f(keys) end) end)
+				functions.list_keys_between(first_key, last_key, function(keys) answer(function() callback(keys) end) end)
 			end)
 		end,
-		get_all_items = function(f)
+		list_all_keys = function(callback)
 			add_query(self, function(answer)
-				functions.get_all_items(function(some) answer(function() f(some) end) end)
+				functions.list_all_keys(function(keys) answer(function() callback(keys) end) end)
 			end)
 		end,
-		find_next_by_name_prefix = function(text, from, later, f)
+		find_next_by_name_prefix = function(prefix, start_key, is_start_last, callback)
 			add_query(self, function(answer)
-				functions.find_next_by_name_prefix(text, from, later, function(key) answer(function() f(key) end) end)
+				functions.find_next_by_name_prefix(prefix, start_key, is_start_last, function(key) answer(function() callback(key) end) end)
 			end)
 		end,
-		list_existing_keys = function(keys, f)
+		list_existing_keys = function(keys, callback)
 			add_query(self, function(answer)
-				functions.list_existing_keys(keys, function(there) answer(function() f(there) end) end)
+				functions.list_existing_keys(keys, function(existing_keys) answer(function() callback(existing_keys) end) end)
 			end)
 		end,
-		run_after_pending_queries = function(f)
-			if is_idle(self) then return f() end
+		run_after_pending_queries = function(callback)
+			if is_idle(self) then return callback() end
 			set_has_unfinished_work(self, true)
-			add_query(self, function(answer) answer(f) end)
+			add_query(self, function(answer) answer(callback) end)
 		end,
-		run_blocking_change = function(f)
+		run_blocking_change = function(callback)
 			local is_now = is_idle(self)
 			add_query(self, function(answer)
-				f(function() answer(function() end) end)
+				callback(function() answer(function() end) end)
 			end)
 			if is_now then self:process_queries() end
 			if not is_idle(self) then set_has_unfinished_work(self, true) end
@@ -258,22 +256,23 @@ function ItemQueryQueue:create_queries(functions)
 	return item_queries
 end
 
+-- Creates the queries for a source whose items are all loaded.
 function ItemQueryQueue:create_queries_for_source(source)
 	--: is(source, controls.Source)
 	--: returns(ItemQueries)
 	local immediate_queries = create_immediate_queries(source)
 	local functions = {
-		find_key_at_delta = function(from, by, f)
-			local key = immediate_queries.find_key_at_delta(from, by)
-			f(key)
+		find_key_at_delta = function(start_key, item_delta, callback)
+			local key = immediate_queries.find_key_at_delta(start_key, item_delta)
+			callback(key)
 		end,
-		list_keys_between = function(a, b, f) f(immediate_queries.list_keys_between(a, b)) end,
-		get_all_items = function(f) f({ selected_keys = immediate_queries.list_all_keys(), many = nil, but = nil }) end,
-		find_next_by_name_prefix = function(text, from, later, f)
-			local key = immediate_queries.find_next_by_name_prefix(text, from, later)
-			f(key)
+		list_keys_between = function(first_key, last_key, callback) callback(immediate_queries.list_keys_between(first_key, last_key)) end,
+		list_all_keys = function(callback) callback(immediate_queries.list_all_keys()) end,
+		find_next_by_name_prefix = function(prefix, start_key, is_start_last, callback)
+			local key = immediate_queries.find_next_by_name_prefix(prefix, start_key, is_start_last)
+			callback(key)
 		end,
-		list_existing_keys = function(keys, f) f(immediate_queries.list_existing_keys(keys)) end,
+		list_existing_keys = function(keys, callback) callback(immediate_queries.list_existing_keys(keys)) end,
 	}
 	--: is(functions, ItemQueryFunctions)
 	return self:create_queries(functions)

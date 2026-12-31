@@ -449,8 +449,6 @@ lua/text/virtualized_layout.lua: Long.height Long.emphasize Long.line_direction 
 lua/ui/adjacent_controls.lua: Beside.hide Beside.hide_until_pointer_moves Beside.call Beside.cancel_press Beside.close_all_popups Beside.run Beside.show_popups Beside.is_drawn Beside.close
 lua/ui/atspi.lua: Reader.sync Reader.close
 lua/ui/attached_popup.lua: Near.key Near.draw_if_changed Near.is_drawn Near.next_ms Near.close
-lua/ui/bar.lua: M.new ScrollBarState.get_visible_range
-lua/ui/choice.lua: ListSelection.create_saved_state ListSelection.get_selected_items ListSelection.get_active_key ListSelection.get_individually_selected_keys
 lua/ui/compared.lua: comparison.swap Compared.unfollow Compared.swap Compared.close
 lua/ui/desktop_shade.lua: return
 lua/ui/desktop_stillness.lua: return
@@ -460,9 +458,6 @@ lua/ui/field_help.lua: nothing Help.edits Help.close_popup Help.explain Help.fix
 lua/ui/grid.lua: Grid.measure
 lua/ui/help_popup.lua: Popup.close Popup.update_popup Popup.is_drawn
 lua/ui/input.lua: Input.hover Input.down Input.move Input.up Input.cancel Input.leave Input.wheel Input.let_go Input.by_pointer Input.field
-lua/ui/interaction_state.lua: M.new
-lua/ui/item_height_estimates.lua: M.new ItemHeightEstimates.estimate_total_height ItemHeightEstimates.find_item_at_height
-lua/ui/item_queries.lua: M.new ItemQueryQueue.is_busy ItemQueryQueue.cancel_all_queries
 lua/ui/key_navigation_steps.lua: return
 lua/ui/layout_functions.lua: M.middle
 lua/ui/layouts/column.lua: return
@@ -475,16 +470,11 @@ lua/ui/meaning.lua: Meaning.focus Meaning.show
 lua/ui/menu.lua: Menu.opened Menu.hide
 lua/ui/menu_popup.lua: open Popped.show Popped.is_drawn Popped.next_ms Popped.close
 lua/ui/offset_drawing.lua: return
-lua/ui/persistent_state.lua: UiState.get_interaction_state UiState.get_item_query_queue UiState.get_timer_queue UiState.get_focus
-lua/ui/radios.lua: M.new
-lua/ui/scroll_position.lua: ScrollPosition.get_scroll_anchor ScrollPosition.is_at_start
 lua/ui/search.lua: Search.close
 lua/ui/select.lua: Select.opened Select.hide
 lua/ui/test_window.lua: Trial.settle Trial.need
 lua/ui/text_field.lua: Field.detach Field.text Field.size Field.has_lines Field.can_change Field.go_to_change Field.touched Field.colored Field.recolored Field.get_edit_revision Field.ask
-lua/ui/timer.lua: M.new
 lua/ui/title_bar.lua: return
-lua/ui/type_ahead.lua: M.new
 lua/ui/window.lua: Windows.clear_clipboard Windows.tell_places Windows.close_all Windows.request_memory_release Windows.run
 lua/ui/window_border.lua: return
 lua/ui/window_fade.lua: M.new

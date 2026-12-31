@@ -1,27 +1,24 @@
--- Timers for a UI. The caller provides the time, so it works the same in a window,
--- in a page and in tests.
---
---   timer.new() -> timers; get the one of a UI from ui.persistent_state
---   timers:after(ms, f) -> timer: runs f once, this long after the next call of run
---   timers:at(time, f) -> timer: runs f once at this time of the clock of run, or with the next call of run if that has passed
---   timers.added: nil, or a function that is called whenever there is a new timer, also from within run: for whoever isn't sure to call run after everything that could add one
---   timers.now: the time that run was last called with, 0 before that. Inside f, it's the current time
---   timers:stop(timer): cancels it
---   timers:run(now) -> the time in ms after which it has to be called again, or nil. now: ms of any clock; only differences matter.
---     Has to be called after each event, and after the returned time. Timers run in the order in which they were due
+-- Timers for a UI. The caller provides the time, so timers work the same in a window, in a page and in tests.
 local M = {}
 
 local floor, max = math.floor, math.max
 
--- due: when it was told to run, nil: ms after the next call of run. at: when it's due. place: its index in `waiting`, 0 if it isn't in there. order: if two are due at the same time, the one created first runs first
+-- All times are in ms, by the clock of run_due_timers.
+-- requested_time_ms: the time that schedule_at was given. nil: the timer runs delay_ms after the next call of run_due_timers.
+-- creation_number: of two timers that are due at the same time, the one with the lower number runs first.
+-- heap_index: the index in the heap, 0 if the timer isn't in it. is_finished: it has run or was canceled.
 --: Timer = { delay_ms = Number, requested_time_ms = Optional(Number), due_at_ms = Number, creation_number = Number, heap_index = Number, is_finished = Boolean, callback = Function({}, {}) }
 
 local TimerQueue = {}
 TimerQueue.__index = TimerQueue
 
--- waiting: a binary heap ordered by due time, with indexes 1 to count. It's a Map because JavaScript code can't prove that a heap index is within a list.
--- new: timers that don't have a due time yet
+-- heap: a binary heap ordered by due time, with indexes from 1 to heap_size. It's a Map because the compiler to JavaScript can't prove that an index is
+-- within a list. unscheduled_timers: timers that get their due time at the next call of run_due_timers.
+-- last_run_at_ms: the time of the last call of run_due_timers, 0 before the first. In a callback, it's the current time.
+-- on_timer_added: called for each new timer, also during run_due_timers. A caller sets it if it can't call run_due_timers after everything that could add
+-- a timer.
 function M.new()
+	--: returns(TimerQueue)
 	local heap, unscheduled_timers = {}, {}
 	--: is(heap, Map(Number, Timer)); is(unscheduled_timers, List(Timer))
 	local timer_queue = setmetatable({ heap = heap, heap_size = 0, unscheduled_timers = unscheduled_timers, created_timer_count = 0, last_run_at_ms = 0, on_timer_added = nil }, TimerQueue)
@@ -77,12 +74,14 @@ local function add_timer(self, delay_ms, requested_time_ms, callback)
 	return timer
 end
 
+-- Runs the callback once, delay_ms after the next call of run_due_timers.
 function TimerQueue:schedule_after(delay_ms, callback)
 	--: is(delay_ms, Number); is(callback, Function({}, {}))
 	--: returns(Timer)
 	return add_timer(self, delay_ms, nil, callback)
 end
 
+-- Runs the callback once, at time_ms. If that has passed, the next call of run_due_timers runs it.
 function TimerQueue:schedule_at(time_ms, callback)
 	--: is(time_ms, Number); is(callback, Function({}, {}))
 	--: returns(Timer)
@@ -111,6 +110,8 @@ local function schedule_new_timers(self, now_ms)
 	end
 end
 
+-- Runs the timers that are due, in the order of their due times. Returns the time in ms after which it has to be called again, or nil if there is no
+-- timer. The caller also has to call it after each event. now_ms can be of any clock, as only differences matter.
 function TimerQueue:run_due_timers(now_ms)
 	--: is(now_ms, Number)
 	--: returns(Optional(Number))
@@ -125,7 +126,7 @@ function TimerQueue:run_due_timers(now_ms)
 		due_timers[#due_timers + 1] = first_timer
 	end
 	for _, timer in ipairs(due_timers) do
-		-- An earlier timer may have stopped this one.
+		-- The callback of an earlier timer may have canceled this one.
 		if not timer.is_finished then
 			timer.is_finished = true
 			timer.callback()

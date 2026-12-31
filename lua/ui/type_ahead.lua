@@ -1,29 +1,29 @@
--- Type-ahead: moves to an item when the user types the start of its name, in lists, menus and selects.
---
---   type_ahead.new() -> ahead
---   ahead:add(text, time) -> the prefix to search for, which is everything typed without a pause; and whether the active item
---     should be tried last, since typing the same letter repeatedly cycles through matches. Both are for `next` of ui.item_queries.
---   ahead:going(time) -> whether the user is typing a name, so that a space is part of it
---   time: when the key was pressed, as in events
+-- Type-ahead for lists, menus and selects: finds an item by the start of its name while the user types it. All times are those of the key events.
 local controls = require("ui.control")
 local text_operations = require("unicode.text_operations")
 
 local M = {}
 
--- After a pause of this length, a letter starts a new name, as in Chromium's lists.
+-- After a pause of this length, a letter starts a new prefix, as in Chromium's lists.
 local PAUSE_MS = 1000
 
 local TypeAhead = {}
 TypeAhead.__index = TypeAhead
 
-function M.new() return setmetatable({ typed_prefix = "", last_typed_at_ms = -math.huge }, TypeAhead) end
+function M.new()
+	--: returns(TypeAhead)
+	return setmetatable({ typed_prefix = "", last_typed_at_ms = -math.huge }, TypeAhead)
+end
 
+-- Returns whether the user is typing a name, so that a space is part of it.
 function TypeAhead:is_typing(time_ms)
 	--: is(time_ms, Number)
 	--: returns(Boolean)
 	return self.typed_prefix ~= "" and time_ms >= self.last_typed_at_ms and time_ms - self.last_typed_at_ms < PAUSE_MS
 end
 
+-- Returns the case-folded prefix to search for, and whether to try the active item last. A letter that is typed repeatedly is searched for alone, so that
+-- it moves through all items that start with it.
 function TypeAhead:add_typed_text(text, time_ms)
 	--: is(text, String)
 	--: is(time_ms, Number)
@@ -37,7 +37,7 @@ function TypeAhead:add_typed_text(text, time_ms)
 	return typed_prefix, false
 end
 
--- The text that a key types, or nil.
+-- Returns the text that a key types, or nil if the key types nothing or is a shortcut.
 function M.typed_text_from_key_event(key_event)
 	--: is(key_event, controls.Key)
 	--: returns(Optional(String))

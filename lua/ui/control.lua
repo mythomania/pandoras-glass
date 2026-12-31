@@ -5,6 +5,9 @@ local selections = require("window.data_exchange")
 
 local M = {}
 
+-- The phases of a gesture that changes several things (ui.persistent_state's set_stroke_phase).
+--: StrokePhase = OneOf("started", "finished", "canceled")
+
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 
 -- by: how many items this key moves in the view that receives it, if any; only the arrangement knows. by_then(active): the same, computed from another active item once pending

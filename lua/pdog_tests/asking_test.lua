@@ -37,7 +37,7 @@ local function late()
 			end
 		end,
 		list_keys_between = function(a, b, f) held[#held + 1] = function() f(now.list_keys_between(a, b)) end end,
-		get_all_items = function(f) held[#held + 1] = function() f({ selected_keys = now.list_all_keys(), many = nil, but = nil }) end end,
+		list_all_keys = function(f) held[#held + 1] = function() f(now.list_all_keys()) end end,
 		find_next_by_name_prefix = function(text, from, after, f)
 			held[#held + 1] = function()
 				local key = now.find_next_by_name_prefix(text, from, after)
@@ -59,7 +59,7 @@ function T.what_was_done_later_waits_for_the_answer()
 	--: is(did, List(String))
 	l.asked.find_key_at_delta(nil, 1, function(key) did[#did + 1] = "first " .. (key or "none") end)
 	l.asked.run_after_pending_queries(function() did[#did + 1] = "turn" end)
-	l.asked.get_all_items(function(some) did[#did + 1] = #some.selected_keys .. " keys" end)
+	l.asked.list_all_keys(function(keys) did[#did + 1] = #keys .. " keys" end)
 	l.asking:process_queries()
 	eq(table.concat(did, ", "), "") eq(l.asking:is_busy(), true)
 	l.come()
