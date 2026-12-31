@@ -114,6 +114,8 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - "there is no correct ui", "direct manip applies to the ui itself too", "why would anything have one form". "every possible interpretation should be
   possible". Conventional UI has to stay possible too.
 - "'direct manip' does not mean 'drag and drop and call it a day'".
+- "we should support EVERY natural way" of doing something: what somebody would try first should work, and a new way is added to the others instead of
+  replacing them.
 - Look and feel is decided with the user, using something they can try: "not ur place to design". Where an established pattern exists (ARIA, platform
   guidelines), use it.
 - Nothing about it is hardcoded, which today's UI doesn't meet yet ([backlog.md](backlog.md), "The UI is Lua"): actions, key bindings and menus follow ~/git/interact. Whatever can be replaced (a view, a sort order, a file

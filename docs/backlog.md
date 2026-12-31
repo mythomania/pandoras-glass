@@ -412,6 +412,17 @@ might as well think carefully about it".
   tries it before it's final. To fix along with it, both in the tools for drawing over a picture: after a color or fill is chosen with the keyboard, the first stroke
   draws nothing; and clicking elsewhere throws away text typed with the text tool, which only Enter keeps.
 - **A website,** "which we do want". Nothing about it has been discussed yet.
+- **From a file to its folder:** "how show in folder". A file's window has no way to it: "Go to parent folder" (Alt+Up) is only offered where a folder is shown, and "Show path"
+  only shows text. The user's example was "ctrl+clicking an arbitrary path segment in the filename", and "we should support EVERY natural way". The list is the
+  assistant's, and the user agreed that this is the idea; it isn't complete: Alt+Up; the right-click menu; the search, by any words for it ("show in folder", "reveal",
+  "open containing folder", "where is this"); a click on any part of a path, wherever one is shown; Ctrl+click or a right click on the name at the window. Each
+  opens that folder with what one came from selected. Open: the name at the window shows no path, so there is no part of it to click yet; and Ctrl+click elsewhere
+  opens a new tab.
+- **Width and height of images in formatted documents:** `<img width="128">` in Markdown and HTML is shown at the picture's own size, as the mark for a picture
+  (`lua/documents/html.lua`) only has its address and title. The layout can do both. To check as well: what is shown in place of a picture that is missing.
+- **Where a window opens that a command opened** (`bin/pdog PATH`): "why doesnt it open on the workspace the cursor is on/under the cursor". Hyprland places it, probably by
+  the `HL_INITIAL_WORKSPACE_TOKEN` that the command inherited. The assistant's proposal, not answered yet: what is newly opened appears at the cursor where the desktop
+  allows it, and restored windows go back to their places.
 
 ## LuaJIT
 
