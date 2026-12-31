@@ -14,7 +14,7 @@ local tree = require("pages.dom_tree")
 
 local M = {}
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local Element = tree.Element
 --: local Path = paths.Path
 --: local Style = style.Style

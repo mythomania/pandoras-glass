@@ -42,7 +42,7 @@ end
 return function(tools, memory, hb)
 	--: is(tools, results.EventLoop)
 	--: is(memory, memories.Memory)
-	--: is(hb, Optional(harfbuzz.M))
+	--: is(hb, Optional(harfbuzz.HarfBuzz))
 	local lights = nil
 	--: is(lights, Optional(memories.Doubles))
 	-- The light of each of the 65536 numbers.
@@ -300,7 +300,7 @@ return function(tools, memory, hb)
 
 	local function written(step, letters, pause)
 		--: is(step, painting.TextStep)
-		--: is(letters, harfbuzz.M)
+		--: is(letters, harfbuzz.HarfBuzz)
 		--: is(pause, Function({}, {}))
 		--: returns(Image)
 		local file = held(memory.view(step.font.content))
@@ -315,7 +315,7 @@ return function(tools, memory, hb)
 		for _, run in ipairs(line.glyph_runs) do
 			local scale, x = step.size_px / run.face.units_per_em, step.left_px + run.x - frame.left_px
 			for _, glyph in ipairs(run.glyphs) do
-				local shift, contours = glyph.shift, run.face.harfbuzz_font:outline(glyph.gid)
+				local shift, contours = glyph.shift, run.face.harfbuzz_font:get_outline(glyph.gid)
 				if contours then
 					local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
 					local left, base = x + (shift and shift.x or 0), step.baseline_px - frame.top_px + (shift and shift.y or 0)

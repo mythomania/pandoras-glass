@@ -26,7 +26,7 @@ local function path_of_letters(placed, scale)
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(placed) do
 		local function at(point)
-			--: is(point, harfbuzz.Point)
+			--: is(point, harfbuzz.OutlinePoint)
 			--: returns(String)
 			return ("%.1f %.1f"):format(one.x + point[1] * scale, one.y - point[2] * scale)
 		end

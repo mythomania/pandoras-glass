@@ -776,7 +776,7 @@ lua/processes/systemd.lua: Known
 lua/schedules/cron_tasks.lua: Options Line
 lua/schedules/cron_times.lua: Fixed Times
 lua/schedules/listed_services.lua: Options Known
-lua/schedules/local_times.lua: Moment Zone Change
+lua/schedules/local_times.lua: Moment Change
 lua/schedules/runit_services.lua: EventLoopWithUnixTime Options
 lua/schedules/service.lua: Phase Counted Service
 lua/schedules/service_rows.lua: Row Changes Listing
@@ -881,13 +881,9 @@ lua/text/editor.lua: Token Tokens Shown Preedit Deletion Update Pressed Block Ac
 lua/text/folding.lua: Fold
 lua/text/fontconfig.lua: TextValue NumberValue Value Rule FileAccess Options
 lua/text/fonts.lua: Face FileAccess Options Cluster Fonts
-lua/text/glyphs.lua: Entry
-lua/text/harfbuzz.lua: Colors Take Point Color Stop Stops Solid Picture Linear Radial Paint Variations
-lua/text/layout.lua: Fonts Stops Style Begun Glyph Shaped Item Line Origin Piece Segment Cluster Rect
+lua/text/harfbuzz.lua: Color Variations
+lua/text/layout.lua: Fonts Style Begun Glyph Shaped Item Line Origin Piece Segment Cluster Rect
 lua/text/virtualized_layout.lua: Top Row
-lua/text/one_glyph.lua: Bytes Reader Index Place
-lua/text/glyph_rasterizer.lua: Image Segment Zone
-lua/text/color_glyphs.lua: Line Clip Group
 lua/text/regular_expression.lua: Span Match Group Sequence Node
 lua/text/source_edits.lua: Edit
 lua/text/system_fonts.lua: FileAccess Options
@@ -936,7 +932,7 @@ lua/ui/layouts/column.lua: Down
 lua/ui/layouts/grid_areas.lua: Places Span Need Track
 lua/ui/layouts/layout_interface.lua: Fixed Fit Share Size Room Limits
 lua/ui/list.lua: Options
-lua/ui/style_sheets.lua: Color Halo Stop Linear Radial Picture Layer Shadow Cut Rule Sheet Shown
+lua/ui/style_sheets.lua: Color Halo Stop Picture Layer Shadow Cut Rule Sheet Shown
 lua/ui/markdown_elements.lua: Options
 lua/ui/marking_menu.lua: Item Colors Open Options Box Shown
 lua/ui/control_symbols.lua: Corner Mark

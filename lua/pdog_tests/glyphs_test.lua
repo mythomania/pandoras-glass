@@ -8,22 +8,22 @@ local fonts, glyphs = support.fonts(), support.glyphs()
 
 local function font(name) return assert(fonts.load_face(name == "bundled" and support.BUNDLED or support.test_font(name))) end
 
-local function glyph_of(f, cp) return assert(f.harfbuzz_font:glyph(cp)) end
+local function glyph_of(f, cp) return assert(f.harfbuzz_font:find_glyph(cp)) end
 
 local eq = support.eq
 
 -- Total coverage of a mask, in pixels.
 local function ink(m)
 	local sum = 0
-	for i = 0, m.w * m.h - 1 do sum = sum + m.alpha:get(i) end
+	for i = 0, m.width * m.height - 1 do sum = sum + m.alpha:get(i) end
 	return sum / 255
 end
 
 -- A color glyph's pixel; transparent outside its canvas, which spans only
 -- what the glyph paints.
 local function pixel(g, x, y)
-	if x < 0 or y < 0 or x >= g.w or y >= g.h then return 0, 0, 0, 0 end
-	local c = g.px:get(y * g.w + x)
+	if x < 0 or y < 0 or x >= g.width or y >= g.height then return 0, 0, 0, 0 end
+	local c = g.color_pixels:get(y * g.width + x)
 	return bit.rshift(c, 24), bit.band(bit.rshift(c, 16), 255), bit.band(bit.rshift(c, 8), 255), bit.band(c, 255)
 end
 
@@ -35,10 +35,10 @@ function T.coverage_of_an_outline_past_the_edges()
 	local w, h = 4, 3
 	local rect = { { { -5, -1, 1 }, { 9, -1, 1 }, { 9, 5, 1 }, { -5, 5, 1 } } }
 	local as_it_is = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
-	local cov = outline.coverage(rect, w, h, as_it_is)
+	local cov = outline.calculate_coverage(rect, w, h, as_it_is)
 	for i = 0, w * h - 1 do eq(cov:get(i), 1, "coverage of pixel " .. i) end
 	local right = { { { 2, 0, 1 }, { 9, 0, 1 }, { 9, 3, 1 }, { 2, 3, 1 } } }
-	cov = outline.coverage(right, w, h, as_it_is)
+	cov = outline.calculate_coverage(right, w, h, as_it_is)
 	for y = 0, h - 1 do
 		for x = 0, w - 1 do eq(cov:get(y * w + x), x >= 2 and 1 or 0, "right half at " .. x .. "," .. y) end
 	end
@@ -47,7 +47,7 @@ end
 function T.implied_points_are_marked()
 	local f = font("bundled")
 	local implied = 0
-	for _, c in ipairs(f.harfbuzz_font:outline(glyph_of(f, 0x61))) do
+	for _, c in ipairs(f.harfbuzz_font:get_outline(glyph_of(f, 0x61))) do
 		for i, p in ipairs(c) do
 			if p[3] == 3 then
 				implied = implied + 1
@@ -62,7 +62,7 @@ end
 
 function T.cff_outlines_are_cubic()
 	local f = font("cff.otf")
-	local o = assert(f.harfbuzz_font:outline(glyph_of(f, 0x4f)))
+	local o = assert(f.harfbuzz_font:get_outline(glyph_of(f, 0x4f)))
 	eq(#o, 2, "contours of O")
 	local cubic = 0
 	for _, p in ipairs(o[1]) do
@@ -71,7 +71,7 @@ function T.cff_outlines_are_cubic()
 	eq(cubic, 8, "cubic control points of the outer contour")
 	-- A ring of radii 300 and 200 units at 100 px per 1000 units:
 	-- pi (30^2 - 20^2) pixels.
-	local m = outline.mask(f, glyph_of(f, 0x4f), 100, 0)
+	local m = outline.create_mask(f, glyph_of(f, 0x4f), 100, 0)
 	local area = math.pi * (30 * 30 - 20 * 20)
 	assert(math.abs(ink(m) - area) / area < 0.03, "ring coverage " .. ink(m) .. " for " .. area)
 end
@@ -82,7 +82,7 @@ function T.variable_outlines_follow_axes()
 	assert(thin ~= bold, "faces at different axis values are distinct")
 	local function width(f)
 		local x0, x1 = math.huge, -math.huge
-		for _, p in ipairs(f.harfbuzz_font:outline(glyph_of(f, 0x49))[1]) do
+		for _, p in ipairs(f.harfbuzz_font:get_outline(glyph_of(f, 0x49))[1]) do
 			x0, x1 = math.min(x0, p[1]), math.max(x1, p[1])
 		end
 		return x1 - x0
@@ -97,7 +97,7 @@ function T.colrv1_paints()
 	local fg = 0xff336699
 	local function glyph(ch)
 		local g = glyphs.get_glyph_image(f, glyph_of(f, ch:byte()), 100, 0, fg)
-		assert(g.px, ch .. " is drawn in color")
+		assert(g.color_pixels, ch .. " is drawn in color")
 		return g
 	end
 	-- Square glyphs span x 100..900 and y 0..800 units: at 100 px per em,
@@ -148,9 +148,9 @@ function T.fractional_sizes_have_their_own_images()
 	for quarters = 40, 60 do
 		local px = quarters / 4
 		for sub = 0, 3 do
-			local got, want = cache.get_glyph_image(f, g, px, sub / 4, 0), outline.mask(f, g, px, sub / 4)
-			eq(got.w .. "x" .. got.h, want.w .. "x" .. want.h, "size at " .. px .. " px, " .. sub .. "/4")
-			eq(got.alpha:text(0, got.w * got.h), want.alpha:text(0, want.w * want.h), "mask at " .. px .. " px")
+			local got, want = cache.get_glyph_image(f, g, px, sub / 4, 0), outline.create_mask(f, g, px, sub / 4)
+			eq(got.width .. "x" .. got.height, want.width .. "x" .. want.height, "size at " .. px .. " px, " .. sub .. "/4")
+			eq(got.alpha:text(0, got.width * got.height), want.alpha:text(0, want.width * want.height), "mask at " .. px .. " px")
 		end
 	end
 end
@@ -162,7 +162,7 @@ function T.images_not_used_lately_are_dropped()
 	local g = glyph_of(f, 0x48)
 	local used = cache.get_glyph_image(f, g, 20, 0, 0)
 	for cp = 0x4e00, 0x4e00 + 1500 do
-		local gid = f.harfbuzz_font:glyph(cp)
+		local gid = f.harfbuzz_font:find_glyph(cp)
 		if gid then kept[cache.get_glyph_image(f, gid, 40, 0, 0)] = true end
 		assert(cache.get_glyph_image(f, g, 20, 0, 0) == used, "an image in use is kept")
 	end

@@ -26,7 +26,7 @@ local M = {}
 
 -- clock: { now }, for programs that need a clock before the trial exists; their now_ms reads it.
 --: Clock = { now = Number }
---: Options = { person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock, came = Optional(Function({}, { Boolean })), opens = Optional(Boolean) }
+--: Options = { person = elements.Person, glyphs = images.GlyphImages, memory = memory.Memory, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock, came = Optional(Function({}, { Boolean })), opens = Optional(Boolean) }
 --: How = { shift = Optional(Boolean), ctrl = Optional(Boolean), alt = Optional(Boolean), touch = Optional(Boolean) }
 
 local Trial = {}

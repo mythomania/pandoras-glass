@@ -159,10 +159,10 @@ local function create_request_preparer(platform)
 			if not selected.sent_glyphs[glyph_id] and #answer_numbers < MAX_DOUBLES then
 				selected.sent_glyphs[glyph_id], count = true, count + 1
 				answer_numbers[#answer_numbers + 1] = glyph_id
-				if face.has_color_glyphs and font:color_kind(glyph_id) then
+				if face.has_color_glyphs and font:find_color_format(glyph_id) then
 					answer_numbers[#answer_numbers + 1] = COLORED
 				else
-					local contours, points = font:outline(glyph_id) or {}, 0
+					local contours, points = font:get_outline(glyph_id) or {}, 0
 					for _, contour in ipairs(contours) do points = points + #contour end
 					if points > MAX_GLYPH_POINTS then contours = {} end
 					answer_numbers[#answer_numbers + 1] = #contours
@@ -180,7 +180,7 @@ local function create_request_preparer(platform)
 	local function serialize_description(selected)
 		--: is(selected, SelectedFace)
 		--: returns(String)
-		local hb_face, names, by_id = selected.face.harfbuzz_face, selected.face.harfbuzz_face:names(), {} --: is(by_id, Map(Number, String))
+		local hb_face, names, by_id = selected.face.harfbuzz_face, selected.face.harfbuzz_face:list_name_records(), {} --: is(by_id, Map(Number, String))
 		for _, name in ipairs(names) do
 			local is_english = name.language == "" or name.language:find("^en") ~= nil
 			if name.text ~= "" and (is_english or not by_id[name.name_id]) then by_id[name.name_id] = name.text:sub(1, MAX_NAME_BYTES) end
@@ -190,7 +190,7 @@ local function create_request_preparer(platform)
 			--: returns(String)
 			return json.is_utf8(value) and value or value:gsub("[\128-\255]", "?")
 		end
-		local families, style, languages = font_names.read_names(hb_face, hb_face:table("OS/2"))
+		local families, style, languages = font_names.read_names(hb_face, hb_face:read_table("OS/2"))
 		local json_fields = { family = to_valid_utf8(families[1] or ""), style = to_valid_utf8(style), glyphs = hb_face.glyph_count, units = selected.face.units_per_em, ascender = selected.face.ascender, descender = selected.face.descender, characters = selected.count, is_incomplete = false }
 		--: is(json_fields, Map(String, Json))
 		for key, id in pairs(SHOWN) do
@@ -203,7 +203,7 @@ local function create_request_preparer(platform)
 		for i, value in ipairs(selected.ranges) do ranges[i] = value end
 		local fvar = selected.tables.fvar and selected.tables.fvar:read_all_bytes()
 		local variations = fvar and tables_of.read_variations(fvar) or { axes = {}, styles = {} } --: is(variations, tables_of.Variations)
-		for i, axis in ipairs(hb_face:axes()) do
+		for i, axis in ipairs(hb_face:list_axes()) do
 			local axis_record = variations.axes[i]
 			all_axes[#all_axes + 1] = { discriminator = "object", fields = { tag = to_valid_utf8(axis.tag), name = to_valid_utf8(axis_record and by_id[axis_record.name] or ""), min = axis.min, default = axis.default, max = axis.max, is_hidden = axis_record ~= nil and axis_record.is_hidden } }
 		end
@@ -281,7 +281,7 @@ local function create_request_preparer(platform)
 		if not font_store or not tables then error("there is no such face", 0) end
 		local face, error_message = font_store.load_face(NAME, index)
 		if not face then error(error_message or "the face can't be read", 0) end
-		local ranges, character_count = face.harfbuzz_face:unicodes(), 0
+		local ranges, character_count = face.harfbuzz_face:list_code_point_ranges(), 0
 		for i = 1, #ranges, 2 do character_count = character_count + (ranges[i + 1] or 0) - (ranges[i] or 0) + 1 end
 		axes, features = {}, {}
 		local new_selected = { index = index, tables = tables, face = face, list = nil, ranges = ranges, count = character_count, sent_glyphs = {} } --: is(new_selected, SelectedFace)
@@ -369,7 +369,7 @@ local function create_request_preparer(platform)
 			local first_code_point, last_code_point = selected.ranges[i] or 0, selected.ranges[i + 1] or -1
 			for code_point = first_code_point + math.max(0, first_index - preceding_count), last_code_point do
 				if #glyph_ids >= requested_count or #glyph_ids > 0 and platform.now_ms() >= end_ms then break end
-				local glyph_id = font:glyph(code_point) or 0
+				local glyph_id = font:find_glyph(code_point) or 0
 				glyph_ids[#glyph_ids + 1] = glyph_id
 				answer_numbers[#answer_numbers + 1], answer_numbers[#answer_numbers + 2] = code_point, glyph_id
 			end
@@ -383,22 +383,22 @@ local function create_request_preparer(platform)
 	asked.color = function(numbers)
 		local selected, glyph_id, size, color = expect_selected_face(), numbers[1] or 0, numbers[2] or 0, numbers[3] or 0
 		if size < 1 or size > MAX_GLYPH_SIDE_PX then error("nobody asks that", 0) end
-		local extents = selected.face.harfbuzz_font:glyph_extents(glyph_id)
+		local extents = selected.face.harfbuzz_font:get_glyph_extents(glyph_id)
 		-- As text.color_glyphs makes room for it.
 		local scale = size / selected.face.units_per_em
 		if extents and (math.abs(extents.width) * scale > MAX_GLYPH_SIDE_PX * 4 or math.abs(extents.height) * scale > MAX_GLYPH_SIDE_PX * 4) then return { 0 } end
-		local image = painter.glyph(selected.face, glyph_id, size, 0, color)
-		local pixels = image and image.px
-		if not image or not pixels or image.w == 0 or image.h == 0 then return { 0 } end
+		local image = painter.create_color_bitmap(selected.face, glyph_id, size, 0, color)
+		local pixels = image and image.color_pixels
+		if not image or not pixels or image.width == 0 or image.height == 0 then return { 0 } end
 		if not shared_memory.write(0, pixels:bytes()) then error("the shared memory can't be written", 0) end
-		return { image.w, image.h, image.left, image.top }
+		return { image.width, image.height, image.left, image.top }
 	end
 
 	local function prepare()
 		-- LuaJIT makes the memory that C calls it through with the first such function, which a locked process can't. No glyph is drawn.
-		local font = hb.font(hb.face_from_tables({}), 1000)
-		font:outline(0)
-		font:paint(0, 0)
+		local font = hb.create_font(hb.create_face_from_tables({}), 1000)
+		font:get_outline(0)
+		font:list_paint_operations(0, 0)
 		return function(numbers, text)
 			--: is(numbers, List(Number)); is(text, String)
 			local command, argument = text:match("^(%l+) ?(.*)$")

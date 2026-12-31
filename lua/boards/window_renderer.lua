@@ -69,9 +69,9 @@ function M.new(font, now_ms)
 		return { shape = function(kind, box, round, color) list:shape(shape_of(kind, box, round, nil), color) end,
 			border = function(kind, box, round, wide, color) list:shape(shape_of(kind, box, round, wide), color) end,
 			polygon = function(points, color)
-				local contour = {} --: is(contour, harfbuzz.Contour)
+				local contour = {} --: is(contour, harfbuzz.GlyphContour)
 				for i = 1, #points - 1, 2 do
-					local point = { points[i] or 0, points[i + 1] or 0, 1 } --: is(point, harfbuzz.Point)
+					local point = { points[i] or 0, points[i + 1] or 0, 1 } --: is(point, harfbuzz.OutlinePoint)
 					contour[#contour + 1] = point
 				end
 				list:shape({ path = { contour } }, color)

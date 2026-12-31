@@ -1929,7 +1929,7 @@ lua/font/view.lua FontViewColors: ink secondary_text_color line fill
 lua/font/view.lua FontViewOptions: font face character_names timers person copy show_message set_axis
 lua/font/view.lua TextSize: text_size_px revision requested_epoch glyph_request_count draw
 lua/font/view.lua CharacterChunk: revision requested_epoch glyph_request_count
-lua/font/view.lua DrawnGlyph: ink
+lua/font/view.lua DrawnGlyph: ink min_x max_x
 lua/font/view.lua FontViewRow: discriminator text_size_px section
 lua/font/view.lua -: glyph size color picture
 lua/font/woff2.lua Outlines: count
@@ -2428,7 +2428,7 @@ lua/media/videos.lua TextSequence: discriminator parts
 lua/media/videos.lua Track: sound language title
 lua/media/videos.lua Subtitles: texts language title
 lua/media/videos.lua Chapter: at_seconds title
-lua/media/videos.lua Film: seconds picture pictures_per_second sounds subtitles chapters about cover
+lua/media/videos.lua Film: seconds picture pictures_per_second sounds subtitles chapters about
 lua/media/media_analysis.lua Silence: from_seconds seconds
 lua/media/media_analysis.lua SilenceSearch: source
 lua/media/media_analysis.lua Loudness: largest
@@ -2797,7 +2797,7 @@ lua/net/service_types.lua Either: discriminator types
 lua/net/service_types.lua All: discriminator types
 lua/net/service_types.lua Named: discriminator name
 lua/net/service_types.lua Anything: discriminator why
-lua/net/service_types.lua Xml: name space item
+lua/net/service_types.lua Xml: name space item is_flat
 lua/net/service_types.lua Field: name data_type is_required description xml
 lua/net/fetch_url.lua UrlFetcherDependencies: now_unix_seconds
 lua/net/fetch_url.lua Options: dependencies headers
@@ -4007,7 +4007,6 @@ lua/text/folding.lua OpenBlock: line_index
 lua/text/font_choice.lua FontChoice: family weight axes
 lua/text/font_file.lua FontFile: bytes size close
 lua/text/font_names.lua NameRecord: name_id language text
-lua/text/font_names.lua NamedFace: names
 lua/text/fontconfig.lua XMLElement: name text attributes
 lua/text/fontconfig.lua ParsedItem: test
 lua/text/fontconfig.lua OpenElement: element
@@ -4042,29 +4041,26 @@ lua/text/fonts.lua FamilyRanks: weak
 lua/text/fonts.lua FaceRun: face
 lua/text/fonts.lua FontFamily: name is_monospaced
 lua/text/fonts.lua FontListOptions: is_italic primary weight
-lua/text/glyphs.lua Entry: image bytes
-lua/text/harfbuzz.lua Axis: tag default max
-lua/text/harfbuzz.lua Colors: paint layers png
+lua/text/glyphs.lua CachedGlyph: image byte_count
+lua/text/harfbuzz.lua AxisInfo: tag default max
 lua/text/harfbuzz.lua LineExtents: ascender descender line_gap
-lua/text/harfbuzz.lua Extents: width height
-lua/text/harfbuzz.lua Color: r g b a fg
-lua/text/harfbuzz.lua Stop: offset color
-lua/text/harfbuzz.lua Stops: list extend
-lua/text/harfbuzz.lua Affine: a b c d e f
-lua/text/harfbuzz.lua PushTransform: discriminator by
+lua/text/harfbuzz.lua GlyphExtents: width height
+lua/text/harfbuzz.lua Color: r g b a
+lua/text/harfbuzz.lua ColorStop: offset color
+lua/text/harfbuzz.lua ColorLine: color_stops extend_mode
+lua/text/harfbuzz.lua AffineTransform: a b c d e f
+lua/text/harfbuzz.lua PushTransform: discriminator transform
 lua/text/harfbuzz.lua PopTransform: discriminator
-lua/text/harfbuzz.lua PushClipGlyph: discriminator gid
+lua/text/harfbuzz.lua PushClipGlyph: discriminator
 lua/text/harfbuzz.lua PushClipBox: discriminator x0 y0 x1 y1
 lua/text/harfbuzz.lua PopClip: discriminator
-lua/text/harfbuzz.lua Solid: discriminator color
-lua/text/harfbuzz.lua Picture: discriminator data w h format extents
-lua/text/harfbuzz.lua Linear: discriminator stops x0 y0 x1 y1 x2 y2
-lua/text/harfbuzz.lua Radial: discriminator stops x0 y0 x1 y1
-lua/text/harfbuzz.lua Sweep: discriminator stops x y start finish
+lua/text/harfbuzz.lua SolidColor: discriminator color
+lua/text/harfbuzz.lua GlyphImage: discriminator data width height format extents
+lua/text/harfbuzz.lua PaintLinearGradient: discriminator color_line x0 y0 x1 y1 x2 y2
+lua/text/harfbuzz.lua PaintRadialGradient: discriminator color_line x0 y0 x1 y1
+lua/text/harfbuzz.lua PaintSweepGradient: discriminator color_line
 lua/text/harfbuzz.lua PushGroup: discriminator
-lua/text/harfbuzz.lua PopGroup: discriminator mode
-lua/text/harfbuzz.lua Split: glyph tables shared
-lua/text/harfbuzz.lua Synthetic: bold
+lua/text/harfbuzz.lua PopGroup: discriminator
 lua/text/language.lua LanguageTag: language script region extensions
 lua/text/layout.lua Fonts: primary
 lua/text/layout.lua Emphasis: start_byte end_byte
@@ -4098,18 +4094,18 @@ lua/text/virtualized_layout.lua PlacedRow: row y
 lua/text/virtualized_layout.lua KnownRow: y shift
 lua/text/find_and_replace.lua SearchQuery: text
 lua/text/find_and_replace.lua TextMatcher: conditions find
-lua/text/one_glyph.lua Index: at count data finish
-lua/text/one_glyph.lua Place: format image at size metrics
-lua/text/glyph_rasterizer.lua Image: w h left top alpha px fg
-lua/text/glyph_rasterizer.lua Segment: y x0 x1 top target
-lua/text/glyph_rasterizer.lua Stem: top bottom width
-lua/text/glyph_rasterizer.lua Zone: top
-lua/text/glyph_rasterizer.lua -: y target
-lua/text/color_glyphs.lua Line: count first last at extend
-lua/text/color_glyphs.lua ForeGround: r g b a
-lua/text/color_glyphs.lua Transform: by below
-lua/text/color_glyphs.lua Clip: cover below
-lua/text/color_glyphs.lua Group: px below
+lua/text/one_glyph.lua CFFIndex: item_count end_offset
+lua/text/one_glyph.lua BitmapLocation: byte_count
+lua/text/glyph_rasterizer.lua GlyphBitmap: width height left top alpha
+lua/text/glyph_rasterizer.lua HorizontalSegment: font_y min_x max_x is_top target_y is_flat
+lua/text/glyph_rasterizer.lua HorizontalStem: top bottom width
+lua/text/glyph_rasterizer.lua BlueZone: is_top
+lua/text/glyph_rasterizer.lua -: font_y target_y
+lua/text/color_glyphs.lua ResolvedColorLine: extend_mode
+lua/text/color_glyphs.lua TextColor: r g b a
+lua/text/color_glyphs.lua TransformStack: transform below
+lua/text/color_glyphs.lua ClipStack: below
+lua/text/color_glyphs.lua GroupStack: layer below
 lua/text/regular_expression.lua Span: start_byte end_byte
 lua/text/regular_expression.lua Match: groups
 lua/text/regular_expression.lua CodePointInterval: first_code_point last_code_point
@@ -4655,7 +4651,7 @@ lua/web/server.lua HttpContent: media_type body status
 lua/web/server.lua WebServerOptions: listen schedule memory now_ms now_unix_seconds random_bytes log
 lua/web/server.lua BaseUrl: origin
 lua/web/server.lua SiteOptions: port page_build_id page_state_store has_running_changes create_shared_objects
-lua/web/server.lua ContentTransfer: read_byte_range
+lua/web/server.lua ContentTransfer: read_byte_range end_offset
 lua/web/server.lua IncompleteRequest: request parts
 lua/web/event_stream.lua EventStreamOptions: now_ms log schedule_processing
 lua/web/event_stream.lua WebSocketConnection: send close
@@ -4888,3 +4884,4 @@ lua/formatting/layout.lua LayoutOptions: indentation_unit
 lua/writing/language_server.lua Lined: line_starts
 lua/extensions/extensible.lua InstalledThere: extensions
 lua/text/fonts.lua FamilyPreference: family_name
+lua/pages/inline_formatting.lua Late: is_top

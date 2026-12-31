@@ -162,7 +162,7 @@ local function draw_mark(list, mark, w, h, color, halo)
 	--: returns()
 	if #mark.points == 0 then return list:round_rect(w / 4, h / 4, w / 2, h / 2, min(w, h) / 4, color, 0, 0) end
 	local contour = {}
-	--: is(contour, harfbuzz.Contour)
+	--: is(contour, harfbuzz.GlyphContour)
 	local around = {} --: is(around, List(Number))
 	for i, p in ipairs(mark.points) do
 		contour[i] = { p[1] * w, p[2] * h, 1 }

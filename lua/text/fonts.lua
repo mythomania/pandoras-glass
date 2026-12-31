@@ -27,7 +27,7 @@ local huge = math.huge
 -- ascender, descender (negative), line_gap: In font units.
 --: Face = { id = Number, file = String, index = Number, variations = Optional(Variations), harfbuzz_face = harfbuzz.Face, harfbuzz_font = harfbuzz.Font, units_per_em = Number, ascender = Number, descender = Number, line_gap = Number, has_color_glyphs = Boolean, has_glyph_by_code_point = Map(Number, Boolean), ink_box_by_glyph = Map(Number, InkBox), strength_by_language = Optional(Map(String, Number)), font_choice = Optional(choices.FontChoice) }
 
---: local Axis = harfbuzz.Axis
+--: local Axis = harfbuzz.AxisInfo
 --: SystemFace = { file = String, index = Number, family_names = List(String), style_name = String, weight = Number, width = Number, is_italic = Boolean, is_monospaced = Optional(Boolean), strength_by_language = Map(String, Number), has_color_glyphs = Boolean, axes = List(Axis), has_code_point = Method({ Number }, { Boolean }), has_code_point_in_range = Method({ Number, Number }, { Boolean }) }
 --: SystemFaceDatabase = { faces = List(SystemFace), faces_by_family_key = Map(String, List(SystemFace)) }
 -- is_strong: The preference is more important than the language that a face is made for.
@@ -38,7 +38,7 @@ local huge = math.huge
 --: FileAccess = { open = Function({ String }, { Optional(File), Optional(String) }) }
 -- tables_by_face: Empty if it isn't a font. harfbuzz_face_by_index: From 0. file_content: The whole file, once it was read.
 --: OpenedFontFile = { file = File, tables_by_face = List(font_file.FontTablesByTag), harfbuzz_face_by_index = Map(Number, harfbuzz.Face), file_content = Optional(View) }
---: Options = { harfbuzz = harfbuzz.M, files = FileAccess, locale = String, system_fonts = Optional(SystemFonts), home_folder_path = Optional(String) }
+--: Options = { harfbuzz = harfbuzz.HarfBuzz, files = FileAccess, locale = String, system_fonts = Optional(SystemFonts), home_folder_path = Optional(String) }
 
 local function serialize_variations(variations)
 	--: is(variations, Optional(Variations))
@@ -54,7 +54,7 @@ local function has_glyph(face, code_point)
 	--: returns(Boolean)
 	local has_glyph_for_code_point = face.has_glyph_by_code_point[code_point]
 	if has_glyph_for_code_point == nil then
-		has_glyph_for_code_point = face.harfbuzz_font:glyph(code_point) ~= nil
+		has_glyph_for_code_point = face.harfbuzz_font:find_glyph(code_point) ~= nil
 		face.has_glyph_by_code_point[code_point] = has_glyph_for_code_point
 	end
 	return has_glyph_for_code_point
@@ -254,7 +254,7 @@ end
 local BOLD_WEIGHT = 700
 -- A slant of 0.2 is about 11 degrees, as in most italics.
 local SYNTHETIC_BOLD_EMS, SYNTHETIC_SLANT_RATIO = 0.03, 0.2
-local SYNTHETIC_ITALIC = { bold = 0, slant = SYNTHETIC_SLANT_RATIO } --: is(SYNTHETIC_ITALIC, harfbuzz.Synthetic)
+local SYNTHETIC_ITALIC = { bold_ems = 0, slant_ratio = SYNTHETIC_SLANT_RATIO } --: is(SYNTHETIC_ITALIC, harfbuzz.SyntheticStyle)
 
 -- Returns whether a face comes before another one if nothing else distinguishes them.
 local function is_ordered_before(a, b)
@@ -324,7 +324,7 @@ local function get_declared_languages(face)
 	--: returns(Map(String, Number))
 	local strength_by_language = face.strength_by_language
 	if not strength_by_language then
-		local _, _, read_languages = describe.read_names(face.harfbuzz_face, face.harfbuzz_face:table("OS/2"))
+		local _, _, read_languages = describe.read_names(face.harfbuzz_face, face.harfbuzz_face:read_table("OS/2"))
 		strength_by_language = read_languages
 		face.strength_by_language = read_languages
 	end
@@ -484,11 +484,11 @@ end
 -- resolve_font_choice(font_choice, letters, program_face): Returns nil if nothing was chosen, and what can't be used.
 --: FontFamily = { name = String, is_monospaced = Boolean }
 --: Fonts = {
---:   load_face = Function({ String, Optional(Number), Optional(Variations), Optional(harfbuzz.Synthetic), Optional(Map(String, Number)) }, { Optional(Face), Optional(String) }),
+--:   load_face = Function({ String, Optional(Number), Optional(Variations), Optional(harfbuzz.SyntheticStyle), Optional(Map(String, Number)) }, { Optional(Face), Optional(String) }),
 --:   load_family_face = Function({ String, Optional(Number), Optional(choices.FontChoice) }, { Optional(Face) }),
 --:   create_font_list = Function({ List(Face), Optional(FontListOptions) }, { FontList }),
 --:   load_face_for_letters = Function({ String }, { Optional(Face) }),
---:   load_system_face = Function({ SystemFace, Optional(Number), Optional(harfbuzz.Synthetic), Optional(choices.FontChoice) }, { Optional(Face) }),
+--:   load_system_face = Function({ SystemFace, Optional(Number), Optional(harfbuzz.SyntheticStyle), Optional(choices.FontChoice) }, { Optional(Face) }),
 --:   list_families = Function({}, { List(FontFamily) }),
 --:   list_font_paths = Function({ String, String }, { List(String) }),
 --:   get_display_name = Function({ Face }, { String }),
@@ -522,7 +522,7 @@ return function(options)
 		--: is(font_path, String)
 		--: is(opened_file, OpenedFontFile)
 		local face_tables = opened_file.tables_by_face[face_index + 1]
-		local large_face = face_tables and options.harfbuzz.large_face(face_tables)
+		local large_face = face_tables and options.harfbuzz.create_large_face(face_tables)
 		if large_face then return large_face end
 		local file_bytes = opened_file.file_content
 		if not file_bytes then
@@ -533,7 +533,7 @@ return function(options)
 			file_bytes = read_bytes
 			opened_file.file_content = read_bytes
 		end
-		return options.harfbuzz.face(file_bytes, face_index)
+		return options.harfbuzz.create_face(file_bytes, face_index)
 	end
 
 	local function open_font_file(font_path)
@@ -564,7 +564,7 @@ return function(options)
 		local face = face_or_error
 		opened_file.harfbuzz_face_by_index[face_index] = face
 		-- Nothing else will be read from it.
-		if #opened_file.tables_by_face < 2 and not face.split then opened_file.file:close() end
+		if #opened_file.tables_by_face < 2 and not face.glyph_source then opened_file.file:close() end
 		return face
 	end
 
@@ -573,23 +573,23 @@ return function(options)
 	-- this face. Returns nil and an error message if the file can't be used.
 	function fonts.load_face(font_path, face_index, variations, synthetic, features)
 		--: is(features, Optional(Map(String, Number)))
-		--: is(synthetic, Optional(harfbuzz.Synthetic))
+		--: is(synthetic, Optional(harfbuzz.SyntheticStyle))
 		--: is(font_path, String)
 		--: is(face_index, Optional(Number))
 		local face_index_or_default = face_index or 0
-		local face_key = font_path .. "\0" .. face_index_or_default .. "\0" .. serialize_variations(variations) .. (synthetic and "\0" .. synthetic.bold .. "\0" .. synthetic.slant or "") .. (features and next(features) and "\0features " .. choices.serialize_tag_values(features) or "")
+		local face_key = font_path .. "\0" .. face_index_or_default .. "\0" .. serialize_variations(variations) .. (synthetic and "\0" .. synthetic.bold_ems .. "\0" .. synthetic.slant_ratio or "") .. (features and next(features) and "\0features " .. choices.serialize_tag_values(features) or "")
 		local face = face_by_key[face_key]
 		if face then return face end
 		local harfbuzz_face, error_message = open_harfbuzz_face(font_path, face_index_or_default)
 		if not harfbuzz_face then return nil, error_message end
 		if harfbuzz_face.glyph_count == 0 then return nil, font_path .. " has no glyphs: not a supported font file" end
-		local harfbuzz_font = options.harfbuzz.font(harfbuzz_face, harfbuzz_face.upem, variations, synthetic, features)
-		local metrics = harfbuzz_font:extents("ltr")
+		local harfbuzz_font = options.harfbuzz.create_font(harfbuzz_face, harfbuzz_face.units_per_em, variations, synthetic, features)
+		local metrics = harfbuzz_font:get_line_extents("ltr")
 		last_face_id = last_face_id + 1
 		face = {
 			id = last_face_id, file = font_path, index = face_index_or_default, variations = variations, harfbuzz_face = harfbuzz_face, harfbuzz_font = harfbuzz_font,
-			units_per_em = harfbuzz_face.upem, ascender = metrics.ascender, descender = metrics.descender, line_gap = metrics.line_gap,
-			has_color_glyphs = harfbuzz_face.color.paint or harfbuzz_face.color.layers or harfbuzz_face.color.png, has_glyph_by_code_point = {}, ink_box_by_glyph = {}, strength_by_language = nil, font_choice = nil,
+			units_per_em = harfbuzz_face.units_per_em, ascender = metrics.ascender, descender = metrics.descender, line_gap = metrics.line_gap,
+			has_color_glyphs = harfbuzz_face.color_formats.has_paint or harfbuzz_face.color_formats.has_layers or harfbuzz_face.color_formats.has_bitmaps, has_glyph_by_code_point = {}, ink_box_by_glyph = {}, strength_by_language = nil, font_choice = nil,
 		}
 		--: is(face, Face)
 		face_by_key[face_key] = face
@@ -612,7 +612,7 @@ return function(options)
 	-- values are used.
 	function fonts.load_system_face(system_face, weight, synthetic, font_choice)
 		--: is(font_choice, Optional(choices.FontChoice))
-		--: is(synthetic, Optional(harfbuzz.Synthetic))
+		--: is(synthetic, Optional(harfbuzz.SyntheticStyle))
 		--: is(system_face, SystemFace)
 		--: is(weight, Optional(Number))
 		--: returns(Optional(Face))
@@ -654,12 +654,12 @@ return function(options)
 			if best_match then
 				local bold_ems = is_bold and get_weight_distance(best_match, weight) > 100 and SYNTHETIC_BOLD_EMS or 0
 				local slant_ratio = is_italic and not best_match.is_italic and SYNTHETIC_SLANT_RATIO or 0
-				local synthetic = { bold = bold_ems, slant = slant_ratio } --: is(synthetic, harfbuzz.Synthetic)
+				local synthetic = { bold_ems = bold_ems, slant_ratio = slant_ratio } --: is(synthetic, harfbuzz.SyntheticStyle)
 				local system_emphasized_face = fonts.load_system_face(best_match, weight, (bold_ems > 0 or slant_ratio > 0) and synthetic or nil, face.font_choice)
 				if system_emphasized_face then return system_emphasized_face end
 			end
 		end
-		return fonts.load_face(face.file, face.index, face.variations, { bold = is_bold and SYNTHETIC_BOLD_EMS or 0, slant = is_italic and SYNTHETIC_SLANT_RATIO or 0 }, face.font_choice and face.font_choice.features) or face
+		return fonts.load_face(face.file, face.index, face.variations, { bold_ems = is_bold and SYNTHETIC_BOLD_EMS or 0, slant_ratio = is_italic and SYNTHETIC_SLANT_RATIO or 0 }, face.font_choice and face.font_choice.features) or face
 	end
 
 	-- Returns the upright face with the nearest weight (default 400) and width, or nil if the system doesn't have the family.
@@ -679,10 +679,6 @@ return function(options)
 	local function get_empty_database()
 		--: returns(SystemFaceDatabase)
 		return { faces = {}, faces_by_family_key = {} }
-	end
-	local function list_no_families()
-		--: returns(List(FamilyPreference))
-		return {}
 	end
 
 	-- letters: "fixed" for monospaced text, or the name of a family. Returns nil if the system has none.
@@ -713,6 +709,11 @@ return function(options)
 		local is_user_selected, preferred_family_names, regular_weight = list_options.user_selected_faces or {}, list_options.preferred_family_names, list_options.weight or 400
 		local list_by_emphasis = {}
 		--: is(list_by_emphasis, Map(String, FontList))
+		local function list_preferred_families(language_tag)
+			--: is(language_tag, Optional(String))
+			--: returns(List(FamilyPreference))
+			return system_fonts and system_fonts.list_preferred_families(language_tag, preferred_family_names) or {}
+		end
 		return setmetatable({
 			create_emphasized_list = function(font_list, emphasis)
 				--: is(font_list, FontList)
@@ -737,7 +738,7 @@ return function(options)
 				return emphasized_list
 			end,
 			is_emphasized = false, is_italic = list_options.is_italic == true, faces = listed_faces, primary = primary_face, last_resort_face = list_options.last_resort_face, weight = regular_weight, is_user_selected = is_user_selected, locale = options.locale, load_system_face = fonts.load_system_face,
-			get_database = system_fonts and system_fonts.get_database or get_empty_database, list_preferred_families = system_fonts and (preferred_family_names and function(language_tag) return system_fonts.list_preferred_families(language_tag, preferred_family_names) end or system_fonts.list_preferred_families) or list_no_families,
+			get_database = system_fonts and system_fonts.get_database or get_empty_database, list_preferred_families = list_preferred_families,
 			system_faces_by_code_point = {}, system_faces_by_block = {}, family_ranks_by_language = {}, matched_languages_by_tag = {}, get_parsed_languages = get_parsed_languages,
 		}, FontList)
 	end
@@ -778,7 +779,7 @@ return function(options)
 	function fonts.get_display_name(face)
 		--: is(face, Face)
 		--: returns(String)
-		local family_names, style_name = describe.read_names(face.harfbuzz_face, face.harfbuzz_face:table("OS/2"))
+		local family_names, style_name = describe.read_names(face.harfbuzz_face, face.harfbuzz_face:read_table("OS/2"))
 		local display_name = family_names[1] or face.file:match("[^/]*$") or face.file
 		local axis_values = face.variations and choices.serialize_tag_values(face.variations) or ""
 		if axis_values ~= "" then return display_name .. " (" .. axis_values:gsub("=", " "):gsub(",", ", ") .. ")" end
@@ -791,7 +792,7 @@ return function(options)
 	function fonts.get_family_name(face)
 		--: is(face, Face)
 		--: returns(String)
-		return describe.read_names(face.harfbuzz_face, face.harfbuzz_face:table("OS/2"))[1] or ""
+		return describe.read_names(face.harfbuzz_face, face.harfbuzz_face:read_table("OS/2"))[1] or ""
 	end
 
 	-- Returns the first installed font that fontconfig prefers for these families, or nil.
@@ -809,8 +810,8 @@ return function(options)
 	local function load_styled_program_face(program_face, weight, font_choice)
 		--: is(program_face, Face); is(weight, Number); is(font_choice, choices.FontChoice)
 		--: returns(Face)
-		local axes = program_face.harfbuzz_face:axes()
-		local synthetic_bold = { bold = SYNTHETIC_BOLD_EMS, slant = 0 } --: is(synthetic_bold, harfbuzz.Synthetic)
+		local axes = program_face.harfbuzz_face:list_axes()
+		local synthetic_bold = { bold_ems = SYNTHETIC_BOLD_EMS, slant_ratio = 0 } --: is(synthetic_bold, harfbuzz.SyntheticStyle)
 		local face = fonts.load_face(program_face.file, program_face.index, resolve_axis_values(axes, weight, font_choice), weight >= 600 and #axes == 0 and synthetic_bold or nil, font_choice.features)
 		if not face then return program_face end
 		face.font_choice = font_choice
@@ -835,7 +836,7 @@ return function(options)
 		if font_path:sub(1, 1) == "~" then font_path = (options.home_folder_path or "") .. font_path:sub(2) end
 		local face_index = math.max(0, (tonumber(face_number) or 1) - 1)
 		local harfbuzz_face, error_message = open_harfbuzz_face(font_path, face_index)
-		local face = harfbuzz_face and fonts.load_face(font_path, face_index, resolve_axis_values(harfbuzz_face:axes(), weight, font_choice), nil, font_choice.features)
+		local face = harfbuzz_face and fonts.load_face(font_path, face_index, resolve_axis_values(harfbuzz_face:list_axes(), weight, font_choice), nil, font_choice.features)
 		if not face then return nil, tostring(error_message or font_name .. " can't be used") end
 		face.font_choice = font_choice
 		return face, ""

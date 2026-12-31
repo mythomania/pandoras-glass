@@ -609,7 +609,7 @@ function Para:make_line(s, e)
 		for _, p in ipairs(pieces) do
 			local tab, glyphs, base = tabs[p.item], nil, p.first
 			--: is(glyphs, Optional(List(Glyph)))
-			if tab then glyphs = { { gid = p.item.face.harfbuzz_font:glyph(32) or 0, cp = 0, adv = tab, shift = nil } }
+			if tab then glyphs = { { gid = p.item.face.harfbuzz_font:find_glyph(32) or 0, cp = 0, adv = tab, shift = nil } }
 			else glyphs, base = self:piece(p.item, p.first, p.last, rtl) end
 			runs[#runs + 1] = { face = p.item.face, glyphs = glyphs, rtl = rtl, x = pen, first_code_point_offset = p.first - s,
 				last_code_point_offset = p.last - s, base = base - s }
@@ -1333,7 +1333,7 @@ function M.glyph_ink(face, gid)
 	--: returns(Box)
 	local box = face.ink_box_by_glyph[gid]
 	if box then return box end
-	local e = face.harfbuzz_font:glyph_extents(gid)
+	local e = face.harfbuzz_font:get_glyph_extents(gid)
 	box = no_box()
 	if e and e.width ~= 0 and e.height ~= 0 then
 		box.x0, box.y0 = e.x_bearing, e.y_bearing + e.height

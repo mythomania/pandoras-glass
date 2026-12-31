@@ -23,7 +23,7 @@ return function()
 		for _, one in ipairs(SAMPLES) do
 			local stretch = list:itemize({ one.letter }, { one.written }, { true }, one.language)[1]
 			local face = stretch and stretch.face
-			if face and face.harfbuzz_font:glyph(one.letter) then out[#out + 1] = { script = one.script, file = face.file, face = face.index } end
+			if face and face.harfbuzz_font:find_glyph(one.letter) then out[#out + 1] = { script = one.script, file = face.file, face = face.index } end
 		end
 		known, found = list, out
 		return out

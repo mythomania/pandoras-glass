@@ -3,7 +3,7 @@ local lang = require("text.language")
 local memories = require("bind.memory")
 
 --: NameRecord = { name_id = Number, language = String, text = String }
---: NamedFace = { names = Method({}, { List(NameRecord) }), meta = Method({ String }, { Optional(String) }) }
+--: NamedFace = { list_name_records = Method({}, { List(NameRecord) }), read_meta_entry = Method({ String }, { Optional(String) }) }
 
 local M = {}
 
@@ -55,7 +55,7 @@ function M.read_names(face, os2_table)
 	local families, localized_families, strength_by_language = {}, {}, {}
 	local is_family_listed = {}
 	local style_name
-	local name_records = face:names()
+	local name_records = face:list_name_records()
 	-- English names come first, as in fontconfig.
 	for _, name_id in ipairs({ 16, 1, 21 }) do
 		for _, name_record in ipairs(name_records) do
@@ -89,7 +89,7 @@ function M.read_names(face, os2_table)
 		end
 	end
 	for meta_tag, strength in pairs({ dlng = 3, slng = 1 }) do
-		local meta_value = face:meta(meta_tag)
+		local meta_value = face:read_meta_entry(meta_tag)
 		for language_tag in (meta_value or ""):gmatch("[^,%s]+") do
 			strength_by_language[language_tag] = math.max(strength_by_language[language_tag] or 0, strength)
 		end

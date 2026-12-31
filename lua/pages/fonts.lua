@@ -50,7 +50,7 @@ local function metrics_of(primary)
 	local function width_of(cp, size)
 		--: is(cp, Number); is(size, Number)
 		--: returns(Optional(Number))
-		local glyph = primary.harfbuzz_font:glyph(cp)
+		local glyph = primary.harfbuzz_font:find_glyph(cp)
 		if not glyph then return nil end
 		local wide = nil
 		--: is(wide, Optional(Number))
@@ -62,7 +62,7 @@ local function metrics_of(primary)
 		local own = made[size]
 		if own then return own end
 		local scale = size / primary.units_per_em
-		local x = primary.harfbuzz_font:glyph(0x78)
+		local x = primary.harfbuzz_font:find_glyph(0x78)
 		local box = x and layouts.glyph_ink(primary, x) or nil
 		own = { ascent = round(primary.ascender * scale), descent = round(-primary.descender * scale), gap = primary.line_gap * scale, x_height = box and box.y1 > 0 and box.y1 * scale or size / 2,
 			zero = width_of(0x30, size) or size / 2, space = width_of(0x20, size) or size / 4 }

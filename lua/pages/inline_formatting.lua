@@ -428,7 +428,7 @@ function M.read(pieces, root, options)
 		--: returns(Shaped)
 		local made = hyphens[span]
 		if not made then
-			local cp = span.font.primary.harfbuzz_font:glyph(0x2010) and 0x2010 or 0x2D
+			local cp = span.font.primary.harfbuzz_font:find_glyph(0x2010) and 0x2010 or 0x2D
 			local text, face, glyphs, width = utf8.encode_code_point(cp), span.font.primary, {}, 0
 			--: is(glyphs, List(layouts.Glyph))
 			face.harfbuzz_font:shape(text, 0, #text, false, "Latn", nil, function(gid, _, advance)

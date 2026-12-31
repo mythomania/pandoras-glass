@@ -11,7 +11,7 @@ local QUARTER = math.pi / 2
 
 --: local Doubles = memories.Doubles
 --: local Floats = memories.Floats
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local BoundingBox = bounding_box_indexes.BoundingBox
 --: extends(RoundedBox, BoundingBox)
 -- corners: eight radii, horizontal and vertical for each of top left, top right, bottom right and bottom left. nil: sharp corners.
@@ -285,7 +285,7 @@ OutlineRows.__index = OutlineRows
 
 -- to_device: from the coordinates of the contours to device pixels. Only the part within the box is calculated.
 function CoverageFactory:create_outline(contours, to_device, x0, y0, x1, y1)
-	--: is(contours, List(harfbuzz.Contour)); is(to_device, Affine); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: is(contours, List(harfbuzz.GlyphContour)); is(to_device, Affine); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: returns(OutlineRows)
 	local width, height = max(0, x1 - x0), max(0, y1 - y0)
 	local outline_points = outline_areas.create_outline_points(self.memory, contours, outline_areas.include_every_point)

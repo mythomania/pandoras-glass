@@ -74,10 +74,10 @@ local function polygon(points)
 	--: is(points, List(Number))
 	--: returns(shapes.Shape)
 	local contour = {}
-	--: is(contour, harfbuzz.Contour)
+	--: is(contour, harfbuzz.GlyphContour)
 	for i = 1, #points, 2 do
 		local point = { points[i] or 0, points[i + 1] or 0, 1 }
-		--: is(point, harfbuzz.Point)
+		--: is(point, harfbuzz.OutlinePoint)
 		contour[#contour + 1] = point
 	end
 	return { path = { contour } }
@@ -286,7 +286,7 @@ local function crossings(bit, top, bottom)
 	for _, glyph in ipairs(run.glyphs) do
 		local box = layouts.glyph_ink(run.face, glyph.gid)
 		if box.y0 * scale < -top and box.y1 * scale > -bottom then
-			for _, contour in ipairs(run.face.harfbuzz_font:outline(glyph.gid) or {}) do
+			for _, contour in ipairs(run.face.harfbuzz_font:get_outline(glyph.gid) or {}) do
 				local x0, x1, before = math.huge, -math.huge, contour[#contour]
 				for _, point in ipairs(contour) do
 					if before then

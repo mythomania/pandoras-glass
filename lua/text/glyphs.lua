@@ -1,154 +1,154 @@
--- Glyph images, rasterized once per face, glyph, size and subpixel
--- position while they are in use: coverage masks (text.glyph_rasterizer) for
--- outline glyphs, premultiplied pixels (text.color_glyphs) for color ones.
+-- Images of glyphs, kept while they are in use: coverage masks (text.glyph_rasterizer) for outlines, and premultiplied pixels
+-- (text.color_glyphs) for color glyphs.
 --
---   glyphs(outline, paint, budget, memory) -> { get, around }; budget: about how many bytes
---     of images to keep. Images are kept in two halves: when the newer is
---     full, the older is dropped, but for what was used since it was the
---     newer.
+-- max_cached_bytes: About how much memory the images can take. They are kept in two halves. When the recent one is full, the previous one
+-- is dropped, except for the images that were used in the meantime.
 local memories = require("bind.memory")
 local fonts = require("text.fonts")
-local outlines = require("text.glyph_rasterizer")
-local paints = require("text.color_glyphs")
+local glyph_rasterizers = require("text.glyph_rasterizer")
+local color_glyph_painters = require("text.color_glyphs")
 
 local ceil, floor, max, min, sqrt = math.ceil, math.floor, math.max, math.min, math.sqrt
 
 --: local Face = fonts.Face
---: local Image = outlines.Image
--- by_color: the images of a glyph drawn partly in the text color.
---: Entry = { image = Image, by_color = Optional(Map(Number, Image)), bytes = Number }
---: Half = Map(Face, Map(Number, Map(Number, Entry)))
+--: local Image = glyph_rasterizers.GlyphBitmap
+-- image_by_text_color: For a glyph that is partly drawn in the text color, or nil.
+--: CachedGlyph = { image = Image, image_by_text_color = Optional(Map(Number, Image)), byte_count = Number }
+--: GlyphCache = Map(Face, Map(Number, Map(Number, CachedGlyph)))
 
--- Horizontal positions are rounded to 1/SUBPIXELS of a pixel.
-local SUBPIXELS = 4
--- What an image takes besides its pixels, about.
-local OVERHEAD = 256
+-- Horizontal positions are rounded to this fraction of a pixel.
+local SUBPIXEL_POSITIONS = 4
+-- About how much memory an image takes in addition to its pixels.
+local IMAGE_OVERHEAD_BYTES = 256
 
-local function size_of(image)
+local function get_byte_count(image)
 	--: is(image, Image)
 	--: returns(Number)
-	return OVERHEAD + image.w * image.h * (image.px and 4 or 1)
+	return IMAGE_OVERHEAD_BYTES + image.width * image.height * (image.color_pixels and 4 or 1)
 end
 
--- The farthest that the edge around a letter goes, in device pixels: it's made anew for each pixel of the image.
-local FARTHEST = 4
+-- In device pixels. The mask takes work for each pixel of the image and each position within the distance.
+local MAX_HALO_DISTANCE = 4
 
-return function(outline, paint, budget, memory)
+--: GlyphImages = {
+--:   get_glyph_image = Function({ Face, Number, Number, Number, Number }, { Image, Number }), get_halo_mask = Function({ Image, Number }, { Image }),
+--: }
+return function(glyph_rasterizer, color_glyph_painter, max_cached_bytes, memory)
+	--: is(max_cached_bytes, Number)
+	--: returns(GlyphImages)
 	--: is(memory, memories.Memory)
-	--: is(outline, outlines.M)
-	--: is(paint, paints.M)
-	local M = {}
+	--: is(glyph_rasterizer, glyph_rasterizers.GlyphRasterizer)
+	--: is(color_glyph_painter, color_glyph_painters.ColorGlyphPainter)
 
-	-- Images by face, then pixels per em, then glyph and subpixel position.
-	local newer, older, used = {}, {}, 0
-	--: is(newer, Half)
-	--: is(older, Half)
+	-- By face, pixels per em, and then glyph and subpixel position.
+	local recent_glyphs, previous_glyphs, recent_byte_count = {}, {}, 0
+	--: is(recent_glyphs, GlyphCache)
+	--: is(previous_glyphs, GlyphCache)
 
-	local function lookup(half, face, px, key)
-		local by_size = half[face]
-		local by_key = by_size and by_size[px]
-		return by_key and by_key[key]
+	local function find_cached_glyph(glyph_cache, face, pixels_per_em, glyph_key)
+		local glyphs_by_size = glyph_cache[face]
+		local glyph_by_key = glyphs_by_size and glyphs_by_size[pixels_per_em]
+		return glyph_by_key and glyph_by_key[glyph_key]
 	end
 
-	local function count(bytes)
-		used = used + bytes
-		if used > budget / 2 then newer, older, used = {}, newer, 0 end
+	local function add_byte_count(byte_count)
+		recent_byte_count = recent_byte_count + byte_count
+		if recent_byte_count > max_cached_bytes / 2 then recent_glyphs, previous_glyphs, recent_byte_count = {}, recent_glyphs, 0 end
 	end
 
-	local function store(face, px, key, entry)
-		--: is(entry, Entry)
+	local function store_glyph(face, pixels_per_em, glyph_key, cached_glyph)
+		--: is(cached_glyph, CachedGlyph)
 		--: returns()
-		local by_size = newer[face] or {}
-		local by_key = by_size[px] or {}
-		by_key[key] = entry
-		by_size[px] = by_key
-		newer[face] = by_size
-		count(entry.bytes)
+		local glyphs_by_size = recent_glyphs[face] or {}
+		local glyph_by_key = glyphs_by_size[pixels_per_em] or {}
+		glyph_by_key[glyph_key] = cached_glyph
+		glyphs_by_size[pixels_per_em] = glyph_by_key
+		recent_glyphs[face] = glyphs_by_size
+		add_byte_count(cached_glyph.byte_count)
 	end
 
-	local function draw(face, gid, px, dx, color)
+	local function draw_glyph(face, glyph_id, pixels_per_em, subpixel_offset, text_color)
 		--: is(face, Face)
 		--: returns(Image)
-		return face.has_color_glyphs and face.harfbuzz_font:color_kind(gid) and paint.glyph(face, gid, px, dx, color)
-			or outline.mask(face, gid, px, dx)
+		return face.has_color_glyphs and face.harfbuzz_font:find_color_format(glyph_id) and color_glyph_painter.create_color_bitmap(face, glyph_id, pixels_per_em, subpixel_offset, text_color)
+			or glyph_rasterizer.create_mask(face, glyph_id, pixels_per_em, subpixel_offset)
 	end
 
-	-- The image of glyph gid of face at px pixels per em whose origin lies at
-	-- device x (fractional), for text in color (0xAARRGGBB); returns it and
-	-- the whole pixel its left and top are relative to. The image has w, h,
-	-- left, top and either alpha (a coverage mask, drawn in the text color)
-	-- or px (premultiplied 0xAARRGGBB pixels, drawn as they are).
-	function M.get_glyph_image(face, gid, px, x, color)
-		local whole = floor(x)
-		local sub = floor((x - whole) * SUBPIXELS + 0.5)
-		if sub == SUBPIXELS then
-			whole, sub = whole + 1, 0
+	-- Returns the image of a glyph whose origin is at x in device pixels, and the whole pixel that the image's left edge is relative to.
+	-- text_color: 0xAARRGGBB.
+	local function get_glyph_image(face, glyph_id, pixels_per_em, x, text_color)
+		--: is(face, Face); is(glyph_id, Number); is(pixels_per_em, Number); is(x, Number); is(text_color, Number)
+		--: returns(Image, Number)
+		local whole_x = floor(x)
+		local subpixel_position = floor((x - whole_x) * SUBPIXEL_POSITIONS + 0.5)
+		if subpixel_position == SUBPIXEL_POSITIONS then
+			whole_x, subpixel_position = whole_x + 1, 0
 		end
-		local key = gid * SUBPIXELS + sub
-		local entry = lookup(newer, face, px, key)
-		--: is(entry, Optional(Entry))
-		if not entry then
-			entry = lookup(older, face, px, key)
-			if not entry then
-				local image = draw(face, gid, px, sub / SUBPIXELS, color)
-				entry = { image = image, by_color = image.fg and { [color] = image } or nil, bytes = size_of(image) }
+		local glyph_key = glyph_id * SUBPIXEL_POSITIONS + subpixel_position
+		local cached_glyph = find_cached_glyph(recent_glyphs, face, pixels_per_em, glyph_key)
+		--: is(cached_glyph, Optional(CachedGlyph))
+		if not cached_glyph then
+			cached_glyph = find_cached_glyph(previous_glyphs, face, pixels_per_em, glyph_key)
+			if not cached_glyph then
+				local image = draw_glyph(face, glyph_id, pixels_per_em, subpixel_position / SUBPIXEL_POSITIONS, text_color)
+				cached_glyph = { image = image, image_by_text_color = image.uses_text_color and { [text_color] = image } or nil, byte_count = get_byte_count(image) }
 			end
-			store(face, px, key, entry)
+			store_glyph(face, pixels_per_em, glyph_key, cached_glyph)
 		end
-		local by_color = entry.by_color
-		if not by_color then return entry.image, whole end
-		local image = by_color[color]
+		local image_by_text_color = cached_glyph.image_by_text_color
+		if not image_by_text_color then return cached_glyph.image, whole_x end
+		local image = image_by_text_color[text_color]
 		if not image then
-			image = draw(face, gid, px, sub / SUBPIXELS, color)
-			by_color[color] = image
-			local bytes = size_of(image)
-			entry.bytes = entry.bytes + bytes
-			count(bytes)
+			image = draw_glyph(face, glyph_id, pixels_per_em, subpixel_position / SUBPIXEL_POSITIONS, text_color)
+			image_by_text_color[text_color] = image
+			local byte_count = get_byte_count(image)
+			cached_glyph.byte_count = cached_glyph.byte_count + byte_count
+			add_byte_count(byte_count)
 		end
-		return image, whole
+		return image, whole_x
 	end
 
-	-- What is around the letters of an image that M.get gave, by how far it goes. They go when that image does.
-	local edges = weak_map() --: is(edges, Map(Image, Map(Number, Image)))
+	-- By distance, for each image. Weak, so the masks are dropped with the image.
+	local halo_masks_by_image = weak_map() --: is(halo_masks_by_image, Map(Image, Map(Number, Image)))
 
-	-- A coverage mask that goes about `far` device pixels beyond the image, softly, and covers the image itself.
-	function M.get_halo_mask(image, far)
-		--: is(image, Image); is(far, Number)
+	-- Returns a coverage mask that extends about this many device pixels beyond the image with a soft edge, and covers the image too.
+	local function get_halo_mask(image, distance)
+		--: is(image, Image); is(distance, Number)
 		--: returns(Image)
-		far = max(0.75, min(FARTHEST, floor(far * 4 + 0.5) / 4))
-		local known = edges[image] or {}
-		local before = known[far]
-		if before then return before end
-		local more, w, h = ceil(far * 1.5), image.w, image.h
-		local alpha, px = image.alpha, image.px
-		local wide, high = w + 2 * more, h + 2 * more
-		local out = memory.Bytes(max(1, wide * high))
-		if w > 0 and h > 0 then
-			local dx, dy, part, count = {}, {}, {}, 0 --: is(dx, List(Number)); is(dy, List(Number)); is(part, List(Number))
-			for y = -more, more do for x = -more, more do
-				local covers = min(1, 1.5 - sqrt(x * x + y * y) / far)
-				if covers > 0 then
-					count = count + 1
-					dx[count], dy[count], part[count] = x, y, covers
+		distance = max(0.75, min(MAX_HALO_DISTANCE, floor(distance * 4 + 0.5) / 4))
+		local mask_by_distance = halo_masks_by_image[image] or {}
+		local cached_mask = mask_by_distance[distance]
+		if cached_mask then return cached_mask end
+		local margin, width, height = ceil(distance * 1.5), image.width, image.height
+		local alpha, color_pixels = image.alpha, image.color_pixels
+		local mask_width, mask_height = width + 2 * margin, height + 2 * margin
+		local mask_alpha = memory.Bytes(max(1, mask_width * mask_height))
+		if width > 0 and height > 0 then
+			local offsets_x, offsets_y, offset_coverages, offset_count = {}, {}, {}, 0 --: is(offsets_x, List(Number)); is(offsets_y, List(Number)); is(offset_coverages, List(Number))
+			for y = -margin, margin do for x = -margin, margin do
+				local coverage = min(1, 1.5 - sqrt(x * x + y * y) / distance)
+				if coverage > 0 then
+					offset_count = offset_count + 1
+					offsets_x[offset_count], offsets_y[offset_count], offset_coverages[offset_count] = x, y, coverage
 				end
 			end end
-			for y = 0, h - 1 do for x = 0, w - 1 do
-				local a = alpha and alpha:get(y * w + x) or px and floor(px:get(y * w + x) / 2 ^ 24) or 0
-				if a > 0 then
-					local at = (y + more) * wide + x + more
-					for i = 1, count do
-						local to = at + (dy[i] or 0) * wide + (dx[i] or 0)
-						local covers = floor(a * (part[i] or 0))
-						if covers > out:get(to) then out:set(to, covers) end
+			for y = 0, height - 1 do for x = 0, width - 1 do
+				local pixel_alpha = alpha and alpha:get(y * width + x) or color_pixels and floor(color_pixels:get(y * width + x) / 2 ^ 24) or 0
+				if pixel_alpha > 0 then
+					local center_index = (y + margin) * mask_width + x + margin
+					for offset_index = 1, offset_count do
+						local mask_index = center_index + (offsets_y[offset_index] or 0) * mask_width + (offsets_x[offset_index] or 0)
+						local coverage = floor(pixel_alpha * (offset_coverages[offset_index] or 0))
+						if coverage > mask_alpha:get(mask_index) then mask_alpha:set(mask_index, coverage) end
 					end
 				end
 			end end
 		end
-		local new = { w = wide, h = high, left = image.left - more, top = image.top + more, alpha = out } --: is(new, Image)
-		known[far] = new
-		edges[image] = known
-		return new
+		local halo_mask = { width = mask_width, height = mask_height, left = image.left - margin, top = image.top + margin, alpha = mask_alpha } --: is(halo_mask, Image)
+		mask_by_distance[distance] = halo_mask
+		halo_masks_by_image[image] = mask_by_distance
+		return halo_mask
 	end
 
-	return M
+	return { get_glyph_image = get_glyph_image, get_halo_mask = get_halo_mask }
 end

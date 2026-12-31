@@ -28,7 +28,7 @@ local TEXT_CHUNK_BYTES, MAX_TEXT_BYTES = 90, 2 ^ 14
 local COLORED = -1
 local INVALID_ANSWER = "its reader answered wrongly"
 
---: local Contour = harfbuzz.Contour
+--: local Contour = harfbuzz.GlyphContour
 -- contours: As in text.harfbuzz, in font units with y pointing up. Is nil for a glyph with colors, see draw_color_glyph.
 --: GlyphOutline = { contours = Optional(List(Contour)) }
 -- glyph_positions: Three numbers for each glyph: its ID, and the x and y of its origin in logical pixels from the top left.

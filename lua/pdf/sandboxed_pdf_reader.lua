@@ -94,7 +94,7 @@ local function work(sys)
 			end
 			all, latest = room, { file = font.file, bytes = room }
 		end
-		local own = shaping.single(all:view(0, size), font.face, REGULAR) or ""
+		local own = shaping.create_single_font_file(all:view(0, size), font.face, REGULAR) or ""
 		font.bytes = own
 		return own
 	end

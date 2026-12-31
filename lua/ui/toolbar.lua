@@ -100,8 +100,8 @@ local LEAST_WAVE, DASH, GAP = 100, 2, 4
 --:   xs = List(Number),
 --:   tops = List(Number),
 --:   bottoms = List(Number),
---:   above = List(harfbuzz.Point),
---:   below = List(harfbuzz.Point),
+--:   above = List(harfbuzz.OutlinePoint),
+--:   below = List(harfbuzz.OutlinePoint),
 --:   ends = Number,
 --: }
 -- So many sizes of a wave's outline are kept: the bar's and the row's.
@@ -208,14 +208,14 @@ function M.wave_groove(wave)
 			local top = (outline.tops[last] or 0) + ((outline.tops[last + 1] or 0) - (outline.tops[last] or 0)) * share
 			local bottom = (outline.bottoms[last] or 0) + ((outline.bottoms[last + 1] or 0) - (outline.bottoms[last] or 0)) * share
 			if cut - KNOB > 0.01 then
-				local played = {} --: is(played, harfbuzz.Contour)
+				local played = {} --: is(played, harfbuzz.GlyphContour)
 				for i = 1, last do played[#played + 1] = outline.above[i] end
 				played[#played + 1], played[#played + 2] = { cut, top, 1 }, { cut, bottom, 1 }
 				for i = last, 1, -1 do played[#played + 1] = outline.below[i] end
 				list:shape({ path = { played } }, color)
 			end
 			if outline.ends - cut > 0.01 then
-				local rest = { { cut, top, 1 } } --: is(rest, harfbuzz.Contour)
+				local rest = { { cut, top, 1 } } --: is(rest, harfbuzz.GlyphContour)
 				for i = last + 1, count do
 					if (xs[i] or 0) > cut then rest[#rest + 1] = outline.above[i] end
 				end

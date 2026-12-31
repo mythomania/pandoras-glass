@@ -26,11 +26,11 @@ local M = {}
 -- Offers the names of a font as text.font_names expects them from a face.
 local Named = {}
 Named.__index = Named
-function Named:names()
+function Named:list_name_records()
 	--: returns(List(font_names.NameRecord))
 	return self.all
 end
-function Named:meta(_)
+function Named:read_meta_entry(_)
 	--: is(_, String)
 	--: returns(Optional(String))
 	return nil

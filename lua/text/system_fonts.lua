@@ -21,7 +21,7 @@ local floor = math.floor
 -- Has to change whenever the content or format of the cache does.
 local CACHE_VERSION = 3
 
---: local Axis = harfbuzz.Axis
+--: local Axis = harfbuzz.AxisInfo
 -- serialized_languages: "tag:strength,...", with the strengths of text.font_names. packed_code_point_ranges: See pack_code_point_ranges.
 --: ScannedFace = { index = Number, family_names = List(String), style_name = String, weight = Number, width = Number, is_italic = Boolean, is_monospaced = Boolean, serialized_languages = String, packed_code_point_ranges = String, has_color_glyphs = Boolean, outline_format = String, axes = List(Axis) }
 -- A font file as it was when its faces were read.
@@ -33,7 +33,7 @@ local CACHE_VERSION = 3
 --: local Stat = path.Stat
 --: FileAccess = { list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open = Function({ String }, { Optional(File) }) }
 --: CacheStorage = { read_cache = Function({}, { Optional(String) }), write_cache = Function({ String }, {}) }
---: Options = { harfbuzz = harfbuzz.M, memory = memories.Memory, files = FileAccess, config = fontconfig.Config, cache = Optional(CacheStorage) }
+--: Options = { harfbuzz = harfbuzz.HarfBuzz, memory = memories.Memory, files = FileAccess, config = fontconfig.Config, cache = Optional(CacheStorage) }
 
 -- Scanning --------------------------------------------------------------------
 
@@ -242,9 +242,9 @@ return function(options)
 			local font_table = tables[table_tag]
 			if font_table and font_table.size > 0 and font_table.size < 64 * 1024 * 1024 then view_by_table_tag[table_tag] = font_table:read_all_bytes() end
 		end
-		local face = options.harfbuzz.face_from_tables(view_by_table_tag)
-		local font = options.harfbuzz.font(face, face.upem)
-		local os2_table, post_table = face:table("OS/2"), tables.post
+		local face = options.harfbuzz.create_face_from_tables(view_by_table_tag)
+		local font = options.harfbuzz.create_font(face, face.units_per_em)
+		local os2_table, post_table = face:read_table("OS/2"), tables.post
 		local family_names, style_name, strength_by_language = describe.read_names(face, os2_table)
 		if #family_names == 0 then return nil end
 		local serialized_languages = {}
@@ -254,15 +254,15 @@ return function(options)
 			index = face_index,
 			family_names = family_names,
 			style_name = style_name,
-			weight = font:style("wght"),
-			width = font:style("wdth"),
-			is_italic = font:style("ital") >= 0.5 or font:style("slnt") ~= 0,
+			weight = font:get_style_value("wght"),
+			width = font:get_style_value("wdth"),
+			is_italic = font:get_style_value("ital") >= 0.5 or font:get_style_value("slnt") ~= 0,
 			is_monospaced = describe.is_monospaced(os2_table, post_table and post_table:read_range(12, 4)),
 			serialized_languages = table.concat(serialized_languages, ","),
-			packed_code_point_ranges = pack_code_point_ranges(face:unicodes()),
+			packed_code_point_ranges = pack_code_point_ranges(face:list_code_point_ranges()),
 			has_color_glyphs = (tables.COLR and true) or (has_bitmaps and true) or false,
 			outline_format = outline_format or "bitmap",
-			axes = face:axes(),
+			axes = face:list_axes(),
 		}
 	end
 

@@ -41,7 +41,7 @@ local function path_of(face, gid)
 		--: returns()
 		out[#out + 1] = value
 	end
-	for _, contour in ipairs(face.harfbuzz_font:outline(gid) or {}) do
+	for _, contour in ipairs(face.harfbuzz_font:get_outline(gid) or {}) do
 		local first, count = contour[1], #contour
 		if first then
 			local x, y, i = first[1], first[2], 2
@@ -102,7 +102,7 @@ return function(all)
 		local list = fonts_of(families, weight, is_italic)
 		if not list or text == "" then return nil end
 		local primary = list.primary
-		local by, x = 1 / primary.units_per_em, primary.harfbuzz_font:glyph(0x78)
+		local by, x = 1 / primary.units_per_em, primary.harfbuzz_font:find_glyph(0x78)
 		local box = x and layouts.glyph_ink(primary, x)
 		local out = { glyphs = {}, ascent = primary.ascender * by, descent = -primary.descender * by, x_height = box and box.y1 > 0 and box.y1 * by or 0.5 } --: is(out, texts.Shaped)
 		local layout = layouts.new(text, { fonts = list, size = SIZE, language = language ~= "" and language or nil })

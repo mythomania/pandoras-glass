@@ -2345,10 +2345,10 @@ local function cut_of(cut, w, h)
 	if cut.discriminator == "round" then return { x = 0, y = 0, width = w, height = h, corner_radius = cut.corner_radius_rem }
 	elseif cut.discriminator == "ellipse" then return { x = 0, y = 0, width = w, height = h, corners = { w / 2, h / 2, w / 2, h / 2, w / 2, h / 2, w / 2, h / 2 } } end
 	local contour = {}
-	--: is(contour, harfbuzz.Contour)
+	--: is(contour, harfbuzz.GlyphContour)
 	for i, p in ipairs(cut.points) do
 		local point = { p[1] * w, p[2] * h, 1 }
-		--: is(point, harfbuzz.Point)
+		--: is(point, harfbuzz.OutlinePoint)
 		contour[i] = point
 	end
 	return { path = { contour } }

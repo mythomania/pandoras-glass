@@ -33,8 +33,8 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 -- An outline around letters that keeps them readable on any background. width_em: its width, relative to the text size.
 --: Halo = { color = Number, width_em = Number }
 --: local ColoredRange = layouts.ColoredRange
---: local GlyphImages = glyph_images.M
---: local Affine = harfbuzz.Affine
+--: local GlyphImages = glyph_images.GlyphImages
+--: local Affine = harfbuzz.AffineTransform
 --: local Painter = painters.Painter
 --: ColorOrPaint = OneOf(Number, paints.Paint)
 
@@ -120,7 +120,7 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 local M = {}
 
 local image_by_glyph_image = weak_map()
---: is(image_by_glyph_image, Map(glyph_rasterizers.Image, pixel_images.PixelImage))
+--: is(image_by_glyph_image, Map(glyph_rasterizers.GlyphBitmap, pixel_images.PixelImage))
 
 -- Larger than any screen.
 local UNLIMITED_EXTENT = 1e7
@@ -380,8 +380,8 @@ local function draw_line(painter, glyphs, line, pixels_per_em, x, y, scale, defa
 				local glyph_image, pixel_x = glyphs.get_glyph_image(run.face, glyph.gid, pixels_per_em, glyph_x, color)
 				if halo_width then glyph_image = glyphs.get_halo_mask(glyph_image, halo_width) end
 				local left, top = pixel_x + glyph_image.left, baseline_y + (shift and round(shift.y * scale) or 0) - glyph_image.top
-				if glyph_image.px then
-					painter:image(glyph_image.px, glyph_image.w, glyph_image.h, left, top)
+				if glyph_image.color_pixels then
+					painter:image(glyph_image.color_pixels, glyph_image.width, glyph_image.height, left, top)
 				elseif glyph_image.alpha then
 					painter:mask(glyph_image, left, top, color)
 				end
@@ -448,21 +448,21 @@ local function draw_transformed_line(painter, glyphs, line, size, x, y, placemen
 			local x0, y0, x1, y1 = calculate_placed_bounds(placement, glyph_x + glyph_ink.x0 * size_per_font_unit, glyph_y - glyph_ink.y1 * size_per_font_unit, glyph_x + glyph_ink.x1 * size_per_font_unit, glyph_y - glyph_ink.y0 * size_per_font_unit)
 			if x0 < painter.x1 and x1 > painter.x0 and y0 < painter.y1 and y1 > painter.y0 then
 				local color = colors and find_color(colors, run.base + glyph.cp) or default_color
-				if face.has_color_glyphs and face.harfbuzz_font:color_kind(glyph.gid) then
+				if face.has_color_glyphs and face.harfbuzz_font:find_color_format(glyph.gid) then
 					local glyph_image = glyphs.get_glyph_image(face, glyph.gid, size * device_scale, 0, color)
-					if glyph_image.px and glyph_image.w > 0 and glyph_image.h > 0 then
+					if glyph_image.color_pixels and glyph_image.width > 0 and glyph_image.height > 0 then
 						local image = image_by_glyph_image[glyph_image]
 						if not image then
-							local new_image = { pixels = glyph_image.px, width = glyph_image.w, height = glyph_image.h }
+							local new_image = { pixels = glyph_image.color_pixels, width = glyph_image.width, height = glyph_image.height }
 							--: is(new_image, pixel_images.PixelImage)
 							image = new_image
 							image_by_glyph_image[glyph_image] = new_image
 						end
-						local left, top, width, height = glyph_x + glyph_image.left / device_scale, glyph_y - glyph_image.top / device_scale, glyph_image.w / device_scale, glyph_image.h / device_scale
+						local left, top, width, height = glyph_x + glyph_image.left / device_scale, glyph_y - glyph_image.top / device_scale, glyph_image.width / device_scale, glyph_image.height / device_scale
 						shapes.draw_shape(painter, { x = left, y = top, width = width, height = height }, { discriminator = "image", image = image, x = left, y = top, width = width, height = height }, placement)
 					end
 				else
-					local contours = face.harfbuzz_font:outline(glyph.gid)
+					local contours = face.harfbuzz_font:get_outline(glyph.gid)
 					if contours and #contours > 0 then
 						local source = shapes.create_outline_coverage(painter, contours, affines.multiply(to_device, { a = size_per_font_unit, b = 0, c = 0, d = -size_per_font_unit, e = glyph_x, f = glyph_y }),
 							glyph_ink.x0, glyph_ink.y0, glyph_ink.x1, glyph_ink.y1)

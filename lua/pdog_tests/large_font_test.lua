@@ -24,7 +24,7 @@ end
 
 -- The face read whole and the one whose glyphs aren't, or nil.
 local function both(bytes)
-	return hb.face(memory.view(bytes), 0), hb.large_face(assert(font_file.list_face_tables(file_of(bytes))[1]), 0)
+	return hb.create_face(memory.view(bytes), 0), hb.create_large_face(assert(font_file.list_face_tables(file_of(bytes))[1]), 0)
 end
 
 local function tables_of(bytes)
@@ -44,20 +44,20 @@ local function text_of(value)
 end
 
 local function same_glyph(a, b, glyph)
-	eq(text_of(b:glyph_extents(glyph)), text_of(a:glyph_extents(glyph)), "extents of " .. glyph)
-	eq(text_of(b:outline(glyph)), text_of(a:outline(glyph)), "outline of " .. glyph)
-	eq(b:color_kind(glyph), a:color_kind(glyph), "color of " .. glyph)
-	eq(text_of(b:paint(glyph, 0)), text_of(a:paint(glyph, 0)), "paint of " .. glyph)
+	eq(text_of(b:get_glyph_extents(glyph)), text_of(a:get_glyph_extents(glyph)), "extents of " .. glyph)
+	eq(text_of(b:get_outline(glyph)), text_of(a:get_outline(glyph)), "outline of " .. glyph)
+	eq(b:find_color_format(glyph), a:find_color_format(glyph), "color of " .. glyph)
+	eq(text_of(b:list_paint_operations(glyph, 0)), text_of(a:list_paint_operations(glyph, 0)), "paint of " .. glyph)
 end
 
 -- Compares every step-th glyph; returns the fonts.
 local function compare(bytes, variations, step)
 	local whole, large = both(bytes)
-	assert(large and large.split, "it is read whole")
+	assert(large and large.glyph_source, "it is read whole")
 	eq(large.glyph_count, whole.glyph_count, "glyphs")
-	local a, b = hb.font(whole, whole.upem, variations), hb.font(large, large.upem, variations)
+	local a, b = hb.create_font(whole, whole.units_per_em, variations), hb.create_font(large, large.units_per_em, variations)
 	for glyph = 0, whole.glyph_count - 1, step or 1 do same_glyph(a, b, glyph) end
-	assert(large.split, "a glyph made it whole")
+	assert(large.glyph_source, "a glyph made it whole")
 	return a, b, large
 end
 
@@ -156,14 +156,14 @@ local T = {}
 function T.glyf_outlines_are_the_same()
 	local a, b, large = compare(assert(support.read(support.BUNDLED)), nil, 41)
 	-- Composites.
-	for _, cp in ipairs({ 0xc4, 0xe9, 0x1ed8 }) do same_glyph(a, b, assert(a:glyph(cp))) end
+	for _, cp in ipairs({ 0xc4, 0xe9, 0x1ed8 }) do same_glyph(a, b, assert(a:find_glyph(cp))) end
 	eq(shape(b, "Hello, office", "Latn"), shape(a, "Hello, office", "Latn"))
-	assert(large.split)
+	assert(large.glyph_source)
 end
 
 function T.gvar_moves_points_the_same()
 	local bytes, seen = variable_font(), {}
-	for i, weight in ipairs({ 100, 437, 900 }) do seen[i] = text_of(compare(bytes, { wght = weight }):outline(1)) end
+	for i, weight in ipairs({ 100, 437, 900 }) do seen[i] = text_of(compare(bytes, { wght = weight }):get_outline(1)) end
 	assert(seen[1] ~= seen[2] and seen[2] ~= seen[3], "the weight changes the outline")
 end
 
@@ -179,14 +179,14 @@ function T.cff2_outlines_are_the_same()
 	local bytes = cff2_font()
 	for _, case in ipairs({ { 100, 400 }, { 900, 600 } }) do
 		local a = compare(bytes, { wght = case[1] })
-		local box = a:glyph_extents(1)
+		local box = a:get_glyph_extents(1)
 		eq(assert(box).width + 100, case[2], "right edge at weight " .. case[1])
 	end
 end
 
 function T.bitmaps_are_the_same()
 	local a = compare(bitmap_font())
-	eq(a:color_kind(0), nil) eq(a:color_kind(1), "png") eq(a:color_kind(2), "png")
+	eq(a:find_color_format(0), nil) eq(a:find_color_format(1), "png") eq(a:find_color_format(2), "png")
 end
 
 -- Color layers are glyphs of their own.
@@ -196,25 +196,25 @@ function T.a_font_of_layers_is_read_whole()
 end
 
 function T.a_small_font_is_read_whole()
-	eq(hb.large_face(assert(font_file.list_face_tables(file_of(small("var.ttf")))[1])), nil)
+	eq(hb.create_large_face(assert(font_file.list_face_tables(file_of(small("var.ttf")))[1])), nil)
 end
 
 -- HarfBuzz looks at outlines to place marks that the font doesn't place.
 function T.marks_without_positions_need_the_whole_font()
 	local whole, large = both(small("cff.otf"))
 	assert(large and not large.has_positions)
-	local a, b = hb.font(whole, whole.upem), hb.font(large, large.upem)
+	local a, b = hb.create_font(whole, whole.units_per_em), hb.create_font(large, large.units_per_em)
 	eq(shape(b, "OI", "Latn"), shape(a, "OI", "Latn"))
-	assert(large.split, "letters don't need it")
+	assert(large.glyph_source, "letters don't need it")
 	eq(shape(b, "O\204\129", "Latn"), shape(a, "O\204\129", "Latn"))
-	assert(not large.split, "a mark does")
+	assert(not large.glyph_source, "a mark does")
 	same_glyph(a, b, 1)
 end
 
 -- A glyph id past the last one: HarfBuzz knows what to do.
 function T.a_glyph_that_isnt_there()
 	local whole, large = both(small("cff.otf"))
-	same_glyph(hb.font(whole, whole.upem), hb.font(assert(large), whole.upem), whole.glyph_count + 5)
+	same_glyph(hb.create_font(whole, whole.units_per_em), hb.create_font(assert(large), whole.units_per_em), whole.glyph_count + 5)
 end
 
 function T.the_file_may_change_while_it_is_open()
@@ -225,17 +225,17 @@ function T.the_file_may_change_while_it_is_open()
 	local font
 	local function open()
 		content = file
-		local large = assert(hb.large_face(assert(font_file.list_face_tables(changing)[1]), 0))
-		font = hb.font(large, large.upem)
+		local large = assert(hb.create_large_face(assert(font_file.list_face_tables(changing)[1]), 0))
+		font = hb.create_font(large, large.units_per_em)
 	end
 	for _, now in ipairs({ "", bytes:sub(1, 100000), ("\255"):rep(#bytes), bytes:reverse() }) do
 		open()
-		local before = text_of(font:outline(40))
+		local before = text_of(font:get_outline(40))
 		content = file_of(now)
-		eq(text_of(font:outline(40)), before, "what was read")
+		eq(text_of(font:get_outline(40)), before, "what was read")
 		for glyph = 41, 60 do
-			font:outline(glyph)
-			font:glyph_extents(glyph)
+			font:get_outline(glyph)
+			font:get_glyph_extents(glyph)
 		end
 		shape(font, "Hello", "Latn")
 	end
@@ -248,7 +248,7 @@ function T.a_table_past_the_end_of_the_file()
 		if bytes:sub(at + 1, at + 4) == "CFF " then bytes = bytes:sub(1, at + 12) .. ("\255"):rep(4) .. bytes:sub(at + 17) end
 	end
 	local _, large = both(bytes)
-	assert(hb.font(assert(large), 1000):outline(1))
+	assert(hb.create_font(assert(large), 1000):get_outline(1))
 	local tables = assert(font_file.list_face_tables(file_of(bytes))[1])
 	assert(assert(tables["CFF "]).size < #bytes, "no more than the file has")
 end
@@ -267,14 +267,14 @@ function T.damaged_fonts_dont_raise()
 			local damaged = bytes:sub(1, at - 1) .. string.char(({ 0, 1, 127, 128, 255 })[1 + random(5)]) .. bytes:sub(at + 1)
 			if random(4) == 0 then damaged = damaged:sub(1, random(#damaged)) end
 			local tables = font_file.list_face_tables(file_of(damaged))[1]
-			local large = tables and hb.large_face(tables, 0)
+			local large = tables and hb.create_large_face(tables, 0)
 			if large then
 				count = count + 1
-				local font = hb.font(large, 1000, { wght = 500 })
+				local font = hb.create_font(large, 1000, { wght = 500 })
 				for glyph = 0, 3 do
-					font:outline(glyph)
-					font:glyph_extents(glyph)
-					if font:color_kind(glyph) then font:paint(glyph, 0) end
+					font:get_outline(glyph)
+					font:get_glyph_extents(glyph)
+					if font:find_color_format(glyph) then font:list_paint_operations(glyph, 0) end
 				end
 				shape(font, "OI", "Latn")
 			end

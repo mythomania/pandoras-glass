@@ -11,7 +11,7 @@ local raster = require("draw.raster")
 
 local M = {}
 
---: local Glyphs = images.M
+--: local Glyphs = images.GlyphImages
 -- In pixels of the result.
 --: RenderedArea = { x = Number, y = Number, width = Number, height = Number }
 
