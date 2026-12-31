@@ -7,6 +7,7 @@ import { difference } from "../differences.js";
 /** A named range of the text, in bytes. @typedef {{ from_byte: number, to_byte: number, name: string }} Mark */
 
 /** @typedef {{ anchor: number, caret: number }} Selection */
+/** @typedef {"enter" | "escape" | "left"} EditingEndReason */
 // A Version is a snapshot of a text. Here it is the text itself.
 /** @param {string} text */
 export const create_content_from_text = (text) => text;
