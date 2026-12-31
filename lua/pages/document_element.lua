@@ -21,7 +21,7 @@ local controls = require("ui.control")
 local elements = require("ui.elements")
 local kept = require("ui.persistent_state")
 local lists = require("draw.display_list")
-local placed = require("pages.layout_boxes")
+local placed = require("pages.box_fragments")
 local places = require("ui.scroll_position")
 local searching = require("ui.search")
 local timers = require("ui.timer")
@@ -351,12 +351,12 @@ local function rows_of(one)
 	local rows, count = {}, 0
 	--: is(rows, List(Row))
 	local function walk(own, x, y, row)
-		--: is(own, placed.Placed); is(x, Number); is(y, Number); is(row, Optional(Row))
+		--: is(own, placed.BoxFragment); is(x, Number); is(y, Number); is(row, Optional(Row))
 		--: returns()
 		x, y = x + own.x, y + own.y
 		local element = own.element
 		if element and element.name == "tr" then
-			row = { cells = {}, x = x, y = y, w = own.w, h = own.h }
+			row = { cells = {}, x = x, y = y, w = own.width, h = own.height }
 			--: is(row, Row)
 			rows[#rows + 1] = row
 		elseif element and (element.name == "td" or element.name == "th") then
@@ -364,7 +364,7 @@ local function rows_of(one)
 			-- Rows can be beside their cells in what is laid out, so they are found by where they are.
 			local parent = row or rows[#rows]
 			for _, other in ipairs(rows) do if y >= other.y - 0.5 and y < other.y + other.h then parent = other end end
-			if parent then parent.cells[#parent.cells + 1] = { name = tree.get_text_content(element):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", is_heading = element.name == "th", x = x, y = y, w = own.w, h = own.h } end
+			if parent then parent.cells[#parent.cells + 1] = { name = tree.get_text_content(element):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", is_heading = element.name == "th", x = x, y = y, w = own.width, h = own.height } end
 			return
 		end
 		for _, child in ipairs(own.children) do walk(child, x, y, row) end
@@ -451,7 +451,7 @@ local function around(lead)
 	--: is(lead, Optional(viewings.Lead))
 	--: returns(Area)
 	local x0, y0, x1, y1 = huge, huge, 0, 0
-	for _, rect in ipairs(lead and lead.rects or {}) do x0, y0, x1, y1 = min(x0, rect.x), min(y0, rect.y), max(x1, rect.x + rect.w), max(y1, rect.y + rect.h) end
+	for _, rect in ipairs(lead and lead.rects or {}) do x0, y0, x1, y1 = min(x0, rect.x), min(y0, rect.y), max(x1, rect.x + rect.width), max(y1, rect.y + rect.height) end
 	if x0 == huge then return { x = 0, y = 0, w = 0, h = 0 } end
 	return { x = x0, y = y0, w = x1 - x0, h = y1 - y0 }
 end
@@ -524,7 +524,7 @@ local function item(self, key)
 				--: is(list, lists.DisplayList); is(status, elements.DrawingStatus)
 				if not status.is_focused or not status.is_focused_by_keyboard then return end
 				local own, at = (viewing:get_block_layout(key) or one).leads[i], area()
-				for _, rect in ipairs(own and own.rects or {}) do list:shape({ x = rect.x - at.x - 2, y = rect.y - at.y - 2, width = rect.w + 4, height = rect.h + 4, corner_radius = 3, border = 2 }, self.options.ring) end
+				for _, rect in ipairs(own and own.rects or {}) do list:shape({ x = rect.x - at.x - 2, y = rect.y - at.y - 2, width = rect.width + 4, height = rect.height + 4, corner_radius = 3, border = 2 }, self.options.ring) end
 			end
 			--: is(ring, elements.DrawFunction)
 			self.draws[name] = ring

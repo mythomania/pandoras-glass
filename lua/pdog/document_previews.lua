@@ -56,7 +56,7 @@ local function new(tools, document, o)
 	end
 	local function image(_, told) return results.deliver_later(tools, told, results.failed("Previews have no images.")) end
 	--: is(image, viewings.ReadPicture)
-	local viewing = viewings.new({ fonts = page_fonts.of_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, get_document_style = look, is_dark = function() return false end, image = image, is_clear = true,
+	local viewing = viewings.new({ fonts = page_fonts.from_font_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, get_document_style = look, is_dark = function() return false end, image = image, is_clear = true,
 		colored = function() return nil end, instead = function() return nil end, follow = function() end, get_text_halo = halo })
 	viewing:set_source({ discriminator = "document", document = document }, false)
 	local around = o.size * AROUND

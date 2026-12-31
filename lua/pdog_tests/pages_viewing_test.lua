@@ -65,7 +65,7 @@ local function shown(world, source, options)
 	options = options or {}
 	local all = support.fonts("C")
 	local bundled = assert(all.load_face(support.BUNDLED))
-	local own = fonts.new(all, { system = nil, generic = {}, last = bundled })
+	local own = fonts.create(all, { system_fonts = nil, generic_families = {}, last_resort_face = bundled })
 	local followed, clock, kept = {}, { now_ms = 0 }, options.kept or keeping.new(nil)
 	local viewing = viewings.new({ fonts = own, math_families = {}, get_document_style = function() return LOOK end, is_dark = function() return options.is_dark or false end, load = options.load, picture = options.picture, colored = function() return nil end, follow = function(address) followed[#followed + 1] = address end })
 	viewing:set_source(source)

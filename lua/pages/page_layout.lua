@@ -1,19 +1,13 @@
--- Lays a page out (CSS 2.2, 8 to 10): which boxes are where. A page is a row of leaves, one below the other, such as a paragraph or a
--- table: what is around them only adds room and what is drawn behind. So a long one can be laid out piece by piece.
---
---   laid.new(boxed, options) -> Layer. boxed: pages.box_tree' tree
---   layer.flow(width, height) -> Flow: of the whole page. height: of what it's seen through
---   leaf.lay() -> Placed: x from the left edge of the page, y from the top of the leaf. laid.behind(flow, number, h) -> what is drawn
---   behind that leaf, the same way; h: how high it is layer.whole(flow) -> Placed: all of it at once
---   layer.text(number) -> what a text of the page says, as inline.Prepared has it
-local boxes = require("pages.box_tree")
-local fonts = require("pages.fonts")
-local inline = require("pages.inline_formatting")
-local laying = require("pages.formulas.formula_layout")
-local placed = require("pages.layout_boxes")
+-- Lays out a page (CSS 2.2, 8 to 10) as a sequence of leaves from top to bottom, such as paragraphs and tables. The boxes around them only
+-- add space and backgrounds, so that a long page can be laid out leaf by leaf.
+local box_tree = require("pages.box_tree")
+local page_fonts = require("pages.fonts")
+local inline_formatting = require("pages.inline_formatting")
+local formula_layout = require("pages.formulas.formula_layout")
+local box_fragments = require("pages.box_fragments")
 local properties = require("pages.properties")
 local tables = require("pages.tables")
-local tree = require("pages.dom_tree")
+local dom_tree = require("pages.dom_tree")
 local values = require("pages.css_values")
 
 local M = {}
@@ -21,813 +15,816 @@ local M = {}
 local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 
 --: local Style = properties.Style
---: local Element = tree.Element
---: local Placed = placed.Placed
---: local Box = boxes.Box
---: Two = { Number, Number }
--- picture: how wide and high the picture of an element is by itself, in CSS pixels; nil: there is none, or not yet.
---: Options = { fonts = fonts.Fonts, is_old = Boolean, is_quirky = Boolean, picture = Function({ Element }, { Optional(Two) }), formula = Function({ Element, Style }, { laying.Laid }) }
--- A box around leaves. before: from its top to that of the first leaf in it. after: from the bottom of the last one to its own. first,
--- last: of its leaves.
---: Container = { style = Style, element = Optional(Element), is_own = Boolean, x = Number, w = Number, before = Number, after = Number, first = Number, last = Number }
--- above: how much room is above it. around: the containers it is in, the outer ones first. from, to: the first and last text in it; from is
--- higher if it has none.
---: Leaf = { above = Number, x = Number, w = Number, around = List(Container), lay = Function({}, { Placed }), from = Number, to = Number, element = Optional(Element) }
--- below: the room below the last leaf. lead: the margin above that belongs to what is around it, unless this holds its margins in; trail:
--- the one below.
--- usual: the largest that is only the usual one of its element. is_edge: at the edge of an old page or of a cell in one, where those don't
--- count.
---: Margin = { more = Number, less = Number, usual = Number, is_edge = Boolean }
---: Flow = { leaves = List(Leaf), containers = List(Container), waiting = List(Waiting), below = Number, lead = Margin, trail = Margin }
---: Layer = { flow = Function({ Number, Number }, { Flow }), whole = Function({ Flow, Number }, { Placed }), text = Function({ Number }, { inline.Prepared }) }
--- What stands before a list item and waits for the first line in there. depth: how many containers are open around what is in the item.
---: Waiting = { marker = boxes.Marker, edge = Number, is_rtl = Boolean, depth = Number }
+--: local Element = dom_tree.Element
+--: local BoxFragment = box_fragments.BoxFragment
+--: local Box = box_tree.Box
+-- Min-content and max-content width.
+--: WidthPair = { Number, Number }
+-- Width and height in CSS pixels.
+--: NaturalSize = { Number, Number }
+-- get_natural_size: nil if the element's image isn't available (yet).
+--: Options = { fonts = page_fonts.Fonts, has_quirky_line_height = Boolean, is_quirks_mode = Boolean, get_natural_size = Function({ Element }, { Optional(NaturalSize) }), get_formula_layout = Function({ Element, Style }, { formula_layout.Laid }) }
+-- A box around leaves. space_before_first_leaf: from the box's top edge to the leaf's. space_after_last_leaf: from the leaf's bottom edge
+-- to the box's.
+--: Container = { style = Style, element = Optional(Element), has_own_style = Boolean, x = Number, width = Number, space_before_first_leaf = Number, space_after_last_leaf = Number, first_leaf_index = Number, last_leaf_index = Number }
+-- space_above: from the bottom of the leaf before. containers: from the outermost to the innermost. first_text_block_index: greater than
+-- last_text_block_index if there's no text block. layout: returns a fragment with x relative to the page and y relative to the leaf's top.
+--: Leaf = { space_above = Number, x = Number, width = Number, containers = List(Container), layout = Function({}, { BoxFragment }), first_text_block_index = Number, last_text_block_index = Number, element = Optional(Element) }
+-- The parts of a set of adjoining margins, which collapse to the sum of the largest positive and the most negative one. largest_quirky: the
+-- largest margin from the quirks mode style sheet. ignores_quirky_margins: at the edge of <body> or of a table cell in quirks mode.
+--: CollapsedMargin = { largest_positive = Number, most_negative = Number, largest_quirky = Number, ignores_quirky_margins = Boolean }
+-- top_margin, bottom_margin: those that collapse with the container's margins, unless it contains them.
+--: Flow = { leaves = List(Leaf), containers = List(Container), pending_markers = List(PendingMarker), space_below = Number, top_margin = CollapsedMargin, bottom_margin = CollapsedMargin }
+-- layout_flow: gets the size of the viewport. layout_page: lays out all leaves at once in a width. get_formatting_context: by text block
+-- index.
+--: PageLayout = { layout_flow = Function({ Number, Number }, { Flow }), layout_page = Function({ Flow, Number }, { BoxFragment }), get_formatting_context = Function({ Number }, { inline_formatting.InlineFormattingContext }) }
+-- An outside marker that has to be placed at the first line box of its list item. edge_x: of the list item's border box. container_depth:
+-- the number of containers up to and including the list item.
+--: PendingMarker = { marker = box_tree.Marker, edge_x = Number, is_rtl = Boolean, container_depth = Number }
 
-local function sum(margin)
-	--: is(margin, Margin)
+local function get_margin_size(margin)
+	--: is(margin, CollapsedMargin)
 	--: returns(Number)
-	return (margin.is_edge and margin.more or max(margin.more, margin.usual)) + margin.less
+	return (margin.ignores_quirky_margins and margin.largest_positive or max(margin.largest_positive, margin.largest_quirky)) + margin.most_negative
 end
 
-local function none(is_edge)
-	--: is(is_edge, Boolean)
-	--: returns(Margin)
-	return { more = 0, less = 0, usual = 0, is_edge = is_edge }
+local function create_margin(ignores_quirky_margins)
+	--: is(ignores_quirky_margins, Boolean)
+	--: returns(CollapsedMargin)
+	return { largest_positive = 0, most_negative = 0, largest_quirky = 0, ignores_quirky_margins = ignores_quirky_margins }
 end
 
-local function join_all(margin, other)
-	--: is(margin, Margin); is(other, Margin)
+local function collapse_margins(margin, other)
+	--: is(margin, CollapsedMargin); is(other, CollapsedMargin)
 	--: returns()
-	margin.more, margin.less = max(margin.more, other.more), min(margin.less, other.less)
-	if not other.is_edge then margin.usual = max(margin.usual, other.usual) end
+	margin.largest_positive, margin.most_negative = max(margin.largest_positive, other.largest_positive), min(margin.most_negative, other.most_negative)
+	if not other.ignores_quirky_margins then margin.largest_quirky = max(margin.largest_quirky, other.largest_quirky) end
 end
 
-local function join(margin, value, is_usual)
-	--: is(margin, Margin); is(value, Number); is(is_usual, Boolean)
+local function add_margin(margin, value, is_quirky)
+	--: is(margin, CollapsedMargin); is(value, Number); is(is_quirky, Boolean)
 	--: returns()
-	if is_usual and value > 0 then margin.usual = max(margin.usual, value) elseif value > 0 then margin.more = max(margin.more, value) else margin.less = min(margin.less, value) end
+	if is_quirky and value > 0 then margin.largest_quirky = max(margin.largest_quirky, value) elseif value > 0 then margin.largest_positive = max(margin.largest_positive, value) else margin.most_negative = min(margin.most_negative, value) end
 end
 
-function M.layout_container_backgrounds(flow, number, h)
-	--: is(flow, Flow); is(number, Number); is(h, Number)
-	--: returns(List(Placed))
-	local out, leaf = {}, flow.leaves[number]
-	--: is(out, List(Placed))
-	if not leaf then return out end
-	for _, one in ipairs(leaf.around) do
-		local top, bottom = -leaf.above, h
-		if one.first == number then top = -one.before end
-		if one.last == number then bottom = h + one.after end
-		local own = placed.new(one.x, top, one.w, bottom - top)
-		own.style, own.element, own.has_top, own.has_bottom, own.is_visible = one.is_own and one.style or nil, one.element, one.first == number, one.last == number, one.style.is_visible
-		out[#out + 1] = own
+-- Returns the parts of the containers' boxes that are behind a leaf, relative to its top.
+function M.layout_container_backgrounds(flow, leaf_index, leaf_height)
+	--: is(flow, Flow); is(leaf_index, Number); is(leaf_height, Number)
+	--: returns(List(BoxFragment))
+	local fragments, leaf = {}, flow.leaves[leaf_index]
+	--: is(fragments, List(BoxFragment))
+	if not leaf then return fragments end
+	for _, container in ipairs(leaf.containers) do
+		local top, bottom = -leaf.space_above, leaf_height
+		if container.first_leaf_index == leaf_index then top = -container.space_before_first_leaf end
+		if container.last_leaf_index == leaf_index then bottom = leaf_height + container.space_after_last_leaf end
+		local fragment = box_fragments.create(container.x, top, container.width, bottom - top)
+		fragment.style, fragment.element, fragment.has_top_edge, fragment.has_bottom_edge, fragment.is_visible = container.has_own_style and container.style or nil, container.element, container.first_leaf_index == leaf_index, container.last_leaf_index == leaf_index, container.style.is_visible
+		fragments[#fragments + 1] = fragment
 	end
-	return out
+	return fragments
 end
 
--- What stands for a picture that isn't there.
-local function label_box(box, what)
-	--: is(box, Box); is(what, boxes.Replaced)
+-- Returns a box with the text alternative of a picture that isn't available.
+local function create_label_box(box, content)
+	--: is(box, Box); is(content, box_tree.ReplacedElement)
 	--: returns(Box)
-	local style = properties.create_inherited_style(box.style)
-	style.display = "block"
-	local lines = { discriminator = "lines", pieces = { { discriminator = "text", text = what.label, style = style, element = box.element, is_opaque = false } }, number = 0 }
-	--: is(lines, boxes.Lines)
-	return { style = style, element = nil, is_own = false, what = lines, marker = nil }
+	local label_style = properties.create_inherited_style(box.style)
+	label_style.display = "block"
+	local inline_content = { discriminator = "inline", items = { { discriminator = "text", text = content.label, style = label_style, element = box.element, is_wbr = false } }, text_block_index = 0 }
+	--: is(inline_content, box_tree.InlineContent)
+	return { style = label_style, element = nil, has_own_style = false, content = inline_content, marker = nil }
 end
 
--- What is in a box, without what is around it.
-local function bare(box)
+-- Returns an anonymous box with the content of a box, without margins, border and padding.
+local function create_content_box(box)
 	--: is(box, Box)
 	--: returns(Box)
-	return { style = box.style, element = nil, is_own = false, what = box.what, marker = nil }
+	return { style = box.style, element = nil, has_own_style = false, content = box.content, marker = nil }
 end
 
--- The same box, as wide as that, and without margins.
-local function held(box, w)
-	--: is(box, Box); is(w, Number)
+-- Returns a box with the same content and a fixed border box width, but without margins.
+local function create_fixed_width_box(box, width)
+	--: is(box, Box); is(width, Number)
 	--: returns(Box)
-	local own = properties.create_inherited_style(box.style)
-	for _, name in ipairs(properties.list_property_names()) do properties.copy_value(name, own, box.style) end
+	local fixed_style = properties.create_inherited_style(box.style)
+	for _, name in ipairs(properties.list_property_names()) do properties.copy_value(name, fixed_style, box.style) end
 	local none = { px = 0, percentage = 0 }
 	--: is(none, values.Length)
-	own.display, own.width, own.has_border_box, own.min_width, own.max_width, own.opacity, own.text_decorations = "inline-block", { px = w, percentage = 0 }, true, none, nil, box.style.opacity, box.style.text_decorations
-	own.margin_left, own.margin_right, own.margin_top, own.margin_bottom = none, none, none, none
-	return { style = own, element = box.element, is_own = true, what = box.what, marker = nil }
+	fixed_style.display, fixed_style.width, fixed_style.has_border_box, fixed_style.min_width, fixed_style.max_width, fixed_style.opacity, fixed_style.text_decorations = "inline-block", { px = width, percentage = 0 }, true, none, nil, box.style.opacity, box.style.text_decorations
+	fixed_style.margin_left, fixed_style.margin_right, fixed_style.margin_top, fixed_style.margin_bottom = none, none, none, none
+	return { style = fixed_style, element = box.element, has_own_style = true, content = box.content, marker = nil }
 end
 
-function M.new(boxed, options)
-	--: is(boxed, boxes.Tree); is(options, Options)
-	--: returns(Layer)
-	local prepared = weak_map()
-	--: is(prepared, Map(boxes.Lines, inline.Prepared))
-	local atom_places = weak_map()
-	--: is(atom_places, Map(inline.Atom, Placed))
-	local inside, atom_of, block_widths, inner_widths, thing
+function M.create(page_boxes, options)
+	--: is(page_boxes, box_tree.BoxTree); is(options, Options)
+	--: returns(PageLayout)
+	local formatting_contexts = weak_map()
+	--: is(formatting_contexts, Map(box_tree.InlineContent, inline_formatting.InlineFormattingContext))
+	local fragments_by_atomic_inline = weak_map()
+	--: is(fragments_by_atomic_inline, Map(inline_formatting.AtomicInline, BoxFragment))
+	local layout_contents, create_atomic_inline, measure_block, measure_contents, create_replaced_fragment
 
-	local function read(box, lines)
-		--: is(box, Box); is(lines, boxes.Lines)
-		--: returns(inline.Prepared)
-		local known = prepared[lines]
-		if known then return known end
-		local pieces = {}
-		--: is(pieces, List(inline.Piece))
-		for i, piece in ipairs(lines.pieces) do
-			if piece.discriminator == "atom" then pieces[i] = { discriminator = "atom", style = piece.style, element = piece.element, atom = atom_of(piece.box) } else pieces[i] = piece end
+	local function get_formatting_context(box, content)
+		--: is(box, Box); is(content, box_tree.InlineContent)
+		--: returns(inline_formatting.InlineFormattingContext)
+		local known_context = formatting_contexts[content]
+		if known_context then return known_context end
+		local items = {}
+		--: is(items, List(inline_formatting.InlineItem))
+		for i, item in ipairs(content.items) do
+			if item.discriminator == "atomic_inline" then items[i] = { discriminator = "atomic_inline", style = item.style, element = item.element, atomic_inline = create_atomic_inline(item.box) } else items[i] = item end
 		end
-		local made = inline.read(pieces, box.style, { fonts = options.fonts, is_old = options.is_old, language = boxes.language })
-		prepared[lines] = made
-		return made
+		local context = inline_formatting.create_formatting_context(items, box.style, { fonts = options.fonts, has_quirky_line_height = options.has_quirky_line_height, get_language = box_tree.get_language })
+		formatting_contexts[content] = context
+		return context
 	end
 
 	-- Sizes -------------------------------------------------------------------------------------------------------------------
 
-	-- A width or height with its border and padding. more: how much these are.
-	local function outer(style, length, of, more)
-		--: is(style, Style); is(length, values.Length); is(of, Number); is(more, Number)
+	-- Resolves a value of `width`, `height` or their min and max variants to the size of the border box.
+	local function resolve_border_box_size(style, length, percentage_base, border_and_padding)
+		--: is(style, Style); is(length, values.Length); is(percentage_base, Number); is(border_and_padding, Number)
 		--: returns(Number)
-		local own = placed.resolve_length(length, of)
-		return style.has_border_box and max(own, more) or max(0, own) + more
+		local resolved = box_fragments.resolve_length(length, percentage_base)
+		return style.has_border_box and max(resolved, border_and_padding) or max(0, resolved) + border_and_padding
 	end
 
-	-- Of something with a size of its own, with border and padding.
-	local function size_of(box, what, avail)
-		--: is(box, Box); is(what, boxes.Replaced); is(avail, Number)
+	-- Returns the border box size of a replaced element. available_width can be infinite.
+	local function get_replaced_size(box, content, available_width)
+		--: is(box, Box); is(content, box_tree.ReplacedElement); is(available_width, Number)
 		--: returns(Number, Number)
 		local style = box.style
-		local edges = placed.edges(style, avail)
-		local across, down = edges.left + edges.right, edges.top + edges.bottom
-		local natural, own, marker = nil, what.element.attributes, box.marker
-		--: is(natural, Optional(Two))
+		local edges = box_fragments.get_border_and_padding(style, available_width)
+		local horizontal_edges, vertical_edges = edges.left + edges.right, edges.top + edges.bottom
+		local natural_size, attributes, marker = nil, content.element.attributes, box.marker
+		--: is(natural_size, Optional(NaturalSize))
 		if marker then
-			local font = options.fonts.of(style.font_families, style.font_weight, style.is_italic)
-			local size = properties.get_used_font_size(style)
-			local metrics = font.metrics(size)
-			local is_arrow = marker.symbol == "open" or marker.symbol == "closed"
-			local w = is_arrow and size * 0.66 + size * 0.4 or floor((floor(metrics.ascent * 2 / 3) + 1) / 2) + 1 + floor(size)
-			return w, metrics.ascent + metrics.descent
+			local font = options.fonts.find_font(style.font_families, style.font_weight, style.is_italic)
+			local font_size = properties.get_used_font_size(style)
+			local metrics = font.get_metrics(font_size)
+			local is_arrow = marker.symbol == "disclosure-open" or marker.symbol == "disclosure-closed"
+			local symbol_width = is_arrow and font_size * 0.66 + font_size * 0.4 or floor((floor(metrics.ascent * 2 / 3) + 1) / 2) + 1 + floor(font_size)
+			return symbol_width, metrics.ascent + metrics.descent
 		end
-		if what.kind == "picture" then natural = options.picture(what.element)
-		elseif what.kind == "check" then natural = { 13, 13 }
-		elseif what.kind == "formula" then
-			local laid = options.formula(what.element, style)
-			return laid.w + across, laid.ascent + laid.descent + down
+		if content.replaced_kind == "picture" then natural_size = options.get_natural_size(content.element)
+		elseif content.replaced_kind == "checkbox" then natural_size = { 13, 13 }
+		elseif content.replaced_kind == "formula" then
+			local layout = options.get_formula_layout(content.element, style)
+			return layout.w + horizontal_edges, layout.ascent + layout.descent + vertical_edges
 		else
-			local w, h = tonumber((own.width or ""):match("^%s*([%d.]+)%s*p?x?%s*$") or ""), tonumber((own.height or ""):match("^%s*([%d.]+)%s*p?x?%s*$") or "")
-			natural = { w or 300, h or what.element.name == "audio" and 54 or 150 }
+			local attribute_width, attribute_height = tonumber((attributes.width or ""):match("^%s*([%d.]+)%s*p?x?%s*$") or ""), tonumber((attributes.height or ""):match("^%s*([%d.]+)%s*p?x?%s*$") or "")
+			natural_size = { attribute_width or 300, attribute_height or content.element.name == "audio" and 54 or 150 }
 		end
-		local width, height, least_width = style.width, style.height, style.min_width
+		local width, height, min_width = style.width, style.height, style.min_width
 		if height and height.percentage ~= 0 then height = nil end
-		if avail == huge then
+		if available_width == huge then
 			if width and width.percentage ~= 0 then width = nil end
-			if least_width.percentage ~= 0 then least_width = properties.ZERO end
+			if min_width.percentage ~= 0 then min_width = properties.ZERO end
 		end
-		local w = width and outer(style, width, avail, across) - across or nil
-		local h = height and outer(style, height, 0, down) - down or nil
-		if not natural then
-			-- Its label stands for it.
-			if not w or not h then
-				local label = inside(label_box(box, what), max(0, w or avail - across))
-				w, h = w or min(label.content_w, max(0, avail - across)), h or label.h
+		local content_width = width and resolve_border_box_size(style, width, available_width, horizontal_edges) - horizontal_edges or nil
+		local content_height = height and resolve_border_box_size(style, height, 0, vertical_edges) - vertical_edges or nil
+		if not natural_size then
+			-- The label determines the size.
+			if not content_width or not content_height then
+				local label = layout_contents(create_label_box(box, content), max(0, content_width or available_width - horizontal_edges))
+				content_width, content_height = content_width or min(label.content_width, max(0, available_width - horizontal_edges)), content_height or label.height
 			end
-			return w + across, h + down
+			return content_width + horizontal_edges, content_height + vertical_edges
 		end
-		local natural_w, natural_h = natural[1], natural[2]
-		local ratio = natural_h > 0 and natural_w > 0 and natural_w / natural_h or nil
-		local has_w, has_h = w ~= nil, h ~= nil
-		if not w then w = h and ratio and h * ratio or natural_w end
-		if not h then h = has_w and ratio and w / ratio or natural_h end
-		local least_w, least_h = outer(style, least_width, avail, across) - across, outer(style, style.min_height, 0, down) - down
-		local most_w = style.max_width and outer(style, style.max_width, avail, across) - across or huge
-		local most_h = style.max_height and style.max_height.percentage == 0 and outer(style, style.max_height, 0, down) - down or huge
-		if ratio and not has_w and not has_h then
-			-- CSS 2.2, 10.4: what is too big or too small keeps its shape.
-			local k = 1
-			if w > most_w then k = min(k, most_w / w) end
-			if h > most_h then k = min(k, most_h / h) end
-			if k == 1 then
-				if w < least_w and w > 0 then k = max(k, least_w / w) end
-				if h < least_h and h > 0 then k = max(k, least_h / h) end
+		local natural_width, natural_height = natural_size[1], natural_size[2]
+		local aspect_ratio = natural_height > 0 and natural_width > 0 and natural_width / natural_height or nil
+		local has_width, has_height = content_width ~= nil, content_height ~= nil
+		if not content_width then content_width = content_height and aspect_ratio and content_height * aspect_ratio or natural_width end
+		if not content_height then content_height = has_width and aspect_ratio and content_width / aspect_ratio or natural_height end
+		local min_content_width, min_content_height = resolve_border_box_size(style, min_width, available_width, horizontal_edges) - horizontal_edges, resolve_border_box_size(style, style.min_height, 0, vertical_edges) - vertical_edges
+		local max_content_width = style.max_width and resolve_border_box_size(style, style.max_width, available_width, horizontal_edges) - horizontal_edges or huge
+		local max_content_height = style.max_height and style.max_height.percentage == 0 and resolve_border_box_size(style, style.max_height, 0, vertical_edges) - vertical_edges or huge
+		if aspect_ratio and not has_width and not has_height then
+			-- Min and max sizes keep the aspect ratio (CSS 2.2, 10.4).
+			local factor = 1
+			if content_width > max_content_width then factor = min(factor, max_content_width / content_width) end
+			if content_height > max_content_height then factor = min(factor, max_content_height / content_height) end
+			if factor == 1 then
+				if content_width < min_content_width and content_width > 0 then factor = max(factor, min_content_width / content_width) end
+				if content_height < min_content_height and content_height > 0 then factor = max(factor, min_content_height / content_height) end
 			end
-			w, h = w * k, h * k
-		elseif ratio and not has_h then
-			w = max(least_w, min(w, most_w))
-			h = w / ratio
-		elseif ratio and not has_w then
-			h = max(least_h, min(h, most_h))
-			w = h * ratio
+			content_width, content_height = content_width * factor, content_height * factor
+		elseif aspect_ratio and not has_height then
+			content_width = max(min_content_width, min(content_width, max_content_width))
+			content_height = content_width / aspect_ratio
+		elseif aspect_ratio and not has_width then
+			content_height = max(min_content_height, min(content_height, max_content_height))
+			content_width = content_height * aspect_ratio
 		end
-		return max(least_w, min(w, most_w)) + across, max(least_h, min(h, most_h)) + down
+		return max(min_content_width, min(content_width, max_content_width)) + horizontal_edges, max(min_content_height, min(content_height, max_content_height)) + vertical_edges
 	end
 
-	local known_inner, known_outer = weak_map(), weak_map()
-	--: is(known_inner, Map(Box, Two)); is(known_outer, Map(Box, Two))
+	local content_widths_by_box, block_widths_by_box = weak_map(), weak_map()
+	--: is(content_widths_by_box, Map(Box, WidthPair)); is(block_widths_by_box, Map(Box, WidthPair))
 
-	-- How wide what is in a box is, at least and at most.
-	local made_tables = nil
-	--: is(made_tables, Optional(tables.Tables))
-	local function table_layer()
-		--: returns(tables.Tables)
-		local known = made_tables
-		if known then return known end
-		local made = tables.new({ inner_widths = inner_widths, inside = inside, block_widths = block_widths, block = function(box, width)
+	local table_layout = nil
+	--: is(table_layout, Optional(tables.TableLayout))
+	local function get_table_layout()
+		--: returns(tables.TableLayout)
+		local known_layout = table_layout
+		if known_layout then return known_layout end
+		local new_layout = tables.create({ measure_contents = measure_contents, layout_contents = layout_contents, measure_block = measure_block, layout_block = function(box, width)
 			--: is(box, Box); is(width, Number)
-			local blocks = { discriminator = "blocks", all = { box } }
-			--: is(blocks, boxes.Blocks)
-			return inside({ style = box.style, element = nil, is_own = false, what = blocks, marker = nil }, width)
+			local block_content = { discriminator = "block", boxes = { box } }
+			--: is(block_content, box_tree.BlockContent)
+			return layout_contents({ style = box.style, element = nil, has_own_style = false, content = block_content, marker = nil }, width)
 		end })
-		made_tables = made
-		return made
+		table_layout = new_layout
+		return new_layout
 	end
 
-	function inner_widths(box)
+	function measure_contents(box)
 		--: is(box, Box)
 		--: returns(Number, Number)
-		local known = known_inner[box]
-		if known then return known[1], known[2] end
-		local what, least, most = box.what, 0, 0
-		if what.discriminator == "lines" then least, most = read(box, what).widths()
-		elseif what.discriminator == "blocks" then
-			for _, one in ipairs(what.all) do
-				local a, b = block_widths(one)
-				least, most = max(least, a), max(most, b)
+		local known_widths = content_widths_by_box[box]
+		if known_widths then return known_widths[1], known_widths[2] end
+		local content, min_content_width, max_content_width = box.content, 0, 0
+		if content.discriminator == "inline" then min_content_width, max_content_width = get_formatting_context(box, content).measure()
+		elseif content.discriminator == "block" then
+			for _, child_box in ipairs(content.boxes) do
+				local child_min_width, child_max_width = measure_block(child_box)
+				min_content_width, max_content_width = max(min_content_width, child_min_width), max(max_content_width, child_max_width)
 			end
-		elseif what.discriminator == "table" then least, most = table_layer().widths(box)
+		elseif content.discriminator == "table" then min_content_width, max_content_width = get_table_layout().measure(box)
 		else
-			local w = size_of(box, what, huge)
-			least, most = w, w
+			local replaced_width = get_replaced_size(box, content, huge)
+			min_content_width, max_content_width = replaced_width, replaced_width
 		end
-		known_inner[box] = { least, most }
-		return least, most
+		content_widths_by_box[box] = { min_content_width, max_content_width }
+		return min_content_width, max_content_width
 	end
 
-	-- The same with all around it, margins included.
-	function block_widths(box)
+	-- Returns the min-content and max-content contribution of a box, with margins.
+	function measure_block(box)
 		--: is(box, Box)
 		--: returns(Number, Number)
-		local known = known_outer[box]
-		if known then return known[1], known[2] end
-		local style, what = box.style, box.what
-		if not box.is_own then return inner_widths(box) end
-		local least, most = inner_widths(box)
-		local margins = placed.resolve_length(style.margin_left, 0) + placed.resolve_length(style.margin_right, 0)
-		local is_thing, is_table = what.discriminator == "replaced", what.discriminator == "table"
-		if is_thing then
-			if style.width and style.width.percentage ~= 0 or style.max_width and style.max_width.percentage ~= 0 then least = 0 end
+		local known_widths = block_widths_by_box[box]
+		if known_widths then return known_widths[1], known_widths[2] end
+		local style, content = box.style, box.content
+		if not box.has_own_style then return measure_contents(box) end
+		local min_content_width, max_content_width = measure_contents(box)
+		local margins = box_fragments.resolve_length(style.margin_left, 0) + box_fragments.resolve_length(style.margin_right, 0)
+		local is_replaced, is_table = content.discriminator == "replaced", content.discriminator == "table"
+		if is_replaced then
+			if style.width and style.width.percentage ~= 0 or style.max_width and style.max_width.percentage ~= 0 then min_content_width = 0 end
 		elseif not is_table then
-			local edges = placed.edges(style, 0)
-			local more = edges.left + edges.right
-			least, most = least + more, most + more
+			local edges = box_fragments.get_border_and_padding(style, 0)
+			local border_and_padding = edges.left + edges.right
+			min_content_width, max_content_width = min_content_width + border_and_padding, max_content_width + border_and_padding
 			local width = style.width
 			if width and width.percentage == 0 then
-				least = outer(style, width, 0, more)
-				most = least
+				min_content_width = resolve_border_box_size(style, width, 0, border_and_padding)
+				max_content_width = min_content_width
 			end
 		end
-		if not is_thing then
-			local more = placed.edges(style, 0)
-			local highest = style.max_width
-			if highest and highest.percentage == 0 then
-				local own = outer(style, highest, 0, more.left + more.right)
-				least, most = min(least, own), min(most, own)
+		if not is_replaced then
+			local border_and_padding = box_fragments.get_border_and_padding(style, 0)
+			local max_width = style.max_width
+			if max_width and max_width.percentage == 0 then
+				local resolved = resolve_border_box_size(style, max_width, 0, border_and_padding.left + border_and_padding.right)
+				min_content_width, max_content_width = min(min_content_width, resolved), min(max_content_width, resolved)
 			end
 			if style.min_width.percentage == 0 and style.min_width.px > 0 then
-				local own = outer(style, style.min_width, 0, more.left + more.right)
-				least, most = max(least, own), max(most, own)
+				local resolved = resolve_border_box_size(style, style.min_width, 0, border_and_padding.left + border_and_padding.right)
+				min_content_width, max_content_width = max(min_content_width, resolved), max(max_content_width, resolved)
 			end
 		end
-		least, most = max(0, least + margins), max(0, most + margins)
-		known_outer[box] = { least, most }
-		return least, most
+		min_content_width, max_content_width = max(0, min_content_width + margins), max(0, max_content_width + margins)
+		block_widths_by_box[box] = { min_content_width, max_content_width }
+		return min_content_width, max_content_width
 	end
 
-	-- How high the line of a marker is, and where its baseline is in there.
-	local function line_of(style)
+	-- Returns the height of a marker's line box and the baseline's distance from its top.
+	local function get_marker_line(style)
 		--: is(style, Style)
 		--: returns(Number, Number)
-		local size = properties.get_used_font_size(style)
-		local metrics = options.fonts.of(style.font_families, style.font_weight, style.is_italic).metrics(size)
-		local tallest = style.line_height_px or style.line_height_factor and style.line_height_factor * size or metrics.ascent + metrics.descent + floor(metrics.gap + 0.5)
-		return tallest, metrics.ascent + floor((tallest - metrics.ascent - metrics.descent) / 2)
+		local font_size = properties.get_used_font_size(style)
+		local metrics = options.fonts.find_font(style.font_families, style.font_weight, style.is_italic).get_metrics(font_size)
+		local line_height = style.line_height_px or style.line_height_factor and style.line_height_factor * font_size or metrics.ascent + metrics.descent + floor(metrics.line_gap + 0.5)
+		return line_height, metrics.ascent + floor((line_height - metrics.ascent - metrics.descent) / 2)
 	end
 
-	-- What stands before list items, beside a leaf.
-	local function put_markers(into, markers, baseline)
-		--: is(into, Placed); is(markers, List(Waiting)); is(baseline, Number)
+	-- Adds outside markers to the fragment that has the first line box of the list item.
+	local function add_markers(fragment, markers, baseline)
+		--: is(fragment, BoxFragment); is(markers, List(PendingMarker)); is(baseline, Number)
 		--: returns()
-		for _, one in ipairs(markers) do
-			local marker, style = one.marker, one.marker.style
+		for _, pending_marker in ipairs(markers) do
+			local marker, style = pending_marker.marker, pending_marker.marker.style
 			if marker.symbol == "" then
-				local text = inline.read({ { discriminator = "text", text = marker.text, style = style, element = nil, is_opaque = false } }, style, { fonts = options.fonts, is_old = false, language = boxes.language })
-				local laid = text.lay(huge)
-				local own = placed.new(0, baseline - (laid.first or 0), laid.w, laid.h)
-				local wide = 0
-				for _, line in ipairs(laid.lines) do for _, bit in ipairs(line.texts) do wide = max(wide, bit.x + bit.w) end end
-				own.x = one.is_rtl and one.edge - into.x or one.edge - into.x - wide
-				local content = { discriminator = "lines", laid = laid, number = 0, atoms = {} }
-				--: is(content, placed.LinesIn)
-				own.content, own.style, own.is_visible = content, nil, style.is_visible
-				into.children[#into.children + 1] = own
+				local formatting_context = inline_formatting.create_formatting_context({ { discriminator = "text", text = marker.text, style = style, element = nil, is_wbr = false } }, style, { fonts = options.fonts, has_quirky_line_height = false, get_language = box_tree.get_language })
+				local inline_layout = formatting_context.layout(huge)
+				local marker_fragment = box_fragments.create(0, baseline - (inline_layout.first_baseline or 0), inline_layout.content_width, inline_layout.height)
+				local text_width = 0
+				for _, line in ipairs(inline_layout.lines) do for _, text_fragment in ipairs(line.text_fragments) do text_width = max(text_width, text_fragment.x + text_fragment.width) end end
+				marker_fragment.x = pending_marker.is_rtl and pending_marker.edge_x - fragment.x or pending_marker.edge_x - fragment.x - text_width
+				local content = { discriminator = "inline", inline_layout = inline_layout, text_block_index = 0, fragments_by_atomic_inline = {} }
+				--: is(content, box_fragments.InlineFragments)
+				marker_fragment.content, marker_fragment.style, marker_fragment.is_visible = content, nil, style.is_visible
+				fragment.children[#fragment.children + 1] = marker_fragment
 			else
-				local font, size = options.fonts.of(style.font_families, style.font_weight, style.is_italic), properties.get_used_font_size(style)
-				local ascent = font.metrics(size).ascent
-				local is_arrow = marker.symbol == "open" or marker.symbol == "closed"
-				local back = is_arrow and size * 0.66 + 8 or floor(ascent * 2 / 3) + 8
-				local own = placed.new(one.is_rtl and one.edge - into.x + back - floor((floor(ascent * 2 / 3) + 1) / 2) - 2 or one.edge - into.x - back, baseline, size, 0)
-				local content = { discriminator = "symbol", name = marker.symbol }
-				--: is(content, placed.Symbol)
-				own.content, own.is_visible = content, style.is_visible
-				local bare = properties.create_inherited_style(style)
-				own.style = bare
-				into.children[#into.children + 1] = own
+				local font, font_size = options.fonts.find_font(style.font_families, style.font_weight, style.is_italic), properties.get_used_font_size(style)
+				local ascent = font.get_metrics(font_size).ascent
+				local is_arrow = marker.symbol == "disclosure-open" or marker.symbol == "disclosure-closed"
+				local distance = is_arrow and font_size * 0.66 + 8 or floor(ascent * 2 / 3) + 8
+				local marker_fragment = box_fragments.create(pending_marker.is_rtl and pending_marker.edge_x - fragment.x + distance - floor((floor(ascent * 2 / 3) + 1) / 2) - 2 or pending_marker.edge_x - fragment.x - distance, baseline, font_size, 0)
+				local content = { discriminator = "marker_symbol", symbol = marker.symbol }
+				--: is(content, box_fragments.MarkerSymbol)
+				marker_fragment.content, marker_fragment.is_visible = content, style.is_visible
+				local marker_style = properties.create_inherited_style(style)
+				marker_fragment.style = marker_style
+				fragment.children[#fragment.children + 1] = marker_fragment
 			end
 		end
 	end
 
-	-- Rows of leaves ----------------------------------------------------------------------------------------------------------
+	-- Leaves ------------------------------------------------------------------------------------------------------------------
 
-	local place
+	local layout_leaves
 
-	local function numbers(box)
+	local function get_text_block_range(box)
 		--: is(box, Box)
 		--: returns(Number, Number)
-		local from, to, what = huge, 0, box.what
-		if what.discriminator == "lines" then
-			from, to = what.number, what.number
-			for _, piece in ipairs(what.pieces) do
-				if piece.discriminator == "atom" then
-					local _, last = numbers(piece.box)
-					to = max(to, last)
+		local first, last_index, content = huge, 0, box.content
+		if content.discriminator == "inline" then
+			first, last_index = content.text_block_index, content.text_block_index
+			for _, item in ipairs(content.items) do
+				if item.discriminator == "atomic_inline" then
+					local _, last_in_item = get_text_block_range(item.box)
+					last_index = max(last_index, last_in_item)
 				else end
 			end
-		elseif what.discriminator == "blocks" then
-			for _, one in ipairs(what.all) do
-				local a, b = numbers(one)
-				from, to = min(from, a), max(to, b)
+		elseif content.discriminator == "block" then
+			for _, child_box in ipairs(content.boxes) do
+				local child_first, child_last = get_text_block_range(child_box)
+				first, last_index = min(first, child_first), max(last_index, child_last)
 			end
-		elseif what.discriminator == "table" then
-			for _, one in ipairs(what.captions) do
-				local a, b = numbers(one)
-				from, to = min(from, a), max(to, b)
+		elseif content.discriminator == "table" then
+			for _, caption in ipairs(content.captions) do
+				local caption_first, caption_last = get_text_block_range(caption)
+				first, last_index = min(first, caption_first), max(last_index, caption_last)
 			end
-			for _, group in ipairs(what.groups) do
+			for _, group in ipairs(content.row_groups) do
 				for _, row in ipairs(group.rows) do
 					for _, cell in ipairs(row.cells) do
-						local a, b = numbers(cell.box)
-						from, to = min(from, a), max(to, b)
+						local cell_first, cell_last = get_text_block_range(cell.box)
+						first, last_index = min(first, cell_first), max(last_index, cell_last)
 					end
 				end
 			end
-		else return from, to end
-		return from, to
+		else return first, last_index end
+		return first, last_index
 	end
 
-	-- Whether a box holds the margins of what is in it.
-	local function holds(style)
+	-- Whether the margins of a box's children don't collapse with its own.
+	local function contains_margins(style)
 		--: is(style, Style)
 		--: returns(Boolean)
 		return style.display == "flow-root" or style.overflow_x ~= "visible" and style.overflow_x ~= "clip" or style.overflow_y ~= "visible" and style.overflow_y ~= "clip" or style.display:find("^table") ~= nil or style.display == "inline-block"
 	end
 
-	local function edge_of(box)
+	local function get_quirky_margin_container(box)
 		--: is(box, Box)
 		--: returns(String)
-		local name = options.is_quirky and box.element and box.element.name or ""
+		local name = options.is_quirks_mode and box.element and box.element.name or ""
 		return name == "body" and name or (name == "td" or name == "th") and "cell" or ""
 	end
 
-	-- Lays out what is in a box, as a row of leaves in a width; only what comes one after another, not what is in the leaves. tall: how
-	-- high the box is, if that is known. markers: that stand beside its first line.
-	-- edge: what this is the inside of, if usual margins don't count at its edge: "body", "cell", or ""
-	local function flow_of(all, width, tall, around, markers, edge)
-		--: is(edge, String); is(all, List(Box)); is(width, Number); is(tall, Optional(Number)); is(around, Style); is(markers, List(Waiting))
+	-- Creates the leaves for boxes, without laying out their contents. containing_block_height: nil if it depends on the content. markers:
+	-- pending ones for the first line box. quirky_margin_container: "body" or "cell" if quirky margins are ignored at its edges, otherwise
+	-- "".
+	local function create_flow(child_boxes, width, containing_block_height, containing_style, markers, quirky_margin_container)
+		--: is(quirky_margin_container, String); is(child_boxes, List(Box)); is(width, Number); is(containing_block_height, Optional(Number)); is(containing_style, Style); is(markers, List(PendingMarker))
 		--: returns(Flow)
-		local flow = { leaves = {}, containers = {}, waiting = {}, below = 0, lead = none(false), trail = none(false) }
+		local flow = { leaves = {}, containers = {}, pending_markers = {}, space_below = 0, top_margin = create_margin(false), bottom_margin = create_margin(false) }
 		--: is(flow, Flow)
 		local leaves = flow.leaves
-		local offset, margin, is_solid = 0, none(edge ~= ""), false
-		--: is(margin, Margin)
-		--: Open = { container = Container, top = Optional(Number), has_leaf = Boolean }
-		local open = {}
-		--: is(open, List(Open))
+		local offset, margin, has_top_edge = 0, create_margin(quirky_margin_container ~= ""), false
+		--: is(margin, CollapsedMargin)
+		--: Open = { container = Container, y = Optional(Number), has_leaf = Boolean }
+		local open_containers = {}
+		--: is(open_containers, List(Open))
 
-		local function settle()
-			if is_solid then offset = offset + sum(margin) else flow.lead = margin end
-			margin, is_solid = none(false), true
-			for _, one in ipairs(open) do one.top = one.top or offset end
+		local function finish_margin()
+			if has_top_edge then offset = offset + get_margin_size(margin) else flow.top_margin = margin end
+			margin, has_top_edge = create_margin(false), true
+			for _, open_container in ipairs(open_containers) do open_container.y = open_container.y or offset end
 		end
-		-- If there's no line in it (from is behind to), a marker waits for the next one.
-		local function add_leaf(x, w, from, to, element, lay)
-			--: is(x, Number); is(w, Number); is(from, Number); is(to, Number); is(element, Optional(Element)); is(lay, Function({}, { Placed }))
+		-- Markers stay pending if the leaf has no text block.
+		local function add_leaf(x, leaf_width, first_text_block_index, last_text_block_index, element, layout)
+			--: is(x, Number); is(leaf_width, Number); is(first_text_block_index, Number); is(last_text_block_index, Number); is(element, Optional(Element)); is(layout, Function({}, { BoxFragment }))
 			--: returns()
-			settle()
-			local containers, known = {}, nil
-			--: is(containers, List(Container)); is(known, Optional(Placed))
-			local number = #leaves + 1
-			for i, one in ipairs(open) do
-				local own = one.container
-				containers[i] = own
-				if not one.has_leaf then own.before, own.first, one.has_leaf = offset - (one.top or 0), number, true end
-				own.last = number
+			finish_margin()
+			local leaf_containers, known_fragment = {}, nil
+			--: is(leaf_containers, List(Container)); is(known_fragment, Optional(BoxFragment))
+			local leaf_index = #leaves + 1
+			for i, open_container in ipairs(open_containers) do
+				local container = open_container.container
+				leaf_containers[i] = container
+				if not open_container.has_leaf then container.space_before_first_leaf, container.first_leaf_index, open_container.has_leaf = offset - (open_container.y or 0), leaf_index, true end
+				container.last_leaf_index = leaf_index
 			end
-			local beside = {}
-			--: is(beside, List(Waiting))
-			if from <= to then beside, markers = markers, beside end
-			leaves[number] = { above = offset, x = x, w = w, around = containers, from = from, to = to, element = element, lay = function()
-				local own = known or lay()
-				if not known then
-					local down = 0
-					local first = own.first or own.h
-					for i = #beside, 1, -1 do
-						local one = beside[i]
-						if one then
-							-- What is right in the item goes down until the baselines are the same.
-							local _, ascent = line_of(one.marker.style)
-							local child = containers[one.depth + 1]
-							local more = max(0, ascent - first - down - (child and child.before or 0))
-							down = down + more
-							for k = one.depth + 1, #containers do
-								local inner = containers[k]
-								if inner then inner.before = inner.before - more end
+			local leaf_markers = {}
+			--: is(leaf_markers, List(PendingMarker))
+			if first_text_block_index <= last_text_block_index then leaf_markers, markers = markers, leaf_markers end
+			leaves[leaf_index] = { space_above = offset, x = x, width = leaf_width, containers = leaf_containers, first_text_block_index = first_text_block_index, last_text_block_index = last_text_block_index, element = element, layout = function()
+				local fragment = known_fragment or layout()
+				if not known_fragment then
+					local marker_shift = 0
+					local first_baseline = fragment.first_baseline or fragment.height
+					for i = #leaf_markers, 1, -1 do
+						local pending_marker = leaf_markers[i]
+						if pending_marker then
+							-- Move the list item's content down until its baseline is at the marker's.
+							local _, marker_ascent = get_marker_line(pending_marker.marker.style)
+							local inner_container = leaf_containers[pending_marker.container_depth + 1]
+							local excess = max(0, marker_ascent - first_baseline - marker_shift - (inner_container and inner_container.space_before_first_leaf or 0))
+							marker_shift = marker_shift + excess
+							for container_index = pending_marker.container_depth + 1, #leaf_containers do
+								local nested_container = leaf_containers[container_index]
+								if nested_container then nested_container.space_before_first_leaf = nested_container.space_before_first_leaf - excess end
 							end
 						end
 					end
-					if down > 0 then
-						local lower = placed.new(own.x, 0, own.w, own.h + down)
-						lower.children[1], own.x, own.y = own, 0, down
-						lower.first, lower.last = first + down, own.last and own.last + down
-						own, first = lower, first + down
+					if marker_shift > 0 then
+						local shifted_fragment = box_fragments.create(fragment.x, 0, fragment.width, fragment.height + marker_shift)
+						shifted_fragment.children[1], fragment.x, fragment.y = fragment, 0, marker_shift
+						shifted_fragment.first_baseline, shifted_fragment.last_baseline = first_baseline + marker_shift, fragment.last_baseline and fragment.last_baseline + marker_shift
+						fragment, first_baseline = shifted_fragment, first_baseline + marker_shift
 					end
-					known = own
-					if #beside > 0 then put_markers(own, beside, first) end
+					known_fragment = fragment
+					if #leaf_markers > 0 then add_markers(fragment, leaf_markers, first_baseline) end
 				end
-				return own
+				return fragment
 			end }
 			offset = 0
 		end
 
-		local function add(box, x, wide, high, outside)
-			--: is(box, Box); is(x, Number); is(wide, Number); is(high, Optional(Number)); is(outside, Style)
+		local function add_box(box, x, containing_width, containing_height, parent_style)
+			--: is(box, Box); is(x, Number); is(containing_width, Number); is(containing_height, Optional(Number)); is(parent_style, Style)
 			--: returns()
-			local style, what = box.style, box.what
-			if not box.is_own then
-				if what.discriminator == "lines" then
-					local from, to = numbers(box)
-					add_leaf(x, wide, from, to, nil, function()
-						local own = inside(box, wide)
-						own.x = x
-						return own
+			local style, box_content = box.style, box.content
+			if not box.has_own_style then
+				if box_content.discriminator == "inline" then
+					local first_text_block_index, last_text_block_index = get_text_block_range(box)
+					add_leaf(x, containing_width, first_text_block_index, last_text_block_index, nil, function()
+						local fragment = layout_contents(box, containing_width)
+						fragment.x = x
+						return fragment
 					end)
-				elseif what.discriminator == "blocks" then for _, one in ipairs(what.all) do add(one, x, wide, high, outside) end else end
+				elseif box_content.discriminator == "block" then for _, child_box in ipairs(box_content.boxes) do add_box(child_box, x, containing_width, containing_height, parent_style) end else end
 				return
 			end
-			local edges = placed.edges(style, wide)
-			local across, down = edges.left + edges.right, edges.top + edges.bottom
-			local left, right = style.margin_left and placed.resolve_length(style.margin_left, wide), style.margin_right and placed.resolve_length(style.margin_right, wide)
-			local room = wide - (left or 0) - (right or 0)
-			-- How wide it is.
-			local w, h = room, 0
-			local is_simple = left ~= nil and right ~= nil and not outside.aligns_descendant_blocks and not outside.is_rtl
-			if what.discriminator == "table" then
-				-- Where it is may not depend on that, and it means to look at all that is in it.
-				if not is_simple then w = table_layer().width(box, room) end
-			elseif what.discriminator == "replaced" then w, h = size_of(box, what, wide)
+			local edges = box_fragments.get_border_and_padding(style, containing_width)
+			local horizontal_edges, vertical_edges = edges.left + edges.right, edges.top + edges.bottom
+			local margin_left, margin_right = style.margin_left and box_fragments.resolve_length(style.margin_left, containing_width), style.margin_right and box_fragments.resolve_length(style.margin_right, containing_width)
+			local available_width = containing_width - (margin_left or 0) - (margin_right or 0)
+			-- The width.
+			local border_box_width, replaced_height = available_width, 0
+			local fills_available_width = margin_left ~= nil and margin_right ~= nil and not parent_style.aligns_descendant_blocks and not parent_style.is_rtl
+			if box_content.discriminator == "table" then
+				-- Calculating the width needs the content of all cells, so skip that if the position doesn't depend on it.
+				if not fills_available_width then border_box_width = get_table_layout().get_used_width(box, available_width) end
+			elseif box_content.discriminator == "replaced" then border_box_width, replaced_height = get_replaced_size(box, box_content, containing_width)
 			else
-				w = style.width and outer(style, style.width, wide, across) or max(across, room)
-				local highest = style.max_width
-				if highest then w = min(w, outer(style, highest, wide, across)) end
-				w = max(w, outer(style, style.min_width, wide, across))
+				border_box_width = style.width and resolve_border_box_size(style, style.width, containing_width, horizontal_edges) or max(horizontal_edges, available_width)
+				local max_width = style.max_width
+				if max_width then border_box_width = min(border_box_width, resolve_border_box_size(style, max_width, containing_width, horizontal_edges)) end
+				border_box_width = max(border_box_width, resolve_border_box_size(style, style.min_width, containing_width, horizontal_edges))
 			end
-			-- Where it is.
-			local free = wide - w - (left or 0) - (right or 0)
-			local at = x + (left or 0)
-			if not left and not right then at = x + max(0, free / 2)
-			elseif not left then at = x + max(0, free)
-			elseif right and free ~= 0 then
-				if outside.aligns_descendant_blocks then
-					if outside.text_align == "center" then at = at + max(0, free / 2) elseif outside.text_align == "right" then at = at + max(0, free) end
-				elseif outside.is_rtl then at = at + free end
-			elseif not right and outside.is_rtl and free < 0 then at = at + free end
-			-- MathML Core, 2.1.2: one that stands alone is in the middle.
+			-- The horizontal position.
+			local free_width = containing_width - border_box_width - (margin_left or 0) - (margin_right or 0)
+			local border_box_x = x + (margin_left or 0)
+			if not margin_left and not margin_right then border_box_x = x + max(0, free_width / 2)
+			elseif not margin_left then border_box_x = x + max(0, free_width)
+			elseif margin_right and free_width ~= 0 then
+				if parent_style.aligns_descendant_blocks then
+					if parent_style.text_align == "center" then border_box_x = border_box_x + max(0, free_width / 2) elseif parent_style.text_align == "right" then border_box_x = border_box_x + max(0, free_width) end
+				elseif parent_style.is_rtl then border_box_x = border_box_x + free_width end
+			elseif not margin_right and parent_style.is_rtl and free_width < 0 then border_box_x = border_box_x + free_width end
+			-- A block-level formula is centered (MathML Core, 2.1.2).
 			local is_formula = false
-			if what.discriminator == "replaced" then is_formula = what.kind == "formula" else end
-			if is_formula and is_simple then at = at + max(0, free / 2) end
+			if box_content.discriminator == "replaced" then is_formula = box_content.replaced_kind == "formula" else end
+			if is_formula and fills_available_width then border_box_x = border_box_x + max(0, free_width / 2) end
 
-			join(margin, placed.resolve_length(style.margin_top, wide), style.has_quirky_margin_top)
+			add_margin(margin, box_fragments.resolve_length(style.margin_top, containing_width), style.has_quirky_margin_top)
 			local marker = box.marker
 			if marker then
-				local one = { marker = marker, edge = style.is_rtl and at + w or at, is_rtl = style.is_rtl, depth = #open + 1 }
-				--: is(one, Waiting)
-				markers[#markers + 1] = one
+				local pending_marker = { marker = marker, edge_x = style.is_rtl and border_box_x + border_box_width or border_box_x, is_rtl = style.is_rtl, container_depth = #open_containers + 1 }
+				--: is(pending_marker, PendingMarker)
+				markers[#markers + 1] = pending_marker
 			end
 
 			local height = style.height
-			if height and height.percentage ~= 0 and not high then height = nil end
-			local is_whole = what.discriminator == "table" or what.discriminator == "replaced" or height ~= nil or style.min_height.px > 0 or style.min_height.percentage > 0 and high ~= nil or style.max_height ~= nil or style.opacity < 1 or holds(style)
-			if is_whole then
-				local from, to = numbers(box)
-				if what.discriminator == "table" then
-					add_leaf(at, w, from, to, box.element, function()
-						local own = table_layer().lay(box, room)
-						own.x, own.opacity = at, style.opacity
-						return own
+			if height and height.percentage ~= 0 and not containing_height then height = nil end
+			local is_leaf = box_content.discriminator == "table" or box_content.discriminator == "replaced" or height ~= nil or style.min_height.px > 0 or style.min_height.percentage > 0 and containing_height ~= nil or style.max_height ~= nil or style.opacity < 1 or contains_margins(style)
+			if is_leaf then
+				local first_text_block_index, last_text_block_index = get_text_block_range(box)
+				if box_content.discriminator == "table" then
+					add_leaf(border_box_x, border_box_width, first_text_block_index, last_text_block_index, box.element, function()
+						local fragment = get_table_layout().layout(box, available_width)
+						fragment.x, fragment.opacity = border_box_x, style.opacity
+						return fragment
 					end)
-				elseif what.discriminator == "replaced" then
-					add_leaf(at, w, from, to, box.element, function()
-						local own = thing(box, what, w, h, wide)
-						own.x = at
-						return own
+				elseif box_content.discriminator == "replaced" then
+					add_leaf(border_box_x, border_box_width, first_text_block_index, last_text_block_index, box.element, function()
+						local fragment = create_replaced_fragment(box, box_content, border_box_width, replaced_height, containing_width)
+						fragment.x = border_box_x
+						return fragment
 					end)
 				else
-					local own_h = height and outer(style, height, high or 0, down) or nil
-					local least, most = outer(style, style.min_height, high or 0, down), style.max_height and (style.max_height.percentage == 0 or high) and outer(style, style.max_height, high or 0, down) or huge
-					if not (style.min_height.px > 0 or style.min_height.percentage > 0 and high) then least = 0 end
-					local is_holding = holds(style)
-					local beside = {}
-					--: is(beside, List(Waiting))
+					local specified_height = height and resolve_border_box_size(style, height, containing_height or 0, vertical_edges) or nil
+					local min_height, max_height = resolve_border_box_size(style, style.min_height, containing_height or 0, vertical_edges), style.max_height and (style.max_height.percentage == 0 or containing_height) and resolve_border_box_size(style, style.max_height, containing_height or 0, vertical_edges) or huge
+					if not (style.min_height.px > 0 or style.min_height.percentage > 0 and containing_height) then min_height = 0 end
+					local has_contained_margins = contains_margins(style)
+					local own_markers = {}
+					--: is(own_markers, List(PendingMarker))
 					if marker then
-						-- The one that was put there above.
+						-- The marker that was added above.
 						table.remove(markers)
-						local own = { marker = marker, edge = (style.is_rtl and w or 0) - edges.left, is_rtl = style.is_rtl, depth = 0 }
-						--: is(own, Waiting)
-						beside[1] = own
+						local own_marker = { marker = marker, edge_x = (style.is_rtl and border_box_width or 0) - edges.left, is_rtl = style.is_rtl, container_depth = 0 }
+						--: is(own_marker, PendingMarker)
+						own_markers[1] = own_marker
 					end
-					local inner = flow_of({ bare(box) }, w - across, own_h and max(0, max(least, min(own_h, most)) - down) or nil, style, beside, edge_of(box))
-					if #inner.leaves == 0 and not marker and not is_holding and down == 0 and least == 0 and (own_h or 0) == 0 then
-						-- Nothing is in it: the margins above and below are one.
-						for _, one in ipairs({ inner.lead, inner.trail }) do
-							join_all(margin, one)
+					local inner_flow = create_flow({ create_content_box(box) }, border_box_width - horizontal_edges, specified_height and max(0, max(min_height, min(specified_height, max_height)) - vertical_edges) or nil, style, own_markers, get_quirky_margin_container(box))
+					if #inner_flow.leaves == 0 and not marker and not has_contained_margins and vertical_edges == 0 and min_height == 0 and (specified_height or 0) == 0 then
+						-- The top and bottom margin of an empty box collapse.
+						for _, inner_margin in ipairs({ inner_flow.top_margin, inner_flow.bottom_margin }) do
+							collapse_margins(margin, inner_margin)
 						end
-						join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_quirky_margin_bottom)
+						add_margin(margin, box_fragments.resolve_length(style.margin_bottom, containing_width), style.has_quirky_margin_bottom)
 						return
 					end
-					local lead, trail = not is_holding and edges.top == 0, not is_holding and edges.bottom == 0
-					if lead then
-						join_all(margin, inner.lead)
+					local collapses_top, collapses_bottom = not has_contained_margins and edges.top == 0, not has_contained_margins and edges.bottom == 0
+					if collapses_top then
+						collapse_margins(margin, inner_flow.top_margin)
 					end
-					add_leaf(at, w, from, to, box.element, function()
-						local content = place(inner, w - across, not lead, not trail)
-						local tallest = max(least, min(own_h or content.h + down, most))
-						local own = placed.new(at, 0, w, tallest)
-						own.style, own.element, own.opacity, own.is_visible = style, box.element, style.opacity, style.is_visible
-						own.is_cut = style.overflow_x ~= "visible" or style.overflow_y ~= "visible"
-						content.x, content.y = edges.left, edges.top
-						own.children[1] = content
-						if #inner.waiting > 0 then
-							-- There is no line in the item.
-							local line, ascent = line_of(style)
-							if not own_h then own.h = max(own.h, min(line + down, most)) end
-							put_markers(content, inner.waiting, ascent)
+					add_leaf(border_box_x, border_box_width, first_text_block_index, last_text_block_index, box.element, function()
+						local content_fragment = layout_leaves(inner_flow, border_box_width - horizontal_edges, not collapses_top, not collapses_bottom)
+						local border_box_height = max(min_height, min(specified_height or content_fragment.height + vertical_edges, max_height))
+						local fragment = box_fragments.create(border_box_x, 0, border_box_width, border_box_height)
+						fragment.style, fragment.element, fragment.opacity, fragment.is_visible = style, box.element, style.opacity, style.is_visible
+						fragment.clips_overflow = style.overflow_x ~= "visible" or style.overflow_y ~= "visible"
+						content_fragment.x, content_fragment.y = edges.left, edges.top
+						fragment.children[1] = content_fragment
+						if #inner_flow.pending_markers > 0 then
+							-- The list item has no line box.
+							local line_height, ascent = get_marker_line(style)
+							if not specified_height then fragment.height = max(fragment.height, min(line_height + vertical_edges, max_height)) end
+							add_markers(content_fragment, inner_flow.pending_markers, ascent)
 						end
-						own.first, own.last = content.first and content.first + edges.top, content.last and content.last + edges.top
-						-- The last baseline of what could scroll is the edge of its margin (CSS Align 3, 9.1).
-						if style.overflow_x ~= "visible" and style.overflow_x ~= "clip" then own.last = tallest + placed.resolve_length(style.margin_bottom, wide) end
-						return own
+						fragment.first_baseline, fragment.last_baseline = content_fragment.first_baseline and content_fragment.first_baseline + edges.top, content_fragment.last_baseline and content_fragment.last_baseline + edges.top
+						-- The last baseline of a scroll container is its bottom margin edge (CSS Align 3, 9.1).
+						if style.overflow_x ~= "visible" and style.overflow_x ~= "clip" then fragment.last_baseline = border_box_height + box_fragments.resolve_length(style.margin_bottom, containing_width) end
+						return fragment
 					end)
-					if trail and not own_h then
-						join_all(margin, inner.trail)
+					if collapses_bottom and not specified_height then
+						collapse_margins(margin, inner_flow.bottom_margin)
 					end
 				end
-				join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_quirky_margin_bottom)
+				add_margin(margin, box_fragments.resolve_length(style.margin_bottom, containing_width), style.has_quirky_margin_bottom)
 				return
 			end
 
-			local container = { style = style, element = box.element, is_own = true, x = at, w = w, before = 0, after = 0, first = 0, last = 0 }
+			local container = { style = style, element = box.element, has_own_style = true, x = border_box_x, width = border_box_width, space_before_first_leaf = 0, space_after_last_leaf = 0, first_leaf_index = 0, last_leaf_index = 0 }
 			--: is(container, Container)
-			local new = { container = container, top = nil, has_leaf = false }
-			--: is(new, Open)
-			local place = #open + 1
-			open[place] = new
-			local mine = open[place]
-			-- The outermost one holds the margins of what's in it, but can be laid out piece by piece all the same.
-			local is_root = box == boxed.root
+			local new_container = { container = container, y = nil, has_leaf = false }
+			--: is(new_container, Open)
+			local container_index = #open_containers + 1
+			open_containers[container_index] = new_container
+			local open_container = open_containers[container_index]
+			-- The root box contains the margins of its children, but isn't a leaf.
+			local is_root = box == page_boxes.root
 			if edges.top > 0 or is_root then
-				settle()
+				finish_margin()
 				offset = offset + edges.top
 			end
-			if not margin.is_edge and edge_of(box) ~= "" then margin.is_edge, margin.usual = true, 0 end
-			local inner_x, inner_w = at + edges.left, w - across
-			if what.discriminator == "lines" then
-				local from, to = numbers(box)
-				add_leaf(inner_x, inner_w, from, to, nil, function()
-					local own = inside(box, inner_w)
-					own.x = inner_x
-					return own
+			if not margin.ignores_quirky_margins and get_quirky_margin_container(box) ~= "" then margin.ignores_quirky_margins, margin.largest_quirky = true, 0 end
+			local inner_x, inner_w = border_box_x + edges.left, border_box_width - horizontal_edges
+			if box_content.discriminator == "inline" then
+				local first_text_block_index, last_text_block_index = get_text_block_range(box)
+				add_leaf(inner_x, inner_w, first_text_block_index, last_text_block_index, nil, function()
+					local fragment = layout_contents(box, inner_w)
+					fragment.x = inner_x
+					return fragment
 				end)
-			elseif what.discriminator == "blocks" then for _, one in ipairs(what.all) do add(one, inner_x, inner_w, nil, style) end else end
-			if marker and not mine.has_leaf then
-				-- Nothing is in it, but it has its line all the same.
-				local tallest, ascent = line_of(style)
+			elseif box_content.discriminator == "block" then for _, child_box in ipairs(box_content.boxes) do add_box(child_box, inner_x, inner_w, nil, style) end else end
+			if marker and not open_container.has_leaf then
+				-- An empty list item has the height of its marker's line box.
+				local line_height, ascent = get_marker_line(style)
 				add_leaf(inner_x, inner_w, huge, 0, nil, function()
-					local own = placed.new(inner_x, 0, inner_w, tallest)
-					own.first = ascent
-					return own
+					local fragment = box_fragments.create(inner_x, 0, inner_w, line_height)
+					fragment.first_baseline = ascent
+					return fragment
 				end)
 			end
 			if marker then
-				-- Or there is no line in what is in it, and it's as high as one at least.
-				for i, one in ipairs(markers) do
-					if one.marker == marker then
+				-- No leaf in the list item has a line box: the item is at least as high as the marker's.
+				for i, pending_marker in ipairs(markers) do
+					if pending_marker.marker == marker then
 						table.remove(markers, i)
-						local tallest, ascent = line_of(style)
-						local high = container.before
-						for k = container.first, #leaves do
-							local leaf = leaves[k]
-							if leaf then high = high + (k > container.first and leaf.above or 0) + leaf.lay().h end
+						local line_height, ascent = get_marker_line(style)
+						local content_height = container.space_before_first_leaf
+						for leaf_index = container.first_leaf_index, #leaves do
+							local leaf = leaves[leaf_index]
+							if leaf then content_height = content_height + (leaf_index > container.first_leaf_index and leaf.space_above or 0) + leaf.layout().height end
 						end
-						offset = offset + max(0, tallest + edges.top - high)
-						local leaf = leaves[container.first]
-						if leaf then put_markers(leaf.lay(), { one }, ascent + edges.top - container.before) end
+						offset = offset + max(0, line_height + edges.top - content_height)
+						local leaf = leaves[container.first_leaf_index]
+						if leaf then add_markers(leaf.layout(), { pending_marker }, ascent + edges.top - container.space_before_first_leaf) end
 						break
 					end
 				end
 			end
-			if edges.bottom > 0 or is_root or edges.top > 0 and not mine.has_leaf then
-				if not mine.has_leaf then add_leaf(inner_x, inner_w, huge, 0, nil, function() return placed.new(inner_x, 0, inner_w, 0) end) else settle() end
+			if edges.bottom > 0 or is_root or edges.top > 0 and not open_container.has_leaf then
+				if not open_container.has_leaf then add_leaf(inner_x, inner_w, huge, 0, nil, function() return box_fragments.create(inner_x, 0, inner_w, 0) end) else finish_margin() end
 				offset = offset + edges.bottom
 			end
-			mine.container.after = offset
-			if mine.has_leaf then flow.containers[#flow.containers + 1] = container end
-			for i = #open, 1, -1 do
-				if open[i] == mine then
-					table.remove(open, i)
+			open_container.container.space_after_last_leaf = offset
+			if open_container.has_leaf then flow.containers[#flow.containers + 1] = container end
+			for i = #open_containers, 1, -1 do
+				if open_containers[i] == open_container then
+					table.remove(open_containers, i)
 					break
 				end
 			end
-			join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_quirky_margin_bottom)
+			add_margin(margin, box_fragments.resolve_length(style.margin_bottom, containing_width), style.has_quirky_margin_bottom)
 		end
 
-		for _, one in ipairs(all) do add(one, 0, width, tall, around) end
-		flow.below, flow.trail, flow.waiting = offset, margin, markers
-		if edge == "cell" then flow.trail.is_edge = true end
-		if not is_solid then flow.lead, flow.trail = margin, none(false) end
+		for _, box in ipairs(child_boxes) do add_box(box, 0, width, containing_block_height, containing_style) end
+		flow.space_below, flow.bottom_margin, flow.pending_markers = offset, margin, markers
+		if quirky_margin_container == "cell" then flow.bottom_margin.ignores_quirky_margins = true end
+		if not has_top_edge then flow.top_margin, flow.bottom_margin = margin, create_margin(false) end
 		return flow
 	end
 
-	-- All leaves of a flow in their places. has_lead, has_trail: whether the margins at its top and bottom are in it.
-	function place(flow, width, has_lead, has_trail)
-		--: is(flow, Flow); is(width, Number); is(has_lead, Boolean); is(has_trail, Boolean)
-		--: returns(Placed)
-		local whole = placed.new(0, 0, width, 0)
-		local y = has_lead and sum(flow.lead) or 0
-		local widest = 0
-		local shown = {}
-		--: is(shown, Map(Container, Placed))
-		for number, leaf in ipairs(flow.leaves) do
-			y = y + leaf.above
-			-- First of all, as it can change where the boxes around it begin.
-			local laid = leaf.lay()
-			for _, one in ipairs(leaf.around) do
-				if one.first == number then
-					local own = placed.new(one.x, y - one.before, one.w, 0)
-					own.style, own.element, own.is_visible = one.style, one.element, one.style.is_visible
-					shown[one] = own
-					whole.children[#whole.children + 1] = own
+	-- Lays out all leaves of a flow and returns them in one fragment.
+	function layout_leaves(flow, width, includes_top_margin, includes_bottom_margin)
+		--: is(flow, Flow); is(width, Number); is(includes_top_margin, Boolean); is(includes_bottom_margin, Boolean)
+		--: returns(BoxFragment)
+		local fragment = box_fragments.create(0, 0, width, 0)
+		local y = includes_top_margin and get_margin_size(flow.top_margin) or 0
+		local content_width = 0
+		local container_fragments = {}
+		--: is(container_fragments, Map(Container, BoxFragment))
+		for leaf_index, leaf in ipairs(flow.leaves) do
+			y = y + leaf.space_above
+			-- This comes first, as it can change space_before_first_leaf of the containers.
+			local leaf_fragment = leaf.layout()
+			for _, container in ipairs(leaf.containers) do
+				if container.first_leaf_index == leaf_index then
+					local container_fragment = box_fragments.create(container.x, y - container.space_before_first_leaf, container.width, 0)
+					container_fragment.style, container_fragment.element, container_fragment.is_visible = container.style, container.element, container.style.is_visible
+					container_fragments[container] = container_fragment
+					fragment.children[#fragment.children + 1] = container_fragment
 				end
 			end
-			local own = laid
+			local own = leaf_fragment
 			own.y = y
-			whole.children[#whole.children + 1] = own
-			if own.first and not whole.first then whole.first = y + own.first end
-			if own.last then whole.last = y + own.last end
-			widest = max(widest, own.x + own.content_w)
-			y = y + own.h
-			for _, one in ipairs(leaf.around) do
-				local box = one.last == number and shown[one]
-				if box then box.h = y + one.after - box.y end
+			fragment.children[#fragment.children + 1] = own
+			if own.first_baseline and not fragment.first_baseline then fragment.first_baseline = y + own.first_baseline end
+			if own.last_baseline then fragment.last_baseline = y + own.last_baseline end
+			content_width = max(content_width, own.x + own.content_width)
+			y = y + own.height
+			for _, container in ipairs(leaf.containers) do
+				local container_fragment = container.last_leaf_index == leaf_index and container_fragments[container]
+				if container_fragment then container_fragment.height = y + container.space_after_last_leaf - container_fragment.y end
 			end
 		end
-		y = y + flow.below
-		if has_trail and #flow.leaves > 0 then y = y + sum(flow.trail) end
-		whole.h, whole.content_h, whole.content_w = max(0, y), max(0, y), widest
-		return whole
+		y = y + flow.space_below
+		if includes_bottom_margin and #flow.leaves > 0 then y = y + get_margin_size(flow.bottom_margin) end
+		fragment.height, fragment.content_height, fragment.content_width = max(0, y), max(0, y), content_width
+		return fragment
 	end
 
-	-- What is in a box, laid out in a width: its margins are in it.
-	function inside(box, width)
+	-- Lays out the content of a box in a width. The result includes the margins of its children.
+	function layout_contents(box, width)
 		--: is(box, Box); is(width, Number)
-		--: returns(Placed)
-		local what = box.what
-		if what.discriminator == "lines" then
-			local laid = read(box, what).lay(width)
-			local own = placed.new(0, 0, width, laid.h)
-			local content = { discriminator = "lines", laid = laid, number = what.number, atoms = {} }
-			--: is(content, placed.LinesIn)
-			for _, line in ipairs(laid.lines) do
-				for _, bit in ipairs(line.atoms) do
-					local one = atom_places[bit.atom]
-					if one then content.atoms[bit] = one end
+		--: returns(BoxFragment)
+		local box_content = box.content
+		if box_content.discriminator == "inline" then
+			local inline_layout = get_formatting_context(box, box_content).layout(width)
+			local fragment = box_fragments.create(0, 0, width, inline_layout.height)
+			local inline_fragments = { discriminator = "inline", inline_layout = inline_layout, text_block_index = box_content.text_block_index, fragments_by_atomic_inline = {} }
+			--: is(inline_fragments, box_fragments.InlineFragments)
+			for _, line_box in ipairs(inline_layout.lines) do
+				for _, atomic_fragment in ipairs(line_box.atomic_fragments) do
+					local placed_fragment = fragments_by_atomic_inline[atomic_fragment.atomic_inline]
+					if placed_fragment then inline_fragments.fragments_by_atomic_inline[atomic_fragment] = placed_fragment end
 				end
 			end
-			own.content, own.content_w, own.first, own.last = content, laid.w, laid.first, laid.last
-			return own
+			fragment.content, fragment.content_width, fragment.first_baseline, fragment.last_baseline = inline_fragments, inline_layout.content_width, inline_layout.first_baseline, inline_layout.last_baseline
+			return fragment
 		end
-		local all = what.discriminator == "blocks" and what.all or { box }
-		--: is(all, List(Box))
-		return place(flow_of(all, width, nil, box.style, {}, edge_of(box)), width, true, true)
+		local child_boxes = box_content.discriminator == "block" and box_content.boxes or { box }
+		--: is(child_boxes, List(Box))
+		return layout_leaves(create_flow(child_boxes, width, nil, box.style, {}, get_quirky_margin_container(box)), width, true, true)
 	end
 
-	-- The box of something that isn't made of text, or of what stands for it.
-	function thing(box, what, w, h, avail)
-		--: is(box, Box); is(what, boxes.Replaced); is(w, Number); is(h, Number); is(avail, Number)
-		--: returns(Placed)
+	-- Returns the fragment of a replaced element or of its text alternative. width, height: of the border box.
+	function create_replaced_fragment(box, box_content, width, height, available_width)
+		--: is(box, Box); is(box_content, box_tree.ReplacedElement); is(width, Number); is(height, Number); is(available_width, Number)
+		--: returns(BoxFragment)
 		local style = box.style
-		local own = placed.new(0, 0, w, h)
-		local edges = placed.edges(style, avail)
-		own.style, own.element, own.opacity, own.is_visible = style, box.element, style.opacity, style.is_visible
-		own.content_x, own.content_y, own.content_w, own.content_h = edges.left, edges.top, w - edges.left - edges.right, h - edges.top - edges.bottom
+		local fragment = box_fragments.create(0, 0, width, height)
+		local edges = box_fragments.get_border_and_padding(style, available_width)
+		fragment.style, fragment.element, fragment.opacity, fragment.is_visible = style, box.element, style.opacity, style.is_visible
+		fragment.content_x, fragment.content_y, fragment.content_width, fragment.content_height = edges.left, edges.top, width - edges.left - edges.right, height - edges.top - edges.bottom
 		local marker = box.marker
 		if marker then
-			local font = options.fonts.of(style.font_families, style.font_weight, style.is_italic)
-			local content = { discriminator = "symbol", name = marker.symbol }
-			--: is(content, placed.Symbol)
-			own.content, own.first, own.last = content, font.metrics(properties.get_used_font_size(style)).ascent, font.metrics(properties.get_used_font_size(style)).ascent
-			own.content_x, own.content_y = -1, own.first or 0
-			return own
+			local font = options.fonts.find_font(style.font_families, style.font_weight, style.is_italic)
+			local marker_symbol = { discriminator = "marker_symbol", symbol = marker.symbol }
+			--: is(marker_symbol, box_fragments.MarkerSymbol)
+			fragment.content, fragment.first_baseline, fragment.last_baseline = marker_symbol, font.get_metrics(properties.get_used_font_size(style)).ascent, font.get_metrics(properties.get_used_font_size(style)).ascent
+			fragment.content_x, fragment.content_y = -1, fragment.first_baseline or 0
+			return fragment
 		end
-		if what.kind == "picture" and not options.picture(what.element) then
-			local label = inside(label_box(box, what), max(0, own.content_w))
-			label.x, label.y, own.is_cut = edges.left, edges.top, true
-			own.children[1] = label
-			if label.first then own.first, own.last = label.first + edges.top, (label.last or label.first) + edges.top end
-			return own
+		if box_content.replaced_kind == "picture" and not options.get_natural_size(box_content.element) then
+			local label = layout_contents(create_label_box(box, box_content), max(0, fragment.content_width))
+			label.x, label.y, fragment.clips_overflow = edges.left, edges.top, true
+			fragment.children[1] = label
+			if label.first_baseline then fragment.first_baseline, fragment.last_baseline = label.first_baseline + edges.top, (label.last_baseline or label.first_baseline) + edges.top end
+			return fragment
 		end
-		local content = { discriminator = "thing", kind = what.kind, element = what.element, label = what.label }
-		--: is(content, placed.Thing)
-		own.content = content
-		if what.kind == "formula" then
-			local laid = options.formula(what.element, style)
-			own.first, own.last = edges.top + laid.ascent, edges.top + laid.ascent
+		local replaced_content = { discriminator = "replaced", replaced_kind = box_content.replaced_kind, element = box_content.element, label = box_content.label }
+		--: is(replaced_content, box_fragments.ReplacedContent)
+		fragment.content = replaced_content
+		if box_content.replaced_kind == "formula" then
+			local layout = options.get_formula_layout(box_content.element, style)
+			fragment.first_baseline, fragment.last_baseline = edges.top + layout.ascent, edges.top + layout.ascent
 		end
-		return own
+		return fragment
 	end
 
-	-- What stands in a line like a letter.
-	function atom_of(box)
+	function create_atomic_inline(box)
 		--: is(box, Box)
-		--: returns(inline.Atom)
-		local style, what = box.style, box.what
-		local key = nil
-		--: is(key, Optional(inline.Atom))
-		local function lay(room)
-			--: is(room, Number)
-			--: returns(inline.Size)
-			local left, right, top, bottom = placed.resolve_length(style.margin_left, room), placed.resolve_length(style.margin_right, room), placed.resolve_length(style.margin_top, room), placed.resolve_length(style.margin_bottom, room)
-			if box.marker then left, right, top, bottom = 0, 0, 0, 0 end
-			local own = nil
-			--: is(own, Optional(Placed))
-			local is_flat = false
-			if what.discriminator == "replaced" then
-				local w, h = size_of(box, what, room)
-				own = thing(box, what, w, h, room)
-				is_flat = what.kind ~= "formula" and not box.marker and #own.children == 0
-			elseif what.discriminator == "table" then
-				own = table_layer().lay(box, max(0, room - left - right))
-				own.last = own.first
+		--: returns(inline_formatting.AtomicInline)
+		local style, content = box.style, box.content
+		local self = nil
+		--: is(self, Optional(inline_formatting.AtomicInline))
+		local function lay(available_width)
+			--: is(available_width, Number)
+			--: returns(inline_formatting.AtomicInlineSize)
+			local margin_left, margin_right, margin_top, margin_bottom = box_fragments.resolve_length(style.margin_left, available_width), box_fragments.resolve_length(style.margin_right, available_width), box_fragments.resolve_length(style.margin_top, available_width), box_fragments.resolve_length(style.margin_bottom, available_width)
+			if box.marker then margin_left, margin_right, margin_top, margin_bottom = 0, 0, 0, 0 end
+			local fragment = nil
+			--: is(fragment, Optional(BoxFragment))
+			local uses_bottom_as_baseline = false
+			if content.discriminator == "replaced" then
+				local width, height = get_replaced_size(box, content, available_width)
+				fragment = create_replaced_fragment(box, content, width, height, available_width)
+				uses_bottom_as_baseline = content.replaced_kind ~= "formula" and not box.marker and #fragment.children == 0
+			elseif content.discriminator == "table" then
+				fragment = get_table_layout().layout(box, max(0, available_width - margin_left - margin_right))
+				fragment.last_baseline = fragment.first_baseline
 			else
-				local edges = placed.edges(style, room)
-				local across = edges.left + edges.right
-				local least, most = inner_widths(box)
-				local w = style.width and outer(style, style.width, room, across) or min(max(least, room - left - right - across), most) + across
-				if style.max_width then w = min(w, outer(style, style.max_width, room, across)) end
-				w = max(w, outer(style, style.min_width, room, across))
-				local plain = placed.new(0, 0, 0, 0)
-				-- A block that says it holds its margins, as wide as that.
-				local flow = flow_of({ held(box, w) }, w, nil, style, {}, "")
-				local first = flow.leaves[1]
-				own = first and first.lay() or plain
-				is_flat = style.overflow_x ~= "visible" and style.overflow_x ~= "clip" or own.last == nil
+				local edges = box_fragments.get_border_and_padding(style, available_width)
+				local horizontal_edges = edges.left + edges.right
+				local min_content_width, max_content_width = measure_contents(box)
+				local width = style.width and resolve_border_box_size(style, style.width, available_width, horizontal_edges) or min(max(min_content_width, available_width - margin_left - margin_right - horizontal_edges), max_content_width) + horizontal_edges
+				if style.max_width then width = min(width, resolve_border_box_size(style, style.max_width, available_width, horizontal_edges)) end
+				width = max(width, resolve_border_box_size(style, style.min_width, available_width, horizontal_edges))
+				local empty_fragment = box_fragments.create(0, 0, 0, 0)
+				local flow = create_flow({ create_fixed_width_box(box, width) }, width, nil, style, {}, "")
+				local first_leaf = flow.leaves[1]
+				fragment = first_leaf and first_leaf.layout() or empty_fragment
+				uses_bottom_as_baseline = style.overflow_x ~= "visible" and style.overflow_x ~= "clip" or fragment.last_baseline == nil
 			end
-			local offset = placed.new(0, 0, own.w + left + right, own.h + top + bottom)
-			own.x, own.y = left, top
-			offset.children[1] = own
-			local own_key = key
-			if own_key then atom_places[own_key] = offset end
-			-- What is to be ticked stands on its border, not on its margin.
+			local margin_box = box_fragments.create(0, 0, fragment.width + margin_left + margin_right, fragment.height + margin_top + margin_bottom)
+			fragment.x, fragment.y = margin_left, margin_top
+			margin_box.children[1] = fragment
+			local atomic_inline_key = self
+			if atomic_inline_key then fragments_by_atomic_inline[atomic_inline_key] = margin_box end
+			-- The baseline of a checkbox is its bottom border edge, not its margin edge.
 			local is_check = false
-			if what.discriminator == "replaced" then is_check = what.kind == "check" else end
-			return { w = offset.w, h = offset.h, baseline = is_check and offset.h - bottom or is_flat and offset.h or top + (own.last or own.h) }
+			if content.discriminator == "replaced" then is_check = content.replaced_kind == "checkbox" else end
+			return { width = margin_box.width, height = margin_box.height, baseline = is_check and margin_box.height - margin_bottom or uses_bottom_as_baseline and margin_box.height or margin_top + (fragment.last_baseline or fragment.height) }
 		end
-		local atom = { widths = function() return block_widths(box) end, lay = lay }
-		--: is(atom, inline.Atom)
-		key = atom
-		return atom
+		local atomic_inline = { measure = function() return measure_block(box) end, layout = lay }
+		--: is(atomic_inline, inline_formatting.AtomicInline)
+		self = atomic_inline
+		return atomic_inline
 	end
 
 	return {
-		flow = function(width, height)
+		layout_flow = function(width, height)
 			--: is(width, Number); is(height, Number)
-			return flow_of({ boxed.root }, width, height, boxed.root.style, {}, "")
+			return create_flow({ page_boxes.root }, width, height, page_boxes.root.style, {}, "")
 		end,
-		whole = function(flow, width)
+		layout_page = function(flow, width)
 			--: is(flow, Flow); is(width, Number)
-			return place(flow, width, true, true)
+			return layout_leaves(flow, width, true, true)
 		end,
-		text = function(number)
-			--: is(number, Number)
-			local one = boxed.texts[number]
-			if not one then error("there is no text " .. number, 0) end
-			return read(one.box, one.lines)
+		get_formatting_context = function(text_block_index)
+			--: is(text_block_index, Number)
+			local text_block = page_boxes.text_blocks[text_block_index]
+			if not text_block then error("there is no text " .. text_block_index, 0) end
+			return get_formatting_context(text_block.box, text_block.content)
 		end,
 	}
 end

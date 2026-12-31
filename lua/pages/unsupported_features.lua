@@ -152,7 +152,7 @@ function M.find(page, sheets, options)
 					elseif style.display ~= "none" then
 						check_element(element)
 						for _, family in ipairs(style.font_families) do used_font_families[family:lower()] = true end
-						if style.text_transform ~= "none" and not text_transform.is_language_supported(boxes.language(element)) then add_feature("text-transform: " .. style.text_transform, 'lang="' .. (boxes.language(element) or "") .. '"', get_element_location(element), element, false) end
+						if style.text_transform ~= "none" and not text_transform.is_language_supported(boxes.get_language(element)) then add_feature("text-transform: " .. style.text_transform, 'lang="' .. (boxes.get_language(element) or "") .. '"', get_element_location(element), element, false) end
 						for _, pseudo_element in ipairs({ "before", "after" }) do
 							local pseudo_element_style = styling.get_pseudo_element_style(element, pseudo_element == "before" and "before" or "after")
 							if pseudo_element_style then add_unsupported_styles(pseudo_element_style.unsupported_features, element) end

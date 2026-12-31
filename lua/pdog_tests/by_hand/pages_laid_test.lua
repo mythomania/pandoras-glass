@@ -26,7 +26,7 @@ local function fonts_in(families)
 	local all = support.fonts("C", { get_database = system.get_database, list_preferred_families = function() return {} end })
 	local generic = {}
 	for name, own in pairs(families) do generic[name] = { own } end
-	return all, fonts.new(all, { system = system, generic = generic, last = assert(all.load_face(support.BUNDLED)) })
+	return all, fonts.create(all, { system_fonts = system, generic_families = generic, last_resort_face = assert(all.load_face(support.BUNDLED)) })
 end
 
 -- What <directory>/fonts.conf says, so that the browser has these fonts only.
@@ -43,7 +43,7 @@ end
 
 local function laid_out(source, width, all, own_fonts)
 	local page = html.parse_page(source)
-	local zero = function(families, size) return own_fonts.of(families, 400, false).metrics(size or 1000).zero / (size or 1000) end
+	local zero = function(families, size) return own_fonts.find_font(families, 400, false).get_metrics(size or 1000).zero_width / (size or 1000) end
 	local setting = { viewport_width = width, viewport_height = 600, screen_width = 1920, screen_height = 1080, device_pixel_ratio = 1, prefers_dark = false, default_font_size = 16, get_zero_width_ratio = zero }
 	local sheets = styles.load(page, {})
 	local styling = styles.create_styling(sheets, setting)
@@ -51,14 +51,14 @@ local function laid_out(source, width, all, own_fonts)
 	for _, item in ipairs(outside.find(page, sheets, { environment = setting, checks_all_widths = false, checks_both_color_schemes = false }).features) do marks[#marks + 1] = item.description .. (item.condition == "" and "" or " (" .. item.condition .. ")") end
 	local boxed = boxes.create(page, styling, {})
 	local function formula(element, style)
-		return formulas.laid(element, { fonts = function(weight, is_italic) return own_fonts.of({ "M PLUS 1p" }, weight, is_italic).list end, size = style.font_size })
+		return formulas.laid(element, { fonts = function(weight, is_italic) return own_fonts.find_font({ "M PLUS 1p" }, weight, is_italic).font_list end, size = style.font_size })
 	end
-	local layer = laid.new(boxed, { fonts = own_fonts, is_old = page.quirks_mode ~= "no", is_quirky = page.quirks_mode == "quirks", picture = function(element)
+	local layer = laid.create(boxed, { fonts = own_fonts, has_quirky_line_height = page.quirks_mode ~= "no", is_quirks_mode = page.quirks_mode == "quirks", get_natural_size = function(element)
 		local w, h = (element.attributes.src or ""):match("width='(%d+)' height='(%d+)'")
 		return w and { tonumber(w), tonumber(h) } or nil
-	end, formula = formula })
-	local flow = layer.flow(width, 600)
-	return page, layer.whole(flow, width), marks, styling, formula
+	end, get_formula_layout = formula })
+	local flow = layer.layout_flow(width, 600)
+	return page, layer.layout_page(flow, width), marks, styling, formula
 end
 
 -- Everything with its place on the page: the boxes of each element, and the words.
@@ -71,14 +71,14 @@ local function places_of(whole)
 	end
 	local function walk(one, x, y)
 		x, y = x + one.x, y + one.y
-		if one.element then put(one.element, x, y, one.w, one.h) end
+		if one.element then put(one.element, x, y, one.width, one.height) end
 		local content = one.content
-		if content and content.discriminator == "lines" then
+		if content and content.discriminator == "inline" then
 			local cx, cy = x + one.content_x, y + one.content_y
-			if content.number > 0 then texts[#texts + 1] = { number = content.number, laid = content.laid, x = cx, y = cy } end
-			for _, line in ipairs(content.laid.lines) do
-				for _, box in ipairs(line.boxes) do if box.element then put(box.element, cx + box.x, cy + box.y, box.w, box.h) end end
-				for _, bit in ipairs(line.atoms) do walk(content.atoms[bit], cx + bit.x, cy + bit.y) end
+			if content.text_block_index > 0 then texts[#texts + 1] = { number = content.text_block_index, laid = content.inline_layout, x = cx, y = cy } end
+			for _, line in ipairs(content.inline_layout.lines) do
+				for _, box in ipairs(line.box_fragments) do if box.element then put(box.element, cx + box.x, cy + box.y, box.width, box.height) end end
+				for _, bit in ipairs(line.atomic_fragments) do walk(content.fragments_by_atomic_inline[bit], cx + bit.x, cy + bit.y) end
 			end
 		end
 		for _, child in ipairs(one.children) do walk(child, x, y) end
@@ -94,11 +94,11 @@ local function words_of(texts)
 	for _, text in ipairs(texts) do
 		local letters = {}
 		for _, line in ipairs(text.laid.lines) do
-			for _, bit in ipairs(line.texts) do
+			for _, bit in ipairs(line.text_fragments) do
 				if bit.element then
-					local metrics = bit.font.metrics(bit.size)
-					for _, one in ipairs(inline.letters(bit)) do
-						letters[#letters + 1] = { from = one.from, to = one.to, text = bit.para.text:sub(one.from - bit.para.start + 1, one.to - bit.para.start), x0 = text.x + one.x0, x1 = text.x + one.x1, y = text.y + bit.y - metrics.ascent,
+					local metrics = bit.font.get_metrics(bit.font_size)
+					for _, one in ipairs(inline.list_clusters(bit)) do
+						letters[#letters + 1] = { from = one.start_byte, to = one.end_byte, text = bit.paragraph.text:sub(one.start_byte - bit.paragraph.start_byte + 1, one.end_byte - bit.paragraph.start_byte), x0 = text.x + one.left, x1 = text.x + one.right, y = text.y + bit.baseline - metrics.ascent,
 							h = metrics.ascent + metrics.descent, element = bit.element }
 					end
 				end

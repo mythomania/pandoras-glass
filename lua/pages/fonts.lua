@@ -1,173 +1,166 @@
--- The fonts of a page: for families, weight and slant as CSS has them, a list to lay text out with, and what there is to know of its first
--- one.
---
---   fonts.new(all, options) -> { of }. all: text.fonts. options.system: the system's fonts, as text.system_fonts has them, or nil.
---     options.generic: which families "serif", "sans-serif", "monospace", "cursive", "fantasy" and "system-ui" stand for here, best first.
---   options.last: the face of last resort fonts.of_lists(list_of) -> { of }: with the font lists that a program uses for its other text.
---     list_of(families) -> a list (text.fonts) for the first of these families that it has one for. Bold and italic are what that list has
---   for them of(families, weight, is_italic) -> Font
---   font.metrics(size) -> Metrics, in pixels
-local describe = require("text.font_names")
-local fonts = require("text.fonts")
+-- Finds fonts by the CSS properties font-family, font-weight and font-style (CSS Fonts 4, 5), and gets their metrics.
+local font_names = require("text.font_names")
+local text_fonts = require("text.fonts")
 local layouts = require("text.layout")
 
 local M = {}
 
 local floor = math.floor
 
---: local Face = fonts.Face
--- ascent and descent are whole pixels, as browsers have them. zero, space: how wide these are.
---: Metrics = { ascent = Number, descent = Number, gap = Number, x_height = Number, zero = Number, space = Number }
--- is_slanted, is_thickened: its first face has neither, and has to be drawn so.
---: Font = { id = Number, list = layouts.LayoutFonts, primary = Face, is_slanted = Boolean, is_thickened = Boolean, metrics = Function({ Number }, { Metrics }) }
---: Fonts = { of = Function({ List(String), Number, Boolean }, { Font }) }
---: extends(fonts.FontList, layouts.LayoutFonts)
---: Options = { system = Optional(fonts.SystemFonts), generic = Map(String, List(String)), last = Face }
+--: local Face = text_fonts.Face
+-- In CSS pixels. ascent and descent are rounded, as in browsers. zero_width, space_width: the advances of "0" and of the space.
+--: Metrics = { ascent = Number, descent = Number, line_gap = Number, x_height = Number, zero_width = Number, space_width = Number }
+-- primary_face: the first available font. has_synthetic_italic, has_synthetic_bold: the style was asked for and primary_face doesn't have
+-- it.
+--: Font = { font_list = layouts.LayoutFonts, primary_face = Face, has_synthetic_italic = Boolean, has_synthetic_bold = Boolean, get_metrics = Function({ Number }, { Metrics }) }
+--: Fonts = { find_font = Function({ List(String), Number, Boolean }, { Font }) }
+--: extends(text_fonts.FontList, layouts.LayoutFonts)
+-- generic_families: for "serif", "sans-serif", "monospace", "cursive", "fantasy" and "system-ui", the families to use, best first.
+--: Options = { system_fonts = Optional(text_fonts.SystemFonts), generic_families = Map(String, List(String)), last_resort_face = Face }
 
 local function round(value) return floor(value + 0.5) end
 
-local function weight_distance(record, want)
-	--: is(record, fonts.SystemFace); is(want, Number)
+local function get_weight_distance(system_face, wanted_weight)
+	--: is(system_face, text_fonts.SystemFace); is(wanted_weight, Number)
 	--: returns(Number)
-	for _, axis in ipairs(record.axes) do
-		if axis.tag == "wght" and want >= axis.min and want <= axis.max then return 0 end
+	for _, axis in ipairs(system_face.axes) do
+		if axis.tag == "wght" and wanted_weight >= axis.min and wanted_weight <= axis.max then return 0 end
 	end
-	-- CSS Fonts 4, 5.2: which of those that there are is taken for one that there isn't.
-	local own = record.weight
-	if want >= 400 and want <= 500 then
-		if own >= want and own <= 500 then return own - want end
-		return own < want and 200 + want - own or 1000 + own - want
+	-- The order of preference in CSS Fonts 4, 5.2.
+	local face_weight = system_face.weight
+	if wanted_weight >= 400 and wanted_weight <= 500 then
+		if face_weight >= wanted_weight and face_weight <= 500 then return face_weight - wanted_weight end
+		return face_weight < wanted_weight and 200 + wanted_weight - face_weight or 1000 + face_weight - wanted_weight
 	end
-	if want < 400 then return own <= want and want - own or 1000 + own - want end
-	return own >= want and own - want or 1000 + want - own
+	if wanted_weight < 400 then return face_weight <= wanted_weight and wanted_weight - face_weight or 1000 + face_weight - wanted_weight end
+	return face_weight >= wanted_weight and face_weight - wanted_weight or 1000 + wanted_weight - face_weight
 end
 
--- What there is to know of a face, by the size.
-local function metrics_of(primary)
-	--: is(primary, Face)
+local function create_metrics_getter(primary_face)
+	--: is(primary_face, Face)
 	--: returns(Function({ Number }, { Metrics }))
-	local made = {}
-	--: is(made, Map(Number, Metrics))
-	local function width_of(cp, size)
-		--: is(cp, Number); is(size, Number)
+	local metrics_by_size = {}
+	--: is(metrics_by_size, Map(Number, Metrics))
+	local function get_character_width(code_point, size)
+		--: is(code_point, Number); is(size, Number)
 		--: returns(Optional(Number))
-		local glyph = primary.harfbuzz_font:find_glyph(cp)
-		if not glyph then return nil end
-		local wide = nil
-		--: is(wide, Optional(Number))
-		primary.harfbuzz_font:shape(string.char(cp), 0, 1, false, "Latn", nil, function(_, _, advance) wide = advance end)
-		return wide and wide * size / primary.units_per_em or nil
+		local glyph_id = primary_face.harfbuzz_font:find_glyph(code_point)
+		if not glyph_id then return nil end
+		local width_in_font_units = nil
+		--: is(width_in_font_units, Optional(Number))
+		primary_face.harfbuzz_font:shape(string.char(code_point), 0, 1, false, "Latn", nil, function(_, _, glyph_advance) width_in_font_units = glyph_advance end)
+		return width_in_font_units and width_in_font_units * size / primary_face.units_per_em or nil
 	end
 	return function(size)
 		--: is(size, Number)
-		local own = made[size]
-		if own then return own end
-		local scale = size / primary.units_per_em
-		local x = primary.harfbuzz_font:find_glyph(0x78)
-		local box = x and layouts.get_glyph_ink_box(primary, x) or nil
-		own = { ascent = round(primary.ascender * scale), descent = round(-primary.descender * scale), gap = primary.line_gap * scale, x_height = box and box.y1 > 0 and box.y1 * scale or size / 2,
-			zero = width_of(0x30, size) or size / 2, space = width_of(0x20, size) or size / 4 }
-		--: is(own, Metrics)
-		-- As Chromium does if letters can begin at parts of a pixel.
-		if own.descent < -primary.descender * scale and own.ascent >= 1 then own.descent, own.ascent = own.descent + 1, own.ascent - 1 end
-		made[size] = own
-		return own
+		local metrics = metrics_by_size[size]
+		if metrics then return metrics end
+		local scale = size / primary_face.units_per_em
+		local x_glyph_id = primary_face.harfbuzz_font:find_glyph(0x78)
+		local x_ink_box = x_glyph_id and layouts.get_glyph_ink_box(primary_face, x_glyph_id) or nil
+		metrics = { ascent = round(primary_face.ascender * scale), descent = round(-primary_face.descender * scale), line_gap = primary_face.line_gap * scale, x_height = x_ink_box and x_ink_box.y1 > 0 and x_ink_box.y1 * scale or size / 2,
+			zero_width = get_character_width(0x30, size) or size / 2, space_width = get_character_width(0x20, size) or size / 4 }
+		--: is(metrics, Metrics)
+		-- Like Chromium with subpixel positioning.
+		if metrics.descent < -primary_face.descender * scale and metrics.ascent >= 1 then metrics.descent, metrics.ascent = metrics.descent + 1, metrics.ascent - 1 end
+		metrics_by_size[size] = metrics
+		return metrics
 	end
 end
 
-function M.of_lists(list_of)
-	--: is(list_of, Function({ List(String) }, { layouts.LayoutFonts }))
+-- For an app that has a font list for each family that it uses. get_font_list(families): the list for the first of the families that has
+-- one.
+function M.from_font_lists(get_font_list)
+	--: is(get_font_list, Function({ List(String) }, { layouts.LayoutFonts }))
 	--: returns(Fonts)
-	local known, count = {}, 0 --: is(known, Map(layouts.LayoutFonts, Font))
-	return { of = function(families, weight, is_italic)
-		local list, is_bold = list_of(families), weight >= 600
-		if is_bold or is_italic then list = list:get_emphasized_list(is_bold and (is_italic and "bold italic" or "bold") or "italic") end
-		local font = known[list]
+	local fonts_by_list = {} --: is(fonts_by_list, Map(layouts.LayoutFonts, Font))
+	return { find_font = function(families, weight, is_italic)
+		local font_list, is_bold = get_font_list(families), weight >= 600
+		if is_bold or is_italic then font_list = font_list:get_emphasized_list(is_bold and (is_italic and "bold italic" or "bold") or "italic") end
+		local font = fonts_by_list[font_list]
 		if not font then
-			count = count + 1
-			font = { id = count, list = list, primary = list.primary, is_slanted = false, is_thickened = false, metrics = metrics_of(list.primary) }
+			font = { font_list = font_list, primary_face = font_list.primary, has_synthetic_italic = false, has_synthetic_bold = false, get_metrics = create_metrics_getter(font_list.primary) }
 			--: is(font, Font)
-			known[list] = font
+			fonts_by_list[font_list] = font
 		end
 		return font
 	end }
 end
 
-function M.new(all, options)
-	--: is(all, fonts.Fonts); is(options, Options)
+function M.create(font_loader, options)
+	--: is(font_loader, text_fonts.Fonts); is(options, Options)
 	--: returns(Fonts)
-	local known, faces, count = {}, {}, 0
-	--: is(known, Map(String, Font)); is(faces, Map(String, List(fonts.SystemFace)))
+	local fonts_by_key, system_faces_by_family = {}, {}
+	--: is(fonts_by_key, Map(String, Font)); is(system_faces_by_family, Map(String, List(text_fonts.SystemFace)))
 
-	local function of_family(name)
+	local function list_family_faces(name)
 		--: is(name, String)
-		--: returns(List(fonts.SystemFace))
-		local key = describe.get_family_key(name)
-		local made = faces[key]
-		if not made then
-			local system = options.system
-			made = system and system.get_database().faces_by_family_key[key] or {}
-			faces[key] = made
+		--: returns(List(text_fonts.SystemFace))
+		local key = font_names.get_family_key(name)
+		local system_faces = system_faces_by_family[key]
+		if not system_faces then
+			local system_fonts = options.system_fonts
+			system_faces = system_fonts and system_fonts.get_database().faces_by_family_key[key] or {}
+			system_faces_by_family[key] = system_faces
 		end
-		return made
+		return system_faces
 	end
 
-	local function best(records, weight, is_italic)
-		--: is(records, List(fonts.SystemFace)); is(weight, Number); is(is_italic, Boolean)
-		--: returns(Optional(fonts.SystemFace))
-		local found, lowest = nil, math.huge
-		--: is(found, Optional(fonts.SystemFace))
-		for _, record in ipairs(records) do
-			local cost = math.abs(record.width - 100) * 100000 + (record.is_italic ~= is_italic and 10000 or 0) + weight_distance(record, weight)
-			if cost < lowest then found, lowest = record, cost end
+	local function find_best_face(system_faces, weight, is_italic)
+		--: is(system_faces, List(text_fonts.SystemFace)); is(weight, Number); is(is_italic, Boolean)
+		--: returns(Optional(text_fonts.SystemFace))
+		local best_face, lowest_cost = nil, math.huge
+		--: is(best_face, Optional(text_fonts.SystemFace))
+		for _, system_face in ipairs(system_faces) do
+			local cost = math.abs(system_face.width - 100) * 100000 + (system_face.is_italic ~= is_italic and 10000 or 0) + get_weight_distance(system_face, weight)
+			if cost < lowest_cost then best_face, lowest_cost = system_face, cost end
 		end
-		return found
+		return best_face
 	end
 
-	local function make(families, weight, is_italic)
+	local function create_font(families, weight, is_italic)
 		--: is(families, List(String)); is(weight, Number); is(is_italic, Boolean)
 		--: returns(Font)
-		local list, seen = {}, {}
-		--: is(list, List(Face)); is(seen, Set(Number))
-		local is_slanted, is_thickened = is_italic, weight >= 600
-		local function add(name)
+		local font_faces, is_face_added = {}, {}
+		--: is(font_faces, List(Face)); is(is_face_added, Set(Number))
+		local has_synthetic_italic, has_synthetic_bold = is_italic, weight >= 600
+		local function add_family(name)
 			--: is(name, String)
 			--: returns()
-			local record = best(of_family(name), weight, is_italic)
-			local face = record and all.load_system_face(record, weight) or nil
-			if record and face and not seen[face.id] then
-				if #list == 0 then
-					local varies = false
-					for _, axis in ipairs(record.axes) do varies = varies or axis.tag == "wght" and axis.max >= 600 end
-					is_slanted, is_thickened = is_italic and not record.is_italic, weight >= 600 and record.weight < 600 and not varies
+			local system_face = find_best_face(list_family_faces(name), weight, is_italic)
+			local face = system_face and font_loader.load_system_face(system_face, weight) or nil
+			if system_face and face and not is_face_added[face.id] then
+				if #font_faces == 0 then
+					local has_bold_axis = false
+					for _, axis in ipairs(system_face.axes) do has_bold_axis = has_bold_axis or axis.tag == "wght" and axis.max >= 600 end
+					has_synthetic_italic, has_synthetic_bold = is_italic and not system_face.is_italic, weight >= 600 and system_face.weight < 600 and not has_bold_axis
 				end
-				seen[face.id] = true
-				list[#list + 1] = face
+				is_face_added[face.id] = true
+				font_faces[#font_faces + 1] = face
 			end
 		end
 		for _, name in ipairs(families) do
-			local generic = options.generic[name]
-			if generic then for _, one in ipairs(generic) do add(one) end else add(name) end
+			local generic_families = options.generic_families[name]
+			if generic_families then for _, generic_family in ipairs(generic_families) do add_family(generic_family) end else add_family(name) end
 		end
-		for _, one in ipairs(options.generic.serif or {}) do add(one) end
-		if #list == 0 then list[1] = options.last end
-		local primary = list[1] or options.last
-		count = count + 1
-		return { id = count, list = all.create_font_list(list, { uses_system_fonts = true, last_resort_face = options.last, weight = weight }), primary = primary, is_slanted = is_slanted, is_thickened = is_thickened, metrics = metrics_of(primary) }
+		for _, serif_family in ipairs(options.generic_families.serif or {}) do add_family(serif_family) end
+		if #font_faces == 0 then font_faces[1] = options.last_resort_face end
+		local primary_face = font_faces[1] or options.last_resort_face
+		return { font_list = font_loader.create_font_list(font_faces, { uses_system_fonts = true, last_resort_face = options.last_resort_face, weight = weight }), primary_face = primary_face, has_synthetic_italic = has_synthetic_italic, has_synthetic_bold = has_synthetic_bold, get_metrics = create_metrics_getter(primary_face) }
 	end
 
-	local function of(families, weight, is_italic)
+	local function find_font(families, weight, is_italic)
 		--: is(families, List(String)); is(weight, Number); is(is_italic, Boolean)
 		--: returns(Font)
 		local key = table.concat(families, "\0") .. "\0" .. weight .. (is_italic and "i" or "")
-		local font = known[key]
+		local font = fonts_by_key[key]
 		if not font then
-			font = make(families, weight, is_italic)
-			known[key] = font
+			font = create_font(families, weight, is_italic)
+			fonts_by_key[key] = font
 		end
 		return font
 	end
-	return { of = of }
+	return { find_font = find_font }
 end
 
 return M

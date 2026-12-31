@@ -57,7 +57,7 @@ local media = require("pages.media")
 local outside = require("pages.unsupported_features")
 local paint = require("pages.page_painter")
 local pixel_images = require("draw.pixel_image")
-local placed = require("pages.layout_boxes")
+local placed = require("pages.box_fragments")
 local properties = require("pages.properties")
 local results = require("results")
 local segment = require("unicode.segmentation")
@@ -71,7 +71,7 @@ local M = {}
 local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 
 --: local Element = tree.Element
---: local Placed = placed.Placed
+--: local Placed = placed.BoxFragment
 --: PageSource = { discriminator = "page", html = results.Content(String) }
 --: DocumentSource = { discriminator = "document", document = documents.Document }
 --: Source = OneOf(PageSource, DocumentSource)
@@ -85,7 +85,7 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: Point = { text = Number, byte = Number }
 -- Something in a page that can be pressed. to: where it leads, nil for the summary of a <details>. rects: where it's seen in its piece.
 -- name: for those who can't see it.
---: Lead = { element = Element, to = Optional(String), name = String, rects = List(inline.Rect), is_open = Optional(Boolean) }
+--: Lead = { element = Element, to = Optional(String), name = String, rects = List(inline.Rectangle), is_open = Optional(Boolean) }
 -- What of a piece is to be said: role as in ARIA. level: of a heading.
 --: Said = { role = String, name = String }
 -- h: with the room above it. wide: how far what's in it reaches, which can be further than the room. leads: in their order. said: what it
@@ -101,7 +101,7 @@ local SELECTED, FOUND = 0x663584E4, 0x66F5C211
 local Viewing = {}
 Viewing.__index = Viewing
 
---: Laid = { styling = styles.Styling, boxed = boxes.Tree, layer = laid.Layer, flow = laid.Flow, keys = List(String), index = Map(String, Number), canvas = Number, bare = Optional(Element), marked_w = List(Number), w = Number }
+--: Laid = { styling = styles.Styling, boxed = boxes.BoxTree, layer = laid.PageLayout, flow = laid.Flow, keys = List(String), index = Map(String, Number), canvas = Number, bare = Optional(Element), marked_w = List(Number), w = Number }
 
 function M.new(options)
 	--: is(options, Options)
@@ -112,7 +112,7 @@ function M.new(options)
 	--: is(texts, Map(Number, String)); is(pieces, Map(String, Piece)); is(held, Map(String, Held)); is(former, Map(String, Held)); is(sheets_held, Map(String, String)); is(opened, Map(Element, Boolean)); is(waiting, List(results.Operation)); is(old, List(String)); is(found, List(Found)); is(found_in, Map(Number, List(Found)))
 	local room = { w = 600, h = 400, screen_w = 600, screen_h = 400, density = 1 }
 	--: is(room, Room)
-	local sources, tints = {}, {} --: is(sources, Map(Element, documents.Block)); is(tints, Map(documents.Code, List(paint.Tint)))
+	local sources, tints = {}, {} --: is(sources, Map(Element, documents.Block)); is(tints, Map(documents.Code, List(paint.TextColorRange)))
 	local self = setmetatable({ sources = sources, tints = tints, options = options, page = page, sheets = styles.load(page, {}), sheet = "", changes = changes.new(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, pending_operations = waiting, old = old, found = found, found_in = found_in, looked = 0,
 		room = room, laid = nil, formula = nil, source = nil, from = nil, to = nil, version = 0, report = nil, wanted = "", ignores_case = true }, Viewing)
 	--: is(self.formula, Optional(Function({ Element, properties.Style }, { laying.Laid }))); is(self.laid, Optional(Laid)); is(self.source, Optional(Source)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.report, Optional(outside.Report))
@@ -221,7 +221,7 @@ local function setting_of(self)
 	local function zero(families)
 		--: is(families, List(String))
 		--: returns(Number)
-		return own.of(families, 400, false).metrics(1000).zero / 1000
+		return own.find_font(families, 400, false).get_metrics(1000).zero_width / 1000
 	end
 	local setting = { viewport_width = room.w, viewport_height = room.h, screen_width = room.screen_w, screen_height = room.screen_h, device_pixel_ratio = room.density, prefers_dark = self.options.is_dark(), default_font_size = 16, get_zero_width_ratio = zero }
 	--: is(setting, media.MediaEnvironment)
@@ -256,7 +256,7 @@ local function text_of(self, number)
 	--: returns(String)
 	local known, own = self.texts[number], self.laid
 	if known then return known end
-	local made = own and number <= #own.boxed.texts and own.layer.text(number).text or ""
+	local made = own and number <= #own.boxed.text_blocks and own.layer.get_formatting_context(number).text or ""
 	self.texts[number] = made
 	return made
 end
@@ -271,14 +271,14 @@ local function lay(self)
 		local is_other = false
 		for _, w in ipairs(known.marked_w) do is_other = is_other or (known.w < w) ~= (room.w < w) end
 		if not is_other then
-			known.flow, known.w = known.layer.flow(room.w, room.h), room.w
+			known.flow, known.w = known.layer.layout_flow(room.w, room.h), room.w
 			self.pieces = {}
 			return known
 		end
 	end
 	local setting = setting_of(self)
 	local styling = styles.create_styling(self.sheets, setting)
-	local boxed = boxes.create(self.page, styling, { is_open = function(element)
+	local boxed = boxes.create(self.page, styling, { is_details_open = function(element)
 		--: is(element, Element)
 		local own = self.opened[element]
 		if own == nil then return element.attributes.open ~= nil end
@@ -293,22 +293,22 @@ local function lay(self)
 		if not made then
 			made = formulas.laid(element, { size = style.font_size, fonts = function(weight, is_italic)
 				--: is(weight, Number); is(is_italic, Boolean)
-				return self.options.fonts.of(self.options.math_families, weight, is_italic).list
+				return self.options.fonts.find_font(self.options.math_families, weight, is_italic).font_list
 			end })
 			formulas_made[element] = made
 		end
 		return made
 	end
-	local layer = laid.new(boxed, { fonts = self.options.fonts, is_old = self.page.quirks_mode ~= "no", is_quirky = self.page.quirks_mode == "quirks", formula = formula, picture = function(element)
+	local layer = laid.create(boxed, { fonts = self.options.fonts, has_quirky_line_height = self.page.quirks_mode ~= "no", is_quirks_mode = self.page.quirks_mode == "quirks", get_formula_layout = formula, get_natural_size = function(element)
 		--: is(element, Element)
 		local image = image_of(self, element)
 		if not image then return nil end
 		local size = { image.width, image.height }
-		--: is(size, laid.Two)
+		--: is(size, laid.NaturalSize)
 		return size
 	end })
-	local flow = layer.flow(room.w, room.h)
-	local color, bare = paint.canvas(self.page, styling)
+	local flow = layer.layout_flow(room.w, room.h)
+	local color, bare = paint.find_canvas_background(self.page, styling)
 	local own = { styling = styling, boxed = boxed, layer = layer, flow = flow, keys = {}, index = {}, canvas = color, bare = bare, marked_w = styles.list_width_breakpoints(self.sheets, setting), w = room.w }
 	--: is(own, Laid)
 	local counts = {}
@@ -317,9 +317,9 @@ local function lay(self)
 		local parts = { leaf.element and leaf.element.name or "" }
 		--: is(parts, List(String))
 		-- As it's written, which is there without looking at how lines can be broken.
-		for number = leaf.from, leaf.to do
-			local text = boxed.texts[number]
-			for _, piece in ipairs(text and text.lines.pieces or {}) do if piece.discriminator == "text" then parts[#parts + 1] = piece.text else end end
+		for number = leaf.first_text_block_index, leaf.last_text_block_index do
+			local text = boxed.text_blocks[number]
+			for _, piece in ipairs(text and text.content.items or {}) do if piece.discriminator == "text" then parts[#parts + 1] = piece.text else end end
 			parts[#parts + 1] = "\n"
 		end
 		local name = sum_of(table.concat(parts))
@@ -373,7 +373,7 @@ function Viewing:set_source(source, is_newer)
 		--: returns(Optional(Kept))
 		if not point or not before then return nil end
 		for i, leaf in ipairs(before.flow.leaves) do
-			if point.text >= leaf.from and point.text <= leaf.to then return { key = before.keys[i] or "", nth = point.text - leaf.from, byte = point.byte, text = text_of(self, point.text) } end
+			if point.text >= leaf.first_text_block_index and point.text <= leaf.last_text_block_index then return { key = before.keys[i] or "", nth = point.text - leaf.first_text_block_index, byte = point.byte, text = text_of(self, point.text) } end
 		end
 		return nil
 	end
@@ -418,8 +418,8 @@ function Viewing:set_source(source, is_newer)
 			--: is(one, Kept)
 			--: returns(Optional(Point))
 			local leaf = after.flow.leaves[after.index[one.key] or 0]
-			local number = leaf and leaf.from + one.nth or 0
-			if not leaf or number > leaf.to or text_of(self, number) ~= one.text then return nil end
+			local number = leaf and leaf.first_text_block_index + one.nth or 0
+			if not leaf or number > leaf.last_text_block_index or text_of(self, number) ~= one.text then return nil end
 			return { text = number, byte = one.byte }
 		end
 		local first, last = back(kept_from), back(kept_to)
@@ -471,16 +471,16 @@ function Viewing:index_of(key)
 end
 
 -- All texts in it, with where they are.
---: Shown = { number = Number, laid = inline.Laid, x = Number, y = Number, w = Number, h = Number }
+--: Shown = { number = Number, laid = inline.InlineLayout, x = Number, y = Number, w = Number, h = Number }
 local function shown_in(one, x, y, out, is_whole)
 	--: is(one, Placed); is(x, Number); is(y, Number); is(out, List(Shown)); is(is_whole, Boolean)
 	--: returns()
 	x, y = x + one.x, y + one.y
 	local content = one.content
-	if content and content.discriminator == "lines" then
+	if content and content.discriminator == "inline" then
 		local cx, cy = x + one.content_x, y + one.content_y
-		if content.number > 0 or is_whole then out[#out + 1] = { number = content.number, laid = content.laid, x = cx, y = cy, w = max(one.content_w, content.laid.w), h = content.laid.h } end
-		for bit, inner in pairs(content.atoms) do shown_in(inner, cx + bit.x, cy + bit.y, out, is_whole) end
+		if content.text_block_index > 0 or is_whole then out[#out + 1] = { number = content.text_block_index, laid = content.inline_layout, x = cx, y = cy, w = max(one.content_width, content.inline_layout.content_width), h = content.inline_layout.height } end
+		for bit, inner in pairs(content.fragments_by_atomic_inline) do shown_in(inner, cx + bit.x, cy + bit.y, out, is_whole) end
 	else end
 	for _, child in ipairs(one.children) do shown_in(child, x, y, out, is_whole) end
 end
@@ -491,17 +491,17 @@ local function extent(one, x)
 	--: is(one, Placed); is(x, Number)
 	--: returns(Number)
 	x = x + one.x
-	local right, content, style = x + one.w, one.content, one.style
-	local scrolls = one.is_cut and style ~= nil and style.overflow_x == "auto"
-	if one.is_cut and not scrolls then return right end
+	local right, content, style = x + one.width, one.content, one.style
+	local scrolls = one.clips_overflow and style ~= nil and style.overflow_x == "auto"
+	if one.clips_overflow and not scrolls then return right end
 	local reach = 0
-	if content and content.discriminator == "lines" then reach = x + one.content_x + content.laid.w else end
+	if content and content.discriminator == "inline" then reach = x + one.content_x + content.inline_layout.content_width else end
 	for _, child in ipairs(one.children) do reach = max(reach, extent(child, x)) end
 	if not scrolls or not style then return max(right, reach) end
-	local after = placed.resolve_length(style.padding_right, one.w) + placed.get_used_border_width(style.border_right)
+	local after = placed.resolve_length(style.padding_right, one.width) + placed.get_used_border_width(style.border_right)
 	if reach + after > right + 0.5 then
 		right = reach + after
-		one.w = right - x
+		one.width = right - x
 	end
 	return right
 end
@@ -526,24 +526,24 @@ local OBJECT = "\239\191\188"
 local function readable(self, number, from, to, has_pictures)
 	--: is(self, Viewing); is(number, Number); is(from, Number); is(to, Number); is(has_pictures, Boolean)
 	--: returns(String)
-	local text, own = text_of(self, number), lay(self).boxed.texts[number]
+	local text, own = text_of(self, number), lay(self).boxed.text_blocks[number]
 	local labels, nth = {}, 0
 	--: is(labels, List(String))
 	if own and text:find(OBJECT, 1, true) then
-		for _, piece in ipairs(own.lines.pieces) do
-			if piece.discriminator == "atom" then
-				local what, label = piece.box.what, ""
+		for _, piece in ipairs(own.content.items) do
+			if piece.discriminator == "atomic_inline" then
+				local what, label = piece.box.content, ""
 				local element = piece.element
 				local written = element and element.attributes["data-written"]
 				-- A placeholder is copied as it is written.
-				if written then label = written elseif what.discriminator == "replaced" then if what.kind == "formula" or has_pictures and what.kind == "picture" then label = what.label end else end
+				if written then label = written elseif what.discriminator == "replaced" then if what.replaced_kind == "formula" or has_pictures and what.replaced_kind == "picture" then label = what.label end else end
 				labels[#labels + 1] = label
 			else end
 		end
 		local _, before = text:sub(1, from):gsub(OBJECT, "")
 		nth = before
 	end
-	return (inline.plain(text:sub(from + 1, to)):gsub(OBJECT, function()
+	return (inline.remove_control_characters(text:sub(from + 1, to)):gsub(OBJECT, function()
 		nth = nth + 1
 		return labels[nth] or ""
 	end))
@@ -559,17 +559,17 @@ function Viewing:get_block_layout(key)
 	local number = own.index[key] or 0
 	local leaf = own.flow.leaves[number]
 	if not leaf then return nil end
-	local body = leaf.lay()
-	local h = leaf.above + body.y + body.h + (number == #own.flow.leaves and own.flow.below or 0)
+	local body = leaf.layout()
+	local h = leaf.space_above + body.y + body.height + (number == #own.flow.leaves and own.flow.space_below or 0)
 	local all, leads, by_element = {}, {}, {}
 	--: is(all, List(Shown)); is(leads, List(Lead)); is(by_element, Map(Element, Lead))
-	shown_in(body, 0, leaf.above, all, false)
+	shown_in(body, 0, leaf.space_above, all, false)
 	table.sort(all, function(a, b)
 		--: is(a, Shown); is(b, Shown)
 		return a.number < b.number
 	end)
 	local function add(element, rect)
-		--: is(element, Optional(Element)); is(rect, inline.Rect)
+		--: is(element, Optional(Element)); is(rect, inline.Rectangle)
 		--: returns()
 		local around = lead_of(element)
 		if not around then return end
@@ -583,7 +583,7 @@ function Viewing:get_block_layout(key)
 				is_open = self.opened[details]
 				if is_open == nil then is_open = details.attributes.open ~= nil end
 			end
-			lead = { element = around, to = is_link and around.attributes.href or nil, name = inline.plain(tree.get_text_content(around)):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", rects = {}, is_open = is_open }
+			lead = { element = around, to = is_link and around.attributes.href or nil, name = inline.remove_control_characters(tree.get_text_content(around)):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", rects = {}, is_open = is_open }
 			--: is(lead, Lead)
 		end
 		lead.rects[#lead.rects + 1] = rect
@@ -591,16 +591,16 @@ function Viewing:get_block_layout(key)
 	end
 	for _, one in ipairs(all) do
 		for _, line in ipairs(one.laid.lines) do
-			for _, bit in ipairs(line.texts) do
-				local metrics = bit.font.metrics(bit.size)
-				add(bit.element, { x = one.x + bit.x, y = one.y + bit.y - metrics.ascent, w = bit.w, h = metrics.ascent + metrics.descent })
+			for _, bit in ipairs(line.text_fragments) do
+				local metrics = bit.font.get_metrics(bit.font_size)
+				add(bit.element, { x = one.x + bit.x, y = one.y + bit.baseline - metrics.ascent, width = bit.width, height = metrics.ascent + metrics.descent })
 			end
-			for _, bit in ipairs(line.atoms) do add(bit.element, { x = one.x + bit.x, y = one.y + bit.y, w = bit.w, h = bit.h }) end
+			for _, bit in ipairs(line.atomic_fragments) do add(bit.element, { x = one.x + bit.x, y = one.y + bit.y, width = bit.width, height = bit.height }) end
 		end
 	end
 	-- What it is: the nearest around it that says so.
-	local first_text = own.boxed.texts[leaf.from]
-	local role, at = "paragraph", leaf.element or first_text and leaf.to >= leaf.from and first_text.box.element or nil
+	local first_text = own.boxed.text_blocks[leaf.first_text_block_index]
+	local role, at = "paragraph", leaf.element or first_text and leaf.last_text_block_index >= leaf.first_text_block_index and first_text.box.element or nil
 	while at do
 		local found = HEADINGS[at.name]
 		if found then
@@ -615,16 +615,16 @@ function Viewing:get_block_layout(key)
 	end
 	local parts = {}
 	--: is(parts, List(String))
-	for one = leaf.from, leaf.to do parts[#parts + 1] = readable(self, one, 0, #text_of(self, one), true) end
+	for one = leaf.first_text_block_index, leaf.last_text_block_index do parts[#parts + 1] = readable(self, one, 0, #text_of(self, one), true) end
 	if #parts == 0 then
 		local content = body.content
-		if content and content.discriminator == "thing" then parts[1] = content.label else end
+		if content and content.discriminator == "replaced" then parts[1] = content.label else end
 	end
 	local said = { role = role, name = table.concat(parts, "\n") }
 	--: is(said, Said)
 	-- Whole pixels, so that a piece looks the same wherever it has been scrolled to.
 	h = max(0, floor(h + 0.5))
-	local made = { h = h, wide = extent(body, 0), space_above = leaf.above, body = body, behind = laid.layout_container_backgrounds(own.flow, number, body.y + body.h), number = number, leads = leads, said = said, from = leaf.from, to = leaf.to }
+	local made = { h = h, wide = extent(body, 0), space_above = leaf.space_above, body = body, behind = laid.layout_container_backgrounds(own.flow, number, body.y + body.height), number = number, leads = leads, said = said, from = leaf.first_text_block_index, to = leaf.last_text_block_index }
 	--: is(made, Piece)
 	self.pieces[key] = made
 	return made
@@ -640,17 +640,17 @@ end
 
 local function ranges(self, number)
 	--: is(self, Viewing); is(number, Number)
-	--: returns(List(paint.Range))
+	--: returns(List(paint.Highlight))
 	local out, from, to = {}, self.from, self.to
-	--: is(out, List(paint.Range))
+	--: is(out, List(paint.Highlight))
 	if self.wanted ~= "" then
-		for _, one in ipairs(self.found_in[number] or {}) do out[#out + 1] = { from = one.from, to = one.to, color = FOUND, ink = nil } end
+		for _, one in ipairs(self.found_in[number] or {}) do out[#out + 1] = { start_byte = one.from, end_byte = one.to, background_color = FOUND, text_color = nil } end
 	end
 	if from and to then
 		from, to = ordered(from, to)
 		if number >= from.text and number <= to.text then
 			local first, last = number == from.text and from.byte or 0, number == to.text and to.byte or #text_of(self, number)
-			if last > first then out[#out + 1] = { from = first, to = last, color = SELECTED, ink = nil } end
+			if last > first then out[#out + 1] = { start_byte = first, end_byte = last, background_color = SELECTED, text_color = nil } end
 		end
 	end
 	return out
@@ -659,8 +659,8 @@ end
 -- The colors of code; asks for them if nobody has yet.
 local function tints_of(self, number)
 	--: is(self, Viewing); is(number, Number)
-	--: returns(Optional(List(paint.Tint)))
-	local by, own = self.options.highlight, lay(self).boxed.texts[number]
+	--: returns(Optional(List(paint.TextColorRange)))
+	local by, own = self.options.highlight, lay(self).boxed.text_blocks[number]
 	if not by or not own then return nil end
 	local at = own.box.element
 	while at and at.name ~= "pre" do at = at.parent end
@@ -673,10 +673,10 @@ local function tints_of(self, number)
 	by.marks(code, function(marks)
 		--: is(marks, List(colorers.HighlightedRange))
 		if not self.tints[code] then return end
-		local out = {} --: is(out, List(paint.Tint))
+		local out = {} --: is(out, List(paint.TextColorRange))
 		for _, one in ipairs(marks) do
 			local color = by.color(one.name)
-			if color then out[#out + 1] = { from = one.from_byte, to = one.to_byte, color = color } end
+			if color then out[#out + 1] = { start_byte = one.from_byte, end_byte = one.to_byte, color = color } end
 		end
 		self.tints[code] = out
 		wrote(self)
@@ -689,10 +689,10 @@ function Viewing:draw(key, list, is_behind, is_body)
 	--: returns()
 	local one, own, formula = self:get_block_layout(key), lay(self), self.formula
 	if not one or not formula then return end
-	local options = { picture = function(element) return image_of(self, element) end, formula = formula, look = function(number) return ranges(self, number) end, colors = function(number) return tints_of(self, number) end, halo = self.options.get_text_halo and self.options.get_text_halo() or nil, bare = own.bare }
+	local options = { get_image = function(element) return image_of(self, element) end, get_formula_layout = formula, get_highlights = function(number) return ranges(self, number) end, get_text_colors = function(number) return tints_of(self, number) end, text_halo = self.options.get_text_halo and self.options.get_text_halo() or nil, element_without_background = own.bare }
 	--: is(options, paint.Options)
-	if is_behind then for _, around in ipairs(one.behind) do paint.draw(list, around, 0, one.space_above, options) end end
-	if is_body then paint.draw(list, one.body, 0, one.space_above, options) end
+	if is_behind then for _, around in ipairs(one.behind) do paint.paint(list, around, 0, one.space_above, options) end end
+	if is_body then paint.paint(list, one.body, 0, one.space_above, options) end
 end
 
 -- The color behind all of it: white if the page says nothing, as in browsers.
@@ -746,7 +746,7 @@ function Viewing:link_at(key, x, y)
 	--: returns(Optional(Lead))
 	local one = self:get_block_layout(key)
 	for _, lead in ipairs(one and one.leads or {}) do
-		for _, rect in ipairs(lead.rects) do if x >= rect.x and x < rect.x + rect.w and y >= rect.y and y < rect.y + rect.h then return lead end end
+		for _, rect in ipairs(lead.rects) do if x >= rect.x and x < rect.x + rect.width and y >= rect.y and y < rect.y + rect.height then return lead end end
 	end
 	return nil
 end
@@ -782,7 +782,7 @@ function Viewing:select_block(point)
 end
 
 function Viewing:select_all()
-	local count = #lay(self).boxed.texts
+	local count = #lay(self).boxed.text_blocks
 	if count > 0 then self:select({ text = 1, byte = 0 }, { text = count, byte = #text_of(self, count) }) end
 end
 
@@ -792,7 +792,7 @@ local ROWS = { td = true, th = true }
 local function cell_of(self, number)
 	--: is(self, Viewing); is(number, Number)
 	--: returns(Optional(Element), Optional(Element))
-	local own = lay(self).boxed.texts[number]
+	local own = lay(self).boxed.text_blocks[number]
 	local at = own and own.box.element
 	while at do
 		if ROWS[at.name] then return at, at.parent end
@@ -837,7 +837,7 @@ function Viewing:find(wanted, ignores_case)
 end
 
 function Viewing:find_more()
-	local all, blocks, numbers = lay(self).boxed.texts, {}, {}
+	local all, blocks, numbers = lay(self).boxed.text_blocks, {}, {}
 	--: is(blocks, List(documents.Block)); is(numbers, Map(documents.TextBlock, Number))
 	if self.wanted == "" or self.looked >= #all then return true end
 	local last, before = min(self.looked + TEXTS, #all), #self.found
@@ -923,14 +923,14 @@ function Viewing:found_now()
 	--: returns(Number, Optional(Number), Boolean)
 	self.changes:read("")
 	self.changes:read("selection")
-	return #self.found, selected_one(self), self.wanted == "" or self.looked >= #lay(self).boxed.texts
+	return #self.found, selected_one(self), self.wanted == "" or self.looked >= #lay(self).boxed.text_blocks
 end
 
 local function key_with(self, number)
 	--: is(self, Viewing); is(number, Number)
 	--: returns(Optional(String))
 	local own = lay(self)
-	for i, leaf in ipairs(own.flow.leaves) do if number >= leaf.from and number <= leaf.to then return own.keys[i] end end
+	for i, leaf in ipairs(own.flow.leaves) do if number >= leaf.first_text_block_index and number <= leaf.last_text_block_index then return own.keys[i] end end
 	return nil
 end
 
@@ -945,7 +945,7 @@ function Viewing:has_text(key)
 	--: returns(Boolean)
 	local own = lay(self)
 	local leaf = own.flow.leaves[own.index[key] or 0]
-	return leaf ~= nil and leaf.to >= leaf.from
+	return leaf ~= nil and leaf.last_text_block_index >= leaf.first_text_block_index
 end
 
 -- Where a text is in its piece.
@@ -967,7 +967,7 @@ end
 function Viewing:beside(point, how)
 	--: is(point, Point); is(how, String)
 	--: returns(Optional(Point))
-	local count = #lay(self).boxed.texts
+	local count = #lay(self).boxed.text_blocks
 	local text = text_of(self, point.text)
 	if how == "before" or how == "after" then
 		local cps, offsets = utf8.decode_lossy(text)
@@ -988,20 +988,20 @@ function Viewing:beside(point, how)
 	local lines = own and own.laid.lines
 	if not own or not lines then return nil end
 	local at = 1
-	for i, line in ipairs(lines) do if line.from <= point.byte then at = i end end
+	for i, line in ipairs(lines) do if line.start_byte <= point.byte then at = i end end
 	local line = lines[at]
 	if not line then return nil end
-	if how == "first" then return { text = point.text, byte = line.from } elseif how == "last" then return { text = point.text, byte = line.to } end
-	local rects = inline.get_range_rectangles(own.laid, max(line.from, min(point.byte, line.to - 1)), max(line.from, min(point.byte, line.to - 1)) + 1)
+	if how == "first" then return { text = point.text, byte = line.start_byte } elseif how == "last" then return { text = point.text, byte = line.end_byte } end
+	local rects = inline.get_range_rectangles(own.laid, max(line.start_byte, min(point.byte, line.end_byte - 1)), max(line.start_byte, min(point.byte, line.end_byte - 1)) + 1)
 	local rect = rects[1]
-	local x = rect and own.x + (point.byte >= line.to and rect.x + rect.w or rect.x) or own.x
+	local x = rect and own.x + (point.byte >= line.end_byte and rect.x + rect.width or rect.x) or own.x
 	local next_line = lines[at + (how == "below" and 1 or -1)]
-	if next_line then return { text = point.text, byte = inline.find_byte_at_point(own.laid, x - own.x, next_line.top + next_line.h / 2) } end
+	if next_line then return { text = point.text, byte = inline.find_byte_at_point(own.laid, x - own.x, next_line.top + next_line.height / 2) } end
 	local other = point.text + (how == "below" and 1 or -1)
 	local there = other >= 1 and other <= count and shown_text(self, other) or nil
 	if not there then return nil end
 	local edge = there.laid.lines[how == "below" and 1 or #there.laid.lines]
-	return { text = other, byte = edge and inline.find_byte_at_point(there.laid, x - there.x, edge.top + edge.h / 2) or 0 }
+	return { text = other, byte = edge and inline.find_byte_at_point(there.laid, x - there.x, edge.top + edge.height / 2) or 0 }
 end
 
 function Viewing:next(by, from)
@@ -1037,12 +1037,12 @@ function Viewing:go(name)
 	local from = order[wanted] or 0
 	for i, leaf in ipairs(own.flow.leaves) do
 		local last = leaf.element and order[leaf.element] or 0
-		for number = leaf.from, leaf.to do
-			local text = own.boxed.texts[number]
-			for _, piece in ipairs(text and text.lines.pieces or {}) do
+		for number = leaf.first_text_block_index, leaf.last_text_block_index do
+			local text = own.boxed.text_blocks[number]
+			for _, piece in ipairs(text and text.content.items or {}) do
 				local element = nil
 				--: is(element, Optional(Element))
-				if piece.discriminator == "text" then element = piece.element elseif piece.discriminator == "open" then element = piece.element elseif piece.discriminator == "atom" then element = piece.element else end
+				if piece.discriminator == "text" then element = piece.element elseif piece.discriminator == "box_start" then element = piece.element elseif piece.discriminator == "atomic_inline" then element = piece.element else end
 				last = max(last, element and order[element] or 0)
 			end
 		end
@@ -1057,7 +1057,7 @@ function Viewing:headings()
 	local out = {} --: is(out, List(Heading))
 	for _, element in ipairs(tree.list_descendant_elements(self.page.root)) do
 		local level, id = element.name:match("^h([1-6])$"), element.attributes.id
-		if level and id then out[#out + 1] = { level = tonumber(level) or 1, name = inline.plain(tree.get_text_content(element)), id = id } end
+		if level and id then out[#out + 1] = { level = tonumber(level) or 1, name = inline.remove_control_characters(tree.get_text_content(element)), id = id } end
 	end
 	return out
 end
@@ -1068,8 +1068,8 @@ function Viewing:block_at(key)
 	local own = lay(self)
 	for i = own.index[key] or 1, #own.flow.leaves do
 		local leaf = own.flow.leaves[i]
-		local first = leaf and own.boxed.texts[leaf.from]
-		local at = leaf and (leaf.element or first and leaf.to >= leaf.from and first.box.element) or nil
+		local first = leaf and own.boxed.text_blocks[leaf.first_text_block_index]
+		local at = leaf and (leaf.element or first and leaf.last_text_block_index >= leaf.first_text_block_index and first.box.element) or nil
 		while at do
 			local block = self.sources[at]
 			if block and (block.discriminator == "paragraph" or block.discriminator == "heading" or block.discriminator == "code") then return block else end

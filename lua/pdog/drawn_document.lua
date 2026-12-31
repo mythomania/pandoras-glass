@@ -159,7 +159,7 @@ return function(o)
 			return steps.operation
 		end
 		--: is(image, viewings.ReadPicture)
-		local viewing = viewings.new({ fonts = page_fonts.of_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, get_document_style = look,
+		local viewing = viewings.new({ fonts = page_fonts.from_font_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, get_document_style = look,
 			is_dark = function() return false end, image = image, highlight = { marks = marks, color = function(name)
 				local now = worn
 				return now and color_of(code_colors.get_syntax_colors(now.ink), name)
