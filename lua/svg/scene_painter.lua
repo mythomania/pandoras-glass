@@ -3,6 +3,7 @@
 -- Shapes are antialiased by coverage and composited one by one. As in browsers, the background is slightly visible between shapes that only
 -- touch each other.
 local affine = require("draw.affine")
+local bounding_box_indexes = require("draw.bounding_box_index")
 local cover = require("svg.polygon_coverage")
 local filters = require("svg.filters")
 local harfbuzz = require("text.harfbuzz")
@@ -11,12 +12,11 @@ local memories = require("bind.memory")
 local paths = require("svg.paths")
 local svg_scene = require("svg.scene")
 local stroke = require("svg.stroke")
-local text_layout = require("svg.text_layout")
 
 local M = {}
 
 --: local Affine = harfbuzz.Affine
---: local Box = text_layout.Box
+--: local BoundingBox = bounding_box_indexes.BoundingBox
 --: local Clip = svg_scene.ClipPath
 --: local Gradient = svg_scene.SvgGradient
 --: local Group = svg_scene.SceneGroup
@@ -67,14 +67,14 @@ local function get_scales(transform)
 end
 
 local function create_bounding_box_transform(box)
-	--: is(box, Box)
+	--: is(box, BoundingBox)
 	--: returns(Affine)
 	return { a = box.x1 - box.x0, b = 0, c = 0, d = box.y1 - box.y0, e = box.x0, f = box.y0 }
 end
 
 -- Returns the part of the region that a transformed box touches, or nil if there is none. margin: Extends the box, in pixels.
 local function find_visible_region(region, box, transform, margin)
-	--: is(region, ClippedRegion); is(box, Optional(Box)); is(transform, Affine); is(margin, Number)
+	--: is(region, ClippedRegion); is(box, Optional(BoundingBox)); is(transform, Affine); is(margin, Number)
 	--: returns(Optional(ClippedRegion))
 	if not box then return nil end
 	local x0, y0, x1, y1 = affine.transform_bounds(transform, box.x0, box.y0, box.x1, box.y1)
@@ -114,7 +114,7 @@ function ScenePainter:get_gradient_colors(gradient)
 end
 
 function ScenePainter:create_gradient_source(gradient, box, transform)
-	--: is(gradient, Gradient); is(box, Box); is(transform, Affine)
+	--: is(gradient, Gradient); is(box, BoundingBox); is(transform, Affine)
 	--: returns(Optional(PaintSource))
 	local gradient_transform = transform
 	if gradient.uses_bounding_box_units then
@@ -186,13 +186,13 @@ function ScenePainter:create_layer_source(layer, inverse_transform, is_repeated)
 	return function(y, start_x, end_x)
 		for x = start_x, end_x - 1 do
 			local source_x, source_y = a * (x + 0.5) + c * (y + 0.5) + e - 0.5, b * (x + 0.5) + d * (y + 0.5) + f - 0.5
-			local i, j = floor(source_x), floor(source_y)
-			local s, t = source_x - i, source_y - j
-			local i1, j1 = i + 1, j + 1
-			if is_repeated then i, j, i1, j1 = i % width, j % height, i1 % width, j1 % height
-			else i, j, i1, j1 = max(0, min(width - 1, i)), max(0, min(height - 1, j)), max(0, min(width - 1, i1)), max(0, min(height - 1, j1)) end
-			local p, q, r, o, at = 4 * (j * width + i), 4 * (j * width + i1), 4 * (j1 * width + i), 4 * (j1 * width + i1), 4 * (x - start_x)
-			for k = 0, 3 do row_colors:set(at + k, (values:get(p + k) * (1 - s) + values:get(q + k) * s) * (1 - t) + (values:get(r + k) * (1 - s) + values:get(o + k) * s) * t) end
+			local left_column, top_row = floor(source_x), floor(source_y)
+			local right_weight, bottom_weight = source_x - left_column, source_y - top_row
+			local right_column, bottom_row = left_column + 1, top_row + 1
+			if is_repeated then left_column, top_row, right_column, bottom_row = left_column % width, top_row % height, right_column % width, bottom_row % height
+			else left_column, top_row, right_column, bottom_row = max(0, min(width - 1, left_column)), max(0, min(height - 1, top_row)), max(0, min(width - 1, right_column)), max(0, min(height - 1, bottom_row)) end
+			local top_left, top_right, bottom_left, bottom_right, offset = 4 * (top_row * width + left_column), 4 * (top_row * width + right_column), 4 * (bottom_row * width + left_column), 4 * (bottom_row * width + right_column), 4 * (x - start_x)
+			for channel = 0, 3 do row_colors:set(offset + channel, (values:get(top_left + channel) * (1 - right_weight) + values:get(top_right + channel) * right_weight) * (1 - bottom_weight) + (values:get(bottom_left + channel) * (1 - right_weight) + values:get(bottom_right + channel) * right_weight) * bottom_weight) end
 		end
 	end
 end
@@ -238,14 +238,14 @@ function ScenePainter:create_image_source(image, transform)
 		for x = start_x, end_x - 1 do
 			local source_x, source_y = a * (x + 0.5) + c * (y + 0.5) + e - 0.5, b * (x + 0.5) + d * (y + 0.5) + f - 0.5
 			if is_pixelated then source_x, source_y = floor(source_x + 0.5), floor(source_y + 0.5) end
-			local i, j = floor(source_x), floor(source_y)
-			local s, t = source_x - i, source_y - j
-			local i0, j0, i1, j1 = max(0, min(width - 1, i)), max(0, min(height - 1, j)), max(0, min(width - 1, i + 1)), max(0, min(height - 1, j + 1))
-			local p, q, r, o, at = 4 * (j0 * width + i0), 4 * (j0 * width + i1), 4 * (j1 * width + i0), 4 * (j1 * width + i1), 4 * (x - start_x)
-			for k = 0, 3 do
+			local column, row = floor(source_x), floor(source_y)
+			local right_weight, bottom_weight = source_x - column, source_y - row
+			local left_column, top_row, right_column, bottom_row = max(0, min(width - 1, column)), max(0, min(height - 1, row)), max(0, min(width - 1, column + 1)), max(0, min(height - 1, row + 1))
+			local top_left, top_right, bottom_left, bottom_right, offset = 4 * (top_row * width + left_column), 4 * (top_row * width + right_column), 4 * (bottom_row * width + left_column), 4 * (bottom_row * width + right_column), 4 * (x - start_x)
+			for channel = 0, 3 do
 				-- From BGRA to RGBA.
-				local component = (bytes:get(p + k) * (1 - s) + bytes:get(q + k) * s) * (1 - t) + (bytes:get(r + k) * (1 - s) + bytes:get(o + k) * s) * t
-				row_colors:set(at + (k == 3 and 3 or 2 - k), component / 255)
+				local component = (bytes:get(top_left + channel) * (1 - right_weight) + bytes:get(top_right + channel) * right_weight) * (1 - bottom_weight) + (bytes:get(bottom_left + channel) * (1 - right_weight) + bytes:get(bottom_right + channel) * right_weight) * bottom_weight
+				row_colors:set(offset + (channel == 3 and 3 or 2 - channel), component / 255)
 			end
 		end
 	end
@@ -288,7 +288,7 @@ function ScenePainter:fill_coverage(coverage, is_even_odd, region, target, red, 
 end
 
 function ScenePainter:paint_coverage(coverage, is_even_odd, region, target, paint, bounding_box, transform, alpha)
-	--: is(coverage, cover.PolygonCoverage); is(is_even_odd, Boolean); is(region, ClippedRegion); is(target, Layer); is(paint, Paint); is(bounding_box, Box); is(transform, Affine); is(alpha, Number)
+	--: is(coverage, cover.PolygonCoverage); is(is_even_odd, Boolean); is(region, ClippedRegion); is(target, Layer); is(paint, Paint); is(bounding_box, BoundingBox); is(transform, Affine); is(alpha, Number)
 	--: returns()
 	local total_alpha = paint.alpha * alpha
 	if self.row_colors:size() < 4 * (region.x1 - region.x0) then self.row_colors = self.memory.Floats(4 * (region.x1 - region.x0)) end
@@ -422,7 +422,7 @@ end
 -- the caller releases them after painting.
 -- bounding_box: That of the clipped object, or nil if it has none.
 function ScenePainter:clip_region(clip_path, bounding_box, transform, region, temporary_layers)
-	--: is(clip_path, Clip); is(bounding_box, Optional(Box)); is(transform, Affine); is(region, ClippedRegion); is(temporary_layers, List(Layer))
+	--: is(clip_path, Clip); is(bounding_box, Optional(BoundingBox)); is(transform, Affine); is(region, ClippedRegion); is(temporary_layers, List(Layer))
 	--: returns(Optional(ClippedRegion))
 	local clip_transform = transform
 	if clip_path.uses_bounding_box_units then
@@ -430,9 +430,9 @@ function ScenePainter:clip_region(clip_path, bounding_box, transform, region, te
 		clip_transform = affine.multiply(clip_transform, create_bounding_box_transform(bounding_box))
 	end
 	clip_transform = affine.multiply(clip_transform, clip_path.transform)
-	local clip_box = nil --: is(clip_box, Optional(Box))
+	local clip_box = nil --: is(clip_box, Optional(BoundingBox))
 	for _, node in ipairs(clip_path.content_nodes) do
-		local node_box = nil --: is(node_box, Optional(Box))
+		local node_box = nil --: is(node_box, Optional(BoundingBox))
 		if node.discriminator == "group" then node_box = svg_scene.transform_box(node.transform, node.bounding_box) else node_box = node.bounding_box end
 		local previous_box = clip_box
 		if node_box and previous_box then clip_box = { x0 = min(previous_box.x0, node_box.x0), y0 = min(previous_box.y0, node_box.y0), x1 = max(previous_box.x1, node_box.x1), y1 = max(previous_box.y1, node_box.y1) } elseif node_box then clip_box = node_box end
@@ -480,7 +480,7 @@ end
 
 -- Returns a layer of the region that is filled with the pattern, or nil if there is nothing to paint.
 function ScenePainter:create_pattern_layer(pattern, bounding_box, transform, region)
-	--: is(pattern, Pattern); is(bounding_box, Box); is(transform, Affine); is(region, ClippedRegion)
+	--: is(pattern, Pattern); is(bounding_box, BoundingBox); is(transform, Affine); is(region, ClippedRegion)
 	--: returns(Optional(Layer))
 	if self.nesting_depth >= MAX_NESTING_DEPTH then return nil end
 	local x, y, width, height = pattern.x, pattern.y, pattern.width, pattern.height
@@ -500,10 +500,10 @@ function ScenePainter:create_pattern_layer(pattern, bounding_box, transform, reg
 	local x0, y0, x1, y1 = affine.transform_bounds(inverse_transform, region.x0, region.y0, region.x1, region.y1)
 	local first_column, first_row, last_column, last_row = floor(x0 / width), floor(y0 / height), ceil(x1 / width) - 1, ceil(y1 / height) - 1
 	local pattern_layer = self.layer_pool:allocate_rgba_layer(region.x0, region.y0, region.x1, region.y1)
-	local tile_box = { x0 = 0, y0 = 0, x1 = width, y1 = height } --: is(tile_box, Box)
+	local tile_box = { x0 = 0, y0 = 0, x1 = width, y1 = height } --: is(tile_box, BoundingBox)
 	local content_group = { discriminator = "group", transform = content_transform, content_nodes = pattern.content_nodes, opacity = 1, blend_mode = "normal", is_isolated = false, clip_path = nil, mask = nil, filters = {}, overflow_clip_box = nil, bounding_box = nil, ink_box = nil } --: is(content_group, Group)
 	for _, node in ipairs(pattern.content_nodes) do
-		local node_ink_box = nil --: is(node_ink_box, Optional(Box))
+		local node_ink_box = nil --: is(node_ink_box, Optional(BoundingBox))
 		if node.discriminator == "group" then node_ink_box = svg_scene.transform_box(node.transform, node.ink_box) else node_ink_box = node.ink_box end
 		local previous_ink_box = content_group.ink_box
 		if node_ink_box and previous_ink_box then content_group.ink_box = { x0 = min(previous_ink_box.x0, node_ink_box.x0), y0 = min(previous_ink_box.y0, node_ink_box.y0), x1 = max(previous_ink_box.x1, node_ink_box.x1), y1 = max(previous_ink_box.y1, node_ink_box.y1) } elseif node_ink_box then content_group.ink_box = node_ink_box end
@@ -541,7 +541,7 @@ end
 
 -- Multiplies the layer by the mask.
 function ScenePainter:apply_mask(mask, bounding_box, transform, layer)
-	--: is(mask, svg_scene.SceneMask); is(bounding_box, Optional(Box)); is(transform, Affine); is(layer, Layer)
+	--: is(mask, svg_scene.SceneMask); is(bounding_box, Optional(BoundingBox)); is(transform, Affine); is(layer, Layer)
 	--: returns()
 	local x, y, width, height, temporary_layers = mask.x, mask.y, mask.width, mask.height, {} --: is(temporary_layers, List(Layer))
 	if (mask.uses_bounding_box_units or mask.content_uses_bounding_box_units) and not bounding_box or self.nesting_depth >= MAX_NESTING_DEPTH then return end
@@ -597,10 +597,10 @@ function ScenePainter:create_filtered_layer(group, transform, region)
 	for _, filter in ipairs(group.filters) do influence_radius = influence_radius + filters.calculate_influence_radius_px(filter.filter_primitives, scale_x, scale_y) end
 	influence_radius = min(influence_radius, 1e9)
 	local influencing_region = { x0 = region.x0 - ceil(influence_radius), y0 = region.y0 - ceil(influence_radius), x1 = region.x1 + ceil(influence_radius), y1 = region.y1 + ceil(influence_radius), region_coverage = nil } --: is(influencing_region, ClippedRegion)
-	local bounding_box, input_box = group.bounding_box, group.ink_box --: is(input_box, Optional(Box))
+	local bounding_box, input_box = group.bounding_box, group.ink_box --: is(input_box, Optional(BoundingBox))
 	-- The input of a filter can be larger than its output.
 	for _, node in ipairs(group.content_nodes) do
-		local node_ink_box = nil --: is(node_ink_box, Optional(Box))
+		local node_ink_box = nil --: is(node_ink_box, Optional(BoundingBox))
 		if node.discriminator == "group" then node_ink_box = svg_scene.transform_box(node.transform, node.ink_box) else node_ink_box = node.ink_box end
 		local previous_box = input_box
 		if node_ink_box and previous_box then input_box = { x0 = min(previous_box.x0, node_ink_box.x0), y0 = min(previous_box.y0, node_ink_box.y0), x1 = max(previous_box.x1, node_ink_box.x1), y1 = max(previous_box.y1, node_ink_box.y1) } end
@@ -615,7 +615,7 @@ function ScenePainter:create_filtered_layer(group, transform, region)
 	for _, filter in ipairs(group.filters) do
 		local x, y, width, height = filter.x, filter.y, filter.width, filter.height
 		if filter.uses_bounding_box_units and bounding_box then x, y, width, height = bounding_box.x0 + x * (bounding_box.x1 - bounding_box.x0), bounding_box.y0 + y * (bounding_box.y1 - bounding_box.y0), width * (bounding_box.x1 - bounding_box.x0), height * (bounding_box.y1 - bounding_box.y0) end
-		local reference_box = bounding_box or { x0 = x, y0 = y, x1 = x + width, y1 = y + height } --: is(reference_box, Box)
+		local reference_box = bounding_box or { x0 = x, y0 = y, x1 = x + width, y1 = y + height } --: is(reference_box, BoundingBox)
 		local base_x0, base_y0, base_x1, base_y1 = affine.transform_bounds(layer_transform, reference_box.x0, reference_box.y0, reference_box.x1, reference_box.y1)
 		local pixels_per_unit_x, pixels_per_unit_y = scale_x * reduction, scale_y * reduction
 		if filter.content_uses_bounding_box_units then pixels_per_unit_x, pixels_per_unit_y = base_x1 - base_x0, base_y1 - base_y0 end

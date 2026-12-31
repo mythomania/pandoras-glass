@@ -1,6 +1,7 @@
 -- Converts an SVG document to a scene: groups, shapes and images with computed styles, in which all references are resolved.
 -- Animations, scripts, SVG fonts and external resources aren't supported.
 local affine = require("draw.affine")
+local bounding_box_indexes = require("draw.bounding_box_index")
 local harfbuzz = require("text.harfbuzz")
 local paths = require("svg.paths")
 local css_cascade = require("svg.css_cascade")
@@ -13,7 +14,7 @@ local M = {}
 --: local Element = tree.Element
 --: local Path = paths.SvgPath
 --: local Style = css_cascade.SvgStyle
---: local Box = text_layout.Box
+--: local BoundingBox = bounding_box_indexes.BoundingBox
 --: GradientStop = { stop_offset = Number, red = Number, green = Number, blue = Number, alpha = Number }
 -- uses_bounding_box_units, here and below: Coordinates are fractions of the bounding box (objectBoundingBox) instead of user units.
 -- A radial gradient has the end circle gradient_end_x, gradient_end_y, end_radius and the focal circle focal_x, focal_y, start_radius.
@@ -25,8 +26,8 @@ local M = {}
 --: ShapeStroke = { paint = SvgPaint, stroke_width = Number, line_cap = String, line_join = String, miter_limit = Number, dash_lengths = List(Number), dash_offset = Number, is_non_scaling = Boolean }
 -- bounding_box: What objectBoundingBox refers to. For a part of a text, it is that of the whole text. ink_box: What can be painted, with
 -- the stroke.
---: SceneShape = { discriminator = "shape", path = Path, bounding_box = Box, ink_box = Box, fill = Optional(SvgPaint), is_even_odd = Boolean, stroke = Optional(ShapeStroke), paints_stroke_first = Boolean }
---: SceneImage = { discriminator = "image", data_url = String, x = Number, y = Number, width = Number, height = Number, bounding_box = Box, ink_box = Box, is_pixelated = Boolean }
+--: SceneShape = { discriminator = "shape", path = Path, bounding_box = BoundingBox, ink_box = BoundingBox, fill = Optional(SvgPaint), is_even_odd = Boolean, stroke = Optional(ShapeStroke), paints_stroke_first = Boolean }
+--: SceneImage = { discriminator = "image", data_url = String, x = Number, y = Number, width = Number, height = Number, bounding_box = BoundingBox, ink_box = BoundingBox, is_pixelated = Boolean }
 --: ClipPath = { uses_bounding_box_units = Boolean, transform = Affine, content_nodes = List(SceneNode), clip_path = Optional(ClipPath) }
 --: SceneMask = { uses_bounding_box_units = Boolean, content_uses_bounding_box_units = Boolean, is_alpha_mask = Boolean, x = Number, y = Number, width = Number, height = Number, content_nodes = List(SceneNode), clip_path = Optional(ClipPath), mask = Optional(SceneMask) }
 --: FilterPrimitive = { element_name = String, attributes = Map(String, String), primitive_style = Style, child_elements = List({ child_element_name = String, attributes = Map(String, String) }) }
@@ -35,7 +36,7 @@ local M = {}
 --: SvgFilter = { uses_bounding_box_units = Boolean, content_uses_bounding_box_units = Boolean, x = Number, y = Number, width = Number, height = Number, ink_outset = Optional(Number), filter_primitives = List(FilterPrimitive) }
 -- bounding_box, ink_box, overflow_clip_box: In the coordinates of the contents, without `transform`. overflow_clip_box: The viewport at
 -- which the contents are cut off.
---: SceneGroup = { discriminator = "group", transform = Affine, content_nodes = List(SceneNode), opacity = Number, blend_mode = String, is_isolated = Boolean, clip_path = Optional(ClipPath), mask = Optional(SceneMask), filters = List(SvgFilter), overflow_clip_box = Optional(Box), bounding_box = Optional(Box), ink_box = Optional(Box) }
+--: SceneGroup = { discriminator = "group", transform = Affine, content_nodes = List(SceneNode), opacity = Number, blend_mode = String, is_isolated = Boolean, clip_path = Optional(ClipPath), mask = Optional(SceneMask), filters = List(SvgFilter), overflow_clip_box = Optional(BoundingBox), bounding_box = Optional(BoundingBox), ink_box = Optional(BoundingBox) }
 --: SceneNode = OneOf(SceneGroup, SceneShape, SceneImage)
 -- width, height: The size in pixels that the file states. missing_shaping_requests, missing_image_urls: What create_scene needs and didn't
 -- get. It isn't in the scene. unsupported_features: Texts for the user.
@@ -55,15 +56,15 @@ local SUPPORTED_FILTER_PRIMITIVES = { feGaussianBlur = true, feOffset = true, fe
 
 
 local function unite_boxes(box, other_box)
-	--: is(box, Optional(Box)); is(other_box, Optional(Box))
-	--: returns(Optional(Box))
+	--: is(box, Optional(BoundingBox)); is(other_box, Optional(BoundingBox))
+	--: returns(Optional(BoundingBox))
 	if not box or not other_box then return box or other_box end
 	return { x0 = min(box.x0, other_box.x0), y0 = min(box.y0, other_box.y0), x1 = max(box.x1, other_box.x1), y1 = max(box.y1, other_box.y1) }
 end
 
 local function transform_box(transform, box)
-	--: is(transform, Affine); is(box, Optional(Box))
-	--: returns(Optional(Box))
+	--: is(transform, Affine); is(box, Optional(BoundingBox))
+	--: returns(Optional(BoundingBox))
 	if not box then return nil end
 	local x0, y0, x1, y1 = affine.transform_bounds(transform, box.x0, box.y0, box.x1, box.y1)
 	return { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
@@ -523,7 +524,7 @@ function M.create_scene(svg_element, shaped_texts, image_sizes)
 
 	-- reference_box: The bounding box for objectBoundingBox if it isn't that of the path.
 	local function create_shape(path, style, context, reference_box)
-		--: is(path, Path); is(style, Style); is(context, ContentContext); is(reference_box, Optional(Box))
+		--: is(path, Path); is(style, Style); is(context, ContentContext); is(reference_box, Optional(BoundingBox))
 		--: returns(Optional(SceneShape))
 		local x0, y0, x1, y1 = paths.calculate_bounding_box(path)
 		if not x0 or not y0 or not x1 or not y1 or style.visibility == "hidden" or style.visibility == "collapse" then return nil end
@@ -543,7 +544,7 @@ function M.create_scene(svg_element, shaped_texts, image_sizes)
 	local function create_group(content_nodes, transform)
 		--: is(content_nodes, List(SceneNode)); is(transform, Affine)
 		--: returns(SceneGroup)
-		local bounding_box, ink_box = nil, nil --: is(bounding_box, Optional(Box)); is(ink_box, Optional(Box))
+		local bounding_box, ink_box = nil, nil --: is(bounding_box, Optional(BoundingBox)); is(ink_box, Optional(BoundingBox))
 		for _, node in ipairs(content_nodes) do
 			if node.discriminator == "group" then
 				local child_bounding_box, child_ink_box = transform_box(node.transform, node.bounding_box), transform_box(node.transform, node.ink_box)
@@ -641,7 +642,7 @@ function M.create_scene(svg_element, shaped_texts, image_sizes)
 		if height < 0 then height = width * image_size.height / image_size.width end
 		if not (width > 0 and height > 0) then return end
 		local image_transform, can_overflow = create_view_box_transform({ x = 0, y = 0, width = image_size.width, height = image_size.height, preserve_aspect_ratio = element.attributes.preserveAspectRatio or "" }, width, height)
-		local image_box = { x0 = 0, y0 = 0, x1 = image_size.width, y1 = image_size.height } --: is(image_box, Box)
+		local image_box = { x0 = 0, y0 = 0, x1 = image_size.width, y1 = image_size.height } --: is(image_box, BoundingBox)
 		count_node()
 		local image = { discriminator = "image", data_url = data_url, x = 0, y = 0, width = image_size.width, height = image_size.height, bounding_box = image_box, ink_box = image_box, is_pixelated = style["image-rendering"] == "pixelated" or style["image-rendering"] == "crisp-edges" } --: is(image, SceneImage)
 		local group = create_group({ image }, affine.multiply({ a = 1, b = 0, c = 0, d = 1, e = x, f = y }, image_transform))
@@ -671,7 +672,7 @@ function M.create_scene(svg_element, shaped_texts, image_sizes)
 			local width, height = get_length(element, style, "width", context.viewport_size.width, 0), get_length(element, style, "height", context.viewport_size.height, 0)
 			styled_outlines = text_layout.layout_html_text(element, style, get_length(element, style, "x", context.viewport_size.width, 0), get_length(element, style, "y", context.viewport_size.height, 0), width, height, layout_context)
 		else styled_outlines = text_layout.layout_text(element, style, layout_context) end
-		local text_bounding_box = nil --: is(text_bounding_box, Optional(Box))
+		local text_bounding_box = nil --: is(text_bounding_box, Optional(BoundingBox))
 		for _, styled_outline in ipairs(styled_outlines) do text_bounding_box = unite_boxes(text_bounding_box, styled_outline.bounding_box) end
 		for _, styled_outline in ipairs(styled_outlines) do
 			local shape = create_shape(styled_outline.path, styled_outline.style, context, text_bounding_box)
@@ -720,7 +721,7 @@ function M.create_scene(svg_element, shaped_texts, image_sizes)
 		if style.display == "none" then return end
 		reference_depth = reference_depth + 1
 		if reference_depth > 4 * MAX_REFERENCE_DEPTH then error("its elements are too deep in one another", 0) end
-		local content_nodes, overflow_clip_box, content_transform = {}, nil, IDENTITY --: is(content_nodes, List(SceneNode)); is(overflow_clip_box, Optional(Box))
+		local content_nodes, overflow_clip_box, content_transform = {}, nil, IDENTITY --: is(content_nodes, List(SceneNode)); is(overflow_clip_box, Optional(BoundingBox))
 		if SHAPE_ELEMENTS[name] then
 			local path = create_shape_path(element, style, context.viewport_size)
 			local shape = create_shape(path, style, context, nil)
@@ -781,7 +782,7 @@ function M.create_scene(svg_element, shaped_texts, image_sizes)
 			group = create_group({ content }, transform)
 		end
 		group.opacity, group.blend_mode, group.clip_path, group.mask, group.filters, group.is_isolated = opacity, blend_mode, clip_path, mask, filters, style.isolation == "isolate"
-		local bounding_box, ink_box = group.bounding_box, group.ink_box --: is(ink_box, Optional(Box))
+		local bounding_box, ink_box = group.bounding_box, group.ink_box --: is(ink_box, Optional(BoundingBox))
 		for _, filter in ipairs(filters) do
 			local ink_outset = filter.ink_outset
 			if ink_outset then if ink_box then ink_box = { x0 = ink_box.x0 - ink_outset, y0 = ink_box.y0 - ink_outset, x1 = ink_box.x1 + ink_outset, y1 = ink_box.y1 + ink_outset } end

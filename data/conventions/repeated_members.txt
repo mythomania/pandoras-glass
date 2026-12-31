@@ -3702,7 +3702,6 @@ lua/svg/css_cascade.lua SvgDeclaration: property_name is_important
 lua/svg/css_cascade.lua SvgStyleRule: selector
 lua/svg/text_layout.lua SvgGlyph: advance outline
 lua/svg/text_layout.lua ShapedSvgText: glyphs ascent descent x_height
-lua/svg/text_layout.lua Box: x0 y0 x1 y1
 lua/svg/text_layout.lua StyledOutline: path style bounding_box
 lua/svg/text_layout.lua UserSpaceSize: width height
 lua/svg/text_layout.lua TextLayoutContext: viewport_size

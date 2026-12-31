@@ -237,15 +237,15 @@ local function visit_curve_extrema(a, b, c, d, callback)
 			callback(u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d)
 		end
 	end
-	local p, q, r = d - 3 * c + 3 * b - a, 2 * (c - 2 * b + a), b - a
-	if abs(p) < 1e-12 then
-		if abs(q) > 1e-12 then visit_point(-r / q) end
+	local square_coefficient, linear_coefficient, constant_term = d - 3 * c + 3 * b - a, 2 * (c - 2 * b + a), b - a
+	if abs(square_coefficient) < 1e-12 then
+		if abs(linear_coefficient) > 1e-12 then visit_point(-constant_term / linear_coefficient) end
 		return
 	end
-	local discriminant = q * q - 4 * p * r
+	local discriminant = linear_coefficient * linear_coefficient - 4 * square_coefficient * constant_term
 	if discriminant < 0 then return end
-	visit_point((-q + sqrt(discriminant)) / (2 * p))
-	visit_point((-q - sqrt(discriminant)) / (2 * p))
+	visit_point((-linear_coefficient + sqrt(discriminant)) / (2 * square_coefficient))
+	visit_point((-linear_coefficient - sqrt(discriminant)) / (2 * square_coefficient))
 end
 
 -- Returns x0, y0, x1 and y1 of the exact bounding box without a stroke, or nil if the path is empty.
@@ -353,8 +353,8 @@ function M.flatten_path(path, transform, tolerance)
 					for i = 1, line_count - 1 do
 						local t = i / line_count
 						local u = 1 - t
-						local p, q, r, s = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
-						points[#points + 1], points[#points + 2] = p * x + q * x1 + r * x2 + s * end_x, p * y + q * y1 + r * y2 + s * end_y
+						local start_weight, first_control_weight, second_control_weight, end_weight = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
+						points[#points + 1], points[#points + 2] = start_weight * x + first_control_weight * x1 + second_control_weight * x2 + end_weight * end_x, start_weight * y + first_control_weight * y1 + second_control_weight * y2 + end_weight * end_y
 						is_corner[#is_corner + 1] = false
 					end
 				end

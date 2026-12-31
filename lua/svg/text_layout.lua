@@ -1,6 +1,7 @@
 -- Lays out the texts of an SVG file (SVG 2, 11) and returns them as outlines. The shaped texts come from outside, because the process that
 -- renders the file has no fonts. Vertical writing isn't supported.
 local affine = require("draw.affine")
+local bounding_box_indexes = require("draw.bounding_box_index")
 local harfbuzz = require("text.harfbuzz")
 local paths = require("svg.paths")
 local css_cascade = require("svg.css_cascade")
@@ -14,18 +15,18 @@ local M = {}
 -- At font size 1, relative to the baseline, with y pointing down. text_position: The first byte of its characters in the text, from 1.
 --: SvgGlyph = { text_position = Number, advance = Number, x_offset = Number, y_offset = Number, outline = Path }
 --: ShapedSvgText = { glyphs = List(SvgGlyph), ascent = Number, descent = Number, x_height = Number }
---: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
---: StyledOutline = { path = Path, style = Style, bounding_box = Box }
+--: local BoundingBox = bounding_box_indexes.BoundingBox
+--: StyledOutline = { path = Path, style = Style, bounding_box = BoundingBox }
 --: UserSpaceSize = { width = Number, height = Number }
 -- viewport_size: What percentages refer to. find_shaped_text(shaping_request): Returns nil if the text hasn't been shaped yet.
--- find_text_path( href): Returns the path of the element that a <textPath> refers to.
+-- find_text_path(href): Returns the path of the element that a <textPath> refers to.
 --: TextLayoutContext = { viewport_size = UserSpaceSize, default_language = String, get_font_size_px = Function({ Style }, { Number }), compute_child_style = Function({ Element, Optional(Style) }, { Style }), find_shaped_text = Function({ String }, { Optional(ShapedSvgText) }), find_text_path = Function({ Optional(String) }, { Optional(Path) }) }
 
 local cos, max, min, sin, sqrt = math.cos, math.max, math.min, math.sin, math.sqrt
 local FIELD_SEPARATOR = "\31"
 
 -- Encodes a text that is shaped as a whole. The parameters must not contain "\31", except for the text.
-function M.encode_shaping_request(families, weight, is_italic, language, text)
+local function encode_shaping_request(families, weight, is_italic, language, text)
 	--: is(families, String); is(weight, Number); is(is_italic, Boolean); is(language, String); is(text, String)
 	--: returns(String)
 	return table.concat({ families, ("%d"):format(weight), is_italic and "1" or "0", language, text }, FIELD_SEPARATOR)
@@ -43,12 +44,12 @@ local function create_shaping_request(style, language, text)
 	--: returns(String)
 	local font_weight, font_style = style["font-weight"] or "400", style["font-style"] or "normal"
 	local numeric_weight = font_weight == "bold" and 700 or font_weight == "bolder" and 700 or font_weight == "lighter" and 300 or tonumber(font_weight) or 400
-	return M.encode_shaping_request(((style["font-family"] or "sans-serif"):gsub("%c", " ")), max(1, min(1000, numeric_weight)), font_style:find("^italic") ~= nil or font_style:find("^oblique") ~= nil, (language:gsub("%c", "")), (text:gsub("%c", " ")))
+	return encode_shaping_request(((style["font-family"] or "sans-serif"):gsub("%c", " ")), max(1, min(1000, numeric_weight)), font_style:find("^italic") ~= nil or font_style:find("^oblique") ~= nil, (language:gsub("%c", "")), (text:gsub("%c", " ")))
 end
 
 local function get_bounding_box(path)
 	--: is(path, Path)
-	--: returns(Box)
+	--: returns(BoundingBox)
 	local x0, y0, x1, y1 = paths.calculate_bounding_box(path)
 	return { x0 = x0 or 0, y0 = y0 or 0, x1 = x1 or 0, y1 = y1 or 0 }
 end

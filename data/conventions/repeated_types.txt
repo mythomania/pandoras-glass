@@ -787,7 +787,6 @@ lua/app_stores/itch.lua: Options
 lua/app_stores/schema_org_products.lua: Options
 lua/app_stores/steam.lua: Options
 lua/app_stores/store.lua: Offer Store
-lua/svg/text_layout.lua: Box
 lua/tables/table_edits.lua: Options Entry New Group Part Step Names
 lua/tables/html_cells.lua: Cells
 lua/tables/csv.lua: Options Field Line Reading Texts Held Said Seen Work
