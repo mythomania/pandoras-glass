@@ -143,7 +143,7 @@ local function field_of(on, el, id)
 	all:on("readonly", not el.field:can_change())
 	if el.field.is_focus_requested then on.asks = all end
 	if el.field:has_lines() then return element("textarea", all:add("aria-label", el.label):add("data-letters", el.letters).list, { words(text) }, { discriminator = "thing", page_element = el, id_prefix = on.before }) end
-	local input = element("input", all:add("type", el.search and "search" or "text"):add("aria-label", el.label):add("value", text):add("autocomplete", "off").list, {}, { discriminator = "thing", page_element = el, id_prefix = on.before })
+	local input = element("input", all:add("type", el.field.edited_text.password and "password" or el.search and "search" or "text"):add("aria-label", el.label):add("value", text):add("autocomplete", "off").list, {}, { discriminator = "thing", page_element = el, id_prefix = on.before })
 	return el.search and element("search", {}, { input }) or input
 end
 

@@ -40,7 +40,7 @@ export const sharing = (one, _other) => one;
  */
 
 /**
- * The options of lua/ui/text_field.lua. now_ms and password aren't used here.
+ * The options of lua/ui/text_field.lua. now_ms isn't used here.
  * @typedef {object} Options
  * @property {() => number} [now_ms]
  * @property {string | undefined} [text]
@@ -89,6 +89,8 @@ class Text {
 	constructor(text, multiline, beside) {
 		this.#shared = beside ? beside.#shared : { text };
 		this.multiline = multiline;
+		/** Whether the text is a password. It's hidden, and can't be copied or saved. */
+		this.password = beside?.password ?? false;
 		/** Select the whole text when the element receives the focus. */
 		this.is_selected = false;
 		/** Called after each change of the text. @type {((how: string, edit: undefined) => void) | undefined} */
@@ -184,6 +186,7 @@ export class Field {
 		this.changes = new Changes();
 		this.changed = options.on_text_changed;
 		this.edited_text = new Text(saved?.content ?? options.content ?? options.text ?? "", this.#has_lines, beside?.edited_text);
+		if (options.password) this.edited_text.password = true;
 		if (beside) this.together = beside.together;
 		if (beside && this.together.length === 0) this.together.push(beside);
 		if (beside) this.together.push(this);
@@ -224,8 +227,9 @@ export class Field {
 		this.together = [];
 	}
 
-	/** @returns {SavedFieldState} */
+	/** Returns undefined for a password, which must never be saved. @returns {SavedFieldState | undefined} */
 	out() {
+		if (this.edited_text.password) return undefined;
 		const [anchor, caret] = this.edited_text.selection();
 		return { content: this.edited_text.text, anchor, caret, affinity: "down", undo_stack: [], redo_stack: [] };
 	}
@@ -279,12 +283,13 @@ export class Field {
 	}
 
 	/**
-	 * Returns the selected text for the clipboard, or undefined if nothing is selected. cut: Remove it, if the text can be edited.
+	 * Returns the selected text for the clipboard, or undefined if nothing is selected or the text is a password.
+	 * cut: Remove it, if the text can be edited.
 	 * @param {boolean} cut
 	 */
 	lift(cut) {
 		const [anchor, caret] = this.selection(), from = Math.min(anchor, caret), to = Math.max(anchor, caret);
-		if (from === to) return undefined;
+		if (from === to || this.edited_text.password) return undefined;
 		const bytes = new TextEncoder().encode(this.edited_text.text), decoder = new TextDecoder(), text = decoder.decode(bytes.slice(from, to));
 		if (cut && this.#can_change) {
 			this.replace_with(decoder.decode(bytes.slice(0, from)) + decoder.decode(bytes.slice(to)));
