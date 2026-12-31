@@ -13,7 +13,7 @@ local MIN_MATCHING_CONTEXT_BYTES, MIN_UNAMBIGUOUS_QUOTE_BYTES = 8, 24
 -- from, to: the number of characters before the start and before the end (RFC 5147)
 -- before, after: the text around the quote
 --: TextPosition = { from = Number, to = Number, before = String, after = String }
---: FragmentSelector = { field = String, area = Optional(Area), time_range = Optional({ from = Number, to = Number }), text_position = Optional(TextPosition) }
+--: FragmentSelector = { field = String, area = Optional(Area), time_range = Optional({ from = Number, to = Number }), quote_position = Optional(TextPosition) }
 
 local function percent_encode(text)
 	--: is(text, String)
@@ -76,12 +76,12 @@ function M.create_text_selector(field, text, from, to)
 	return ("%s#char=%d,%d&before=%s&after=%s"):format(percent_encode(field), start, start + count_characters(quote), percent_encode(text:sub(first, from - 1)), percent_encode(text:sub(to + 1, last))), quote
 end
 
--- At most one of area, time_range and text_position is set. None is set if the fragment has an unknown syntax.
+-- At most one of area, time_range and quote_position is set. None is set if the fragment has an unknown syntax.
 function M.parse_selector(selector)
 	--: is(selector, String)
 	--: returns(FragmentSelector)
 	local field, fragment = selector:match("^([^#]*)#(.*)$")
-	local parsed_selector = { field = percent_decode(field or selector), area = nil, time_range = nil, text_position = nil }
+	local parsed_selector = { field = percent_decode(field or selector), area = nil, time_range = nil, quote_position = nil }
 	--: is(parsed_selector, FragmentSelector)
 	local parameters = {}
 	--: is(parameters, Map(String, String))
@@ -91,7 +91,7 @@ function M.parse_selector(selector)
 	local start_text, end_text = (parameters.t or ""):match("^([%d%.]+),([%d%.]+)$")
 	if start_text then parsed_selector.time_range = { from = tonumber(start_text) or 0, to = tonumber(end_text) or 0 } end
 	local from, to = (parameters.char or ""):match("^(%d+),(%d+)$")
-	if from then parsed_selector.text_position = { from = tonumber(from) or 0, to = tonumber(to) or 0, before = percent_decode(parameters.before or ""), after = percent_decode(parameters.after or "") } end
+	if from then parsed_selector.quote_position = { from = tonumber(from) or 0, to = tonumber(to) or 0, before = percent_decode(parameters.before or ""), after = percent_decode(parameters.after or "") } end
 	return parsed_selector
 end
 
@@ -133,9 +133,9 @@ end
 function M.find_text_range(text, selector, quote)
 	--: is(text, String); is(selector, String); is(quote, String)
 	--: returns(Optional(Number), Optional(Number), Optional(Boolean))
-	local text_position = M.parse_selector(selector).text_position
-	if not text_position or quote == "" then return nil end
-	local original_start, context_before, context_after = find_character_start(text, text_position.from), text_position.before, text_position.after
+	local quote_position = M.parse_selector(selector).quote_position
+	if not quote_position or quote == "" then return nil end
+	local original_start, context_before, context_after = find_character_start(text, quote_position.from), quote_position.before, quote_position.after
 	local best_start, best_match_bytes, best_distance, search_start = nil, -1, 0, 1
 	--: is(best_start, Optional(Number))
 	while true do

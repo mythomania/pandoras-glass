@@ -1,132 +1,132 @@
--- What a locked process does with an SVG file: it answers the questions of image.sandboxed_image_decoder, so that image.image_reader can ask it instead. There are no pixels in the file: any part can be asked for in any size.
+-- Renders an SVG file in a sandboxed process without C libraries. Handles the requests of image.sandboxed_image_decoder, so that
+-- image.image_reader can use it in the same way. The differences are:
 --
--- It has no C library at all: what it can't make itself, texts as outlines and the pixels of pictures in the file, it asks for, and is started again with the answer (svg.resolved_svg).
---
---   "read_info" wide, high, is_small -> size, 0, 0, size of what it wants, the finest step. Written: what is in it, as image.sandboxed_image_decoder writes it, and what it wants. The finest step: 0 is the size that the
---     file names, and each one below is twice as large
---   "select_part" number, x, y, w, h, to_w, to_h, how: as image.sandboxed_image_decoder has it
---   "enlarge" wide, high: from now on x, y, w and h of a piece count pixels of the whole at this size, not at the one that "read_info" said
---   "read_rows" from, count -> bytes. Written: blue, green, red, alpha
+--   "read_info" -> INFO_BYTES, 0, 0, REQUIRED_RESOURCES_BYTES, FINEST_MIPMAP_LEVEL
+--     Writes the texts of image.sandboxed_image_decoder, then the required resources (svg.resolved_svg). If there are any, the image reader
+--     starts a new process with the resolved SVG. The arguments are ignored.
+--   "enlarge" WIDTH, HEIGHT
+--     From now on, the rectangle of "select_part" is in pixels of the whole image at this size, instead of the size from "read_info".
+--   "select_part"
+--     The frame number is ignored. Of the flags, only 4 (16 bits per channel) has an effect.
 local child = require("sandboxed_process.child")
 local markup = require("svg.markup")
 local memories = require("bind.memory")
-local painting = require("svg.scene_painter")
-local prepared = require("svg.resolved_svg")
-local scenes = require("svg.scene")
-local texts = require("svg.text_layout")
+local scene_painters = require("svg.scene_painter")
+local resolved_svg = require("svg.resolved_svg")
+local svg_scene = require("svg.scene")
+local text_layout = require("svg.text_layout")
 
---: System = child.ModulePlatform({})
+--: SvgRendererPlatform = child.ModulePlatform({})
 
 local floor, max, min = math.floor, math.max, math.min
 
--- A file that is larger has something else in it than drawings, and more pixels at once would need more memory than there is.
-local MOST_BYTES, PIXELS = 2 ^ 26, 2 ^ 19
--- 512 times as large as the file says: what is a pixel then fills a tile.
-local FINEST = -9
-local DEEP = 257
+-- MAX_SVG_BYTES: The limit without the shaped texts and image pixels of a resolved SVG.
+-- MAX_BAND_PIXELS: How many pixels are rendered at once, which limits the memory that is needed.
+local MAX_SVG_BYTES, MAX_BAND_PIXELS = 2 ^ 26, 2 ^ 19
+-- 512 times the size that the file states.
+local FINEST_MIPMAP_LEVEL = -9
+-- Converts 8 bits to 16 bits: 255 * 257 = 65535.
+local UINT16_PER_UINT8 = 257
 
-return function(sys)
-	--: is(sys, System)
-	local memory, shared_memory, film = sys.memory, sys.shared_memory, sys.input_file
-	local function read_all()
+return function(platform)
+	--: is(platform, SvgRendererPlatform)
+	--: returns(child.PrepareRequestHandler)
+	local memory, shared_memory, input_file = platform.memory, platform.shared_memory, platform.input_file
+	local function read_input_file()
 		--: returns(String)
-		if not film then error("there is no file", 0) end
-		local parts, at, room = {}, 0, memory.Bytes(2 ^ 16) --: is(parts, List(String))
+		if not input_file then error("there is no file", 0) end
+		local parts, offset, buffer = {}, 0, memory.Bytes(2 ^ 16) --: is(parts, List(String))
 		while true do
-			local got = film.read(at, room)
-			if not got then error("the file can't be read", 0) end
-			if got == 0 then break end
-			at, parts[#parts + 1] = at + got, room:text(0, got)
-			if at > 8 * MOST_BYTES then error("it's too large", 0) end
+			local byte_count = input_file.read(offset, buffer)
+			if not byte_count then error("the file can't be read", 0) end
+			if byte_count == 0 then break end
+			offset, parts[#parts + 1] = offset + byte_count, buffer:text(0, byte_count)
+			if offset > 8 * MAX_SVG_BYTES then error("it's too large", 0) end
 		end
 		return table.concat(parts)
 	end
 
 	return function()
-		local scene, painter, piece, is_incomplete = nil, nil, nil, false --: is(scene, Optional(scenes.Scene)); is(painter, Optional(painting.Painter)); is(piece, Optional(List(Number)))
-		-- How large a pixel that a piece counts is, in the units of the scene.
-		local unit_x, unit_y = 1, 1
-		local function open()
-			--: returns(scenes.Scene)
-			local all = read_all()
-			local svg, shaped, pictures = prepared.read(all)
-			local own = svg or all
-			if #own > MOST_BYTES then error("it's larger than 64 MB", 0) end
-			local root, why, is_cut = markup.read(own)
-			if not root then error(why or "", 0) end
-			local new = scenes.read(root, {}, {})
-			if is_cut and not new.group.ink and #new.texts == 0 and #new.pictures == 0 then error("the file is incomplete", 0) end
-			local pixels = {} --: is(pixels, Map(String, painting.Level))
-			if shaped and pictures then
-				local by_key, sizes = {}, {} --: is(by_key, Map(String, texts.Shaped)); is(sizes, Map(String, texts.Size))
-				for i, key in ipairs(new.texts) do by_key[key] = shaped[i] end
-				for i, address in ipairs(new.pictures) do
-					local one = pictures[i]
-					if one then
-						local px = memory.Bytes(4 * one.across * one.down)
-						px:write_string(0, one.px)
-						sizes[address], pixels[address] = { w = one.w, h = one.h }, { w = one.across, h = one.down, px = px }
+		local scene, painter, selected_part, is_incomplete = nil, nil, nil, false --: is(scene, Optional(svg_scene.SvgScene)); is(painter, Optional(scene_painters.ScenePainter)); is(selected_part, Optional(List(Number)))
+		-- The size of a pixel in the rectangle of "select_part".
+		local scene_units_per_pixel_x, scene_units_per_pixel_y = 1, 1
+		local function open_scene()
+			--: returns(svg_scene.SvgScene)
+			local input_bytes = read_input_file()
+			local resolved_svg_bytes, shaped_texts, embedded_images = resolved_svg.decode_resolved_svg(input_bytes)
+			local svg_bytes = resolved_svg_bytes or input_bytes
+			if #svg_bytes > MAX_SVG_BYTES then error("it's larger than 64 MB", 0) end
+			local svg_element, error_message, is_cut_off = markup.parse_svg(svg_bytes)
+			if not svg_element then error(error_message or "", 0) end
+			local new_scene = svg_scene.create_scene(svg_element, {}, {})
+			if is_cut_off and not new_scene.group.ink_box and #new_scene.missing_shaping_requests == 0 and #new_scene.missing_image_urls == 0 then error("the file is incomplete", 0) end
+			local image_levels = {} --: is(image_levels, Map(String, scene_painters.EmbeddedImageLevel))
+			if shaped_texts and embedded_images then
+				local shaped_texts_by_request, image_sizes = {}, {} --: is(shaped_texts_by_request, Map(String, text_layout.ShapedSvgText)); is(image_sizes, Map(String, text_layout.UserSpaceSize))
+				for i, shaping_request in ipairs(new_scene.missing_shaping_requests) do shaped_texts_by_request[shaping_request] = shaped_texts[i] end
+				for i, data_url in ipairs(new_scene.missing_image_urls) do
+					local embedded_image = embedded_images[i]
+					if embedded_image then
+						local bgra_bytes = memory.Bytes(4 * embedded_image.pixel_width * embedded_image.pixel_height)
+						bgra_bytes:write_string(0, embedded_image.bgra_bytes)
+						image_sizes[data_url], image_levels[data_url] = { width = embedded_image.intrinsic_width, height = embedded_image.intrinsic_height }, { width = embedded_image.pixel_width, height = embedded_image.pixel_height, bgra_bytes = bgra_bytes }
 					end
 				end
-				local wanted = #new.texts > 0 or #new.pictures > 0
-				if wanted then new = scenes.read(root, by_key, sizes) end
-				-- What nobody could make isn't asked for again.
-				new.texts, new.pictures = {}, {}
+				local has_missing_resources = #new_scene.missing_shaping_requests > 0 or #new_scene.missing_image_urls > 0
+				if has_missing_resources then new_scene = svg_scene.create_scene(svg_element, shaped_texts_by_request, image_sizes) end
+				-- Whatever is still missing isn't available, so it isn't requested again.
+				new_scene.missing_shaping_requests, new_scene.missing_image_urls = {}, {}
 			end
-			scene, painter, is_incomplete = new, painting.new(memory, new, pixels), is_cut
-			return new
+			scene, painter, is_incomplete = new_scene, scene_painters.create_scene_painter(memory, new_scene, image_levels), is_cut_off
+			return new_scene
 		end
 
-		local function answer(numbers, question)
-			--: is(numbers, List(Number)); is(question, String)
-			--: returns(List(Number), String)
-			if question == "read_info" then
-				local now = scene or open()
-				local lacks = #now.lacks > 0 and table.concat(now.lacks, ", "):gsub(", ([^,]*)$", " and %1") .. " aren't shown" or nil
-				local problem = is_incomplete and (lacks and lacks .. ", and " or "") .. "the file is incomplete" or lacks or ""
-				local said = table.concat({ ("%d"):format(now.width), ("%d"):format(now.height), "1", "1", "0", "svg", problem, "", "8", "0", "" }, "\0") .. "\0"
-				local wants = prepared.encode_required_resources(now) or ""
-				local room = memory.Bytes(#said + #wants)
-				room:write_string(0, said .. wants)
-				if not shared_memory.write(0, room) then error("there isn't enough room", 0) end
-				return { #said, 0, 0, #wants, FINEST }, ""
-			elseif question == "enlarge" then
-				local wide, high, now = numbers[1] or 0, numbers[2] or 0, scene
-				if not now or not (wide >= 1 and high >= 1) then error("it can't have this size", 0) end
-				unit_x, unit_y = now.width / wide, now.height / high
+		return function(arguments, request_name)
+			if request_name == "read_info" then
+				local opened_scene = scene or open_scene()
+				local unsupported_text = #opened_scene.unsupported_features > 0 and table.concat(opened_scene.unsupported_features, ", "):gsub(", ([^,]*)$", " and %1") .. " aren't shown" or nil
+				local display_warning = is_incomplete and (unsupported_text and unsupported_text .. ", and " or "") .. "the file is incomplete" or unsupported_text or ""
+				local info_text = table.concat({ ("%d"):format(opened_scene.width), ("%d"):format(opened_scene.height), "1", "1", "0", "svg", display_warning, "", "8", "0", "" }, "\0") .. "\0"
+				local required_resources = resolved_svg.encode_required_resources(opened_scene) or ""
+				local output = memory.Bytes(#info_text + #required_resources)
+				output:write_string(0, info_text .. required_resources)
+				if not shared_memory.write(0, output) then error("there isn't enough room", 0) end
+				return { #info_text, 0, 0, #required_resources, FINEST_MIPMAP_LEVEL }, ""
+			elseif request_name == "enlarge" then
+				local width, height, opened_scene = arguments[1] or 0, arguments[2] or 0, scene
+				if not opened_scene or not (width >= 1 and height >= 1) then error("it can't have this size", 0) end
+				scene_units_per_pixel_x, scene_units_per_pixel_y = opened_scene.width / width, opened_scene.height / height
 				return {}, ""
-			elseif question == "select_part" then
-				local list = {} --: is(list, List(Number))
-				for i, one in ipairs(numbers) do list[i] = one end
-				piece = list
+			elseif request_name == "select_part" then
+				local part = {} --: is(part, List(Number))
+				for i, argument in ipairs(arguments) do part[i] = argument end
+				selected_part = part
 				return {}, ""
-			elseif question ~= "read_rows" then error("there is no such question", 0) end
-			local now, own, from, count = painter, piece, numbers[1] or 0, numbers[2] or 0
-			if not now or not own then error("nothing was asked for", 0) end
-			local x, y, w, h, to_w, to_h, how = own[2] or 0, own[3] or 0, own[4] or 0, own[5] or 0, own[6] or 0, own[7] or 0, own[8] or 0
-			if not (w >= 1 and h >= 1 and to_w >= 1 and to_h >= 1 and count >= 1 and from >= 0 and from + count <= to_h) then error("there are no such rows", 0) end
-			x, y, w, h = x * unit_x, y * unit_y, w * unit_x, h * unit_y
-			local is_deep = how >= 4
-			local size = is_deep and 8 or 4
-			local band = max(1, floor(PIXELS / to_w))
-			local room, done = memory.Bytes(4 * to_w * min(band, count)), 0
-			while done < count do
-				local rows = min(band, count - done)
-				now:draw(x, y + (from + done) * h / to_h, to_w / w, to_h / h, to_w, rows, room)
-				local part = room:subarray(0, 4 * to_w * rows)
-				if is_deep then
-					-- 16 bits per color, red first and the low byte first: 257 times as much is the same color.
-					local wide = memory.UInt16s(4 * to_w * rows)
-					for i = 0, 4 * (to_w * rows - 1), 4 do
-						wide:set(i, part:get(i + 2) * DEEP) wide:set(i + 1, part:get(i + 1) * DEEP) wide:set(i + 2, part:get(i) * DEEP) wide:set(i + 3, part:get(i + 3) * DEEP)
+			elseif request_name ~= "read_rows" then error("there is no such question", 0) end
+			local scene_painter, part, first_row, row_count = painter, selected_part, arguments[1] or 0, arguments[2] or 0
+			if not scene_painter or not part then error("nothing was asked for", 0) end
+			local x, y, width, height, output_width, output_height, flags = part[2] or 0, part[3] or 0, part[4] or 0, part[5] or 0, part[6] or 0, part[7] or 0, part[8] or 0
+			if not (width >= 1 and height >= 1 and output_width >= 1 and output_height >= 1 and row_count >= 1 and first_row >= 0 and first_row + row_count <= output_height) then error("there are no such rows", 0) end
+			x, y, width, height = x * scene_units_per_pixel_x, y * scene_units_per_pixel_y, width * scene_units_per_pixel_x, height * scene_units_per_pixel_y
+			local has_16_bit_channels = flags >= 4
+			local bytes_per_pixel = has_16_bit_channels and 8 or 4
+			local band_rows = max(1, floor(MAX_BAND_PIXELS / output_width))
+			local band_pixels, finished_rows = memory.Bytes(4 * output_width * min(band_rows, row_count)), 0
+			while finished_rows < row_count do
+				local rows_in_band = min(band_rows, row_count - finished_rows)
+				scene_painter:draw_region(x, y + (first_row + finished_rows) * height / output_height, output_width / width, output_height / height, output_width, rows_in_band, band_pixels)
+				local output = band_pixels:subarray(0, 4 * output_width * rows_in_band)
+				if has_16_bit_channels then
+					local rgba16_pixels = memory.UInt16s(4 * output_width * rows_in_band)
+					for i = 0, 4 * (output_width * rows_in_band - 1), 4 do
+						rgba16_pixels:set(i, output:get(i + 2) * UINT16_PER_UINT8) rgba16_pixels:set(i + 1, output:get(i + 1) * UINT16_PER_UINT8) rgba16_pixels:set(i + 2, output:get(i) * UINT16_PER_UINT8) rgba16_pixels:set(i + 3, output:get(i + 3) * UINT16_PER_UINT8)
 					end
-					part = wide:bytes()
+					output = rgba16_pixels:bytes()
 				end
-				if not shared_memory.write(done * to_w * size, part) then error("there isn't enough room", 0) end
-				done = done + rows
+				if not shared_memory.write(finished_rows * output_width * bytes_per_pixel, output) then error("there isn't enough room", 0) end
+				finished_rows = finished_rows + rows_in_band
 			end
-			return { count * to_w * size }, ""
+			return { row_count * output_width * bytes_per_pixel }, ""
 		end
-		return answer
 	end
 end

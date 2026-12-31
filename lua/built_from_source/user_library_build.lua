@@ -16,7 +16,7 @@ return function(programs, sources)
 		if not sum or #sum ~= 64 then fail(opts.known .. " doesn't say which one is needed") end
 
 		local folder = programs.find_environment_variable("XDG_DATA_HOME") or (programs.find_environment_variable("HOME") or fail("there is no HOME")) .. "/.local/share"
-		folder = require("files.former_app_name").path_in(files, folder) .. "/libraries"
+		folder = folder .. "/pdog/libraries"
 
 		local there = folder .. "/" .. sum .. ".so"
 		if files.find_file_type(there) and programs.sha256_hex_from_file(there) == sum then return say("it's there already: " .. there) end

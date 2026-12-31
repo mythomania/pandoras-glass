@@ -168,7 +168,7 @@ local function create_session_opener(event_loop, connector, sftp_description)
 		if name:find("^SSH_FX_") then status_names[number] = name:sub(8) end
 	end
 	return function(on_opened, on_lost)
-		--: is(on_opened, reconnecting_session.SessionCallback(SftpSession))
+		--: is(on_opened, reconnecting_session.SessionOpenedCallback(SftpSession))
 		--: is(on_lost, Function({ String }, {}))
 		local link, received, pending_requests, last_id = nil, "", {}, 0
 		--: is(link, Optional(streams.Link)); is(pending_requests, Map(Number, PendingSftpRequest))

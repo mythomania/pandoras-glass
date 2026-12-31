@@ -112,7 +112,7 @@ function M.create_thumbnail(tools, document)
 	--: is(tools, results.EventLoop); is(document, documents.Document)
 	--: returns(way.Thumbnail)
 	local own = formats.beginning(document)
-	local small = { picture = nil, text = documents.plain(own.blocks), create_renderer = function(o) return new(tools, own, o) end } --: is(small, way.Thumbnail)
+	local small = { picture = nil, text = documents.plain_text_from_blocks(own.blocks), create_renderer = function(o) return new(tools, own, o) end } --: is(small, way.Thumbnail)
 	return small
 end
 

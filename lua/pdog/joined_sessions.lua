@@ -1,4 +1,4 @@
--- The session that a program kept in one folder, brought to another one or together with the session that is there (pdog.startup.fallback_folder_migration). Only texts and tables: nothing here reads or writes a file.
+-- The session that a program kept in one folder, brought to another one or together with the session that is there (pdog.startup.fallback_folder_merge). Only texts and tables: nothing here reads or writes a file.
 --
 --   joined_sessions.led(places) -> led(path): where what had this path is now, or the path itself. places: a list of { moved_from, moved_to }: folders of the program's own that are elsewhere now, and files in them, those first
 --   joined_sessions.kept_at(text, led) -> the table of kept things (pdog.disk_references) with the paths that its records have now. The path before stays in `was`, as others can have written it down

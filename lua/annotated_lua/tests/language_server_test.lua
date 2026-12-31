@@ -4,7 +4,7 @@
 -- An editor that sends only what changed, in UTF-16, with characters outside of ASCII and with each of the three line ends: the last problems that it hears of a
 --   text have to be those of a checker without anything kept, with the version of that text. Each question gets one answer, also if it is cancelled or the text
 --   changes before. Places in the answers have to be about the name that was asked about
--- lua/writing/lsp.lua as the other side: what it says has to be what the checker says when it is asked itself
+-- lua/writing/language_client.lua as the other side: what it says has to be what the checker says when it is asked itself
 local outside = ...
 local checker = require("annotated_lua.checker")
 local in_order = require("annotated_lua.in_order")
@@ -12,7 +12,7 @@ local new_helper = require("annotated_lua.helper")
 local repository = require("pdog.conventions")
 local json = outside.library("web.json")
 local language_server = outside.library("writing.language_server")
-local lsp = outside.library("writing.lsp")
+local lsp = outside.library("writing.language_client")
 local results = outside.library("results")
 outside.library("writing.language_assistant")
 
@@ -79,7 +79,7 @@ local function new_store()
 	store.finish = function() end
 	return store
 end
--- The checker as a Helper of these files, and its texts
+-- The checker as a LanguageAssistant of these files, and its texts
 local function start(files)
 	local own, clock = {}, 0
 	for name, field in pairs(outside) do
@@ -101,7 +101,7 @@ end
 -- hear(bytes): what the server says. -> say(bytes)
 local function serve(files, hear, ended)
 	local helper, texts = start(files)
-	return language_server.serve(tools, helper, ROOT, { files_changed = texts.was_changed, send_bytes = hear, editor_left = ended, read_unopened = function(name, told)
+	return language_server.create_language_server(tools, helper, ROOT, { on_files_changed = texts.was_changed, send_bytes = hear, on_editor_disconnected = ended, read_unopened_text = function(name, told)
 		local text = texts.read(name)
 		return results.deliver_later(tools, told, text and results.success(text) or results.failed("cannot read " .. name))
 	end })
@@ -473,8 +473,8 @@ do
 	assert(over[2], "it doesn't say why")
 end
 
--- The other side: lsp.lua, with a program that is this server.
-local function through_lsp(files)
+-- The other side: language_client.lua, with a program that is this server.
+local function through_language_client(files)
 	-- path: "" or one that ends in "/"
 	local function folder_at(path)
 		return { discriminator = "folder", find_entry_by_name = function(name, told)
@@ -492,8 +492,8 @@ local function through_lsp(files)
 		return { write = function(_, bytes) tools.schedule(function() say(bytes) end, now) end, finish_input = function() end, get_buffered_byte_count = function() return 0 end, pause_reading = function() end,
 			resume_reading = function() end, stop = function() end }
 	end }
-	return lsp.helper({ event_loop = tools, program = program, call = { program = "checker", arguments = {}, path_capabilities = {} }, folder = folder, folder_capability = { path = ROOT, root_path = ROOT, access = "read" },
-		work = { path = "/work", root_path = "/work", access = "write" }, languages = { lua = "lua" }, patience_ms = 1000 })
+	return lsp.create_assistant({ event_loop = tools, program = program, server_command = { program = "checker", arguments = {}, path_capabilities = {} }, folder = folder, folder_capability = { path = ROOT, root_path = ROOT, access = "read" },
+		home_folder_capability = { path = "/work", root_path = "/work", access = "write" }, language_id_by_extension = { lua = "lua" }, response_timeout_ms = 1000 })
 end
 local function value_of(begin)
 	local answer
@@ -507,40 +507,40 @@ do
 	for path, text in pairs(FILES) do
 		files[path] = text
 	end
-	local far, near = through_lsp(files), start(files)
+	local far, near = through_language_client(files), start(files)
 	local text = FILES["lua/player.lua"]
 	for step = 1, 4 do
 		local first, second
 		if step == 1 then
-			first = value_of(function(told) far.open({ name = "lua/player.lua", content = text }, told) end).value
-			second = value_of(function(told) near.open({ name = "lua/player.lua", content = text }, told) end).value
+			first = value_of(function(told) far.open({ relative_path = "lua/player.lua", content = text }, told) end).value
+			second = value_of(function(told) near.open({ relative_path = "lua/player.lua", content = text }, told) end).value
 			near, far = second, first
 		else
 			text = step == 2 and text:gsub("song.seconds = 5", "song.seconds = \"é\"") or step == 3 and text .. "local = 1" or FILES["lua/player.lua"]
-			first, second = value_of(function(told) far.change(text, told) end).value, value_of(function(told) near.change(text, told) end).value
+			first, second = value_of(function(told) far.replace_content(text, told) end).value, value_of(function(told) near.replace_content(text, told) end).value
 			near, far = second, first
 		end
 		local function shown(list)
 			local all = {}
 			for index, one in ipairs(list) do
-				all[index] = one.from_byte .. "-" .. one.to_byte .. " " .. (one.message or one.name)
+				all[index] = one.start_byte .. "-" .. one.end_byte .. " " .. (one.message or one.relative_path)
 			end
 			return table.concat(all, "\n  ")
 		end
-		same(shown(value_of(far.list_problems).value), shown(value_of(near.list_problems).value), "problems through lsp.lua, step " .. step)
+		same(shown(value_of(far.list_problems).value), shown(value_of(near.list_problems).value), "problems through language_client.lua, step " .. step)
 		for byte = 0, #text, 3 do
-			for _, name in ipairs({ "explain", "find_definitions", "find_uses" }) do
+			for _, name in ipairs({ "explain", "find_definitions", "find_references" }) do
 				local one, other = value_of(function(told) far[name](byte, told) end), value_of(function(told) near[name](byte, told) end)
 				compared = compared + 1
 				if other.discriminator == "done" then
-					same(name == "explain" and one.value or one.value and shown(one.value), name == "explain" and other.value or shown(other.value), name .. " through lsp.lua, step " .. step .. " at " .. byte)
+					same(name == "explain" and one.value or one.value and shown(one.value), name == "explain" and other.value or shown(other.value), name .. " through language_client.lua, step " .. step .. " at " .. byte)
 				else
-					same(one.discriminator, "failed", name .. " through lsp.lua, step " .. step .. " at " .. byte)
+					same(one.discriminator, "failed", name .. " through language_client.lua, step " .. step .. " at " .. byte)
 				end
 			end
 		end
 	end
 end
 
-outside.print(("the language server: %d rounds, %d places, %d answers through lsp.lua, %d failures"):format(3 * count, told, compared, failures))
+outside.print(("the language server: %d rounds, %d places, %d answers through language_client.lua, %d failures"):format(3 * count, told, compared, failures))
 return failures == 0

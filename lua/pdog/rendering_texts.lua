@@ -78,7 +78,7 @@ return function(o)
 		if (file.size_bytes or 0) > LONGEST_PACKED then return fail(told, TOO_LARGE) end
 		steps.set_current_operation(file.read(function(content)
 			if content.discriminator ~= "done" then return told(content) end
-			steps.set_current_operation(one.reader.read({ content = content.value, format = one.format }, function(result)
+			steps.set_current_operation(one.reader.read_document({ content = content.value, format = one.format }, function(result)
 				if result.discriminator ~= "done" then return told(result) end
 				if is_kept then held = { format = format, file = file, changed = file.changed_at_unix_seconds, size = file.size_bytes, document = result.value.value } end
 				told(results.success(result.value.value))
@@ -88,7 +88,7 @@ return function(o)
 	end
 	-- found(body, sources, document)
 	local function rendered_of(text, format, file, instead, told, found)
-		--: is(text, String); is(format, String); is(file, Optional(files.File)); is(instead, Optional(from_document.GetImageReplacement)); is(told, Function({ results.ErrorResult }, {})); is(found, Function({ tree.Element, Map(tree.Element, documents.Block), documents.Document }, {}))
+		--: is(text, String); is(format, String); is(file, Optional(files.File)); is(instead, Optional(from_document.GetImageReplacement)); is(told, Function({ results.ErrorResult }, {})); is(found, Function({ tree.Element, Map(tree.Element, documents.DocumentBlock), documents.Document }, {}))
 		--: returns(results.Operation)
 		local one = readers[format]
 		if #text > LONGEST then return fail(told, TOO_LARGE) end
@@ -102,11 +102,11 @@ return function(o)
 		end
 		if file and formatted.PACKED[format] then return read_packed(file, format, true, function(result) if result.discriminator == "done" then render(result.value) else told(result) end end) end
 		if not one then return fail(told, UNKNOWN) end
-		return one.reader.read({ content = text, format = one.format }, function(result) if result.discriminator == "done" then render(result.value.value) else told(result) end end)
+		return one.reader.read_document({ content = text, format = one.format }, function(result) if result.discriminator == "done" then render(result.value.value) else told(result) end end)
 	end
 	-- A list or a quote has no text itself, but what is in it has.
 	local function first_text(element, sources)
-		--: is(element, tree.Element); is(sources, Map(tree.Element, documents.Block))
+		--: is(element, tree.Element); is(sources, Map(tree.Element, documents.DocumentBlock))
 		--: returns(Optional(documents.TextBlock))
 		for _, one in ipairs(tree.list_elements_by_name(element, nil)) do
 			local block = sources[one]
@@ -172,7 +172,7 @@ return function(o)
 				if not recognized.is(begins.value, CHAT) then return told(results.failed("It isn't a chat.")) end
 				steps.set_current_operation(chat_pieces.read(file, nil, function(piece)
 					if piece.discriminator ~= "done" then return told(piece) end
-					steps.set_current_operation(one.reader.read({ content = piece.value.markdown, format = one.format }, function(result) if result.discriminator == "done" then render(result.value.value) else told(result) end end))
+					steps.set_current_operation(one.reader.read_document({ content = piece.value.markdown, format = one.format }, function(result) if result.discriminator == "done" then render(result.value.value) else told(result) end end))
 				end))
 			end))
 			return steps.operation
@@ -185,7 +185,7 @@ return function(o)
 				if part.discriminator ~= "done" then return told(part) end
 				local content = text_files.whole_letters(part.value, #part.value)
 				if not text_files.is_text(content) then return told(results.failed("Its encoding isn't UTF-8.")) end
-				steps.set_current_operation(one.reader.read({ content = content, format = one.format }, function(result)
+				steps.set_current_operation(one.reader.read_document({ content = content, format = one.format }, function(result)
 					if result.discriminator ~= "done" then return told(result) end
 					-- Such as a page with a long head.
 					if #result.value.value.blocks == 0 and bytes < LONGEST and #part.value == bytes then return read(LONGEST) end
@@ -204,12 +204,12 @@ return function(o)
 					if count >= wanted.number and not block then block = first_text(node, sources) end
 				else end
 			end
-			local find = document.find_in_source
+			local find = document.find_source_range
 			if not find or not block then return told(results.success(nil)) end
 			local text, to = block.text, 1
 			while to < #text and (text:byte(to + 1) or 0) >= 0x80 and (text:byte(to + 1) or 0) < 0xC0 do to = to + 1 end
-			find({ block = block, from_byte = 0, to_byte = to }, function(result)
-				if result.discriminator == "done" then told(results.success(result.value.from_byte)) else told(result) end
+			find({ block = block, start_byte = 0, end_byte = to }, function(result)
+				if result.discriminator == "done" then told(results.success(result.value.start_byte)) else told(result) end
 			end)
 		end)
 	end, load_picture = function(wanted, told)
@@ -218,7 +218,7 @@ return function(o)
 			local steps = results.create_operation_sequence()
 			steps.set_current_operation(read_packed(file, wanted.format, true, function(result)
 				if result.discriminator ~= "done" then return told(result) end
-				local one, read = formats.pictures(result.value)[wanted.address], result.value.read_picture
+				local one, read = formats.pictures(result.value)[wanted.address], result.value.read_embedded_image
 				if not one or not read then return told(results.failed("It isn't in the document.")) end
 				steps.set_current_operation(read(one, function(found)
 					if found.discriminator ~= "done" then return told(found) end

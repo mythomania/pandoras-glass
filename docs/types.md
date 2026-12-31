@@ -603,17 +603,17 @@ The hash of a stream is made while `divide` writes it (`stream`, `add` and `key_
 
 ## In an editor
 
-`lua/annotated_lua/helper.lua` is the checker for open texts, as a `Helper` (`lua/writing/language_assistant.lua`): problems with their other places, types, definitions and uses, also in other files. What the
+`lua/annotated_lua/helper.lua` is the checker for open texts, as a `LanguageAssistant` (`lua/writing/language_assistant.lua`): problems with their other places, types, definitions and uses, also in other files. What the
 editor has counts, not the file on disk, also for the files that require it.
 
-- **Language server:** `lua/writing/language_server.lua` serves any `Helper` over the Language Server Protocol 3.17. `lua/annotated_lua/language_server.lua` hands it the checker, and an editor starts
+- **Language server:** `lua/writing/language_server.lua` serves any `LanguageAssistant` over the Language Server Protocol 3.17. `lua/annotated_lua/language_server.lua` hands it the checker, and an editor starts
   `bin/luajit lua/pdog/start.lua start=annotated_lua.serving_editor`, which speaks over its standard input and output. Linux only so far.
 - **Only what changed is checked again:** the results are those of "Checking only what changed", kept in memory while a text is being changed. Checking takes turns every 10 ms, or after the
   step that it is in (up to about 0.2 s): questions about a place come first, then problems, then uses.
 - **A text that can't be parsed** shows its syntax error. Types, definitions and uses are then told from the last version that could be parsed, but only where the lines that changed since can't
   have made them different (`lua/annotated_lua/still_true.lua`): names and declared types, no inferred ones. Otherwise there is no type, and definitions and uses say why there is no answer.
 - **Uses** are all or none: if a file that could contain some can't be parsed, the answer says which.
-- Problems are told for open files only, as a `Helper` has no way to tell others.
+- Problems are told for open files only, as a `LanguageAssistant` has no way to tell others.
 
 ### VS Code
 
@@ -631,7 +631,7 @@ After a change of the extension, do both again with `--force`; after a change of
 
 `bin/pdog start=annotated_lua.run tests/helper_test.lua [SEED [COUNT]]` makes random changes in random programs and in some of our files, and compares every answer with that of a checker that keeps nothing. For lines that aren't
 finished, it compares with the same text without the mistake. `bin/pdog start=annotated_lua.run tests/language_server_test.lua [SEED [COUNT]]` speaks the protocol as an editor does, with unsaved, broken, closed and
-changed files, and positions in UTF-16; and once with `lua/writing/lsp.lua` as the other side. `bin/pdog start=annotated_lua.run tests/all.lua` runs both.
+changed files, and positions in UTF-16; and once with `lua/writing/language_client.lua` as the other side. `bin/pdog start=annotated_lua.run tests/all.lua` runs both.
 
 ## Several processes
 

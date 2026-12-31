@@ -41,11 +41,11 @@ function M.html(tools)
 end
 
 function M.document(reader, format)
-	--: is(reader, documents.DocumentReader); is(format, documents.Format)
+	--: is(reader, documents.DocumentReader); is(format, documents.DocumentFormat)
 	--: returns(Reading)
 	return function(content, told)
 		--: is(content, String); is(told, results.ResultCallback(Read))
-		return reader.read({ content = content, format = format }, function(result)
+		return reader.read_document({ content = content, format = format }, function(result)
 			--: is(result, results.Result(results.WithDataLosses(documents.Document)))
 			if result.discriminator ~= "done" then return told(result) end
 			local read = { source = { discriminator = "document", document = result.value.value }, losses = result.value.data_losses }

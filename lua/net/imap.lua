@@ -170,7 +170,7 @@ local function create_session_opener(event_loop, connector, grammar, credentials
 	--: is(on_event, Function({ services.ServiceEvent }, {}))
 	--: returns(reconnecting_session.SessionOpener(ImapSession))
 	return function(on_opened, on_lost)
-		--: is(on_opened, reconnecting_session.SessionCallback(ImapSession))
+		--: is(on_opened, reconnecting_session.SessionOpenedCallback(ImapSession))
 		--: is(on_lost, Function({ String }, {}))
 		local codec = grammar.codec
 		local link = nil

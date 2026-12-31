@@ -14,7 +14,7 @@ local tags = require("documents.source_mapped_xml")
 local trees = require("pages.dom_tree")
 
 --: local Element = trees.Element
---: local Tag = tags.Element
+--: local Tag = tags.SourceElement
 
 local M = {}
 
@@ -304,17 +304,17 @@ end
 function M.read(source)
 	--: is(source, String)
 	--: returns(Optional(Element), Optional(String))
-	local root, why = tags.read(source, true, true)
+	local root, why = tags.parse(source, "XHTML")
 	if not root then return nil, why end
 	local function made(tag)
 		--: is(tag, Tag)
 		--: returns(Element)
 		local element = trees.element(tag.name, tag.attributes, -1, "math")
-		for _, node in ipairs(tag.nodes) do
+		for _, node in ipairs(tag.child_nodes) do
 			if node.discriminator == "text" then
 				local parts = {}
 				--: is(parts, List(String))
-				tags.decoded(source, node.start_byte, node.end_byte, true, function(text) parts[#parts + 1] = text end)
+				tags.decode_text_segments(source, node.start_byte, node.end_byte, true, function(text) parts[#parts + 1] = text end)
 				trees.append_child(element, trees.text(table.concat(parts)))
 			else trees.append_child(element, made(node)) end
 		end
@@ -323,7 +323,7 @@ function M.read(source)
 	local function find(tag)
 		--: is(tag, Tag)
 		--: returns(Optional(Tag))
-		for _, node in ipairs(tag.nodes) do
+		for _, node in ipairs(tag.child_nodes) do
 			if node.discriminator == "element" then
 				local one = node.name == "math" and node or find(node)
 				if one then return one end

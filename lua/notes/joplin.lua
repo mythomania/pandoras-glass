@@ -59,7 +59,7 @@ local function slug(text)
 	return (said:gsub("^%s+", ""):gsub("%s+$", ""):gsub("[%s%-]+", "-"))
 end
 
-local OWN = { serialize_mark = noted.delimiters_from_mark, guard = function(text)
+local OWN = { serialize_mark = noted.delimiters_from_mark, escape_syntax_characters = function(text)
 	return (text:gsub("==", "\\=\\="))
 end } --: is(OWN, markdown.MarkdownSerializerExtension)
 local PARTS = noted.create_syntax_rules({}, { noted.highlight("==") }, OWN, true)

@@ -8,7 +8,7 @@
 local running = require("commands.process_runner")
 local kept_programs = require("persistent_processes.persistent_process")
 local logs = require("persistent_processes.message_log")
-local lsp_texts = require("writing.lsp_texts")
+local language_server_protocol = require("writing.language_server_protocol")
 local results = require("results")
 local rpc = require("net.json_rpc_peer")
 
@@ -71,7 +71,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 		if new.message_framing ~= "lines" then unread = 0 end
 		last_number = log.add_message("program", text, unix_time())
 	end
-	local push = new.message_framing == "lines" and rpc.create_line_splitter(emit) or lsp_texts.framed(emit, function() end_with("it wrote something that isn't a message") end)
+	local push = new.message_framing == "lines" and rpc.create_line_splitter(emit) or language_server_protocol.create_message_decoder(emit, function() end_with("it wrote something that isn't a message") end)
 	local program, why = commands.open(new.program_path)
 	if not program then return nil, why end
 	local own, problem = program:run({ program = program.name, arguments = new.program_words, path_capabilities = {} }, { process_working_directory = commands.create_path_capability(new.runs_in_directory, "write"), environment = new.program_variables, accepts_input = true }, {
@@ -157,7 +157,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 		if new.message_framing == "lines" then
 			if text:find("\n", 1, true) then return results.deliver_later(tools, told, results.failed("a message can't have several lines")) end
 			text = text .. "\n"
-		else text = lsp_texts.frame(text) end
+		else text = language_server_protocol.encode_message(text) end
 		local number = log.add_message("us", writing.written_text, unix_time())
 		last_number = number
 		tags[#tags + 1] = { tagged_number = number, given_tag = writing.writing_tag }

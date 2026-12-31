@@ -118,15 +118,15 @@ local function outline_of(read_)
 	--: returns(List(Headed))
 	local all, content = {}, read_.document.content
 	--: is(all, List(Headed))
-	for _, block in ipairs(documents.texts(read_.document.blocks)) do
+	for _, block in ipairs(documents.list_text_blocks(read_.document.blocks)) do
 		if block.discriminator ~= "heading" then continue end
-		local at = read_.reading.blocks_at[block]
+		local at = read_.reading.block_places[block]
 		if not at then continue end
 		local from, text_to = noted.line(content, begin_of(content, at))
 		local line = content:sub(from + 1, text_to)
 		local raw_at = line:match("^%*+[ \t]+()") or 1
-		local look = org.look_at(line:sub(raw_at))
-		local own = { block = block, level = block.level, raw = line:sub(raw_at + look.from_byte, raw_at + look.to_byte - 1), look = look, from_source = from, raw_from = from + raw_at - 1 + look.from_byte, text_to = text_to, planned_to = text_to, put_at = 0, drawer = nil } --: is(own, Headed)
+		local look = org.parse_headline(line:sub(raw_at))
+		local own = { block = block, level = block.level, raw = line:sub(raw_at + look.start_byte, raw_at + look.end_byte - 1), look = look, from_source = from, raw_from = from + raw_at - 1 + look.start_byte, text_to = text_to, planned_to = text_to, put_at = 0, drawer = nil } --: is(own, Headed)
 		local next_at = content:match("^\r?\n()", text_to + 1)
 		if next_at and content:find("^[ \t]*%u+:[ \t]*[<%[]", next_at) and (content:find("^[ \t]*DEADLINE:", next_at) or content:find("^[ \t]*SCHEDULED:", next_at) or content:find("^[ \t]*CLOSED:", next_at)) then
 			local _, ends = noted.line(content, next_at - 1)
@@ -140,7 +140,7 @@ local function outline_of(read_)
 	return all
 end
 local function heading_at(read_, block)
-	--: is(read_, keepings.Read); is(block, documents.Block)
+	--: is(read_, keepings.Read); is(block, documents.DocumentBlock)
 	--: returns(Optional(Headed))
 	for _, own in ipairs(outline_of(read_)) do if own.block == block then return own end end
 	return nil
@@ -383,7 +383,7 @@ function M.notation(options)
 				look_for_links(its.lines)
 			end
 			if #said > 0 then own.sayings[#own.sayings + 1] = { block = headed.block, properties = said } end
-			if headed.look.word then
+			if headed.look.todo_keyword then
 				local line = content:sub(headed.text_to + 1, headed.planned_to)
 				local due_day, hour, minute, more = stamp("DEADLINE", line)
 				local due = nil
@@ -499,7 +499,7 @@ function M.notation(options)
 
 	local function find_part(read_, part)
 		--: is(read_, keepings.Read); is(part, String)
-		--: returns(Optional(documents.Block))
+		--: returns(Optional(documents.DocumentBlock))
 		local id, custom, all = part:match("^id:(.+)$"), part:match("^#(.+)$"), outline_of(read_)
 		for _, own in ipairs(all) do
 			local drawer = own.drawer
@@ -513,16 +513,16 @@ function M.notation(options)
 			local _, at = content:find("<<" .. small .. ">>", 1, true)
 			local _, named = ("\n" .. content):find("\n#+name: " .. small .. "\n", 1, true)
 			local best, from = nil, -1
-			--: is(best, Optional(documents.Block))
+			--: is(best, Optional(documents.DocumentBlock))
 			local function look(blocks)
-				--: is(blocks, List(documents.Block))
+				--: is(blocks, List(documents.DocumentBlock))
 				--: returns()
 				for _, block in ipairs(blocks) do
-					local own = read_.reading.blocks_at[block]
+					local own = read_.reading.block_places[block]
 					if own and at and own.source_start_byte < at and at <= own.source_end_byte and own.source_start_byte >= from then best, from = block, own.source_start_byte end
 					if own and not at and named and not best and begin_of(content, own) >= named - 1 then best = block end
 					local go = look
-					go(documents.get_child_blocks(block))
+					go(documents.list_child_blocks(block))
 				end
 			end
 			look(read_.document.blocks)
@@ -534,9 +534,9 @@ function M.notation(options)
 	end
 
 	local function name_part(content, read_, block)
-		--: is(content, String); is(read_, keepings.Read); is(block, documents.Block)
+		--: is(content, String); is(read_, keepings.Read); is(block, documents.DocumentBlock)
 		--: returns(Optional(String), Optional(String), Optional(String))
-		local at = read_.reading.blocks_at[block]
+		local at = read_.reading.block_places[block]
 		if not at then return nil, nil, "links can't point to this" end
 		local name = hash.hex_from_bytes(hash.sha1(content .. at.source_start_byte)):sub(1, 8)
 		if block.discriminator == "heading" then
@@ -553,7 +553,7 @@ function M.notation(options)
 		local before = content:sub(begin_of(content, at) + 1, at.source_end_byte):match("^[ \t]*<<([^<>\n]+)>>")
 		if before then return before, content, nil end
 		if block.discriminator == "paragraph" then
-			local text_at = read_.reading.texts[block]
+			local text_at = read_.reading.text_places[block]
 			local first = text_at and text_at.source_segments[1]
 			local from, ends = noted.line(content, first and first.source_start_byte or begin_of(content, at))
 			local line = content:sub(from + 1, ends)
@@ -686,7 +686,7 @@ function M.notation(options)
 		if not target then return nil, why end
 		if is_embedded then return "[[" .. target .. "]]", nil end
 		if text == "" or text:find("\n", 1, true) or text:find("]]", 1, true) or text:find("%]$") then return nil, "this text can't be in a link in Org" end
-		return "[[" .. target .. "][" .. org.guarded(text) .. "]]", nil
+		return "[[" .. target .. "][" .. org.escape_text(text) .. "]]", nil
 	end, relink = function(index, key, written, meant)
 		local target, why = target_of(index, key, meant)
 		if not target then return nil, why end
@@ -745,7 +745,7 @@ function M.notation(options)
 		local own = nil
 		--: is(own, Optional(Headed))
 		for _, one in ipairs(outline_of(made)) do if one.from_source == task.from_source then own = one end end
-		local word = own and own.look.word
+		local word = own and own.look.todo_keyword
 		if not own or not word then return nil, "this isn't a task" end
 		local word_at = content:find(word, own.from_source + 1, true) or own.from_source + 1
 		local function with_word(text, new)

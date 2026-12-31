@@ -13,15 +13,15 @@ local MOST = 2000
 -- Longer ones are shown as they are (bytes).
 local LONGEST = 200000
 
---: Known = { tree = Optional(syntax.Node) }
+--: Known = { tree = Optional(syntax.SyntaxNode) }
 
 function M.new(reader_of, arrived)
 	--: is(reader_of, Function({ String }, { Optional(syntax.SyntaxReader) })); is(arrived, Function({}, {}))
-	--: returns(Function({ documents.Code }, { Optional(syntax.Node) }))
+	--: returns(Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }))
 	local known, count = {}, 0
 	--: is(known, Map(String, Known))
 	return function(block)
-		--: is(block, documents.Code)
+		--: is(block, documents.CodeBlock)
 		local language, text = block.language, block.text
 		if not language or #text > LONGEST then return nil end
 		local key = language .. "\0" .. text
@@ -33,12 +33,12 @@ function M.new(reader_of, arrived)
 		local new = { tree = nil }
 		--: is(new, Known)
 		known[key], count = new, count + 1
-		reader.read(text, function(result)
-			--: is(result, results.Result(syntax.Syntax))
+		reader.parse(text, function(result)
+			--: is(result, results.Result(syntax.SyntaxTree))
 			if result.discriminator == "done" then
 				-- One that stopped at a mistake has nothing to color.
-				if #result.value.tree.nodes == 0 then return end
-				new.tree = result.value.tree
+				if #result.value.root_node.child_nodes == 0 then return end
+				new.tree = result.value.root_node
 				arrived()
 			else end
 		end)

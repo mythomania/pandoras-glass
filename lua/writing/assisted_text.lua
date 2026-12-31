@@ -1,448 +1,460 @@
--- What Helpers (writing.language_assistant) say about a text while it's being edited. They hear of edits after a pause, one at a time, and nothing waits for them: a Helper can take long, or never answer.
---
---   helped.new({ tools, content, told }) -> own. content() -> the text now. told(): other problems are known now
---   own:add(helper, name, folder, waits) -> remove(). name: what the file is called for that Helper, as in its NewText. The Helper stays open
---     folder: the path of the folder that the Helper names files in; nil: it only knows this text. waits: it's not handed the text before that is needed: once need() is called, the text is changed or somebody asks
---   own:need(): the text is going to be changed
---   own:replaced(from, to, text): the bytes from `from` to before `to` have just become this text (as text.edit's subscribe_to_changes says it)
---   own:ask_again(helper): the Helpers may find something else in the same text now, such as after a schema was downloaded. helper: only this one; nil: all
---   own.problems: in the order of the text, moved along with the edits since they were found. None are there twice
---   own:problems_at(at) -> those that a byte is in or that end there. own:problems_between(from, to)
---   own:ask(call, told, is_passing) -> stop(). call(text, told_one) asks the OpenText of one Helper, which has the text as it is now; it returns nil if that Helper can't answer such a question.
---     told(answers, troubles): the answers in the order of the Helpers, each with who gave it (HelperAnswer), and why others couldn't answer. Not called after an edit or stop()
---     is_passing: nobody asked for it, such as when the pointer rests: a Helper that waits isn't started for that, and one that was given up isn't tried again
---   own:can(can_it) -> whether a Helper can do something: can_it(text) says it of its OpenText. One that waits, or couldn't open the text, may be able to: it says why once it's asked
---   own:troubles() -> why Helpers couldn't look at the text
---   own:ask_problems(told) -> stop(). told(true) once `problems` is about the text as it is now, so that the fixes of the problems fit; told(false) if a Helper hasn't said so after LONGEST_MS: its problems may be older
---     then, and have no fixes. Not called after an edit
---   own:has_any(): whether there is a Helper
---   own:close(): closes the texts, but not the Helpers
-local helpers = require("writing.language_assistant")
-local pieces = require("text.piece_tree")
+-- Keeps language assistants (writing.language_assistant) up to date with a text that is being edited, and collects their problems and
+-- answers. Edits are sent after a pause, one request at a time for each assistant. Nothing waits for an assistant, which can be slow or
+-- never answer.
+local language_assistants = require("writing.language_assistant")
+local piece_tree = require("text.piece_tree")
 local results = require("results")
 
 local M = {}
 
 local max, min = math.max, math.min
 
--- PAUSE_MS: this long after the last edit, the Helpers hear of it, unless something is asked before. MOST_REGIONS: more edited places than this are handed on as one. MOST_TRIES: how often in a row a text is opened that failed.
-local PAUSE_MS, MOST_REGIONS, MOST_TRIES = 250, 100, 3
-local LONGEST_MS = 3000
--- The most bytes of a problem that are marked. It's marked in its first line only.
-local MOST_MARKED = 400
+-- PAUSE_MS: The time between the last edit and sending the edits, unless something is requested earlier.
+-- MAX_UNSENT_REGIONS: More edited regions than this are sent as one.
+-- MAX_OPENING_ATTEMPTS: After this many consecutive failures, a text isn't opened again until something is requested.
+local PAUSE_MS, MAX_UNSENT_REGIONS, MAX_OPENING_ATTEMPTS = 250, 100, 3
+-- How long wait_for_current_problems waits.
+local MAX_WAITING_MS = 3000
+-- At most this many bytes of a problem are marked, and only in its first line.
+local MAX_MARKED_BYTES = 400
 
---: Options = { event_loop = results.EventLoop, content = Function({}, { pieces.PieceTree }), on_problems_changed = Function({}, {}) }
--- An edited place: from, to in the text that the Helper has; new_from, new_to: the same place in the text as it is now.
---: Region = { from = Number, to = Number, new_from = Number, new_to = Number }
--- mark_to: where its mark ends.
---: LocatedProblem = { from_byte = Number, to_byte = Number, marked_end_byte = Number, problem = helpers.Problem, line = Line }
--- One Helper. text: nil until it's open. regions: what the text doesn't have yet. waiting: called once the text is up to date, or can't be opened. listing: the request for problems. is_listed: `problems` has what it says of the text as it is now.
--- is_unneeded: nothing has been asked of it yet. can_wait: it was added so. cannot_look: why it can't look at the text
---: Line = { helper = helpers.LanguageAssistant, name = String, helper_folder = Optional(String), text = Optional(helpers.OpenText), is_busy = Boolean, reading = Optional(results.Operation), is_closed = Boolean, tries = Number, regions = List(Region), waiting = List(Function({}, {})), listing = Optional(results.Operation), is_listed = Boolean, asked = Number, is_unneeded = Boolean, can_wait = Boolean, cannot_look = Optional(String) }
---: function HelperAnswer(T) return { answer_value = T, by_line = Line } end
---: Waiting = { hear = Function({}, {}) }
+-- get_current_text(): Returns the current text. on_problems_changed(): Called when the assistants have reported other problems.
+--: AssistedTextOptions = { event_loop = results.EventLoop, get_current_text = Function({}, { piece_tree.PieceTree }), on_problems_changed = Function({}, {}) }
+-- An edited region that the assistant doesn't know yet. known_start_byte, known_end_byte: In the text that the assistant has. start_byte,
+-- end_byte: In the current text.
+--: UnsentRegion = { known_start_byte = Number, known_end_byte = Number, start_byte = Number, end_byte = Number }
+-- A problem at its place in the current text. The offsets in problem itself aren't updated after edits.
+--: LocatedProblem = { start_byte = Number, end_byte = Number, marked_end_byte = Number, problem = language_assistants.TextProblem, attached_assistant = AttachedAssistant }
+-- current_open_text: nil until the text is open. unsent_regions: What changed since then. on_text_current: Called when it is up to date
+-- or can't be opened. are_problems_current: The problems are for the current text. is_dormant: The text isn't opened yet, because nothing
+-- has needed the assistant. starts_on_demand: It was added that way. error_message: Why it can't check the text.
+--: AttachedAssistant = { language_assistant = language_assistants.LanguageAssistant, relative_path = String, folder_path = Optional(String), current_open_text = Optional(language_assistants.OpenText), is_busy = Boolean, pending_operation = Optional(results.Operation), is_closed = Boolean, failed_attempt_count = Number, unsent_regions = List(UnsentRegion), on_text_current = List(Function({}, {})), problem_request = Optional(results.Operation), are_problems_current = Boolean, problem_request_count = Number, is_dormant = Boolean, starts_on_demand = Boolean, error_message = Optional(String) }
+--: function AssistantAnswer(T) return { answer_value = T, answered_by = AttachedAssistant } end
+--: ProblemsWaiter = { on_problems_current = Function({}, {}) }
 
-local Helped = {}
-Helped.__index = Helped
+local AssistedText = {}
+AssistedText.__index = AssistedText
 
-local function closed() end
---: is(closed, results.ResultCallback(results.NoValue))
+local function ignore_result() end
+--: is(ignore_result, results.ResultCallback(results.NoValue))
 
-function M.new(o)
-	--: is(o, Options)
-	--: returns(Helped)
-	local lines, problems, waiting = {}, {}, {}
-	--: is(lines, List(Line)); is(problems, List(LocatedProblem)); is(waiting, List(Waiting))
-	-- stamp: another number after each edit. longest: of the problems, in bytes.
-	return setmetatable({ o = o, lines = lines, problems = problems, waiting = waiting, stamp = 0, longest = 0, is_closed = false }, Helped)
+function M.new(options)
+	--: is(options, AssistedTextOptions)
+	--: returns(AssistedText)
+	local assistants, problems, waiters = {}, {}, {}
+	--: is(assistants, List(AttachedAssistant)); is(problems, List(LocatedProblem)); is(waiters, List(ProblemsWaiter))
+	-- revision: Incremented after each edit. max_problem_byte_count: No problem is longer than this.
+	return setmetatable({ options = options, assistants = assistants, problems = problems, waiters = waiters, revision = 0, max_problem_byte_count = 0, is_closed = false }, AssistedText)
 end
 
--- Adds an edit to those that a Helper doesn't know yet. a, b: in the text as it was before it.
-local function add_region(regions, a, b, size)
-	--: is(regions, List(Region)); is(a, Number); is(b, Number); is(size, Number)
-	--: returns(List(Region))
-	local by, before, out = size - (b - a), 0, {} --: is(out, List(Region))
+-- Returns the regions after another edit, which replaced the bytes from start_byte to before end_byte with inserted_byte_count bytes.
+local function add_region(regions, start_byte, end_byte, inserted_byte_count)
+	--: is(regions, List(UnsentRegion)); is(start_byte, Number); is(end_byte, Number); is(inserted_byte_count, Number)
+	--: returns(List(UnsentRegion))
+	local offset_change, previous_offset_change, merged_regions = inserted_byte_count - (end_byte - start_byte), 0, {} --: is(merged_regions, List(UnsentRegion))
 	local i = 1
-	local one = regions[i]
-	while one and one.new_to < a do
-		out[i], before = one, one.new_to - one.to
+	local region = regions[i]
+	while region and region.end_byte < start_byte do
+		merged_regions[i], previous_offset_change = region, region.end_byte - region.known_end_byte
 		i = i + 1
-		one = regions[i]
+		region = regions[i]
 	end
-	-- Those that it touches become one with it.
-	local new = { from = a - before, to = b - before, new_from = a, new_to = b } --: is(new, Region)
-	while one and one.new_from <= b do
-		if one.new_from < new.new_from then new.from, new.new_from = one.from, one.new_from end
-		local shift = one.new_to - one.to
-		if one.new_to >= b then new.to, new.new_to = one.to, one.new_to else new.to = b - shift end
+	-- Regions that the edit touches are merged with it.
+	local new_region = { known_start_byte = start_byte - previous_offset_change, known_end_byte = end_byte - previous_offset_change, start_byte = start_byte, end_byte = end_byte } --: is(new_region, UnsentRegion)
+	while region and region.start_byte <= end_byte do
+		if region.start_byte < new_region.start_byte then new_region.known_start_byte, new_region.start_byte = region.known_start_byte, region.start_byte end
+		local region_offset_change = region.end_byte - region.known_end_byte
+		if region.end_byte >= end_byte then new_region.known_end_byte, new_region.end_byte = region.known_end_byte, region.end_byte else new_region.known_end_byte = end_byte - region_offset_change end
 		i = i + 1
-		one = regions[i]
+		region = regions[i]
 	end
-	new.new_to = new.new_to + by
-	out[#out + 1] = new
-	while one do
-		out[#out + 1] = { from = one.from, to = one.to, new_from = one.new_from + by, new_to = one.new_to + by }
+	new_region.end_byte = new_region.end_byte + offset_change
+	merged_regions[#merged_regions + 1] = new_region
+	while region do
+		merged_regions[#merged_regions + 1] = { known_start_byte = region.known_start_byte, known_end_byte = region.known_end_byte, start_byte = region.start_byte + offset_change, end_byte = region.end_byte + offset_change }
 		i = i + 1
-		one = regions[i]
+		region = regions[i]
 	end
-	local first, last = out[1], out[#out]
-	if #out > MOST_REGIONS and first and last then return { { from = first.from, to = last.to, new_from = first.new_from, new_to = last.new_to } } end
-	return out
+	local first, last = merged_regions[1], merged_regions[#merged_regions]
+	if #merged_regions > MAX_UNSENT_REGIONS and first and last then return { { known_start_byte = first.known_start_byte, known_end_byte = last.known_end_byte, start_byte = first.start_byte, end_byte = last.end_byte } } end
+	return merged_regions
 end
 
-local go
+local synchronize
 
--- Whoever waits for all problems hears once each Helper has said something about this text, or can't.
-local function tell_waiting(self)
-	--: is(self, Helped)
+-- Calls the waiting callbacks if every assistant has reported the problems of the current text or can't check it.
+local function notify_waiters(self)
+	--: is(self, AssistedText)
 	--: returns()
-	for _, line in ipairs(self.lines) do if not line.is_listed then return end end
-	local all = self.waiting
-	self.waiting = {}
-	for _, one in ipairs(all) do one.hear() end
+	for _, assistant in ipairs(self.assistants) do if not assistant.are_problems_current then return end end
+	local waiters = self.waiters
+	self.waiters = {}
+	for _, waiter in ipairs(waiters) do waiter.on_problems_current() end
 end
 
-local function take_problems(self, line, found)
-	--: is(self, Helped); is(line, Line); is(found, List(helpers.Problem))
+local function replace_problems(self, assistant, new_problems)
+	--: is(self, AssistedText); is(assistant, AttachedAssistant); is(new_problems, List(language_assistants.TextProblem))
 	--: returns()
-	local content, all, known = self.o.content(), {}, {} --: is(all, List(LocatedProblem)); is(known, Set(String))
-	for _, one in ipairs(self.problems) do if one.line ~= line then all[#all + 1] = one end end
-	for _, one in ipairs(found) do
-		local from = max(0, min(one.from_byte, content.byte_count))
-		local to = max(from, min(one.to_byte, content.byte_count))
-		local seen = pieces.get_text_range(content, from, min(to, from + MOST_MARKED))
-		local ends = seen:find("[\r\n]")
-		local mark_to = from + (ends and ends > 1 and ends - 1 or #seen)
-		-- Not within a character.
-		while mark_to < to and mark_to > from and pieces.get_text_range(content, mark_to, mark_to + 1):find("^[\128-\191]") do mark_to = mark_to - 1 end
-		all[#all + 1] = { from_byte = from, to_byte = to, marked_end_byte = mark_to, problem = one, line = line }
+	local content, all_problems, seen = self.options.get_current_text(), {}, {} --: is(all_problems, List(LocatedProblem)); is(seen, Set(String))
+	for _, problem in ipairs(self.problems) do if problem.attached_assistant ~= assistant then all_problems[#all_problems + 1] = problem end end
+	for _, problem in ipairs(new_problems) do
+		local start_byte = max(0, min(problem.start_byte, content.byte_count))
+		local end_byte = max(start_byte, min(problem.end_byte, content.byte_count))
+		local marked_text = piece_tree.get_text_range(content, start_byte, min(end_byte, start_byte + MAX_MARKED_BYTES))
+		local line_end = marked_text:find("[\r\n]")
+		local marked_end_byte = start_byte + (line_end and line_end > 1 and line_end - 1 or #marked_text)
+		-- Don't end within a character.
+		while marked_end_byte < end_byte and marked_end_byte > start_byte and piece_tree.get_text_range(content, marked_end_byte, marked_end_byte + 1):find("^[\128-\191]") do marked_end_byte = marked_end_byte - 1 end
+		all_problems[#all_problems + 1] = { start_byte = start_byte, end_byte = end_byte, marked_end_byte = marked_end_byte, problem = problem, attached_assistant = assistant }
 	end
-	table.sort(all, function(a, b)
-		if a.from_byte ~= b.from_byte then return a.from_byte < b.from_byte end
-		if a.to_byte ~= b.to_byte then return a.to_byte < b.to_byte end
+	table.sort(all_problems, function(a, b)
+		if a.start_byte ~= b.start_byte then return a.start_byte < b.start_byte end
+		if a.end_byte ~= b.end_byte then return a.end_byte < b.end_byte end
 		return a.problem.message < b.problem.message
 	end)
-	local out, longest = {}, 0 --: is(out, List(LocatedProblem))
-	for _, one in ipairs(all) do
-		local id = one.from_byte .. " " .. one.to_byte .. " " .. one.problem.message
-		if not known[id] then
-			known[id], out[#out + 1] = true, one
-			longest = max(longest, one.to_byte - one.from_byte)
+	local unique_problems, max_byte_count = {}, 0 --: is(unique_problems, List(LocatedProblem))
+	for _, problem in ipairs(all_problems) do
+		local id = problem.start_byte .. " " .. problem.end_byte .. " " .. problem.problem.message
+		if not seen[id] then
+			seen[id], unique_problems[#unique_problems + 1] = true, problem
+			max_byte_count = max(max_byte_count, problem.end_byte - problem.start_byte)
 		end
 	end
-	local is_other = #out ~= #self.problems
-	for i, one in ipairs(self.problems) do
-		local new = out[i]
-		is_other = is_other or not new or new.from_byte ~= one.from_byte or new.marked_end_byte ~= one.marked_end_byte or new.problem.message ~= one.problem.message or new.problem.diagnostic_severity ~= one.problem.diagnostic_severity
+	local has_changed = #unique_problems ~= #self.problems
+	for i, old_problem in ipairs(self.problems) do
+		local new_problem = unique_problems[i]
+		has_changed = has_changed or not new_problem or new_problem.start_byte ~= old_problem.start_byte or new_problem.marked_end_byte ~= old_problem.marked_end_byte or new_problem.problem.message ~= old_problem.problem.message or new_problem.problem.diagnostic_severity ~= old_problem.problem.diagnostic_severity
 	end
-	self.problems, self.longest = out, longest
-	if is_other then self.o.on_problems_changed() end
+	self.problems, self.max_problem_byte_count = unique_problems, max_byte_count
+	if has_changed then self.options.on_problems_changed() end
 end
 
--- Whatever told_value is gone.
-local function open_again(self, line, text)
-	--: is(self, Helped); is(line, Line); is(text, helpers.OpenText)
+-- For an assistant that has lost the text.
+local function reopen(self, assistant, open_text)
+	--: is(self, AssistedText); is(assistant, AttachedAssistant); is(open_text, language_assistants.OpenText)
 	--: returns()
-	-- An edit on its way fails, too, and then it's opened again.
-	if line.text ~= text or line.is_busy then return end
-	line.text, line.regions, line.is_listed = nil, {}, false
-	go(self, line)
+	-- An edit that is being sent fails, too, and the text is opened again after that.
+	if assistant.current_open_text ~= open_text or assistant.is_busy then return end
+	assistant.current_open_text, assistant.unsent_regions, assistant.are_problems_current = nil, {}, false
+	synchronize(self, assistant)
 end
 
-local function list_problems(self, line, text)
-	--: is(self, Helped); is(line, Line); is(text, helpers.OpenText)
+local function list_problems(self, assistant, open_text)
+	--: is(self, AssistedText); is(assistant, AttachedAssistant); is(open_text, language_assistants.OpenText)
 	--: returns()
-	local stamp = self.stamp
-	line.asked = line.asked + 1
-	local asked = line.asked
-	line.listing = text.list_problems(function(listed)
-		if line.is_closed or self.stamp ~= stamp or line.asked ~= asked then return end
-		line.listing = nil
-		if listed.discriminator == "not now" then
-			local again_in_ms = listed.retry_after_ms
-			if not again_in_ms then return open_again(self, line, text) end
-			self.o.event_loop.schedule(function() if self.stamp == stamp and line.asked == asked and line.text == text then list_problems(self, line, text) end end, self.o.event_loop.now_ms() + again_in_ms)
+	local revision = self.revision
+	assistant.problem_request_count = assistant.problem_request_count + 1
+	local request_count = assistant.problem_request_count
+	assistant.problem_request = open_text.list_problems(function(result)
+		if assistant.is_closed or self.revision ~= revision or assistant.problem_request_count ~= request_count then return end
+		assistant.problem_request = nil
+		if result.discriminator == "not now" then
+			local retry_after_ms = result.retry_after_ms
+			if not retry_after_ms then return reopen(self, assistant, open_text) end
+			self.options.event_loop.schedule(function() if self.revision == revision and assistant.problem_request_count == request_count and assistant.current_open_text == open_text then list_problems(self, assistant, open_text) end end, self.options.event_loop.now_ms() + retry_after_ms)
 			return
 		end
-		line.is_listed, line.cannot_look = true, listed.discriminator ~= "done" and results.error_message_from_result(listed) or nil
-		take_problems(self, line, listed.discriminator == "done" and listed.value or {})
-		tell_waiting(self)
+		assistant.are_problems_current, assistant.error_message = true, result.discriminator ~= "done" and results.error_message_from_result(result) or nil
+		replace_problems(self, assistant, result.discriminator == "done" and result.value or {})
+		notify_waiters(self)
 	end)
 end
 
--- Hands on the next thing that this Helper has to know, one after the other.
-function go(self, line)
-	--: is(self, Helped); is(line, Line)
+-- Sends the assistant the next thing that it needs: the text, the edits, or the request for the problems.
+function synchronize(self, assistant)
+	--: is(self, AssistedText); is(assistant, AttachedAssistant)
 	--: returns()
-	if line.is_busy or line.is_closed or line.is_unneeded then return end
-	local content, text = self.o.content(), line.text
-	local function opened(result)
-		--: is(result, results.Result(helpers.OpenText))
-		line.is_busy, line.reading = false, nil
+	if assistant.is_busy or assistant.is_closed or assistant.is_dormant then return end
+	local content, open_text = self.options.get_current_text(), assistant.current_open_text
+	local function handle_opened(result)
+		--: is(result, results.Result(language_assistants.OpenText))
+		assistant.is_busy, assistant.pending_operation = false, nil
 		if result.discriminator == "done" then
-			if line.is_closed then
-				result.value.close(closed)
+			if assistant.is_closed then
+				result.value.close(ignore_result)
 				return
 			end
-			line.text, line.tries, line.cannot_look = result.value, 0, nil
-		elseif line.is_closed then
-			if text then text.close(closed) end
+			assistant.current_open_text, assistant.failed_attempt_count, assistant.error_message = result.value, 0, nil
+		elseif assistant.is_closed then
+			if open_text then open_text.close(ignore_result) end
 			return
 		else
-			-- It's opened again with the whole text, as nobody knows what it has.
-			line.text, line.regions, line.tries = nil, {}, line.tries + 1
-			if line.tries >= MOST_TRIES then
-				local all = line.waiting
-				line.waiting, line.is_listed, line.cannot_look = {}, true, results.error_message_from_result(result)
-				for _, hear in ipairs(all) do hear() end
-				take_problems(self, line, {})
-				return tell_waiting(self)
+			-- Open the text again, since it isn't known which version the assistant has.
+			assistant.current_open_text, assistant.unsent_regions, assistant.failed_attempt_count = nil, {}, assistant.failed_attempt_count + 1
+			if assistant.failed_attempt_count >= MAX_OPENING_ATTEMPTS then
+				local callbacks = assistant.on_text_current
+				assistant.on_text_current, assistant.are_problems_current, assistant.error_message = {}, true, results.error_message_from_result(result)
+				for _, callback in ipairs(callbacks) do callback() end
+				replace_problems(self, assistant, {})
+				return notify_waiters(self)
 			end
 		end
-		go(self, line)
+		synchronize(self, assistant)
 	end
-	--: is(opened, results.ResultCallback(helpers.OpenText))
-	if not text then
-		if line.tries >= MOST_TRIES then return end
-		line.is_busy, line.regions = true, {}
-		line.reading = line.helper.open({ name = line.name, content = pieces.get_text(content) }, opened)
+	--: is(handle_opened, results.ResultCallback(language_assistants.OpenText))
+	if not open_text then
+		if assistant.failed_attempt_count >= MAX_OPENING_ATTEMPTS then return end
+		assistant.is_busy, assistant.unsent_regions = true, {}
+		assistant.pending_operation = assistant.language_assistant.open({ relative_path = assistant.relative_path, content = piece_tree.get_text(content) }, handle_opened)
 		return
 	end
-	local regions = line.regions
+	local regions = assistant.unsent_regions
 	if #regions > 0 then
-		line.regions, line.is_busy = {}, true
-		local edit = text.edit
-		if edit then
-			local all = {} --: is(all, List(helpers.TextEdit))
-			for i, one in ipairs(regions) do all[i] = { from_byte = one.from, to_byte = one.to, text = pieces.get_text_range(content, one.new_from, one.new_to) } end
-			line.reading = edit(all, opened)
-		else line.reading = text.change(pieces.get_text(content), opened) end
+		assistant.unsent_regions, assistant.is_busy = {}, true
+		local apply_text_edits = open_text.apply_text_edits
+		if apply_text_edits then
+			local text_edits = {} --: is(text_edits, List(language_assistants.TextEdit))
+			for i, region in ipairs(regions) do text_edits[i] = { start_byte = region.known_start_byte, end_byte = region.known_end_byte, new_text = piece_tree.get_text_range(content, region.start_byte, region.end_byte) } end
+			assistant.pending_operation = apply_text_edits(text_edits, handle_opened)
+		else assistant.pending_operation = open_text.replace_content(piece_tree.get_text(content), handle_opened) end
 		return
 	end
-	local all = line.waiting
-	line.waiting = {}
-	for _, hear in ipairs(all) do hear() end
-	if not line.is_listed and not line.listing then list_problems(self, line, text) end
+	local callbacks = assistant.on_text_current
+	assistant.on_text_current = {}
+	for _, callback in ipairs(callbacks) do callback() end
+	if not assistant.are_problems_current and not assistant.problem_request then list_problems(self, assistant, open_text) end
 end
 
--- What it's reading isn't needed any more, and would keep the text.
-local function close_line(line)
-	--: is(line, Line)
+local function close_assistant(assistant)
+	--: is(assistant, AttachedAssistant)
 	--: returns()
-	line.is_closed = true
-	local text, reading, listing = line.text, line.reading, line.listing
-	if listing then listing.cancel() end
-	if not line.is_busy then
-		if text then text.close(closed) end
-	elseif reading then reading.cancel() end
+	assistant.is_closed = true
+	local open_text, opening, problem_request = assistant.current_open_text, assistant.pending_operation, assistant.problem_request
+	if problem_request then problem_request.cancel() end
+	if not assistant.is_busy then
+		if open_text then open_text.close(ignore_result) end
+	elseif opening then opening.cancel() end
 end
 
-function Helped:add_assistant(helper, name, folder, waits)
-	--: is(helper, helpers.LanguageAssistant); is(name, String); is(folder, Optional(String)); is(waits, Optional(Boolean))
+-- relative_path: The path of the file, relative to the folder of the assistant. folder_path: That folder, or nil if the assistant only
+-- knows this text. starts_on_demand: Don't open the text until it's edited, something is requested or start_dormant_assistants is called.
+-- Returns a function that removes the assistant. Doesn't close the assistant itself.
+function AssistedText:add_assistant(language_assistant, relative_path, folder_path, starts_on_demand)
+	--: is(language_assistant, language_assistants.LanguageAssistant); is(relative_path, String); is(folder_path, Optional(String)); is(starts_on_demand, Optional(Boolean))
 	--: returns(Function({}, {}))
-	local can_wait = waits == true
-	local line = { helper = helper, name = name, helper_folder = folder, text = nil, is_busy = false, reading = nil, is_closed = false, tries = 0, regions = {}, waiting = {}, listing = nil, is_listed = can_wait, asked = 0, is_unneeded = can_wait, can_wait = can_wait, cannot_look = nil } --: is(line, Line)
-	self.lines[#self.lines + 1] = line
-	go(self, line)
+	local can_wait = starts_on_demand == true
+	local assistant = { language_assistant = language_assistant, relative_path = relative_path, folder_path = folder_path, current_open_text = nil, is_busy = false, pending_operation = nil, is_closed = false, failed_attempt_count = 0, unsent_regions = {}, on_text_current = {}, problem_request = nil, are_problems_current = can_wait, problem_request_count = 0, is_dormant = can_wait, starts_on_demand = can_wait, error_message = nil } --: is(assistant, AttachedAssistant)
+	self.assistants[#self.assistants + 1] = assistant
+	synchronize(self, assistant)
 	return function()
-		if line.is_closed then return end
-		local others = {} --: is(others, List(Line))
-		for _, one in ipairs(self.lines) do if one ~= line then others[#others + 1] = one end end
-		self.lines = others
-		close_line(line)
-		take_problems(self, line, {})
-		tell_waiting(self)
+		if assistant.is_closed then return end
+		local other_assistants = {} --: is(other_assistants, List(AttachedAssistant))
+		for _, other_assistant in ipairs(self.assistants) do if other_assistant ~= assistant then other_assistants[#other_assistants + 1] = other_assistant end end
+		self.assistants = other_assistants
+		close_assistant(assistant)
+		replace_problems(self, assistant, {})
+		notify_waiters(self)
 	end
 end
 
--- is_again: also one that was given up.
-local function need(line, is_again)
-	--: is(line, Line); is(is_again, Boolean)
+-- retries: Also try again if opening the text has failed too often.
+local function start_dormant_assistant(assistant, retries)
+	--: is(assistant, AttachedAssistant); is(retries, Boolean)
 	--: returns()
-	if line.is_unneeded then line.is_unneeded, line.is_listed = false, false end
-	if is_again and line.tries >= MOST_TRIES then line.tries, line.is_listed = MOST_TRIES - 1, false end
+	if assistant.is_dormant then assistant.is_dormant, assistant.are_problems_current = false, false end
+	if retries and assistant.failed_attempt_count >= MAX_OPENING_ATTEMPTS then assistant.failed_attempt_count, assistant.are_problems_current = MAX_OPENING_ATTEMPTS - 1, false end
 end
 
-function Helped:need()
-	for _, line in ipairs(self.lines) do
-		if line.is_unneeded then
-			need(line, false)
-			go(self, line)
+-- Opens the text in the assistants that were added with starts_on_demand. Call this when the text is about to be edited.
+function AssistedText:start_dormant_assistants()
+	--: returns()
+	for _, assistant in ipairs(self.assistants) do
+		if assistant.is_dormant then
+			start_dormant_assistant(assistant, false)
+			synchronize(self, assistant)
 		end
 	end
 end
 
-function Helped:replaced(from, to, text)
-	--: is(from, Number); is(to, Number); is(text, String)
+-- Reports that the bytes from start_byte to before end_byte were replaced with inserted_text.
+function AssistedText:on_text_replaced(start_byte, end_byte, inserted_text)
+	--: is(start_byte, Number); is(end_byte, Number); is(inserted_text, String)
 	--: returns()
-	self.stamp, self.waiting = self.stamp + 1, {}
-	local stamp, by, size = self.stamp, #text - (to - from), #text
-	for _, line in ipairs(self.lines) do
-		need(line, false)
-		line.regions, line.waiting, line.is_listed = add_region(line.regions, from, to, size), {}, line.tries >= MOST_TRIES
-		local listing = line.listing
-		line.listing = nil
-		if listing then listing.cancel() end
+	self.revision, self.waiters = self.revision + 1, {}
+	local revision, offset_change, inserted_byte_count = self.revision, #inserted_text - (end_byte - start_byte), #inserted_text
+	for _, assistant in ipairs(self.assistants) do
+		start_dormant_assistant(assistant, false)
+		assistant.unsent_regions, assistant.on_text_current, assistant.are_problems_current = add_region(assistant.unsent_regions, start_byte, end_byte, inserted_byte_count), {}, assistant.failed_attempt_count >= MAX_OPENING_ATTEMPTS
+		local problem_request = assistant.problem_request
+		assistant.problem_request = nil
+		if problem_request then problem_request.cancel() end
 	end
-	-- What is typed in or right behind a word belongs to it; a new word doesn't.
-	local grows, out = text ~= "" and not text:find("^[%s%p]"), {} --: is(out, List(LocatedProblem))
-	local function moved(at, is_end)
-		--: is(at, Number); is(is_end, Boolean)
+	-- Text that is inserted directly after a problem extends it, unless it starts with a space or punctuation.
+	local extends_problems, moved_problems = inserted_text ~= "" and not inserted_text:find("^[%s%p]"), {} --: is(moved_problems, List(LocatedProblem))
+	local function move_offset(offset, is_end)
+		--: is(offset, Number); is(is_end, Boolean)
 		--: returns(Number)
-		if at < from then return at end
-		if is_end and at == from then return (from < to or not grows) and at or at + size end
-		if at >= to then return at + by end
-		return is_end and from or from + size
+		if offset < start_byte then return offset end
+		if is_end and offset == start_byte then return (start_byte < end_byte or not extends_problems) and offset or offset + inserted_byte_count end
+		if offset >= end_byte then return offset + offset_change end
+		return is_end and start_byte or start_byte + inserted_byte_count
 	end
-	for _, one in ipairs(self.problems) do
-		local new_from, new_to, mark_to = moved(one.from_byte, false), moved(one.to_byte, true), moved(one.marked_end_byte, true)
-		if new_from < new_to or one.from_byte == one.to_byte then
-			one.from_byte, one.to_byte, one.marked_end_byte = new_from, max(new_from, new_to), max(new_from, mark_to)
-			out[#out + 1] = one
+	for _, problem in ipairs(self.problems) do
+		local new_start_byte, new_end_byte, new_marked_end_byte = move_offset(problem.start_byte, false), move_offset(problem.end_byte, true), move_offset(problem.marked_end_byte, true)
+		if new_start_byte < new_end_byte or problem.start_byte == problem.end_byte then
+			problem.start_byte, problem.end_byte, problem.marked_end_byte = new_start_byte, max(new_start_byte, new_end_byte), max(new_start_byte, new_marked_end_byte)
+			moved_problems[#moved_problems + 1] = problem
 		end
 	end
-	self.problems, self.longest = out, self.longest + max(0, by)
-	self.o.event_loop.schedule(function()
-		if self.is_closed or self.stamp ~= stamp then return end
-		for _, line in ipairs(self.lines) do go(self, line) end
-	end, self.o.event_loop.now_ms() + PAUSE_MS)
+	self.problems, self.max_problem_byte_count = moved_problems, self.max_problem_byte_count + max(0, offset_change)
+	self.options.event_loop.schedule(function()
+		if self.is_closed or self.revision ~= revision then return end
+		for _, assistant in ipairs(self.assistants) do synchronize(self, assistant) end
+	end, self.options.event_loop.now_ms() + PAUSE_MS)
 end
 
-function Helped:ask_again(helper)
-	--: is(helper, Optional(helpers.LanguageAssistant))
+-- Requests the problems of the same text again, for example after a schema was downloaded. language_assistant: Only from this one; nil:
+-- from all.
+function AssistedText:refresh_problems(language_assistant)
+	--: is(language_assistant, Optional(language_assistants.LanguageAssistant))
 	--: returns()
-	for _, line in ipairs(self.lines) do
-		if helper and line.helper ~= helper or line.is_unneeded or line.tries >= MOST_TRIES then continue end
-		local listing = line.listing
-		line.is_listed, line.listing = false, nil
-		if listing then listing.cancel() end
-		-- With edits on the way, it's asked after these.
-		if #line.regions == 0 then go(self, line) end
+	for _, assistant in ipairs(self.assistants) do
+		if language_assistant and assistant.language_assistant ~= language_assistant or assistant.is_dormant or assistant.failed_attempt_count >= MAX_OPENING_ATTEMPTS then continue end
+		local problem_request = assistant.problem_request
+		assistant.are_problems_current, assistant.problem_request = false, nil
+		if problem_request then problem_request.cancel() end
+		-- If there are unsent edits, the problems are requested after those.
+		if #assistant.unsent_regions == 0 then synchronize(self, assistant) end
 	end
 end
 
-function Helped:problems_between(from, to)
-	--: is(from, Number); is(to, Number)
+-- Returns the problems that overlap or touch this range.
+function AssistedText:get_problems_between(start_byte, end_byte)
+	--: is(start_byte, Number); is(end_byte, Number)
 	--: returns(List(LocatedProblem))
-	local all, out, low, high = self.problems, {}, 1, #self.problems + 1 --: is(out, List(LocatedProblem))
-	local least = from - self.longest
+	local problems, found_problems, low, high = self.problems, {}, 1, #self.problems + 1 --: is(found_problems, List(LocatedProblem))
+	local min_start_byte = start_byte - self.max_problem_byte_count
 	while low < high do
 		local middle = math.floor((low + high) / 2)
-		local one = all[middle]
-		if one and one.from_byte < least then low = middle + 1 else high = middle end
+		local problem = problems[middle]
+		if problem and problem.start_byte < min_start_byte then low = middle + 1 else high = middle end
 	end
-	local one = all[low]
-	while one and one.from_byte <= to do
-		if one.to_byte >= from then out[#out + 1] = one end
+	local problem = problems[low]
+	while problem and problem.start_byte <= end_byte do
+		if problem.end_byte >= start_byte then found_problems[#found_problems + 1] = problem end
 		low = low + 1
-		one = all[low]
+		problem = problems[low]
 	end
-	return out
+	return found_problems
 end
 
-function Helped:problems_at(at)
-	--: is(at, Number)
+function AssistedText:get_problems_at(byte_offset)
+	--: is(byte_offset, Number)
 	--: returns(List(LocatedProblem))
-	return self:problems_between(at, at)
+	return self:get_problems_between(byte_offset, byte_offset)
 end
 
-function Helped:ask(call, told, is_passing)
-	--: is(call, Function({ helpers.OpenText, results.ResultCallback(T) }, { Optional(results.Operation) })); is(told, Function({ List(HelperAnswer(T)), List(String) }, {})); is(is_passing, Optional(Boolean))
+-- Calls request(open_text, callback) for each assistant once it has the current text. request returns nil if the assistant doesn't support
+-- the request. callback(answers, error_messages): Called once, with the answers in the order of the assistants. Not called after an edit or
+-- after the returned function was called, which cancels the requests.
+-- is_passing: The user didn't ask for this, for example when the pointer rests on a word. Doesn't start assistants for it.
+function AssistedText:request_answers(request, callback, is_passing)
+	--: is(request, Function({ language_assistants.OpenText, results.ResultCallback(T) }, { Optional(results.Operation) })); is(callback, Function({ List(AssistantAnswer(T)), List(String) }, {})); is(is_passing, Optional(Boolean))
 	--: returns(Function({}, {}))
-	local stamp, is_over, left, running = self.stamp, false, #self.lines, {} --: is(running, List(results.Operation))
-	local answers, failed = {}, {} --: is(answers, Map(Number, HelperAnswer(T))); is(failed, Map(Number, String))
-	local count = left
-	local function is_past() return is_over or self.stamp ~= stamp end
-	local function one_less()
-		left = left - 1
-		if left > 0 or is_past() then return end
+	local revision, is_over, pending_count, operations = self.revision, false, #self.assistants, {} --: is(operations, List(results.Operation))
+	local answers, error_messages = {}, {} --: is(answers, Map(Number, AssistantAnswer(T))); is(error_messages, Map(Number, String))
+	local assistant_count = pending_count
+	local function is_outdated() return is_over or self.revision ~= revision end
+	local function finish_one()
+		pending_count = pending_count - 1
+		if pending_count > 0 or is_outdated() then return end
 		is_over = true
-		local out, troubles = {}, {} --: is(out, List(HelperAnswer(T))); is(troubles, List(String))
-		for i = 1, count do
-			out[#out + 1], troubles[#troubles + 1] = answers[i], failed[i]
+		local ordered_answers, ordered_error_messages = {}, {} --: is(ordered_answers, List(AssistantAnswer(T))); is(ordered_error_messages, List(String))
+		for i = 1, assistant_count do
+			ordered_answers[#ordered_answers + 1], ordered_error_messages[#ordered_error_messages + 1] = answers[i], error_messages[i]
 		end
-		told(out, troubles)
+		callback(ordered_answers, ordered_error_messages)
 	end
-	for i, line in ipairs(self.lines) do
-		if not is_passing then need(line, true) end
-		if line.is_unneeded or line.tries >= MOST_TRIES then
-			one_less()
+	for i, assistant in ipairs(self.assistants) do
+		if not is_passing then start_dormant_assistant(assistant, true) end
+		if assistant.is_dormant or assistant.failed_attempt_count >= MAX_OPENING_ATTEMPTS then
+			finish_one()
 			continue
 		end
-		line.waiting[#line.waiting + 1] = function()
-			local text = line.text
-			if is_past() then return end
-			if not text then
-				failed[i] = line.cannot_look
-				return one_less()
+		assistant.on_text_current[#assistant.on_text_current + 1] = function()
+			local open_text = assistant.current_open_text
+			if is_outdated() then return end
+			if not open_text then
+				error_messages[i] = assistant.error_message
+				return finish_one()
 			end
-			local one = call(text, function(result)
-				if result.discriminator == "done" then answers[i] = { answer_value = result.value, by_line = line } else
-					failed[i] = results.error_message_from_result(result)
-					if result.discriminator == "not now" and not result.retry_after_ms then open_again(self, line, text) else end
+			local operation = request(open_text, function(result)
+				if result.discriminator == "done" then answers[i] = { answer_value = result.value, answered_by = assistant } else
+					error_messages[i] = results.error_message_from_result(result)
+					if result.discriminator == "not now" and not result.retry_after_ms then reopen(self, assistant, open_text) else end
 				end
-				one_less()
+				finish_one()
 			end)
-			if one then running[#running + 1] = one else one_less() end
+			if operation then operations[#operations + 1] = operation else finish_one() end
 		end
-		go(self, line)
+		synchronize(self, assistant)
 	end
 	return function()
 		if is_over then return end
 		is_over = true
-		for _, one in ipairs(running) do one.cancel() end
+		for _, operation in ipairs(operations) do operation.cancel() end
 	end
 end
 
-function Helped:ask_problems(told)
-	--: is(told, Function({ Boolean }, {}))
+-- Calls callback(true) when the problems are for the current text, so that their fixes can be applied, or callback(false) after
+-- MAX_WAITING_MS. Not called after an edit or after the returned function was called.
+function AssistedText:wait_for_current_problems(callback)
+	--: is(callback, Function({ Boolean }, {}))
 	--: returns(Function({}, {}))
-	local is_over, stamp = false, self.stamp
-	local function tell(is_whole)
-		--: is(is_whole, Boolean)
+	local is_over, revision = false, self.revision
+	local function finish(are_problems_current)
+		--: is(are_problems_current, Boolean)
 		--: returns()
 		if is_over then return end
 		is_over = true
-		told(is_whole)
+		callback(are_problems_current)
 	end
-	local one = { hear = function() tell(true) end } --: is(one, Waiting)
-	self.waiting[#self.waiting + 1] = one
-	self.o.event_loop.schedule(function() if self.stamp == stamp then tell(false) end end, self.o.event_loop.now_ms() + LONGEST_MS)
-	for _, line in ipairs(self.lines) do
-		need(line, true)
-		go(self, line)
+	local waiter = { on_problems_current = function() finish(true) end } --: is(waiter, ProblemsWaiter)
+	self.waiters[#self.waiters + 1] = waiter
+	self.options.event_loop.schedule(function() if self.revision == revision then finish(false) end end, self.options.event_loop.now_ms() + MAX_WAITING_MS)
+	for _, assistant in ipairs(self.assistants) do
+		start_dormant_assistant(assistant, true)
+		synchronize(self, assistant)
 	end
-	tell_waiting(self)
+	notify_waiters(self)
 	return function() is_over = true end
 end
 
-function Helped:has_assistants() return #self.lines > 0 end
-
-function Helped:can(can_it)
-	--: is(can_it, Function({ helpers.OpenText }, { Boolean }))
+function AssistedText:has_assistants()
 	--: returns(Boolean)
-	for _, line in ipairs(self.lines) do
-		local text = line.text
-		if text and can_it(text) or not text and line.can_wait then return true end
+	return #self.assistants > 0
+end
+
+-- Returns whether is_supported(open_text) is true for an assistant. Also returns true if an assistant that starts on demand hasn't opened
+-- the text, since it isn't known yet what it supports.
+function AssistedText:can_any_assistant(is_supported)
+	--: is(is_supported, Function({ language_assistants.OpenText }, { Boolean }))
+	--: returns(Boolean)
+	for _, assistant in ipairs(self.assistants) do
+		local open_text = assistant.current_open_text
+		if open_text and is_supported(open_text) or not open_text and assistant.starts_on_demand then return true end
 	end
 	return false
 end
 
-function Helped:troubles()
+-- Returns why assistants can't check the text.
+function AssistedText:list_error_messages()
 	--: returns(List(String))
-	local out = {} --: is(out, List(String))
-	for _, line in ipairs(self.lines) do out[#out + 1] = line.cannot_look end
-	return out
+	local error_messages = {} --: is(error_messages, List(String))
+	for _, assistant in ipairs(self.assistants) do error_messages[#error_messages + 1] = assistant.error_message end
+	return error_messages
 end
 
-function Helped:close()
-	self.is_closed, self.stamp, self.waiting = true, self.stamp + 1, {}
-	for _, line in ipairs(self.lines) do
-		close_line(line)
+-- Closes the texts, but not the assistants.
+function AssistedText:close()
+	--: returns()
+	self.is_closed, self.revision, self.waiters = true, self.revision + 1, {}
+	for _, assistant in ipairs(self.assistants) do
+		close_assistant(assistant)
 	end
-	self.lines, self.problems = {}, {}
+	self.assistants, self.problems = {}, {}
 end
 
-M.Helped = Helped
+M.Helped = AssistedText
 
 return M

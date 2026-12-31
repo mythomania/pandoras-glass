@@ -15,10 +15,10 @@ local task_observer = require("tasks.task_observer")
 local notebook = require("notes.notebook")
 local notebook_observer = require("notes.notebook_observer")
 
---: Place = OneOf("Address.address", "AttachedFile.read", "Cited.key", "Cited.prefix", "Cited.suffix", "Code.text", "Comment.author_name", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "File.content", "FileThere.address", "FileThere.subpath", "Formula.source", "Group.group_role", "Group.text", "Heading.text", "Insertion.by", "ItemMetadata.link", "Line.text", "Link.address", "Link.title", "New.title", "NewFile.content", "NewHeading.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewText.text", "NewTitle.title", "Note.title", "Notebook.write_down", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Shape.text", "Substituted.placeholder", "Tag.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextContains.text", "TextEquals.text", "TextProperty.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "Unknown.description", "UnknownMark.description", "UnreadText.read", "Writer.write")
---: NewText = { question = List(document_observer.Block), answer = List(document_observer.Block) }
---: Card = { question = List(document_observer.Block), answer = List(document_observer.Block), properties = List(property_observer.Property), comes_back_at_unix_seconds = Optional(Number), is_due = Boolean, is_same_as = Function({ deck.Card }, { Boolean }), grade = Function({ deck.Grade, results.ResultCallback(deck.Card) }, { results.Operation }), change = Optional(Function({ deck.NewText, results.ResultCallback(deck.Card) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), read_note = Optional(Function({ results.ResultCallback(notebook.Page) }, { results.Operation })) }
---: NewCard = { question = List(document_observer.Block), answer = List(document_observer.Block), properties = List(property_observer.Property) }
+--: Place = OneOf("Address.address", "AttachedFile.read", "CitedSource.key", "CitedSource.prefix", "CitedSource.suffix", "CodeBlock.text", "CommentMark.author_name", "CommentMark.text", "DeletionMark.author_name", "Document.author_names", "Document.content", "Document.read_embedded_image", "Document.title", "DocumentWriter.write_document", "EmbedMark.destination", "File.content", "FileThere.address", "FileThere.subpath", "FormulaMark.source", "Group.text", "GroupBlock.group_role", "HeadingBlock.text", "ImageMark.destination", "ImageMark.title", "InsertionMark.author_name", "ItemMetadata.link", "Line.text", "LinkMark.destination", "LinkMark.title", "NewDocument.title", "NewFile.content", "NewHeading.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewTitle.title", "Note.title", "Notebook.write_down", "ParagraphBlock.text", "Picture.address", "PlaceholderMark.placeholder", "ReplaceTextChange.replacement_text", "SerializedDocument.content", "Shape.text", "TagMark.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextContains.text", "TextEquals.text", "TextProperty.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "UnknownBlock.description", "UnknownMark.description", "UnreadText.read")
+--: NewText = { question = List(document_observer.DocumentBlock), answer = List(document_observer.DocumentBlock) }
+--: Card = { question = List(document_observer.DocumentBlock), answer = List(document_observer.DocumentBlock), properties = List(property_observer.Property), comes_back_at_unix_seconds = Optional(Number), is_due = Boolean, is_same_as = Function({ deck.Card }, { Boolean }), grade = Function({ deck.Grade, results.ResultCallback(deck.Card) }, { results.Operation }), change = Optional(Function({ deck.NewText, results.ResultCallback(deck.Card) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), read_note = Optional(Function({ results.ResultCallback(notebook.Page) }, { results.Operation })) }
+--: NewCard = { question = List(document_observer.DocumentBlock), answer = List(document_observer.DocumentBlock), properties = List(property_observer.Property) }
 --: Card_grade = { does = "deck.Card.grade", on = Card, given = deck.Grade, result = Optional(results.Result(Card)) }
 --: Card_change = { does = "deck.Card.change", on = Card, given = NewText, result = Optional(results.Result(Card)) }
 --: Card_remove = { does = "deck.Card.remove", on = Card, result = Optional(results.Result(results.NoValue)) }
@@ -26,9 +26,9 @@ local notebook_observer = require("notes.notebook_observer")
 --: Deck_find_items = { does = "deck.Deck.find_items", on = deck.Deck, given = List(property_observer.Condition), part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Card))) }
 --: Deck_list_due = { does = "deck.Deck.list_due", on = deck.Deck, result = Optional(results.Result(List(Card))) }
 --: Deck_add_flashcard = { does = "deck.Deck.add_flashcard", on = deck.Deck, given = NewCard, result = Optional(results.Result(Card)) }
---: Call = OneOf(Card_grade, Card_change, Card_remove, Card_read_note, Deck_find_items, Deck_list_due, Deck_add_flashcard, document_observer.Document_change, document_observer.Document_suggest, document_observer.Document_read_picture, document_observer.Document_find_in_source, document_observer.DocumentReader_read, document_observer.Writer_write, property_observer.Call, task_observer.Task_finish, task_observer.Task_reopen, task_observer.Task_change, task_observer.Task_add_part, task_observer.Task_remove, task_observer.TaskList_list_tasks, task_observer.TaskList_find_one, task_observer.TaskList_add_task, task_observer.TaskList_subscribe_to_changes, task_observer.TaskList_remove_with_all_tasks, task_observer.TaskAccount_list_task_lists, task_observer.TaskAccount_add_task_list, notebook_observer.AttachedFile_read, notebook_observer.Note_read, notebook_observer.Note_list_links_here, notebook_observer.ToNote_open, notebook_observer.Changed_undo, notebook_observer.Notebook_find_one, notebook_observer.Notebook_find_items, notebook_observer.Notebook_change, notebook_observer.Notebook_foresee, notebook_observer.Notebook_write_down, notebook_observer.Notebook_note_of_day, notebook_observer.Notebook_add_file, notebook_observer.Notebook_subscribe_to_changes)
+--: Call = OneOf(Card_grade, Card_change, Card_remove, Card_read_note, Deck_find_items, Deck_list_due, Deck_add_flashcard, document_observer.Document_create_changed_document, document_observer.Document_suggest_changes, document_observer.Document_read_embedded_image, document_observer.Document_find_source_range, document_observer.DocumentReader_read_document, document_observer.DocumentWriter_write_document, property_observer.Call, task_observer.Task_finish, task_observer.Task_reopen, task_observer.Task_change, task_observer.Task_add_part, task_observer.Task_remove, task_observer.TaskList_list_tasks, task_observer.TaskList_find_one, task_observer.TaskList_add_task, task_observer.TaskList_subscribe_to_changes, task_observer.TaskList_remove_with_all_tasks, task_observer.TaskAccount_list_task_lists, task_observer.TaskAccount_add_task_list, notebook_observer.AttachedFile_read, notebook_observer.Note_read, notebook_observer.Note_list_links_here, notebook_observer.ToNote_open, notebook_observer.Changed_undo, notebook_observer.Notebook_find_one, notebook_observer.Notebook_find_items, notebook_observer.Notebook_change, notebook_observer.Notebook_foresee, notebook_observer.Notebook_write_down, notebook_observer.Notebook_note_of_day, notebook_observer.Notebook_add_file, notebook_observer.Notebook_subscribe_to_changes)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Card = Optional(Function({ Card }, {})), Deck = Optional(Function({ deck.Deck }, {})), Document = Optional(Function({ document_observer.Document }, {})), DocumentReader = Optional(Function({ document.DocumentReader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_observer.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})), AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ notebook_observer.Note }, {})), ToNote = Optional(Function({ notebook_observer.ToNote }, {})), Changed = Optional(Function({ notebook_observer.Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})) }
+--: Visitor = { Card = Optional(Function({ Card }, {})), Deck = Optional(Function({ deck.Deck }, {})), Document = Optional(Function({ document_observer.Document }, {})), DocumentReader = Optional(Function({ document.DocumentReader }, {})), DocumentWriter = Optional(Function({ document.DocumentWriter }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_observer.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})), AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ notebook_observer.Note }, {})), ToNote = Optional(Function({ notebook_observer.ToNote }, {})), Changed = Optional(Function({ notebook_observer.Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
@@ -52,12 +52,12 @@ end
 local function document_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(document_observer.Visitor)
-	return { Document = visitor.Document, DocumentReader = visitor.DocumentReader, Writer = visitor.Writer }
+	return { Document = visitor.Document, DocumentReader = visitor.DocumentReader, DocumentWriter = visitor.DocumentWriter }
 end
-local function kind_document_Block(watcher)
+local function kind_document_DocumentBlock(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Block, document_observer.Block))
-	return document_observer.kinds.Block(document_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(document.DocumentBlock, document_observer.DocumentBlock))
+	return document_observer.kinds.DocumentBlock(document_watcher(watcher))
 end
 
 local function board_watcher(watcher)
@@ -112,7 +112,7 @@ end
 local function notebook_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(notebook_observer.Visitor)
-	return { Document = visitor.Document, DocumentReader = visitor.DocumentReader, Writer = visitor.Writer, UnreadText = visitor.UnreadText, Task = visitor.Task, TaskList = visitor.TaskList, TaskAccount = visitor.TaskAccount, AttachedFile = visitor.AttachedFile, Note = visitor.Note, ToNote = visitor.ToNote, Changed = visitor.Changed, Notebook = visitor.Notebook }
+	return { Document = visitor.Document, DocumentReader = visitor.DocumentReader, DocumentWriter = visitor.DocumentWriter, UnreadText = visitor.UnreadText, Task = visitor.Task, TaskList = visitor.TaskList, TaskAccount = visitor.TaskAccount, AttachedFile = visitor.AttachedFile, Note = visitor.Note, ToNote = visitor.ToNote, Changed = visitor.Changed, Notebook = visitor.Notebook }
 end
 local function walk_notebook_Page(value, visitor)
 	--: is(value, notebook_observer.Page)
@@ -143,7 +143,7 @@ function kinds.NewText(watcher)
 	local function create_observed_value(value)
 		--: is(value, deck.NewText)
 		--: returns(NewText)
-		local own = { question = call_observer.create_list_wrapper(kind_document_Block(watcher)).create_observed_value(value.question), answer = call_observer.create_list_wrapper(kind_document_Block(watcher)).create_observed_value(value.answer) } --: is(own, NewText)
+		local own = { question = call_observer.create_list_wrapper(kind_document_DocumentBlock(watcher)).create_observed_value(value.question), answer = call_observer.create_list_wrapper(kind_document_DocumentBlock(watcher)).create_observed_value(value.answer) } --: is(own, NewText)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -151,7 +151,7 @@ end
 function texts.NewText(value)
 	--: is(value, NewText)
 	--: returns(String)
-	return call_observer.format_record("NewText", call_observer.format_field("question", call_observer.create_list_formatter(document_observer.texts.Block)(value.question)) .. call_observer.format_field("answer", call_observer.create_list_formatter(document_observer.texts.Block)(value.answer)))
+	return call_observer.format_record("NewText", call_observer.format_field("question", call_observer.create_list_formatter(document_observer.texts.DocumentBlock)(value.question)) .. call_observer.format_field("answer", call_observer.create_list_formatter(document_observer.texts.DocumentBlock)(value.answer)))
 end
 
 function kinds.Card(watcher)
@@ -160,8 +160,8 @@ function kinds.Card(watcher)
 	local function create_observed_value(value)
 		--: is(value, deck.Card)
 		--: returns(Card)
-		local own = { question = call_observer.create_list_wrapper(kind_document_Block(watcher)).create_observed_value(value.question), answer = call_observer.create_list_wrapper(kind_document_Block(watcher)).create_observed_value(value.answer), properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties), comes_back_at_unix_seconds = value.comes_back_at_unix_seconds, is_due = value.is_due, is_same_as = value.is_same_as, grade = value.grade, change = value.change, remove = value.remove, read_note = value.read_note } --: is(own, Card)
-		if keeps(watcher, "Cited.key") and keeps(watcher, "Cited.prefix") and keeps(watcher, "Cited.suffix") and keeps(watcher, "Code.text") and keeps(watcher, "Comment.author_name") and keeps(watcher, "Comment.text") and keeps(watcher, "Deletion.by") and keeps(watcher, "Embedded.address") and keeps(watcher, "Formula.source") and keeps(watcher, "Group.group_role") and keeps(watcher, "Heading.text") and keeps(watcher, "Insertion.by") and keeps(watcher, "Link.address") and keeps(watcher, "Link.title") and keeps(watcher, "Paragraph.text") and keeps(watcher, "Picture.address") and keeps(watcher, "Picture.title") and keeps(watcher, "Substituted.placeholder") and keeps(watcher, "Tag.name") and keeps(watcher, "TextProperty.text") and keeps(watcher, "Unknown.description") and keeps(watcher, "UnknownMark.description") then Card_whole[own] = value end
+		local own = { question = call_observer.create_list_wrapper(kind_document_DocumentBlock(watcher)).create_observed_value(value.question), answer = call_observer.create_list_wrapper(kind_document_DocumentBlock(watcher)).create_observed_value(value.answer), properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties), comes_back_at_unix_seconds = value.comes_back_at_unix_seconds, is_due = value.is_due, is_same_as = value.is_same_as, grade = value.grade, change = value.change, remove = value.remove, read_note = value.read_note } --: is(own, Card)
+		if keeps(watcher, "CitedSource.key") and keeps(watcher, "CitedSource.prefix") and keeps(watcher, "CitedSource.suffix") and keeps(watcher, "CodeBlock.text") and keeps(watcher, "CommentMark.author_name") and keeps(watcher, "CommentMark.text") and keeps(watcher, "DeletionMark.author_name") and keeps(watcher, "EmbedMark.destination") and keeps(watcher, "FormulaMark.source") and keeps(watcher, "GroupBlock.group_role") and keeps(watcher, "HeadingBlock.text") and keeps(watcher, "ImageMark.destination") and keeps(watcher, "ImageMark.title") and keeps(watcher, "InsertionMark.author_name") and keeps(watcher, "LinkMark.destination") and keeps(watcher, "LinkMark.title") and keeps(watcher, "ParagraphBlock.text") and keeps(watcher, "PlaceholderMark.placeholder") and keeps(watcher, "TagMark.name") and keeps(watcher, "TextProperty.text") and keeps(watcher, "UnknownBlock.description") and keeps(watcher, "UnknownMark.description") then Card_whole[own] = value end
 		return own
 	end
 	local function unwrap(value)
@@ -217,7 +217,7 @@ end
 function texts.Card(value)
 	--: is(value, Card)
 	--: returns(String)
-	return call_observer.format_record("Card", call_observer.format_field("question", call_observer.create_list_formatter(document_observer.texts.Block)(value.question)) .. call_observer.format_field("answer", call_observer.create_list_formatter(document_observer.texts.Block)(value.answer)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)) .. call_observer.format_field("comes_back_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.comes_back_at_unix_seconds)) .. call_observer.format_field("is_due", call_observer.text_from_boolean(value.is_due)))
+	return call_observer.format_record("Card", call_observer.format_field("question", call_observer.create_list_formatter(document_observer.texts.DocumentBlock)(value.question)) .. call_observer.format_field("answer", call_observer.create_list_formatter(document_observer.texts.DocumentBlock)(value.answer)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)) .. call_observer.format_field("comes_back_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.comes_back_at_unix_seconds)) .. call_observer.format_field("is_due", call_observer.text_from_boolean(value.is_due)))
 end
 function walks.Card(value, visitor)
 	--: is(value, Card)
@@ -233,7 +233,7 @@ function kinds.NewCard(watcher)
 	local function create_observed_value(value)
 		--: is(value, deck.NewCard)
 		--: returns(NewCard)
-		local own = { question = call_observer.create_list_wrapper(kind_document_Block(watcher)).create_observed_value(value.question), answer = call_observer.create_list_wrapper(kind_document_Block(watcher)).create_observed_value(value.answer), properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, NewCard)
+		local own = { question = call_observer.create_list_wrapper(kind_document_DocumentBlock(watcher)).create_observed_value(value.question), answer = call_observer.create_list_wrapper(kind_document_DocumentBlock(watcher)).create_observed_value(value.answer), properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, NewCard)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -241,7 +241,7 @@ end
 function texts.NewCard(value)
 	--: is(value, NewCard)
 	--: returns(String)
-	return call_observer.format_record("NewCard", call_observer.format_field("question", call_observer.create_list_formatter(document_observer.texts.Block)(value.question)) .. call_observer.format_field("answer", call_observer.create_list_formatter(document_observer.texts.Block)(value.answer)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)))
+	return call_observer.format_record("NewCard", call_observer.format_field("question", call_observer.create_list_formatter(document_observer.texts.DocumentBlock)(value.question)) .. call_observer.format_field("answer", call_observer.create_list_formatter(document_observer.texts.DocumentBlock)(value.answer)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)))
 end
 
 function kinds.Deck(watcher)
@@ -324,17 +324,17 @@ function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "document.Document.change" then
+	if call.does == "document.Document.create_changed_document" then
 		document_observer.visit(call, document_visitor(visitor))
-	elseif call.does == "document.Document.suggest" then
+	elseif call.does == "document.Document.suggest_changes" then
 		document_observer.visit(call, document_visitor(visitor))
-	elseif call.does == "document.Document.read_picture" then
+	elseif call.does == "document.Document.read_embedded_image" then
 		document_observer.visit(call, document_visitor(visitor))
-	elseif call.does == "document.Document.find_in_source" then
+	elseif call.does == "document.Document.find_source_range" then
 		document_observer.visit(call, document_visitor(visitor))
-	elseif call.does == "document.DocumentReader.read" then
+	elseif call.does == "document.DocumentReader.read_document" then
 		document_observer.visit(call, document_visitor(visitor))
-	elseif call.does == "document.Writer.write" then
+	elseif call.does == "document.DocumentWriter.write_document" then
 		document_observer.visit(call, document_visitor(visitor))
 	elseif call.does == "property.UnreadText.read" then
 		property_observer.visit(call, property_visitor(visitor))
@@ -414,17 +414,17 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "document.Document.change" then
+	if call.does == "document.Document.create_changed_document" then
 		return document_observer.to_text(call)
-	elseif call.does == "document.Document.suggest" then
+	elseif call.does == "document.Document.suggest_changes" then
 		return document_observer.to_text(call)
-	elseif call.does == "document.Document.read_picture" then
+	elseif call.does == "document.Document.read_embedded_image" then
 		return document_observer.to_text(call)
-	elseif call.does == "document.Document.find_in_source" then
+	elseif call.does == "document.Document.find_source_range" then
 		return document_observer.to_text(call)
-	elseif call.does == "document.DocumentReader.read" then
+	elseif call.does == "document.DocumentReader.read_document" then
 		return document_observer.to_text(call)
-	elseif call.does == "document.Writer.write" then
+	elseif call.does == "document.DocumentWriter.write_document" then
 		return document_observer.to_text(call)
 	elseif call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)

@@ -73,7 +73,6 @@ lua/deflate.lua: return
 lua/disks/drive_list.lua: return
 lua/disks/image_file.lua: return
 lua/disks/udisks.lua: return
-lua/documents/markdown.lua: M.heading M.line M.fenced_code M.formula M.quote M.list M.indented_code M.html M.link_target M.note_text M.table M.paragraph M.escape_sign M.line_break M.entity M.code M.address M.html_span M.citation M.parse_footnote_reference M.link M.formula_span M.emphasis
 lua/downloads/aria2.lua: return
 lua/downloads/saving.lua: return
 lua/downloads/transmission.lua: return
@@ -249,7 +248,6 @@ lua/pdog/startup/clipboard.lua: return
 lua/pdog/startup/code_help.lua: return
 lua/pdog/startup/disk_usage.lua: return
 lua/pdog/startup/exported_files.lua: return
-lua/pdog/startup/folder_migration.lua: return
 lua/pdog/startup/fonts.lua: return
 lua/pdog/startup/global_shortcuts.lua: return
 lua/pdog/startup/indexes.lua: return
@@ -362,10 +360,6 @@ lua/software/flatpak.lua: return
 lua/software/nix.lua: return
 lua/software/pacman.lua: return
 lua/software/unmanaged_apps.lua: return
-lua/svg/drawings.lua: return
-lua/svg/polygon_coverage.lua: Cover.clear
-lua/svg/sandboxed_svg_renderer.lua: return
-lua/svg/text_outlines.lua: return
 lua/terminals/cell_rows.lua: M.packer
 lua/terminals/client.lua: return
 lua/terminals/history.lua: History.whole History.has_open History.forget_oldest History.clear
@@ -412,9 +406,3 @@ lua/windows/system.lua: return
 lua/windows/window.lua: Window.go_to_desktop Window.may_have_moved Window.report_placement_change Window.tell_least Window.be_in_sight Window.switch_to_window Window.shift_now Window.discard_saved_position Window.screen_now Window.screens_changed Window.leave_place Window.open_popup Window.begin_move Window.settle Window.hide_cursor Window.read_clipboard_text Window.can_draw_frame Window.close
 lua/windows/window_events.lua: return
 lua/windows/worker_process.lua: M.new M.inside
-lua/writing/assisted_text.lua: Helped.need Helped.has_assistants Helped.close
-lua/writing/live_highlighting.lua: Coloring.close
-lua/writing/tree_colors.lua: return
-lua/writing/tree_colors_work.lua: return
-lua/writing/unpacking.lua: return
-lua/writing/unpacking_companion.lua: return

@@ -37,7 +37,7 @@ local M = {}
 --: local Head = keepings.Head
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
---: HeadingThere = { level = Number, text = String, block = documents.Block }
+--: HeadingThere = { level = Number, text = String, block = documents.DocumentBlock }
 --: Settings = Map(String, String)
 --: Options = { event_loop = results.EventLoop, clock = day_names.Clock, settings = Settings, boards = readers.BoardCodec }
 
@@ -89,7 +89,7 @@ function M.take_tag(text, at)
 end
 --: is(M.take_tag, boxes.Take)
 
-local OWN = { serialize_mark = noted.delimiters_from_mark, guard = function(text)
+local OWN = { serialize_mark = noted.delimiters_from_mark, escape_syntax_characters = function(text)
 	local said = (" " .. text):gsub("([%s(])#(%S)", "%1\\#%2"):gsub("==", "\\=\\="):gsub("%%%%", "\\%%\\%%"):gsub("%^([%w%-]+)$", "\\^%1"):gsub("%^([%w%-]+\n)", "\\^%1")
 	return said:sub(2)
 end } --: is(OWN, markdown.MarkdownSerializerExtension)
@@ -300,19 +300,19 @@ function M.notation(options)
 		--: returns(List(HeadingThere))
 		local all = {}
 		--: is(all, List(HeadingThere))
-		for _, block in ipairs(documents.texts(read_.document.blocks)) do
+		for _, block in ipairs(documents.list_text_blocks(read_.document.blocks)) do
 			if block.discriminator == "heading" then all[#all + 1] = { level = block.level, text = block.text, block = block } else continue end
 		end
 		return all
 	end
 	local function find_part(read_, part)
 		--: is(read_, keepings.Read); is(part, String)
-		--: returns(Optional(documents.Block))
+		--: returns(Optional(documents.DocumentBlock))
 		local name = part:match("^#?%^([%w%-]+)$")
 		if name then return noted.block_names(read_.document.content, read_.document, read_.reading)[name] end
 		-- "#One#Two" is the first Two below One.
 		local at, level, found = 0, 0, nil
-		--: is(found, Optional(documents.Block))
+		--: is(found, Optional(documents.DocumentBlock))
 		local all = headings(read_)
 		for one in part:gmatch("[^#]+") do
 			local next_at = nil
@@ -332,7 +332,7 @@ function M.notation(options)
 	end
 
 	local function name_part(content, read_, block)
-		--: is(content, String); is(read_, keepings.Read); is(block, documents.Block)
+		--: is(content, String); is(read_, keepings.Read); is(block, documents.DocumentBlock)
 		--: returns(Optional(String), Optional(String), Optional(String))
 		if read_.board then return nil, nil, "links can't point to a part of a canvas" end
 		if block.discriminator == "heading" then

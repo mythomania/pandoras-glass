@@ -8,9 +8,9 @@ local services = require("net.service")
 local M = {}
 
 --: SessionFailureCallback = Function({ String, Number, Optional(services.CallOutcome) }, {})
---: function SessionCallback(T) return Function({ Optional(T), Optional(String), Optional(services.CallOutcome) }, {}) end
+--: function SessionOpenedCallback(T) return Function({ Optional(T), Optional(String), Optional(services.CallOutcome) }, {}) end
 --: function SessionOpener(T)
---:     return Function({ SessionCallback(T), Function({ String }, {}) }, { Function({}, {}) })
+--:     return Function({ SessionOpenedCallback(T), Function({ String }, {}) }, { Function({}, {}) })
 --: end
 --: function ReconnectingSession(T)
 --:     return { with_session = Function({ Function({ T }, {}), SessionFailureCallback }, {}), subscribe_to_session = Function({ Function({ services.ServiceEvent }, {}) }, { Function({}, {}) }),

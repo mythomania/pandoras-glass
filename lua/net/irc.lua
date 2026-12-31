@@ -182,7 +182,7 @@ local function create_session_opener(event_loop, connector, protocol, user, on_e
 	--: is(on_event, Function({ services.ServiceEvent }, {}))
 	--: returns(reconnecting_session.SessionOpener(IrcSession))
 	return function(on_opened, on_lost)
-		--: is(on_opened, reconnecting_session.SessionCallback(IrcSession))
+		--: is(on_opened, reconnecting_session.SessionOpenedCallback(IrcSession))
 		--: is(on_lost, Function({ String }, {}))
 		local link = nil
 		--: is(link, Optional(streams.Link))

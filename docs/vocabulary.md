@@ -381,6 +381,21 @@ Images:
 | `croppable_jpeg` | a JPEG whose blocks can be copied without decoding them |
 | `data_loss_message` | what a new image file lacks compared to the original, for the user |
 
+SVG files, with the terms of SVG 2 and CSS:
+
+| Term | Meaning |
+|---|---|
+| `scene` | an SVG document as groups, shapes and images, in which all references are resolved |
+| `bounding_box`, `ink_box` | the box that `objectBoundingBox` refers to, without the stroke; everything that can be painted |
+| `view_box`, `viewport_size` | the `viewBox` attribute; the size that percentages refer to |
+| `uses_bounding_box_units` | coordinates are fractions of the bounding box (`objectBoundingBox`) instead of user units |
+| `presentation attribute`, `declaration` | an attribute that sets a CSS property; a property with its value in CSS |
+| `subpath`, `flatten` | the part of a path from one "move to" to the next; approximate its curves with lines |
+| `filter_primitive` | one step of a filter, such as `feGaussianBlur` |
+| `influence_radius` | how far apart two pixels can be if a filter lets one change the other |
+| `shaping_request` | a text with its fonts and language, encoded for the program, which shapes it |
+| `required_resources`, resolved SVG | the texts and images that the sandboxed process needs; the SVG file together with them |
+
 The user interface:
 
 | Term | Meaning |
@@ -423,6 +438,44 @@ Sound, video and media:
 | `mixing_space` | whether colors are mixed as linear light or as encoded sRGB |
 | `port`, `connection` | as in PipeWire and JACK: an input or output for one channel of an app or device; an output that is connected to an input |
 | `sink`, `source` of a sound server | as in PulseAudio: a device or stream that takes sound; one that provides it |
+
+Documents:
+
+| Term | Meaning |
+|---|---|
+| `Document` | what was read from the content of a file. Immutable: a change creates another one |
+| `DocumentReader`, `DocumentWriter` | reads documents of its formats; creates the content of a new file |
+| `block` | a paragraph, a heading, a list, a table and so on. A `text_block` has a text of its own |
+| `mark` | what is known about a range of a block's text: a style, a link, a footnote, a comment |
+| `text_style` | how a range of a text looks, such as "strong" |
+| `destination` | where a link leads or an image is, as the document says it, as in CommonMark |
+| `thematic break` | a line across, as in CommonMark |
+| `footnote` | a footnote or an endnote of a document. In lua/notes, a `note` is something that the user writes |
+| `placeholder` | what the source has where the document shows another text |
+| `passage` | a range of the text of one block |
+| `suggested_replacements`, `insertion`, `deletion` | tracked changes that can be accepted or rejected |
+| `source_segment` | a part of a block's text with the part of the source that it comes from |
+| `part` of a document | one of the texts in its content, such as an XML file in a docx file |
+| `syntax_context`, `segment_context` | what a format needs to know about a place to write text there |
+| `DocumentSyntax` | the functions of a format that can be changed in place: parsing it and writing changes into its source |
+| `BlockRule`, `InlineRule` | one kind of block or inline syntax that the Markdown or Org parser recognizes |
+| `style_document` | a document or style sheet whose look a converted document gets |
+| `SyntaxNode`: `node_type`, `grammar_name` | a node of a program's syntax tree: its type in any language, and the one in the grammar |
+
+Help while editing and highlighting, with the terms of tree-sitter and the Language Server Protocol where they exist:
+
+| Term | Meaning |
+|---|---|
+| `language_assistant` | finds problems, completions, definitions, references and explanations for a text |
+| `problem`, `diagnostic` | something that an assistant reports about a text; the same as the protocol sends it |
+| `problem_fix`, `file_edit` | edits that solve a problem; one replacement in a file |
+| `reference` | a place where a name is used. The user reads "Uses" |
+| `source_excerpt` | the line of a place and its text, for a list of results |
+| `highlight_name` | what a part of a text is, such as "comment": the name of a capture in a highlight query |
+| `highlighted_range` | a part of a text with its highlight name |
+| `grammar`, `query`, `capture`, `injection` | as in tree-sitter. An injection is a part of a text in another language |
+| `language_id` | what the protocol calls a language, as opposed to the name in `writing.languages` |
+| `shebang` | the first line of a script, starting with `#!` |
 
 In all parts:
 

@@ -3,62 +3,62 @@ local document = require("documents.document")
 local results = require("results")
 local call_observer = require("call_observer")
 
---: Place = OneOf("Cited.key", "Cited.prefix", "Cited.suffix", "Code.text", "Comment.author_name", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "Formula.source", "Group.group_role", "Heading.text", "Insertion.by", "Link.address", "Link.title", "New.title", "NewText.text", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Substituted.placeholder", "Tag.name", "Unknown.description", "UnknownMark.description", "Writer.write")
---: Link = { discriminator = "link", from_byte = Number, to_byte = Number, address = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent) }
---: Picture = { discriminator = "picture", from_byte = Number, to_byte = Number, address = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent) }
---: Formula = { discriminator = "formula", from_byte = Number, to_byte = Number, notation = document.Notation, source = call_observer.ObservedContent, is_display = Boolean }
---: Note = { discriminator = "note", from_byte = Number, to_byte = Number, blocks = List(Block) }
---: Cited = { key = call_observer.ObservedContent, prefix = call_observer.ObservedContent, suffix = call_observer.ObservedContent }
---: Citation = { discriminator = "citation", from_byte = Number, to_byte = Number, cited = List(Cited) }
---: Insertion = { discriminator = "insertion", from_byte = Number, to_byte = Number, by = Optional(call_observer.ObservedContent), at_unix_seconds = Optional(Number) }
---: Deletion = { discriminator = "deletion", from_byte = Number, to_byte = Number, by = Optional(call_observer.ObservedContent), at_unix_seconds = Optional(Number) }
---: Comment = { discriminator = "comment", from_byte = Number, to_byte = Number, author_name = Optional(call_observer.ObservedContent), text = call_observer.ObservedContent }
---: Tag = { discriminator = "tag", from_byte = Number, to_byte = Number, name = call_observer.ObservedContent }
---: Embedded = { discriminator = "embedded", from_byte = Number, to_byte = Number, address = call_observer.ObservedContent }
---: Substituted = { discriminator = "substituted", from_byte = Number, to_byte = Number, placeholder = call_observer.ObservedContent }
---: UnknownMark = { discriminator = "unknown", from_byte = Number, to_byte = Number, description = call_observer.ObservedContent }
---: Mark = OneOf(document.Look, document.InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, Tag, Embedded, Substituted, UnknownMark)
---: Paragraph = { discriminator = "paragraph", text = call_observer.ObservedContent, marks = List(Mark) }
---: Heading = { discriminator = "heading", text = call_observer.ObservedContent, marks = List(Mark), level = Number, name = Optional(String) }
---: Code = { discriminator = "code", text = call_observer.ObservedContent, marks = List(Mark), language = Optional(String) }
---: TextBlock = OneOf(Paragraph, Heading, Code)
---: Item = { blocks = List(Block), is_checked = Optional(Boolean) }
---: ListBlock = { discriminator = "list", items = List(Item), is_numbered = Boolean, first_number = Number }
---: Quote = { discriminator = "quote", blocks = List(Block) }
---: Group = { discriminator = "group", group_role = call_observer.ObservedContent, blocks = List(Block) }
---: Cell = { blocks = List(Block), is_heading = Boolean, align = Optional(String), columns = Number, rows = Number }
---: TableBlock = { discriminator = "table", rows = List(List(Cell)) }
---: Unknown = { discriminator = "unknown", description = call_observer.ObservedContent }
---: Block = OneOf(Paragraph, Heading, Code, ListBlock, Quote, Group, TableBlock, document.Line, Unknown)
---: Passage = { block = TextBlock, from_byte = Number, to_byte = Number }
---: Lead = { link = Link, block = TextBlock }
---: NewText = { discriminator = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = call_observer.ObservedContent }
---: Marking = { discriminator = "marking", block = TextBlock, mark = Mark }
---: Unmarking = { discriminator = "unmarking", block = TextBlock, mark = Mark }
---: Removal = { discriminator = "removal", block = Block }
---: Addition = { discriminator = "addition", after = Optional(Block), blocks = List(Block) }
---: Acceptance = { discriminator = "acceptance", block = TextBlock, mark = Mark }
---: Rejection = { discriminator = "rejection", block = TextBlock, mark = Mark }
---: Change = OneOf(NewText, Marking, Unmarking, Removal, Addition, Acceptance, Rejection)
---: Suggestion = { by = String, at_unix_seconds = Optional(Number), texts = List(NewText) }
---: Document = { format = document.Format, content = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent), author_names = List(call_observer.ObservedContent), blocks = List(Block), change = Optional(Function({ List(document.Change), results.ResultCallback(results.WithDataLosses(document.Document)) }, { results.Operation })), suggest = Optional(Function({ document.Suggestion, results.ResultCallback(results.WithDataLosses(document.Document)) }, { results.Operation })), read_picture = Optional(Function({ document.Picture, results.ResultCallback(results.Content(String)) }, { results.Operation })), find_in_source = Optional(Function({ document.Passage, results.ResultCallback(document.Span) }, { results.Operation })), link_targets = Optional(List(Lead)) }
---: Original = { content = call_observer.ObservedContent, format = document.Format }
---: New = { format = document.Format, title = Optional(call_observer.ObservedContent), blocks = List(Block) }
---: Document_change = { does = "document.Document.change", on = Document, given = List(Change), result = Optional(results.Result(call_observer.ObservedWithDataLosses(Document))) }
---: Document_suggest = { does = "document.Document.suggest", on = Document, given = Suggestion, result = Optional(results.Result(call_observer.ObservedWithDataLosses(Document))) }
---: Document_read_picture = { does = "document.Document.read_picture", on = Document, given = Picture, result = Optional(results.Result(call_observer.ObservedContent)) }
---: Document_find_in_source = { does = "document.Document.find_in_source", on = Document, given = Passage, result = Optional(results.Result(document.Span)) }
---: DocumentReader_read = { does = "document.DocumentReader.read", on = document.DocumentReader, given = Original, result = Optional(results.Result(call_observer.ObservedWithDataLosses(Document))) }
---: Writer_write = { does = "document.Writer.write", on = document.Writer, given = New, result = Optional(results.Result(call_observer.ObservedWithDataLosses(call_observer.ObservedContent))) }
---: Call = OneOf(Document_change, Document_suggest, Document_read_picture, Document_find_in_source, DocumentReader_read, Writer_write)
+--: Place = OneOf("CitedSource.key", "CitedSource.prefix", "CitedSource.suffix", "CodeBlock.text", "CommentMark.author_name", "CommentMark.text", "DeletionMark.author_name", "Document.author_names", "Document.content", "Document.read_embedded_image", "Document.title", "DocumentWriter.write_document", "EmbedMark.destination", "FormulaMark.source", "GroupBlock.group_role", "HeadingBlock.text", "ImageMark.destination", "ImageMark.title", "InsertionMark.author_name", "LinkMark.destination", "LinkMark.title", "NewDocument.title", "ParagraphBlock.text", "PlaceholderMark.placeholder", "ReplaceTextChange.replacement_text", "SerializedDocument.content", "TagMark.name", "UnknownBlock.description", "UnknownMark.description")
+--: LinkMark = { discriminator = "link", start_byte = Number, end_byte = Number, destination = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent) }
+--: ImageMark = { discriminator = "image", start_byte = Number, end_byte = Number, destination = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent), html_width = Optional(String), html_height = Optional(String) }
+--: FormulaMark = { discriminator = "formula", start_byte = Number, end_byte = Number, notation = document.FormulaNotation, source = call_observer.ObservedContent, is_display = Boolean }
+--: FootnoteMark = { discriminator = "footnote", start_byte = Number, end_byte = Number, blocks = List(DocumentBlock) }
+--: CitedSource = { key = call_observer.ObservedContent, prefix = call_observer.ObservedContent, suffix = call_observer.ObservedContent }
+--: CitationMark = { discriminator = "citation", start_byte = Number, end_byte = Number, cited_sources = List(CitedSource) }
+--: InsertionMark = { discriminator = "insertion", start_byte = Number, end_byte = Number, author_name = Optional(call_observer.ObservedContent), suggested_at_unix_seconds = Optional(Number) }
+--: DeletionMark = { discriminator = "deletion", start_byte = Number, end_byte = Number, author_name = Optional(call_observer.ObservedContent), suggested_at_unix_seconds = Optional(Number) }
+--: CommentMark = { discriminator = "comment", start_byte = Number, end_byte = Number, author_name = Optional(call_observer.ObservedContent), text = call_observer.ObservedContent }
+--: TagMark = { discriminator = "tag", start_byte = Number, end_byte = Number, name = call_observer.ObservedContent }
+--: EmbedMark = { discriminator = "embed", start_byte = Number, end_byte = Number, destination = call_observer.ObservedContent }
+--: PlaceholderMark = { discriminator = "placeholder", start_byte = Number, end_byte = Number, placeholder = call_observer.ObservedContent }
+--: UnknownMark = { discriminator = "unknown", start_byte = Number, end_byte = Number, description = call_observer.ObservedContent }
+--: InlineMark = OneOf(document.StyleMark, document.CodeMark, LinkMark, ImageMark, FormulaMark, FootnoteMark, CitationMark, InsertionMark, DeletionMark, CommentMark, TagMark, EmbedMark, PlaceholderMark, UnknownMark)
+--: ParagraphBlock = { discriminator = "paragraph", text = call_observer.ObservedContent, marks = List(InlineMark) }
+--: HeadingBlock = { discriminator = "heading", text = call_observer.ObservedContent, marks = List(InlineMark), level = Number, name = Optional(String) }
+--: CodeBlock = { discriminator = "code", text = call_observer.ObservedContent, marks = List(InlineMark), language = Optional(String) }
+--: TextBlock = OneOf(ParagraphBlock, HeadingBlock, CodeBlock)
+--: ListItem = { blocks = List(DocumentBlock), is_checked = Optional(Boolean) }
+--: ListBlock = { discriminator = "list", items = List(ListItem), is_ordered = Boolean, first_item_number = Number }
+--: QuoteBlock = { discriminator = "quote", blocks = List(DocumentBlock) }
+--: GroupBlock = { discriminator = "group", group_role = call_observer.ObservedContent, blocks = List(DocumentBlock) }
+--: DocumentTableCell = { blocks = List(DocumentBlock), is_header = Boolean, align = Optional(String), column_span = Number, row_span = Number }
+--: TableBlock = { discriminator = "table", rows = List(List(DocumentTableCell)) }
+--: UnknownBlock = { discriminator = "unknown", description = call_observer.ObservedContent }
+--: DocumentBlock = OneOf(ParagraphBlock, HeadingBlock, CodeBlock, ListBlock, QuoteBlock, GroupBlock, TableBlock, document.ThematicBreakBlock, UnknownBlock)
+--: Passage = { block = TextBlock, start_byte = Number, end_byte = Number }
+--: LinkTarget = { link = LinkMark, block = TextBlock }
+--: ReplaceTextChange = { discriminator = "replace text", block = TextBlock, start_byte = Number, end_byte = Number, replacement_text = call_observer.ObservedContent }
+--: AddMarkChange = { discriminator = "add mark", block = TextBlock, mark = InlineMark }
+--: RemoveMarkChange = { discriminator = "remove mark", block = TextBlock, mark = InlineMark }
+--: RemoveBlockChange = { discriminator = "remove block", block = DocumentBlock }
+--: InsertBlocksChange = { discriminator = "insert blocks", previous_block = Optional(DocumentBlock), blocks = List(DocumentBlock) }
+--: AcceptSuggestionChange = { discriminator = "accept suggestion", block = TextBlock, mark = InlineMark }
+--: RejectSuggestionChange = { discriminator = "reject suggestion", block = TextBlock, mark = InlineMark }
+--: DocumentChange = OneOf(ReplaceTextChange, AddMarkChange, RemoveMarkChange, RemoveBlockChange, InsertBlocksChange, AcceptSuggestionChange, RejectSuggestionChange)
+--: SuggestedReplacements = { author_name = String, suggested_at_unix_seconds = Optional(Number), text_replacements = List(ReplaceTextChange) }
+--: Document = { format = document.DocumentFormat, content = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent), author_names = List(call_observer.ObservedContent), blocks = List(DocumentBlock), create_changed_document = Optional(Function({ List(document.DocumentChange), results.ResultCallback(results.WithDataLosses(document.Document)) }, { results.Operation })), suggest_changes = Optional(Function({ document.SuggestedReplacements, results.ResultCallback(results.WithDataLosses(document.Document)) }, { results.Operation })), read_embedded_image = Optional(Function({ document.ImageMark, results.ResultCallback(results.Content(String)) }, { results.Operation })), find_source_range = Optional(Function({ document.Passage, results.ResultCallback(document.SourceRange) }, { results.Operation })), link_targets = Optional(List(LinkTarget)) }
+--: SerializedDocument = { content = call_observer.ObservedContent, format = document.DocumentFormat }
+--: NewDocument = { format = document.DocumentFormat, title = Optional(call_observer.ObservedContent), blocks = List(DocumentBlock) }
+--: Document_create_changed_document = { does = "document.Document.create_changed_document", on = Document, given = List(DocumentChange), result = Optional(results.Result(call_observer.ObservedWithDataLosses(Document))) }
+--: Document_suggest_changes = { does = "document.Document.suggest_changes", on = Document, given = SuggestedReplacements, result = Optional(results.Result(call_observer.ObservedWithDataLosses(Document))) }
+--: Document_read_embedded_image = { does = "document.Document.read_embedded_image", on = Document, given = ImageMark, result = Optional(results.Result(call_observer.ObservedContent)) }
+--: Document_find_source_range = { does = "document.Document.find_source_range", on = Document, given = Passage, result = Optional(results.Result(document.SourceRange)) }
+--: DocumentReader_read_document = { does = "document.DocumentReader.read_document", on = document.DocumentReader, given = SerializedDocument, result = Optional(results.Result(call_observer.ObservedWithDataLosses(Document))) }
+--: DocumentWriter_write_document = { does = "document.DocumentWriter.write_document", on = document.DocumentWriter, given = NewDocument, result = Optional(results.Result(call_observer.ObservedWithDataLosses(call_observer.ObservedContent))) }
+--: Call = OneOf(Document_create_changed_document, Document_suggest_changes, Document_read_embedded_image, Document_find_source_range, DocumentReader_read_document, DocumentWriter_write_document)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Document = Optional(Function({ Document }, {})), DocumentReader = Optional(Function({ document.DocumentReader }, {})), Writer = Optional(Function({ document.Writer }, {})) }
+--: Visitor = { Document = Optional(Function({ Document }, {})), DocumentReader = Optional(Function({ document.DocumentReader }, {})), DocumentWriter = Optional(Function({ document.DocumentWriter }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
 local Document_originals = weak_map() --: is(Document_originals, Map(document.Document, document.Document))
 local DocumentReader_originals = weak_map() --: is(DocumentReader_originals, Map(document.DocumentReader, document.DocumentReader))
-local Writer_originals = weak_map() --: is(Writer_originals, Map(document.Writer, document.Writer))
+local DocumentWriter_originals = weak_map() --: is(DocumentWriter_originals, Map(document.DocumentWriter, document.DocumentWriter))
 local Document_whole = weak_map() --: is(Document_whole, Map(Document, document.Document))
 
 local function keeps(watcher, place)
@@ -69,263 +69,263 @@ local function keeps(watcher, place)
 	return keeps_content ~= nil and keeps_content(place)
 end
 
-function kinds.Format(_)
+function kinds.DocumentFormat(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Format, document.Format))
+	--: returns(call_observer.ValueWrapper(document.DocumentFormat, document.DocumentFormat))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Format(value)
-	--: is(value, document.Format)
+function texts.DocumentFormat(value)
+	--: is(value, document.DocumentFormat)
 	--: returns(String)
-	return call_observer.format_record("Format", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("file_extension", call_observer.quote_text(value.file_extension)))
+	return call_observer.format_record("DocumentFormat", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("file_extension", call_observer.quote_text(value.file_extension)))
 end
 
-function kinds.LookOf(_)
+function kinds.InlineStyle(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(document.LookOf, document.LookOf))
+	--: returns(call_observer.ValueWrapper(document.InlineStyle, document.InlineStyle))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.LookOf(value)
-	--: is(value, document.LookOf)
+function texts.InlineStyle(value)
+	--: is(value, document.InlineStyle)
 	--: returns(String)
 	return call_observer.quote_text(value)
 end
 
-function kinds.Notation(_)
+function kinds.FormulaNotation(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Notation, document.Notation))
+	--: returns(call_observer.ValueWrapper(document.FormulaNotation, document.FormulaNotation))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Notation(value)
-	--: is(value, document.Notation)
+function texts.FormulaNotation(value)
+	--: is(value, document.FormulaNotation)
 	--: returns(String)
 	return call_observer.quote_text(value)
 end
 
-function kinds.Look(_)
+function kinds.StyleMark(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Look, document.Look))
+	--: returns(call_observer.ValueWrapper(document.StyleMark, document.StyleMark))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Look(value)
-	--: is(value, document.Look)
+function texts.StyleMark(value)
+	--: is(value, document.StyleMark)
 	--: returns(String)
-	return call_observer.format_record("Look", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("text_style", texts.LookOf(value.text_style)))
+	return call_observer.format_record("StyleMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("text_style", texts.InlineStyle(value.text_style)))
 end
 
-function kinds.InlineCode(_)
+function kinds.CodeMark(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(document.InlineCode, document.InlineCode))
+	--: returns(call_observer.ValueWrapper(document.CodeMark, document.CodeMark))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.InlineCode(value)
-	--: is(value, document.InlineCode)
+function texts.CodeMark(value)
+	--: is(value, document.CodeMark)
 	--: returns(String)
-	return call_observer.format_record("InlineCode", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)))
+	return call_observer.format_record("CodeMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)))
 end
 
-function kinds.Link(watcher)
+function kinds.LinkMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Link, Link))
+	--: returns(call_observer.ValueWrapper(document.LinkMark, LinkMark))
 	local function create_observed_value(value)
-		--: is(value, document.Link)
-		--: returns(Link)
-		local own = { discriminator = "link", from_byte = value.from_byte, to_byte = value.to_byte, address = call_observer.create_content_wrapper(keeps(watcher, "Link.address")).create_observed_value(value.address), title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Link.title"))).create_observed_value(value.title) } --: is(own, Link)
+		--: is(value, document.LinkMark)
+		--: returns(LinkMark)
+		local own = { discriminator = "link", start_byte = value.start_byte, end_byte = value.end_byte, destination = call_observer.create_content_wrapper(keeps(watcher, "LinkMark.destination")).create_observed_value(value.destination), title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "LinkMark.title"))).create_observed_value(value.title) } --: is(own, LinkMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Link(value)
-	--: is(value, Link)
+function texts.LinkMark(value)
+	--: is(value, LinkMark)
 	--: returns(String)
-	return call_observer.format_record("Link", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("address", call_observer.text_from_content(value.address)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)))
+	return call_observer.format_record("LinkMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("destination", call_observer.text_from_content(value.destination)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)))
 end
 
-function kinds.Picture(watcher)
+function kinds.ImageMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Picture, Picture))
+	--: returns(call_observer.ValueWrapper(document.ImageMark, ImageMark))
 	local function create_observed_value(value)
-		--: is(value, document.Picture)
-		--: returns(Picture)
-		local own = { discriminator = "picture", from_byte = value.from_byte, to_byte = value.to_byte, address = call_observer.create_content_wrapper(keeps(watcher, "Picture.address")).create_observed_value(value.address), title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Picture.title"))).create_observed_value(value.title) } --: is(own, Picture)
+		--: is(value, document.ImageMark)
+		--: returns(ImageMark)
+		local own = { discriminator = "image", start_byte = value.start_byte, end_byte = value.end_byte, destination = call_observer.create_content_wrapper(keeps(watcher, "ImageMark.destination")).create_observed_value(value.destination), title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "ImageMark.title"))).create_observed_value(value.title), html_width = value.html_width, html_height = value.html_height } --: is(own, ImageMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Picture(value)
-	--: is(value, Picture)
+function texts.ImageMark(value)
+	--: is(value, ImageMark)
 	--: returns(String)
-	return call_observer.format_record("Picture", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("address", call_observer.text_from_content(value.address)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)))
+	return call_observer.format_record("ImageMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("destination", call_observer.text_from_content(value.destination)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)) .. call_observer.format_field("html_width", call_observer.create_optional_formatter(call_observer.quote_text)(value.html_width)) .. call_observer.format_field("html_height", call_observer.create_optional_formatter(call_observer.quote_text)(value.html_height)))
 end
 
-function kinds.Formula(watcher)
+function kinds.FormulaMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Formula, Formula))
+	--: returns(call_observer.ValueWrapper(document.FormulaMark, FormulaMark))
 	local function create_observed_value(value)
-		--: is(value, document.Formula)
-		--: returns(Formula)
-		local own = { discriminator = "formula", from_byte = value.from_byte, to_byte = value.to_byte, notation = value.notation, source = call_observer.create_content_wrapper(keeps(watcher, "Formula.source")).create_observed_value(value.source), is_display = value.is_display } --: is(own, Formula)
+		--: is(value, document.FormulaMark)
+		--: returns(FormulaMark)
+		local own = { discriminator = "formula", start_byte = value.start_byte, end_byte = value.end_byte, notation = value.notation, source = call_observer.create_content_wrapper(keeps(watcher, "FormulaMark.source")).create_observed_value(value.source), is_display = value.is_display } --: is(own, FormulaMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Formula(value)
-	--: is(value, Formula)
+function texts.FormulaMark(value)
+	--: is(value, FormulaMark)
 	--: returns(String)
-	return call_observer.format_record("Formula", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("notation", texts.Notation(value.notation)) .. call_observer.format_field("source", call_observer.text_from_content(value.source)) .. call_observer.format_field("is_display", call_observer.text_from_boolean(value.is_display)))
+	return call_observer.format_record("FormulaMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("notation", texts.FormulaNotation(value.notation)) .. call_observer.format_field("source", call_observer.text_from_content(value.source)) .. call_observer.format_field("is_display", call_observer.text_from_boolean(value.is_display)))
 end
 
-function kinds.Note(watcher)
+function kinds.FootnoteMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Note, Note))
+	--: returns(call_observer.ValueWrapper(document.FootnoteMark, FootnoteMark))
 	local function create_observed_value(value)
-		--: is(value, document.Note)
-		--: returns(Note)
-		local own = { discriminator = "note", from_byte = value.from_byte, to_byte = value.to_byte, blocks = call_observer.create_list_wrapper(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Note)
+		--: is(value, document.FootnoteMark)
+		--: returns(FootnoteMark)
+		local own = { discriminator = "footnote", start_byte = value.start_byte, end_byte = value.end_byte, blocks = call_observer.create_list_wrapper(kinds.DocumentBlock(watcher)).create_observed_value(value.blocks) } --: is(own, FootnoteMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Note(value)
-	--: is(value, Note)
+function texts.FootnoteMark(value)
+	--: is(value, FootnoteMark)
 	--: returns(String)
-	return call_observer.format_record("Note", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.Block)(value.blocks)))
+	return call_observer.format_record("FootnoteMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.DocumentBlock)(value.blocks)))
 end
 
-function kinds.Cited(watcher)
+function kinds.CitedSource(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Cited, Cited))
+	--: returns(call_observer.ValueWrapper(document.CitedSource, CitedSource))
 	local function create_observed_value(value)
-		--: is(value, document.Cited)
-		--: returns(Cited)
-		local own = { key = call_observer.create_content_wrapper(keeps(watcher, "Cited.key")).create_observed_value(value.key), prefix = call_observer.create_content_wrapper(keeps(watcher, "Cited.prefix")).create_observed_value(value.prefix), suffix = call_observer.create_content_wrapper(keeps(watcher, "Cited.suffix")).create_observed_value(value.suffix) } --: is(own, Cited)
+		--: is(value, document.CitedSource)
+		--: returns(CitedSource)
+		local own = { key = call_observer.create_content_wrapper(keeps(watcher, "CitedSource.key")).create_observed_value(value.key), prefix = call_observer.create_content_wrapper(keeps(watcher, "CitedSource.prefix")).create_observed_value(value.prefix), suffix = call_observer.create_content_wrapper(keeps(watcher, "CitedSource.suffix")).create_observed_value(value.suffix) } --: is(own, CitedSource)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Cited(value)
-	--: is(value, Cited)
+function texts.CitedSource(value)
+	--: is(value, CitedSource)
 	--: returns(String)
-	return call_observer.format_record("Cited", call_observer.format_field("key", call_observer.text_from_content(value.key)) .. call_observer.format_field("prefix", call_observer.text_from_content(value.prefix)) .. call_observer.format_field("suffix", call_observer.text_from_content(value.suffix)))
+	return call_observer.format_record("CitedSource", call_observer.format_field("key", call_observer.text_from_content(value.key)) .. call_observer.format_field("prefix", call_observer.text_from_content(value.prefix)) .. call_observer.format_field("suffix", call_observer.text_from_content(value.suffix)))
 end
 
-function kinds.Citation(watcher)
+function kinds.CitationMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Citation, Citation))
+	--: returns(call_observer.ValueWrapper(document.CitationMark, CitationMark))
 	local function create_observed_value(value)
-		--: is(value, document.Citation)
-		--: returns(Citation)
-		local own = { discriminator = "citation", from_byte = value.from_byte, to_byte = value.to_byte, cited = call_observer.create_list_wrapper(kinds.Cited(watcher)).create_observed_value(value.cited) } --: is(own, Citation)
+		--: is(value, document.CitationMark)
+		--: returns(CitationMark)
+		local own = { discriminator = "citation", start_byte = value.start_byte, end_byte = value.end_byte, cited_sources = call_observer.create_list_wrapper(kinds.CitedSource(watcher)).create_observed_value(value.cited_sources) } --: is(own, CitationMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Citation(value)
-	--: is(value, Citation)
+function texts.CitationMark(value)
+	--: is(value, CitationMark)
 	--: returns(String)
-	return call_observer.format_record("Citation", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("cited", call_observer.create_list_formatter(texts.Cited)(value.cited)))
+	return call_observer.format_record("CitationMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("cited_sources", call_observer.create_list_formatter(texts.CitedSource)(value.cited_sources)))
 end
 
-function kinds.Insertion(watcher)
+function kinds.InsertionMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Insertion, Insertion))
+	--: returns(call_observer.ValueWrapper(document.InsertionMark, InsertionMark))
 	local function create_observed_value(value)
-		--: is(value, document.Insertion)
-		--: returns(Insertion)
-		local own = { discriminator = "insertion", from_byte = value.from_byte, to_byte = value.to_byte, by = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Insertion.by"))).create_observed_value(value.by), at_unix_seconds = value.at_unix_seconds } --: is(own, Insertion)
+		--: is(value, document.InsertionMark)
+		--: returns(InsertionMark)
+		local own = { discriminator = "insertion", start_byte = value.start_byte, end_byte = value.end_byte, author_name = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "InsertionMark.author_name"))).create_observed_value(value.author_name), suggested_at_unix_seconds = value.suggested_at_unix_seconds } --: is(own, InsertionMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Insertion(value)
-	--: is(value, Insertion)
+function texts.InsertionMark(value)
+	--: is(value, InsertionMark)
 	--: returns(String)
-	return call_observer.format_record("Insertion", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("by", call_observer.create_optional_formatter(call_observer.text_from_content)(value.by)) .. call_observer.format_field("at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.at_unix_seconds)))
+	return call_observer.format_record("InsertionMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("author_name", call_observer.create_optional_formatter(call_observer.text_from_content)(value.author_name)) .. call_observer.format_field("suggested_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.suggested_at_unix_seconds)))
 end
 
-function kinds.Deletion(watcher)
+function kinds.DeletionMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Deletion, Deletion))
+	--: returns(call_observer.ValueWrapper(document.DeletionMark, DeletionMark))
 	local function create_observed_value(value)
-		--: is(value, document.Deletion)
-		--: returns(Deletion)
-		local own = { discriminator = "deletion", from_byte = value.from_byte, to_byte = value.to_byte, by = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Deletion.by"))).create_observed_value(value.by), at_unix_seconds = value.at_unix_seconds } --: is(own, Deletion)
+		--: is(value, document.DeletionMark)
+		--: returns(DeletionMark)
+		local own = { discriminator = "deletion", start_byte = value.start_byte, end_byte = value.end_byte, author_name = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "DeletionMark.author_name"))).create_observed_value(value.author_name), suggested_at_unix_seconds = value.suggested_at_unix_seconds } --: is(own, DeletionMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Deletion(value)
-	--: is(value, Deletion)
+function texts.DeletionMark(value)
+	--: is(value, DeletionMark)
 	--: returns(String)
-	return call_observer.format_record("Deletion", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("by", call_observer.create_optional_formatter(call_observer.text_from_content)(value.by)) .. call_observer.format_field("at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.at_unix_seconds)))
+	return call_observer.format_record("DeletionMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("author_name", call_observer.create_optional_formatter(call_observer.text_from_content)(value.author_name)) .. call_observer.format_field("suggested_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.suggested_at_unix_seconds)))
 end
 
-function kinds.Comment(watcher)
+function kinds.CommentMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Comment, Comment))
+	--: returns(call_observer.ValueWrapper(document.CommentMark, CommentMark))
 	local function create_observed_value(value)
-		--: is(value, document.Comment)
-		--: returns(Comment)
-		local own = { discriminator = "comment", from_byte = value.from_byte, to_byte = value.to_byte, author_name = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Comment.author_name"))).create_observed_value(value.author_name), text = call_observer.create_content_wrapper(keeps(watcher, "Comment.text")).create_observed_value(value.text) } --: is(own, Comment)
+		--: is(value, document.CommentMark)
+		--: returns(CommentMark)
+		local own = { discriminator = "comment", start_byte = value.start_byte, end_byte = value.end_byte, author_name = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "CommentMark.author_name"))).create_observed_value(value.author_name), text = call_observer.create_content_wrapper(keeps(watcher, "CommentMark.text")).create_observed_value(value.text) } --: is(own, CommentMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Comment(value)
-	--: is(value, Comment)
+function texts.CommentMark(value)
+	--: is(value, CommentMark)
 	--: returns(String)
-	return call_observer.format_record("Comment", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("author_name", call_observer.create_optional_formatter(call_observer.text_from_content)(value.author_name)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)))
+	return call_observer.format_record("CommentMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("author_name", call_observer.create_optional_formatter(call_observer.text_from_content)(value.author_name)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)))
 end
 
-function kinds.Tag(watcher)
+function kinds.TagMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Tag, Tag))
+	--: returns(call_observer.ValueWrapper(document.TagMark, TagMark))
 	local function create_observed_value(value)
-		--: is(value, document.Tag)
-		--: returns(Tag)
-		local own = { discriminator = "tag", from_byte = value.from_byte, to_byte = value.to_byte, name = call_observer.create_content_wrapper(keeps(watcher, "Tag.name")).create_observed_value(value.name) } --: is(own, Tag)
+		--: is(value, document.TagMark)
+		--: returns(TagMark)
+		local own = { discriminator = "tag", start_byte = value.start_byte, end_byte = value.end_byte, name = call_observer.create_content_wrapper(keeps(watcher, "TagMark.name")).create_observed_value(value.name) } --: is(own, TagMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Tag(value)
-	--: is(value, Tag)
+function texts.TagMark(value)
+	--: is(value, TagMark)
 	--: returns(String)
-	return call_observer.format_record("Tag", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("name", call_observer.text_from_content(value.name)))
+	return call_observer.format_record("TagMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("name", call_observer.text_from_content(value.name)))
 end
 
-function kinds.Embedded(watcher)
+function kinds.EmbedMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Embedded, Embedded))
+	--: returns(call_observer.ValueWrapper(document.EmbedMark, EmbedMark))
 	local function create_observed_value(value)
-		--: is(value, document.Embedded)
-		--: returns(Embedded)
-		local own = { discriminator = "embedded", from_byte = value.from_byte, to_byte = value.to_byte, address = call_observer.create_content_wrapper(keeps(watcher, "Embedded.address")).create_observed_value(value.address) } --: is(own, Embedded)
+		--: is(value, document.EmbedMark)
+		--: returns(EmbedMark)
+		local own = { discriminator = "embed", start_byte = value.start_byte, end_byte = value.end_byte, destination = call_observer.create_content_wrapper(keeps(watcher, "EmbedMark.destination")).create_observed_value(value.destination) } --: is(own, EmbedMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Embedded(value)
-	--: is(value, Embedded)
+function texts.EmbedMark(value)
+	--: is(value, EmbedMark)
 	--: returns(String)
-	return call_observer.format_record("Embedded", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("address", call_observer.text_from_content(value.address)))
+	return call_observer.format_record("EmbedMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("destination", call_observer.text_from_content(value.destination)))
 end
 
-function kinds.Substituted(watcher)
+function kinds.PlaceholderMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Substituted, Substituted))
+	--: returns(call_observer.ValueWrapper(document.PlaceholderMark, PlaceholderMark))
 	local function create_observed_value(value)
-		--: is(value, document.Substituted)
-		--: returns(Substituted)
-		local own = { discriminator = "substituted", from_byte = value.from_byte, to_byte = value.to_byte, placeholder = call_observer.create_content_wrapper(keeps(watcher, "Substituted.placeholder")).create_observed_value(value.placeholder) } --: is(own, Substituted)
+		--: is(value, document.PlaceholderMark)
+		--: returns(PlaceholderMark)
+		local own = { discriminator = "placeholder", start_byte = value.start_byte, end_byte = value.end_byte, placeholder = call_observer.create_content_wrapper(keeps(watcher, "PlaceholderMark.placeholder")).create_observed_value(value.placeholder) } --: is(own, PlaceholderMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Substituted(value)
-	--: is(value, Substituted)
+function texts.PlaceholderMark(value)
+	--: is(value, PlaceholderMark)
 	--: returns(String)
-	return call_observer.format_record("Substituted", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("placeholder", call_observer.text_from_content(value.placeholder)))
+	return call_observer.format_record("PlaceholderMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("placeholder", call_observer.text_from_content(value.placeholder)))
 end
 
 function kinds.UnknownMark(watcher)
@@ -334,7 +334,7 @@ function kinds.UnknownMark(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.UnknownMark)
 		--: returns(UnknownMark)
-		local own = { discriminator = "unknown", from_byte = value.from_byte, to_byte = value.to_byte, description = call_observer.create_content_wrapper(keeps(watcher, "UnknownMark.description")).create_observed_value(value.description) } --: is(own, UnknownMark)
+		local own = { discriminator = "unknown", start_byte = value.start_byte, end_byte = value.end_byte, description = call_observer.create_content_wrapper(keeps(watcher, "UnknownMark.description")).create_observed_value(value.description) } --: is(own, UnknownMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -342,100 +342,100 @@ end
 function texts.UnknownMark(value)
 	--: is(value, UnknownMark)
 	--: returns(String)
-	return call_observer.format_record("UnknownMark", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("description", call_observer.text_from_content(value.description)))
+	return call_observer.format_record("UnknownMark", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("description", call_observer.text_from_content(value.description)))
 end
 
-function kinds.Mark(watcher)
+function kinds.InlineMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Mark, Mark))
+	--: returns(call_observer.ValueWrapper(document.InlineMark, InlineMark))
 	local function create_observed_value(value)
-		--: is(value, document.Mark)
-		--: returns(Mark)
-		if value.discriminator == "look" then return kinds.Look(watcher).create_observed_value(value)
-		elseif value.discriminator == "code" then return kinds.InlineCode(watcher).create_observed_value(value)
-		elseif value.discriminator == "link" then return kinds.Link(watcher).create_observed_value(value)
-		elseif value.discriminator == "picture" then return kinds.Picture(watcher).create_observed_value(value)
-		elseif value.discriminator == "formula" then return kinds.Formula(watcher).create_observed_value(value)
-		elseif value.discriminator == "note" then return kinds.Note(watcher).create_observed_value(value)
-		elseif value.discriminator == "citation" then return kinds.Citation(watcher).create_observed_value(value)
-		elseif value.discriminator == "insertion" then return kinds.Insertion(watcher).create_observed_value(value)
-		elseif value.discriminator == "deletion" then return kinds.Deletion(watcher).create_observed_value(value)
-		elseif value.discriminator == "comment" then return kinds.Comment(watcher).create_observed_value(value)
-		elseif value.discriminator == "tag" then return kinds.Tag(watcher).create_observed_value(value)
-		elseif value.discriminator == "embedded" then return kinds.Embedded(watcher).create_observed_value(value)
-		elseif value.discriminator == "substituted" then return kinds.Substituted(watcher).create_observed_value(value)
+		--: is(value, document.InlineMark)
+		--: returns(InlineMark)
+		if value.discriminator == "style" then return kinds.StyleMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "code" then return kinds.CodeMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "link" then return kinds.LinkMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "image" then return kinds.ImageMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "formula" then return kinds.FormulaMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "footnote" then return kinds.FootnoteMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "citation" then return kinds.CitationMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "insertion" then return kinds.InsertionMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "deletion" then return kinds.DeletionMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "comment" then return kinds.CommentMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "tag" then return kinds.TagMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "embed" then return kinds.EmbedMark(watcher).create_observed_value(value)
+		elseif value.discriminator == "placeholder" then return kinds.PlaceholderMark(watcher).create_observed_value(value)
 		else return kinds.UnknownMark(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Mark(value)
-	--: is(value, Mark)
+function texts.InlineMark(value)
+	--: is(value, InlineMark)
 	--: returns(String)
-		if value.discriminator == "look" then return texts.Look(value)
-		elseif value.discriminator == "code" then return texts.InlineCode(value)
-		elseif value.discriminator == "link" then return texts.Link(value)
-		elseif value.discriminator == "picture" then return texts.Picture(value)
-		elseif value.discriminator == "formula" then return texts.Formula(value)
-		elseif value.discriminator == "note" then return texts.Note(value)
-		elseif value.discriminator == "citation" then return texts.Citation(value)
-		elseif value.discriminator == "insertion" then return texts.Insertion(value)
-		elseif value.discriminator == "deletion" then return texts.Deletion(value)
-		elseif value.discriminator == "comment" then return texts.Comment(value)
-		elseif value.discriminator == "tag" then return texts.Tag(value)
-		elseif value.discriminator == "embedded" then return texts.Embedded(value)
-		elseif value.discriminator == "substituted" then return texts.Substituted(value)
+		if value.discriminator == "style" then return texts.StyleMark(value)
+		elseif value.discriminator == "code" then return texts.CodeMark(value)
+		elseif value.discriminator == "link" then return texts.LinkMark(value)
+		elseif value.discriminator == "image" then return texts.ImageMark(value)
+		elseif value.discriminator == "formula" then return texts.FormulaMark(value)
+		elseif value.discriminator == "footnote" then return texts.FootnoteMark(value)
+		elseif value.discriminator == "citation" then return texts.CitationMark(value)
+		elseif value.discriminator == "insertion" then return texts.InsertionMark(value)
+		elseif value.discriminator == "deletion" then return texts.DeletionMark(value)
+		elseif value.discriminator == "comment" then return texts.CommentMark(value)
+		elseif value.discriminator == "tag" then return texts.TagMark(value)
+		elseif value.discriminator == "embed" then return texts.EmbedMark(value)
+		elseif value.discriminator == "placeholder" then return texts.PlaceholderMark(value)
 		else return texts.UnknownMark(value) end
 end
 
-function kinds.Paragraph(watcher)
+function kinds.ParagraphBlock(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Paragraph, Paragraph))
+	--: returns(call_observer.ValueWrapper(document.ParagraphBlock, ParagraphBlock))
 	local function create_observed_value(value)
-		--: is(value, document.Paragraph)
-		--: returns(Paragraph)
-		local own = { discriminator = "paragraph", text = call_observer.create_content_wrapper(keeps(watcher, "Paragraph.text")).create_observed_value(value.text), marks = call_observer.create_list_wrapper(kinds.Mark(watcher)).create_observed_value(value.marks) } --: is(own, Paragraph)
+		--: is(value, document.ParagraphBlock)
+		--: returns(ParagraphBlock)
+		local own = { discriminator = "paragraph", text = call_observer.create_content_wrapper(keeps(watcher, "ParagraphBlock.text")).create_observed_value(value.text), marks = call_observer.create_list_wrapper(kinds.InlineMark(watcher)).create_observed_value(value.marks) } --: is(own, ParagraphBlock)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Paragraph(value)
-	--: is(value, Paragraph)
+function texts.ParagraphBlock(value)
+	--: is(value, ParagraphBlock)
 	--: returns(String)
-	return call_observer.format_record("Paragraph", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("marks", call_observer.create_list_formatter(texts.Mark)(value.marks)))
+	return call_observer.format_record("ParagraphBlock", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("marks", call_observer.create_list_formatter(texts.InlineMark)(value.marks)))
 end
 
-function kinds.Heading(watcher)
+function kinds.HeadingBlock(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Heading, Heading))
+	--: returns(call_observer.ValueWrapper(document.HeadingBlock, HeadingBlock))
 	local function create_observed_value(value)
-		--: is(value, document.Heading)
-		--: returns(Heading)
-		local own = { discriminator = "heading", text = call_observer.create_content_wrapper(keeps(watcher, "Heading.text")).create_observed_value(value.text), marks = call_observer.create_list_wrapper(kinds.Mark(watcher)).create_observed_value(value.marks), level = value.level, name = value.name } --: is(own, Heading)
+		--: is(value, document.HeadingBlock)
+		--: returns(HeadingBlock)
+		local own = { discriminator = "heading", text = call_observer.create_content_wrapper(keeps(watcher, "HeadingBlock.text")).create_observed_value(value.text), marks = call_observer.create_list_wrapper(kinds.InlineMark(watcher)).create_observed_value(value.marks), level = value.level, name = value.name } --: is(own, HeadingBlock)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Heading(value)
-	--: is(value, Heading)
+function texts.HeadingBlock(value)
+	--: is(value, HeadingBlock)
 	--: returns(String)
-	return call_observer.format_record("Heading", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("marks", call_observer.create_list_formatter(texts.Mark)(value.marks)) .. call_observer.format_field("level", call_observer.text_from_number(value.level)) .. call_observer.format_field("name", call_observer.create_optional_formatter(call_observer.quote_text)(value.name)))
+	return call_observer.format_record("HeadingBlock", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("marks", call_observer.create_list_formatter(texts.InlineMark)(value.marks)) .. call_observer.format_field("level", call_observer.text_from_number(value.level)) .. call_observer.format_field("name", call_observer.create_optional_formatter(call_observer.quote_text)(value.name)))
 end
 
-function kinds.Code(watcher)
+function kinds.CodeBlock(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Code, Code))
+	--: returns(call_observer.ValueWrapper(document.CodeBlock, CodeBlock))
 	local function create_observed_value(value)
-		--: is(value, document.Code)
-		--: returns(Code)
-		local own = { discriminator = "code", text = call_observer.create_content_wrapper(keeps(watcher, "Code.text")).create_observed_value(value.text), marks = call_observer.create_list_wrapper(kinds.Mark(watcher)).create_observed_value(value.marks), language = value.language } --: is(own, Code)
+		--: is(value, document.CodeBlock)
+		--: returns(CodeBlock)
+		local own = { discriminator = "code", text = call_observer.create_content_wrapper(keeps(watcher, "CodeBlock.text")).create_observed_value(value.text), marks = call_observer.create_list_wrapper(kinds.InlineMark(watcher)).create_observed_value(value.marks), language = value.language } --: is(own, CodeBlock)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Code(value)
-	--: is(value, Code)
+function texts.CodeBlock(value)
+	--: is(value, CodeBlock)
 	--: returns(String)
-	return call_observer.format_record("Code", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("marks", call_observer.create_list_formatter(texts.Mark)(value.marks)) .. call_observer.format_field("language", call_observer.create_optional_formatter(call_observer.quote_text)(value.language)))
+	return call_observer.format_record("CodeBlock", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("marks", call_observer.create_list_formatter(texts.InlineMark)(value.marks)) .. call_observer.format_field("language", call_observer.create_optional_formatter(call_observer.quote_text)(value.language)))
 end
 
 function kinds.TextBlock(watcher)
@@ -444,35 +444,35 @@ function kinds.TextBlock(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.TextBlock)
 		--: returns(TextBlock)
-		if value.discriminator == "paragraph" then return kinds.Paragraph(watcher).create_observed_value(value)
-		elseif value.discriminator == "heading" then return kinds.Heading(watcher).create_observed_value(value)
-		else return kinds.Code(watcher).create_observed_value(value) end
+		if value.discriminator == "paragraph" then return kinds.ParagraphBlock(watcher).create_observed_value(value)
+		elseif value.discriminator == "heading" then return kinds.HeadingBlock(watcher).create_observed_value(value)
+		else return kinds.CodeBlock(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.TextBlock(value)
 	--: is(value, TextBlock)
 	--: returns(String)
-		if value.discriminator == "paragraph" then return texts.Paragraph(value)
-		elseif value.discriminator == "heading" then return texts.Heading(value)
-		else return texts.Code(value) end
+		if value.discriminator == "paragraph" then return texts.ParagraphBlock(value)
+		elseif value.discriminator == "heading" then return texts.HeadingBlock(value)
+		else return texts.CodeBlock(value) end
 end
 
-function kinds.Item(watcher)
+function kinds.ListItem(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Item, Item))
+	--: returns(call_observer.ValueWrapper(document.ListItem, ListItem))
 	local function create_observed_value(value)
-		--: is(value, document.Item)
-		--: returns(Item)
-		local own = { blocks = call_observer.create_list_wrapper(kinds.Block(watcher)).create_observed_value(value.blocks), is_checked = value.is_checked } --: is(own, Item)
+		--: is(value, document.ListItem)
+		--: returns(ListItem)
+		local own = { blocks = call_observer.create_list_wrapper(kinds.DocumentBlock(watcher)).create_observed_value(value.blocks), is_checked = value.is_checked } --: is(own, ListItem)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Item(value)
-	--: is(value, Item)
+function texts.ListItem(value)
+	--: is(value, ListItem)
 	--: returns(String)
-	return call_observer.format_record("Item", call_observer.format_field("blocks", call_observer.create_list_formatter(texts.Block)(value.blocks)) .. call_observer.format_field("is_checked", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_checked)))
+	return call_observer.format_record("ListItem", call_observer.format_field("blocks", call_observer.create_list_formatter(texts.DocumentBlock)(value.blocks)) .. call_observer.format_field("is_checked", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_checked)))
 end
 
 function kinds.ListBlock(watcher)
@@ -481,7 +481,7 @@ function kinds.ListBlock(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.ListBlock)
 		--: returns(ListBlock)
-		local own = { discriminator = "list", items = call_observer.create_list_wrapper(kinds.Item(watcher)).create_observed_value(value.items), is_numbered = value.is_numbered, first_number = value.first_number } --: is(own, ListBlock)
+		local own = { discriminator = "list", items = call_observer.create_list_wrapper(kinds.ListItem(watcher)).create_observed_value(value.items), is_ordered = value.is_ordered, first_item_number = value.first_item_number } --: is(own, ListBlock)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -489,58 +489,58 @@ end
 function texts.ListBlock(value)
 	--: is(value, ListBlock)
 	--: returns(String)
-	return call_observer.format_record("ListBlock", call_observer.format_field("items", call_observer.create_list_formatter(texts.Item)(value.items)) .. call_observer.format_field("is_numbered", call_observer.text_from_boolean(value.is_numbered)) .. call_observer.format_field("first_number", call_observer.text_from_number(value.first_number)))
+	return call_observer.format_record("ListBlock", call_observer.format_field("items", call_observer.create_list_formatter(texts.ListItem)(value.items)) .. call_observer.format_field("is_ordered", call_observer.text_from_boolean(value.is_ordered)) .. call_observer.format_field("first_item_number", call_observer.text_from_number(value.first_item_number)))
 end
 
-function kinds.Quote(watcher)
+function kinds.QuoteBlock(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Quote, Quote))
+	--: returns(call_observer.ValueWrapper(document.QuoteBlock, QuoteBlock))
 	local function create_observed_value(value)
-		--: is(value, document.Quote)
-		--: returns(Quote)
-		local own = { discriminator = "quote", blocks = call_observer.create_list_wrapper(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Quote)
+		--: is(value, document.QuoteBlock)
+		--: returns(QuoteBlock)
+		local own = { discriminator = "quote", blocks = call_observer.create_list_wrapper(kinds.DocumentBlock(watcher)).create_observed_value(value.blocks) } --: is(own, QuoteBlock)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Quote(value)
-	--: is(value, Quote)
+function texts.QuoteBlock(value)
+	--: is(value, QuoteBlock)
 	--: returns(String)
-	return call_observer.format_record("Quote", call_observer.format_field("blocks", call_observer.create_list_formatter(texts.Block)(value.blocks)))
+	return call_observer.format_record("QuoteBlock", call_observer.format_field("blocks", call_observer.create_list_formatter(texts.DocumentBlock)(value.blocks)))
 end
 
-function kinds.Group(watcher)
+function kinds.GroupBlock(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Group, Group))
+	--: returns(call_observer.ValueWrapper(document.GroupBlock, GroupBlock))
 	local function create_observed_value(value)
-		--: is(value, document.Group)
-		--: returns(Group)
-		local own = { discriminator = "group", group_role = call_observer.create_content_wrapper(keeps(watcher, "Group.group_role")).create_observed_value(value.group_role), blocks = call_observer.create_list_wrapper(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Group)
+		--: is(value, document.GroupBlock)
+		--: returns(GroupBlock)
+		local own = { discriminator = "group", group_role = call_observer.create_content_wrapper(keeps(watcher, "GroupBlock.group_role")).create_observed_value(value.group_role), blocks = call_observer.create_list_wrapper(kinds.DocumentBlock(watcher)).create_observed_value(value.blocks) } --: is(own, GroupBlock)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Group(value)
-	--: is(value, Group)
+function texts.GroupBlock(value)
+	--: is(value, GroupBlock)
 	--: returns(String)
-	return call_observer.format_record("Group", call_observer.format_field("group_role", call_observer.text_from_content(value.group_role)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.Block)(value.blocks)))
+	return call_observer.format_record("GroupBlock", call_observer.format_field("group_role", call_observer.text_from_content(value.group_role)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.DocumentBlock)(value.blocks)))
 end
 
-function kinds.Cell(watcher)
+function kinds.DocumentTableCell(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Cell, Cell))
+	--: returns(call_observer.ValueWrapper(document.DocumentTableCell, DocumentTableCell))
 	local function create_observed_value(value)
-		--: is(value, document.Cell)
-		--: returns(Cell)
-		local own = { blocks = call_observer.create_list_wrapper(kinds.Block(watcher)).create_observed_value(value.blocks), is_heading = value.is_heading, align = value.align, columns = value.columns, rows = value.rows } --: is(own, Cell)
+		--: is(value, document.DocumentTableCell)
+		--: returns(DocumentTableCell)
+		local own = { blocks = call_observer.create_list_wrapper(kinds.DocumentBlock(watcher)).create_observed_value(value.blocks), is_header = value.is_header, align = value.align, column_span = value.column_span, row_span = value.row_span } --: is(own, DocumentTableCell)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Cell(value)
-	--: is(value, Cell)
+function texts.DocumentTableCell(value)
+	--: is(value, DocumentTableCell)
 	--: returns(String)
-	return call_observer.format_record("Cell", call_observer.format_field("blocks", call_observer.create_list_formatter(texts.Block)(value.blocks)) .. call_observer.format_field("is_heading", call_observer.text_from_boolean(value.is_heading)) .. call_observer.format_field("align", call_observer.create_optional_formatter(call_observer.quote_text)(value.align)) .. call_observer.format_field("columns", call_observer.text_from_number(value.columns)) .. call_observer.format_field("rows", call_observer.text_from_number(value.rows)))
+	return call_observer.format_record("DocumentTableCell", call_observer.format_field("blocks", call_observer.create_list_formatter(texts.DocumentBlock)(value.blocks)) .. call_observer.format_field("is_header", call_observer.text_from_boolean(value.is_header)) .. call_observer.format_field("align", call_observer.create_optional_formatter(call_observer.quote_text)(value.align)) .. call_observer.format_field("column_span", call_observer.text_from_number(value.column_span)) .. call_observer.format_field("row_span", call_observer.text_from_number(value.row_span)))
 end
 
 function kinds.TableBlock(watcher)
@@ -549,7 +549,7 @@ function kinds.TableBlock(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.TableBlock)
 		--: returns(TableBlock)
-		local own = { discriminator = "table", rows = call_observer.create_list_wrapper(call_observer.create_list_wrapper(kinds.Cell(watcher))).create_observed_value(value.rows) } --: is(own, TableBlock)
+		local own = { discriminator = "table", rows = call_observer.create_list_wrapper(call_observer.create_list_wrapper(kinds.DocumentTableCell(watcher))).create_observed_value(value.rows) } --: is(own, TableBlock)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -557,67 +557,67 @@ end
 function texts.TableBlock(value)
 	--: is(value, TableBlock)
 	--: returns(String)
-	return call_observer.format_record("TableBlock", call_observer.format_field("rows", call_observer.create_list_formatter(call_observer.create_list_formatter(texts.Cell))(value.rows)))
+	return call_observer.format_record("TableBlock", call_observer.format_field("rows", call_observer.create_list_formatter(call_observer.create_list_formatter(texts.DocumentTableCell))(value.rows)))
 end
 
-function kinds.Line(_)
+function kinds.ThematicBreakBlock(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Line, document.Line))
+	--: returns(call_observer.ValueWrapper(document.ThematicBreakBlock, document.ThematicBreakBlock))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Line(_)
-	--: is(_, document.Line)
+function texts.ThematicBreakBlock(_)
+	--: is(_, document.ThematicBreakBlock)
 	--: returns(String)
-	return "Line"
+	return "ThematicBreakBlock"
 end
 
-function kinds.Unknown(watcher)
+function kinds.UnknownBlock(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Unknown, Unknown))
+	--: returns(call_observer.ValueWrapper(document.UnknownBlock, UnknownBlock))
 	local function create_observed_value(value)
-		--: is(value, document.Unknown)
-		--: returns(Unknown)
-		local own = { discriminator = "unknown", description = call_observer.create_content_wrapper(keeps(watcher, "Unknown.description")).create_observed_value(value.description) } --: is(own, Unknown)
+		--: is(value, document.UnknownBlock)
+		--: returns(UnknownBlock)
+		local own = { discriminator = "unknown", description = call_observer.create_content_wrapper(keeps(watcher, "UnknownBlock.description")).create_observed_value(value.description) } --: is(own, UnknownBlock)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Unknown(value)
-	--: is(value, Unknown)
+function texts.UnknownBlock(value)
+	--: is(value, UnknownBlock)
 	--: returns(String)
-	return call_observer.format_record("Unknown", call_observer.format_field("description", call_observer.text_from_content(value.description)))
+	return call_observer.format_record("UnknownBlock", call_observer.format_field("description", call_observer.text_from_content(value.description)))
 end
 
-function kinds.Block(watcher)
+function kinds.DocumentBlock(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Block, Block))
+	--: returns(call_observer.ValueWrapper(document.DocumentBlock, DocumentBlock))
 	local function create_observed_value(value)
-		--: is(value, document.Block)
-		--: returns(Block)
-		if value.discriminator == "paragraph" then return kinds.Paragraph(watcher).create_observed_value(value)
-		elseif value.discriminator == "heading" then return kinds.Heading(watcher).create_observed_value(value)
-		elseif value.discriminator == "code" then return kinds.Code(watcher).create_observed_value(value)
+		--: is(value, document.DocumentBlock)
+		--: returns(DocumentBlock)
+		if value.discriminator == "paragraph" then return kinds.ParagraphBlock(watcher).create_observed_value(value)
+		elseif value.discriminator == "heading" then return kinds.HeadingBlock(watcher).create_observed_value(value)
+		elseif value.discriminator == "code" then return kinds.CodeBlock(watcher).create_observed_value(value)
 		elseif value.discriminator == "list" then return kinds.ListBlock(watcher).create_observed_value(value)
-		elseif value.discriminator == "quote" then return kinds.Quote(watcher).create_observed_value(value)
-		elseif value.discriminator == "group" then return kinds.Group(watcher).create_observed_value(value)
+		elseif value.discriminator == "quote" then return kinds.QuoteBlock(watcher).create_observed_value(value)
+		elseif value.discriminator == "group" then return kinds.GroupBlock(watcher).create_observed_value(value)
 		elseif value.discriminator == "table" then return kinds.TableBlock(watcher).create_observed_value(value)
-		elseif value.discriminator == "line" then return kinds.Line(watcher).create_observed_value(value)
-		else return kinds.Unknown(watcher).create_observed_value(value) end
+		elseif value.discriminator == "thematic break" then return kinds.ThematicBreakBlock(watcher).create_observed_value(value)
+		else return kinds.UnknownBlock(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Block(value)
-	--: is(value, Block)
+function texts.DocumentBlock(value)
+	--: is(value, DocumentBlock)
 	--: returns(String)
-		if value.discriminator == "paragraph" then return texts.Paragraph(value)
-		elseif value.discriminator == "heading" then return texts.Heading(value)
-		elseif value.discriminator == "code" then return texts.Code(value)
+		if value.discriminator == "paragraph" then return texts.ParagraphBlock(value)
+		elseif value.discriminator == "heading" then return texts.HeadingBlock(value)
+		elseif value.discriminator == "code" then return texts.CodeBlock(value)
 		elseif value.discriminator == "list" then return texts.ListBlock(value)
-		elseif value.discriminator == "quote" then return texts.Quote(value)
-		elseif value.discriminator == "group" then return texts.Group(value)
+		elseif value.discriminator == "quote" then return texts.QuoteBlock(value)
+		elseif value.discriminator == "group" then return texts.GroupBlock(value)
 		elseif value.discriminator == "table" then return texts.TableBlock(value)
-		elseif value.discriminator == "line" then return texts.Line(value)
-		else return texts.Unknown(value) end
+		elseif value.discriminator == "thematic break" then return texts.ThematicBreakBlock(value)
+		else return texts.UnknownBlock(value) end
 end
 
 function kinds.Passage(watcher)
@@ -626,7 +626,7 @@ function kinds.Passage(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Passage)
 		--: returns(Passage)
-		local own = { block = kinds.TextBlock(watcher).create_observed_value(value.block), from_byte = value.from_byte, to_byte = value.to_byte } --: is(own, Passage)
+		local own = { block = kinds.TextBlock(watcher).create_observed_value(value.block), start_byte = value.start_byte, end_byte = value.end_byte } --: is(own, Passage)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -634,199 +634,199 @@ end
 function texts.Passage(value)
 	--: is(value, Passage)
 	--: returns(String)
-	return call_observer.format_record("Passage", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)))
+	return call_observer.format_record("Passage", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)))
 end
 
-function kinds.Span(_)
+function kinds.SourceRange(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Span, document.Span))
+	--: returns(call_observer.ValueWrapper(document.SourceRange, document.SourceRange))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Span(value)
-	--: is(value, document.Span)
+function texts.SourceRange(value)
+	--: is(value, document.SourceRange)
 	--: returns(String)
-	return call_observer.format_record("Span", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)))
+	return call_observer.format_record("SourceRange", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)))
 end
 
-function kinds.Lead(watcher)
+function kinds.LinkTarget(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Lead, Lead))
+	--: returns(call_observer.ValueWrapper(document.LinkTarget, LinkTarget))
 	local function create_observed_value(value)
-		--: is(value, document.Lead)
-		--: returns(Lead)
-		local own = { link = kinds.Link(watcher).create_observed_value(value.link), block = kinds.TextBlock(watcher).create_observed_value(value.block) } --: is(own, Lead)
+		--: is(value, document.LinkTarget)
+		--: returns(LinkTarget)
+		local own = { link = kinds.LinkMark(watcher).create_observed_value(value.link), block = kinds.TextBlock(watcher).create_observed_value(value.block) } --: is(own, LinkTarget)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Lead(value)
-	--: is(value, Lead)
+function texts.LinkTarget(value)
+	--: is(value, LinkTarget)
 	--: returns(String)
-	return call_observer.format_record("Lead", call_observer.format_field("link", texts.Link(value.link)) .. call_observer.format_field("block", texts.TextBlock(value.block)))
+	return call_observer.format_record("LinkTarget", call_observer.format_field("link", texts.LinkMark(value.link)) .. call_observer.format_field("block", texts.TextBlock(value.block)))
 end
 
-function kinds.NewText(watcher)
+function kinds.ReplaceTextChange(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.NewText, NewText))
+	--: returns(call_observer.ValueWrapper(document.ReplaceTextChange, ReplaceTextChange))
 	local function create_observed_value(value)
-		--: is(value, document.NewText)
-		--: returns(NewText)
-		local own = { discriminator = "new text", block = kinds.TextBlock(watcher).create_observed_value(value.block), from_byte = value.from_byte, to_byte = value.to_byte, text = call_observer.create_content_wrapper(keeps(watcher, "NewText.text")).create_observed_value(value.text) } --: is(own, NewText)
+		--: is(value, document.ReplaceTextChange)
+		--: returns(ReplaceTextChange)
+		local own = { discriminator = "replace text", block = kinds.TextBlock(watcher).create_observed_value(value.block), start_byte = value.start_byte, end_byte = value.end_byte, replacement_text = call_observer.create_content_wrapper(keeps(watcher, "ReplaceTextChange.replacement_text")).create_observed_value(value.replacement_text) } --: is(own, ReplaceTextChange)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.NewText(value)
-	--: is(value, NewText)
+function texts.ReplaceTextChange(value)
+	--: is(value, ReplaceTextChange)
 	--: returns(String)
-	return call_observer.format_record("NewText", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)))
+	return call_observer.format_record("ReplaceTextChange", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("replacement_text", call_observer.text_from_content(value.replacement_text)))
 end
 
-function kinds.Marking(watcher)
+function kinds.AddMarkChange(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Marking, Marking))
+	--: returns(call_observer.ValueWrapper(document.AddMarkChange, AddMarkChange))
 	local function create_observed_value(value)
-		--: is(value, document.Marking)
-		--: returns(Marking)
-		local own = { discriminator = "marking", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Marking)
+		--: is(value, document.AddMarkChange)
+		--: returns(AddMarkChange)
+		local own = { discriminator = "add mark", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.InlineMark(watcher).create_observed_value(value.mark) } --: is(own, AddMarkChange)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Marking(value)
-	--: is(value, Marking)
+function texts.AddMarkChange(value)
+	--: is(value, AddMarkChange)
 	--: returns(String)
-	return call_observer.format_record("Marking", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("mark", texts.Mark(value.mark)))
+	return call_observer.format_record("AddMarkChange", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("mark", texts.InlineMark(value.mark)))
 end
 
-function kinds.Unmarking(watcher)
+function kinds.RemoveMarkChange(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Unmarking, Unmarking))
+	--: returns(call_observer.ValueWrapper(document.RemoveMarkChange, RemoveMarkChange))
 	local function create_observed_value(value)
-		--: is(value, document.Unmarking)
-		--: returns(Unmarking)
-		local own = { discriminator = "unmarking", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Unmarking)
+		--: is(value, document.RemoveMarkChange)
+		--: returns(RemoveMarkChange)
+		local own = { discriminator = "remove mark", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.InlineMark(watcher).create_observed_value(value.mark) } --: is(own, RemoveMarkChange)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Unmarking(value)
-	--: is(value, Unmarking)
+function texts.RemoveMarkChange(value)
+	--: is(value, RemoveMarkChange)
 	--: returns(String)
-	return call_observer.format_record("Unmarking", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("mark", texts.Mark(value.mark)))
+	return call_observer.format_record("RemoveMarkChange", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("mark", texts.InlineMark(value.mark)))
 end
 
-function kinds.Removal(watcher)
+function kinds.RemoveBlockChange(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Removal, Removal))
+	--: returns(call_observer.ValueWrapper(document.RemoveBlockChange, RemoveBlockChange))
 	local function create_observed_value(value)
-		--: is(value, document.Removal)
-		--: returns(Removal)
-		local own = { discriminator = "removal", block = kinds.Block(watcher).create_observed_value(value.block) } --: is(own, Removal)
+		--: is(value, document.RemoveBlockChange)
+		--: returns(RemoveBlockChange)
+		local own = { discriminator = "remove block", block = kinds.DocumentBlock(watcher).create_observed_value(value.block) } --: is(own, RemoveBlockChange)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Removal(value)
-	--: is(value, Removal)
+function texts.RemoveBlockChange(value)
+	--: is(value, RemoveBlockChange)
 	--: returns(String)
-	return call_observer.format_record("Removal", call_observer.format_field("block", texts.Block(value.block)))
+	return call_observer.format_record("RemoveBlockChange", call_observer.format_field("block", texts.DocumentBlock(value.block)))
 end
 
-function kinds.Addition(watcher)
+function kinds.InsertBlocksChange(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Addition, Addition))
+	--: returns(call_observer.ValueWrapper(document.InsertBlocksChange, InsertBlocksChange))
 	local function create_observed_value(value)
-		--: is(value, document.Addition)
-		--: returns(Addition)
-		local own = { discriminator = "addition", after = call_observer.create_optional_wrapper(kinds.Block(watcher)).create_observed_value(value.after), blocks = call_observer.create_list_wrapper(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Addition)
+		--: is(value, document.InsertBlocksChange)
+		--: returns(InsertBlocksChange)
+		local own = { discriminator = "insert blocks", previous_block = call_observer.create_optional_wrapper(kinds.DocumentBlock(watcher)).create_observed_value(value.previous_block), blocks = call_observer.create_list_wrapper(kinds.DocumentBlock(watcher)).create_observed_value(value.blocks) } --: is(own, InsertBlocksChange)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Addition(value)
-	--: is(value, Addition)
+function texts.InsertBlocksChange(value)
+	--: is(value, InsertBlocksChange)
 	--: returns(String)
-	return call_observer.format_record("Addition", call_observer.format_field("after", call_observer.create_optional_formatter(texts.Block)(value.after)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.Block)(value.blocks)))
+	return call_observer.format_record("InsertBlocksChange", call_observer.format_field("previous_block", call_observer.create_optional_formatter(texts.DocumentBlock)(value.previous_block)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.DocumentBlock)(value.blocks)))
 end
 
-function kinds.Acceptance(watcher)
+function kinds.AcceptSuggestionChange(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Acceptance, Acceptance))
+	--: returns(call_observer.ValueWrapper(document.AcceptSuggestionChange, AcceptSuggestionChange))
 	local function create_observed_value(value)
-		--: is(value, document.Acceptance)
-		--: returns(Acceptance)
-		local own = { discriminator = "acceptance", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Acceptance)
+		--: is(value, document.AcceptSuggestionChange)
+		--: returns(AcceptSuggestionChange)
+		local own = { discriminator = "accept suggestion", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.InlineMark(watcher).create_observed_value(value.mark) } --: is(own, AcceptSuggestionChange)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Acceptance(value)
-	--: is(value, Acceptance)
+function texts.AcceptSuggestionChange(value)
+	--: is(value, AcceptSuggestionChange)
 	--: returns(String)
-	return call_observer.format_record("Acceptance", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("mark", texts.Mark(value.mark)))
+	return call_observer.format_record("AcceptSuggestionChange", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("mark", texts.InlineMark(value.mark)))
 end
 
-function kinds.Rejection(watcher)
+function kinds.RejectSuggestionChange(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Rejection, Rejection))
+	--: returns(call_observer.ValueWrapper(document.RejectSuggestionChange, RejectSuggestionChange))
 	local function create_observed_value(value)
-		--: is(value, document.Rejection)
-		--: returns(Rejection)
-		local own = { discriminator = "rejection", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Rejection)
+		--: is(value, document.RejectSuggestionChange)
+		--: returns(RejectSuggestionChange)
+		local own = { discriminator = "reject suggestion", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.InlineMark(watcher).create_observed_value(value.mark) } --: is(own, RejectSuggestionChange)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Rejection(value)
-	--: is(value, Rejection)
+function texts.RejectSuggestionChange(value)
+	--: is(value, RejectSuggestionChange)
 	--: returns(String)
-	return call_observer.format_record("Rejection", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("mark", texts.Mark(value.mark)))
+	return call_observer.format_record("RejectSuggestionChange", call_observer.format_field("block", texts.TextBlock(value.block)) .. call_observer.format_field("mark", texts.InlineMark(value.mark)))
 end
 
-function kinds.Change(watcher)
+function kinds.DocumentChange(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Change, Change))
+	--: returns(call_observer.ValueWrapper(document.DocumentChange, DocumentChange))
 	local function create_observed_value(value)
-		--: is(value, document.Change)
-		--: returns(Change)
-		if value.discriminator == "new text" then return kinds.NewText(watcher).create_observed_value(value)
-		elseif value.discriminator == "marking" then return kinds.Marking(watcher).create_observed_value(value)
-		elseif value.discriminator == "unmarking" then return kinds.Unmarking(watcher).create_observed_value(value)
-		elseif value.discriminator == "removal" then return kinds.Removal(watcher).create_observed_value(value)
-		elseif value.discriminator == "addition" then return kinds.Addition(watcher).create_observed_value(value)
-		elseif value.discriminator == "acceptance" then return kinds.Acceptance(watcher).create_observed_value(value)
-		else return kinds.Rejection(watcher).create_observed_value(value) end
+		--: is(value, document.DocumentChange)
+		--: returns(DocumentChange)
+		if value.discriminator == "replace text" then return kinds.ReplaceTextChange(watcher).create_observed_value(value)
+		elseif value.discriminator == "add mark" then return kinds.AddMarkChange(watcher).create_observed_value(value)
+		elseif value.discriminator == "remove mark" then return kinds.RemoveMarkChange(watcher).create_observed_value(value)
+		elseif value.discriminator == "remove block" then return kinds.RemoveBlockChange(watcher).create_observed_value(value)
+		elseif value.discriminator == "insert blocks" then return kinds.InsertBlocksChange(watcher).create_observed_value(value)
+		elseif value.discriminator == "accept suggestion" then return kinds.AcceptSuggestionChange(watcher).create_observed_value(value)
+		else return kinds.RejectSuggestionChange(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Change(value)
-	--: is(value, Change)
+function texts.DocumentChange(value)
+	--: is(value, DocumentChange)
 	--: returns(String)
-		if value.discriminator == "new text" then return texts.NewText(value)
-		elseif value.discriminator == "marking" then return texts.Marking(value)
-		elseif value.discriminator == "unmarking" then return texts.Unmarking(value)
-		elseif value.discriminator == "removal" then return texts.Removal(value)
-		elseif value.discriminator == "addition" then return texts.Addition(value)
-		elseif value.discriminator == "acceptance" then return texts.Acceptance(value)
-		else return texts.Rejection(value) end
+		if value.discriminator == "replace text" then return texts.ReplaceTextChange(value)
+		elseif value.discriminator == "add mark" then return texts.AddMarkChange(value)
+		elseif value.discriminator == "remove mark" then return texts.RemoveMarkChange(value)
+		elseif value.discriminator == "remove block" then return texts.RemoveBlockChange(value)
+		elseif value.discriminator == "insert blocks" then return texts.InsertBlocksChange(value)
+		elseif value.discriminator == "accept suggestion" then return texts.AcceptSuggestionChange(value)
+		else return texts.RejectSuggestionChange(value) end
 end
 
-function kinds.Suggestion(watcher)
+function kinds.SuggestedReplacements(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Suggestion, Suggestion))
+	--: returns(call_observer.ValueWrapper(document.SuggestedReplacements, SuggestedReplacements))
 	local function create_observed_value(value)
-		--: is(value, document.Suggestion)
-		--: returns(Suggestion)
-		local own = { by = value.by, at_unix_seconds = value.at_unix_seconds, texts = call_observer.create_list_wrapper(kinds.NewText(watcher)).create_observed_value(value.texts) } --: is(own, Suggestion)
+		--: is(value, document.SuggestedReplacements)
+		--: returns(SuggestedReplacements)
+		local own = { author_name = value.author_name, suggested_at_unix_seconds = value.suggested_at_unix_seconds, text_replacements = call_observer.create_list_wrapper(kinds.ReplaceTextChange(watcher)).create_observed_value(value.text_replacements) } --: is(own, SuggestedReplacements)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Suggestion(value)
-	--: is(value, Suggestion)
+function texts.SuggestedReplacements(value)
+	--: is(value, SuggestedReplacements)
 	--: returns(String)
-	return call_observer.format_record("Suggestion", call_observer.format_field("by", call_observer.quote_text(value.by)) .. call_observer.format_field("at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.at_unix_seconds)) .. call_observer.format_field("texts", call_observer.create_list_formatter(texts.NewText)(value.texts)))
+	return call_observer.format_record("SuggestedReplacements", call_observer.format_field("author_name", call_observer.quote_text(value.author_name)) .. call_observer.format_field("suggested_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.suggested_at_unix_seconds)) .. call_observer.format_field("text_replacements", call_observer.create_list_formatter(texts.ReplaceTextChange)(value.text_replacements)))
 end
 
 function kinds.Document(watcher)
@@ -835,8 +835,8 @@ function kinds.Document(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Document)
 		--: returns(Document)
-		local own = { format = value.format, content = call_observer.create_content_wrapper(keeps(watcher, "Document.content")).create_observed_value(value.content), title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Document.title"))).create_observed_value(value.title), author_names = call_observer.create_list_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Document.author_names"))).create_observed_value(value.author_names), blocks = call_observer.create_list_wrapper(kinds.Block(watcher)).create_observed_value(value.blocks), change = value.change, suggest = value.suggest, read_picture = value.read_picture, find_in_source = value.find_in_source, link_targets = call_observer.create_optional_wrapper(call_observer.create_list_wrapper(kinds.Lead(watcher))).create_observed_value(value.link_targets) } --: is(own, Document)
-		if keeps(watcher, "Cited.key") and keeps(watcher, "Cited.prefix") and keeps(watcher, "Cited.suffix") and keeps(watcher, "Code.text") and keeps(watcher, "Comment.author_name") and keeps(watcher, "Comment.text") and keeps(watcher, "Deletion.by") and keeps(watcher, "Document.author_names") and keeps(watcher, "Document.content") and keeps(watcher, "Document.title") and keeps(watcher, "Embedded.address") and keeps(watcher, "Formula.source") and keeps(watcher, "Group.group_role") and keeps(watcher, "Heading.text") and keeps(watcher, "Insertion.by") and keeps(watcher, "Link.address") and keeps(watcher, "Link.title") and keeps(watcher, "Paragraph.text") and keeps(watcher, "Picture.address") and keeps(watcher, "Picture.title") and keeps(watcher, "Substituted.placeholder") and keeps(watcher, "Tag.name") and keeps(watcher, "Unknown.description") and keeps(watcher, "UnknownMark.description") then Document_whole[own] = value end
+		local own = { format = value.format, content = call_observer.create_content_wrapper(keeps(watcher, "Document.content")).create_observed_value(value.content), title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Document.title"))).create_observed_value(value.title), author_names = call_observer.create_list_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Document.author_names"))).create_observed_value(value.author_names), blocks = call_observer.create_list_wrapper(kinds.DocumentBlock(watcher)).create_observed_value(value.blocks), create_changed_document = value.create_changed_document, suggest_changes = value.suggest_changes, read_embedded_image = value.read_embedded_image, find_source_range = value.find_source_range, link_targets = call_observer.create_optional_wrapper(call_observer.create_list_wrapper(kinds.LinkTarget(watcher))).create_observed_value(value.link_targets) } --: is(own, Document)
+		if keeps(watcher, "CitedSource.key") and keeps(watcher, "CitedSource.prefix") and keeps(watcher, "CitedSource.suffix") and keeps(watcher, "CodeBlock.text") and keeps(watcher, "CommentMark.author_name") and keeps(watcher, "CommentMark.text") and keeps(watcher, "DeletionMark.author_name") and keeps(watcher, "Document.author_names") and keeps(watcher, "Document.content") and keeps(watcher, "Document.title") and keeps(watcher, "EmbedMark.destination") and keeps(watcher, "FormulaMark.source") and keeps(watcher, "GroupBlock.group_role") and keeps(watcher, "HeadingBlock.text") and keeps(watcher, "ImageMark.destination") and keeps(watcher, "ImageMark.title") and keeps(watcher, "InsertionMark.author_name") and keeps(watcher, "LinkMark.destination") and keeps(watcher, "LinkMark.title") and keeps(watcher, "ParagraphBlock.text") and keeps(watcher, "PlaceholderMark.placeholder") and keeps(watcher, "TagMark.name") and keeps(watcher, "UnknownBlock.description") and keeps(watcher, "UnknownMark.description") then Document_whole[own] = value end
 		return own
 	end
 	local function unwrap(value)
@@ -847,10 +847,10 @@ function kinds.Document(watcher)
 	local function wrap(value)
 		--: is(value, document.Document)
 		--: returns(document.Document)
-		local own_change = value.change
-		local own_suggest = value.suggest
-		local own_read_picture = value.read_picture
-		local own_find_in_source = value.find_in_source
+		local own_create_changed_document = value.create_changed_document
+		local own_suggest_changes = value.suggest_changes
+		local own_read_embedded_image = value.read_embedded_image
+		local own_find_source_range = value.find_source_range
 		local kept = {} --: is(kept, List(document.Document))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
@@ -859,31 +859,31 @@ function kinds.Document(watcher)
 			title = value.title,
 			author_names = value.author_names,
 			blocks = value.blocks,
-			change = own_change and function(given, told)
-			local given_noted = call_observer.create_list_wrapper(kinds.Change(watcher)).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.create_list_wrapper(kinds.Change(watcher)).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
-				local call = { does = "document.Document.change", on = on(), given = given_noted, result = result } --: is(call, Document_change)
+			create_changed_document = own_create_changed_document and function(given, told)
+			local given_noted = call_observer.create_list_wrapper(kinds.DocumentChange(watcher)).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_create_changed_document(call_observer.create_list_wrapper(kinds.DocumentChange(watcher)).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
+				local call = { does = "document.Document.create_changed_document", on = on(), given = given_noted, result = result } --: is(call, Document_create_changed_document)
 				return call
 			end)(told)
 		end or nil,
-			suggest = own_suggest and function(given, told)
-			local given_noted = kinds.Suggestion(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_suggest(kinds.Suggestion(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
-				local call = { does = "document.Document.suggest", on = on(), given = given_noted, result = result } --: is(call, Document_suggest)
+			suggest_changes = own_suggest_changes and function(given, told)
+			local given_noted = kinds.SuggestedReplacements(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_suggest_changes(kinds.SuggestedReplacements(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
+				local call = { does = "document.Document.suggest_changes", on = on(), given = given_noted, result = result } --: is(call, Document_suggest_changes)
 				return call
 			end)(told)
 		end or nil,
-			read_picture = own_read_picture and function(given, told)
-			local given_noted = kinds.Picture(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_read_picture(kinds.Picture(watcher).unwrap(given), own_told) end, call_observer.create_content_wrapper(keeps(watcher, "Document.read_picture")), watcher.began, function(result)
-				local call = { does = "document.Document.read_picture", on = on(), given = given_noted, result = result } --: is(call, Document_read_picture)
+			read_embedded_image = own_read_embedded_image and function(given, told)
+			local given_noted = kinds.ImageMark(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_read_embedded_image(kinds.ImageMark(watcher).unwrap(given), own_told) end, call_observer.create_content_wrapper(keeps(watcher, "Document.read_embedded_image")), watcher.began, function(result)
+				local call = { does = "document.Document.read_embedded_image", on = on(), given = given_noted, result = result } --: is(call, Document_read_embedded_image)
 				return call
 			end)(told)
 		end or nil,
-			find_in_source = own_find_in_source and function(given, told)
+			find_source_range = own_find_source_range and function(given, told)
 			local given_noted = kinds.Passage(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_in_source(kinds.Passage(watcher).unwrap(given), own_told) end, kinds.Span(watcher), watcher.began, function(result)
-				local call = { does = "document.Document.find_in_source", on = on(), given = given_noted, result = result } --: is(call, Document_find_in_source)
+			return call_observer.wrap_async_function(function(own_told) return own_find_source_range(kinds.Passage(watcher).unwrap(given), own_told) end, kinds.SourceRange(watcher), watcher.began, function(result)
+				local call = { does = "document.Document.find_source_range", on = on(), given = given_noted, result = result } --: is(call, Document_find_source_range)
 				return call
 			end)(told)
 		end or nil,
@@ -898,7 +898,7 @@ end
 function texts.Document(value)
 	--: is(value, Document)
 	--: returns(String)
-	return call_observer.format_record("Document", call_observer.format_field("format", texts.Format(value.format)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)) .. call_observer.format_field("author_names", call_observer.create_list_formatter(call_observer.text_from_content)(value.author_names)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.Block)(value.blocks)) .. call_observer.format_field("link_targets", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.Lead))(value.link_targets)))
+	return call_observer.format_record("Document", call_observer.format_field("format", texts.DocumentFormat(value.format)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)) .. call_observer.format_field("author_names", call_observer.create_list_formatter(call_observer.text_from_content)(value.author_names)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.DocumentBlock)(value.blocks)) .. call_observer.format_field("link_targets", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.LinkTarget))(value.link_targets)))
 end
 function walks.Document(value, visitor)
 	--: is(value, Document)
@@ -908,21 +908,21 @@ function walks.Document(value, visitor)
 	if take then take(value) end
 end
 
-function kinds.Original(watcher)
+function kinds.SerializedDocument(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Original, Original))
+	--: returns(call_observer.ValueWrapper(document.SerializedDocument, SerializedDocument))
 	local function create_observed_value(value)
-		--: is(value, document.Original)
-		--: returns(Original)
-		local own = { content = call_observer.create_content_wrapper(keeps(watcher, "Original.content")).create_observed_value(value.content), format = value.format } --: is(own, Original)
+		--: is(value, document.SerializedDocument)
+		--: returns(SerializedDocument)
+		local own = { content = call_observer.create_content_wrapper(keeps(watcher, "SerializedDocument.content")).create_observed_value(value.content), format = value.format } --: is(own, SerializedDocument)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Original(value)
-	--: is(value, Original)
+function texts.SerializedDocument(value)
+	--: is(value, SerializedDocument)
 	--: returns(String)
-	return call_observer.format_record("Original", call_observer.format_field("content", call_observer.text_from_content(value.content)) .. call_observer.format_field("format", texts.Format(value.format)))
+	return call_observer.format_record("SerializedDocument", call_observer.format_field("content", call_observer.text_from_content(value.content)) .. call_observer.format_field("format", texts.DocumentFormat(value.format)))
 end
 
 function kinds.DocumentReader(watcher)
@@ -936,15 +936,15 @@ function kinds.DocumentReader(watcher)
 	local function wrap(value)
 		--: is(value, document.DocumentReader)
 		--: returns(document.DocumentReader)
-		local own_read = value.read
+		local own_read_document = value.read_document
 		local kept = {} --: is(kept, List(document.DocumentReader))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			formats = value.formats,
-			read = function(given, told)
-			local given_noted = kinds.Original(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_read(kinds.Original(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
-				local call = { does = "document.DocumentReader.read", on = on(), given = given_noted, result = result } --: is(call, DocumentReader_read)
+			supported_formats = value.supported_formats,
+			read_document = function(given, told)
+			local given_noted = kinds.SerializedDocument(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_read_document(kinds.SerializedDocument(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
+				local call = { does = "document.DocumentReader.read_document", on = on(), given = given_noted, result = result } --: is(call, DocumentReader_read_document)
 				return call
 			end)(told)
 		end,
@@ -958,7 +958,7 @@ end
 function texts.DocumentReader(value)
 	--: is(value, document.DocumentReader)
 	--: returns(String)
-	return call_observer.format_record("DocumentReader", call_observer.format_field("formats", call_observer.create_list_formatter(texts.Format)(value.formats)))
+	return call_observer.format_record("DocumentReader", call_observer.format_field("supported_formats", call_observer.create_list_formatter(texts.DocumentFormat)(value.supported_formats)))
 end
 function walks.DocumentReader(value, visitor)
 	--: is(value, document.DocumentReader)
@@ -968,63 +968,63 @@ function walks.DocumentReader(value, visitor)
 	if take then take(value) end
 end
 
-function kinds.New(watcher)
+function kinds.NewDocument(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.New, New))
+	--: returns(call_observer.ValueWrapper(document.NewDocument, NewDocument))
 	local function create_observed_value(value)
-		--: is(value, document.New)
-		--: returns(New)
-		local own = { format = value.format, title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "New.title"))).create_observed_value(value.title), blocks = call_observer.create_list_wrapper(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, New)
+		--: is(value, document.NewDocument)
+		--: returns(NewDocument)
+		local own = { format = value.format, title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "NewDocument.title"))).create_observed_value(value.title), blocks = call_observer.create_list_wrapper(kinds.DocumentBlock(watcher)).create_observed_value(value.blocks) } --: is(own, NewDocument)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.New(value)
-	--: is(value, New)
+function texts.NewDocument(value)
+	--: is(value, NewDocument)
 	--: returns(String)
-	return call_observer.format_record("New", call_observer.format_field("format", texts.Format(value.format)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.Block)(value.blocks)))
+	return call_observer.format_record("NewDocument", call_observer.format_field("format", texts.DocumentFormat(value.format)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.DocumentBlock)(value.blocks)))
 end
 
-function kinds.Writer(watcher)
+function kinds.DocumentWriter(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Writer, document.Writer))
+	--: returns(call_observer.ValueWrapper(document.DocumentWriter, document.DocumentWriter))
 	local function unwrap(value)
-		--: is(value, document.Writer)
-		--: returns(document.Writer)
-		return Writer_originals[value] or value
+		--: is(value, document.DocumentWriter)
+		--: returns(document.DocumentWriter)
+		return DocumentWriter_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, document.Writer)
-		--: returns(document.Writer)
-		local own_write = value.write
-		local kept = {} --: is(kept, List(document.Writer))
+		--: is(value, document.DocumentWriter)
+		--: returns(document.DocumentWriter)
+		local own_write_document = value.write_document
+		local kept = {} --: is(kept, List(document.DocumentWriter))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			formats = value.formats,
-			write = function(given, told)
-			local given_noted = kinds.New(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_write(kinds.New(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Writer.write"))), watcher.began, function(result)
-				local call = { does = "document.Writer.write", on = on(), given = given_noted, result = result } --: is(call, Writer_write)
+			supported_formats = value.supported_formats,
+			write_document = function(given, told)
+			local given_noted = kinds.NewDocument(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_write_document(kinds.NewDocument(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(call_observer.create_content_wrapper(keeps(watcher, "DocumentWriter.write_document"))), watcher.began, function(result)
+				local call = { does = "document.DocumentWriter.write_document", on = on(), given = given_noted, result = result } --: is(call, DocumentWriter_write_document)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, document.Writer)
+		} --: is(wrapped, document.DocumentWriter)
 		kept[1] = wrapped
-		Writer_originals[wrapped] = value
+		DocumentWriter_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Writer(value)
-	--: is(value, document.Writer)
+function texts.DocumentWriter(value)
+	--: is(value, document.DocumentWriter)
 	--: returns(String)
-	return call_observer.format_record("Writer", call_observer.format_field("formats", call_observer.create_list_formatter(texts.Format)(value.formats)))
+	return call_observer.format_record("DocumentWriter", call_observer.format_field("supported_formats", call_observer.create_list_formatter(texts.DocumentFormat)(value.supported_formats)))
 end
-function walks.Writer(value, visitor)
-	--: is(value, document.Writer)
+function walks.DocumentWriter(value, visitor)
+	--: is(value, document.DocumentWriter)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.Writer
+	local take = visitor.DocumentWriter
 	if take then take(value) end
 end
 
@@ -1042,11 +1042,11 @@ function M.DocumentReader(value, watcher)
 	return kinds.DocumentReader(watcher).wrap(value)
 end
 
-function M.Writer(value, watcher)
-	--: is(value, document.Writer)
+function M.DocumentWriter(value, watcher)
+	--: is(value, document.DocumentWriter)
 	--: is(watcher, Watcher)
-	--: returns(document.Writer)
-	return kinds.Writer(watcher).wrap(value)
+	--: returns(document.DocumentWriter)
+	return kinds.DocumentWriter(watcher).wrap(value)
 end
 
 function M.whole_Document(value)
@@ -1059,39 +1059,39 @@ function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "document.Document.change" then
+	if call.does == "document.Document.create_changed_document" then
 		walks.Document(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_with_data_losses(walks.Document))(call.result, visitor)
-	elseif call.does == "document.Document.suggest" then
+	elseif call.does == "document.Document.suggest_changes" then
 		walks.Document(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_with_data_losses(walks.Document))(call.result, visitor)
-	elseif call.does == "document.Document.read_picture" then
+	elseif call.does == "document.Document.read_embedded_image" then
 		walks.Document(call.on, visitor)
-	elseif call.does == "document.Document.find_in_source" then
+	elseif call.does == "document.Document.find_source_range" then
 		walks.Document(call.on, visitor)
-	elseif call.does == "document.DocumentReader.read" then
+	elseif call.does == "document.DocumentReader.read_document" then
 		walks.DocumentReader(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_with_data_losses(walks.Document))(call.result, visitor)
 	else
-		walks.Writer(call.on, visitor)
+		walks.DocumentWriter(call.on, visitor)
 	end
 end
 
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "document.Document.change" then
-		return texts.Document(call.on) .. ": change(" .. call_observer.create_list_formatter(texts.Change)(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Document))(call.result)
-	elseif call.does == "document.Document.suggest" then
-		return texts.Document(call.on) .. ": suggest(" .. texts.Suggestion(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Document))(call.result)
-	elseif call.does == "document.Document.read_picture" then
-		return texts.Document(call.on) .. ": read_picture(" .. texts.Picture(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_content)(call.result)
-	elseif call.does == "document.Document.find_in_source" then
-		return texts.Document(call.on) .. ": find_in_source(" .. texts.Passage(call.given) .. ")" .. call_observer.create_result_formatter(texts.Span)(call.result)
-	elseif call.does == "document.DocumentReader.read" then
-		return texts.DocumentReader(call.on) .. ": read(" .. texts.Original(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Document))(call.result)
+	if call.does == "document.Document.create_changed_document" then
+		return texts.Document(call.on) .. ": create_changed_document(" .. call_observer.create_list_formatter(texts.DocumentChange)(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Document))(call.result)
+	elseif call.does == "document.Document.suggest_changes" then
+		return texts.Document(call.on) .. ": suggest_changes(" .. texts.SuggestedReplacements(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Document))(call.result)
+	elseif call.does == "document.Document.read_embedded_image" then
+		return texts.Document(call.on) .. ": read_embedded_image(" .. texts.ImageMark(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_content)(call.result)
+	elseif call.does == "document.Document.find_source_range" then
+		return texts.Document(call.on) .. ": find_source_range(" .. texts.Passage(call.given) .. ")" .. call_observer.create_result_formatter(texts.SourceRange)(call.result)
+	elseif call.does == "document.DocumentReader.read_document" then
+		return texts.DocumentReader(call.on) .. ": read_document(" .. texts.SerializedDocument(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Document))(call.result)
 	else
-		return texts.Writer(call.on) .. ": write(" .. texts.New(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.text_from_content))(call.result)
+		return texts.DocumentWriter(call.on) .. ": write_document(" .. texts.NewDocument(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.text_from_content))(call.result)
 	end
 end
 

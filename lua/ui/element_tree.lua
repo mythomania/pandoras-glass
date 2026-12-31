@@ -777,8 +777,8 @@ local function text_layout(node, text_element)
 	if not layout then
 		local emphasis = highlighted_ranges and {} or nil --: is(emphasis, Optional(List(text_layouts.Emphasis)))
 		for _, highlighted_range in ipairs(highlighted_ranges or {}) do
-			local kind = text_editors.find_by_mark_name(code_colors.EMPHASIS_BY_NAME, highlighted_range.name)
-			if kind and emphasis then emphasis[#emphasis + 1] = { start_byte = highlighted_range.from_byte, end_byte = highlighted_range.to_byte, font_style = kind } end
+			local kind = text_editors.find_by_mark_name(code_colors.EMPHASIS_BY_NAME, highlighted_range.highlight_name)
+			if kind and emphasis then emphasis[#emphasis + 1] = { start_byte = highlighted_range.start_byte, end_byte = highlighted_range.end_byte, font_style = kind } end
 		end
 		layout = text_layouts.create_layout(text_element.text, text_element.style, emphasis)
 	end

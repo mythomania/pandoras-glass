@@ -1,22 +1,19 @@
 -- Puts what an earlier run could only keep in memory (files.app_folders) into the state folder, now that it can be written to. The stand-in is removed once all of it is there, on the disk.
 --
 --   taking_over.begun(files, stand_in): to be called once a stand-in for the state has been begun: keeps the session that it begins with, by which join tells later what is new
---   taking_over.moved(taking, own) -> MovedFolders: from where anything in stand-ins for these OwnPlaces could be to where it is now
---   taking_over.renamed(files, folders) -> MovedFolders: for each of these folders of all programs in which the program's own has its new name and nothing has the earlier one (files.former_app_name): from where to where it went
---   taking_over.lead_on(files, taking, state, own, others): makes the session in this folder have the paths that things have now. To be called at each start, before the session is read. others: MovedFolders for other reasons than a stand-in
---   taking_over.take(o, folder, stand_in, places) -> what the person has to know, a list, or nil and why it isn't all in the folder; then the program has to go on in the stand-in, in which nothing is missing
+--   taking_over.list_moved_folders(taking, own) -> MovedFolders: from where anything in stand-ins for these OwnPlaces could be to where it is now
+--   taking_over.lead_on(files, taking, state, own): makes the session in this folder have the paths that things have now. To be called at each start, before the session is read.
+--   taking_over.merge_fallback_folder(o, folder, stand_in, places) -> what the person has to know, a list, or nil and why it isn't all in the folder; then the program has to go on in the stand-in, in which nothing is missing
 --     o: a Computer. places: the program's folders that can have been elsewhere (pdog.joined_sessions). Nobody else may use either folder
 --   As long as nobody else changed the folder since the stand-in was filled from it, the stand-in is what comes after it, and takes its place, part by part. A part that both have changed:
 --     the session, typed texts and drafts are joined, and nothing of either is left out (pdog.joined_sessions)
 --     a store, and any other file, can't be joined: that of the folder stays, the other one is put beside it, whole, as NAME.apart, and the person is told
 local abilities = require("computer.platform_interface")
-local earlier_name = require("files.former_app_name")
 local journals = require("pdog.journal")
 local json = require("web.json")
 local joined_sessions = require("pdog.joined_sessions")
 local on_disk = require("files.file_system")
 local own_places = require("files.app_folders")
-local paths = require("path")
 local stand_ins = require("files.fallback_folders")
 local values = require("web.json_validation")
 
@@ -47,22 +44,10 @@ function M.list_moved_folders(taking, own)
 	return out
 end
 
-function M.renamed(files, folders)
-	--: is(files, on_disk.Files); is(folders, List(String))
-	--: returns(List(joined_sessions.MovedFolder))
-	local out = {} --: is(out, List(joined_sessions.MovedFolder))
-	for _, folder in ipairs(folders) do
-		local before, now = paths.join(folder, earlier_name.EARLIER), paths.join(folder, earlier_name.NAME)
-		if files.find_file_type(now) and files.is_free(before) then out[#out + 1] = { moved_from = before, moved_to = now } end
-	end
-	return out
-end
-
-function M.lead_on(files, taking, state, own, others)
-	--: is(files, on_disk.Files); is(taking, stand_ins.StandIns); is(state, String); is(own, List(own_places.AppFolder)); is(others, List(joined_sessions.MovedFolder))
+function M.lead_on(files, taking, state, own)
+	--: is(files, on_disk.Files); is(taking, stand_ins.StandIns); is(state, String); is(own, List(own_places.AppFolder))
 	--: returns()
 	local all_moved = M.list_moved_folders(taking, own)
-	for _, one in ipairs(others) do all_moved[#all_moved + 1] = one end
 	local function change(name, now)
 		--: is(name, String); is(now, Function({ String }, { String }))
 		--: returns()
@@ -73,8 +58,7 @@ function M.lead_on(files, taking, state, own, others)
 	end
 	for _, name in ipairs({ SESSION, NEWER_SESSION }) do change(name, function(text) return joined_sessions.steps_at(text, all_moved) end) end
 	-- Drafts are found by their folder, so those of the folder itself are followed into its stand-in too. Things in the data folder can be read where they were.
-	local all = { unpack(all_moved) }
- --: is(all, List(joined_sessions.MovedFolder))
+	local all = { unpack(all_moved) } --: is(all, List(joined_sessions.MovedFolder))
 	for _, place in ipairs(own) do if place.place_path == state and place.is_stand_in then all[#all + 1] = { moved_from = place.stands_for, moved_to = state } end end
 	change(KEPT, function(text) return joined_sessions.update_reference_paths(text, joined_sessions.led(all)) end)
 end
@@ -95,7 +79,7 @@ local function text_in(bytes)
 	return journals.new(disk, function() end):text(1)
 end
 
-function M.migrate_fallback_folder(o, folder, stand_in, places)
+function M.merge_fallback_folder(o, folder, stand_in, places)
 	--: is(o, abilities.Computer); is(folder, String); is(stand_in, String); is(places, List(joined_sessions.MovedFolder))
 	--: returns(Optional(List(String)), Optional(String))
 	local files, taking, tells = o.files, stand_ins.new(o.files, o.memory.view), {} --: is(tells, List(String))

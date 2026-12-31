@@ -386,7 +386,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					told_schema()
 				end)
 			end
-			-- In the text view, a Helper reads the text. read: what it has read last. described: what the tree goes by.
+			-- In the text view, a LanguageAssistant reads the text. read: what it has read last. described: what the tree goes by.
 			local read, described, remove_helper = nil, nil, nil --: is(read, Optional(language.Doc)); is(described, Optional(descriptions.Description)); is(remove_helper, Optional(Function({}, {})))
 			local function help_with_text(so)
 				--: is(so, Boolean)
@@ -395,7 +395,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				remove_helper, read = nil, nil
 				if remove then remove() end
 				if not so or around.is_derived then return end
-				remove_helper = text_help(around, tools, text.field, "data"):add_helper(helping.new({ event_loop = tools, description = function(_, doc)
+				remove_helper = text_help(around, tools, text.field, "data"):add_assistant(helping.new({ event_loop = tools, description = function(_, doc)
 					if read ~= doc then
 						read = doc
 						-- It may name another schema now.
