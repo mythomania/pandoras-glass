@@ -129,7 +129,7 @@ for how, said in pairs(BAD) do
 		end
 		eq(field:get_text(), ("x"):rep(30) .. "one two\n", "what was typed")
 		eq(longest < 250, true, "typing waited " .. longest .. " ms")
-		for _, command in ipairs({ "go_to_definition", "list_uses", "go_to_definition", "explain", "complete", "go_to_definition", "list_uses", "go_to_definition" }) do
+		for _, command in ipairs({ "go_to_definition", "list_uses", "go_to_definition", "show_explanation", "show_completions", "go_to_definition", "list_uses", "go_to_definition" }) do
 			local count = #heard
 			help[command](help)
 			if said ~= "" then

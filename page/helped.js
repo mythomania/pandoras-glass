@@ -5,7 +5,7 @@ import * as looks from "./ui/style_sheets.js";
 import { lay_over, places_in, put_behind } from "./colored.js";
 import { foreign_elements } from "./browser_client/dom_update.js";
 /** @import { Choice, Part, Problem, TextHelping } from "./pdog/text_helping.js" */
-/** @import { Colors } from "./ui/marking_menu.js" */
+/** @import { ControlColors } from "./ui/marking_menu.js" */
 /** @import { Operation, Result } from "./results.js" */
 
 /**
@@ -15,7 +15,7 @@ import { foreign_elements } from "./browser_client/dom_update.js";
  * @property {string} name
  * @property {(act: (helping: TextHelping) => Operation) => Operation} ask
  * @property {() => { problems: boolean, completion: boolean, explanations: boolean }} wants
- * @property {() => Colors} colors
+ * @property {() => ControlColors} colors
  */
 /** A problem, with UTF-16 positions. @typedef {{ from: number, to: number, kind: string, message: string }} Found */
 /**
