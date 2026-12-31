@@ -62,19 +62,19 @@ local function add_slide_adjustments(adjust)
 	return out
 end
 
-local function create_popup_placement(place, w, h, after)
-	--: is(place, AttachedPopupPlacement); is(w, Number); is(h, Number); is(after, Number)
+local function create_popup_placement(placement, width, height, after)
+	--: is(placement, AttachedPopupPlacement); is(width, Number); is(height, Number); is(after, Number)
 	--: returns(popups.PopupPlacement)
-	return { reserved_right_px = ceil(after), rect = place.anchor_rect, w = max(1, ceil(w)) + ceil(after), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.offset_x, dy = place.offset_y, constraint_adjustments = add_slide_adjustments(place.constraint_adjustments), is_pointer_transparent = place.is_pointer_transparent, grab = false, is_translucent = true }
+	return { reserved_right_px = ceil(after), rect = placement.anchor_rect, w = max(1, ceil(width)) + ceil(after), h = max(1, ceil(height)), anchor = placement.anchor, gravity = placement.gravity, dx = placement.offset_x, dy = placement.offset_y, constraint_adjustments = add_slide_adjustments(placement.constraint_adjustments), is_pointer_transparent = placement.is_pointer_transparent, grab = false, is_translucent = true }
 end
 
 -- Returns nil and an error message if the popup can't be opened.
 -- The popup is never larger than the available size on the screen of the window. The content is laid out in this width, and clipped where
 -- it's still larger. Content that can be longer has to scroll by itself, like the panel of ui.chooser.
-function M.open(o)
-	--: is(o, AttachedPopupOptions)
+function M.open(options)
+	--: is(options, AttachedPopupOptions)
 	--: returns(Optional(AttachedPopup), Optional(String))
-	local win = o.window
+	local win = options.window
 	local wants = { w = 1, h = 1 }
 	-- w: the width that the popup keeps, in logical pixels, nil if it can change.
 	local held = { w = nil } --: is(held, { w = Optional(Number) })
@@ -102,19 +102,19 @@ function M.open(o)
 		wants.w, wants.h = min(max(w, width), most_w or math.huge), min(h, most_h or math.huge)
 		return held.w or room.width, room.height or h
 	end } --: is(cut, elements.LayoutManager)
-	local inner = { discriminator = "group", layout_manager = cut, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { elements.create_part("near", o.create_content) } } --: is(inner, elements.Element)
-	local ui = element_tree.new({ should_focus_first_element = false, person = o.user_preferences, ui_state = o.ui_state, width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = win.scale,
+	local inner = { discriminator = "group", layout_manager = cut, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { elements.create_part("near", options.create_content) } } --: is(inner, elements.Element)
+	local ui = element_tree.new({ should_focus_first_element = false, person = options.user_preferences, ui_state = options.ui_state, width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = win.scale,
 		create_root_element = function() return { discriminator = "group", layout_manager = arrange, children = { inner } } end })
 	ui:update()
-	local popup, error_message = win:open_popup(create_popup_placement(o.placement, wants.w * win.scale, wants.h * win.scale, 0))
+	local popup, error_message = win:open_popup(create_popup_placement(options.placement, wants.w * win.scale, wants.h * win.scale, 0))
 	if not popup then
 		-- Otherwise, what the content has read would keep notifying it, and the whole window would stay in memory.
 		ui:close()
 		return nil, error_message
 	end
-	local input = input_handlers.new(ui, o.now_ms, { set_text = o.copy_text, read_text = function(which, fn) win:read_clipboard_text(which, fn) end })
+	local input = input_handlers.new(ui, options.now_ms, { set_text = options.copy_text, read_text = function(which, fn) win:read_clipboard_text(which, fn) end })
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
-	return setmetatable({ ui = ui, input = input, popup = popup, window = win, options = o, preferred_size = wants, w = wants.w, h = wants.h, placement = o.placement, trailing_space_px = 0, placement_requested_at_ms = o.now_ms(), is_closed = false, is_pointer_inside = false, held_width = held }, AttachedPopup)
+	return setmetatable({ ui = ui, input = input, popup = popup, window = win, options = options, preferred_size = wants, w = wants.w, h = wants.h, placement = options.placement, trailing_space_px = 0, placement_requested_at_ms = options.now_ms(), is_closed = false, is_pointer_inside = false, held_width = held }, AttachedPopup)
 end
 
 local function update_cursor(self)
@@ -124,50 +124,50 @@ local function update_cursor(self)
 end
 
 -- Returns whether the event was for this popup.
-function AttachedPopup:handle_event(e)
-	--: is(e, windows.WindowEvent)
+function AttachedPopup:handle_event(event)
+	--: is(event, windows.WindowEvent)
 	--: returns(Boolean)
 	local popup, input, tell = self.popup, self.input, self.options.on_pointer_event
-	if self.is_closed or e.discriminator == "key" or e.discriminator == "key_up" or e.discriminator == "modifier" or e.discriminator == "ime" or e.discriminator == "close" or e.discriminator == "focus" or e.discriminator == "decoration" then return false end
+	if self.is_closed or event.discriminator == "key" or event.discriminator == "key_up" or event.discriminator == "modifier" or event.discriminator == "ime" or event.discriminator == "close" or event.discriminator == "focus" or event.discriminator == "decoration" then return false end
 	-- The window handles drags and touches, also those over the popup.
-	if e.discriminator == "drag" or e.discriminator == "touch_down" or e.discriminator == "touch_move" or e.discriminator == "touch_up" or e.discriminator == "touch_cancel" then return false end
-	if e.popup ~= popup then return false end
+	if event.discriminator == "drag" or event.discriminator == "touch_down" or event.discriminator == "touch_move" or event.discriminator == "touch_up" or event.discriminator == "touch_cancel" then return false end
+	if event.popup ~= popup then return false end
 	local left, top = popup:get_position()
 	local function told(what, x, y)
 		--: is(what, String); is(x, Number); is(y, Number)
 		--: returns(Boolean)
-		return tell ~= nil and tell(what, (left + x) / self.window.scale, (top + y) / self.window.scale, e)
+		return tell ~= nil and tell(what, (left + x) / self.window.scale, (top + y) / self.window.scale, event)
 	end
-	if e.discriminator == "popup_done" then self.is_closed = true
-	elseif e.discriminator == "resize" then self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
-	elseif e.discriminator == "pointer_move" then
+	if event.discriminator == "popup_done" then self.is_closed = true
+	elseif event.discriminator == "resize" then self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
+	elseif event.discriminator == "pointer_move" then
 		local is_new = not self.is_pointer_inside
 		self.is_pointer_inside = true
-		if is_new then told("enter", e.x, e.y) end
-		if not told("move", e.x, e.y) then
-			input:move_pointer(e.x / popup.scale, e.y / popup.scale)
+		if is_new then told("enter", event.x, event.y) end
+		if not told("move", event.x, event.y) then
+			input:move_pointer(event.x / popup.scale, event.y / popup.scale)
 			update_cursor(self)
 		end
-	elseif e.discriminator == "pointer_leave" then
+	elseif event.discriminator == "pointer_leave" then
 		self.is_pointer_inside = false
 		told("leave", 0, 0)
 		input:leave_window()
-	elseif e.discriminator == "pointer_button" then
-		if told(e.is_pressed and "press" or "release", e.x, e.y) then return true end
-		local x, y, name = e.x / popup.scale, e.y / popup.scale, BUTTON_NAMES[e.button]
-		local how = { device = "mouse", is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, time_ms = e.time_ms } --: is(how, input_handlers.PointerModifiers)
-		if name and e.is_pressed then input:press_button(x, y, name, how) elseif name then input:release_button(x, y, name) end
-	elseif e.discriminator == "scroll" then
-		input:scroll_wheel(e.x / popup.scale, e.y / popup.scale, e.steps_y and e.steps_y * WHEEL_STEP_PX or e.dy / popup.scale, e.steps_x and e.steps_x * WHEEL_STEP_PX or e.dx / popup.scale)
+	elseif event.discriminator == "pointer_button" then
+		if told(event.is_pressed and "press" or "release", event.x, event.y) then return true end
+		local x, y, name = event.x / popup.scale, event.y / popup.scale, BUTTON_NAMES[event.button]
+		local modifiers = { device = "mouse", is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, time_ms = event.time_ms } --: is(modifiers, input_handlers.PointerModifiers)
+		if name and event.is_pressed then input:press_button(x, y, name, modifiers) elseif name then input:release_button(x, y, name) end
+	elseif event.discriminator == "scroll" then
+		input:scroll_wheel(event.x / popup.scale, event.y / popup.scale, event.steps_y and event.steps_y * WHEEL_STEP_PX or event.dy / popup.scale, event.steps_x and event.steps_x * WHEEL_STEP_PX or event.dx / popup.scale)
 	else return true end
 	return true
 end
 
 -- Returns whether the content handled the key.
-function AttachedPopup:handle_key(e)
-	--: is(e, controls.Key)
+function AttachedPopup:handle_key(key_event)
+	--: is(key_event, controls.Key)
 	--: returns(Boolean)
-	return self.input:press_key(e)
+	return self.input:press_key(key_event)
 end
 
 function AttachedPopup:cancel_selection_frame_or_painting()
@@ -204,13 +204,13 @@ function AttachedPopup:add_backdrop_areas(out)
 	end
 end
 
-function AttachedPopup:set_placement(place)
-	--: is(place, AttachedPopupPlacement)
+function AttachedPopup:set_placement(placement)
+	--: is(placement, AttachedPopupPlacement)
 	--: returns()
-	self.placement, self.placement_requested_at_ms = place, self.options.now_ms()
+	self.placement, self.placement_requested_at_ms = placement, self.options.now_ms()
 	local after, most = self.trailing_space_px, self.window:get_available_size()
 	if most then after = max(0, min(after, most - self.w)) end
-	self.popup:move(create_popup_placement(place, self.w * self.window.scale, self.h * self.window.scale, after * self.window.scale))
+	self.popup:move(create_popup_placement(placement, self.w * self.window.scale, self.h * self.window.scale, after * self.window.scale))
 end
 
 -- Returns whether get_box() returns the current box, and not one from before the popup was moved.

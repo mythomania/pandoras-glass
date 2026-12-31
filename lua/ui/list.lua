@@ -41,10 +41,10 @@ local huge = math.huge
 local ListBox = {}
 ListBox.__index = ListBox
 
-function M.new(o)
-	--: is(o, ListBoxOptions)
+function M.new(options)
+	--: is(options, ListBoxOptions)
 	--: returns(ListBox)
-	return setmetatable({ list_options = o, type_ahead = type_ahead.new(), is_focus_requested = false, keys_selected_before_frame = {} }, ListBox)
+	return setmetatable({ list_options = options, type_ahead = type_ahead.new(), is_focus_requested = false, keys_selected_before_frame = {} }, ListBox)
 end
 
 local function get_current_active_key(self)
@@ -80,9 +80,9 @@ local function select_range_to(self, key)
 end
 
 -- by: how many items to move from the active one, or from before the first one if is_from_start is true.
-local function move_active_item(self, e, is_from_start, by)
+local function move_active_item(self, key_event, is_from_start, by)
 	--: is(self, ListBox)
-	--: is(e, controls.Key)
+	--: is(key_event, controls.Key)
 	--: is(is_from_start, Boolean)
 	--: is(by, Number)
 	--: returns()
@@ -92,7 +92,7 @@ local function move_active_item(self, e, is_from_start, by)
 	if not is_from_start then from = get_current_active_key(self) end
 	self.list_options.source_queries.find_key_at_delta(from, by, function(key)
 		if not key then return end
-		if e.is_shift_pressed then select_range_to(self, key) elseif e.is_ctrl_pressed then choice:set_active_key(key) else choice:set_selected_keys_and_activate_first({ key }) end
+		if key_event.is_shift_pressed then select_range_to(self, key) elseif key_event.is_ctrl_pressed then choice:set_active_key(key) else choice:set_selected_keys_and_activate_first({ key }) end
 	end)
 end
 
@@ -108,41 +108,41 @@ function ListBox:list_selected_keys()
 		return item_queries.create_immediate_queries(self.list_options.item_source).list_existing_keys(list_individually_selected_keys(self))
 end
 
-local function handle_key(self, e)
+local function handle_key(self, key_event)
 	--: is(self, ListBox)
-	--: is(e, controls.Key)
+	--: is(key_event, controls.Key)
 	--: returns(Boolean)
 	local first = self.list_options.on_key_before_list
-	if first and first(e) then return true end
+	if first and first(key_event) then return true end
 	-- Lists don't use Alt. The elements around the list receive these keys, such as Alt+Up for the parent folder.
-	if e.is_alt_pressed then return false end
+	if key_event.is_alt_pressed then return false end
 	local o = self.list_options
-	local choice, turn, by, other, typed = o.list_selection, o.source_queries.run_after_pending_queries, e.item_delta, o.on_unhandled_key, type_ahead.typed_text_from_key_event(e)
+	local choice, turn, by, other, typed = o.list_selection, o.source_queries.run_after_pending_queries, key_event.item_delta, o.on_unhandled_key, type_ahead.typed_text_from_key_event(key_event)
 	if by then
 		turn(function()
-			local now = e.compute_item_delta_from and e.compute_item_delta_from(get_current_active_key(self)) or by
-			if now ~= 0 then move_active_item(self, e, false, now) end
+			local now = key_event.compute_item_delta_from and key_event.compute_item_delta_from(get_current_active_key(self)) or by
+			if now ~= 0 then move_active_item(self, key_event, false, now) end
 		end)
-	elseif e.key_name == "home" then turn(function() move_active_item(self, e, true, 1) end)
-	elseif e.key_name == "end" then turn(function() move_active_item(self, e, true, huge) end)
-	elseif e.is_ctrl_pressed and e.key_name == "a" then
+	elseif key_event.key_name == "home" then turn(function() move_active_item(self, key_event, true, 1) end)
+	elseif key_event.key_name == "end" then turn(function() move_active_item(self, key_event, true, huge) end)
+	elseif key_event.is_ctrl_pressed and key_event.key_name == "a" then
 		o.source_queries.list_all_keys(function(keys) choice:set_selected_keys(keys) end)
-	elseif e.key_name == "enter" and not e.is_repeat then
+	elseif key_event.key_name == "enter" and not key_event.is_repeat then
 		turn(function()
 			o.source_queries.list_existing_keys(list_individually_selected_keys(self), function(keys)
 				if #keys > 0 then o.open_items(keys) end
 			end)
 		end)
-	elseif e.text == " " and (e.is_ctrl_pressed or e.is_shift_pressed or not self.type_ahead:is_typing(e.time_ms)) then
+	elseif key_event.text == " " and (key_event.is_ctrl_pressed or key_event.is_shift_pressed or not self.type_ahead:is_typing(key_event.time_ms)) then
 		turn(function()
 			local active = get_current_active_key(self)
 			if not active then return end
-			if e.is_shift_pressed then select_range_to(self, active) elseif e.is_ctrl_pressed then choice:toggle_key(active) else choice:set_selected_keys_and_activate_first({ active }) end
+			if key_event.is_shift_pressed then select_range_to(self, active) elseif key_event.is_ctrl_pressed then choice:toggle_key(active) else choice:set_selected_keys_and_activate_first({ active }) end
 		end)
-	elseif e.key_name == "escape" and not o.should_open_on_single_press and choice.selected_count > 0 then turn(function() choice:set_selected_keys({}) end)
-	elseif other and other(e) then return true
+	elseif key_event.key_name == "escape" and not o.should_open_on_single_press and choice.selected_count > 0 then turn(function() choice:set_selected_keys({}) end)
+	elseif other and other(key_event) then return true
 	elseif typed then
-		local text, later = self.type_ahead:add_typed_text(typed, e.time_ms)
+		local text, later = self.type_ahead:add_typed_text(typed, key_event.time_ms)
 		turn(function()
 			o.source_queries.find_next_by_name_prefix(text, get_current_active_key(self), later, function(found)
 				if found then choice:set_selected_keys_and_activate_first({ found }) end

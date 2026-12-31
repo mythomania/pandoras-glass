@@ -24,9 +24,9 @@ function M.list_inner_controls(text_editor, width)
 	if not comparison then
 		local folding = text_editor.folding
 		for _, fold in ipairs(folding and folding:folds() or {}) do
-			local is = { role = "button", name = (fold.lines == 1 and "1 folded line" or ("%d folded lines"):format(fold.lines)) .. ", " .. format_line_range(parts:line_number(fold.start_byte), fold.lines),
-				press = function() if folding then folding:unfold(fold.start_byte - 1) end end } --: is(is, controls.ControlProperties)
-			inner_controls[#inner_controls + 1] = { key = ("fold %d"):format(fold.start_byte), control = is, box = nil }
+			local control = { role = "button", name = (fold.lines == 1 and "1 folded line" or ("%d folded lines"):format(fold.lines)) .. ", " .. format_line_range(parts:line_number(fold.start_byte), fold.lines),
+				press = function() if folding then folding:unfold(fold.start_byte - 1) end end } --: is(control, controls.ControlProperties)
+			inner_controls[#inner_controls + 1] = { key = ("fold %d"):format(fold.start_byte), control = control, box = nil }
 		end
 		return inner_controls
 	end
@@ -46,13 +46,13 @@ function M.list_inner_controls(text_editor, width)
 			if region.before_end_byte > region.from_before then
 				local text = comparison:base_text(region)
 				if #text > MAX_ANNOUNCED_BYTES then text = text:sub(1, MAX_ANNOUNCED_BYTES):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
-				local is = { role = "deletion", name = ("Removed before line %d: %s"):format(line, text) } --: is(is, controls.ControlProperties)
-				inner_controls[#inner_controls + 1] = { key = "removed " .. key, control = is, box = boxes[key] }
+				local control = { role = "deletion", name = ("Removed before line %d: %s"):format(line, text) } --: is(control, controls.ControlProperties)
+				inner_controls[#inner_controls + 1] = { key = "removed " .. key, control = control, box = boxes[key] }
 			end
 			if region.after_end_byte > region.from_after then
 				local last = piece_tree.get_text_range(content, region.after_end_byte - 1, region.after_end_byte) == "\n" and region.after_end_byte - 1 or region.after_end_byte
-				local is = { role = "insertion", name = "Added " .. format_line_range(line, parts:line_number(last) - line + 1) } --: is(is, controls.ControlProperties)
-				inner_controls[#inner_controls + 1] = { key = "added " .. key, control = is, box = nil }
+				local control = { role = "insertion", name = "Added " .. format_line_range(line, parts:line_number(last) - line + 1) } --: is(control, controls.ControlProperties)
+				inner_controls[#inner_controls + 1] = { key = "added " .. key, control = control, box = nil }
 			end
 			next_region = next_region + 1
 			region = regions[next_region]
@@ -62,10 +62,10 @@ function M.list_inner_controls(text_editor, width)
 		local count = tonumber(row.name:match("^fold (%d+)") or 0) or 0
 		if count > 0 then
 			add_regions(row.start_byte)
-			local is = { role = "button", name = (count == 1 and "1 unchanged line" or ("%d unchanged lines"):format(count)) .. ", " .. format_line_range(parts:line_number(row.start_byte), count),
+			local control = { role = "button", name = (count == 1 and "1 unchanged line" or ("%d unchanged lines"):format(count)) .. ", " .. format_line_range(parts:line_number(row.start_byte), count),
 				press = function() comparison:unfold(row.start_byte) end }
-			--: is(is, controls.ControlProperties)
-			inner_controls[#inner_controls + 1] = { key = row.name, control = is, box = boxes[row.name] }
+			--: is(control, controls.ControlProperties)
+			inner_controls[#inner_controls + 1] = { key = row.name, control = control, box = boxes[row.name] }
 		end
 	end
 	add_regions(math.huge)

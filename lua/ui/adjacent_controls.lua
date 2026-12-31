@@ -110,16 +110,16 @@ local function compute_placement(self, control, before, above, span, how, no_roo
 	return self.options.compute_popup_placement(control, nil, above, no_room, how == "back" and above and unite_rects(above, span) or span, how == "back")
 end
 
-local function has_different_placement(one, place)
-	--: is(one, PlacedPopup); is(place, attached_popup.AttachedPopupPlacement)
+local function has_different_placement(placed_popup, placement)
+	--: is(placed_popup, PlacedPopup); is(placement, attached_popup.AttachedPopupPlacement)
 	--: returns(Boolean)
-	return one.offset_x ~= (place.offset_x or 0) or one.offset_y ~= (place.offset_y or 0) or one.gravity ~= place.gravity
+	return placed_popup.offset_x ~= (placement.offset_x or 0) or placed_popup.offset_y ~= (placement.offset_y or 0) or placed_popup.gravity ~= placement.gravity
 end
 
-function M.new(o)
-	--: is(o, AdjacentControlsOptions)
+function M.new(options)
+	--: is(options, AdjacentControlsOptions)
 	--: returns(AdjacentControls)
-	local self = setmetatable({ options = o, popups_by_key = {}, is_pointer_over_content = false, hovered_control_key = nil, pointer_changed_at_ms = 0, is_shown_by_request = false, is_hidden = false, pressed_control = nil, are_controls_visible = false, is_hidden_until_pointer_moves = false, had_open_popup = false, controls = {}, placed_controls = {}, row_boxes = {}, undrawn_rows = {}, frozen_row = nil, next_refresh_at_ms = 0, is_refresh_pending = false }, AdjacentControls)
+	local self = setmetatable({ options = options, popups_by_key = {}, is_pointer_over_content = false, hovered_control_key = nil, pointer_changed_at_ms = 0, is_shown_by_request = false, is_hidden = false, pressed_control = nil, are_controls_visible = false, is_hidden_until_pointer_moves = false, had_open_popup = false, controls = {}, placed_controls = {}, row_boxes = {}, undrawn_rows = {}, frozen_row = nil, next_refresh_at_ms = 0, is_refresh_pending = false }, AdjacentControls)
 	-- row_boxes, undrawn_rows: the `spans` and `waits` of the last update().
 	--: is(self.row_boxes, Map(String, popups.Rect)); is(self.undrawn_rows, Set(String))
 	--: is(self.controls, List(AdjacentControl)); is(self.placed_controls, List(AdjacentControl)); is(self.frozen_row, Optional(FrozenRow)); is(self.next_refresh_at_ms, Number)
@@ -160,11 +160,11 @@ local function freeze_row(self, key)
 		return
 	end
 	release_row(self)
-	local new = { row_key = row, control_keys = {}, last_controls = {}, pointer_left_at_ms = nil } --: is(new, FrozenRow)
+	local frozen_row = { row_key = row, control_keys = {}, last_controls = {}, pointer_left_at_ms = nil } --: is(frozen_row, FrozenRow)
 	for _, control in ipairs(self.placed_controls) do
-		if get_row_key(control) == row and self.popups_by_key[control.key] then new.control_keys[#new.control_keys + 1], new.last_controls[control.key] = control.key, control end
+		if get_row_key(control) == row and self.popups_by_key[control.key] then frozen_row.control_keys[#frozen_row.control_keys + 1], frozen_row.last_controls[control.key] = control.key, control end
 	end
-	self.frozen_row = new
+	self.frozen_row = frozen_row
 end
 
 -- Returns the controls to place. For the row that contains the pointer, these are the existing ones in their order, followed only by the
@@ -241,8 +241,8 @@ local function create_pointer_callback(self, key)
 	--: is(self, AdjacentControls)
 	--: is(key, String)
 	--: returns(attached_popup.PointerEventCallback)
-	return function(what, x, y, e)
-		--: is(e, windows.WindowEvent)
+	return function(what, x, y, event)
+		--: is(event, windows.WindowEvent)
 		local pressed = self.pressed_control
 		if what == "enter" or what == "leave" then
 			if what == "enter" then self.hovered_control_key, self.pointer_changed_at_ms = key, self.options.now_ms()
@@ -255,9 +255,9 @@ local function create_pointer_callback(self, key)
 			if what == "move" then self.options.on_pointer_event("over", key, x, y) end
 			return false
 		end
-		if what == "press" and e.discriminator == "pointer_button" and e.button == 1 then
-			local new = { key = key, x = x, y = y, is_dragged = false } --: is(new, PressedControl)
-			self.pressed_control = new
+		if what == "press" and event.discriminator == "pointer_button" and event.button == 1 then
+			local pressed_control = { key = key, x = x, y = y, is_dragged = false } --: is(pressed_control, PressedControl)
+			self.pressed_control = pressed_control
 			self.options.on_pointer_event("press", key, x, y)
 			return true
 		elseif what == "press" then return true
@@ -299,11 +299,11 @@ function AdjacentControls:add_backdrop_areas(out)
 end
 
 -- Returns whether the event was for one of the controls.
-function AdjacentControls:handle_event(e)
-	--: is(e, windows.WindowEvent)
+function AdjacentControls:handle_event(event)
+	--: is(event, windows.WindowEvent)
 	--: returns(Boolean)
 	for _, one in pairs(self.popups_by_key) do
-		if one.popup:handle_event(e) then return true end
+		if one.popup:handle_event(event) then return true end
 	end
 	return false
 end
@@ -430,8 +430,8 @@ function AdjacentControls:update()
 				local near = self.options.open_popup(control, place, create_pointer_callback(self, control.key))
 				if near then
 					is_new[row] = true
-					local new = { inner_row_y = above and above.y, inner_row_height = above and above.h, has_no_room_below = no_room, line_start = how, is_position_final = false, was_drawn = false, popup = near, placement = control.placement, offset_x = place.offset_x or 0, offset_y = place.offset_y or 0, gravity = place.gravity } --: is(new, PlacedPopup)
-					there = new
+					local placed_popup = { inner_row_y = above and above.y, inner_row_height = above and above.h, has_no_room_below = no_room, line_start = how, is_position_final = false, was_drawn = false, popup = near, placement = control.placement, offset_x = place.offset_x or 0, offset_y = place.offset_y or 0, gravity = place.gravity } --: is(placed_popup, PlacedPopup)
+					there = placed_popup
 					self.popups_by_key[control.key] = there
 				end
 			end

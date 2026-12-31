@@ -399,13 +399,13 @@ end
 function Field:list_mark_locations(marks, max_bytes)
 	--: is(marks, List(syntax_highlighter.HighlightedRange)); is(max_bytes, Number)
 	--: returns(List(LocatedTextRange))
-	local content, out = self.edited_text.content, {} --: is(out, List(LocatedTextRange))
+	local content, located_text_ranges = self.edited_text.content, {} --: is(located_text_ranges, List(LocatedTextRange))
 	for i, mark in ipairs(marks) do
 		local text = piece_tree.get_text_range(content, mark.from_byte, math.min(mark.to_byte, mark.from_byte + max_bytes)):gsub("%s+$", "")
 		local place = { from_byte = mark.from_byte, to_byte = mark.from_byte + #text, text = text } --: is(place, QuotedTextRange)
-		out[i] = { text_range = place, line_number = (piece_tree.measure_before(content, mark.from_byte, piece_tree.lines)[1] or 0) + 1 }
+		located_text_ranges[i] = { text_range = place, line_number = (piece_tree.measure_before(content, mark.from_byte, piece_tree.lines)[1] or 0) + 1 }
 	end
-	return out
+	return located_text_ranges
 end
 
 -- Selects a range and requests the focus. If its text has changed, selects the nearest place with the original text, or moves the caret

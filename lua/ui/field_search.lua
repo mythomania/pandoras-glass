@@ -282,8 +282,8 @@ function M.new(text_field, timer_queue)
 
 	local editing = { is_option_enabled = options, set_option = check, start_at_caret = function() start = (on:selection()) end, create_caret_restorer = leaves, get_selected_text = selected, can_replace = function() return text_field:is_editable() end, replace_current_match = replace,
 		replace_all = replace_all, go_to_line = go_to_line, count_lines = count_lines }  --: is(editing, search_bars.EditableContent)
-	local own = { set_search_text = find, move_by_matches = go, get_state = state, editable_content = editing } --: is(own, search_bars.SearchableContent)
-	return own
+	local searchable_content = { set_search_text = find, move_by_matches = go, get_state = state, editable_content = editing } --: is(searchable_content, search_bars.SearchableContent)
+	return searchable_content
 end
 
 return M

@@ -151,9 +151,9 @@ end
 
 function PlaneView:create_saved_state()
 	--: returns(SavedPlaneView)
-	local out = { fit_mode = self.fit_mode, scale = self.scale }
-	--: is(out, SavedPlaneView)
-	return out
+	local saved_plane_view = { fit_mode = self.fit_mode, scale = self.scale }
+	--: is(saved_plane_view, SavedPlaneView)
+	return saved_plane_view
 end
 
 -- Returns how many logical pixels a unit of the plane is.
@@ -164,11 +164,11 @@ function PlaneView:get_scale()
 end
 
 -- "cover" and "original" also center the plane until the user scrolls.
-function PlaneView:set_fit_mode(how)
-	--: is(how, PlaneFitMode)
+function PlaneView:set_fit_mode(fit_mode)
+	--: is(fit_mode, PlaneFitMode)
 	--: returns()
-	self.fit_mode, self.zoom_center = how, nil
-	self.is_centered, self.last_position = how == "cover" or how == "original" or self.fitted_area ~= nil, nil
+	self.fit_mode, self.zoom_center = fit_mode, nil
+	self.is_centered, self.last_position = fit_mode == "cover" or fit_mode == "original" or self.fitted_area ~= nil, nil
 	self.changes:record_change("wanted")
 end
 
@@ -184,10 +184,10 @@ end
 
 -- Sets the mode that reset_zoom() uses if zooming doesn't resize the window. If it isn't "whole", scroll bars cover the plane instead of
 -- taking up space.
-function PlaneView:set_default_fit_mode(how)
-	--: is(how, PlaneFitMode)
+function PlaneView:set_default_fit_mode(fit_mode)
+	--: is(fit_mode, PlaneFitMode)
 	--: returns()
-	self.default_fit_mode = how
+	self.default_fit_mode = fit_mode
 end
 
 -- Sets a window that zooming also resizes, until it fills the screen. nil: zooming doesn't resize the window.
@@ -227,9 +227,9 @@ local function compute_window_for_zoom(self, zooming, room)
 	local by, width, height = new / scale, self.content_width * new, self.content_height * new
 	local x, w, left = compute_window_axis(zooming.x or view_size.width / 2, self.left, by, width, view_size.width, self.content_width * scale, room.x, room.x + room.w, not zooming.should_fit_whole_plane)
 	local y, h, top = compute_window_axis(zooming.y or view_size.height / 2, self.top, by, height, view_size.height, self.content_height * scale, room.y, room.y + room.h, not zooming.should_fit_whole_plane)
-	local wanted = { scale = new, left = left, top = top, width = w, height = h, shows_whole_plane = width <= w + 1 and height <= h + 1 } --: is(wanted, RequestedView)
+	local requested_view = { scale = new, left = left, top = top, width = w, height = h, shows_whole_plane = width <= w + 1 and height <= h + 1 } --: is(requested_view, RequestedView)
 	local box = { x = x, y = y, w = w, h = h } --: is(box, popups.Rect)
-	return wanted, box
+	return requested_view, box
 end
 
 -- Asks the window for the size that the pending zoom needs.
@@ -247,14 +247,14 @@ function PlaneView:zoom_window(frame)
 		--: is(room, popups.Rect)
 		local zooming = taken()
 		if not zooming then return nil end
-		local wanted, box = compute_window_for_zoom(self, zooming, room)
+		local requested_view, box = compute_window_for_zoom(self, zooming, room)
 		if box.x == 0 and box.y == 0 and box.w == self.view_size.width and box.h == self.view_size.height then
 			self:zoom_without_resizing(zooming)
 			return nil
 		end
-		self.requested_view = wanted
+		self.requested_view = requested_view
 		frame.schedule_after(RESIZE_TIMEOUT_MS, function()
-			if self.requested_view ~= wanted then return end
+			if self.requested_view ~= requested_view then return end
 			-- The window didn't get the requested size, or the size is the same as before.
 			self.requested_view = nil
 			self:zoom_without_resizing(zooming)
@@ -283,8 +283,8 @@ function PlaneView:zoom_by(factor, x, y)
 	--: returns()
 	local frame, zooming = self.resizable_window, self.pending_zoom
 	if not frame or self.area_selection or not self.displayed_scale then return self:scale_by(factor, x, y) end
-	local new = { factor = (zooming and zooming.factor or 1) * factor, x = x, y = y, should_fit_whole_plane = false } --: is(new, PendingZoom)
-	self:request_zoom(new)
+	local pending_zoom = { factor = (zooming and zooming.factor or 1) * factor, x = x, y = y, should_fit_whole_plane = false } --: is(pending_zoom, PendingZoom)
+	self:request_zoom(pending_zoom)
 end
 
 -- Zooms as soon as the window has the size of the previous zoom. Does nothing without a window.
@@ -301,8 +301,8 @@ end
 function PlaneView:reset_zoom()
 	--: returns()
 	if not self.resizable_window or self.area_selection or not self.displayed_scale then return self:set_fit_mode(self.default_fit_mode) end
-	local new = { factor = 1, x = nil, y = nil, should_fit_whole_plane = true } --: is(new, PendingZoom)
-	self:request_zoom(new)
+	local pending_zoom = { factor = 1, x = nil, y = nil, should_fit_whole_plane = true } --: is(pending_zoom, PendingZoom)
+	self:request_zoom(pending_zoom)
 end
 
 -- Applies a zoom to the current window size.
@@ -384,11 +384,11 @@ local function snap_range_to_grid(from, to, step, size)
 	return from, min(size, floor((from - step.start_offset_px) / step.block_size_px + 1) * step.block_size_px + step.start_offset_px)
 end
 
-local function snap_area_to_grid(area, grid, w, h)
-	--: is(area, PlaneArea); is(grid, PlaneGrid); is(w, Number); is(h, Number)
+local function snap_area_to_grid(area, grid, width, height)
+	--: is(area, PlaneArea); is(grid, PlaneGrid); is(width, Number); is(height, Number)
 	--: returns(PlaneArea)
-	local left, right = snap_range_to_grid(area.x, area.x + area.width, grid.x, w)
-	local top, bottom = snap_range_to_grid(area.y, area.y + area.height, grid.y, h)
+	local left, right = snap_range_to_grid(area.x, area.x + area.width, grid.x, width)
+	local top, bottom = snap_range_to_grid(area.y, area.y + area.height, grid.y, height)
 	return { x = left, y = top, width = right - left, height = bottom - top }
 end
 
@@ -407,9 +407,9 @@ function PlaneView:select_area(done, area, grid, each)
 	--: is(area, Optional(PlaneArea))
 	--: returns()
 	self:cancel_area_selection()
-	local giving = { on_area_changed = each, grid = grid, on_finished = done, is_new = area == nil, area = area, first_corner = nil, drag_start = nil, area_at_drag_start = nil, gripped_edges = nil }
-	--: is(giving, AreaSelection)
-	self.area_selection = giving
+	local area_selection = { on_area_changed = each, grid = grid, on_finished = done, is_new = area == nil, area = area, first_corner = nil, drag_start = nil, area_at_drag_start = nil, gripped_edges = nil }
+	--: is(area_selection, AreaSelection)
+	self.area_selection = area_selection
 	if area then self.area_to_reveal = area end
 	self.changes:record_change("area")
 	self.changes:record_change("asks")
@@ -460,11 +460,11 @@ function PlaneView:set_pointer_move_callback(callback)
 end
 
 -- Sets the tool that handles the pointer. nil: the plane handles it.
-function PlaneView:set_tool(hand)
-	--: is(hand, Optional(PlaneTool))
+function PlaneView:set_tool(tool)
+	--: is(tool, Optional(PlaneTool))
 	--: returns()
-	self.tool, self.is_tool_active, self.tool_cursor_shape = hand, false, nil
-	if hand then self:request_focus() else self.changes:record_change("asks") end
+	self.tool, self.is_tool_active, self.tool_cursor_shape = tool, false, nil
+	if tool then self:request_focus() else self.changes:record_change("asks") end
 end
 
 -- Restores the area at the start of the drag. Must be called when the system cancels a drag.
@@ -574,61 +574,61 @@ end
 
 -- Returns the edges that a press grabs during a selection with `each`: never the middle, and none if the area covers the whole plane,
 -- because the edges would prevent the user from drawing a new area there.
-local function find_edge_grip(self, giving, at, near)
-	--: is(self, PlaneView); is(giving, AreaSelection); is(at, Point); is(near, Number)
+local function find_edge_grip(self, area_selection, at, near)
+	--: is(self, PlaneView); is(area_selection, AreaSelection); is(at, Point); is(near, Number)
 	--: returns(Optional(GrippedEdges))
-	local area = giving.area
+	local area = area_selection.area
 	if not area or area.width >= self.content_width and area.height >= self.content_height then return nil end
 	local grip = find_grip(self, area, at, near)
 	return grip and not (grip.left and grip.right and grip.top and grip.bottom) and grip or nil
 end
 
 -- Handles a drag during a selection. Returns whether it changes the area instead of scrolling the plane.
-local function handle_area_drag(self, giving, d)
+local function handle_area_drag(self, area_selection, drag_event)
 	--: is(self, PlaneView)
-	--: is(giving, AreaSelection)
-	--: is(d, controls.DragEvent)
+	--: is(area_selection, AreaSelection)
+	--: is(drag_event, controls.DragEvent)
 	--: returns(Boolean)
-	local at = point_from_view_position(self, d.x, d.y)
-	if d.is_start then
+	local at = point_from_view_position(self, drag_event.x, drag_event.y)
+	if drag_event.is_start then
 		-- An area with only its first corner can't be grabbed.
-		local area = not giving.first_corner and giving.area or nil
-		local near, each = d.device == "touch" and TOUCH_GRIP_DISTANCE_PX or GRIP_DISTANCE_PX, giving.on_area_changed
-		giving.drag_start, giving.area_at_drag_start = at, area
-		if each then giving.gripped_edges = find_edge_grip(self, giving, at, near) else giving.gripped_edges = area and find_grip(self, area, at, near) end
+		local area = not area_selection.first_corner and area_selection.area or nil
+		local near, each = drag_event.device == "touch" and TOUCH_GRIP_DISTANCE_PX or GRIP_DISTANCE_PX, area_selection.on_area_changed
+		area_selection.drag_start, area_selection.area_at_drag_start = at, area
+		if each then area_selection.gripped_edges = find_edge_grip(self, area_selection, at, near) else area_selection.gripped_edges = area and find_grip(self, area, at, near) end
 		-- The press was beside an existing area.
-		if not giving.gripped_edges and not giving.is_new and not each then giving.drag_start = nil else giving.first_corner = nil end
+		if not area_selection.gripped_edges and not area_selection.is_new and not each then area_selection.drag_start = nil else area_selection.first_corner = nil end
 	end
-	local from, was, grip = giving.drag_start, giving.area_at_drag_start, giving.gripped_edges
+	local from, was, grip = area_selection.drag_start, area_selection.area_at_drag_start, area_selection.gripped_edges
 	if not from then return false end
-	if was and grip then giving.area = move_area_edges(self, was, grip, at.x - from.x, at.y - from.y)
-	else giving.area = area_from_corners(self, from, at) or giving.on_area_changed and was or nil end
-	local area, grid = giving.area, giving.grid
-	if area and area ~= was and grid and d.is_ctrl_pressed then giving.area = snap_area_to_grid(area, grid, self.content_width, self.content_height) end
+	if was and grip then area_selection.area = move_area_edges(self, was, grip, at.x - from.x, at.y - from.y)
+	else area_selection.area = area_from_corners(self, from, at) or area_selection.on_area_changed and was or nil end
+	local area, grid = area_selection.area, area_selection.grid
+	if area and area ~= was and grid and drag_event.is_ctrl_pressed then area_selection.area = snap_area_to_grid(area, grid, self.content_width, self.content_height) end
 	self.changes:record_change("area")
-	if d.is_end then
-		giving.drag_start = nil
-		local each, new = giving.on_area_changed, giving.area
+	if drag_event.is_end then
+		area_selection.drag_start = nil
+		local each, new = area_selection.on_area_changed, area_selection.area
 		if each then
 			if new and was and (new.x ~= was.x or new.y ~= was.y or new.width ~= was.width or new.height ~= was.height) then each(new) end
-		elseif giving.is_new and not grip then self:accept_area_selection() end
+		elseif area_selection.is_new and not grip then self:accept_area_selection() end
 	end
 	return true
 end
 
-local function handle_area_press(self, giving, x, y)
+local function handle_area_press(self, area_selection, x, y)
 	--: is(self, PlaneView)
-	--: is(giving, AreaSelection)
+	--: is(area_selection, AreaSelection)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns()
-	if giving.on_area_changed then return end
-	local at, corner = point_from_view_position(self, x, y), giving.first_corner
+	if area_selection.on_area_changed then return end
+	local at, corner = point_from_view_position(self, x, y), area_selection.first_corner
 	local area = corner and area_from_corners(self, corner, at)
 	if area then
-		giving.area, giving.first_corner = area, nil
-		if giving.is_new then return self:accept_area_selection() end
-	else giving.first_corner = at end
+		area_selection.area, area_selection.first_corner = area, nil
+		if area_selection.is_new then return self:accept_area_selection() end
+	else area_selection.first_corner = at end
 	self.changes:record_change("area")
 end
 
@@ -639,28 +639,28 @@ local ALL_EDGES, BOTTOM_RIGHT_EDGES = { left = true, right = true, top = true, b
 --: is(BOTTOM_RIGHT_EDGES, GrippedEdges)
 
 -- Handles a key during a selection. Returns whether it used the key.
-local function handle_area_key(self, giving, e)
+local function handle_area_key(self, area_selection, key_event)
 	--: is(self, PlaneView)
-	--: is(giving, AreaSelection)
-	--: is(e, controls.Key)
+	--: is(area_selection, AreaSelection)
+	--: is(key_event, controls.Key)
 	--: returns(Boolean)
-	local arrow, area, scale, room = DIRECTION_BY_KEY[e.key_name or ""], giving.area, self.displayed_scale or 1, self.view_size
-	local each = giving.on_area_changed
-	if e.key_name == "escape" then
+	local arrow, area, scale, room = DIRECTION_BY_KEY[key_event.key_name or ""], area_selection.area, self.displayed_scale or 1, self.view_size
+	local each = area_selection.on_area_changed
+	if key_event.key_name == "escape" then
 		if each then return false end
 		self:cancel_area_selection()
 		return true
 	end
-	if not arrow and e.key_name ~= "enter" then return false end
+	if not arrow and key_event.key_name ~= "enter" then return false end
 	if area and not arrow then
 		if each then return false end
-		if not e.is_repeat then self:accept_area_selection() end
+		if not key_event.is_repeat then self:accept_area_selection() end
 		return true
 	end
 	if area and arrow then
-		local way, grid = max(1, floor(ARROW_KEY_DISTANCE_PX / scale + 0.5)), e.is_ctrl_pressed and giving.grid or nil
+		local way, grid = max(1, floor(ARROW_KEY_DISTANCE_PX / scale + 0.5)), key_event.is_ctrl_pressed and area_selection.grid or nil
 		-- Move by at least one line of the grid. Otherwise, the area would snap back.
-		area = move_area_edges(self, area, e.is_shift_pressed and BOTTOM_RIGHT_EDGES or ALL_EDGES, arrow.x * max(way, grid and grid.x.block_size_px or 0), arrow.y * max(way, grid and grid.y.block_size_px or 0))
+		area = move_area_edges(self, area, key_event.is_shift_pressed and BOTTOM_RIGHT_EDGES or ALL_EDGES, arrow.x * max(way, grid and grid.x.block_size_px or 0), arrow.y * max(way, grid and grid.y.block_size_px or 0))
 		if grid then area = snap_area_to_grid(area, grid, self.content_width, self.content_height) end
 	else
 		-- Start with a third of the visible part.
@@ -671,7 +671,7 @@ local function handle_area_key(self, giving, e)
 		--: is(smallest, PlaneArea)
 		area = area_from_corners(self, a, b) or smallest
 	end
-	giving.area, giving.first_corner, self.area_to_reveal = area, nil, area
+	area_selection.area, area_selection.first_corner, self.area_to_reveal = area, nil, area
 	self.changes:record_change("area")
 	self.changes:record_change("wanted")
 	if each then each(area) end
@@ -679,24 +679,24 @@ local function handle_area_key(self, giving, e)
 end
 
 -- Passes a raw pointer event to the tool. Returns whether the tool used it.
-local function pass_pointer_input_to_tool(self, hand, p)
-	--: is(self, PlaneView); is(hand, PlaneTool); is(p, controls.PointerInput)
+local function pass_pointer_input_to_tool(self, tool, pointer_input)
+	--: is(self, PlaneView); is(tool, PlaneTool); is(pointer_input, controls.PointerInput)
 	--: returns(Boolean)
 	local scale = self.displayed_scale or 1
-	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, units_per_pixel = 1 / scale, press_count = p.press_count, is_shift_pressed = p.is_shift_pressed, is_ctrl_pressed = p.is_ctrl_pressed, button = p.button or "", device = p.device } --: is(at, PlanePointerEvent)
+	local at = { x = (pointer_input.x - self.left) / scale, y = (pointer_input.y - self.top) / scale, units_per_pixel = 1 / scale, press_count = pointer_input.press_count, is_shift_pressed = pointer_input.is_shift_pressed, is_ctrl_pressed = pointer_input.is_ctrl_pressed, button = pointer_input.button or "", device = pointer_input.device } --: is(at, PlanePointerEvent)
 	local was_held, is_used = self.is_tool_active, false
-	if p.discriminator == "press" and (p.button == "left" or p.button == "middle" and hand.uses_middle_button) then
+	if pointer_input.discriminator == "press" and (pointer_input.button == "left" or pointer_input.button == "middle" and tool.uses_middle_button) then
 		self.is_tool_active, is_used = true, true
 		self:request_focus()
-		hand.on_pointer_down(at)
-	elseif was_held and p.discriminator == "release" then
+		tool.on_pointer_down(at)
+	elseif was_held and pointer_input.discriminator == "release" then
 		self.is_tool_active, is_used = false, true
-		hand.on_pointer_up(at)
-	elseif was_held and p.discriminator == "move" then
+		tool.on_pointer_up(at)
+	elseif was_held and pointer_input.discriminator == "move" then
 		is_used = true
-		hand.on_pointer_move(at)
+		tool.on_pointer_move(at)
 	end
-	local pointer = hand.get_cursor_shape(at)
+	local pointer = tool.get_cursor_shape(at)
 	if pointer ~= self.tool_cursor_shape then
 		self.tool_cursor_shape = pointer
 		self.changes:record_change("asks")
@@ -706,29 +706,29 @@ end
 
 -- Display ----------------------------------------------------------------------------------------------
 
-local function compute_scale(self, w, h, room)
+local function compute_scale(self, width, height, view_size)
 	--: is(self, PlaneView)
-	--: is(w, Number)
-	--: is(h, Number)
-	--: is(room, ViewSize)
+	--: is(width, Number)
+	--: is(height, Number)
+	--: is(view_size, ViewSize)
 	--: returns(Number)
 	local inner = self.fitted_area
-	if inner then w, h = max(1, inner.width), max(1, inner.height) end
-	if self.fit_mode == "whole" then return min(1, room.width / w, room.height / h) end
-	if self.fit_mode == "all" then return min(room.width / w, room.height / h) end
-	if self.fit_mode == "cover" then return max(room.width / w, room.height / h) end
+	if inner then width, height = max(1, inner.width), max(1, inner.height) end
+	if self.fit_mode == "whole" then return min(1, view_size.width / width, view_size.height / height) end
+	if self.fit_mode == "all" then return min(view_size.width / width, view_size.height / height) end
+	if self.fit_mode == "cover" then return max(view_size.width / width, view_size.height / height) end
 	if self.fit_mode == "original" then return 1 end
-	return self.fit_mode == "wide" and room.width / w or self.scale
+	return self.fit_mode == "wide" and view_size.width / width or self.scale
 end
 
 -- Returns the size of the whole plane in logical pixels at the scale for a view of this size. w, h: its size in units.
-function PlaneView:compute_scaled_size(w, h, room)
-	--: is(w, Number)
-	--: is(h, Number)
-	--: is(room, ViewSize)
+function PlaneView:compute_scaled_size(width, height, view_size)
+	--: is(width, Number)
+	--: is(height, Number)
+	--: is(view_size, ViewSize)
 	--: returns(Number, Number)
-	local scale = compute_scale(self, w, h, room)
-	return w * scale, h * scale
+	local scale = compute_scale(self, width, height, view_size)
+	return width * scale, height * scale
 end
 
 -- Returns the position of content on one axis: centered, or limited to the edges if it doesn't fit.
@@ -753,10 +753,10 @@ local function scroll_range_into_view(at, from, long, room)
 end
 
 -- Scrolls the active mark into view if it has changed. Must be called before update_layout().
-function PlaneView:scroll_to_active_mark(on)
-	--: is(on, PlaneContent)
+function PlaneView:scroll_to_active_mark(plane_content)
+	--: is(plane_content, PlaneContent)
 	--: returns()
-	local list = on.list_box
+	local list = plane_content.list_box
 	if not list then return end
 	local choice, pressed = list.list_options.list_selection, self.pressed_mark_key
 	local active, asked = choice:get_active_key()
@@ -765,7 +765,7 @@ function PlaneView:scroll_to_active_mark(on)
 	self.list_selection, self.last_scroll_request_id, self.pressed_mark_key = choice, asked, nil
 	-- A view with a saved position keeps it.
 	if is_new or not active or active == pressed then return end
-	for _, mark in ipairs(on.marks or {}) do
+	for _, mark in ipairs(plane_content.marks or {}) do
 		if mark.key == active then
 			local sight = { x = mark.x, y = mark.y, width = mark.width, height = mark.height }
 			--: is(sight, PlaneArea)
@@ -776,38 +776,38 @@ end
 
 -- Computes the scale and the position. w, h: the size of the plane in units. room: the size of the view. x, y: the previous position.
 -- Returns the new position from the left, from the top, and from the side where reading starts.
-function PlaneView:update_layout(w, h, room, rtl, x, y)
+function PlaneView:update_layout(w, h, view_size, rtl, x, y)
 	--: is(w, Number)
 	--: is(h, Number)
-	--: is(room, ViewSize)
+	--: is(view_size, ViewSize)
 	--: is(rtl, Boolean)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(Number, Number, Number)
-	local wanted, frame = self.requested_view, self.resizable_window
-	local has_come = wanted ~= nil and (room.width ~= self.view_size.width or room.height ~= self.view_size.height)
-	if wanted and has_come then
-		self.requested_view, self.fit_mode, self.scale, self.zoom_center = nil, wanted.shows_whole_plane and "all" or nil, wanted.scale, nil
-		x, y = rtl and room.width - wanted.left - w * wanted.scale or wanted.left, wanted.top
+	local requested_view, frame = self.requested_view, self.resizable_window
+	local has_come = requested_view ~= nil and (view_size.width ~= self.view_size.width or view_size.height ~= self.view_size.height)
+	if requested_view and has_come then
+		self.requested_view, self.fit_mode, self.scale, self.zoom_center = nil, requested_view.shows_whole_plane and "all" or nil, requested_view.scale, nil
+		x, y = rtl and view_size.width - requested_view.left - w * requested_view.scale or requested_view.left, requested_view.top
 	end
 	local put_at = self.last_position
 	-- Browsers only scroll by whole pixels.
 	if self.pending_scroll or self.area_to_reveal or not self.fit_mode or put_at and abs(x - put_at.x) + abs(y - put_at.y) > 3 then self.is_centered = false end
-	local scale, was, at, moved = compute_scale(self, w, h, room), self.displayed_scale, self.zoom_center, self.pending_scroll
+	local scale, was, at, moved = compute_scale(self, w, h, view_size), self.displayed_scale, self.zoom_center, self.pending_scroll
 	local width, height = w * scale, h * scale
 	if was and was ~= scale and not has_come then
-		local stays_x, stays_y = at and at.x or room.width / 2, at and at.y or room.height / 2
-		if rtl then stays_x = room.width - stays_x end
+		local stays_x, stays_y = at and at.x or view_size.width / 2, at and at.y or view_size.height / 2
+		if rtl then stays_x = view_size.width - stays_x end
 		x, y = stays_x - (stays_x - x) * scale / was, stays_y - (stays_y - y) * scale / was
 	end
 	if moved then x, y = x + (rtl and moved.x or -moved.x), y - moved.y end
 	local sight = self.area_to_reveal
 	if sight then
-		x = scroll_range_into_view(x, (rtl and w - sight.x - sight.width or sight.x) * scale, sight.width * scale, room.width)
-		y = scroll_range_into_view(y, sight.y * scale, sight.height * scale, room.height)
+		x = scroll_range_into_view(x, (rtl and w - sight.x - sight.width or sight.x) * scale, sight.width * scale, view_size.width)
+		y = scroll_range_into_view(y, sight.y * scale, sight.height * scale, view_size.height)
 	end
 	self.zoom_center, self.pending_scroll, self.area_to_reveal = nil, nil, nil
-	self.content_width, self.content_height, self.view_size = w, h, room
+	self.content_width, self.content_height, self.view_size = w, h, view_size
 	if was ~= scale then
 		self.displayed_scale = scale
 		self.changes:record_change("")
@@ -815,13 +815,13 @@ function PlaneView:update_layout(w, h, room, rtl, x, y)
 	if self.is_centered then
 		local inner = self.fitted_area
 		local middle_x, middle_y = inner and inner.x + inner.width / 2 or w / 2, inner and inner.y + inner.height / 2 or h / 2
-		x, y = room.width / 2 - (rtl and w - middle_x or middle_x) * scale, room.height / 2 - middle_y * scale
+		x, y = view_size.width / 2 - (rtl and w - middle_x or middle_x) * scale, view_size.height / 2 - middle_y * scale
 	end
-	x, y = constrain_position(x, width, room.width), constrain_position(y, height, room.height)
+	x, y = constrain_position(x, width, view_size.width), constrain_position(y, height, view_size.height)
 	local now_at = { x = x, y = y } --: is(now_at, Point)
 	self.last_position = now_at
-	self.left, self.top = rtl and room.width - x - width or x, y
-	local pans = width > room.width + 0.5 or height > room.height + 0.5
+	self.left, self.top = rtl and view_size.width - x - width or x, y
+	local pans = width > view_size.width + 0.5 or height > view_size.height + 0.5
 	if pans ~= self.is_partly_hidden then
 		self.is_partly_hidden = pans
 		self.changes:record_change("pans")
@@ -834,8 +834,8 @@ end
 function PlaneView:is_partly_visible()
 	--: returns(Boolean)
 	self.changes:read("pans")
-	local wanted = self.requested_view
-	if wanted then return not wanted.shows_whole_plane end
+	local requested_view = self.requested_view
+	if requested_view then return not requested_view.shows_whole_plane end
 	return self.is_partly_hidden
 end
 
@@ -848,13 +848,13 @@ function PlaneView:set_position(left, top)
 end
 
 -- Returns the control for the element that shows the plane.
-function PlaneView:get_control(on)
-	--: is(on, PlaneContent)
+function PlaneView:get_control(plane_content)
+	--: is(plane_content, PlaneContent)
 	--: returns(controls.ControlProperties)
 	self.changes:read("asks")
 	self.changes:read("pans")
 	return {
-		role = "group", name = on.accessible_name, is_focusable = true, is_focus_requested = self.is_focus_requested, get_pixels_per_unit = function() return self.content_width > 1 and self.displayed_scale or nil end,
+		role = "group", name = plane_content.accessible_name, is_focusable = true, is_focus_requested = self.is_focus_requested, get_pixels_per_unit = function() return self.content_width > 1 and self.displayed_scale or nil end,
 		on_focus_change = function(got) if got then self.is_focus_requested = false end end,
 		on_key = function(e)
 			local giving = self.area_selection
@@ -872,7 +872,7 @@ function PlaneView:get_control(on)
 		press = function(p)
 			local giving = self.area_selection
 			if giving then return handle_area_press(self, giving, p.x, p.y) end
-			local list, marks, scale = on.list_box, on.marks or {}, self.displayed_scale or 1
+			local list, marks, scale = plane_content.list_box, plane_content.marks or {}, self.displayed_scale or 1
 			local x, y = (p.x - self.left) / scale, (p.y - self.top) / scale
 			for i = #marks, 1, -1 do
 				local mark = marks[i]
@@ -882,7 +882,7 @@ function PlaneView:get_control(on)
 					if press then return press(p) end
 				end
 			end
-			if on.on_press then on.on_press(p) end
+			if plane_content.on_press then plane_content.on_press(p) end
 		end,
 		on_pointer_leave = self.on_pointer_move and function()
 			local told = self.on_pointer_move

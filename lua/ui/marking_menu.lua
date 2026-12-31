@@ -48,10 +48,10 @@ local MIN_STROKE_LENGTH_PX, MENU_RADIUS_PX, SHOW_DELAY_MS = 16, 104, 333
 local MarkingMenu = {}
 MarkingMenu.__index = MarkingMenu
 
-function M.new(o)
-	--: is(o, MarkingMenuOptions)
+function M.new(options)
+	--: is(options, MarkingMenuOptions)
 	--: returns(MarkingMenu)
-	local menu = setmetatable({ options = o, open_menu = nil, attached_popup = nil, changes = change_tracking.new() }, MarkingMenu)
+	local menu = setmetatable({ options = options, open_menu = nil, attached_popup = nil, changes = change_tracking.new() }, MarkingMenu)
 	--: is(menu.open_menu, Optional(OpenMenu)); is(menu.attached_popup, Optional(attached_popup.AttachedPopup))
 	return menu
 end
@@ -116,14 +116,14 @@ local function create_menu_element(self)
 	--: is(self, MarkingMenu)
 	--: returns(elements.Element)
 	self.changes:read("")
-	local shown, colors, person = self.open_menu, self.options.get_colors(), self.options.user_preferences
-	if not shown then return { discriminator = "drawing", width = 1, height = 1, draw = draw_center, draw_arguments = { colors.background_color, colors.border_color } } end
+	local open_menu, colors, person = self.open_menu, self.options.get_colors(), self.options.user_preferences
+	if not open_menu then return { discriminator = "drawing", width = 1, height = 1, draw = draw_center, draw_arguments = { colors.background_color, colors.border_color } } end
 	local children, numbers = { { discriminator = "drawing", key = "middle", width = 0, height = 0, draw = draw_center, draw_arguments = { colors.background_color, colors.border_color } } }, {}
 	--: is(children, List(elements.Element)); is(numbers, List(Number))
 	for slot = 1, SLOT_COUNT do
-		local item = shown.items_by_slot[slot]
+		local item = open_menu.items_by_slot[slot]
 		if item then
-			local is_active, hint = shown.active_slot == slot, item.shortcut_text
+			local is_active, hint = open_menu.active_slot == slot, item.shortcut_text
 			local ink, halo = colors.text_color, colors.text_halo
 			if item.is_destructive then ink, halo = colors.destructive_text_color, colors.destructive_text_halo end
 			local texts = {} --: is(texts, List(elements.Element))
@@ -163,11 +163,11 @@ local function create_menu_element(self)
 		local middle = items.get_child(1)
 		middle:measure(half * 2, height * 2)
 		middle:set_position(0, 0)
-		shown.width, shown.height = half * 2, height * 2
+		open_menu.width, open_menu.height = half * 2, height * 2
 		for i, box in ipairs(sizes) do
 			items.get_child(i + 1):set_position(half + box.x, height + box.y)
 			local placed_box = { x = half + box.x, y = height + box.y, width = box.width, height = box.height } --: is(placed_box, Box)
-			shown.boxes_by_slot[numbers[i] or 0] = placed_box
+			open_menu.boxes_by_slot[numbers[i] or 0] = placed_box
 		end
 		return half * 2, height * 2
 	end } --: is(around, elements.LayoutManager)
@@ -178,20 +178,20 @@ local function set_active_slot(self, slot)
 	--: is(self, MarkingMenu)
 	--: is(slot, Optional(Number))
 	--: returns()
-	local shown = self.open_menu
-	if not shown then return end
-	if slot and not shown.items_by_slot[slot] then slot = nil end
-	if shown.active_slot == slot then return end
-	shown.active_slot = slot
+	local open_menu = self.open_menu
+	if not open_menu then return end
+	if slot and not open_menu.items_by_slot[slot] then slot = nil end
+	if open_menu.active_slot == slot then return end
+	open_menu.active_slot = slot
 	self.changes:record_change("")
 end
 
 local function open_popup(self)
 	--: is(self, MarkingMenu)
 	--: returns()
-	local shown = self.open_menu
-	if not shown or self.attached_popup then return end
-	self.attached_popup = self.options.open_popup(function() return create_menu_element(self) end, shown.x, shown.y, function(what, x, y)
+	local open_menu = self.open_menu
+	if not open_menu or self.attached_popup then return end
+	self.attached_popup = self.options.open_popup(function() return create_menu_element(self) end, open_menu.x, open_menu.y, function(what, x, y)
 		if what == "move" then self:handle_pointer_move(x, y) elseif what == "press" then self:handle_press(x, y) elseif what == "release" then self:handle_release(x, y) end
 		return true
 	end)
@@ -206,8 +206,8 @@ function MarkingMenu:open(x, y, is_held, slots, chosen)
 	--: is(chosen, ItemActionCallback)
 	--: returns()
 	self:close()
-	local shown = { x = x, y = y, is_button_held = is_held, items_by_slot = slots, on_item_action = chosen, active_slot = nil, opened_at_ms = self.options.now_ms(), boxes_by_slot = {}, width = 0, height = 0, pressed_slot = nil } --: is(shown, OpenMenu)
-	self.open_menu = shown
+	local open_menu = { x = x, y = y, is_button_held = is_held, items_by_slot = slots, on_item_action = chosen, active_slot = nil, opened_at_ms = self.options.now_ms(), boxes_by_slot = {}, width = 0, height = 0, pressed_slot = nil } --: is(open_menu, OpenMenu)
+	self.open_menu = open_menu
 	if not is_held then open_popup(self) end
 end
 
@@ -229,11 +229,11 @@ local function find_slot_at(self, x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(Optional(Number))
-	local shown, near = self.open_menu, self.attached_popup
-	if not shown or not near then return nil end
+	local open_menu, near = self.open_menu, self.attached_popup
+	if not open_menu or not near then return nil end
 	local left, top = near.popup:get_position()
 	x, y = x - left / near.window.scale, y - top / near.window.scale
-	for slot, box in pairs(shown.boxes_by_slot) do
+	for slot, box in pairs(open_menu.boxes_by_slot) do
 		if x >= box.x and x < box.x + box.width and y >= box.y and y < box.y + box.height then return slot end
 	end
 	return nil
@@ -241,13 +241,13 @@ end
 
 -- Returns what the user chooses with the button pressed. Without a stroke, this is nothing, because at the edge of the screen, an item can
 -- be where the button was pressed.
-local function choose_slot_from_stroke(shown, slot, x, y)
-	--: is(shown, OpenMenu)
+local function choose_slot_from_stroke(open_menu, slot, x, y)
+	--: is(open_menu, OpenMenu)
 	--: is(slot, Optional(Number))
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(Optional(Number))
-	local dx, dy = x - shown.x, y - shown.y
+	local dx, dy = x - open_menu.x, y - open_menu.y
 	if sqrt(dx * dx + dy * dy) < MIN_STROKE_LENGTH_PX then return nil end
 	return slot or slot_from_direction(dx, dy)
 end
@@ -257,34 +257,34 @@ function MarkingMenu:handle_pointer_move(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns()
-	local shown = self.open_menu
-	if not shown then return end
+	local open_menu = self.open_menu
+	if not open_menu then return end
 	local slot = find_slot_at(self, x, y)
-	if shown.is_button_held then slot = choose_slot_from_stroke(shown, slot, x, y) end
+	if open_menu.is_button_held then slot = choose_slot_from_stroke(open_menu, slot, x, y) end
 	-- Otherwise, keep the item that was made active with a key.
-	if slot or shown.is_button_held then set_active_slot(self, slot) end
+	if slot or open_menu.is_button_held then set_active_slot(self, slot) end
 end
 
 local function run_slot(self, slot)
 	--: is(self, MarkingMenu)
 	--: is(slot, Optional(Number))
 	--: returns()
-	local shown = self.open_menu
-	local item = shown and slot and shown.items_by_slot[slot]
+	local open_menu = self.open_menu
+	local item = open_menu and slot and open_menu.items_by_slot[slot]
 	-- Close the menu before running the command, so that the command sees the state from before the menu was opened.
 	self:close()
-	if shown and item and slot then shown.on_item_action("run", item.id, slot) end
+	if open_menu and item and slot then open_menu.on_item_action("run", item.id, slot) end
 end
 
 function MarkingMenu:handle_press(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns()
-	local shown = self.open_menu
-	if not shown then return end
+	local open_menu = self.open_menu
+	if not open_menu then return end
 	local slot = find_slot_at(self, x, y)
 	if not slot then return self:close() end
-	shown.pressed_slot = slot
+	open_menu.pressed_slot = slot
 	set_active_slot(self, slot)
 end
 
@@ -292,28 +292,28 @@ function MarkingMenu:handle_release(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns()
-	local shown = self.open_menu
-	if not shown then return end
-	local from, slot = shown.pressed_slot, find_slot_at(self, x, y)
-	if shown.is_button_held then
-		local chosen = choose_slot_from_stroke(shown, slot, x, y)
+	local open_menu = self.open_menu
+	if not open_menu then return end
+	local from, slot = open_menu.pressed_slot, find_slot_at(self, x, y)
+	if open_menu.is_button_held then
+		local chosen = choose_slot_from_stroke(open_menu, slot, x, y)
 		if chosen then return run_slot(self, chosen) end
-		shown.is_button_held = false
+		open_menu.is_button_held = false
 		self:handle_pointer_move(x, y)
 		open_popup(self)
 		return
 	end
 	if not from then return end
-	shown.pressed_slot = nil
+	open_menu.pressed_slot = nil
 	if slot == from then return run_slot(self, slot) end
-	local item = shown.items_by_slot[from]
+	local item = open_menu.items_by_slot[from]
 	local left, top = self.attached_popup and self.attached_popup.popup:get_position()
-	local dx, dy = x - (left or 0) / (self.attached_popup and self.attached_popup.window.scale or 1) - shown.width / 2, y - (top or 0) / (self.attached_popup and self.attached_popup.window.scale or 1) - shown.height / 2
+	local dx, dy = x - (left or 0) / (self.attached_popup and self.attached_popup.window.scale or 1) - open_menu.width / 2, y - (top or 0) / (self.attached_popup and self.attached_popup.window.scale or 1) - open_menu.height / 2
 	if item and sqrt(dx * dx + dy * dy) >= MIN_STROKE_LENGTH_PX then
 		local to = slot or slot_from_direction(dx, dy)
-		shown.items_by_slot[from], shown.items_by_slot[to], shown.active_slot = shown.items_by_slot[to], item, to
-		shown.boxes_by_slot = {}
-		shown.on_item_action("place", item.id, to)
+		open_menu.items_by_slot[from], open_menu.items_by_slot[to], open_menu.active_slot = open_menu.items_by_slot[to], item, to
+		open_menu.boxes_by_slot = {}
+		open_menu.on_item_action("place", item.id, to)
 		self.changes:record_change("")
 	end
 end
@@ -321,9 +321,9 @@ end
 -- Returns nil if the menu isn't waiting to appear.
 function MarkingMenu:get_ms_until_shown()
 	--: returns(Optional(Number))
-	local shown = self.open_menu
-	if not shown or self.attached_popup or not shown.is_button_held then return nil end
-	return max(0, shown.opened_at_ms + SHOW_DELAY_MS - self.options.now_ms())
+	local open_menu = self.open_menu
+	if not open_menu or self.attached_popup or not open_menu.is_button_held then return nil end
+	return max(0, open_menu.opened_at_ms + SHOW_DELAY_MS - self.options.now_ms())
 end
 
 -- Shows the menu if the delay has passed.
@@ -336,11 +336,11 @@ local function activate_slot_near(self, slot)
 	--: is(self, MarkingMenu)
 	--: is(slot, Number)
 	--: returns()
-	local shown = self.open_menu
-	if not shown then return end
+	local open_menu = self.open_menu
+	if not open_menu then return end
 	for far = 0, SLOT_COUNT / 2 do
 		for _, one in ipairs({ (slot - 1 + far) % SLOT_COUNT + 1, (slot - 1 - far) % SLOT_COUNT + 1 }) do
-			if shown.items_by_slot[one] then return set_active_slot(self, one) end
+			if open_menu.items_by_slot[one] then return set_active_slot(self, one) end
 		end
 	end
 end
@@ -349,12 +349,12 @@ local function move_active_slot(self, by)
 	--: is(self, MarkingMenu)
 	--: is(by, Number)
 	--: returns()
-	local shown = self.open_menu
-	if not shown then return end
-	local at = shown.active_slot or by > 0 and 0 or 1
+	local open_menu = self.open_menu
+	if not open_menu then return end
+	local at = open_menu.active_slot or by > 0 and 0 or 1
 	for _ = 1, SLOT_COUNT do
 		at = (at - 1 + by) % SLOT_COUNT + 1
-		if shown.items_by_slot[at] then return set_active_slot(self, at) end
+		if open_menu.items_by_slot[at] then return set_active_slot(self, at) end
 	end
 end
 
@@ -364,8 +364,8 @@ function MarkingMenu:create_commands()
 	--: returns(input_bindings.Commands)
 	local out = { ["menu next"] = input_bindings.command_from_function(function() move_active_slot(self, 1) end), ["menu before"] = input_bindings.command_from_function(function() move_active_slot(self, -1) end),
 		["menu run"] = input_bindings.command_from_function(function()
-			local shown = self.open_menu
-			if shown and shown.active_slot then run_slot(self, shown.active_slot) end
+			local open_menu = self.open_menu
+			if open_menu and open_menu.active_slot then run_slot(self, open_menu.active_slot) end
 		end), ["menu close"] = input_bindings.command_from_function(function() self:close() end) }
 	--: is(out, input_bindings.Commands)
 	for slot = 1, SLOT_COUNT do out["menu " .. slot] = input_bindings.command_from_function(function() activate_slot_near(self, slot) end) end

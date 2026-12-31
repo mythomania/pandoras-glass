@@ -199,8 +199,8 @@ local function resolve_rule(conditional_rule, mask, em_px)
 	--: is(mask, Number)
 	--: is(em_px, Number)
 	--: returns(ResolvedStyle)
-	local known = conditional_rule.resolved_styles_by_mask[mask]
-	if known then return known end
+	local resolved_style = conditional_rule.resolved_styles_by_mask[mask]
+	if resolved_style then return resolved_style end
 	local rule = style_sheets.resolve_conditions(conditional_rule.rule, function(i) return is_bit_set(mask, i) end)
 	local bare = ((rule.padding_inline_start_rem or rule.padding_inline_rem or 0) + (rule.padding_inline_end_rem or rule.padding_inline_rem or 0)) * em_px + (rule.border_color and 2 or 0)
 	local border = rule.border_color and 1 or 0
@@ -469,26 +469,26 @@ local function create_two_way_scrolling_box_layout(rule, box_structure, options,
 end
 
 -- Returns the size of a picture within limits for its width and height. Keeps its aspect ratio as far as the limits allow (CSS 2.2, 10.4).
-local function constrain_picture_size(w, h, least_w, most_w, least_h, most_h)
-	--: is(w, Number)
-	--: is(h, Number)
+local function constrain_picture_size(width, height, least_w, most_w, least_h, most_h)
+	--: is(width, Number)
+	--: is(height, Number)
 	--: is(least_w, Number)
 	--: is(most_w, Number)
 	--: is(least_h, Number)
 	--: is(most_h, Number)
 	--: returns(Number, Number)
 	most_w, most_h = max(least_w, most_w), max(least_h, most_h)
-	if w > most_w and h > most_h then
-		if most_w / w <= most_h / h then return most_w, max(least_h, most_w * h / w) end
-		return max(least_w, most_h * w / h), most_h
-	elseif w < least_w and h < least_h then
-		if least_w / w <= least_h / h then return min(most_w, least_h * w / h), least_h end
-		return least_w, min(most_h, least_w * h / w)
-	elseif w > most_w then return most_w, max(least_h, min(most_h, most_w * h / w))
-	elseif w < least_w then return least_w, max(least_h, min(most_h, least_w * h / w))
-	elseif h > most_h then return max(least_w, min(most_w, most_h * w / h)), most_h
-	elseif h < least_h then return max(least_w, min(most_w, least_h * w / h)), least_h end
-	return w, h
+	if width > most_w and height > most_h then
+		if most_w / width <= most_h / height then return most_w, max(least_h, most_w * height / width) end
+		return max(least_w, most_h * width / height), most_h
+	elseif width < least_w and height < least_h then
+		if least_w / width <= least_h / height then return min(most_w, least_h * width / height), least_h end
+		return least_w, min(most_h, least_w * height / width)
+	elseif width > most_w then return most_w, max(least_h, min(most_h, most_w * height / width))
+	elseif width < least_w then return least_w, max(least_h, min(most_h, least_w * height / width))
+	elseif height > most_h then return max(least_w, min(most_w, most_h * width / height)), most_h
+	elseif height < least_h then return max(least_w, min(most_w, least_h * width / height)), least_h end
+	return width, height
 end
 
 -- Returns the layout for a picture with this size in logical pixels. It's never wider than the available space.
@@ -608,8 +608,8 @@ local function create_color_stops(gradient_stops, text_color)
 end
 
 -- painted_shape: the area to paint. box_width, box_height: the size of the box including its border.
-local function draw_layer(list, layer, painted_shape, box_width, box_height, em_px, text_color, find_picture)
-	--: is(list, display_lists.DisplayList)
+local function draw_layer(display_list, layer, painted_shape, box_width, box_height, em_px, text_color, find_picture)
+	--: is(display_list, display_lists.DisplayList)
 	--: is(layer, style_sheets.BackgroundLayer)
 	--: is(painted_shape, shapes.Shape)
 	--: is(box_width, Number)
@@ -620,12 +620,12 @@ local function draw_layer(list, layer, painted_shape, box_width, box_height, em_
 	--: returns()
 	if layer.discriminator == "linear" then
 		local x0, y0, x1, y1 = display_lists.calculate_css_gradient_line(0, 0, box_width, box_height, rad(layer.angle_degrees))
-		return list:shape(painted_shape, { discriminator = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, color_stops = create_color_stops(layer.stops, text_color), is_repeating = layer.is_repeating })
+		return display_list:shape(painted_shape, { discriminator = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, color_stops = create_color_stops(layer.stops, text_color), is_repeating = layer.is_repeating })
 	elseif layer.discriminator == "radial" then
-		return list:shape(painted_shape, { discriminator = "radial", x = layer.center_x * box_width, y = layer.center_y * box_height, radius_x = layer.radius_x * box_width, radius_y = layer.radius_y * box_height, color_stops = create_color_stops(layer.stops, text_color),
+		return display_list:shape(painted_shape, { discriminator = "radial", x = layer.center_x * box_width, y = layer.center_y * box_height, radius_x = layer.radius_x * box_width, radius_y = layer.radius_y * box_height, color_stops = create_color_stops(layer.stops, text_color),
 			is_repeating = layer.is_repeating })
 	elseif layer.discriminator == "conic" then
-		return list:shape(painted_shape, { discriminator = "conic", x = layer.center_x * box_width, y = layer.center_y * box_height, angle = rad(layer.angle_degrees), color_stops = create_color_stops(layer.stops, text_color) })
+		return display_list:shape(painted_shape, { discriminator = "conic", x = layer.center_x * box_width, y = layer.center_y * box_height, angle = rad(layer.angle_degrees), color_stops = create_color_stops(layer.stops, text_color) })
 	end
 	local image = find_picture(layer.picture_name)
 	if not image then error("nobody handed over the picture " .. layer.picture_name, 0) end
@@ -639,16 +639,16 @@ local function draw_layer(list, layer, painted_shape, box_width, box_height, em_
 			cut[i], sides[i] = floor(inset * (i % 2 == 0 and image.width / own_w or image.height / own_h) + 0.5), inset * scale
 		end
 		for i, side in ipairs(layer.border_widths_rem or {}) do sides[i] = side * em_px end
-		return list:shape({ x = 0, y = 0, width = box_width, height = box_height }, { discriminator = "image", image = image, x = 0, y = 0, width = box_width, height = box_height, nine_slice_insets = cut, nine_slice_border_widths = sides, is_tiled = mode == "tiled_nine_patch" })
+		return display_list:shape({ x = 0, y = 0, width = box_width, height = box_height }, { discriminator = "image", image = image, x = 0, y = 0, width = box_width, height = box_height, nine_slice_insets = cut, nine_slice_border_widths = sides, is_tiled = mode == "tiled_nine_patch" })
 	end
 	local x, y, width, height = object_fit.compute_image_rect(mode, own_w, own_h, box_width, box_height, scale)
 	local paint = { discriminator = "image", image = image, x = x, y = y, width = width, height = height, is_tiled = object_fit.is_tiled(mode) or nil }
 	--: is(paint, paints.Paint)
-	if mode ~= "fit" and mode ~= "center" then return list:shape(painted_shape, paint) end
+	if mode ~= "fit" and mode ~= "center" then return display_list:shape(painted_shape, paint) end
 	-- The picture ends here, but its last pixels continue to the edge.
 	local inside = display_lists.new()
 	inside:shape({ x = x, y = y, width = width, height = height }, paint)
-	list:group(inside, { clip_shape = painted_shape })
+	display_list:group(inside, { clip_shape = painted_shape })
 end
 
 -- Returns a shape that is smaller by a distance on each side.
@@ -661,8 +661,8 @@ local function inset_shape(shape, distance)
 end
 
 -- Draws one shadow of a box with rounded corners. is_below_opaque_box: the shadow has to extend below the edge of the box.
-local function draw_shadow(list, shadow, width, height, corner_radius, border_width, em_px, text_color, is_below_opaque_box)
-	--: is(list, display_lists.DisplayList)
+local function draw_shadow(display_list, shadow, width, height, corner_radius, border_width, em_px, text_color, is_below_opaque_box)
+	--: is(display_list, display_lists.DisplayList)
 	--: is(shadow, style_sheets.Shadow)
 	--: is(width, Number)
 	--: is(height, Number)
@@ -678,18 +678,18 @@ local function draw_shadow(list, shadow, width, height, corner_radius, border_wi
 		local inner = inset_shape(box, border_width)
 		local hole = shapes.inset_box({ x = x + border_width, y = y + border_width, width = width - 2 * border_width, height = height - 2 * border_width, corner_radius = max(0, corner_radius - border_width) }, spread)
 		hole.blur = blur
-		if (hole.width or 0) <= 0 or (hole.height or 0) <= 0 then return list:shape(inner, resolve_color(shadow.color, text_color)) end
-		return list:shape({ x = inner.x, y = inner.y, width = inner.width, height = inner.height, corners = inner.corners, hole = hole }, resolve_color(shadow.color, text_color))
+		if (hole.width or 0) <= 0 or (hole.height or 0) <= 0 then return display_list:shape(inner, resolve_color(shadow.color, text_color)) end
+		return display_list:shape({ x = inner.x, y = inner.y, width = inner.width, height = inner.height, corners = inner.corners, hole = hole }, resolve_color(shadow.color, text_color))
 	end
 	local all = shapes.inset_box({ x = x, y = y, width = width, height = height, corner_radius = corner_radius, blur = blur }, -spread)
 	if (all.width or 0) <= 0 or (all.height or 0) <= 0 then return end
-	list:shape({ x = all.x, y = all.y, width = all.width, height = all.height, corners = all.corners, blur = blur, hole = is_below_opaque_box and shapes.inset_box(box, 1) or box },
+	display_list:shape({ x = all.x, y = all.y, width = all.width, height = all.height, corners = all.corners, blur = blur, hole = is_below_opaque_box and shapes.inset_box(box, 1) or box },
 		resolve_color(shadow.color, text_color))
 end
 
 -- Draws everything that is behind the content of a box. should_draw_outline: also draw the outline, behind the content.
-local function draw_background(list, rule, width, height, em_px, text_color, find_picture, should_draw_outline)
-	--: is(list, display_lists.DisplayList)
+local function draw_background(display_list, rule, width, height, em_px, text_color, find_picture, should_draw_outline)
+	--: is(display_list, display_lists.DisplayList)
 	--: is(rule, style_sheets.StyleRule)
 	--: is(width, Number)
 	--: is(height, Number)
@@ -702,21 +702,21 @@ local function draw_background(list, rule, width, height, em_px, text_color, fin
 	local fill, line, behind, shadows = rule.background_color and resolve_color(rule.background_color, text_color), rule.border_color and resolve_color(rule.border_color, text_color), rule.background_layers or {}, rule.shadows or {}
 	local under = fill ~= nil and is_opaque(fill) and (not line or is_opaque(line))
 	for _, one in ipairs(shadows) do
-		if not one.is_inset then draw_shadow(list, one, width, height, round, border, em_px, text_color, under) end
+		if not one.is_inset then draw_shadow(display_list, one, width, height, round, border, em_px, text_color, under) end
 	end
 	local inside = false
 	for _, one in ipairs(shadows) do inside = inside or one.is_inset == true end
 	if #behind == 0 and not inside then
-		if fill or line then list:round_rect(0, 0, width, height, round, fill or 0, border, line or 0) end
+		if fill or line then display_list:round_rect(0, 0, width, height, round, fill or 0, border, line or 0) end
 	else
 		local box = { x = 0, y = 0, width = width, height = height, corner_radius = round }
 		--: is(box, shapes.Shape)
 		-- An opaque border covers the edge of the background.
 		local base = line and is_opaque(line) and inset_shape(box, 0.5) or box
-		if fill then list:shape(base, fill) end
+		if fill then display_list:shape(base, fill) end
 		local function shade()
 			for _, one in ipairs(shadows) do
-				if one.is_inset then draw_shadow(list, one, width, height, round, border, em_px, text_color, false) end
+				if one.is_inset then draw_shadow(display_list, one, width, height, round, border, em_px, text_color, false) end
 			end
 		end
 		-- A nine-patch picture replaces the border, so the inner shadow is below it.
@@ -724,12 +724,12 @@ local function draw_background(list, rule, width, height, em_px, text_color, fin
 		local framed = last ~= nil and style_sheets.is_nine_patch_layer(last)
 		for i, layer in ipairs(behind) do
 			if framed and i == #behind then shade() end
-			draw_layer(list, layer, base, width, height, em_px, text_color, find_picture)
+			draw_layer(display_list, layer, base, width, height, em_px, text_color, find_picture)
 		end
 		if not framed then shade() end
-		if line then list:shape({ x = 0, y = 0, width = width, height = height, corner_radius = round, border = 1 }, line) end
+		if line then display_list:shape({ x = 0, y = 0, width = width, height = height, corner_radius = round, border = 1 }, line) end
 	end
-	if should_draw_outline and rule.outline_color and rule.outline_color ~= style_sheets.NONE then list:round_rect(0, 0, width, height, round, 0, 2, resolve_color(rule.outline_color, text_color)) end
+	if should_draw_outline and rule.outline_color and rule.outline_color ~= style_sheets.NONE then display_list:round_rect(0, 0, width, height, round, 0, 2, resolve_color(rule.outline_color, text_color)) end
 end
 
 -- The kinds that decide while they are drawn whether the pointer is over them, because nothing inside of them can be pressed.
@@ -796,10 +796,10 @@ function M.new(options)
 		--: returns(Optional(display_lists.Halo))
 		if halo.width_em <= 0 then return nil end
 		local name = halo.color.value .. " " .. halo.width_em
-		local known = halos[name] or { color = halo.color.value, width_em = halo.width_em }
-		--: is(known, display_lists.Halo)
-		halos[name] = known
-		return known
+		local cached_halo = halos[name] or { color = halo.color.value, width_em = halo.width_em }
+		--: is(cached_halo, display_lists.Halo)
+		halos[name] = cached_halo
+		return cached_halo
 	end
 
 	local function get_inherited_text_style(size, color, weight, align, halo)
@@ -810,34 +810,34 @@ function M.new(options)
 		--: is(align, String)
 		--: returns(InheritedTextStyle)
 		local name = size .. " " .. color.value .. " " .. weight .. " " .. align .. (halo and " " .. halo.color .. " " .. halo.width_em or "")
-		local ink = inks[name] or { font_size_rem = size, text_color = color, font_weight = weight, text_align = align, text_halo = halo }
-		--: is(ink, InheritedTextStyle)
-		inks[name] = ink
-		return ink
+		local inherited_style = inks[name] or { font_size_rem = size, text_color = color, font_weight = weight, text_align = align, text_halo = halo }
+		--: is(inherited_style, InheritedTextStyle)
+		inks[name] = inherited_style
+		return inherited_style
 	end
 
-	local function derive_text_style(ink, rule)
-		--: is(ink, InheritedTextStyle)
+	local function derive_text_style(inherited_style, rule)
+		--: is(inherited_style, InheritedTextStyle)
 		--: is(rule, style_sheets.StyleRule)
 		--: returns(InheritedTextStyle)
-		if not rule.font_size_rem and not rule.text_color and not rule.text_align and not rule.font_weight and not rule.text_halo then return ink end
-		local color, halo = rule.text_color, ink.text_halo
+		if not rule.font_size_rem and not rule.text_color and not rule.text_align and not rule.font_weight and not rule.text_halo then return inherited_style end
+		local color, halo = rule.text_color, inherited_style.text_halo
 		if rule.text_halo then halo = get_text_halo(rule.text_halo) end
-		return get_inherited_text_style(rule.font_size_rem or ink.font_size_rem, color and color ~= style_sheets.INK and color or ink.text_color, rule.font_weight or ink.font_weight, rule.text_align or ink.text_align, halo)
+		return get_inherited_text_style(rule.font_size_rem or inherited_style.font_size_rem, color and color ~= style_sheets.INK and color or inherited_style.text_color, rule.font_weight or inherited_style.font_weight, rule.text_align or inherited_style.text_align, halo)
 	end
 
 	-- Whether text is aligned to the left or right depends on the direction of the page and not on the language of the text.
 	-- font_family, tab_width, should_indent_wrapped_lines: as in page_description.FieldElement.
-	local function get_layout_text_style(ink, letters, tab, hangs)
-		--: is(ink, InheritedTextStyle)
+	local function get_layout_text_style(inherited_style, letters, tab, hangs)
+		--: is(inherited_style, InheritedTextStyle)
 		--: is(letters, Optional(String))
 		--: is(tab, Optional(Number))
 		--: is(hangs, Optional(Boolean))
 		--: returns(text_layouts.TextStyle)
-		local align = ink.text_align == "center" and "center" or (ink.text_align == "end") == rtl and "left" or "right"
-		local name = ink.font_size_rem .. " " .. ink.font_weight .. " " .. align .. " " .. (tab or "") .. " " .. (letters or "") .. (hangs and " hangs" or "")
+		local align = inherited_style.text_align == "center" and "center" or (inherited_style.text_align == "end") == rtl and "left" or "right"
+		local name = inherited_style.font_size_rem .. " " .. inherited_style.font_weight .. " " .. align .. " " .. (tab or "") .. " " .. (letters or "") .. (hangs and " hangs" or "")
 		local lettered = person.find_text_style_in_font
-		local base = letters and lettered and lettered(ink.font_size_rem * 16, letters) or person.get_text_style(ink.font_size_rem * 16, ink.font_weight)
+		local base = letters and lettered and lettered(inherited_style.font_size_rem * 16, letters) or person.get_text_style(inherited_style.font_size_rem * 16, inherited_style.font_weight)
 		local known = styles[name]
 		if known and known.base == base then return known.style end
 		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language, tab = tab, should_indent_wrapped_lines = hangs }
@@ -849,8 +849,8 @@ function M.new(options)
 	local function prepare_style_sheet(sheet)
 		--: is(sheet, style_sheets.StyleSheet)
 		--: returns(PreparedStyleSheet)
-		local known = dresses[sheet]
-		if known then return known end
+		local prepared_style_sheet = dresses[sheet]
+		if prepared_style_sheet then return prepared_style_sheet end
 		local watched, worn = {}, {}
 		--: is(watched, Map(String, Boolean))
 		--: is(worn, Map(String, Map(style_sheets.StyleRule, ElementStyle)))
@@ -869,17 +869,17 @@ function M.new(options)
 	end
 
 	-- Returns the style of an element kind with a rule. The properties of the rule take precedence over those of the kind.
-	local function get_element_style(dress, kind, look)
-		--: is(dress, PreparedStyleSheet)
+	local function get_element_style(prepared_style_sheet, kind, style_rule)
+		--: is(prepared_style_sheet, PreparedStyleSheet)
 		--: is(kind, String)
-		--: is(look, Optional(style_sheets.StyleRule))
+		--: is(style_rule, Optional(style_sheets.StyleRule))
 		--: returns(ElementStyle)
-		local all_worn = dress.element_styles_by_kind
+		local all_worn = prepared_style_sheet.element_styles_by_kind
 		if not all_worn[kind] then all_worn[kind] = {} end
 		local by = all_worn[kind]
-		local known = by[look or NONE]
-		if known then return known end
-		local under, over = dress.style_sheet[kind] or kind == "draft" and style_sheets.DRAFT or nil, look
+		local element_style = by[style_rule or NONE]
+		if element_style then return element_style end
+		local under, over = prepared_style_sheet.style_sheet[kind] or kind == "draft" and style_sheets.DRAFT or nil, style_rule
 		local usual = style_sheets.create_default_focus_style(kind, under, over)
 		if usual then
 			local when = {}
@@ -887,15 +887,15 @@ function M.new(options)
 			for i, w in ipairs(over and over.conditional_styles or {}) do when[i] = w end
 			table.insert(when, usual.condition_index, usual.conditional_style)
 			over = style_sheets.merge_rules(over, nil)
-			over.name, over.conditional_styles = look and look.name, when
+			over.name, over.conditional_styles = style_rule and style_rule.name, when
 		end
 		local rule = style_sheets.merge_rules(under, over)
 		style_sheets.validate_rule(kind, rule)
-		local conditions, name = {}, look and look.name or under and kind
+		local conditions, name = {}, style_rule and style_rule.name or under and kind
 		--: is(conditions, List(StyleCondition))
 		local plain, full = style_sheets.get_declarations(rule), OUTLINE_ABOVE_CONTENT_KINDS[kind] == true
 		local plate, front, rings, boxed = affects_background(plain), plain.foreground_layers ~= nil, plain.outline_color ~= nil, affects_box(plain)
-		local felt = dress.tracks_pointer_by_style_name[name or kind] == true or dress.tracks_pointer_by_style_name[kind] == true
+		local felt = prepared_style_sheet.tracks_pointer_by_style_name[name or kind] == true or prepared_style_sheet.tracks_pointer_by_style_name[kind] == true
 		for i, w in ipairs(rule.conditional_styles or {}) do
 			local pointer, alone = w.is_hovered or w.is_pressed, HOVER_DRAWN_KINDS[kind] == true
 			-- Drawings don't know the state of the elements inside.
@@ -951,152 +951,152 @@ function M.new(options)
 		local worn = { conditional_rule = rules, style_name = name, has_background = plate, has_foreground = front, has_outline = rings, is_outline_above_content = full or front, needs_box = boxed, is_hover_tracked = felt,
 			has_custom_focus_style = usual == nil, draw_background = draw, draw_outline = draw_ring, draw_foreground = draw_over }
 		--: is(worn, ElementStyle)
-		by[look or NONE] = worn
+		by[style_rule or NONE] = worn
 		return worn
 	end
 
 	-- Returns whether an element or an element around it meets a condition. pointer: also check the conditions for the pointer and the
 	-- focus.
-	local function does_context_meet_condition(w, on, pointer)
-		--: is(w, style_sheets.ConditionalStyle)
-		--: is(on, StyleContext)
+	local function does_context_meet_condition(conditional_style, style_context, pointer)
+		--: is(conditional_style, style_sheets.ConditionalStyle)
+		--: is(style_context, StyleContext)
 		--: is(pointer, Boolean)
 		--: returns(Boolean)
-		if w.is_selected_or_checked and not on.is_selected_or_checked or w.is_open and not on.is_open or w.is_disabled and not on.is_disabled or w.state_name and not contains(on.state_names, w.state_name) then return false end
+		if conditional_style.is_selected_or_checked and not style_context.is_selected_or_checked or conditional_style.is_open and not style_context.is_open or conditional_style.is_disabled and not style_context.is_disabled or conditional_style.state_name and not contains(style_context.state_names, conditional_style.state_name) then return false end
 		if not pointer then return true end
-		if w.is_hovered and not state:is_hovered(on.path) or w.is_pressed and not state:is_pressed(on.path) then return false end
-		if not w.is_focused then return true end
-		if CONTAINER_KINDS[on.element_kind] then return state:has_focus_within(on.path) end
-		local active, by_key = state:is_focused(on.path)
-		return active and (by_key or ALWAYS_SHOWS_FOCUS[on.element_kind] == true)
+		if conditional_style.is_hovered and not state:is_hovered(style_context.path) or conditional_style.is_pressed and not state:is_pressed(style_context.path) then return false end
+		if not conditional_style.is_focused then return true end
+		if CONTAINER_KINDS[style_context.element_kind] then return state:has_focus_within(style_context.path) end
+		local active, by_key = state:is_focused(style_context.path)
+		return active and (by_key or ALWAYS_SHOWS_FOCUS[style_context.element_kind] == true)
 	end
-	local function is_condition_met(w, near, pointer)
-		--: is(w, style_sheets.ConditionalStyle)
-		--: is(near, StyleContext)
+	local function is_condition_met(conditional_style, style_context, pointer)
+		--: is(conditional_style, style_sheets.ConditionalStyle)
+		--: is(style_context, StyleContext)
 		--: is(pointer, Boolean)
 		--: returns(Boolean)
-		if w.page_width_below_rem and not state:is_narrower_than(w.page_width_below_rem * em) or w.page_width_from_rem and state:is_narrower_than(w.page_width_from_rem * em) or w.prefers_dark_colors and not person.prefers_dark_colors
-			or w.prefers_reduced_motion and not person.prefers_reduced_motion or w.has_no_hover and not person.has_no_hover then return false end
-		if not w.ancestor_style_name then return does_context_meet_condition(w, near, pointer) end
-		local above, met = near.parent_context, false
+		if conditional_style.page_width_below_rem and not state:is_narrower_than(conditional_style.page_width_below_rem * em) or conditional_style.page_width_from_rem and state:is_narrower_than(conditional_style.page_width_from_rem * em) or conditional_style.prefers_dark_colors and not person.prefers_dark_colors
+			or conditional_style.prefers_reduced_motion and not person.prefers_reduced_motion or conditional_style.has_no_hover and not person.has_no_hover then return false end
+		if not conditional_style.ancestor_style_name then return does_context_meet_condition(conditional_style, style_context, pointer) end
+		local above, met = style_context.parent_context, false
 		while above and not met do
-			met = (above.style_name == w.ancestor_style_name or above.element_kind == w.ancestor_style_name) and does_context_meet_condition(w, above, pointer)
+			met = (above.style_name == conditional_style.ancestor_style_name or above.element_kind == conditional_style.ancestor_style_name) and does_context_meet_condition(conditional_style, above, pointer)
 			above = above.parent_context
 		end
 		return met
 	end
 
 	-- Returns the met conditions as a bit mask, and those that are met if the pointer or the focus is there as another one.
-	local function evaluate_conditions(worn, near)
-		--: is(worn, ElementStyle)
-		--: is(near, StyleContext)
+	local function evaluate_conditions(element_style, style_context)
+		--: is(element_style, ElementStyle)
+		--: is(style_context, StyleContext)
 		--: returns(Number, Number)
 		local mask, may = 0, 0
-		for i, c in ipairs(worn.conditional_rule.conditions) do
-			if is_condition_met(c.conditional_style, near, not c.is_resolved_when_drawn) then
+		for i, c in ipairs(element_style.conditional_rule.conditions) do
+			if is_condition_met(c.conditional_style, style_context, not c.is_resolved_when_drawn) then
 				if c.is_resolved_when_drawn then may = may + 2 ^ (i - 1) else mask = mask + 2 ^ (i - 1) end
 			end
 		end
 		return mask, may
 	end
 
-	local function get_resolved_rule(worn, mask)
-		--: is(worn, ElementStyle)
+	local function get_resolved_rule(element_style, mask)
+		--: is(element_style, ElementStyle)
 		--: is(mask, Number)
 		--: returns(style_sheets.StyleRule)
-		return resolve_rule(worn.conditional_rule, mask, em).rule
+		return resolve_rule(element_style.conditional_rule, mask, em).rule
 	end
 
 	-- Returns a cached layout for these children, or creates it.
-	local function get_cached_layout(now, names, more, bar, make, size)
-		--: is(now, ResolvedStyle)
+	local function get_cached_layout(resolved_style, names, more, bar, make, size)
+		--: is(resolved_style, ResolvedStyle)
 		--: is(names, List(String))
 		--: is(more, String)
 		--: is(bar, Optional(scroll_bars.ScrollBarState))
 		--: is(make, Function({}, { elements.LayoutManager }))
 		--: is(size, Optional(ComputeContentSizeFunction))
 		--: returns(elements.LayoutManager)
-		for _, box in ipairs(now.cached_layouts) do
+		for _, box in ipairs(resolved_style.cached_layouts) do
 			if box.variant_key == more and box.scroll_bar_state == bar and box.compute_content_size == size and same_names(box.child_style_names, names) then return box.layout_manager end
 		end
 		local made = make()
-		now.cached_layouts[#now.cached_layouts + 1] = { child_style_names = names, variant_key = more, scroll_bar_state = bar, compute_content_size = size, layout_manager = made }
+		resolved_style.cached_layouts[#resolved_style.cached_layouts + 1] = { child_style_names = names, variant_key = more, scroll_bar_state = bar, compute_content_size = size, layout_manager = made }
 		return made
 	end
 
 	-- Returns how many drawings are above the content. ring: whether the element can have the focus itself. full: whether the content would
 	-- cover the outline.
-	local function count_overlays(worn, ring, full)
-		--: is(worn, ElementStyle)
+	local function count_overlays(element_style, ring, full)
+		--: is(element_style, ElementStyle)
 		--: is(ring, Boolean)
 		--: is(full, Boolean)
 		--: returns(Number)
-		return (worn.has_foreground and 1 or 0) + ((ring or worn.has_outline and (full or worn.is_outline_above_content)) and 1 or 0)
+		return (element_style.has_foreground and 1 or 0) + ((ring or element_style.has_outline and (full or element_style.is_outline_above_content)) and 1 or 0)
 	end
-	local function add_decorations(worn, mask, may, ink, ring, children, full)
-		--: is(worn, ElementStyle)
+	local function add_decorations(element_style, mask, may, inherited_style, ring, children, full)
+		--: is(element_style, ElementStyle)
 		--: is(mask, Number)
 		--: is(may, Number)
-		--: is(ink, InheritedTextStyle)
+		--: is(inherited_style, InheritedTextStyle)
 		--: is(ring, Boolean)
 		--: is(children, List(elements.Element))
 		--: is(full, Boolean)
 		--: returns()
-		local apart = ring or worn.has_outline and (full or worn.is_outline_above_content)
-		if worn.has_background then
-			table.insert(children, 1, { discriminator = "drawing", width = 0, height = 0, draw = worn.draw_background, draw_arguments = { mask, may, ink.text_color.value, apart and 1 or 0 } })
+		local apart = ring or element_style.has_outline and (full or element_style.is_outline_above_content)
+		if element_style.has_background then
+			table.insert(children, 1, { discriminator = "drawing", width = 0, height = 0, draw = element_style.draw_background, draw_arguments = { mask, may, inherited_style.text_color.value, apart and 1 or 0 } })
 		end
 		if apart then
-			children[#children + 1] = { discriminator = "drawing", width = 0, height = 0, draw = worn.draw_outline, draw_arguments = { mask, may, ink.text_color.value, ring and 1 or 0 } }
+			children[#children + 1] = { discriminator = "drawing", width = 0, height = 0, draw = element_style.draw_outline, draw_arguments = { mask, may, inherited_style.text_color.value, ring and 1 or 0 } }
 		end
-		if worn.has_foreground then
+		if element_style.has_foreground then
 			-- The content is also drawn as a picture of its own, so draw this last.
 			children[#children + 1] = { discriminator = "group", layout_manager = FILL_LAYOUT, is_drawn_last = true, children = {
-				{ discriminator = "drawing", width = 0, height = 0, draw = worn.draw_foreground, draw_arguments = { mask, may, ink.text_color.value } } } }
+				{ discriminator = "drawing", width = 0, height = 0, draw = element_style.draw_foreground, draw_arguments = { mask, may, inherited_style.text_color.value } } } }
 		end
 	end
 
 	-- Returns an element with a box around children. ink: the text properties for the content.
-	local function create_box(worn, mask, may, ink, d)
-		--: is(worn, ElementStyle)
+	local function create_box(element_style, mask, may, inherited_style, d)
+		--: is(element_style, ElementStyle)
 		--: is(mask, Number)
 		--: is(may, Number)
-		--: is(ink, InheritedTextStyle)
+		--: is(inherited_style, InheritedTextStyle)
 		--: is(d, BoxOptions)
 		--: returns(elements.Element)
-		local now, own, middle, ring, full = resolve_rule(worn.conditional_rule, mask, em), d.intrinsic_widths, d.is_vertically_centered == true, d.is_focusable == true, d.has_opaque_content == true
+		local now, own, middle, ring, full = resolve_rule(element_style.conditional_rule, mask, em), d.intrinsic_widths, d.is_vertically_centered == true, d.is_focusable == true, d.has_opaque_content == true
 		local rule = now.rule
-		local above = count_overlays(worn, ring, full)
+		local above = count_overlays(element_style, ring, full)
 		-- The widths depend on other style rules, so there can be several layouts for the same names.
 		local arranged = get_cached_layout(now, d.child_style_names, (own and table.concat(own, " ") .. (middle and " m" or "") or middle and "m" or d.should_keep_content_height and "s" or "") .. (OVERLAY_COUNT_SUFFIXES[above + 1] or ""), nil, function()
-			return create_box_layout(rule, d.child_style_names, { em_px = em, is_right_to_left = rtl, has_background = worn.has_background, overlay_count = above, is_vertically_centered = middle, should_keep_content_height = d.should_keep_content_height, intrinsic_widths = own, reserved_width = d.reserved_width })
+			return create_box_layout(rule, d.child_style_names, { em_px = em, is_right_to_left = rtl, has_background = element_style.has_background, overlay_count = above, is_vertically_centered = middle, should_keep_content_height = d.should_keep_content_height, intrinsic_widths = own, reserved_width = d.reserved_width })
 		end)
-		add_decorations(worn, mask, may, ink, ring, d.children, full)
-		return { discriminator = "group", key = d.key, control = d.control, layout_manager = arranged, children = d.children, is_merged_with_inner_control = d.is_merged_with_inner_control, is_hover_tracked = worn.is_hover_tracked, overlay = d.overlay,
+		add_decorations(element_style, mask, may, inherited_style, ring, d.children, full)
+		return { discriminator = "group", key = d.key, control = d.control, layout_manager = arranged, children = d.children, is_merged_with_inner_control = d.is_merged_with_inner_control, is_hover_tracked = element_style.is_hover_tracked, overlay = d.overlay,
 			min_width_px = now.min_width_px or d.min_width_px or own and max(own[1] or 0, now.empty_width_px), empty_width_px = now.empty_width_px, clip_border = rule.max_height_rem and now.clip_border, effects = get_group_effects(now, d.is_blending_isolated, d.backdrop), is_drawn_last = d.is_drawn_last }
 	end
 
-	local function create_scrolling_box(worn, mask, may, ink, d)
-		--: is(worn, ElementStyle)
+	local function create_scrolling_box(element_style, mask, may, inherited_style, d)
+		--: is(element_style, ElementStyle)
 		--: is(mask, Number)
 		--: is(may, Number)
-		--: is(ink, InheritedTextStyle)
+		--: is(inherited_style, InheritedTextStyle)
 		--: is(d, ScrollingBoxOptions)
 		--: returns(elements.Element)
-		local now, own, ring = resolve_rule(worn.conditional_rule, mask, em), d.intrinsic_widths, d.is_focusable == true
+		local now, own, ring = resolve_rule(element_style.conditional_rule, mask, em), d.intrinsic_widths, d.is_focusable == true
 		local rule, bar, both = now.rule, d.scroll_bar_state, d.horizontal_scrolling
 		-- The layout reads the scroll bar and the content size, so each combination needs its own.
-		local arranged = get_cached_layout(now, NO_STYLE_NAMES, (own and table.concat(own, " ") or "") .. (d.bottom_scroll_bar_thumb and " below" or "") .. (OVERLAY_COUNT_SUFFIXES[count_overlays(worn, ring, false) + 1] or ""), bar, function()
-			local shape = { em_px = em, is_right_to_left = rtl, has_background = worn.has_background, overlay_count = count_overlays(worn, ring, false), is_vertically_centered = false, intrinsic_widths = own }
+		local arranged = get_cached_layout(now, NO_STYLE_NAMES, (own and table.concat(own, " ") or "") .. (d.bottom_scroll_bar_thumb and " below" or "") .. (OVERLAY_COUNT_SUFFIXES[count_overlays(element_style, ring, false) + 1] or ""), bar, function()
+			local shape = { em_px = em, is_right_to_left = rtl, has_background = element_style.has_background, overlay_count = count_overlays(element_style, ring, false), is_vertically_centered = false, intrinsic_widths = own }
 			--: is(shape, BoxStructure)
 			if both then return create_two_way_scrolling_box_layout(rule, shape, d, both.compute_content_size) end
 			return create_scrolling_box_layout(rule, bar, shape, d)
 		end, both and both.compute_content_size)
 		local children = { d.scrolling_view, d.scroll_bar_thumb, both and both.scroll_bar_thumb or d.bottom_scroll_bar_thumb }
 		--: is(children, List(elements.Element))
-		add_decorations(worn, mask, may, ink, ring, children, false)
+		add_decorations(element_style, mask, may, inherited_style, ring, children, false)
 		children[#children + 1] = d.popup_element
-		return { discriminator = "group", key = d.key, control = d.control, layout_manager = arranged, children = children, is_merged_with_inner_control = d.is_merged_with_inner_control, is_hover_tracked = worn.is_hover_tracked, overlay = d.overlay,
+		return { discriminator = "group", key = d.key, control = d.control, layout_manager = arranged, children = children, is_merged_with_inner_control = d.is_merged_with_inner_control, is_hover_tracked = element_style.is_hover_tracked, overlay = d.overlay,
 			-- As in a page, scrolling content can be as narrow as the available space.
 			min_width_px = now.min_width_px or max(own and own[1] or 0, now.empty_width_px), empty_width_px = now.empty_width_px, clip_border = now.clip_border, effects = get_group_effects(now, d.is_blending_isolated, nil) }
 	end
@@ -1106,16 +1106,16 @@ function M.new(options)
 	-- A picture with this size in logical pixels. draw_picture: receives the corner radii as arguments, in the format of draw.shape, or
 	-- nothing if the corners aren't rounded.
 	--: PictureBoxOptions = { key = String, control = Optional(controls.ControlProperties), width = Number, height = Number, draw_picture = elements.DrawFunction }
-	local function create_picture_box(worn, mask, may, ink, d)
-		--: is(worn, ElementStyle)
+	local function create_picture_box(element_style, mask, may, inherited_style, d)
+		--: is(element_style, ElementStyle)
 		--: is(mask, Number)
 		--: is(may, Number)
-		--: is(ink, InheritedTextStyle)
+		--: is(inherited_style, InheritedTextStyle)
 		--: is(d, PictureBoxOptions)
 		--: returns(elements.Element)
-		local now = resolve_rule(worn.conditional_rule, mask, em)
+		local now = resolve_rule(element_style.conditional_rule, mask, em)
 		local arranged = get_cached_layout(now, NO_STYLE_NAMES, "picture " .. d.width .. " " .. d.height, nil, function()
-			return create_picture_layout(now.rule, d.width, d.height, { em_px = em, is_right_to_left = rtl, has_background = worn.has_background, overlay_count = count_overlays(worn, false, false), is_vertically_centered = false, intrinsic_widths = nil })
+			return create_picture_layout(now.rule, d.width, d.height, { em_px = em, is_right_to_left = rtl, has_background = element_style.has_background, overlay_count = count_overlays(element_style, false, false), is_vertically_centered = false, intrinsic_widths = nil })
 		end)
 		local round, children = (now.rule.corner_radius_rem or 0) * em, { { discriminator = "drawing", width = 0, height = 0, draw = d.draw_picture, draw_arguments = SHARP } }
 		--: is(children, List(elements.Element))
@@ -1125,66 +1125,66 @@ function M.new(options)
 			local top, bottom = max(0, round - s.top_inset), max(0, round - s.bottom_inset)
 			children[1] = { discriminator = "drawing", width = 0, height = 0, draw = d.draw_picture, draw_arguments = { left, top, right, top, right, bottom, left, bottom } }
 		end
-		add_decorations(worn, mask, may, ink, false, children, false)
-		return { discriminator = "group", key = d.key, control = d.control, layout_manager = arranged, children = children, is_hover_tracked = worn.is_hover_tracked, clip_border = now.rule.max_height_rem and now.clip_border, effects = now.group_effects,
+		add_decorations(element_style, mask, may, inherited_style, false, children, false)
+		return { discriminator = "group", key = d.key, control = d.control, layout_manager = arranged, children = children, is_hover_tracked = element_style.is_hover_tracked, clip_border = now.rule.max_height_rem and now.clip_border, effects = now.group_effects,
 			min_width_px = now.min_width_px or now.empty_width_px, empty_width_px = now.empty_width_px }
 	end
 
 	-- Returns a square element. size: in logical pixels. drawing: its content.
-	local function create_square_box(worn, mask, may, ink, size, drawing)
-		--: is(worn, ElementStyle)
+	local function create_square_box(element_style, mask, may, inherited_style, size, drawing)
+		--: is(element_style, ElementStyle)
 		--: is(mask, Number)
 		--: is(may, Number)
-		--: is(ink, InheritedTextStyle)
+		--: is(inherited_style, InheritedTextStyle)
 		--: is(size, Number)
 		--: is(drawing, elements.Element)
 		--: returns(elements.Element)
-		local now = resolve_rule(worn.conditional_rule, mask, em)
+		local now = resolve_rule(element_style.conditional_rule, mask, em)
 		local arranged = get_cached_layout(now, NO_STYLE_NAMES, "square " .. size, nil, function()
-			return create_square_layout(now.rule, size, { em_px = em, is_right_to_left = rtl, has_background = worn.has_background, overlay_count = count_overlays(worn, false, false), is_vertically_centered = false, intrinsic_widths = nil })
+			return create_square_layout(now.rule, size, { em_px = em, is_right_to_left = rtl, has_background = element_style.has_background, overlay_count = count_overlays(element_style, false, false), is_vertically_centered = false, intrinsic_widths = nil })
 		end)
 		local children = { drawing }
 		--: is(children, List(elements.Element))
-		add_decorations(worn, mask, may, ink, false, children, false)
+		add_decorations(element_style, mask, may, inherited_style, false, children, false)
 		local s = compute_box_metrics(now.rule, em, nil)
-		return { discriminator = "group", layout_manager = arranged, children = children, is_hover_tracked = worn.is_hover_tracked, effects = now.group_effects,
+		return { discriminator = "group", layout_manager = arranged, children = children, is_hover_tracked = element_style.is_hover_tracked, effects = now.group_effects,
 			-- Never make it narrower.
 			min_width_px = max(s.min_width, min(s.max_width, size)) }
 	end
 
 	-- Returns the layout for the main area of a page. Its children are the background if there is one, the view, its scroll bar, and the
 	-- overlays.
-	local function get_main_area_layout(worn, mask)
-		--: is(worn, ElementStyle)
+	local function get_main_area_layout(element_style, mask)
+		--: is(element_style, ElementStyle)
 		--: is(mask, Number)
 		--: returns(elements.LayoutManager)
-		local now = resolve_rule(worn.conditional_rule, mask, em)
+		local now = resolve_rule(element_style.conditional_rule, mask, em)
 		return get_cached_layout(now, NO_STYLE_NAMES, "main", nil, function()
-			return create_main_area_layout(now.rule, { em_px = em, is_right_to_left = rtl, has_background = worn.has_background, overlay_count = count_overlays(worn, false, false), is_vertically_centered = false, intrinsic_widths = nil })
+			return create_main_area_layout(now.rule, { em_px = em, is_right_to_left = rtl, has_background = element_style.has_background, overlay_count = count_overlays(element_style, false, false), is_vertically_centered = false, intrinsic_widths = nil })
 		end)
 	end
 
 	-- Returns the main area of a page. children: the view and its scroll bar.
-	local function create_main_area(worn, mask, may, ink, key, children, arranged)
-		--: is(worn, ElementStyle)
+	local function create_main_area(element_style, mask, may, inherited_style, key, children, layout_manager)
+		--: is(element_style, ElementStyle)
 		--: is(mask, Number)
 		--: is(may, Number)
-		--: is(ink, InheritedTextStyle)
+		--: is(inherited_style, InheritedTextStyle)
 		--: is(key, String)
 		--: is(children, List(elements.Element))
-		--: is(arranged, elements.LayoutManager)
+		--: is(layout_manager, elements.LayoutManager)
 		--: returns(elements.Element)
-		add_decorations(worn, mask, may, ink, false, children, false)
-		return { discriminator = "group", key = key, layout_manager = arranged, children = children, is_hover_tracked = worn.is_hover_tracked, effects = resolve_rule(worn.conditional_rule, mask, em).group_effects }
+		add_decorations(element_style, mask, may, inherited_style, false, children, false)
+		return { discriminator = "group", key = key, layout_manager = layout_manager, children = children, is_hover_tracked = element_style.is_hover_tracked, effects = resolve_rule(element_style.conditional_rule, mask, em).group_effects }
 	end
 
-	local function create_text_element(words, ink, key, is, letters)
+	local function create_text_element(words, inherited_style, key, control, letters)
 		--: is(words, String)
-		--: is(ink, InheritedTextStyle)
+		--: is(inherited_style, InheritedTextStyle)
 		--: is(key, Optional(String)); is(letters, Optional(String))
-		--: is(is, Optional(controls.ControlProperties))
+		--: is(control, Optional(controls.ControlProperties))
 		--: returns(elements.Element)
-		return { discriminator = "text", key = key, control = is, text = words, style = get_layout_text_style(ink, letters), color = ink.text_color.value, text_halo = ink.text_halo, should_fill_width = true }
+		return { discriminator = "text", key = key, control = control, text = words, style = get_layout_text_style(inherited_style, letters), color = inherited_style.text_color.value, text_halo = inherited_style.text_halo, should_fill_width = true }
 	end
 
 	local styler = { em_px = em, prepare_style_sheet = prepare_style_sheet, get_element_style = get_element_style, evaluate_conditions = evaluate_conditions, get_resolved_rule = get_resolved_rule, create_box = create_box, create_scrolling_box = create_scrolling_box, get_inherited_text_style = get_inherited_text_style, derive_text_style = derive_text_style, get_layout_text_style = get_layout_text_style,

@@ -35,17 +35,17 @@ function M.new(default_fonts, text_scale, is_right_to_left, get_fonts_with_weigh
 	return { is_right_to_left = is_right_to_left, em_px = 16 * text_scale, has_font_weights = get_fonts_with_weight ~= nil, find_text_style_in_font = find_fonts_of_family and function(size, letters)
 		--: is(size, Number)
 		--: is(letters, String)
-		local own = letters == "fixed" and get_font_choice and get_font_choice(letters) or nil
-		local fonts = own and own.fonts or find_fonts_of_family(letters)
-		return fonts and style_of(fonts, size * (own and own.size_factor or 1))
+		local font_choice = letters == "fixed" and get_font_choice and get_font_choice(letters) or nil
+		local fonts = font_choice and font_choice.fonts or find_fonts_of_family(letters)
+		return fonts and style_of(fonts, size * (font_choice and font_choice.size_factor or 1))
 	end or nil, get_text_style = function(size, weight)
-		local wanted, own = weight or 400, get_font_choice and get_font_choice(nil)
-		local fonts = own and own.fonts or default_fonts
+		local wanted, font_choice = weight or 400, get_font_choice and get_font_choice(nil)
+		local fonts = font_choice and font_choice.fonts or default_fonts
 		if wanted ~= 400 then
 			if not get_fonts_with_weight then error(("there are no fonts for text of weight %d"):format(wanted), 0) end
 			fonts = get_fonts_with_weight(wanted)
 		end
-		return style_of(fonts, size * (own and own.size_factor or 1))
+		return style_of(fonts, size * (font_choice and font_choice.size_factor or 1))
 	end }
 end
 

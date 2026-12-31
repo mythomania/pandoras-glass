@@ -63,8 +63,8 @@ local function index_rows(self)
 			end)
 			local key = ("text %d"):format(i)
 			texts = texts + 1
-			local own = { text_index = i, entry_index = nil, edit_part = nil, sibling_index = texts, sibling_count = 0 } --: is(own, ReviewRow)
-			keys[#keys + 1], rows[key], heads[#heads + 1] = key, own, own
+			local review_row = { text_index = i, entry_index = nil, edit_part = nil, sibling_index = texts, sibling_count = 0 } --: is(review_row, ReviewRow)
+			keys[#keys + 1], rows[key], heads[#heads + 1] = key, review_row, review_row
 			if not self.collapsed_texts[i] then
 				for k, row in ipairs(list) do
 					row.sibling_index, row.sibling_count = k, #list
@@ -139,15 +139,15 @@ function M.new(options)
 		--: is(key, String)
 		--: returns(List(page_description.TableCell))
 		self.changes:read("proposes")
-		local own = self.rows_by_key[key]
+		local review_row = self.rows_by_key[key]
 		local label = self:get_row_label(key)
 		if not self.is_proposal then
-			local place = { style_rule = PLAIN_STYLE, page_element = { discriminator = "group", key = "in", style_rule = own and own.entry_index and MATCH_STYLE or PLAIN_STYLE, children = { { discriminator = "text", key = "place", text = label } } } } --: is(place, page_description.TableCell)
+			local place = { style_rule = PLAIN_STYLE, page_element = { discriminator = "group", key = "in", style_rule = review_row and review_row.entry_index and MATCH_STYLE or PLAIN_STYLE, children = { { discriminator = "text", key = "place", text = label } } } } --: is(place, page_description.TableCell)
 			return { place }
 		end
 		-- The checkbox doesn't include the label, so that a press on the label selects the row.
 		local check = { discriminator = "check", key = "on", text = "", accessible_name = label, checked_state = self:get_checked_state(key), set_checked = function(so) self:set_entries_selected(self:list_entry_indices(key), so) end } --: is(check, page_description.CheckboxElement)
-		local cell = { style_rule = PLAIN_STYLE, page_element = { discriminator = "group", key = "in", style_rule = own and own.entry_index and ENTRY_ROW_STYLE or TEXT_ROW_STYLE, children = { check, { discriminator = "text", key = "label", text = label } } } } --: is(cell, page_description.TableCell)
+		local cell = { style_rule = PLAIN_STYLE, page_element = { discriminator = "group", key = "in", style_rule = review_row and review_row.entry_index and ENTRY_ROW_STYLE or TEXT_ROW_STYLE, children = { check, { discriminator = "text", key = "label", text = label } } } } --: is(cell, page_description.TableCell)
 		return { cell }
 	end
 	-- Keep the function, because the table is created again if its function changes.
@@ -191,7 +191,7 @@ function EditReview:list_entry_indices(row_key)
 	local row, out = self.rows_by_key[row_key], {} --: is(out, List(Number))
 	if not row then return out end
 	if row.entry_index then return { row.entry_index } end
-	for _, one in ipairs(self.rows_by_text[row.text_index] or {}) do out[#out + 1] = one.entry_index end
+	for _, review_row in ipairs(self.rows_by_text[row.text_index] or {}) do out[#out + 1] = review_row.entry_index end
 	return out
 end
 
@@ -361,7 +361,7 @@ function EditReview:replace_edit_set(new_edit_set, removed_entry_indices)
 	--: is(new_edit_set, edit_sets.EditSet); is(removed_entry_indices, List(Number))
 	--: returns()
 	local gone, picked, index = {}, {}, 0 --: is(gone, Set(Number)); is(picked, edit_sets.SelectedEntryIndices)
-	for _, one in ipairs(removed_entry_indices) do gone[one] = true end
+	for _, removed_entry_index in ipairs(removed_entry_indices) do gone[removed_entry_index] = true end
 	for i in ipairs(self.edit_set.entries) do
 		if not gone[i] then
 			index = index + 1

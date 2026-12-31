@@ -144,9 +144,9 @@ function TestWindow:drag(x, y, to_x, to_y)
 	--: is(to_y, Number)
 	--: returns()
 	self.clock.now_ms = self.clock.now_ms + 1000
-	local how = { device = "mouse", is_shift_pressed = false, is_ctrl_pressed = false, time_ms = self.clock.now_ms }
-	--: is(how, input_handlers.PointerModifiers)
-	self.input:press_button(x, y, "left", how)
+	local modifiers = { device = "mouse", is_shift_pressed = false, is_ctrl_pressed = false, time_ms = self.clock.now_ms }
+	--: is(modifiers, input_handlers.PointerModifiers)
+	self.input:press_button(x, y, "left", modifiers)
 	self:process_pending_changes()
 	self.input:move_pointer(to_x, to_y)
 	self:process_pending_changes()
@@ -185,9 +185,9 @@ local function send(self, key, text, shift, ctrl, alt)
 	--: is(ctrl, Boolean)
 	--: is(alt, Boolean)
 	--: returns(Boolean)
-	local e = { key_name = key, text = text, is_shift_pressed = shift, is_ctrl_pressed = ctrl, is_alt_pressed = alt, is_super_pressed = false, is_repeat = false, time_ms = self.clock.now_ms }
-	--: is(e, controls.Key)
-	local took = self.input:press_key(e)
+	local key_event = { key_name = key, text = text, is_shift_pressed = shift, is_ctrl_pressed = ctrl, is_alt_pressed = alt, is_super_pressed = false, is_repeat = false, time_ms = self.clock.now_ms }
+	--: is(key_event, controls.Key)
+	local took = self.input:press_key(key_event)
 	self:process_pending_changes()
 	return took
 end

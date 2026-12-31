@@ -88,36 +88,36 @@ function M.open(options)
 end
 
 -- Returns whether the menu handled the event. It must receive every event of the window before anything else.
-function MenuPopup:handle_event(e)
-	--: is(e, windows.WindowEvent)
+function MenuPopup:handle_event(event)
+	--: is(event, windows.WindowEvent)
 	--: returns(Boolean)
 	local popup, input = self.popup, self.input
 	if self.is_closed then return false end
-	if e.discriminator == "popup_done" and e.popup == popup then
+	if event.discriminator == "popup_done" and event.popup == popup then
 		self.is_closed = true
-	elseif e.discriminator == "key" then
-		local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms }
+	elseif event.discriminator == "key" then
+		local key = { key_name = event.key, text = event.text, is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, is_super_pressed = event.is_super_pressed, is_repeat = event["repeat"] or false, time_ms = event.time_ms }
 		--: is(key, controls.Key)
 		input:press_key(key)
-	elseif e.discriminator == "resize" and e.popup == popup then
+	elseif event.discriminator == "resize" and event.popup == popup then
 		self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
-	elseif e.discriminator == "pointer_move" and e.popup == popup then
-		input:move_pointer(e.x / popup.scale, e.y / popup.scale)
-	elseif e.discriminator == "pointer_leave" and e.popup == popup then
+	elseif event.discriminator == "pointer_move" and event.popup == popup then
+		input:move_pointer(event.x / popup.scale, event.y / popup.scale)
+	elseif event.discriminator == "pointer_leave" and event.popup == popup then
 		input:leave_window()
-	elseif e.discriminator == "pointer_button" then
-		if e.popup ~= popup then
+	elseif event.discriminator == "pointer_button" then
+		if event.popup ~= popup then
 			-- A press outside only closes the menu.
-			self.is_closed = self.is_closed or e.is_pressed
-		elseif e.button == 1 and e.is_pressed then
-			local how = { device = "mouse", is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, time_ms = e.time_ms }
-			--: is(how, input_handlers.PointerModifiers)
-			input:press_button(e.x / popup.scale, e.y / popup.scale, "left", how)
-		elseif e.button == 1 then
-			input:release_button(e.x / popup.scale, e.y / popup.scale)
+			self.is_closed = self.is_closed or event.is_pressed
+		elseif event.button == 1 and event.is_pressed then
+			local modifiers = { device = "mouse", is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, time_ms = event.time_ms }
+			--: is(modifiers, input_handlers.PointerModifiers)
+			input:press_button(event.x / popup.scale, event.y / popup.scale, "left", modifiers)
+		elseif event.button == 1 then
+			input:release_button(event.x / popup.scale, event.y / popup.scale)
 		end
 	else
-		return (e.discriminator == "scale" or e.discriminator == "frame") and e.popup == popup
+		return (event.discriminator == "scale" or event.discriminator == "frame") and event.popup == popup
 	end
 	self.ui:update()
 	if not find_menu_node(self.ui.root) then self.is_closed = true end

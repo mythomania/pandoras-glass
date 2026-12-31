@@ -161,41 +161,41 @@ local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
 
 -- Returns the edge or corner at x, y, or nil if the point isn't at the edge.
-local function find_resize_edge(x, y, w, h)
+local function find_resize_edge(x, y, width, height)
 	--: is(x, Number)
 	--: is(y, Number)
-	--: is(w, Number)
-	--: is(h, Number)
+	--: is(width, Number)
+	--: is(height, Number)
 	--: returns(Optional(String))
-	local edge = (y < RESIZE_EDGE_PX and "n" or y >= h - RESIZE_EDGE_PX and "s" or "") .. (x < RESIZE_EDGE_PX and "w" or x >= w - RESIZE_EDGE_PX and "e" or "")
+	local edge = (y < RESIZE_EDGE_PX and "n" or y >= height - RESIZE_EDGE_PX and "s" or "") .. (x < RESIZE_EDGE_PX and "w" or x >= width - RESIZE_EDGE_PX and "e" or "")
 	return edge ~= "" and edge or nil
 end
 
 -- Returns a picture of a part of a display list, reduced to at most MAX_DRAG_PICTURE_SIZE_PX in each direction.
-local function create_drag_picture(list, x, y, w, h)
-	--: is(list, display_lists.DisplayList)
+local function create_drag_picture(display_list, x, y, width, height)
+	--: is(display_list, display_lists.DisplayList)
 	--: is(x, Number)
 	--: is(y, Number)
-	--: is(w, Number)
-	--: is(h, Number)
+	--: is(width, Number)
+	--: is(height, Number)
 	--: returns(Optional(windows.DragIcon))
-	if w <= 0 or h <= 0 then return nil end
-	local by = 1 / max(1, w / MAX_DRAG_PICTURE_SIZE_PX, h / MAX_DRAG_PICTURE_SIZE_PX)
+	if width <= 0 or height <= 0 then return nil end
+	local by = 1 / max(1, width / MAX_DRAG_PICTURE_SIZE_PX, height / MAX_DRAG_PICTURE_SIZE_PX)
 	local small = display_lists.new()
-	small:group(list, { clip_rect = { x = x, y = y, width = w, height = h }, transform = { a = by, b = 0, c = 0, d = by, e = -x * by, f = -y * by } })
-	return { w = ceil(w * by), h = ceil(h * by), display_list = small }
+	small:group(display_list, { clip_rect = { x = x, y = y, width = width, height = height }, transform = { a = by, b = 0, c = 0, d = by, e = -x * by, f = -y * by } })
+	return { w = ceil(width * by), h = ceil(height * by), display_list = small }
 end
 
 -- Converts the uncommitted text of an input method from window.window to the format of the editor.
-local function preedit_from_event(e)
-	--: is(e, text_input.InputMethodEvent)
+local function preedit_from_event(input_event)
+	--: is(input_event, text_input.InputMethodEvent)
 	--: returns(text_editor.Update)
-	local composed, deleted, clauses = e.preedit, e.delete, {}
+	local composed, deleted, clauses = input_event.preedit, input_event.delete, {}
 	--: is(clauses, List(text_editor.Clause))
 	for _, part in ipairs(composed and composed.segments or {}) do
 		clauses[#clauses + 1] = { start = part.start, finish = part.finish, style = part.style }
 	end
-	local update = { commit = e.commit, delete = deleted and { before_length = deleted.before_length_bytes, after_length = deleted.after_length_bytes },
+	local update = { commit = input_event.commit, delete = deleted and { before_length = deleted.before_length_bytes, after_length = deleted.after_length_bytes },
 		preedit = composed and { text = composed.text, cursor_begin = composed.cursor_begin, segments = clauses } }
 	--: is(update, text_editor.Update)
 	return update
@@ -272,19 +272,19 @@ end
 --: }
 
 -- All copies to the clipboard must use this function, so that they are reported. Selected text ("primary") isn't reported.
-local function set_data_source(win, heard, which, offered)
-	--: is(win, windows.Window); is(heard, Optional(DataSourceCallback)); is(which, String); is(offered, data_exchange.DataSource)
+local function set_data_source(window, heard, which, offered)
+	--: is(window, windows.Window); is(heard, Optional(DataSourceCallback)); is(which, String); is(offered, data_exchange.DataSource)
 	--: returns()
-	win:set_data_source(which, heard and which == "clipboard" and heard(offered) or offered)
+	window:set_data_source(which, heard and which == "clipboard" and heard(offered) or offered)
 end
 
 -- native: the window in which the content opens. nil opens a new window.
-local function open_content(system, o, where, heard, uses, native)
+local function open_content(system, options, where, heard, uses, native)
 	--: is(native, Optional(SharedWindow))
 	--: is(uses, PendingUseCallbacks)
 	--: is(heard, Optional(DataSourceCallback))
 	--: is(system, WindowSystem)
-	--: is(o, UiWindowOptions)
+	--: is(options, UiWindowOptions)
 	--: is(where, Optional(window_roles.WindowRole))
 	--: returns(Optional(WindowContent), Optional(String))
 	local first_w, first_h = 720, 640
@@ -292,60 +292,60 @@ local function open_content(system, o, where, heard, uses, native)
 	--: is(first_h, Number)
 	-- The last arguments of compute_size().
 	local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
-	local size = o.compute_size
+	local size = options.compute_size
 	-- The edge that the user is dragging, "" for a corner and for a resize by the desktop.
 	local pulled = ""
-	local held = native
-	local function fit(w, h)
-		--: is(w, Number); is(h, Number)
+	local shared_window = native
+	local function fit(width, height)
+		--: is(width, Number); is(height, Number)
 		--: returns(Number, Number)
 		-- The size belongs to the window and not to one of its contents.
-		if held and held.content_count > 1 then return w, h end
-		local now = held and held.options or o
+		if shared_window and shared_window.content_count > 1 then return width, height end
+		local now = shared_window and shared_window.options or options
 		local shape = now.get_aspect_ratio and now.get_aspect_ratio()
-		if not shape then return w, h end
-		if pulled == "e" or pulled == "w" then return w, max(1, floor(w / shape + 0.5)) end
-		if pulled == "n" or pulled == "s" then return max(1, floor(h * shape + 0.5)), h end
-		if w / h > shape then return max(1, floor(h * shape + 0.5)), h end
-		return w, max(1, floor(w / shape + 0.5))
+		if not shape then return width, height end
+		if pulled == "e" or pulled == "w" then return width, max(1, floor(width / shape + 0.5)) end
+		if pulled == "n" or pulled == "s" then return max(1, floor(height * shape + 0.5)), height end
+		if width / height > shape then return max(1, floor(height * shape + 0.5)), height end
+		return width, max(1, floor(width / shape + 0.5))
 	end
-	local session = o.session
+	local session = options.session
 	local opened, why = native and native.window, nil --: is(opened, Optional(windows.Window)); is(why, Optional(String))
 	local is_behind = native ~= nil and native.opens_behind == true
 	if native then
-		if not is_behind then native.options = o end
+		if not is_behind then native.options = options end
 		first_w, first_h = native.window:get_unconstrained_size()
-	else opened, why = system.open_window({ title = o.title, width = first_w, height = first_h, min_width = o.min_width or 320, min_height = o.min_height or 240,
+	else opened, why = system.open_window({ title = options.title, width = first_w, height = first_h, min_width = options.min_width or 320, min_height = options.min_height or 240,
 		compute_initial_size = size and function(w, h)
 			first_w, first_h = size(w, h)
 			room_w, room_h = w, h
-			local first = o.initial_size
+			local first = options.initial_size
 			if first then return first.width, first.height end
 			return first_w, first_h
 		end or nil, session = session and { initial_position = session.initial_position, desktop_session_id = session.desktop_session_id, saved_placement = session.saved_placement, on_session_id_received = function(id)
-			local now = held and held.options.session or session
+			local now = shared_window and shared_window.options.session or session
 			now.on_session_id_received(id)
 		end, on_placement_changed = function(place)
-			local now = held and held.options.session or session
-			if held then held.placement = place end
+			local now = shared_window and shared_window.options.session or session
+			if shared_window then shared_window.placement = place end
 			now.on_placement_changed(place)
 		end, on_placement_restored = function(workspace)
-			local now = held and held.options.session or session
+			local now = shared_window and shared_window.options.session or session
 			now.on_placement_restored(workspace)
-		end } or nil, constrain_size = o.get_aspect_ratio and fit or nil, is_undecorated_and_transparent = o.is_undecorated, prefers_floating = o.prefers_floating }, where) end
+		end } or nil, constrain_size = options.get_aspect_ratio and fit or nil, is_undecorated_and_transparent = options.is_undecorated, prefers_floating = options.prefers_floating }, where) end
 	if not opened then return nil, why end
-	local win, open, frame, title = opened, true, change_tracking.new(), o.title
-	--: is(win, windows.Window)
-	local lasting = held or { window = win, options = o, input_state = { has_keyboard = false }, content_count = 0, is_closing = false, placement = nil --[=[ not heard yet ]=] } --: is(lasting, SharedWindow)
+	local window, open, frame, title = opened, true, change_tracking.new(), options.title
+	--: is(window, windows.Window)
+	local lasting = shared_window or { window = window, options = options, input_state = { has_keyboard = false }, content_count = 0, is_closing = false, placement = nil --[=[ not heard yet ]=] } --: is(lasting, SharedWindow)
 	-- The position belongs to the window, which may have moved while it showed other content.
 	local function tell_place()
 		--: returns()
-		local place, to = lasting.placement, o.session
+		local place, to = lasting.placement, options.session
 		if place and to then to.on_placement_changed(place) end
 	end
-	held = lasting
+	shared_window = lasting
 	lasting.content_count = lasting.content_count + 1
-	if native and not is_behind then win:set_title(title) end
+	if native and not is_behind then window:set_title(title) end
 	local function close() open = false end
 	-- Whether the window shows this content.
 	local is_front = not is_behind
@@ -353,47 +353,47 @@ local function open_content(system, o, where, heard, uses, native)
 	-- around it.
 	local function is_free()
 		--: returns(Boolean)
-		return win.uses_client_side_decorations and not win.is_size_determined_by_desktop
+		return window.uses_client_side_decorations and not window.is_size_determined_by_desktop
 	end
 	local function root(given)
 		--: is(given, String)
 		frame:read("")
-		local edge = o.is_undecorated and o.wrap_in_border
+		local edge = options.is_undecorated and options.wrap_in_border
 		if edge then
-			local program = elements.create_part("program", o.create_root_element)
+			local program = elements.create_part("program", options.create_root_element)
 			program.key = nil
-			return edge(program, is_free(), win.uses_client_side_decorations)
+			return edge(program, is_free(), window.uses_client_side_decorations)
 		end
-		if win.uses_client_side_decorations and not o.is_undecorated then
-			local program = elements.create_part("program", o.create_root_element)
+		if window.uses_client_side_decorations and not options.is_undecorated then
+			local program = elements.create_part("program", options.create_root_element)
 			program.key = nil
-			return o.wrap_in_frame(program, close, title)
+			return options.wrap_in_frame(program, close, title)
 		end
-		return o.create_root_element(given)
+		return options.create_root_element(given)
 	end
-	local passing = o.data_transfer_callbacks
+	local passing = options.data_transfer_callbacks
 	local with = nil --: is(with, Optional(WindowExtension))
-	local ui = element_tree.new({ should_focus_first_element = true, person = o.person, ui_state = o.ui_state, create_root_element = root,
-		width = win.w / win.scale, height = win.h / win.scale, scale = win.scale })
+	local ui = element_tree.new({ should_focus_first_element = true, person = options.person, ui_state = options.ui_state, create_root_element = root,
+		width = window.w / window.scale, height = window.h / window.scale, scale = window.scale })
 	-- over_is_new: the overlay was added, replaced or removed since the window was last drawn.
 	local overlay, over_is_new = nil, false --: is(overlay, Optional(WindowOverlay)); is(over_is_new, Boolean)
 	-- What the window last showed, without the overlay.
 	local display_list = nil
 	--: is(display_list, Optional(display_lists.DisplayList))
 	local input = input_handlers.new(ui, system.now_ms, {
-		set_text = function(which, text) set_data_source(win, heard, which, data_exchange.create_text_source(text)) end,
-		read_text = function(which, fn) win:read_clipboard_text(which, fn) end,
-		set_data_source = function(which, offered) set_data_source(win, heard, which, offered) end,
-		get_data_offer = function(which) return win:get_data_offer(which) end,
+		set_text = function(which, text) set_data_source(window, heard, which, data_exchange.create_text_source(text)) end,
+		read_text = function(which, fn) window:read_clipboard_text(which, fn) end,
+		set_data_source = function(which, offered) set_data_source(window, heard, which, offered) end,
+		get_data_offer = function(which) return window:get_data_offer(which) end,
 	}, passing and function(what)
 		--: is(what, input_handlers.DraggedContent)
-		if what.text then return win:start_drag(data_exchange.create_text_source(what.text), nil) end
+		if what.text then return window:start_drag(data_exchange.create_text_source(what.text), nil) end
 		local offered, path = passing.find_draggable_content(what.element_paths)
 		if not offered then return false end
 		local node = path and path ~= "" and ui.tree_state.nodes_by_path[path]
 		local x, y, w, h = 0, 0, ui.width, ui.height
 		if node then x, y, w, h = element_tree.compute_visible_box(node) end
-		return win:start_drag(offered, display_list and create_drag_picture(display_list, x, y, w, h) or nil)
+		return window:start_drag(offered, display_list and create_drag_picture(display_list, x, y, w, h) or nil)
 	end or nil)
 	local function paths_at(x, y)
 		--: is(x, Number)
@@ -414,27 +414,27 @@ local function open_content(system, o, where, heard, uses, native)
 		--: is(x, Number)
 		--: is(y, Number)
 		--: returns()
-		local asked = o.menu
-		if not asked then return end
+		local window_menu = options.menu
+		if not window_menu then return end
 		close_menu()
 		local problem
-		menu, problem = menu_popups.open({ window = win, user_preferences = o.person, now_ms = system.now_ms, style_sheet = asked.style_sheet, accessible_name = title,
-			list_items = asked.list_items, anchor_rect = { x = x, y = y, w = 1, h = 1 } })
-		if problem then o.log(problem) end
+		menu, problem = menu_popups.open({ window = window, user_preferences = options.person, now_ms = system.now_ms, style_sheet = window_menu.style_sheet, accessible_name = title,
+			list_items = window_menu.list_items, anchor_rect = { x = x, y = y, w = 1, h = 1 } })
+		if problem then options.log(problem) end
 	end
 	-- The last result of compute_size(), and the size that the window got for it.
 	local wanted_w, wanted_h, given_w, given_h = first_w, first_h, first_w, first_h
 	if native and size then
-		room_w, room_h = win:get_available_size()
+		room_w, room_h = window:get_available_size()
 		wanted_w, wanted_h = size(room_w, room_h)
 	end
 	local has_keyboard, waiting = false, {} --: is(waiting, List(PendingClipboardRead))
 	local function copied(callback)
 		--: is(callback, data_exchange.DataOfferCallback)
 		--: returns()
-		if has_keyboard then return callback(win:get_data_offer("clipboard")) end
-		local one = { callback = callback, deadline_ms = system.now_ms() + CLIPBOARD_FOCUS_TIMEOUT_MS } --: is(one, PendingClipboardRead)
-		waiting[#waiting + 1] = one
+		if has_keyboard then return callback(window:get_data_offer("clipboard")) end
+		local clipboard_read = { callback = callback, deadline_ms = system.now_ms() + CLIPBOARD_FOCUS_TIMEOUT_MS } --: is(clipboard_read, PendingClipboardRead)
+		waiting[#waiting + 1] = clipboard_read
 	end
 	-- Limits a size so that the window stays on the screen when it grows. The position of the window isn't known. Assume that it opened in
 	-- the middle of the screen, because most desktops do that, and that it grows to the right and downward.
@@ -448,59 +448,59 @@ local function open_content(system, o, where, heard, uses, native)
 		-- Only content changes the size, not a move to another screen.
 		local w, h = size(room_w, room_h)
 		if w == wanted_w and h == wanted_h then return end
-		room_w, room_h = win:get_available_size()
+		room_w, room_h = window:get_available_size()
 		w, h = size(room_w, room_h)
 		local asked_w, asked_h = w, h
-		if not o.get_aspect_ratio then w, h = within_screen(w, room_w, first_w), within_screen(h, room_h, first_h) end
-		local now_w, now_h = win:get_unconstrained_size()
-		local is_followed = o.get_aspect_ratio ~= nil or math.abs(now_w - given_w) < 1 and math.abs(now_h - given_h) < 1
+		if not options.get_aspect_ratio then w, h = within_screen(w, room_w, first_w), within_screen(h, room_h, first_h) end
+		local now_w, now_h = window:get_unconstrained_size()
+		local is_followed = options.get_aspect_ratio ~= nil or math.abs(now_w - given_w) < 1 and math.abs(now_h - given_h) < 1
 		-- A tiled window keeps its size.
-		if is_followed and win:resize(w, h) then ui:resize(win.w / win.scale, win.h / win.scale, win.scale) end
+		if is_followed and window:resize(w, h) then ui:resize(window.w / window.scale, window.h / window.scale, window.scale) end
 		wanted_w, wanted_h, given_w, given_h = asked_w, asked_h, w, h
 	end
 	-- Returns whether a key concerns the whole window and not the element with the focus.
-	local function key_for_all(e)
-		--: is(e, windows.KeyPressEvent)
+	local function key_for_all(key_event)
+		--: is(key_event, windows.KeyPressEvent)
 		--: returns(Boolean)
-		if not passing or e.alt or e.is_super_pressed or not (e.ctrl or e.shift) then return false end
+		if not passing or key_event.alt or key_event.is_super_pressed or not (key_event.ctrl or key_event.shift) then return false end
 		local field = input:get_focused_text_field()
-		if e.ctrl and (e.key == "c" and not e.shift or e.key == "insert") then
+		if key_event.ctrl and (key_event.key == "c" and not key_event.shift or key_event.key == "insert") then
 			if field and field.edited_text:selected_text() then return false end
 			local offered = passing.create_clipboard_data_source()
-			if offered then set_data_source(win, heard, "clipboard", offered) end
+			if offered then set_data_source(window, heard, "clipboard", offered) end
 			return offered ~= nil
-		elseif e.ctrl and e.key == "v" or e.shift and not e.ctrl and e.key == "insert" then
-			local given = win:get_data_offer("clipboard")
+		elseif key_event.ctrl and key_event.key == "v" or key_event.shift and not key_event.ctrl and key_event.key == "insert" then
+			local given = window:get_data_offer("clipboard")
 			if not given or field and data_exchange.find_text_type(given.types) or not passing.find_accepted_media_type(given, false) then return false end
 			passing.on_drop_or_paste(given)
 			return true
 		end
 		return false
 	end
-	local function dragged(e)
-		--: is(e, windows.DataDragEvent)
-		if not passing or e.popup then return e.drag_phase == "drop" and e.data_offer.finish_reading() end
-		if e.drag_phase == "leave" then
+	local function dragged(drag_event)
+		--: is(drag_event, windows.DataDragEvent)
+		if not passing or drag_event.popup then return drag_event.drag_phase == "drop" and drag_event.data_offer.finish_reading() end
+		if drag_event.drag_phase == "leave" then
 			input:end_drag_over()
 			return passing.on_drag_over_changed(false)
 		end
-		local x, y, under = e.x / win.scale, e.y / win.scale, passing.on_drag_moved
+		local x, y, under = drag_event.x / window.scale, drag_event.y / window.scale, passing.on_drag_moved
 		if under then under(paths_at(x, y), x, y) end
-		local as = passing.find_accepted_media_type(e.data_offer, true)
+		local as = passing.find_accepted_media_type(drag_event.data_offer, true)
 		-- Text fields accept text but not files, even if the files are also offered as text.
-		local text = (not as or as == data_exchange.find_text_type(e.data_offer.types)) and input:drag_over(x, y, e.data_offer) or nil
+		local text = (not as or as == data_exchange.find_text_type(drag_event.data_offer.types)) and input:drag_over(x, y, drag_event.data_offer) or nil
 		if text then
 			passing.on_drag_over_changed(false)
-			if e.drag_phase == "drop" then return input:drop_data_offer(x, y, e.data_offer) end
-			return e.data_offer.accept_type(text)
+			if drag_event.drag_phase == "drop" then return input:drop_data_offer(x, y, drag_event.data_offer) end
+			return drag_event.data_offer.accept_type(text)
 		end
 		input:end_drag_over()
-		if e.drag_phase == "drop" then
+		if drag_event.drag_phase == "drop" then
 			passing.on_drag_over_changed(false)
-			if as then return passing.on_drop_or_paste(e.data_offer, x, y) end
-			return e.data_offer.finish_reading()
+			if as then return passing.on_drop_or_paste(drag_event.data_offer, x, y) end
+			return drag_event.data_offer.finish_reading()
 		end
-		e.data_offer.accept_type(as)
+		drag_event.data_offer.accept_type(as)
 		passing.on_drag_over_changed(as ~= nil)
 	end
 	-- has_pointer: the pointer is in this window and not in one of its popups (ui.attached_popup), which set the shape themselves.
@@ -509,122 +509,122 @@ local function open_content(system, o, where, heard, uses, native)
 	-- Called after drawing, because the positions of elements are only known then.
 	local function show_cursor()
 		if not has_pointer then return end
-		local edge = (win.uses_client_side_decorations or win.needs_client_side_resize_edges) and not win.is_maximized and find_resize_edge(input.x, input.y, ui.width, ui.height)
+		local edge = (window.uses_client_side_decorations or window.needs_client_side_resize_edges) and not window.is_maximized and find_resize_edge(input.x, input.y, ui.width, ui.height)
 		local wanted = edge and edge .. "_resize" or input:get_cursor_shape()
 		local over = overlay
 		if over then wanted = over.choose_cursor_shape(wanted) end
 		if wanted ~= shape then
 			shape = wanted
-			win:set_cursor(shape)
+			window:set_cursor(shape)
 		end
 	end
 	local title_pressed = nil --: is(title_pressed, Optional({ x = Number, y = Number, time = Number }))
-	local function button(e)
-		--: is(e, windows.PointerButtonEvent)
+	local function button(button_event)
+		--: is(button_event, windows.PointerButtonEvent)
 		--: returns()
-		local x, y, name = e.x / win.scale, e.y / win.scale, BUTTONS[e.button]
+		local x, y, name = button_event.x / window.scale, button_event.y / window.scale, BUTTONS[button_event.button]
 		if not name then return end
-		if (win.uses_client_side_decorations or win.needs_client_side_resize_edges) and e.is_pressed then
-			local edge = name == "left" and not win.is_maximized and find_resize_edge(x, y, ui.width, ui.height)
+		if (window.uses_client_side_decorations or window.needs_client_side_resize_edges) and button_event.is_pressed then
+			local edge = name == "left" and not window.is_maximized and find_resize_edge(x, y, ui.width, ui.height)
 			if edge then
 				pulled = #edge == 1 and edge or ""
-				return win:begin_resize(edge, o.get_aspect_ratio and o.get_aspect_ratio() or nil)
+				return window:begin_resize(edge, options.get_aspect_ratio and options.get_aspect_ratio() or nil)
 			end
 			local under = input:list_nodes_at(x, y)[1]
 			local is = under and under.element.control
 			if is and is.role == "title bar" then
 				local before = title_pressed
 				title_pressed = nil
-				if name == "right" then return win:show_window_menu(e.x, e.y) end
+				if name == "right" then return window:show_window_menu(button_event.x, button_event.y) end
 				if name ~= "left" then return end
-				if before and (e.time_ms - before.time) % 2 ^ 32 < DOUBLE_CLICK_INTERVAL_MS and math.abs(x - before.x) + math.abs(y - before.y) < DOUBLE_CLICK_DISTANCE_PX then return win:toggle_maximized() end
-				title_pressed = { x = x, y = y, time = e.time_ms }
-				win:begin_move()
+				if before and (button_event.time_ms - before.time) % 2 ^ 32 < DOUBLE_CLICK_INTERVAL_MS and math.abs(x - before.x) + math.abs(y - before.y) < DOUBLE_CLICK_DISTANCE_PX then return window:toggle_maximized() end
+				title_pressed = { x = x, y = y, time = button_event.time_ms }
+				window:begin_move()
 				return
 			end
 		end
-		if e.is_pressed then
-			local is_open = input:press_button(x, y, name, { device = "mouse", is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, time_ms = e.time_ms })
+		if button_event.is_pressed then
+			local is_open = input:press_button(x, y, name, { device = "mouse", is_shift_pressed = button_event.shift, is_ctrl_pressed = button_event.ctrl, is_alt_pressed = button_event.alt, time_ms = button_event.time_ms })
 			if name == "right" and not is_open then
-				open_menu(e.x, e.y)
-				if with then with.on_unhandled_event(e) end
+				open_menu(button_event.x, button_event.y)
+				if with then with.on_unhandled_event(button_event) end
 			end
 		else input:release_button(x, y, name) end
 	end
-	local function handle(e)
-		--: is(e, windows.WindowEvent)
+	local function handle(event)
+		--: is(event, windows.WindowEvent)
 		--: returns()
 		local over = overlay
 		if over then
-			local left = over.filter_event(e)
+			local left = over.filter_event(event)
 			if not left then return show_cursor() end
-			e = left
+			event = left
 		end
 		-- Several events can arrive between two frames. Which element has the focus depends on the previous event and not on what was last
 		-- drawn.
-		local is_typed = e.discriminator == "key" or e.discriminator == "ime"
+		local is_typed = event.discriminator == "key" or event.discriminator == "ime"
 		local hearing = uses.callbacks
-		local is_use = e.discriminator == "key" or e.discriminator == "pointer_button" and e.is_pressed
+		local is_use = event.discriminator == "key" or event.discriminator == "pointer_button" and event.is_pressed
 		if is_use and #hearing > 0 then
 			uses.callbacks = {}
-			for _, one in ipairs(hearing) do one(win) end
+			for _, one in ipairs(hearing) do one(window) end
 		end
 		if is_typed then ui:update() end
-		if e.discriminator == "pointer_button" then
-			if e.is_pressed and not e.popup then input:hide_focus_indicator() end
+		if event.discriminator == "pointer_button" then
+			if event.is_pressed and not event.popup then input:hide_focus_indicator() end
 		else
 			-- Only a press shows that the user has gone back to using the pointer.
 		end
-		if with and with.handle_event(e) then return end
-		if menu and menu:handle_event(e) then
+		if with and with.handle_event(event) then return end
+		if menu and menu:handle_event(event) then
 			if menu and menu.is_closed then close_menu() end
-		elseif e.discriminator == "close" then
+		elseif event.discriminator == "close" then
 			open, lasting.is_closing = false, true
-		elseif e.discriminator == "drag" then
-			dragged(e)
-		elseif e.discriminator == "resize" then
-			ui:resize(win.w / win.scale, win.h / win.scale, win.scale)
-		elseif e.discriminator == "decoration" then
+		elseif event.discriminator == "drag" then
+			dragged(event)
+		elseif event.discriminator == "resize" then
+			ui:resize(window.w / window.scale, window.h / window.scale, window.scale)
+		elseif event.discriminator == "decoration" then
 			frame:record_change("")
-		elseif e.discriminator == "focus" then
-			ui:set_active(e.is_window_focused)
-			has_keyboard = e.is_window_focused
+		elseif event.discriminator == "focus" then
+			ui:set_active(event.is_window_focused)
+			has_keyboard = event.is_window_focused
 			if has_keyboard then
 				local all = waiting
 				waiting = {}
-				for _, one in ipairs(all) do if system.now_ms() < one.deadline_ms then one.callback(win:get_data_offer("clipboard")) end end
+				for _, one in ipairs(all) do if system.now_ms() < one.deadline_ms then one.callback(window:get_data_offer("clipboard")) end end
 			end
-			if not e.is_window_focused then o.on_focus_lost() end
-		elseif e.discriminator == "pointer_move" then
+			if not event.is_window_focused then options.on_focus_lost() end
+		elseif event.discriminator == "pointer_move" then
 			-- While the desktop handles the pointer for resizing, the window doesn't receive its events.
 			pulled = ""
-			has_pointer, pointer_x, pointer_y = true, e.x, e.y
-			input:move_pointer(e.x / win.scale, e.y / win.scale)
+			has_pointer, pointer_x, pointer_y = true, event.x, event.y
+			input:move_pointer(event.x / window.scale, event.y / window.scale)
 			show_cursor()
-		elseif e.discriminator == "pointer_leave" then
+		elseif event.discriminator == "pointer_leave" then
 			has_pointer = false
 			input:leave_window()
-		elseif e.discriminator == "pointer_button" then
-			button(e)
-		elseif e.discriminator == "scroll" then
-			local steps, across, pressed = e.steps_y, e.steps_x, win:get_pressed_modifiers()
+		elseif event.discriminator == "pointer_button" then
+			button(event)
+		elseif event.discriminator == "scroll" then
+			local steps, across, pressed = event.steps_y, event.steps_x, window:get_pressed_modifiers()
 			local shift, ctrl = pressed.shift, pressed.ctrl
-			local dx, dy = across and across * WHEEL_STEP_PX or e.dx / win.scale, steps and steps * WHEEL_STEP_PX or e.dy / win.scale
+			local dx, dy = across and across * WHEEL_STEP_PX or event.dx / window.scale, steps and steps * WHEEL_STEP_PX or event.dy / window.scale
 			-- As in browsers, Shift makes the wheel scroll sideways.
 			if shift and dx == 0 then dx, dy = dy, 0 end
-			input:scroll_wheel(e.x / win.scale, e.y / win.scale, dy, dx, ctrl)
-		elseif e.discriminator == "key" then
-			local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms }
+			input:scroll_wheel(event.x / window.scale, event.y / window.scale, dy, dx, ctrl)
+		elseif event.discriminator == "key" then
+			local key = { key_name = event.key, text = event.text, is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, is_super_pressed = event.is_super_pressed, is_repeat = event["repeat"] or false, time_ms = event.time_ms }
 			--: is(key, controls.Key)
-			if not input:does_focused_element_capture_key(key) and key_for_all(e) then return end
+			if not input:does_focused_element_capture_key(key) and key_for_all(event) then return end
 			local is_taken = input:press_key(key)
-			if not is_taken and (e.key == "menu" or e.key == "f10" and e.shift) and not key.is_repeat then open_menu(win.w / 2, win.h / 2) end
+			if not is_taken and (event.key == "menu" or event.key == "f10" and event.shift) and not key.is_repeat then open_menu(window.w / 2, window.h / 2) end
 			local above = overlay
-			if not is_taken and not (above and above.on_unhandled_key(e)) and with then with.on_unhandled_event(e) end
-		elseif e.discriminator == "ime" then
+			if not is_taken and not (above and above.on_unhandled_key(event)) and with then with.on_unhandled_event(event) end
+		elseif event.discriminator == "ime" then
 			local field = input:get_focused_text_field()
 			if field then
-				text_field_renderer.get_editor(field):ime(preedit_from_event(e))
+				text_field_renderer.get_editor(field):ime(preedit_from_event(event))
 				field:record_change()
 			end
 		else
@@ -643,19 +643,19 @@ local function open_content(system, o, where, heard, uses, native)
 		if with then with.draw_if_changed() end
 		resize()
 		ui:update()
-		local shape = o.get_aspect_ratio
-		if shape then win:set_aspect_ratio_lock(lasting.content_count == 1 and shape() ~= nil) end
-		local behind = o.get_blur_corner_radius_px
+		local shape = options.get_aspect_ratio
+		if shape then window:set_aspect_ratio_lock(lasting.content_count == 1 and shape() ~= nil) end
+		local behind = options.get_blur_corner_radius_px
 		if behind then
-			local round = behind(win.can_blur, is_free())
+			local round = behind(window.can_blur, is_free())
 			-- The blur takes effect with the next frame.
-			if win:set_background_blur(round and ui.width or nil, ui.height, round or 0) then ui.tree_state.is_redraw_needed = true end
+			if window:set_background_blur(round and ui.width or nil, ui.height, round or 0) then ui.tree_state.is_redraw_needed = true end
 		end
 		local backs = with and with.list_backdrop_areas
 		if backs and below:update_areas(backs()) then backs_are_new = true end
 		local holes = with and with.list_faded_areas
 		if holes and fainter:set_faded_areas(holes()) then backs_are_new = true end
-		if is_stale() and win:can_draw_frame() then
+		if is_stale() and window:can_draw_frame() then
 			local list, changed = display_list, {}
 			--: is(list, Optional(display_lists.DisplayList)); is(changed, List(regions.PixelBounds))
 			if ui.tree_state.is_redraw_needed then
@@ -665,34 +665,34 @@ local function open_content(system, o, where, heard, uses, native)
 			if list then
 				display_list = list
 				local over = overlay
-				if over_is_new then changed, over_is_new = { { 0, 0, win.w, win.h } }, false end
+				if over_is_new then changed, over_is_new = { { 0, 0, window.w, window.h } }, false end
 				if over then list, changed = over.draw_over(list, changed) end
-				list, changed = below:wrap(list, changed, win.w / win.scale, win.h / win.scale, win.scale)
-				list, changed = fainter:apply_to_display_list(list, changed, win.w / win.scale, win.h / win.scale, win.scale)
+				list, changed = below:wrap(list, changed, window.w / window.scale, window.h / window.scale, window.scale)
+				list, changed = fainter:apply_to_display_list(list, changed, window.w / window.scale, window.h / window.scale, window.scale)
 				backs_are_new = false
-				win:present_frame(list, changed)
+				window:present_frame(list, changed)
 				drawn = drawn + 1
 				-- A different element may be under the pointer now.
 				input:update_hover()
 				show_cursor()
 			end
 		end
-		for _, message in ipairs(ui:take_errors()) do o.log(message) end
+		for _, message in ipairs(ui:take_errors()) do options.log(message) end
 		local field, x, y = input:get_focused_text_field()
 		local popup = nil --: is(popup, Optional(popups.Popup))
 		if with then
 			local other_field, left, top, on = with.get_focused_text_field()
 			if other_field then field, x, y, popup = other_field, left, top, on end
 		end
-		local told = field and field.edited_text.can_change and text_input_from_field(text_field_renderer.get_editor(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil
+		local told = field and field.edited_text.can_change and text_input_from_field(text_field_renderer.get_editor(field):text_input(x * window.scale, y * window.scale, window.scale)) or nil
 		if told then told.popup = popup end
 		-- A field that was just created has no position until it's drawn. Report it then.
-		if not told or math.abs(told.rect.x) < math.huge and math.abs(told.rect.y) < math.huge then win:set_text_input(told) end
+		if not told or math.abs(told.rect.x) < math.huge and math.abs(told.rect.y) < math.huge then window:set_text_input(told) end
 	end
-	local shown = { options = o, on_hidden = function() end, on_shown = function() end, is_closed = false, shared_window = lasting, get_input_state = function() return { has_keyboard = has_keyboard, pointer_x = has_pointer and pointer_x or nil, pointer_y = has_pointer and pointer_y or nil } end, ui = ui, window = win, read_clipboard = copied, draw_if_changed = show, close = close, set_title = function(new)
+	local window_content = { options = options, on_hidden = function() end, on_shown = function() end, is_closed = false, shared_window = lasting, get_input_state = function() return { has_keyboard = has_keyboard, pointer_x = has_pointer and pointer_x or nil, pointer_y = has_pointer and pointer_y or nil } end, ui = ui, window = window, read_clipboard = copied, draw_if_changed = show, close = close, set_title = function(new)
 			if new == title then return end
 			title = new
-			if is_front then win:set_title(new) end
+			if is_front then window:set_title(new) end
 			frame:record_change("")
 		end, get_ms_until_next_event = function()
 			local one, other = menu and menu:get_ms_until_next_event(), with and with.get_ms_until_next_event()
@@ -700,19 +700,19 @@ local function open_content(system, o, where, heard, uses, native)
 		end, on_closed = function()
 			close_menu()
 			if with then with.close() end
-			o.on_closed(win.disconnect_reason)
+			options.on_closed(window.disconnect_reason)
 			ui:close()
 		end,
 		-- goes_on(event): returns whether something else has handled the event.
 		handle_events = function(events, goes_on)
 			for _, e in ipairs(events) do if not goes_on(e) then handle(e) end end
-			if #events > 0 and o.on_events_handled then o.on_events_handled() end
+			if #events > 0 and options.on_events_handled then options.on_events_handled() end
 			return open
 		end,
 		-- An event announces the next frame, which draws the changes from hovering.
-		can_wait_for_events = function() return not (is_stale() and win:can_draw_frame()) and (not menu or menu:is_drawn()) and (not with or with.is_drawn()) end }
-	--: is(shown, WindowContent)
-	local inside = { window = win, ui = ui, input = input, now_ms = system.now_ms, list_element_paths_at = paths_at, get_pixels_per_unit_at = function(x, y)
+		can_wait_for_events = function() return not (is_stale() and window:can_draw_frame()) and (not menu or menu:is_drawn()) and (not with or with.is_drawn()) end }
+	--: is(window_content, WindowContent)
+	local inside = { window = window, ui = ui, input = input, now_ms = system.now_ms, list_element_paths_at = paths_at, get_pixels_per_unit_at = function(x, y)
 			for _, node in ipairs(input:list_nodes_at(x, y)) do
 				local is = node.element.control
 				if is and is.get_pixels_per_unit then return is.get_pixels_per_unit() end
@@ -733,12 +733,12 @@ local function open_content(system, o, where, heard, uses, native)
 				boxes[#boxes + 1] = { x = x, y = y, width = w, height = h }
 			end
 			return boxes
-		end, copy_text = function(which, text) set_data_source(win, heard, which, data_exchange.create_text_source(text)) end, set_cursor_shape = function(wanted)
+		end, copy_text = function(which, text) set_data_source(window, heard, which, data_exchange.create_text_source(text)) end, set_cursor_shape = function(wanted)
 			if wanted == shape then return end
 			shape = wanted
-			win:set_cursor(wanted)
+			window:set_cursor(wanted)
 		end, get_draw_count = function() return drawn end, get_display_list = function() return display_list end, start_drag = function(offered, popup)
-			return win:start_drag(offered, display_list and create_drag_picture(display_list, 0, 0, ui.width, ui.height) or nil, popup)
+			return window:start_drag(offered, display_list and create_drag_picture(display_list, 0, 0, ui.width, ui.height) or nil, popup)
 		end, set_overlay = function(new) overlay, over_is_new = new, true end, has_pointer_overlay = function() return overlay ~= nil and overlay.uses_pointer end, paste_data_offer = function(given)
 			if input:paste_data_offer(given) then return true end
 			if not passing or not passing.find_accepted_media_type(given, false) then return false end
@@ -746,20 +746,20 @@ local function open_content(system, o, where, heard, uses, native)
 			return true
 		end, get_cursor_shape = function() return shape end, dispatch_event = function(e)
 			handle(e)
-			if o.on_events_handled then o.on_events_handled() end
+			if options.on_events_handled then options.on_events_handled() end
 		end }
 	--: is(inside, WindowContext)
-	shown.window_context = inside
-	local add = o.create_extension
+	window_content.window_context = inside
+	local add = options.create_extension
 	if add then with = add(inside) end
-	local function stand(before)
-		--: is(before, WindowInputState)
+	local function stand(previous_input_state)
+		--: is(previous_input_state, WindowInputState)
 		--: returns()
-		if before.has_keyboard then handle({ discriminator = "focus", is_window_focused = true }) end
-		local x, y = before.pointer_x, before.pointer_y
+		if previous_input_state.has_keyboard then handle({ discriminator = "focus", is_window_focused = true }) end
+		local x, y = previous_input_state.pointer_x, previous_input_state.pointer_y
 		if x and y then handle({ discriminator = "pointer_move", x = x, y = y }) end
 	end
-	shown.on_hidden = function()
+	window_content.on_hidden = function()
 		if has_keyboard then handle({ discriminator = "focus", is_window_focused = false }) end
 		if has_pointer then handle({ discriminator = "pointer_leave" }) end
 		close_menu()
@@ -767,17 +767,17 @@ local function open_content(system, o, where, heard, uses, native)
 		if hide then hide() end
 		is_front = false
 	end
-	shown.on_shown = function(before)
-		is_front, lasting.options = true, o
+	window_content.on_shown = function(before)
+		is_front, lasting.options = true, options
 		tell_place()
-		win:set_title(title)
+		window:set_title(title)
 		-- The size of the window may have changed while it showed other content.
-		ui:resize(win.w / win.scale, win.h / win.scale, win.scale)
+		ui:resize(window.w / window.scale, window.h / window.scale, window.scale)
 		ui.tree_state.is_redraw_needed, over_is_new, shape = true, true, ""
 		stand(before)
 	end
 	if native and not is_behind then stand(native.input_state) end
-	return shown, nil
+	return window_content, nil
 end
 
 -- How long to wait until the desktop gives a new window the focus. After that, keys go to the window where they are pressed.
@@ -811,43 +811,43 @@ end
 function Windows:find_window_role_error(window_role)
 	--: is(window_role, window_roles.WindowRole)
 	--: returns(Optional(String))
-	local one = self.window_contents[1]
-	if one then return one.window:find_role_error(window_role) end
+	local window_content = self.window_contents[1]
+	if window_content then return window_content.window:find_role_error(window_role) end
 	local problem = self.system.find_window_role_error
 	if problem then return problem(window_role) end
 	return window_role.discriminator == "pinned" and "here are only ordinary windows" or nil
 end
 
 -- Copies the fields that belong to the content and not to the window, so that the content can be shown again later.
-local function copy_content(shown)
-	--: is(shown, WindowContent)
+local function copy_content(window_content)
+	--: is(window_content, WindowContent)
 	--: returns(WindowContent)
-	return { options = shown.options, on_hidden = shown.on_hidden, on_shown = shown.on_shown, is_closed = false, shared_window = shown.shared_window, get_input_state = shown.get_input_state, window_context = shown.window_context, ui = shown.ui, window = shown.window, read_clipboard = shown.read_clipboard, draw_if_changed = shown.draw_if_changed, handle_events = shown.handle_events,
-		can_wait_for_events = shown.can_wait_for_events, on_closed = shown.on_closed, close = shown.close, set_title = shown.set_title, get_ms_until_next_event = shown.get_ms_until_next_event }
+	return { options = window_content.options, on_hidden = window_content.on_hidden, on_shown = window_content.on_shown, is_closed = false, shared_window = window_content.shared_window, get_input_state = window_content.get_input_state, window_context = window_content.window_context, ui = window_content.ui, window = window_content.window, read_clipboard = window_content.read_clipboard, draw_if_changed = window_content.draw_if_changed, handle_events = window_content.handle_events,
+		can_wait_for_events = window_content.can_wait_for_events, on_closed = window_content.on_closed, close = window_content.close, set_title = window_content.set_title, get_ms_until_next_event = window_content.get_ms_until_next_event }
 end
 
 -- Shows a content in the window.
-local function show_content(shown, new)
-	--: is(shown, WindowContent); is(new, WindowContent)
+local function show_content(window_content, new)
+	--: is(window_content, WindowContent); is(new, WindowContent)
 	--: returns()
-	shown.options, shown.on_hidden, shown.on_shown = new.options, new.on_hidden, new.on_shown
-	shown.get_input_state, shown.window_context, shown.ui, shown.read_clipboard, shown.draw_if_changed, shown.handle_events = new.get_input_state, new.window_context, new.ui, new.read_clipboard, new.draw_if_changed, new.handle_events
-	shown.can_wait_for_events, shown.on_closed, shown.close, shown.set_title, shown.get_ms_until_next_event = new.can_wait_for_events, new.on_closed, new.close, new.set_title, new.get_ms_until_next_event
+	window_content.options, window_content.on_hidden, window_content.on_shown = new.options, new.on_hidden, new.on_shown
+	window_content.get_input_state, window_content.window_context, window_content.ui, window_content.read_clipboard, window_content.draw_if_changed, window_content.handle_events = new.get_input_state, new.window_context, new.ui, new.read_clipboard, new.draw_if_changed, new.handle_events
+	window_content.can_wait_for_events, window_content.on_closed, window_content.close, window_content.set_title, window_content.get_ms_until_next_event = new.can_wait_for_events, new.on_closed, new.close, new.set_title, new.get_ms_until_next_event
 end
 
 -- of: the content that the handle is for. nil: the one that the window currently shows.
-local function create_content_handle(self, shown, title, of)
-	--: is(self, Windows); is(shown, WindowContent); is(title, String); is(of, Optional(WindowContent))
+local function create_content_handle(self, window_content, title, of)
+	--: is(self, Windows); is(window_content, WindowContent); is(title, String); is(of, Optional(WindowContent))
 	--: returns(WindowContentHandle)
-	local mine = of or shown
-	local ui, content, win = mine.ui, mine.set_title, shown.window
+	local mine = of or window_content
+	local ui, content, win = mine.ui, mine.set_title, window_content.window
 	local function is_in()
 		--: returns(Boolean)
-		return shown.ui == ui
+		return window_content.ui == ui
 	end
 	return { close = mine.close, switch_to_window = function() win:switch_to_window() end, move_and_resize = function(within, cannot)
 		-- The size belongs to the window and not to one of its contents.
-		if is_in() and shown.shared_window.content_count == 1 then win:move_and_resize(within, cannot) else cannot() end
+		if is_in() and window_content.shared_window.content_count == 1 then win:move_and_resize(within, cannot) else cannot() end
 	end, get_size = function() return win:get_unconstrained_size() end, discard_saved_position = function() if is_in() then win:discard_saved_position() end end, request_activation = function()
 		local from = self.last_used_window or win
 		local token = self.activation_token
@@ -858,18 +858,18 @@ local function create_content_handle(self, shown, title, of)
 		content(new)
 		if self.reader then self.reader:set_window_title(ui, new) end
 	end, set_clipboard = function(offered) set_data_source(win, self.on_data_copied, "clipboard", offered) end, read_clipboard = mine.read_clipboard, replace = function(o)
-		if shown.is_closed then return nil, "the window was closed" end
+		if window_content.is_closed then return nil, "the window was closed" end
 		if not is_in() then
 			-- The content isn't shown. Replace it among the hidden ones, and keep showing the current one.
-			for i, one in ipairs(shown.hidden_contents or {}) do
+			for i, one in ipairs(window_content.hidden_contents or {}) do
 				if one.ui == ui then
-					local native = shown.shared_window
+					local native = window_content.shared_window
 					native.opens_behind = true
 					local new, error_message = open_content(self.system, o, nil, self.on_data_copied, self.pending_use_callbacks, native)
 					native.opens_behind = nil
 					if not new then return nil, error_message end
 					new.on_hidden()
-					local behind = shown.hidden_contents
+					local behind = window_content.hidden_contents
 					if behind then behind[i] = new end
 					local reader = self.reader
 					if reader then
@@ -880,60 +880,60 @@ local function create_content_handle(self, shown, title, of)
 					one.on_closed()
 					native.content_count = native.content_count - 1
 					self.has_freed = true
-					return create_content_handle(self, shown, o.title, new), nil
+					return create_content_handle(self, window_content, o.title, new), nil
 				end
 			end
 			return nil, "something else is there by now"
 		end
-		shown.shared_window.input_state = shown.get_input_state()
-		local closed = shown.on_closed
-		local new, error_message = open_content(self.system, o, nil, self.on_data_copied, self.pending_use_callbacks, shown.shared_window)
+		window_content.shared_window.input_state = window_content.get_input_state()
+		local closed = window_content.on_closed
+		local new, error_message = open_content(self.system, o, nil, self.on_data_copied, self.pending_use_callbacks, window_content.shared_window)
 		if not new then return nil, error_message end
 		if self.reader then self.reader:remove_window(ui) end
-		show_content(shown, new)
+		show_content(window_content, new)
 		if self.reader then self.reader:add_window(new.ui, o.title) end
 		closed()
-		shown.shared_window.content_count = shown.shared_window.content_count - 1
+		window_content.shared_window.content_count = window_content.shared_window.content_count - 1
 		-- If the content is the only one in the window, it gets the size that it wants, as in a window of its own.
 		local size, first = o.compute_size, o.initial_size
-		if (size or first) and shown.shared_window.content_count == 1 then
+		if (size or first) and window_content.shared_window.content_count == 1 then
 			local now_w, now_h = win:get_unconstrained_size()
 			local w, h = now_w, now_h
 			if first then w, h = first.width, first.height elseif size then w, h = size(win:get_available_size()) end
 			if w ~= now_w or h ~= now_h then win:move_and_resize(function() return { x = 0, y = 0, w = w, h = h } end, function() end) end
 		end
 		self.has_freed = true
-		return create_content_handle(self, shown, o.title, nil), nil
+		return create_content_handle(self, window_content, o.title, nil), nil
 	end, add_content = function(o)
-		if shown.is_closed then return nil, "the window was closed" end
-		local stands = shown.get_input_state()
-		shown.shared_window.input_state = stands
-		local front = copy_content(shown)
-		local new, error_message = open_content(self.system, o, nil, self.on_data_copied, self.pending_use_callbacks, shown.shared_window)
+		if window_content.is_closed then return nil, "the window was closed" end
+		local stands = window_content.get_input_state()
+		window_content.shared_window.input_state = stands
+		local front = copy_content(window_content)
+		local new, error_message = open_content(self.system, o, nil, self.on_data_copied, self.pending_use_callbacks, window_content.shared_window)
 		if not new then
-			shown.shared_window.options = front.options
+			window_content.shared_window.options = front.options
 			return nil, error_message
 		end
 		-- Do this after the new content is shown, so that the window always has something that receives the keys.
 		front.on_hidden()
-		local behind = shown.hidden_contents or {}
+		local behind = window_content.hidden_contents or {}
 		behind[#behind + 1] = front
-		shown.hidden_contents = behind
-		show_content(shown, new)
+		window_content.hidden_contents = behind
+		show_content(window_content, new)
 		-- The position belongs to the window, which may have moved before it had this content.
-		local place, session = shown.shared_window.placement, o.session
+		local place, session = window_content.shared_window.placement, o.session
 		if place and session then session.on_placement_changed(place) end
 		if self.reader then self.reader:add_window(new.ui, o.title) end
-		return create_content_handle(self, shown, o.title, nil), nil
+		return create_content_handle(self, window_content, o.title, nil), nil
 	end, is_content_shown = is_in, show_content = function()
-		local behind = shown.hidden_contents
-		if shown.is_closed or is_in() or not behind then return end
+		local behind = window_content.hidden_contents
+		if window_content.is_closed or is_in() or not behind then return end
 		for i, one in ipairs(behind) do
 			if one.ui == ui then
-				local stands, front = shown.get_input_state(), copy_content(shown)
+				local stands, front = window_content.get_input_state(), copy_content(window_content)
 				front.on_hidden()
 				behind[i] = front
-				show_content(shown, one)
+				show_content(window_content, one)
 				one.on_shown(stands)
 				return
 			end
@@ -947,15 +947,15 @@ function Windows:open_window(options, window_role)
 	--: is(window_role, Optional(window_roles.WindowRole))
 	--: returns(Optional(WindowContentHandle), Optional(String))
 	if self.are_all_closed then return nil, "the app is ending" end
-	local shown, error_message = open_content(self.system, options, window_role, self.on_data_copied, self.pending_use_callbacks, nil)
-	if not shown then return nil, error_message end
-	self.window_contents[#self.window_contents + 1] = shown
+	local window_content, error_message = open_content(self.system, options, window_role, self.on_data_copied, self.pending_use_callbacks, nil)
+	if not window_content then return nil, error_message end
+	self.window_contents[#self.window_contents + 1] = window_content
 	if options.receives_keys_before_focus then
-		local awaiting = { window_content = shown, deadline_ms = self.system.now_ms() + NEW_WINDOW_FOCUS_TIMEOUT_MS } --: is(awaiting, NewWindowAwaitingFocus)
+		local awaiting = { window_content = window_content, deadline_ms = self.system.now_ms() + NEW_WINDOW_FOCUS_TIMEOUT_MS } --: is(awaiting, NewWindowAwaitingFocus)
 		self.new_window_awaiting_focus = awaiting
 	end
-	if self.reader then self.reader:add_window(shown.ui, options.title) end
-	return create_content_handle(self, shown, options.title, nil), nil
+	if self.reader then self.reader:add_window(window_content.ui, options.title) end
+	return create_content_handle(self, window_content, options.title, nil), nil
 end
 
 -- Activates the next window with a token that the desktop issued, for example to the program that started this one, instead of on behalf of
@@ -994,7 +994,7 @@ end
 -- Reports the position of each window again. Must be called before the program saves the positions for the last time.
 function Windows:report_window_placements()
 	--: returns()
-	for _, one in ipairs(self.window_contents) do one.window:report_placement_change() end
+	for _, window_content in ipairs(self.window_contents) do window_content.window:report_placement_change() end
 end
 
 -- Closes all windows as if the user did. No window can be opened after this, because something that is still loading could otherwise keep
@@ -1002,43 +1002,43 @@ end
 function Windows:close_all()
 	--: returns()
 	self.are_all_closed = true
-	for _, one in ipairs(self.window_contents) do one.close() end
+	for _, window_content in ipairs(self.window_contents) do window_content.close() end
 end
 
 -- Returns the contexts of the current contents of all windows.
 function Windows:list_window_contexts()
 	--: returns(List(WindowContext))
 	local list = {} --: is(list, List(WindowContext))
-	for _, one in ipairs(self.window_contents) do
-		local inside = one.window_context
+	for _, window_content in ipairs(self.window_contents) do
+		local inside = window_content.window_context
 		if inside then list[#list + 1] = inside end
 	end
 	return list
 end
 
 -- Passes a key press to a new window that doesn't have the focus yet. Returns whether it did.
-local function redirect_key_to_new_window(self, shown, e)
+local function redirect_key_to_new_window(self, window_content, event)
 	--: is(self, Windows)
-	--: is(shown, WindowContent)
-	--: is(e, windows.WindowEvent)
+	--: is(window_content, WindowContent)
+	--: is(event, windows.WindowEvent)
 	--: returns(Boolean)
 	local heir = self.new_window_awaiting_focus
 	if not heir then return false end
-	if heir.window_content == shown then
+	if heir.window_content == window_content then
 		local has_focus = false
-		if e.discriminator == "focus" then has_focus = e.is_window_focused else
+		if event.discriminator == "focus" then has_focus = event.is_window_focused else
 			-- Nothing else ends the wait.
 		end
 		if has_focus then self.new_window_awaiting_focus = nil end
 		return false
 	end
-	if e.discriminator ~= "key" then return false end
+	if event.discriminator ~= "key" then return false end
 	local inside = heir.window_content.window_context
 	if not inside or self.system.now_ms() > heir.deadline_ms then
 		self.new_window_awaiting_focus = nil
 		return false
 	end
-	inside.dispatch_event(e)
+	inside.dispatch_event(event)
 	return true
 end
 
@@ -1066,17 +1066,17 @@ function Windows:run()
 	while #self.window_contents > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
-		for i, shown in ipairs(self.window_contents) do nexts[i] = shown.ui:run_due_timers(time) end
+		for i, window_content in ipairs(self.window_contents) do nexts[i] = window_content.ui:run_due_timers(time) end
 		-- A change in one window can affect the others.
-		for _, shown in ipairs(self.window_contents) do shown.draw_if_changed() end
+		for _, window_content in ipairs(self.window_contents) do window_content.draw_if_changed() end
 		if self.reader then self.reader:report_changes() end
 		-- Waiting for the events of one window also returns for those of the others, but not at the times when they have something to do.
 		local wait, now = -1, self.system.now_ms()
-		for i, shown in ipairs(self.window_contents) do
-			local at, next_ms = shown.window:get_next_poll_deadline_ms(), nexts[i]
-			local other = shown.get_ms_until_next_event()
+		for i, window_content in ipairs(self.window_contents) do
+			local at, next_ms = window_content.window:get_next_poll_deadline_ms(), nexts[i]
+			local other = window_content.get_ms_until_next_event()
 			if other then next_ms = min(next_ms or huge, other) end
-			if not shown.can_wait_for_events() then wait = 0 elseif at or next_ms then
+			if not window_content.can_wait_for_events() then wait = 0 elseif at or next_ms then
 				local left = max(0, ceil(min(at and at - now or huge, next_ms or huge)))
 				wait = wait < 0 and left or min(wait, left)
 			end
@@ -1110,27 +1110,27 @@ function Windows:run()
 		-- The loop includes windows that are opened during it.
 		local left = {}
 		--: is(left, List(WindowContent))
-		for i, shown in ipairs(self.window_contents) do
-			self.last_used_window, self.activation_token = shown.window, nil
-			local events = shown.window:poll(i == 1 and wait or 0)
+		for i, window_content in ipairs(self.window_contents) do
+			self.last_used_window, self.activation_token = window_content.window, nil
+			local events = window_content.window:poll(i == 1 and wait or 0)
 			if #events > 0 then 
 				used_ms = self.system.now_ms()
 				if is_clean then clean_ms, is_clean = used_ms, false end
 			end
-			local handle, is_open = shown.handle_events, true
+			local handle, is_open = window_content.handle_events, true
 			is_open = handle(events, function(e)
 				-- An earlier event has changed the content of the window. The new content gets the remaining events.
-				local new = shown.handle_events ~= handle and shown.window_context
+				local new = window_content.handle_events ~= handle and window_content.window_context
 				if new then
 					new.dispatch_event(e)
 					return true
 				end
-				return redirect_key_to_new_window(self, shown, e)
+				return redirect_key_to_new_window(self, window_content, e)
 			end)
-			if shown.handle_events ~= handle then is_open = shown.handle_events({}, function() return true end) end
-			local behind = shown.hidden_contents
+			if window_content.handle_events ~= handle then is_open = window_content.handle_events({}, function() return true end) end
+			local behind = window_content.hidden_contents
 			if behind then
-				local is_closing = shown.shared_window.is_closing
+				local is_closing = window_content.shared_window.is_closing
 				for k = #behind, 1, -1 do
 					local one = behind[k]
 					if one and (is_closing or not one.handle_events({}, function() return true end)) then
@@ -1138,31 +1138,31 @@ function Windows:run()
 						if self.reader then self.reader:remove_window(one.ui) end
 						one.is_closed = true
 						one.on_closed()
-						shown.shared_window.content_count = shown.shared_window.content_count - 1
+						window_content.shared_window.content_count = window_content.shared_window.content_count - 1
 						self.has_freed = true
 					end
 				end
 				-- The current content was closed, so show another one.
 				local next = not is_open and table.remove(behind)
 				if next then
-					local stands, closed = shown.get_input_state(), shown.on_closed
-					if self.reader then self.reader:remove_window(shown.ui) end
-					show_content(shown, next)
+					local stands, closed = window_content.get_input_state(), window_content.on_closed
+					if self.reader then self.reader:remove_window(window_content.ui) end
+					show_content(window_content, next)
 					closed()
-					shown.shared_window.content_count = shown.shared_window.content_count - 1
+					window_content.shared_window.content_count = window_content.shared_window.content_count - 1
 					next.on_shown(stands)
 					is_open, self.has_freed = true, true
 				end
 			end
 			if is_open then
-				left[#left + 1] = shown
+				left[#left + 1] = window_content
 			else
 				local heir = self.new_window_awaiting_focus
-				if heir and heir.window_content == shown then self.new_window_awaiting_focus = nil end
-				if self.reader then self.reader:remove_window(shown.ui) end
-				shown.is_closed = true
-				shown.on_closed()
-				shown.window:close()
+				if heir and heir.window_content == window_content then self.new_window_awaiting_focus = nil end
+				if self.reader then self.reader:remove_window(window_content.ui) end
+				window_content.is_closed = true
+				window_content.on_closed()
+				window_content.window:close()
 				-- Don't keep a reference to the closed window, because that would keep all of its content in memory.
 				self.last_used_window, has_closed, is_clean = nil, true, false
 			end

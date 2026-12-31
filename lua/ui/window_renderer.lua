@@ -159,30 +159,30 @@ local function create_scrolling_document_layout(max_height)
 	--: returns(elements.LayoutManager)
 	return {
 		measure_intrinsic_widths = function() return SCROLL_BAR_WIDTH_PX, MAX_TABLE_HEIGHT_EM * 16 end,
-		place_children = function(children, room)
-			--: is(children, elements.LayoutChildren); is(room, elements.AvailableSpace)
-			local child, bar, h = children.get_child(1), children.get_child(2), room.height or 0
-			local _, height = child:measure(max(0, room.width - SCROLL_BAR_WIDTH_PX), max_height or h)
+		place_children = function(children, available_space)
+			--: is(children, elements.LayoutChildren); is(available_space, elements.AvailableSpace)
+			local child, bar, h = children.get_child(1), children.get_child(2), available_space.height or 0
+			local _, height = child:measure(max(0, available_space.width - SCROLL_BAR_WIDTH_PX), max_height or h)
 			if max_height then h = height end
-			child:set_position(room.is_right_to_left and SCROLL_BAR_WIDTH_PX or 0, 0)
+			child:set_position(available_space.is_right_to_left and SCROLL_BAR_WIDTH_PX or 0, 0)
 			bar:measure(SCROLL_BAR_WIDTH_PX, h)
-			bar:set_position(room.is_right_to_left and 0 or room.width - SCROLL_BAR_WIDTH_PX, 0)
-			return room.width, h
+			bar:set_position(available_space.is_right_to_left and 0 or available_space.width - SCROLL_BAR_WIDTH_PX, 0)
+			return available_space.width, h
 		end,
 	}
 end
 local FULL_HEIGHT_DOCUMENT_LAYOUT, INLINE_DOCUMENT_LAYOUT, FIXED_SIZE_DOCUMENT_LAYOUT = create_scrolling_document_layout(nil), create_scrolling_document_layout(MAX_TABLE_HEIGHT_EM * 16), layout_functions.create_padded_layout(0, 0)
 
 -- Draws a symbol in a box. A symbol without corners is a dot. halo_color: the color of the line around it, 0 for none.
-local function draw_symbol(list, symbol, width, height, color, halo_color)
-	--: is(list, display_lists.DisplayList)
+local function draw_symbol(display_list, symbol, width, height, color, halo_color)
+	--: is(display_list, display_lists.DisplayList)
 	--: is(symbol, control_symbols.ControlSymbol)
 	--: is(width, Number)
 	--: is(height, Number)
 	--: is(color, Number)
 	--: is(halo_color, Number)
 	--: returns()
-	if #symbol.points == 0 then return list:round_rect(width / 4, height / 4, width / 2, height / 2, min(width, height) / 4, color, 0, 0) end
+	if #symbol.points == 0 then return display_list:round_rect(width / 4, height / 4, width / 2, height / 2, min(width, height) / 4, color, 0, 0) end
 	local contour = {}
 	--: is(contour, harfbuzz.Contour)
 	local around = {} --: is(around, List(Number))
@@ -192,9 +192,9 @@ local function draw_symbol(list, symbol, width, height, color, halo_color)
 	end
 	if halo_color > 0 then
 		around[#around + 1], around[#around + 2] = around[1], around[2]
-		list:stroke(around, 2, halo_color)
+		display_list:stroke(around, 2, halo_color)
 	end
-	list:shape({ path = { contour } }, color)
+	display_list:shape({ path = { contour } }, color)
 end
 
 local function draw_nothing() end
@@ -377,8 +377,8 @@ function M.new(options)
 	local function get_picture_draw_function(name)
 		--: is(name, String)
 		--: returns(elements.DrawFunction)
-		local image, known = styler.find_picture(name) or error("nobody handed over the picture " .. name, 0), cached_pictures[name]
-		if known and known.image == image then return known.draw end
+		local image, cached_picture = styler.find_picture(name) or error("nobody handed over the picture " .. name, 0), cached_pictures[name]
+		if cached_picture and cached_picture.image == image then return cached_picture.draw end
 		local function draw(list, w, h, corners)
 			local x, y, width, height = object_fit.compute_image_rect("fit", image.width, image.height, w, h, 1)
 			local round = #corners > 0
@@ -512,8 +512,8 @@ function M.new(options)
 		--: is(prepared_style_sheet, Dress)
 		--: is(rule, style_sheets.StyleRule)
 		--: returns(Worn)
-		local known = inner_styles[rule]
-		if known then return known end
+		local element_style = inner_styles[rule]
+		if element_style then return element_style end
 		local made = get_element_style(prepared_style_sheet, "inside", { layout = rule.layout, padding_inline_rem = rule.padding_inline_rem, padding_block_rem = rule.padding_block_rem, padding_inline_start_rem = rule.padding_inline_start_rem, padding_inline_end_rem = rule.padding_inline_end_rem,
 			padding_top_rem = rule.padding_top_rem, padding_bottom_rem = rule.padding_bottom_rem })
 		inner_styles[rule] = made
@@ -525,14 +525,14 @@ function M.new(options)
 	local function create_menu_items(items)
 		--: is(items, List(page_descriptions.MenuItem))
 		--: returns(List(menus.MenuItem))
-		local out = {}
-		--: is(out, List(menus.MenuItem))
+		local menu_items = {}
+		--: is(menu_items, List(menus.MenuItem))
 		for i, item in ipairs(items) do
 			local more = item.list_submenu_items
-			out[i] = { state_names = item.state_names, key = item.key, name = item.text, run = item.press, checked_state = item.checked_state, is_disabled = item.is_disabled, has_separator_above = item.has_separator_above,
+			menu_items[i] = { state_names = item.state_names, key = item.key, name = item.text, run = item.press, checked_state = item.checked_state, is_disabled = item.is_disabled, has_separator_above = item.has_separator_above,
 				list_submenu_items = more and function() return create_menu_items(more()) end or nil }
 		end
-		return out
+		return menu_items
 	end
 
 	-- Returns the menu of the element at a path, and updates its items.
@@ -545,8 +545,8 @@ function M.new(options)
 		if not menu then
 			local function now()
 				--: returns(List(menus.MenuItem))
-				local one = cached_menus[path]
-				return create_menu_items(one and one.list_page_items() or {})
+				local cached_menu = cached_menus[path]
+				return create_menu_items(cached_menu and cached_menu.list_page_items() or {})
 			end
 			menu = { menu = menus.new({ name = name, item_query_queue = item_query_queue, timer_queue = options.ui_state:get_timer_queue(), is_right_to_left = is_right_to_left, list_items = now }), list_page_items = items }
 			--: is(menu, CachedMenu)
@@ -605,10 +605,10 @@ function M.new(options)
 		--: is(names, List(String))
 		for _, item in ipairs(menu.items()) do
 			if item.has_separator_above then
-				local other = get_element_style(prepared_style_sheet, "separator", nil)
-				local bits, may_be = evaluate_conditions(other, create_style_context("separator", nil, inside, "", false, nil))
-				local text_style = derive_text_style(inside.inherited_text_style, get_resolved_rule(other, bits))
-				children[#children + 1], names[#names + 1] = create_box(other, bits, may_be, text_style, { key = "before " .. item.key, control = { role = "separator" }, child_style_names = NO_STYLE_NAMES, children = {} }), "separator"
+				local other_element_style = get_element_style(prepared_style_sheet, "separator", nil)
+				local bits, may_be = evaluate_conditions(other_element_style, create_style_context("separator", nil, inside, "", false, nil))
+				local text_style = derive_text_style(inside.inherited_text_style, get_resolved_rule(other_element_style, bits))
+				children[#children + 1], names[#names + 1] = create_box(other_element_style, bits, may_be, text_style, { key = "before " .. item.key, control = { role = "separator" }, child_style_names = NO_STYLE_NAMES, children = {} }), "separator"
 			end
 			local sub = item.list_submenu_items and menu:get_submenu(item)
 			local below = sub and sub:get_open_state() and create_menu_element(prepared_style_sheet, inside, sub, inside.path .. "/" .. element_trees.path_component_from_key(item.key)) or nil
@@ -636,8 +636,8 @@ function M.new(options)
 	local function get_field_search(field)
 		--: is(field, text_fields.Field)
 		--: returns(search_bars.SearchableContent)
-		local known = field_searches[field]
-		if known then return known end
+		local searchable_content = field_searches[field]
+		if searchable_content then return searchable_content end
 		local new = field_search.new(field, options.ui_state:get_timer_queue()) --: is(new, search_bars.SearchableContent)
 		field_searches[field] = new
 		return new
@@ -731,14 +731,14 @@ function M.new(options)
 		--: returns(elements.LayoutManager)
 		local known = slider_layouts[size]
 		if known then return known end
-		local made = { measure_intrinsic_widths = function() return MIN_FIELD_WIDTH_EM * size, FIELD_WIDTH_EM * size end, place_children = function(children, room)
+		local layout_manager = { measure_intrinsic_widths = function() return MIN_FIELD_WIDTH_EM * size, FIELD_WIDTH_EM * size end, place_children = function(children, room)
 			local h = SLIDER_HEIGHT_EM * size
 			children.get_child(1):measure(room.width, h)
 			children.get_child(1):set_position(0, 0)
 			return room.width, h
-		end } --: is(made, elements.LayoutManager)
-		slider_layouts[size] = made
-		return made
+		end } --: is(layout_manager, elements.LayoutManager)
+		slider_layouts[size] = layout_manager
+		return layout_manager
 	end
 	local function create_slider_element(prepared_style_sheet, surroundings, page_element)
 		--: is(prepared_style_sheet, Dress); is(surroundings, ElementSurroundings); is(page_element, page_descriptions.SliderElement)
@@ -748,7 +748,7 @@ function M.new(options)
 		local active_conditions, deferred_conditions = evaluate_conditions(element_style, create_style_context("range", page_element.style_rule, surroundings, path, page_element.is_disabled or false, page_element.state_names))
 		local text_style = derive_text_style(surroundings.inherited_text_style, get_resolved_rule(element_style, active_conditions))
 		local size, set, value = text_style.font_size_rem * em_px, page_element.set_value, page_element.value
-		local is = { role = "slider", name = page_element.accessible_name, value_text = page_element.value_text, is_disabled = page_element.is_disabled, is_focusable = true, cursor_shape = "pointer", on_pointer_input = function(p)
+		local control = { role = "slider", name = page_element.accessible_name, value_text = page_element.value_text, is_disabled = page_element.is_disabled, is_focusable = true, cursor_shape = "pointer", on_pointer_input = function(p)
 			if page_element.is_disabled or p.discriminator ~= "press" and p.discriminator ~= "move" and p.discriminator ~= "release" or p.discriminator == "press" and p.button ~= "left" then return false end
 			if p.discriminator ~= "move" or p.button == "left" then set(toolbars.value_from_pointer_input(p), p.discriminator ~= "release") end
 			return true
@@ -758,11 +758,11 @@ function M.new(options)
 			if page_element.is_disabled or not to or e.is_ctrl_pressed or e.is_alt_pressed or e.is_shift_pressed then return false end
 			set(to, false)
 			return true
-		end } --: is(is, controls.ControlProperties)
+		end } --: is(control, controls.ControlProperties)
 		local color, wave, live = text_style.text_color.value, page_element.waveform, page_element.get_live_value
 		local drawing = { discriminator = "drawing", width = 0, height = 0, draw = wave and toolbars.get_waveform_draw_function(wave) or toolbars.draw_slider, draw_arguments = { value, color, window_styles.apply_opacity(color, 0.3), text_style.text_halo and text_style.text_halo.color or 0 } } --: is(drawing, elements.Element)
 		if live then drawing = toolbars.create_live_slider_drawing(live, wave, { color, window_styles.apply_opacity(color, 0.3), text_style.text_halo and text_style.text_halo.color or 0 }) end
-		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, control = is, child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, intrinsic_widths = { size * MIN_FIELD_WIDTH_EM, size * FIELD_WIDTH_EM }, children = { { discriminator = "group", layout_manager = get_slider_layout(size), children = { drawing } } } })
+		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, control = control, child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, intrinsic_widths = { size * MIN_FIELD_WIDTH_EM, size * FIELD_WIDTH_EM }, children = { { discriminator = "group", layout_manager = get_slider_layout(size), children = { drawing } } } })
 	end
 
 	-- args: the value, its color, the color of the rest, that of the outline or 0, and the thickness of the bar.
@@ -784,9 +784,9 @@ function M.new(options)
 		local active_conditions, deferred_conditions = evaluate_conditions(element_style, create_style_context("meter", page_element.style_rule, surroundings, path, false, page_element.state_names))
 		local text_style = derive_text_style(surroundings.inherited_text_style, get_resolved_rule(element_style, active_conditions))
 		local size, color = text_style.font_size_rem * em_px, text_style.text_color.value
-		local is = { role = "meter", name = page_element.accessible_name, value_text = tostring(max(0, min(1, page_element.value))) } --: is(is, controls.ControlProperties)
+		local control = { role = "meter", name = page_element.accessible_name, value_text = tostring(max(0, min(1, page_element.value))) } --: is(control, controls.ControlProperties)
 		local drawing = { discriminator = "drawing", width = 0, height = 0, draw = draw_meter, draw_arguments = { page_element.value, color, window_styles.apply_opacity(color, 0.3), text_style.text_halo and text_style.text_halo.color or 0, METER_THICKNESS_EM * size } } --: is(drawing, elements.Element)
-		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, control = is, child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, intrinsic_widths = { size * MIN_FIELD_WIDTH_EM, size * FIELD_WIDTH_EM }, children = { { discriminator = "group", layout_manager = get_slider_layout(size), children = { drawing } } } })
+		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, control = control, child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, intrinsic_widths = { size * MIN_FIELD_WIDTH_EM, size * FIELD_WIDTH_EM }, children = { { discriminator = "group", layout_manager = get_slider_layout(size), children = { drawing } } } })
 	end
 
 	-- Layouts for a text and a symbol. The text gets the space that the symbol doesn't need, and is cut off if it doesn't fit.
@@ -798,7 +798,7 @@ function M.new(options)
 		local known = select_button_layouts[size]
 		if known then return known end
 		local apart = 2 * control_symbols.get_symbol("down", is_right_to_left).size_em * size
-		local made = { measure_intrinsic_widths = function() return apart, apart end, place_children = function(children, room)
+		local layout_manager = { measure_intrinsic_widths = function() return apart, apart end, place_children = function(children, room)
 			local text, mark = children.get_child(1), children.get_child(2)
 			local w = max(0, room.width - apart)
 			local _, h = text:measure(w, nil)
@@ -807,9 +807,9 @@ function M.new(options)
 			mark:set_position(is_right_to_left and 0 or room.width - mw, (h - mh) / 2)
 			return room.width, h
 		end }
-		--: is(made, elements.LayoutManager)
-		select_button_layouts[size] = made
-		return made
+		--: is(layout_manager, elements.LayoutManager)
+		select_button_layouts[size] = layout_manager
+		return layout_manager
 	end
 
 	local function create_choice_element(prepared_style_sheet, surroundings, page_element)
@@ -840,11 +840,11 @@ function M.new(options)
 					return letters and letters(key) or nil
 				end }
 			--: is(whole, controls.ItemSource)
-			local new = { page_element = page_element, radio_group = radios.new(), scroll_bar_state = scroll_bars.new(), create_option_element = function() return create_empty_element() end, prepared_style_sheet = prepared_style_sheet, inherited_text_style = inside.inherited_text_style, style_context = style_context, selected_key = nil,
+			local cached_select = { page_element = page_element, radio_group = radios.new(), scroll_bar_state = scroll_bars.new(), create_option_element = function() return create_empty_element() end, prepared_style_sheet = prepared_style_sheet, inherited_text_style = inside.inherited_text_style, style_context = style_context, selected_key = nil,
 				select = selects.new({ name = page_element.accessible_name, item_source = whole, source_queries = item_query_queue:create_queries_for_source(whole), get_selected_key = function() return now().selected_key end,
 					on_key_selected = function(key) now().set_selected_key(key) end, is_disabled = function() return now().is_disabled == true end }) }
-			--: is(new, CachedSelect)
-			cached_selects[path] = new
+			--: is(cached_select, CachedSelect)
+			cached_selects[path] = cached_select
 			cached = cached_selects[path]
 		end
 		cached.page_element, cached.select.o.name = page_element, page_element.accessible_name
@@ -907,25 +907,25 @@ function M.new(options)
 		--: returns(elements.Element)
 		local name = page_element.picture_name
 		if not name then return create_empty_element() end
-		local large, known = options.find_large_image and options.find_large_image(name), cached_plane_pictures[name]
+		local large, cached_plane_picture = options.find_large_image and options.find_large_image(name), cached_plane_pictures[name]
 		local image = not large and (styler.find_picture(name) or error("nobody handed over the picture " .. name, 0)) or nil
-		if not known or known.large_image ~= large or known.image ~= image then
+		if not cached_plane_picture or cached_plane_picture.large_image ~= large or cached_plane_picture.image ~= image then
 			local function draw(list, w, h, _, status)
 				local seen, scale = status.visible_box, status.pixels_per_unit
 				if large and seen and scale then large:draw(list, w, h, seen, scale)
 				elseif image then list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "image", image = image, x = 0, y = 0, width = w, height = h }) end
 			end
 			--: is(draw, elements.DrawFunction)
-			known = { large_image = large, image = image, draw = draw }
-			--: is(known, CachedPlanePicture)
-			cached_plane_pictures[name] = known
+			cached_plane_picture = { large_image = large, image = image, draw = draw }
+			--: is(cached_plane_picture, CachedPlanePicture)
+			cached_plane_pictures[name] = cached_plane_picture
 		end
 		local version = 0
 		if large then
 			large.changes:read("")
 			version = large.changes.version
 		end
-		return { discriminator = "drawing", width = 0, height = 0, needs_visible_box = large ~= nil, draw_arguments = { version }, draw = known.draw }
+		return { discriminator = "drawing", width = 0, height = 0, needs_visible_box = large ~= nil, draw_arguments = { version }, draw = cached_plane_picture.draw }
 	end
 
 	-- Returns a text that is different if rows and marks have to be created again for another reason than what they read: the state of the
@@ -1037,12 +1037,12 @@ function M.new(options)
 		if not cached or cached.page_element.plane_view ~= page_element.plane_view or cached.page_element.content_width ~= page_element.content_width or cached.page_element.content_height ~= page_element.content_height or cached.page_element.picture_name ~= page_element.picture_name or cached.page_element.list_box ~= page_element.list_box or cached.prepared_style_sheet ~= prepared_style_sheet
 			or cached.inherited_text_style ~= text_style or cached.context_signature ~= sign then
 			local plane, w, h, across = page_element.plane_view, page_element.content_width, page_element.content_height, cached and cached.horizontal_scroll_bar_state or scroll_bars.new()
-			local new = { page_element = page_element, prepared_style_sheet = prepared_style_sheet, inherited_text_style = text_style, context_signature = sign, style_context = style_context, placement_signature = "", content_layout = layout_functions.create_plane_content_layout({}, w, h), horizontal_scroll_bar_state = across,
+			local cached_plane = { page_element = page_element, prepared_style_sheet = prepared_style_sheet, inherited_text_style = text_style, context_signature = sign, style_context = style_context, placement_signature = "", content_layout = layout_functions.create_plane_content_layout({}, w, h), horizontal_scroll_bar_state = across,
 				scrolling_layout = layout_functions.scrolling_list_layout, compute_content_size = function(width, height) return plane:compute_scaled_size(w, h, { width = width, height = height }) end, create_content = create_empty_element }
-			--: is(new, CachedPlane)
-			new.scrolling_layout = layout_functions.create_plane_layout(plane, w, h, across, path .. "/all", function() return new.page_element end)
-			new.create_content = function() return create_plane_content(new, path .. "/all/all") end
-			cached_planes[path] = new
+			--: is(cached_plane, CachedPlane)
+			cached_plane.scrolling_layout = layout_functions.create_plane_layout(plane, w, h, across, path .. "/all", function() return cached_plane.page_element end)
+			cached_plane.create_content = function() return create_plane_content(cached_plane, path .. "/all/all") end
+			cached_planes[path] = cached_plane
 			cached = cached_planes[path]
 		end
 		cached.page_element, cached.style_context = page_element, style_context
@@ -1060,17 +1060,17 @@ function M.new(options)
 	local function list_searchable_sections(page)
 		--: is(page, page_descriptions.Page)
 		--: returns(List(SearchableSection))
-		local documents, found = options.get_document_view, {}
-		--: is(found, List(SearchableSection))
+		local documents, searchable_sections = options.get_document_view, {}
+		--: is(searchable_sections, List(SearchableSection))
 		local function look(all)
 			--: is(all, List(page_descriptions.PageElement))
 			--: returns()
 			for _, el in ipairs(all) do
 				if el.discriminator == "document" then
 					local searched = documents and documents(el.document_name).searchable_content
-					if searched then found[#found + 1] = { accessible_name = el.accessible_name, document_name = el.document_name, searchable_content = searched } end
+					if searched then searchable_sections[#searchable_sections + 1] = { accessible_name = el.accessible_name, document_name = el.document_name, searchable_content = searched } end
 				elseif el.discriminator == "field" then
-					if el.text_field.edited_text.multiline and not el.text_field.edited_text.password then found[#found + 1] = { accessible_name = el.accessible_name, searchable_content = get_field_search(el.text_field) } end
+					if el.text_field.edited_text.multiline and not el.text_field.edited_text.password then searchable_sections[#searchable_sections + 1] = { accessible_name = el.accessible_name, searchable_content = get_field_search(el.text_field) } end
 				elseif el.discriminator == "group" then look(el.children)
 				elseif el.discriminator == "unfold" then if el.is_open then look({ el.content }) end
 				else end
@@ -1079,7 +1079,7 @@ function M.new(options)
 		look({ page.main_element })
 		if page.sidebar then look({ page.sidebar }) end
 		look(page.header_elements)
-		return found
+		return searchable_sections
 	end
 
 	-- Returns the page, with the search bar while something in the page is being searched.
@@ -1089,7 +1089,7 @@ function M.new(options)
 		local bar = search_bar:create_search_bar(page.style_sheet)
 		if not bar then return page end
 		local is_there = false
-		for _, one in ipairs(list_searchable_sections(page)) do is_there = is_there or one.searchable_content == search_bar.searchable_content end
+		for _, searchable_section in ipairs(list_searchable_sections(page)) do is_there = is_there or searchable_section.searchable_content == search_bar.searchable_content end
 		if not is_there then return page end
 		local top = {}
 		--: is(top, List(page_descriptions.PageElement))
@@ -1103,14 +1103,14 @@ function M.new(options)
 	local function open_search(mode)
 		--: is(mode, text_fields.SearchMode)
 		--: returns(Boolean)
-		local found, at = list_searchable_sections(options.get_page()), options.ui_state:get_interaction_state().focused_path
-		local one = found[1]
-		for _, el in ipairs(found) do
-			for path, name in pairs(document_names_by_path) do if name == el.document_name and at and text_operations.starts(at, path .. "/") then one = el end end
-			if el.searchable_content == search_bar.searchable_content then one = el break end
+		local searchable_sections, at = list_searchable_sections(options.get_page()), options.ui_state:get_interaction_state().focused_path
+		local searchable_section = searchable_sections[1]
+		for _, el in ipairs(searchable_sections) do
+			for path, name in pairs(document_names_by_path) do if name == el.document_name and at and text_operations.starts(at, path .. "/") then searchable_section = el end end
+			if el.searchable_content == search_bar.searchable_content then searchable_section = el break end
 		end
-		if not one or mode ~= "find" and not one.searchable_content.editable_content then return false end
-		search_bar:open(one.accessible_name, one.searchable_content, mode)
+		if not searchable_section or mode ~= "find" and not searchable_section.searchable_content.editable_content then return false end
+		search_bar:open(searchable_section.accessible_name, searchable_section.searchable_content, mode)
 		return true
 	end
 
@@ -1176,11 +1176,11 @@ function M.new(options)
 		for i, cell in ipairs(el.create_row_cells(id, false)) do
 			children[i], names[i] = create_cell_element(dress, around, cell, list and "gridcell" or "cell"), cell.style_rule.name or ""
 		end
-		local is = list and list:get_row_control(id) or { role = "row", name = el.item_source.get_name(id) }
-		--: is(is, controls.ControlProperties)
+		local control = list and list:get_row_control(id) or { role = "row", name = el.item_source.get_name(id) }
+		--: is(control, controls.ControlProperties)
 		if list and el.list_menu_items then
 			local choice, menu = list.list_options.list_selection, cached.menu
-			is.open_context_menu = function(p)
+			control.open_context_menu = function(p)
 				-- As in file managers, a context menu outside of the selection is for the item under the pointer.
 				if not choice:is_key_selected(id) then choice:set_selected_keys_and_activate_first({ id }) end
 				cached.context_menu_row_key = id
@@ -1188,7 +1188,7 @@ function M.new(options)
 			end
 			if menu:get_open_state() and cached.context_menu_row_key == id then children[#children + 1] = cached.menu_element end
 		end
-		return create_box(element_style, active_conditions, deferred_conditions, around.inherited_text_style, { control = is, child_style_names = names, children = children })
+		return create_box(element_style, active_conditions, deferred_conditions, around.inherited_text_style, { control = control, child_style_names = names, children = children })
 	end
 
 	local function get_scrolling_layout(rule)
@@ -1248,29 +1248,29 @@ function M.new(options)
 			local list, fill = page_element.list_box, get_scrolling_layout(rule)
 			local function view()
 				--: returns(elements.Element)
-				local is = list and list:get_grid_control() or { role = "table", name = page_element.accessible_name }
-				--: is(is, controls.ControlProperties)
-				is.column_names = names
+				local control = list and list:get_grid_control() or { role = "table", name = page_element.accessible_name }
+				--: is(control, controls.ControlProperties)
+				control.column_names = names
 				-- Gray is visible on every background on which text with a halo is readable.
 				local line, halo = text_style.text_color.value, text_style.text_halo and text_style.text_halo.color
 				local frame = list and list:create_selection_frame(halo and 0x50808080 or line % 2 ^ 24 + 0x28 * 2 ^ 24, line, halo)
 				if frame then frame.can_start_in_items = not (rule.layout and rule.layout.discriminator == "tiles") end
-				is.selection_frame = frame
+				control.selection_frame = frame
 				-- A scroll request that came together with other content, such as when undo ends a search.
 				local now = cached_tables[path]
 				if now then
-					is.should_reveal_active_item = now.revealed_scroll_request_id ~= nil and is.scroll_request_id ~= nil and now.revealed_scroll_request_id ~= is.scroll_request_id
-					now.revealed_scroll_request_id = is.scroll_request_id
+					control.should_reveal_active_item = now.revealed_scroll_request_id ~= nil and control.scroll_request_id ~= nil and now.revealed_scroll_request_id ~= control.scroll_request_id
+					now.revealed_scroll_request_id = control.scroll_request_id
 				end
 				return { discriminator = "view", key = page_element.content_key or "rows", item_source = page_element.item_source, create_item_element = item, scrolling_layout = fill, scroll_bar_state = bar, should_fit_content = not is_main, reports_content_height = is_main,
 					anchored_style_sheet = is_main and prepared_style_sheet.style_sheet or nil,
-					control = is }
+					control = control }
 			end
-			local new = { page_element = page_element, column_names_key = columns, style_rule = rule, prepared_style_sheet = prepared_style_sheet, inherited_text_style = text_style, style_context = style_context, context_signature = sign, scroll_bar_state = bar, menu = menu, create_view = view,
+			local cached_table = { page_element = page_element, column_names_key = columns, style_rule = rule, prepared_style_sheet = prepared_style_sheet, inherited_text_style = text_style, style_context = style_context, context_signature = sign, scroll_bar_state = bar, menu = menu, create_view = view,
 				create_scroll_bar_thumb = function() return create_empty_element() end, context_menu_row_key = cached and cached.context_menu_row_key, revealed_scroll_request_id = cached and cached.revealed_scroll_request_id,
 				menu_element = elements.create_part("menu", function() return create_menu_element(prepared_style_sheet, surroundings, menu, inside) end) }
-			--: is(new, CachedTable)
-			cached_tables[path] = new
+			--: is(cached_table, CachedTable)
+			cached_tables[path] = cached_table
 			cached = cached_tables[path]
 		end
 		cached.page_element, cached.style_context = page_element, style_context
@@ -1316,30 +1316,30 @@ function M.new(options)
 		local style_context = create_style_context(kind, page_element.style_rule, surroundings, path, false, page_element.state_names)
 		local active_conditions, deferred_conditions = evaluate_conditions(element_style, style_context)
 		local rule = get_resolved_rule(element_style, active_conditions)
-		local text_style, is = derive_text_style(surroundings.inherited_text_style, rule), page_element.accessible_name and { role = "group", name = page_element.accessible_name } or nil
-		--: is(is, Optional(controls.ControlProperties))
+		local text_style, control = derive_text_style(surroundings.inherited_text_style, rule), page_element.accessible_name and { role = "group", name = page_element.accessible_name } or nil
+		--: is(control, Optional(controls.ControlProperties))
 		local above = nil
 		--: is(above, Optional(elements.Element))
 		if items then
 			if page_element.key == "" then error("a group with a menu needs a key", 0) end
 			local menu = get_menu(path, page_element.accessible_name or "", items)
-			is = { role = "group", name = page_element.accessible_name, is_focusable = true, open_context_menu = function(p) menu:open_at(p.x, p.y) end }
+			control = { role = "group", name = page_element.accessible_name, is_focusable = true, open_context_menu = function(p) menu:open_at(p.x, p.y) end }
 			if menu:get_open_state() then above = create_menu_element(prepared_style_sheet, surroundings, menu, path) end
 		end
 		local key = page_element.key ~= "" and page_element.key or nil
 		if not rule.max_height_rem then
 			local children, names = create_child_elements(prepared_style_sheet, { inherited_text_style = text_style, path = path, style_context = style_context }, page_element.children)
 			children[#children + 1] = above
-			return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = key, control = is, child_style_names = names, children = children, is_focusable = items and not element_style.has_custom_focus_style, is_drawn_last = kind == "top", is_blending_isolated = kind == "top" and prepared_style_sheet.has_blend_modes,
+			return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = key, control = control, child_style_names = names, children = children, is_focusable = items and not element_style.has_custom_focus_style, is_drawn_last = kind == "top", is_blending_isolated = kind == "top" and prepared_style_sheet.has_blend_modes,
 				backdrop = kind == "top" and surroundings.backdrop or nil })
 		end
 		local bar, stops = get_scroll_bar_state(path), false
 		for _, child in ipairs(page_element.children) do stops = stops or contains_focusable_element(child) end
 		local from, to = bar:get_visible_range()
-		if not stops and not is and to - from < 1 then is = { role = "group", name = page_element.accessible_name } end
-		if not stops and is and to - from < 1 then is.is_focusable, is.key_scroll_bar = true, bar end
+		if not stops and not control and to - from < 1 then control = { role = "group", name = page_element.accessible_name } end
+		if not stops and control and to - from < 1 then control.is_focusable, control.key_scroll_bar = true, bar end
 		local children, names = create_child_elements(prepared_style_sheet, { inherited_text_style = text_style, path = path .. "/all/all", style_context = style_context }, page_element.children)
-		return styler.create_scrolling_box(element_style, active_conditions, deferred_conditions, text_style, { key = key, control = is, has_side_padding = false, scroll_bar_state = bar, is_focusable = is ~= nil and is.is_focusable == true, popup_element = above,
+		return styler.create_scrolling_box(element_style, active_conditions, deferred_conditions, text_style, { key = key, control = control, has_side_padding = false, scroll_bar_state = bar, is_focusable = control ~= nil and control.is_focusable == true, popup_element = above,
 			scrolling_view = elements.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, text_style, { child_style_names = names, children = children }), layout_functions.scrolling_list_layout, bar, true),
 			scroll_bar_thumb = create_scroll_bar_thumb(page_element.accessible_name or "", bar, text_style, path) })
 	end
@@ -1403,9 +1403,9 @@ function M.new(options)
 		local active_conditions, deferred_conditions = evaluate_conditions(element_style, style_context)
 		local rule = get_resolved_rule(element_style, active_conditions)
 		local text_style, bar = derive_text_style(above.inherited_text_style, rule), get_scroll_bar_state(path)
-		local within = { inherited_text_style = text_style, path = path .. "/all/all", style_context = style_context }
-		--: is(within, ElementSurroundings)
-		local children, names = create_child_elements(prepared_style_sheet, within, page_element.children)
+		local surroundings = { inherited_text_style = text_style, path = path .. "/all/all", style_context = style_context }
+		--: is(surroundings, ElementSurroundings)
+		local children, names = create_child_elements(prepared_style_sheet, surroundings, page_element.children)
 		return styler.create_scrolling_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, has_side_padding = false, is_limited_to_available_width = true, scroll_bar_state = bar, control = behaviors.create_dialog_control({ name = page_element.accessible_name, close = page_element.close }),
 			scrolling_view = elements.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, text_style, { child_style_names = names, children = children }), layout_functions.scrolling_list_layout, bar, true),
 			scroll_bar_thumb = create_scroll_bar_thumb(page_element.accessible_name, bar, text_style, path), is_blending_isolated = prepared_style_sheet.has_blend_modes, overlay = { measure_and_place = layout_functions.place_centered, on_outside_press = nil } })
@@ -1570,21 +1570,21 @@ function M.new(options)
 		return create_box(p.worn, p.mask, p.may, text_style, { child_style_names = NO_STYLE_NAMES, children = all,
 			control = { role = "group", name = page.title, on_key = function(e)
 				local keys = format_shortcut(e)
-				local function ok(el)
-					--: is(el, page_descriptions.ButtonElement)
+				local function ok(button_element)
+					--: is(button_element, page_descriptions.ButtonElement)
 					--: returns(Boolean)
-					return contains(el.shortcuts, keys)
+					return contains(button_element.shortcuts, keys)
 				end
-				local found = find_button(page.header_elements, ok) or find_button({ main, side }, ok)
-				for _, item in ipairs(not found and page.list_menu_items and page.list_menu_items() or {}) do
+				local button_element = find_button(page.header_elements, ok) or find_button({ main, side }, ok)
+				for _, item in ipairs(not button_element and page.list_menu_items and page.list_menu_items() or {}) do
 					if contains(item.shortcuts, keys) then
 						if item.press and not item.is_disabled and not e.is_repeat then item.press() end
 						return true
 					end
 				end
 				local mode = SEARCH_MODES_BY_SHORTCUT[keys or ""]
-				if not found then return mode ~= nil and open_search(mode) end
-				if found.press and not found.is_disabled and not e.is_repeat then found.press() end
+				if not button_element then return mode ~= nil and open_search(mode) end
+				if button_element.press and not button_element.is_disabled and not e.is_repeat then button_element.press() end
 				return true
 			end } })
 	end)

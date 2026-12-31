@@ -13,8 +13,8 @@ function M.create_layout(style)
 	--: returns(layout_interface.Layout)
 	local gap, least = style.gap_rem or 0, style.min_column_width_rem
 	local arrangement = {
-		compute_intrinsic_widths = function(kids, limits)
-			--: is(kids, layout_interface.LayoutChildren)
+		compute_intrinsic_widths = function(children, limits)
+			--: is(children, layout_interface.LayoutChildren)
 			--: is(limits, layout_interface.ContainerWidthLimits)
 			-- The number of columns depends on the maximum available width, or otherwise on the minimum. Without either, there is one
 			-- column. In pages, the 100% in the widths of the columns can only be resolved in the first case, and only for the preferred
@@ -23,31 +23,31 @@ function M.create_layout(style)
 			--: is(wide, Map(Number, Number))
 			if limits.max_width then n = max(1, floor((limits.max_width + gap) / (least + gap) + 1e-6))
 			elseif limits.min_width then n = max(1, ceil((limits.min_width + gap) / (least + gap) - 1e-6)) end
-			for i = 1, kids.count do
-				local a, b = kids.get_intrinsic_widths(i)
+			for i = 1, children.count do
+				local a, b = children.get_intrinsic_widths(i)
 				local column = (i - 1) % n + 1
-				one, wide[column] = max(one, a, b), max(wide[column] or 0, kids.get_min_and_empty_width(i) or a)
+				one, wide[column] = max(one, a, b), max(wide[column] or 0, children.get_min_and_empty_width(i) or a)
 			end
 			for column = 1, n do all = all + (wide[column] or 0) end
 			return all + (n - 1) * gap, n * one + (n - 1) * gap
 		end,
-		place_children = function(room, kids)
-			--: is(room, layout_interface.AvailableSize)
-			--: is(kids, layout_interface.LayoutChildren)
-			local n = max(1, floor((room.width + gap) / (least + gap) + 1e-6))
-			local w, lines, count = (room.width - (n - 1) * gap) / n, {}, math.ceil(kids.count / n)
+		place_children = function(available_size, children)
+			--: is(available_size, layout_interface.AvailableSize)
+			--: is(children, layout_interface.LayoutChildren)
+			local n = max(1, floor((available_size.width + gap) / (least + gap) + 1e-6))
+			local w, lines, count = (available_size.width - (n - 1) * gap) / n, {}, math.ceil(children.count / n)
 			--: is(lines, Map(Number, Number))
-			for i = 1, kids.count do
+			for i = 1, children.count do
 				local line = floor((i - 1) / n) + 1
-				lines[line] = max(lines[line] or 0, kids.measure_height(i, w))
+				lines[line] = max(lines[line] or 0, children.measure_height(i, w))
 			end
 			local height, y = max(0, count - 1) * gap, 0
 			for line = 1, count do height = height + (lines[line] or 0) end
-			local more = max(0, (room.height or 0) - height) / max(1, count)
+			local more = max(0, (available_size.height or 0) - height) / max(1, count)
 			for line = 1, count do
 				local h = (lines[line] or 0) + more
-				for column = 1, min(n, kids.count - (line - 1) * n) do
-					kids.place_child((line - 1) * n + column, (column - 1) * (w + gap), y, w, h)
+				for column = 1, min(n, children.count - (line - 1) * n) do
+					children.place_child((line - 1) * n + column, (column - 1) * (w + gap), y, w, h)
 				end
 				y = y + h + gap
 			end

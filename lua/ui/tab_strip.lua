@@ -82,34 +82,34 @@ local function shorten_label(label)
 	return (label:sub(1, MAX_LABEL_BYTES):gsub("[\192-\255]?[\128-\191]*$", "")) .. "…"
 end
 
-function M.create_tab_strip(o)
-	--: is(o, TabStripOptions)
+function M.create_tab_strip(options)
+	--: is(options, TabStripOptions)
 	--: returns(elements.Element)
-	local colors, children = o.colors, {} --: is(children, List(elements.Element))
-	for i, tab in ipairs(o.tabs) do
+	local colors, children = options.colors, {} --: is(children, List(elements.Element))
+	for i, tab in ipairs(options.tabs) do
 		local name = (tab.is_unsaved and "• " or "") .. tab.label
-		local is = behaviors.create_button_control({ name = name, press = function() o.on_tab_selected(i) end, should_preserve_focus = true }) --: is(is, controls.ControlProperties)
-		is.role, is.is_selected, is.cursor_shape = "tab", tab.is_active, "pointer"
-		is.on_pointer_enter = function() o.on_hovered_tab_changed(i) end
-		is.on_pointer_leave = function() o.on_hovered_tab_changed(nil) end
-		is.on_drag = function(dragged) if dragged.is_start then o.on_tab_dragged(i) end end
-		is.on_pointer_input = function(p)
+		local control = behaviors.create_button_control({ name = name, press = function() options.on_tab_selected(i) end, should_preserve_focus = true }) --: is(control, controls.ControlProperties)
+		control.role, control.is_selected, control.cursor_shape = "tab", tab.is_active, "pointer"
+		control.on_pointer_enter = function() options.on_hovered_tab_changed(i) end
+		control.on_pointer_leave = function() options.on_hovered_tab_changed(nil) end
+		control.on_drag = function(dragged) if dragged.is_start then options.on_tab_dragged(i) end end
+		control.on_pointer_input = function(p)
 			if p.discriminator ~= "press" or p.button ~= "middle" then return false end
-			o.on_tab_closed(i)
+			options.on_tab_closed(i)
 			return true
 		end
 		local parts = {
 			{ discriminator = "drawing", width = 0, height = 0, draw = draw_tab_background, draw_arguments = { tab.is_active and colors.active_background_color or colors.background_color, tab.is_active and (colors.active_border_color or colors.text_color) or colors.border_color, colors.corner_radius_px, colors.active_border_color or colors.text_color, colors.text_color }, background_corner_radius = colors.corner_radius_px },
-			{ discriminator = "text", text = (tab.is_unsaved and "• " or "") .. shorten_label(tab.label), style = o.user_preferences.get_text_style(FONT_SIZE_PX), color = tab.is_active and colors.text_color or colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true },
+			{ discriminator = "text", text = (tab.is_unsaved and "• " or "") .. shorten_label(tab.label), style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = tab.is_active and colors.text_color or colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true },
 		} --: is(parts, List(elements.Element))
-		if tab.is_active or o.hovered_tab_index == i then
-			local closes = behaviors.create_button_control({ name = "Close tab", press = function() o.on_tab_closed(i) end, should_preserve_focus = true }) --: is(closes, controls.ControlProperties)
+		if tab.is_active or options.hovered_tab_index == i then
+			local closes = behaviors.create_button_control({ name = "Close tab", press = function() options.on_tab_closed(i) end, should_preserve_focus = true }) --: is(closes, controls.ControlProperties)
 			closes.cursor_shape = "pointer"
 			parts[3] = { discriminator = "drawing", key = "close", width = CLOSE_BUTTON_SIZE_PX, height = CLOSE_BUTTON_SIZE_PX, draw = draw_close_button, draw_arguments = { colors.text_color, colors.text_halo and colors.text_halo.color or 0, colors.active_background_color, colors.corner_radius_px }, control = closes }
 		end
-		children[i] = { discriminator = "group", key = "tab " .. i, control = is, layout_manager = TAB_LAYOUT, children = parts }
+		children[i] = { discriminator = "group", key = "tab " .. i, control = control, layout_manager = TAB_LAYOUT, children = parts }
 	end
-	return { discriminator = "group", key = o.label, control = { role = "tablist", name = o.label }, layout_manager = ROW_LAYOUT, children = children }
+	return { discriminator = "group", key = options.label, control = { role = "tablist", name = options.label }, layout_manager = ROW_LAYOUT, children = children }
 end
 
 return M

@@ -13,15 +13,15 @@ local M = {}
 
 -- Returns parts that cover the whole window without overlapping, in device pixels, with how much the areas remove in each. Where two areas
 -- overlap, both count. The edges are on whole pixels, because there would be visible lines between adjacent parts otherwise.
-local function compute_faded_parts(holes, w, h, scale)
-	--: is(holes, List(FadedArea)); is(w, Number); is(h, Number); is(scale, Number)
+local function compute_faded_parts(holes, width, height, scale)
+	--: is(holes, List(FadedArea)); is(width, Number); is(height, Number); is(scale, Number)
 	--: returns(List(FadedArea))
 	local function whole(at)
 		--: is(at, Number)
 		--: returns(Number)
 		return floor(at * scale + 0.5)
 	end
-	local parts = { { x = 0, y = 0, width = ceil(w * scale), height = ceil(h * scale), fade_amount = 0 } } --: is(parts, List(FadedArea))
+	local parts = { { x = 0, y = 0, width = ceil(width * scale), height = ceil(height * scale), fade_amount = 0 } } --: is(parts, List(FadedArea))
 	for _, hole in ipairs(holes) do
 		local left = {} --: is(left, List(FadedArea))
 		local function add(x0, y0, x1, y1, fade)
@@ -80,7 +80,7 @@ function WindowFade:apply_to_display_list(display_list, changed_rects, width, he
 	--: returns(display_lists.DisplayList, List(Rect))
 	if not self.has_changed and #self.faded_areas == 0 then return display_list, changed_rects end
 	local out = {} --: is(out, List(Rect))
-	for i, one in ipairs(changed_rects) do out[i] = one end
+	for i, changed_rect in ipairs(changed_rects) do out[i] = changed_rect end
 	local function add(hole)
 		--: is(hole, FadedArea)
 		--: returns()

@@ -86,11 +86,11 @@ local function create_limited_row_layout(room, fits)
 	end }
 end
 
-function M.create_button_row(o)
-	--: is(o, ButtonRowOptions)
+function M.create_button_row(options)
+	--: is(options, ButtonRowOptions)
 	--: returns(elements.Element)
-	local colors, children, shows = o.colors, {}, o.button_content or "icon" --: is(children, List(elements.Element))
-	for i, button in ipairs(o.buttons) do
+	local colors, children, shows = options.colors, {}, options.button_content or "icon" --: is(children, List(elements.Element))
+	for i, button in ipairs(options.buttons) do
 		local id, hint, is_on = button.id, button.shortcut_text, button.is_checked
 		local ink, halo = colors.text_color, colors.text_halo
 		if button.is_destructive then ink, halo = colors.destructive_text_color, colors.destructive_text_halo end
@@ -99,26 +99,26 @@ function M.create_button_row(o)
 		local is_alone = sign ~= nil and shows == "icon"
 		if is_alone then hint = button.label .. (hint and " · " .. hint or "") end
 		if button.description then hint = (hint and hint .. "\n" or "") .. button.description end
-		local is = behaviors.create_button_control({ name = button.label, press = function() o.on_button_pressed(id) end }) --: is(is, controls.ControlProperties)
-		is.cursor_shape = "pointer"
-		if is_on ~= nil then is.role, is.checked_state = "radio", is_on and "true" or "false" end
+		local control = behaviors.create_button_control({ name = button.label, press = function() options.on_button_pressed(id) end }) --: is(control, controls.ControlProperties)
+		control.cursor_shape = "pointer"
+		if is_on ~= nil then control.role, control.checked_state = "radio", is_on and "true" or "false" end
 		if hint then
-			is.on_pointer_enter = function() o.on_hint_changed(hint) end
-			is.on_pointer_leave = function() o.on_hint_changed(nil) end
+			control.on_pointer_enter = function() options.on_hint_changed(hint) end
+			control.on_pointer_leave = function() options.on_hint_changed(nil) end
 		end
-		local text = { discriminator = "text", text = button.label, style = o.user_preferences.get_text_style(FONT_SIZE_PX), color = ink, text_halo = halo, is_single_line = true } --: is(text, elements.Element)
+		local text = { discriminator = "text", text = button.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = ink, text_halo = halo, is_single_line = true } --: is(text, elements.Element)
 		local content = text --: is(content, elements.Element)
 		if sign and is_alone then content = sign
 		elseif sign then
 			local both = { sign, text } --: is(both, List(elements.Element))
 			content = { discriminator = "group", layout_manager = ICON_AND_TEXT_LAYOUT, children = both }
 		end
-		children[i] = { discriminator = "group", key = id, control = is, layout_manager = is_alone and ICON_BUTTON_LAYOUT or TEXT_BUTTON_LAYOUT, children = {
+		children[i] = { discriminator = "group", key = id, control = control, layout_manager = is_alone and ICON_BUTTON_LAYOUT or TEXT_BUTTON_LAYOUT, children = {
 			{ discriminator = "drawing", width = 0, height = 0, draw = draw_button_background, draw_arguments = { is_on and colors.active_background_color or colors.background_color, is_on and (colors.active_border_color or colors.text_color) or colors.border_color, colors.corner_radius_px, colors.active_background_color, colors.text_color }, background_corner_radius = colors.corner_radius_px },
 			content } }
 	end
-	local room, fits = o.max_width_px, o.on_visible_count_changed
-	return { discriminator = "group", key = o.label, control = { role = "toolbar", name = o.label }, layout_manager = room and fits and create_limited_row_layout(room, fits) or ROW_LAYOUT, children = children }
+	local room, fits = options.max_width_px, options.on_visible_count_changed
+	return { discriminator = "group", key = options.label, control = { role = "toolbar", name = options.label }, layout_manager = room and fits and create_limited_row_layout(room, fits) or ROW_LAYOUT, children = children }
 end
 
 return M

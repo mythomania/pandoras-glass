@@ -36,8 +36,8 @@ function M.get_symbol(symbol_name, is_right_to_left)
 	--: returns(ControlSymbol)
 	local mark = SYMBOLS[symbol_name] or error("there is no mark " .. symbol_name, 0)
 	if not is_right_to_left or symbol_name ~= "beside" then return mark end
-	local known = mirrored_symbols[symbol_name]
-	if known then return known end
+	local control_symbol = mirrored_symbols[symbol_name]
+	if control_symbol then return control_symbol end
 	local points = {}
 	--: is(points, List(SymbolPoint))
 	for i, p in ipairs(mark.points) do

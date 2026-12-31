@@ -77,11 +77,11 @@ add_caret_command("line_end", "end", run_and_handle(function(ed, extend) if is_r
 add_caret_command("start", "ctrl+home", run_and_handle(function(ed, extend) ed:move_start(extend) end), true)
 add_caret_command("end", "ctrl+end", run_and_handle(function(ed, extend) ed:move_end(extend) end), true)
 -- e.item_delta: the number of lines for Page Up and Page Down, which only the enclosing view knows.
-local function move_by_lines(ed, extend, e)
-	--: is(ed, editor.Editor); is(extend, Boolean); is(e, Optional(controls.Key))
-	local by = e and e.item_delta
-	if not by or not ed.edited_text.multiline then return false end
-	ed:move_lines(by, extend)
+local function move_by_lines(text_editor, extend, key_event)
+	--: is(text_editor, editor.Editor); is(extend, Boolean); is(key_event, Optional(controls.Key))
+	local by = key_event and key_event.item_delta
+	if not by or not text_editor.edited_text.multiline then return false end
+	text_editor:move_lines(by, extend)
 	return true
 end
 --: is(move_by_lines, MoveCaretFunction)
@@ -134,10 +134,10 @@ add_search_command("go_to_line", "Go to line…", "ctrl+g", "line", false)
 
 -- The maximum distance at which a matching bracket is found.
 local MAX_BRACKET_DISTANCE_BYTES = 4194304
-add_command("go_to_bracket", "Go to matching bracket", { "ctrl+shift+\\" }, { requires_code = true }, function(ed, one)
+add_command("go_to_bracket", "Go to matching bracket", { "ctrl+shift+\\" }, { requires_code = true }, function(ed, field)
 	local content, caret = ed.edited_text.content, ed.edited_text.caret
 	local at = brackets.find_adjacent(content, caret)
-	local other = at and brackets.partner(content, at, one.live_highlighting, MAX_BRACKET_DISTANCE_BYTES)
+	local other = at and brackets.partner(content, at, field.live_highlighting, MAX_BRACKET_DISTANCE_BYTES)
 	-- Stay on the same side of the bracket, so that running the command twice returns to the start.
 	if at and other then ed.edited_text:select(other + caret - at, other + caret - at) end
 	return true
@@ -148,10 +148,10 @@ end)
 local function add_folding_command(id, label, key, run)
 	--: is(id, String); is(label, String); is(key, String); is(run, Function({ text_folding.Folding, Number }, { Boolean }))
 	--: returns()
-	add_command(id, label, { key }, { requires_code = true, requires_multiline_text = true }, function(ed, one)
-		local folding = one.folding
+	add_command(id, label, { key }, { requires_code = true, requires_multiline_text = true }, function(ed, field)
+		local folding = field.folding
 		-- During a comparison, unchanged lines are folded instead.
-		if folding and not one.comparison then run(folding, ed.edited_text.caret) end
+		if folding and not field.comparison then run(folding, ed.edited_text.caret) end
 		return true
 	end)
 end
@@ -191,29 +191,29 @@ local function select_adjacent_change(text_editor, text_field, direction)
 	if region then on:select(region.from_after, region.from_after) end
 end
 
-add_command("next_change", "Next change", { "f7" }, { requires_comparison = true }, function(ed, one)
-	select_adjacent_change(ed, one, 1)
+add_command("next_change", "Next change", { "f7" }, { requires_comparison = true }, function(ed, field)
+	select_adjacent_change(ed, field, 1)
 	return true
 end)
-add_command("previous_change", "Previous change", { "shift+f7" }, { requires_comparison = true }, function(ed, one)
-	select_adjacent_change(ed, one, -1)
+add_command("previous_change", "Previous change", { "shift+f7" }, { requires_comparison = true }, function(ed, field)
+	select_adjacent_change(ed, field, -1)
 	return true
 end)
-add_command("whitespace_changes", "Show or hide whitespace changes", {}, { requires_comparison = true }, function(_, one)
-	local comparison = one.comparison
+add_command("whitespace_changes", "Show or hide whitespace changes", {}, { requires_comparison = true }, function(_, field)
+	local comparison = field.comparison
 	if comparison then comparison:set_how({ ignores_space = not comparison.difference_options.ignores_space }) end
 	return comparison ~= nil
 end)
 
-add_command("swap_sides", "Swap sides", {}, { requires_comparison = true, requires_swappable_comparison = true }, function(_, one)
-	local comparison = one.comparison
+add_command("swap_sides", "Swap sides", {}, { requires_comparison = true, requires_swappable_comparison = true }, function(_, field)
+	local comparison = field.comparison
 	local swap = comparison and comparison.swap
 	if swap then swap() end
 	return swap ~= nil
 end)
 
-add_command("revert_change", "Revert change", { "ctrl+alt+z" }, { requires_comparison = true, requires_editable_text = true }, function(ed, one)
-	local comparison, at = one.comparison, ed.edited_text.caret
+add_command("revert_change", "Revert change", { "ctrl+alt+z" }, { requires_comparison = true, requires_editable_text = true }, function(ed, field)
+	local comparison, at = field.comparison, ed.edited_text.caret
 	local region = comparison and comparison.regions[comparison:get_first_region_index(at)]
 	if comparison and region and region.from_after <= at then comparison:revert(region) end
 	return true
@@ -269,8 +269,8 @@ function M.format_on_type(text_editor, text_field, typed_text)
 	if code then line_edits.type_closing(text_editor.edited_text, code) end
 end
 
-add_command("new_line", nil, { "enter", "shift+enter" }, { requires_editable_text = true, requires_multiline_text = true }, function(ed, one)
-	if one.code_options then line_edits.break_line(ed.edited_text, find_code_lines(ed, one)) else ed.edited_text:type_text("\n") end
+add_command("new_line", nil, { "enter", "shift+enter" }, { requires_editable_text = true, requires_multiline_text = true }, function(ed, field)
+	if field.code_options then line_edits.break_line(ed.edited_text, find_code_lines(ed, field)) else ed.edited_text:type_text("\n") end
 	return true
 end)
 
@@ -278,9 +278,9 @@ local function add_line_command(id, label, keys, needs, run)
 	--: is(id, String); is(label, String); is(keys, List(String)); is(needs, CommandRequirements); is(run, Function({ editor.Editor, text_fields.Field }, {}))
 	--: returns()
 	needs.requires_editable_text, needs.requires_multiline_text = true, true
-	add_command(id, label, keys, needs, function(ed, one)
+	add_command(id, label, keys, needs, function(ed, field)
 		ed:drop_preedit()
-		run(ed, one)
+		run(ed, field)
 		return true
 	end)
 end
@@ -291,18 +291,18 @@ add_line_command("duplicate_lines", "Duplicate lines", { "alt+shift+down" }, {},
 add_line_command("delete_lines", "Delete lines", { "ctrl+shift+k" }, {}, function(ed) line_edits.remove(ed.edited_text) end)
 add_line_command("join_lines", "Join lines", { "ctrl+j" }, {}, function(ed) line_edits.join(ed.edited_text) end)
 
-local function outdent(ed, one)
-	--: is(ed, editor.Editor); is(one, text_fields.Field)
+local function outdent(text_editor, field)
+	--: is(text_editor, editor.Editor); is(field, text_fields.Field)
 	--: returns()
-	local unit = get_indentation(ed, one)
-	line_edits.outdent(ed.edited_text, unit == "\t" and 4 or #unit)
+	local unit = get_indentation(text_editor, field)
+	line_edits.outdent(text_editor.edited_text, unit == "\t" and 4 or #unit)
 end
 
-add_line_command("indent", "Indent", { "ctrl+]" }, {}, function(ed, one) line_edits.indent(ed.edited_text, get_indentation(ed, one)) end)
+add_line_command("indent", "Indent", { "ctrl+]" }, {}, function(ed, field) line_edits.indent(ed.edited_text, get_indentation(ed, field)) end)
 add_line_command("unindent", "Unindent", { "ctrl+[" }, {}, outdent)
 -- In texts that aren't code, Tab moves to the next control.
-add_command("insert_tab", nil, { "tab" }, { requires_editable_text = true, requires_multiline_text = true, requires_code = true }, function(ed, one)
-	local on, unit = ed.edited_text, get_indentation(ed, one)
+add_command("insert_tab", nil, { "tab" }, { requires_editable_text = true, requires_multiline_text = true, requires_code = true }, function(ed, field)
+	local on, unit = ed.edited_text, get_indentation(ed, field)
 	for _, selection in ipairs(on.selected) do
 		if selection.anchor ~= selection.caret then
 			line_edits.indent(on, unit)
@@ -312,12 +312,12 @@ add_command("insert_tab", nil, { "tab" }, { requires_editable_text = true, requi
 	line_edits.insert_tab(on, unit)
 	return true
 end)
-add_command("remove_tab", nil, { "shift+tab" }, { requires_editable_text = true, requires_multiline_text = true, requires_code = true }, function(ed, one)
-	outdent(ed, one)
+add_command("remove_tab", nil, { "shift+tab" }, { requires_editable_text = true, requires_multiline_text = true, requires_code = true }, function(ed, field)
+	outdent(ed, field)
 	return true
 end)
-add_line_command("toggle_comment", "Toggle comment", { "ctrl+/" }, { requires_code = true }, function(ed, one)
-	local code = one.code_options
+add_line_command("toggle_comment", "Toggle comment", { "ctrl+/" }, { requires_code = true }, function(ed, field)
+	local code = field.code_options
 	if code then line_edits.comment(ed.edited_text, { line = code.line_comment_marker, block_comment_markers = code.block_comment_markers }) end
 end)
 

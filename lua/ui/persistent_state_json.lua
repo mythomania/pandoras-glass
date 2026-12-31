@@ -166,9 +166,9 @@ function M.write(saved)
 		by_field[name] = object({ text = fields.get_version_text(text_field.content), anchor = text_field.anchor, caret = text_field.caret, affinity = text_field.affinity, done = write_edits(text_field.undo_stack), undone = write_edits(text_field.redo_stack) })
 	end
 	for name, one in pairs(saved.focus_by_scope) do by_focus[name] = object({ path = one.path, by_key = one.is_focused_by_keyboard }) end
-	for name, one in pairs(saved.plane_views or {}) do
-		local own = { scale = one.scale } --: is(own, Fields)
-		if one.fit_mode then own.fits = one.fit_mode end
+	for name, saved_plane_view in pairs(saved.plane_views or {}) do
+		local own = { scale = saved_plane_view.scale } --: is(own, Fields)
+		if saved_plane_view.fit_mode then own.fits = saved_plane_view.fit_mode end
 		by_plane[name] = object(own)
 	end
 	return object({ choices = object(by_choice), places = object(by_place), fields = object(by_field), focus = object(by_focus), planes = object(by_plane) })
@@ -215,8 +215,8 @@ function M.read(value)
 		end),
 		plane_views = each(value, "planes", function(own)
 			local fit_mode = text_or_nil(own.fits)
-			local one = { fit_mode = fit_mode and planes.find_fit_mode(fit_mode), scale = values.expect_number(own.scale) } --: is(one, planes.SavedPlaneView)
-			return one
+			local saved_plane_view = { fit_mode = fit_mode and planes.find_fit_mode(fit_mode), scale = values.expect_number(own.scale) } --: is(saved_plane_view, planes.SavedPlaneView)
+			return saved_plane_view
 		end),
 	}
 end

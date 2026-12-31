@@ -355,12 +355,12 @@ local function create_string_map(map)
 	for key, value in pairs(map) do values[#values + 1] = dbus_value.items({ dbus_value.text(key), dbus_value.text(value) }) end
 	return dbus_value.items(values)
 end
-local function create_text_range_reply(shown, from, to)
-	--: is(shown, FieldText)
+local function create_text_range_reply(field_text, from, to)
+	--: is(field_text, FieldText)
 	--: is(from, Number)
 	--: is(to, Number)
 	--: returns(MethodReply)
-	return { "sii", { dbus_value.text(get_text_between(shown, from, to)), dbus_value.number(from), dbus_value.number(to) } }
+	return { "sii", { dbus_value.text(get_text_between(field_text, from, to)), dbus_value.number(from), dbus_value.number(to) } }
 end
 
 local function list_interfaces(object)
@@ -385,12 +385,12 @@ local function start_reporting_changes(object)
 	--: is(object, ServedObject)
 	--: returns(Optional(ReportedObject))
 	local window, id = object.window, object.id
-	local known = window.reported_objects[id]
-	if known or id ~= "" and not window.element_tree.tree_state.nodes_by_path[id] then return known end
-	known = { name = get_object_name(object), value = ROLES_WITH_READ_ONLY_VALUE[object.accessible_object.control.role] and object.accessible_object.control.value_text or nil, reported_states = compute_states(object), child_ids = nil, child_count = 0 }
-	--: is(known, ReportedObject)
-	window.reported_objects[id] = known
-	return known
+	local reported_object = window.reported_objects[id]
+	if reported_object or id ~= "" and not window.element_tree.tree_state.nodes_by_path[id] then return reported_object end
+	reported_object = { name = get_object_name(object), value = ROLES_WITH_READ_ONLY_VALUE[object.accessible_object.control.role] and object.accessible_object.control.value_text or nil, reported_states = compute_states(object), child_ids = nil, child_count = 0 }
+	--: is(reported_object, ReportedObject)
+	window.reported_objects[id] = reported_object
+	return reported_object
 end
 
 local function list_child_ids(object)
@@ -446,9 +446,9 @@ local ACCESSIBLE_METHODS = {
 	end,
 	GetChildren = function(self, o)
 		if o.accessible_object.child_count > MAX_CHILDREN_PER_REPLY then return nil end
-		local known, list, values = start_reporting_changes(o), list_child_ids(o), {}
+		local reported_object, list, values = start_reporting_changes(o), list_child_ids(o), {}
 		--: is(values, Values)
-		if known then known.child_ids, known.child_count = list, o.accessible_object.child_count end
+		if reported_object then reported_object.child_ids, reported_object.child_count = list, o.accessible_object.child_count end
 		for i, id in ipairs(list) do values[i] = create_object_reference(self, format_object_path(o.window, id)) end
 		return create_reply("a(so)", { dbus_value.items(values) })
 	end,
@@ -456,21 +456,21 @@ local ACCESSIBLE_METHODS = {
 --: is(ACCESSIBLE_METHODS, Map(String, Function({ AtspiServer, ServedObject, Values }, { Optional(MethodReply) })))
 
 -- Wayland doesn't tell windows their position, so all coordinates are relative to the window, or to the parent for coordinate type 2.
-local function get_coordinate_origin(o, kind)
-	--: is(o, ServedObject)
+local function get_coordinate_origin(served_object, kind)
+	--: is(served_object, ServedObject)
 	--: is(kind, Number)
 	--: returns(Number, Number)
-	local above = kind == 2 and o.window.accessibility_tree:get_parent_id(o.id) or nil
-	local about = above and o.window.accessibility_tree:describe_object(above)
+	local above = kind == 2 and served_object.window.accessibility_tree:get_parent_id(served_object.id) or nil
+	local about = above and served_object.window.accessibility_tree:describe_object(above)
 	local box = about and about.box
 	return box and box.x or 0, box and box.y or 0
 end
 
-local function compute_extents(o, kind)
-	--: is(o, ServedObject)
+local function compute_extents(served_object, kind)
+	--: is(served_object, ServedObject)
 	--: is(kind, Number)
 	--: returns(List(Number))
-	local box, x, y = o.accessible_object.box, get_coordinate_origin(o, kind)
+	local box, x, y = served_object.accessible_object.box, get_coordinate_origin(served_object, kind)
 	if not box then return { 0, 0, 0, 0 } end
 	return { box.x - x, box.y - y, box.width, box.height }
 end
@@ -513,24 +513,24 @@ local ACTION_METHODS = {
 }
 --: is(ACTION_METHODS, Map(String, Function({ AtspiServer, ServedObject, Values }, { Optional(MethodReply) })))
 
-local function get_selected_range(shown)
-	--: is(shown, FieldText)
+local function get_selected_range(field_text)
+	--: is(field_text, FieldText)
 	--: returns(Number, Number)
-	local anchor, caret = code_point_from_byte(shown, shown.edited_text.anchor), code_point_from_byte(shown, shown.edited_text.caret)
+	local anchor, caret = code_point_from_byte(field_text, field_text.edited_text.anchor), code_point_from_byte(field_text, field_text.edited_text.caret)
 	return min(anchor, caret), max(anchor, caret)
 end
 
 -- Returns the bounding box in the window of the code points from `first` up to but not including `last`, or nil if the field isn't visible.
-local function compute_text_range_box(o, shown, first, last)
-	--: is(o, ServedObject)
-	--: is(shown, FieldText)
+local function compute_text_range_box(served_object, field_text, first, last)
+	--: is(served_object, ServedObject)
+	--: is(field_text, FieldText)
 	--: is(first, Number)
 	--: is(last, Number)
 	--: returns(List(Number))
-	local node = o.window.element_tree.tree_state.nodes_by_path[o.id]
-	if not node or not o.accessible_object.box then return { 0, 0, 0, 0 } end
-	local x0, y0, _, h0 = shown.text_editor.tl:caret_rect(byte_from_code_point(shown, first), "down")
-	local x1, y1, _, h1 = shown.text_editor.tl:caret_rect(byte_from_code_point(shown, last), "up")
+	local node = served_object.window.element_tree.tree_state.nodes_by_path[served_object.id]
+	if not node or not served_object.accessible_object.box then return { 0, 0, 0, 0 } end
+	local x0, y0, _, h0 = field_text.text_editor.tl:caret_rect(byte_from_code_point(field_text, first), "down")
+	local x1, y1, _, h1 = field_text.text_editor.tl:caret_rect(byte_from_code_point(field_text, last), "up")
 	if y1 ~= y0 then x0, x1 = 0, node.width end
 	return { node.drawn_x - element_trees.get_hidden_start_width(node) + min(x0, x1), node.drawn_y + y0, math.abs(x1 - x0), y1 + h1 - y0 }
 end
@@ -586,10 +586,10 @@ local TEXT_METHODS = {
 }
 --: is(TEXT_METHODS, Map(String, Function({ ServedObject, FieldText, Values }, { Optional(MethodReply) })))
 
-local function finish_edit(shown)
-	--: is(shown, FieldText)
+local function finish_edit(field_text)
+	--: is(field_text, FieldText)
 	--: returns(MethodReply)
-	shown.field:record_change()
+	field_text.field:record_change()
 	return create_boolean_reply(true)
 end
 
@@ -614,27 +614,27 @@ local EDITABLE_TEXT_METHODS = {
 }
 --: is(EDITABLE_TEXT_METHODS, Map(String, Function({ ServedObject, FieldText, Values }, { Optional(MethodReply) })))
 
-local function get_selected_keys(o)
-	--: is(o, ServedObject)
+local function get_selected_keys(served_object)
+	--: is(served_object, ServedObject)
 	--: returns(List(String))
-	local window, choice = o.window, o.accessible_object.control.item_selection
+	local window, choice = served_object.window, served_object.accessible_object.control.item_selection
 	if not choice then return {} end
-	local known = window.cached_selection
-	if known and known.id == o.id and not known.change_reader.is_invalidated then return known.selected_keys end
-	if known then change_tracking.forget(known.change_reader) end
+	local cached_selection = window.cached_selection
+	if cached_selection and cached_selection.id == served_object.id and not cached_selection.change_reader.is_invalidated then return cached_selection.selected_keys end
+	if cached_selection then change_tracking.forget(cached_selection.change_reader) end
 	local reader = change_tracking.reader(function() end)
 	local keys = change_tracking.track_reads(reader, function() return choice.list_selected_keys() end) or {}
-	window.cached_selection = { id = o.id, selected_keys = keys, change_reader = reader, was_change_reported = false }
+	window.cached_selection = { id = served_object.id, selected_keys = keys, change_reader = reader, was_change_reported = false }
 	return keys
 end
 
 -- Selects or deselects the child at an index from 0.
-local function set_child_selected(o, at, on)
-	--: is(o, ServedObject)
+local function set_child_selected(served_object, at, on)
+	--: is(served_object, ServedObject)
 	--: is(at, Number)
 	--: is(on, Boolean)
 	--: returns(MethodReply)
-	local choice, id = o.accessible_object.control.item_selection, o.window.accessibility_tree:get_child_id(o.id, at + 1)
+	local choice, id = served_object.accessible_object.control.item_selection, served_object.window.accessibility_tree:get_child_id(served_object.id, at + 1)
 	if not choice or not id then return create_boolean_reply(false) end
 	local key, keys = element_trees.key_from_path_component(id:match("[^/]*$") or ""), {}
 	--: is(keys, List(String))
@@ -646,11 +646,11 @@ local function set_child_selected(o, at, on)
 	return create_boolean_reply(true)
 end
 
-local function find_item_id(o, key)
-	--: is(o, ServedObject)
+local function find_item_id(served_object, key)
+	--: is(served_object, ServedObject)
 	--: is(key, Optional(String))
 	--: returns(Optional(String))
-	return key and o.id .. "/" .. element_trees.path_component_from_key(key) or nil
+	return key and served_object.id .. "/" .. element_trees.path_component_from_key(key) or nil
 end
 
 local SELECTION_METHODS = {
@@ -691,11 +691,11 @@ local SELECTION_METHODS = {
 
 -- Tables. Orca treats tables without this interface as layout, and doesn't announce them. Each row is a child of the table and contains its
 -- cells, but this interface numbers the cells as if they were children of the table. Only rows that have elements at the moment have cells.
-local function list_row_cell_ids(o, row)
-	--: is(o, ServedObject)
+local function list_row_cell_ids(served_object, row)
+	--: is(served_object, ServedObject)
 	--: is(row, String)
 	--: returns(List(String))
-	local meaning, found = o.window.accessibility_tree, {}
+	local meaning, found = served_object.window.accessibility_tree, {}
 	--: is(found, List(String))
 	local about = meaning:describe_object(row)
 	for i = 1, about and about.child_count or 0 do
@@ -707,73 +707,73 @@ local function list_row_cell_ids(o, row)
 	return found
 end
 
-local function count_columns(o)
-	--: is(o, ServedObject)
+local function count_columns(served_object)
+	--: is(served_object, ServedObject)
 	--: returns(Number)
-	local columns = o.accessible_object.control.column_names
+	local columns = served_object.accessible_object.control.column_names
 	if columns and #columns > 0 then return #columns end
-	local node = o.window.element_tree.tree_state.nodes_by_path[o.id]
+	local node = served_object.window.element_tree.tree_state.nodes_by_path[served_object.id]
 	local row = node and node.children[1]
-	return row and #list_row_cell_ids(o, row.path) or 0
+	return row and #list_row_cell_ids(served_object, row.path) or 0
 end
 
 -- row, column: indices from 0.
-local function find_cell_id(o, row, column)
-	--: is(o, ServedObject)
+local function find_cell_id(served_object, row, column)
+	--: is(served_object, ServedObject)
 	--: is(row, Number)
 	--: is(column, Number)
 	--: returns(Optional(String))
 	-- The cells of a table that draws them itself are its direct children.
-	if o.accessible_object.control.table_cells then
-		local count = count_columns(o)
+	if served_object.accessible_object.control.table_cells then
+		local count = count_columns(served_object)
 		if row < 0 or column < 0 or column >= count then return nil end
-		return (o.window.accessibility_tree:get_child_id(o.id, row * count + column + 1))
+		return (served_object.window.accessibility_tree:get_child_id(served_object.id, row * count + column + 1))
 	end
-	local id = o.window.accessibility_tree:get_child_id(o.id, row + 1)
-	return id and list_row_cell_ids(o, id)[column + 1]
+	local id = served_object.window.accessibility_tree:get_child_id(served_object.id, row + 1)
+	return id and list_row_cell_ids(served_object, id)[column + 1]
 end
 
 -- Returns the table of a cell, and the indices of its row and column from 0.
-local function find_cell_position(o)
-	--: is(o, ServedObject)
+local function find_cell_position(served_object)
+	--: is(served_object, ServedObject)
 	--: returns(Optional(String), Number, Number)
-	local meaning = o.window.accessibility_tree
-	local row = meaning:get_parent_id(o.id)
+	local meaning = served_object.window.accessibility_tree
+	local row = meaning:get_parent_id(served_object.id)
 	if not row then return nil, -1, -1 end
-	local own, place = o.window.accessibility_tree:describe_object(row)
-	if own and own.control.table_cells then
-		local count = #(own.control.column_names or {})
-		local _, place = meaning:get_parent_id(o.id)
+	local accessible_object, place = served_object.window.accessibility_tree:describe_object(row)
+	if accessible_object and accessible_object.control.table_cells then
+		local count = #(accessible_object.control.column_names or {})
+		local _, place = meaning:get_parent_id(served_object.id)
 		return row, floor((place - 1) / max(1, count)), (place - 1) % max(1, count)
 	end
 	local above, index = meaning:get_parent_id(row)
-	for i, id in ipairs(list_row_cell_ids(o, row)) do
-		if id == o.id then return above, index - 1, i - 1 end
+	for i, id in ipairs(list_row_cell_ids(served_object, row)) do
+		if id == served_object.id then return above, index - 1, i - 1 end
 	end
 	return above, index - 1, -1
 end
 
-local function list_selected_row_indices(o)
-	--: is(o, ServedObject)
+local function list_selected_row_indices(served_object)
+	--: is(served_object, ServedObject)
 	--: returns(List(Number))
 	local rows = {}
 	--: is(rows, List(Number))
-	for _, key in ipairs(get_selected_keys(o)) do
-		local _, index = o.window.accessibility_tree:get_parent_id(find_item_id(o, key) or "")
+	for _, key in ipairs(get_selected_keys(served_object)) do
+		local _, index = served_object.window.accessibility_tree:get_parent_id(find_item_id(served_object, key) or "")
 		rows[#rows + 1] = index - 1
 	end
 	return rows
 end
 
 -- Returns the object path of the header of a column. id: that of the table. column: an index from 0.
-local function find_column_header_path(o, id, column)
-	--: is(o, ServedObject)
+local function find_column_header_path(served_object, id, column)
+	--: is(served_object, ServedObject)
 	--: is(id, Optional(String))
 	--: is(column, Number)
 	--: returns(Optional(String))
-	local about = id and o.window.accessibility_tree:describe_object(id)
+	local about = id and served_object.window.accessibility_tree:describe_object(id)
 	local columns = about and about.control.column_names
-	return id and columns and columns[column + 1] and format_object_path(o.window, id .. "#" .. ("%d"):format(column + 1)) or nil
+	return id and columns and columns[column + 1] and format_object_path(served_object.window, id .. "#" .. ("%d"):format(column + 1)) or nil
 end
 
 local function reply_with_empty_string()
@@ -850,49 +850,49 @@ end
 
 -- The type and value of a D-Bus property.
 --: Property = { String, dbus_value.Value }
-local function find_property(self, o, interface, name)
+local function find_property(self, served_object, interface, name)
 	--: is(self, AtspiServer)
-	--: is(o, ServedObject)
+	--: is(served_object, ServedObject)
 	--: is(interface, String)
 	--: is(name, String)
 	--: returns(Optional(Property))
-	local is, shown = o.accessible_object.control, get_field_text(o)
+	local is, field_text = served_object.accessible_object.control, get_field_text(served_object)
 	if interface == "Accessible" then
 		if name == "Name" then
-			start_reporting_changes(o)
-			return { "s", dbus_value.text(get_object_name(o)) }
+			start_reporting_changes(served_object)
+			return { "s", dbus_value.text(get_object_name(served_object)) }
 		elseif name == "ChildCount" then
-			local known = start_reporting_changes(o)
-			if known and not known.child_ids then
-				known.child_count = o.accessible_object.child_count
-				if known.child_count <= MAX_CHILDREN_PER_REPLY then known.child_ids = list_child_ids(o) end
+			local reported_object = start_reporting_changes(served_object)
+			if reported_object and not reported_object.child_ids then
+				reported_object.child_count = served_object.accessible_object.child_count
+				if reported_object.child_count <= MAX_CHILDREN_PER_REPLY then reported_object.child_ids = list_child_ids(served_object) end
 			end
-			return { "i", dbus_value.number(o.accessible_object.child_count) }
+			return { "i", dbus_value.number(served_object.accessible_object.child_count) }
 		elseif name == "Parent" then
-			local above = o.window.accessibility_tree:get_parent_id(o.id)
-			return { "(so)", create_object_reference(self, above and format_object_path(o.window, above) or ROOT_PATH) }
-		elseif name == "AccessibleId" then return { "s", dbus_value.text(o.id) }
+			local above = served_object.window.accessibility_tree:get_parent_id(served_object.id)
+			return { "(so)", create_object_reference(self, above and format_object_path(served_object.window, above) or ROOT_PATH) }
+		elseif name == "AccessibleId" then return { "s", dbus_value.text(served_object.id) }
 		elseif name == "Description" or name == "Locale" or name == "HelpText" then return { "s", dbus_value.text("") } end
-	elseif interface == "Text" and shown then
-		if name == "CharacterCount" then return { "i", dbus_value.number(shown.code_point_count) }
-		elseif name == "CaretOffset" then return { "i", dbus_value.number(code_point_from_byte(shown, shown.edited_text.caret)) } end
+	elseif interface == "Text" and field_text then
+		if name == "CharacterCount" then return { "i", dbus_value.number(field_text.code_point_count) }
+		elseif name == "CaretOffset" then return { "i", dbus_value.number(code_point_from_byte(field_text, field_text.edited_text.caret)) } end
 	elseif interface == "Action" and name == "NActions" then
 		return { "i", dbus_value.number(is.press and 1 or 0) }
 	elseif interface == "Selection" and is.item_selection then
-		if name == "NSelectedChildren" then return { "i", dbus_value.number(#get_selected_keys(o)) } end
+		if name == "NSelectedChildren" then return { "i", dbus_value.number(#get_selected_keys(served_object)) } end
 	elseif interface == "Table" and is_table_role(is) then
 		if name == "NRows" then
 			local cells = is.table_cells
-			return { "i", dbus_value.number(cells and (cells.count_rows() or -1) or o.accessible_object.child_count) }
-		elseif name == "NColumns" then return { "i", dbus_value.number(count_columns(o)) }
-		elseif name == "NSelectedRows" then return { "i", dbus_value.number(is.item_selection and #get_selected_keys(o) or 0) }
+			return { "i", dbus_value.number(cells and (cells.count_rows() or -1) or served_object.accessible_object.child_count) }
+		elseif name == "NColumns" then return { "i", dbus_value.number(count_columns(served_object)) }
+		elseif name == "NSelectedRows" then return { "i", dbus_value.number(is.item_selection and #get_selected_keys(served_object) or 0) }
 		elseif name == "NSelectedColumns" then return { "i", dbus_value.number(0) }
 		elseif name == "Caption" or name == "Summary" then return { "(so)", create_object_reference(self, nil) } end
 	elseif interface == "TableCell" and is_cell_role(is) then
-		local above, row, column = find_cell_position(o)
+		local above, row, column = find_cell_position(served_object)
 		if name == "Position" then return { "(ii)", dbus_value.items({ dbus_value.number(row), dbus_value.number(column) }) }
 		elseif name == "RowSpan" or name == "ColumnSpan" then return { "i", dbus_value.number(1) }
-		elseif name == "Table" then return { "(so)", create_object_reference(self, above and format_object_path(o.window, above)) } end
+		elseif name == "Table" then return { "(so)", create_object_reference(self, above and format_object_path(served_object.window, above)) } end
 	elseif interface == "Value" and (is.wheel_scroll_bar or ROLES_WITH_READ_ONLY_VALUE[is.role]) then
 		if name == "MinimumValue" or name == "MinimumIncrement" then return { "d", dbus_value.number(0) }
 		elseif name == "MaximumValue" then return { "d", dbus_value.number(1) }
@@ -917,8 +917,8 @@ local function create_property_map_reply(names, get)
 	local values = {}
 	--: is(values, Values)
 	for _, name in ipairs(names) do
-		local found = get(name)
-		if found then values[#values + 1] = dbus_value.items({ dbus_value.text(name), dbus_value.variant(found[1], found[2]) }) end
+		local property = get(name)
+		if property then values[#values + 1] = dbus_value.items({ dbus_value.text(name), dbus_value.variant(property[1], property[2]) }) end
 	end
 	return create_reply("a{sv}", { dbus_value.items(values) })
 end
@@ -974,22 +974,22 @@ local function create_error_reply(name, error_message)
 	return { signature = "s", body = { dbus_value.text(error_message) }, error = "org.freedesktop.DBus.Error." .. name }
 end
 
-local function call_method(self, o, interface, member, args)
+local function call_method(self, served_object, interface, member, args)
 	--: is(self, AtspiServer)
-	--: is(o, ServedObject)
+	--: is(served_object, ServedObject)
 	--: is(interface, String)
 	--: is(member, String)
 	--: is(args, Values)
 	--: returns(Optional(MethodReply))
 	local plain = interface == "Accessible" and ACCESSIBLE_METHODS[member] or interface == "Component" and COMPONENT_METHODS[member]
-		or interface == "Action" and o.accessible_object.control.press and ACTION_METHODS[member]
-		or interface == "Selection" and o.accessible_object.control.item_selection and SELECTION_METHODS[member]
-		or interface == "Table" and is_table_role(o.accessible_object.control) and TABLE_METHODS[member]
-		or interface == "TableCell" and is_cell_role(o.accessible_object.control) and TABLE_CELL_METHODS[member] or nil
-	if plain then return plain(self, o, args) end
-	local shown = get_field_text(o)
+		or interface == "Action" and served_object.accessible_object.control.press and ACTION_METHODS[member]
+		or interface == "Selection" and served_object.accessible_object.control.item_selection and SELECTION_METHODS[member]
+		or interface == "Table" and is_table_role(served_object.accessible_object.control) and TABLE_METHODS[member]
+		or interface == "TableCell" and is_cell_role(served_object.accessible_object.control) and TABLE_CELL_METHODS[member] or nil
+	if plain then return plain(self, served_object, args) end
+	local field_text = get_field_text(served_object)
 	local on_text = interface == "Text" and TEXT_METHODS[member] or interface == "EditableText" and EDITABLE_TEXT_METHODS[member] or nil
-	if shown and on_text then return on_text(o, shown, args) end
+	if field_text and on_text then return on_text(served_object, field_text, args) end
 	return nil
 end
 
@@ -1004,18 +1004,18 @@ local function handle_call(self, call)
 		-- An empty cache. Clients then request objects when they need them, because there can be any number.
 		return { signature = "a((so)(so)(so)iiassusau)", body = { dbus_value.items({}) } }
 	end
-	local o, is_root = nil, path == ROOT_PATH
-	--: is(o, Optional(ServedObject))
+	local served_object, is_root = nil, path == ROOT_PATH
+	--: is(served_object, Optional(ServedObject))
 	if not is_root then
-		o = find_object(self, path)
-		if not o then return create_error_reply("UnknownObject", "there is nothing at " .. path) end
+		served_object = find_object(self, path)
+		if not served_object then return create_error_reply("UnknownObject", "there is nothing at " .. path) end
 	end
 	local function get(interface, name)
 		--: is(interface, String)
 		--: is(name, String)
 		--: returns(Optional(Property))
 		interface = interface:gsub("^org%.a11y%.atspi%.", "")
-		if o then return find_property(self, o, interface, name) end
+		if served_object then return find_property(self, served_object, interface, name) end
 		return find_root_property(self, interface, name)
 	end
 	local answered = nil
@@ -1023,13 +1023,13 @@ local function handle_call(self, call)
 	if of == PROPERTIES_INTERFACE then
 		local interface, name = dbus_value.as_text(args[1]) or "", dbus_value.as_text(args[2]) or ""
 		if member == "Get" then
-			local found = get(interface, name)
-			answered = found and { "v", { dbus_value.variant(found[1], found[2]) } }
+			local property = get(interface, name)
+			answered = property and { "v", { dbus_value.variant(property[1], property[2]) } }
 		elseif member == "GetAll" then
 			answered = create_property_map_reply(PROPERTY_NAMES_BY_INTERFACE[interface:gsub("^org%.a11y%.atspi%.", "")] or {}, function(one) return get(interface, one) end)
 		elseif member == "Set" then
 			local value = dbus_value.as_number(dbus_value.as_variant(args[3]))
-			local bar = o and o.accessible_object.control.wheel_scroll_bar
+			local bar = served_object and served_object.accessible_object.control.wheel_scroll_bar
 			if is_root and name == "Id" and value then
 				self.application_id = value
 				answered = { "", {} }
@@ -1038,8 +1038,8 @@ local function handle_call(self, call)
 				answered = { "", {} }
 			end
 		end
-	elseif o then
-		answered = call_method(self, o, of:gsub("^org%.a11y%.atspi%.", ""), member, args)
+	elseif served_object then
+		answered = call_method(self, served_object, of:gsub("^org%.a11y%.atspi%.", ""), member, args)
 	else
 		answered = call_root_method(self, member, args)
 	end
@@ -1077,11 +1077,11 @@ local function send_object_event(self, window, id, member, what, one, value)
 end
 
 -- Sends events for all changes of an object that was requested before.
-local function report_object_changes(self, window, id, known)
+local function report_object_changes(self, window, id, reported_object)
 	--: is(self, AtspiServer)
 	--: is(window, ServedWindow)
 	--: is(id, String)
-	--: is(known, ReportedObject)
+	--: is(reported_object, ReportedObject)
 	--: returns()
 	local about = window.accessibility_tree:describe_object(id)
 	if not about or id ~= "" and not window.element_tree.tree_state.nodes_by_path[id] then
@@ -1089,27 +1089,27 @@ local function report_object_changes(self, window, id, known)
 		if not about then send_object_event(self, window, id, "StateChanged", "defunct", 1, nil) end
 		return
 	end
-	local o = { window = window, id = id, accessible_object = about }
-	--: is(o, ServedObject)
-	local name, states = get_object_name(o), compute_states(o)
-	if name ~= known.name then
-		known.name = name
+	local served_object = { window = window, id = id, accessible_object = about }
+	--: is(served_object, ServedObject)
+	local name, states = get_object_name(served_object), compute_states(served_object)
+	if name ~= reported_object.name then
+		reported_object.name = name
 		send_object_event(self, window, id, "PropertyChange", "accessible-name", 0, dbus_value.variant("s", dbus_value.text(name)))
 	end
 	local value = ROLES_WITH_READ_ONLY_VALUE[about.control.role] and about.control.value_text or nil
-	if value ~= known.value then
-		known.value = value
+	if value ~= reported_object.value then
+		reported_object.value = value
 		send_object_event(self, window, id, "PropertyChange", "accessible-value", 0, dbus_value.variant("d", dbus_value.number(tonumber(value or "") or 0)))
 	end
 	for bit, called in pairs(REPORTED_STATE_NAMES) do
-		if (states[bit] == true) ~= (known.reported_states[bit] == true) then
+		if (states[bit] == true) ~= (reported_object.reported_states[bit] == true) then
 			send_object_event(self, window, id, "StateChanged", called, states[bit] and 1 or 0, nil)
 		end
 	end
-	known.reported_states = states
-	local before = known.child_ids
+	reported_object.reported_states = states
+	local before = reported_object.child_ids
 	if not before then return end
-	local now, there, was = about.child_count <= MAX_CHILDREN_PER_REPLY and list_child_ids(o) or nil, {}, {}
+	local now, there, was = about.child_count <= MAX_CHILDREN_PER_REPLY and list_child_ids(served_object) or nil, {}, {}
 	--: is(there, Map(String, Boolean))
 	--: is(was, Map(String, Boolean))
 	for _, child in ipairs(now or {}) do there[child] = true end
@@ -1124,7 +1124,7 @@ local function report_object_changes(self, window, id, known)
 			send_object_event(self, window, id, "ChildrenChanged", "add", i - 1, dbus_value.variant("(so)", create_object_reference(self, format_object_path(window, child))))
 		end
 	end
-	known.child_ids = now
+	reported_object.child_ids = now
 end
 
 -- The maximum length of a reported change. Changes can have 100 MB, and no client needs that much.
@@ -1136,31 +1136,31 @@ local function report_text_changes(self, window, id)
 	--: is(id, Optional(String))
 	--: returns()
 	local about = id and window.accessibility_tree:describe_object(id)
-	local shown = id and about and get_field_text({ window = window, id = id, accessible_object = about })
-	if not id or not shown then
+	local field_text = id and about and get_field_text({ window = window, id = id, accessible_object = about })
+	if not id or not field_text then
 		window.reported_text = nil
 		return
 	end
-	local now = { id = id, content = shown.content, caret_code_point = code_point_from_byte(shown, shown.edited_text.caret), anchor_code_point = code_point_from_byte(shown, shown.edited_text.anchor) }
-	--: is(now, ReportedText)
+	local reported_text = { id = id, content = field_text.content, caret_code_point = code_point_from_byte(field_text, field_text.edited_text.caret), anchor_code_point = code_point_from_byte(field_text, field_text.edited_text.anchor) }
+	--: is(reported_text, ReportedText)
 	local before = window.reported_text
-	window.reported_text = now
+	window.reported_text = reported_text
 	if not before or before.id ~= id then return end
-	local from, to, now_to = piece_tree.get_changed_range(before.content, now.content)
-	local start = piece_tree.points_before(now.content, from)
+	local from, to, now_to = piece_tree.get_changed_range(before.content, reported_text.content)
+	local start = piece_tree.points_before(reported_text.content, from)
 	local function changed(what, content, last)
 		--: is(what, String); is(content, piece_tree.PieceTree); is(last, Number)
 		--: returns()
 		local count = piece_tree.points_before(content, last) - start
 		if count <= 0 then return end
-		local text_ = shown.edited_text.password and PASSWORD_CHARACTER:rep(count) or piece_tree.get_text_range(content, from, min(last, piece_tree.point_start(content, start + MAX_REPORTED_CODE_POINTS)))
+		local text_ = field_text.edited_text.password and PASSWORD_CHARACTER:rep(count) or piece_tree.get_text_range(content, from, min(last, piece_tree.point_start(content, start + MAX_REPORTED_CODE_POINTS)))
 		send_event(self, window, id, "Object", "TextChanged", what, start, count, dbus_value.variant("s", dbus_value.text(text_)))
 	end
 	changed("delete", before.content, to)
-	changed("insert", now.content, now_to)
-	if now.caret_code_point ~= before.caret_code_point then send_object_event(self, window, id, "TextCaretMoved", "", now.caret_code_point, nil) end
-	local chosen, was = now.caret_code_point ~= now.anchor_code_point, before.caret_code_point ~= before.anchor_code_point
-	if (chosen or was) and (now.caret_code_point ~= before.caret_code_point or now.anchor_code_point ~= before.anchor_code_point) then
+	changed("insert", reported_text.content, now_to)
+	if reported_text.caret_code_point ~= before.caret_code_point then send_object_event(self, window, id, "TextCaretMoved", "", reported_text.caret_code_point, nil) end
+	local chosen, was = reported_text.caret_code_point ~= reported_text.anchor_code_point, before.caret_code_point ~= before.anchor_code_point
+	if (chosen or was) and (reported_text.caret_code_point ~= before.caret_code_point or reported_text.anchor_code_point ~= before.anchor_code_point) then
 		send_object_event(self, window, id, "TextSelectionChanged", "", 0, nil)
 	end
 end
@@ -1200,7 +1200,7 @@ function AtspiServer:report_changes()
 			-- Report the focus again.
 			window.reported_focused_id = nil
 		end
-		for id, known in pairs(window.reported_objects) do report_object_changes(self, window, id, known) end
+		for id, reported_object in pairs(window.reported_objects) do report_object_changes(self, window, id, reported_object) end
 		local chosen = window.cached_selection
 		if chosen and chosen.change_reader.is_invalidated and not chosen.was_change_reported then
 			chosen.was_change_reported = true

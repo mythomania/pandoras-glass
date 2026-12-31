@@ -236,8 +236,8 @@ function ItemRow:get_min_and_empty_width()
 	return nil, 0
 end
 
-function ItemRow:measure(w, _)
-	--: is(w, Number)
+function ItemRow:measure(width, _)
+	--: is(width, Number)
 	--: is(_, Optional(Number))
 	--: returns(Number, Number)
 	local height, same, items = 0, true, self.items
@@ -248,7 +248,7 @@ function ItemRow:measure(w, _)
 		height = max(height, h)
 	end
 	self.high = not same and height or nil
-	return w, height + self.below
+	return width, height + self.below
 end
 
 function ItemRow:set_position(_, y)
@@ -284,10 +284,10 @@ function M.create_scrolling_grid_layout(min_column_width_px, gap_px, leading_spa
 	--: is(trailing_space_px, Optional(Number))
 	--: returns(elements.ScrollingLayout)
 	local before, after = leading_space_px or 0, trailing_space_px or 0
-	local function columns(room)
-		--: is(room, elements.AvailableSpace)
+	local function columns(available_space)
+		--: is(available_space, elements.AvailableSpace)
 		--: returns(Number)
-		return min_column_width_px and max(1, floor((room.width + gap_px) / (min_column_width_px + gap_px) + 1e-6)) or 1
+		return min_column_width_px and max(1, floor((available_space.width + gap_px) / (min_column_width_px + gap_px) + 1e-6)) or 1
 	end
 	return { find_item_delta_for_key = create_key_navigation(columns), leading_space_px = before, trailing_space_px = after, place_visible_items = function(items, room, index, offset)
 		local n, count = columns(room), items.count

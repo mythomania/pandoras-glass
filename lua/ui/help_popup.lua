@@ -67,17 +67,17 @@ HelpPopup.__index = HelpPopup
 function M.new(options)
 	--: is(options, HelpPopupOptions)
 	--: returns(HelpPopup)
-	local near, help, shown = nil, nil, nil --: is(near, Optional(attached_popup.AttachedPopup)); is(help, Optional(field_help.Help)); is(shown, Optional(field_help.HelpPopupContent))
-	return setmetatable({ options = options, attached_popup = near, help = help, shown_content = shown, anchor_key = "" }, HelpPopup)
+	local near, help, help_popup_content = nil, nil, nil --: is(near, Optional(attached_popup.AttachedPopup)); is(help, Optional(field_help.Help)); is(help_popup_content, Optional(field_help.HelpPopupContent))
+	return setmetatable({ options = options, attached_popup = near, help = help, shown_content = help_popup_content, anchor_key = "" }, HelpPopup)
 end
 
 -- The elements of the explanations in the current popup. The popup is described again when the pointer enters it or another item becomes
 -- active, so this avoids reading the Markdown each time.
 --: ExplanationCache = { text_color = Number, elements_by_markdown = Map(String, List(elements.Element)) }
-local function create_popup_element(o, help, popup, read)
-	--: is(o, HelpPopupOptions); is(help, field_help.Help); is(popup, field_help.HelpPopupContent); is(read, ExplanationCache)
+local function create_popup_element(options, help, popup, read)
+	--: is(options, HelpPopupOptions); is(help, field_help.Help); is(popup, field_help.HelpPopupContent); is(read, ExplanationCache)
 	--: returns(elements.Element)
-	local colors, person, items = o.get_colors(), o.user_preferences, popup.popup_items
+	local colors, person, items = options.get_colors(), options.user_preferences, popup.popup_items
 	local function explained(text, size, ink)
 		--: is(text, String); is(size, Number); is(ink, Number)
 		--: returns(List(elements.Element))
@@ -108,11 +108,11 @@ local function create_popup_element(o, help, popup, read)
 			--: is(key, String)
 			--: returns(elements.Element)
 			local i = tonumber(key) or 0
-			local one, is_active = items[i], i == popup.active_item_index
-			if not one then return { discriminator = "drawing", width = 0, height = 0, draw = draw_popup_background, draw_arguments = {} } end
-			local lines, about = { { discriminator = "text", text = one.label, style = person.get_text_style(TEXT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo, is_single_line = true } }, one.explanation --: is(lines, List(elements.Element))
+			local popup_item, is_active = items[i], i == popup.active_item_index
+			if not popup_item then return { discriminator = "drawing", width = 0, height = 0, draw = draw_popup_background, draw_arguments = {} } end
+			local lines, about = { { discriminator = "text", text = popup_item.label, style = person.get_text_style(TEXT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo, is_single_line = true } }, popup_item.explanation --: is(lines, List(elements.Element))
 			if is_active and about then lines[2] = { discriminator = "group", layout_manager = SECTIONS_LAYOUT, children = explained(about, TEXT_SIZE_PX - 2, colors.secondary_text_color) } end
-			return { discriminator = "group", control = { role = "option", name = one.label, is_selected = is_active, cursor_shape = "pointer", should_preserve_focus = true, press = function() help:apply_item(i) end }, layout_manager = ITEM_LAYOUT, children = {
+			return { discriminator = "group", control = { role = "option", name = popup_item.label, is_selected = is_active, cursor_shape = "pointer", should_preserve_focus = true, press = function() help:apply_item(i) end }, layout_manager = ITEM_LAYOUT, children = {
 				{ discriminator = "drawing", width = 0, height = 0, draw = draw_item_background, draw_arguments = { colors.corner_radius_px, colors.active_background_color, is_active and 1 or 0, colors.active_border_color or colors.text_color } },
 				{ discriminator = "group", layout_manager = ITEM_LINES_LAYOUT, children = lines } } }
 		end
@@ -152,11 +152,11 @@ function HelpPopup:update_popup(focused_field, text_x, text_y, window_width, win
 		return
 	end
 	local scale = self.options.get_pixels_per_unit()
-	local place = { anchor_rect = { x = floor((text_x + left) * scale), y = floor((text_y + top) * scale), w = 1, h = max(1, floor(height * scale)) }, anchor = "bottom_left", gravity = "bottom_right", offset_x = 0, offset_y = floor(2 * scale), constraint_adjustments = { "flip_y", "slide_x" } } --: is(place, attached_popup.AttachedPopupPlacement)
-	local at = place.anchor_rect.x .. " " .. place.anchor_rect.y
+	local placement = { anchor_rect = { x = floor((text_x + left) * scale), y = floor((text_y + top) * scale), w = 1, h = max(1, floor(height * scale)) }, anchor = "bottom_left", gravity = "bottom_right", offset_x = 0, offset_y = floor(2 * scale), constraint_adjustments = { "flip_y", "slide_x" } } --: is(placement, attached_popup.AttachedPopupPlacement)
+	local at = placement.anchor_rect.x .. " " .. placement.anchor_rect.y
 	-- Open a new popup for another kind of content, so that it doesn't appear with the size of the previous one.
-	local shown = self.shown_content
-	if near and shown and (shown.kind ~= now.kind or help ~= self.help) then
+	local help_popup_content = self.shown_content
+	if near and help_popup_content and (help_popup_content.kind ~= now.kind or help ~= self.help) then
 		self:close()
 		near = nil
 	end
@@ -170,13 +170,13 @@ function HelpPopup:update_popup(focused_field, text_x, text_y, window_width, win
 			if not popup then return { discriminator = "drawing", width = 1, height = 1, draw = function() end, draw_arguments = {} } end
 			return create_popup_element(self.options, help, popup, read)
 		end
-		near = self.options.open_popup(root, place, function(what)
+		near = self.options.open_popup(root, placement, function(what)
 			if what == "enter" then help:set_popup_hovered(true) elseif what == "leave" then help:set_popup_hovered(false) end
 			return false
 		end)
 		self.attached_popup, self.help, self.anchor_key = near, help, at
 	elseif at ~= self.anchor_key then
-		near:set_placement(place)
+		near:set_placement(placement)
 		self.anchor_key = at
 	end
 	if near then near:draw_if_changed() end

@@ -75,11 +75,11 @@ local QUOTE_LAYOUT, BLOCKS_LAYOUT, LIST_LAYOUT = create_indented_layout(12, true
 local list_item_layouts_by_width = {} --: is(list_item_layouts_by_width, Map(Number, elements.LayoutManager))
 
 local create_block_elements = nil --: is(create_block_elements, Optional(Function({ List(document.Block), MarkdownElementsOptions, ByteBudget }, { List(elements.Element) })))
-local function create_group_element(blocks, o, budget, how)
-	--: is(blocks, List(document.Block)); is(o, MarkdownElementsOptions); is(budget, ByteBudget); is(how, elements.LayoutManager)
+local function create_group_element(blocks, options, budget, how)
+	--: is(blocks, List(document.Block)); is(options, MarkdownElementsOptions); is(budget, ByteBudget); is(how, elements.LayoutManager)
 	--: returns(elements.Element)
 	local known = create_block_elements
-	return { discriminator = "group", layout_manager = how, children = known and known(blocks, o, budget) or {} }
+	return { discriminator = "group", layout_manager = how, children = known and known(blocks, options, budget) or {} }
 end
 
 create_block_elements = function(blocks, o, budget)

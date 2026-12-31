@@ -193,9 +193,9 @@ function AccessibilityTree:describe_object(id)
 	if own then
 		local said, box = own.table_cells.describe_cell(own.row_key, own.column_index), compute_visible_box(own.table_node)
 		if not said then return nil end
-		local at, is = said.box, { role = "gridcell", name = said.name, is_selected = said.is_selected }
-		--: is(is, controls.ControlProperties)
-		local about = { control = is, is_focused = self:get_focused_id() == id, box = box and at and { x = box.x + at.x, y = box.y + at.y, width = at.width, height = at.height } or nil, child_count = 0, are_children_virtual = false }
+		local at, control = said.box, { role = "gridcell", name = said.name, is_selected = said.is_selected }
+		--: is(control, controls.ControlProperties)
+		local about = { control = control, is_focused = self:get_focused_id() == id, box = box and at and { x = box.x + at.x, y = box.y + at.y, width = at.width, height = at.height } or nil, child_count = 0, are_children_virtual = false }
 		--: is(about, AccessibleObject)
 		return about
 	end
@@ -220,18 +220,18 @@ function AccessibilityTree:describe_object(id)
 		return about
 	end
 	if id == "" then
-		local is = { role = "window" }
-		--: is(is, controls.ControlProperties)
-		return { control = is, is_focused = false, box = { x = 0, y = 0, width = self.ui.width, height = self.ui.height }, child_count = #list_accessible_nodes(node), are_children_virtual = false }
+		local control = { role = "window" }
+		--: is(control, controls.ControlProperties)
+		return { control = control, is_focused = false, box = { x = 0, y = 0, width = self.ui.width, height = self.ui.height }, child_count = #list_accessible_nodes(node), are_children_virtual = false }
 	end
 	local said = node
 	if is_view_item(node) then said = element_trees.find_outermost_control_element(node) or node end
 	local el, view = said.element, get_accessible_view(said)
-	local is = el.control or { role = "text", name = el.discriminator == "text" and el.text or nil }
-	--: is(is, controls.ControlProperties)
-	local cells = is.table_cells
-	if cells then return { control = is, is_focused = focused, box = compute_visible_box(node), are_children_virtual = true, child_count = (cells.count_rows() or 0) * #(is.column_names or {}) } end
-	return { control = is, is_focused = focused, box = compute_visible_box(node), are_children_virtual = view ~= nil,
+	local control = el.control or { role = "text", name = el.discriminator == "text" and el.text or nil }
+	--: is(control, controls.ControlProperties)
+	local cells = control.table_cells
+	if cells then return { control = control, is_focused = focused, box = compute_visible_box(node), are_children_virtual = true, child_count = (cells.count_rows() or 0) * #(control.column_names or {}) } end
+	return { control = control, is_focused = focused, box = compute_visible_box(node), are_children_virtual = view ~= nil,
 		child_count = view and change_tracking.run_untracked(function() return view.item_source.count_items() end) or #(list_inner_controls(said) or list_accessible_nodes(said)) }
 end
 

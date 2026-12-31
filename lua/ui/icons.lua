@@ -49,10 +49,10 @@ local function join_lines(parts)
 	end
 	return out
 end
-local function create_rectangle(x, y, w, h)
-	--: is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+local function create_rectangle(x, y, width, height)
+	--: is(x, Number); is(y, Number); is(width, Number); is(height, Number)
 	--: returns(List(Number))
-	return { x, y, x + w, y, x + w, y + h, x, y + h, x, y }
+	return { x, y, x + width, y, x + width, y + height, x, y + height, x, y }
 end
 -- Exchanges left and right.
 local function mirror_horizontally(lines)
@@ -168,10 +168,10 @@ local draw_functions_by_name = {} --: is(draw_functions_by_name, Map(String, ele
 local function get_draw_function(name)
 	--: is(name, String)
 	--: returns(Optional(elements.DrawFunction))
-	local known, one = draw_functions_by_name[name], M.ICONS[name]
-	if known or not one then return known end
-	local strokes, fills = one.stroke_lines, {} --: is(fills, List(List(Number)))
-	for _, shape in ipairs(one.filled_polygons) do
+	local known, icon = draw_functions_by_name[name], M.ICONS[name]
+	if known or not icon then return known end
+	local strokes, fills = icon.stroke_lines, {} --: is(fills, List(List(Number)))
+	for _, shape in ipairs(icon.filled_polygons) do
 		for _, line in ipairs(create_fill_lines(shape)) do fills[#fills + 1] = line end
 	end
 	local function draw(list, _, _, args)
@@ -214,9 +214,9 @@ end
 function M.get_svg_paths(name)
 	--: is(name, String)
 	--: returns(Optional(String), Optional(String))
-	local one = M.ICONS[name]
-	if not one then return nil, nil end
-	return format_svg_path(one.stroke_lines, false), format_svg_path(one.filled_polygons, true)
+	local icon = M.ICONS[name]
+	if not icon then return nil, nil end
+	return format_svg_path(icon.stroke_lines, false), format_svg_path(icon.filled_polygons, true)
 end
 
 return M

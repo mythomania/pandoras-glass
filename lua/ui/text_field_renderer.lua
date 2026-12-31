@@ -21,9 +21,9 @@ local M = {}
 function M.get_editor(text_field)
 	--: is(text_field, text_fields.Field)
 	--: returns(editor.Editor)
-	local known = text_field.styled_editor
-	if not known then error("nobody has said yet what this field looks like", 0) end
-	return known.editor
+	local styled_editor = text_field.styled_editor
+	if not styled_editor then error("nobody has said yet what this field looks like", 0) end
+	return styled_editor.editor
 end
 
 -- Returns the editor of a field with its text laid out in this style. A field can only be displayed in one window at a time.
@@ -31,8 +31,8 @@ function M.prepare_editor(text_field, text_style)
 	--: is(text_field, text_fields.Field)
 	--: is(text_style, text_layout.TextStyle)
 	--: returns(editor.Editor)
-	local known = text_field.styled_editor
-	if not known then
+	local styled_editor = text_field.styled_editor
+	if not styled_editor then
 		local ed = editor.new(text_field.edited_text, text_style)
 		ed:compare(text_field.comparison)
 		ed.differs = text_field.change_marks
@@ -42,16 +42,16 @@ function M.prepare_editor(text_field, text_style)
 		local begins, parts = text_field.initial_scroll_position, ed.virtualized_layout
 		if begins and parts then parts:begin_at(begins) end
 		return ed
-	elseif known.text_style ~= text_style then
-		known.text_style = text_style
-		known.editor:restyle(text_style)
+	elseif styled_editor.text_style ~= text_style then
+		styled_editor.text_style = text_style
+		styled_editor.editor:restyle(text_style)
 		text_field:record_change()
 	end
-	known.editor:compare(text_field.comparison)
-	known.editor.differs = text_field.change_marks
-	known.editor:fold_with(text_field.folding)
-	known.editor.help, known.editor.coloring, known.editor.emphasis, known.editor.pairs, known.editor.tokens = text_field.help, text_field.live_highlighting, code_colors.EMPHASIS_BY_NAME, text_field.code_options ~= nil and text_field.edited_text.can_change, text_field.token_provider
-	return known.editor
+	styled_editor.editor:compare(text_field.comparison)
+	styled_editor.editor.differs = text_field.change_marks
+	styled_editor.editor:fold_with(text_field.folding)
+	styled_editor.editor.help, styled_editor.editor.coloring, styled_editor.editor.emphasis, styled_editor.editor.pairs, styled_editor.editor.tokens = text_field.help, text_field.live_highlighting, code_colors.EMPHASIS_BY_NAME, text_field.code_options ~= nil and text_field.edited_text.can_change, text_field.token_provider
+	return styled_editor.editor
 end
 
 -- Keys -----------------------------------------------------------------------------------
@@ -119,8 +119,8 @@ function M.list_available_commands(text_field)
 		local label = command.label
 		if label and is_command_available(command, text_field) then
 			actions[#actions + 1] = { id = command.id, label = label, run = function()
-				local known = text_field.styled_editor
-				if known and is_command_available(command, text_field) and command.run(known.editor, text_field, nil) then text_field:record_change() end
+				local styled_editor = text_field.styled_editor
+				if styled_editor and is_command_available(command, text_field) and command.run(styled_editor.editor, text_field, nil) then text_field:record_change() end
 			end }
 		end
 	end
@@ -164,12 +164,12 @@ function M.create_text_field_control(options)
 	local of, done = options.text_field, options.on_editing_ended
 	local ed, on, over = M.get_editor(of), of.edited_text, false
 	of:get_edit_revision()
-	local function finish(how)
-		--: is(how, text_fields.EditingEndReason)
+	local function finish(reason)
+		--: is(reason, text_fields.EditingEndReason)
 		--: returns()
 		if done and not over then
 			over = true
-			done(how)
+			done(reason)
 		end
 	end
 	return {

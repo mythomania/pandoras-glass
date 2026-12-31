@@ -13,29 +13,29 @@ function M.create_layout(style)
 	--: returns(layout_interface.Layout)
 	local gap = style.gap_rem or 0
 	local arrangement = {
-		compute_intrinsic_widths = function(kids)
-			--: is(kids, layout_interface.LayoutChildren)
+		compute_intrinsic_widths = function(children)
+			--: is(children, layout_interface.LayoutChildren)
 			local least, most = 0, 0
-			for i = 1, kids.count do
-				local a, b = kids.get_intrinsic_widths(i)
-				least, most = max(least, kids.get_min_and_empty_width(i) or a), max(most, b)
+			for i = 1, children.count do
+				local a, b = children.get_intrinsic_widths(i)
+				least, most = max(least, children.get_min_and_empty_width(i) or a), max(most, b)
 			end
 			return least, most
 		end,
-		place_children = function(room, kids)
-			--: is(room, layout_interface.AvailableSize)
-			--: is(kids, layout_interface.LayoutChildren)
-			local w, height, heights = room.width, max(0, kids.count - 1) * gap, {}
+		place_children = function(available_size, children)
+			--: is(available_size, layout_interface.AvailableSize)
+			--: is(children, layout_interface.LayoutChildren)
+			local w, height, heights = available_size.width, max(0, children.count - 1) * gap, {}
 			--: is(heights, List(Number))
-			for i = 1, kids.count do
-				local h = kids.measure_height(i, w)
+			for i = 1, children.count do
+				local h = children.measure_height(i, w)
 				heights[i], height = h, height + h
 			end
-			local left = max(0, (room.height or 0) - height)
-			local more, y = style.should_align_to_start and 0 or left / max(1, kids.count), 0
-			for i = 1, kids.count do
+			local left = max(0, (available_size.height or 0) - height)
+			local more, y = style.should_align_to_start and 0 or left / max(1, children.count), 0
+			for i = 1, children.count do
 				local h = (heights[i] or 0) + more
-				kids.place_child(i, 0, y, w, more > 0 and h or nil)
+				children.place_child(i, 0, y, w, more > 0 and h or nil)
 				y = y + h + gap
 			end
 			return height + left

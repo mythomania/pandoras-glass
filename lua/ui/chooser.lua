@@ -198,11 +198,11 @@ end
 --: is(draw_segment_background, elements.DrawFunction)
 
 -- Returns the group that is displayed as segments, or nil.
-local function find_segmented_group(own, o)
-	--: is(own, Chooser); is(o, ChooserOptions)
+local function find_segmented_group(own, options)
+	--: is(own, Chooser); is(options, ChooserOptions)
 	--: returns(Optional(ChoiceGroup))
-	if (o.button_content or "icon") ~= "icon" then return nil end
-	local room = o.max_button_width_px
+	if (options.button_content or "icon") ~= "icon" then return nil end
+	local room = options.max_button_width_px
 	for _, group in ipairs(own.list_groups()) do
 		if group.is_segmented and group.discriminator == "one" then
 			local count = #group.choices
@@ -214,19 +214,19 @@ local function find_segmented_group(own, o)
 	return nil
 end
 
-local function segments(own, group, o)
-	--: is(own, Chooser); is(group, ChoiceGroup); is(o, ChooserOptions)
+local function segments(own, group, options)
+	--: is(own, Chooser); is(group, ChoiceGroup); is(options, ChooserOptions)
 	--: returns(elements.Element)
-	local colors, over, parts = o.colors, o.on_hint_changed, {} --: is(parts, List(elements.Element))
-	local function hinted(is, hint)
-		--: is(is, controls.ControlProperties); is(hint, String)
+	local colors, over, parts = options.colors, options.on_hint_changed, {} --: is(parts, List(elements.Element))
+	local function hinted(control, hint)
+		--: is(control, controls.ControlProperties); is(hint, String)
 		--: returns(controls.ControlProperties)
-		is.cursor_shape = "pointer"
+		control.cursor_shape = "pointer"
 		if over then
-			is.on_pointer_enter = function() over(hint) end
-			is.on_pointer_leave = function() over(nil) end
+			control.on_pointer_enter = function() over(hint) end
+			control.on_pointer_leave = function() over(nil) end
 		end
-		return is
+		return control
 	end
 	for i, choice in ipairs(group.choices) do
 		local id, hint = choice.id, choice.shortcut_text
@@ -236,27 +236,27 @@ local function segments(own, group, o)
 			create_icon_or_space(choice.icon_name or "", colors.text_color, colors.text_halo) } }
 	end
 	local name = own.label .. " options"
-	local opens = hinted(behaviors.create_button_control({ name = name, press = o.toggle_panel }), name)
-	opens.is_expanded = o.is_panel_open
+	local opens = hinted(behaviors.create_button_control({ name = name, press = options.toggle_panel }), name)
+	opens.is_expanded = options.is_panel_open
 	parts[#parts + 1] = { discriminator = "group", key = "open", control = opens, layout_manager = OPENS, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_segment_background, draw_arguments = { 0, colors.corner_radius_px, colors.active_background_color, colors.border_color, colors.active_background_color, colors.text_color } }, create_icon_or_space("more_choices", colors.secondary_text_color, colors.text_halo) } }
 	return { discriminator = "group", key = "segments", layout_manager = WHOLE, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_panel_background, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px },
 		{ discriminator = "group", key = "choices", control = { role = "radiogroup", name = group.label ~= "" and group.label or own.label }, layout_manager = JOINED, children = parts } } }
 end
 
-function M.create_chooser_button(own, o)
-	--: is(own, Chooser); is(o, ChooserOptions)
+function M.create_chooser_button(own, options)
+	--: is(own, Chooser); is(options, ChooserOptions)
 	--: returns(elements.Element)
-	local colors, says, clear, shows, over = o.colors, own.get_value_text(), own.clear_value, o.button_content or "icon", o.on_hint_changed
+	local colors, says, clear, shows, over = options.colors, own.get_value_text(), own.clear_value, options.button_content or "icon", options.on_hint_changed
 	local args = { colors.background_color, colors.border_color, colors.corner_radius_px, colors.active_background_color, colors.text_color }
-	local group = find_segmented_group(own, o)
+	local group = find_segmented_group(own, options)
 	local shown = nil --: is(shown, Optional(elements.Element))
 	if group then
-		shown = segments(own, group, o)
+		shown = segments(own, group, options)
 	else
 		local name = says and own.label .. ": " .. says or own.label
-		local is = behaviors.create_button_control({ name = name, press = o.toggle_panel }) --: is(is, controls.ControlProperties)
-		is.is_expanded, is.cursor_shape = o.is_panel_open, "pointer"
-		local color_now, named = own.get_color, shows ~= "label" and o.icon_name or nil --: is(named, Optional(String))
+		local control = behaviors.create_button_control({ name = name, press = options.toggle_panel }) --: is(control, controls.ControlProperties)
+		control.is_expanded, control.cursor_shape = options.is_panel_open, "pointer"
+		local color_now, named = own.get_color, shows ~= "label" and options.icon_name or nil --: is(named, Optional(String))
 		-- If every choice has an icon, that of the current one says more than that of the chooser.
 		for _, each in ipairs(own.list_groups()) do
 			if each.is_segmented and shows ~= "label" then for _, choice in ipairs(each.choices) do if choice.is_checked and choice.icon_name then named = choice.icon_name end end end
@@ -264,12 +264,12 @@ function M.create_chooser_button(own, o)
 		local is_alone = own.is_icon_only == true and (color_now ~= nil or named ~= nil and shows == "icon")
 		local content = {} --: is(content, List(elements.Element))
 		if color_now then content[1] = create_color_sample(color_now(), colors) elseif named then content[1] = create_icon_or_space(named, is_alone and colors.text_color or colors.secondary_text_color, colors.text_halo) end
-		if not is_alone then content[#content + 1] = { discriminator = "text", text = says or own.label, style = o.user_preferences.get_text_style(FONT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo } end
+		if not is_alone then content[#content + 1] = { discriminator = "text", text = says or own.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo } end
 		if is_alone and over then
-			is.on_pointer_enter = function() over(name) end
-			is.on_pointer_leave = function() over(nil) end
+			control.on_pointer_enter = function() over(name) end
+			control.on_pointer_leave = function() over(nil) end
 		end
-		shown = { discriminator = "group", key = "open", control = is, layout_manager = is_alone and ICON_BUTTON_LAYOUT or TEXT_BUTTON_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_button_background, draw_arguments = args, background_corner_radius = colors.corner_radius_px },
+		shown = { discriminator = "group", key = "open", control = control, layout_manager = is_alone and ICON_BUTTON_LAYOUT or TEXT_BUTTON_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_button_background, draw_arguments = args, background_corner_radius = colors.corner_radius_px },
 			{ discriminator = "group", layout_manager = BESIDE, children = content } } }
 	end
 	if not clear or not own.is_always_visible() then return shown end
@@ -278,28 +278,28 @@ function M.create_chooser_button(own, o)
 	return { discriminator = "group", key = "both", layout_manager = PAIR, children = { shown, { discriminator = "group", key = "clear", control = away, layout_manager = CLEAR_BUTTON_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_button_background, draw_arguments = args, background_corner_radius = colors.corner_radius_px }, create_icon_or_space("clear", colors.text_color, colors.text_halo) } } } }
 end
 
-local function row_of(own, group, choice, o)
-	--: is(own, Chooser); is(group, ChoiceGroup); is(choice, ChooserChoice); is(o, ChooserOptions)
+local function row_of(own, group, choice, options)
+	--: is(own, Chooser); is(group, ChoiceGroup); is(choice, ChooserChoice); is(options, ChooserOptions)
 	--: returns(elements.Element)
-	local colors = o.colors
-	local is = behaviors.create_button_control({ name = choice.label, press = function()
+	local colors = options.colors
+	local control = behaviors.create_button_control({ name = choice.label, press = function()
 		own.select_choice(choice.id)
-		if group.discriminator == "do" then o.toggle_panel() end
-	end }) --: is(is, controls.ControlProperties)
-	is.cursor_shape = "pointer"
-	if group.discriminator ~= "do" then is.role, is.checked_state = group.discriminator == "one" and "radio" or "checkbox", choice.is_checked and "true" or "false" end
-	if group.discriminator == "any" then is.set_checked = function() own.select_choice(choice.id) end end
+		if group.discriminator == "do" then options.toggle_panel() end
+	end }) --: is(control, controls.ControlProperties)
+	control.cursor_shape = "pointer"
+	if group.discriminator ~= "do" then control.role, control.checked_state = group.discriminator == "one" and "radio" or "checkbox", choice.is_checked and "true" or "false" end
+	if group.discriminator == "any" then control.set_checked = function() own.select_choice(choice.id) end end
 	local ink, halo = colors.text_color, colors.text_halo
 	if choice.is_destructive then ink, halo = colors.destructive_text_color, colors.destructive_text_halo end
 	local before = choice.is_checked and (group.discriminator == "one" and "dot" or "tick") or "none"
 	if group.discriminator == "do" then before = choice.icon_name or "none" end
 	local children = { create_icon_or_space(before, ink, halo),
-		{ discriminator = "text", text = choice.label, style = o.user_preferences.get_text_style(FONT_SIZE_PX), color = ink, text_halo = halo } } --: is(children, List(elements.Element))
+		{ discriminator = "text", text = choice.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = ink, text_halo = halo } } --: is(children, List(elements.Element))
 	local note, color = choice.secondary_text, choice.sample_color
 	local mark = children[1]
 	if color and mark then children[1] = { discriminator = "group", layout_manager = BESIDE, children = { mark, create_color_sample(color, colors) } } end
-	if note then children[#children + 1] = { discriminator = "text", text = note, style = o.user_preferences.get_text_style(FONT_SIZE_PX - 2), color = colors.secondary_text_color, text_halo = colors.text_halo } end
-	return { discriminator = "group", key = choice.id, control = is, layout_manager = ROW_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_row_background, draw_arguments = { colors.corner_radius_px, colors.active_background_color, colors.text_color } }, { discriminator = "group", layout_manager = ROW, children = children } } }
+	if note then children[#children + 1] = { discriminator = "text", text = note, style = options.user_preferences.get_text_style(FONT_SIZE_PX - 2), color = colors.secondary_text_color, text_halo = colors.text_halo } end
+	return { discriminator = "group", key = choice.id, control = control, layout_manager = ROW_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_row_background, draw_arguments = { colors.corner_radius_px, colors.active_background_color, colors.text_color } }, { discriminator = "group", layout_manager = ROW, children = children } } }
 end
 
 -- The scroll bar of the panel. In logical pixels.
@@ -322,7 +322,7 @@ local function bounded(most)
 	local sign = most.width .. " " .. most.height
 	local known = bounded_panel_layouts[sign]
 	if known then return known end
-	local new = { measure_intrinsic_widths = function(children)
+	local layout_manager = { measure_intrinsic_widths = function(children)
 		local narrow, width = children.get_child(2):measure_intrinsic_widths()
 		return min(narrow + 2 * HORIZONTAL_PADDING_PX, most.width), min(width + 2 * HORIZONTAL_PADDING_PX, most.width)
 	end, place_children = function(children, room)
@@ -335,18 +335,18 @@ local function bounded(most)
 		bar:measure(THUMB_WIDTH_PX, h)
 		bar:set_position(room.is_right_to_left and THUMB_MARGIN_PX or width - THUMB_WIDTH_PX - THUMB_MARGIN_PX, HORIZONTAL_PADDING_PX)
 		return width, height
-	end } --: is(new, elements.LayoutManager)
-	bounded_panel_layouts[sign] = new
-	return new
+	end } --: is(layout_manager, elements.LayoutManager)
+	bounded_panel_layouts[sign] = layout_manager
+	return layout_manager
 end
 
-function M.create_chooser_panel(own, o)
-	--: is(own, Chooser); is(o, ChooserOptions)
+function M.create_chooser_panel(own, options)
+	--: is(own, Chooser); is(options, ChooserOptions)
 	--: returns(elements.Element)
-	local colors, columns, children, field = o.colors, {}, {}, own.text_field
+	local colors, columns, children, field = options.colors, {}, {}, own.text_field
 	--: is(columns, List(elements.Element)); is(children, List(elements.Element))
 	if field then
-		local style = o.user_preferences.get_text_style(FONT_SIZE_PX + 1)
+		local style = options.user_preferences.get_text_style(FONT_SIZE_PX + 1)
 		local ed = text_field_renderer.prepare_editor(field, style)
 		children[1] = { discriminator = "group", key = "text", layout_manager = ROW_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_panel_background, draw_arguments = { 0, colors.secondary_text_color, colors.corner_radius_px } },
 			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = colors.text_color, text_halo = colors.text_halo, editor = ed, editor_revision = field:get_edit_revision(), selection_color = colors.selected_text_background_color, selection_outline_color = colors.selected_text_outline_color, caret_color = colors.text_color, control = text_field_renderer.create_text_field_control({ accessible_name = own.label, text_field = field }) } } }
@@ -356,20 +356,20 @@ function M.create_chooser_panel(own, o)
 	if fill and #offered > 0 then
 		local rows = {} --: is(rows, List(elements.Element))
 		for i, choice in ipairs(offered) do
-			local is = behaviors.create_button_control({ name = choice.secondary_text and choice.label .. ", " .. choice.secondary_text or choice.label, press = function() fill(choice.id) end }) --: is(is, controls.ControlProperties)
-			is.role, is.cursor_shape = "option", "pointer"
-			local children = { create_icon_or_space("none", colors.text_color, colors.text_halo), { discriminator = "text", text = choice.label, style = o.user_preferences.get_text_style(FONT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo } } --: is(children, List(elements.Element))
+			local control = behaviors.create_button_control({ name = choice.secondary_text and choice.label .. ", " .. choice.secondary_text or choice.label, press = function() fill(choice.id) end }) --: is(control, controls.ControlProperties)
+			control.role, control.cursor_shape = "option", "pointer"
+			local children = { create_icon_or_space("none", colors.text_color, colors.text_halo), { discriminator = "text", text = choice.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo } } --: is(children, List(elements.Element))
 			local note = choice.secondary_text
-			if note then children[#children + 1] = { discriminator = "text", text = note, style = o.user_preferences.get_text_style(FONT_SIZE_PX - 2), color = colors.secondary_text_color, text_halo = colors.text_halo } end
-			rows[i] = { discriminator = "group", key = choice.id, control = is, layout_manager = ROW_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_row_background, draw_arguments = { colors.corner_radius_px, colors.active_background_color, colors.text_color } }, { discriminator = "group", layout_manager = ROW, children = children } } }
+			if note then children[#children + 1] = { discriminator = "text", text = note, style = options.user_preferences.get_text_style(FONT_SIZE_PX - 2), color = colors.secondary_text_color, text_halo = colors.text_halo } end
+			rows[i] = { discriminator = "group", key = choice.id, control = control, layout_manager = ROW_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_row_background, draw_arguments = { colors.corner_radius_px, colors.active_background_color, colors.text_color } }, { discriminator = "group", layout_manager = ROW, children = children } } }
 		end
 		children[#children + 1] = { discriminator = "group", key = "fills", control = { role = "listbox", name = "Suggestions" }, layout_manager = ROWS, children = rows }
 	end
 	local groups = own.list_groups()
 	for _, group in ipairs(groups) do
 		if group.label == "" or #group.choices == 0 then continue end
-		local rows = { { discriminator = "text", text = group.label, style = o.user_preferences.get_text_style(FONT_SIZE_PX - 2), color = colors.secondary_text_color, text_halo = colors.text_halo } } --: is(rows, List(elements.Element))
-		for i, choice in ipairs(group.choices) do rows[i + 1] = row_of(own, group, choice, o) end
+		local rows = { { discriminator = "text", text = group.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX - 2), color = colors.secondary_text_color, text_halo = colors.text_halo } } --: is(rows, List(elements.Element))
+		for i, choice in ipairs(group.choices) do rows[i + 1] = row_of(own, group, choice, options) end
 		columns[#columns + 1] = { discriminator = "group", key = group.label, control = { role = "group", name = group.label }, layout_manager = ROWS, children = rows }
 	end
 	if #columns > 0 then children[#children + 1] = { discriminator = "group", key = "columns", layout_manager = COLUMNS, children = columns } end
@@ -377,12 +377,12 @@ function M.create_chooser_panel(own, o)
 		if group.label ~= "" or #group.choices == 0 then continue end
 		if #children > 0 then children[#children + 1] = { discriminator = "drawing", width = 0, height = 9, draw = draw_separator, draw_arguments = { colors.border_color } } end
 		local rows = {} --: is(rows, List(elements.Element))
-		for k, choice in ipairs(group.choices) do rows[k] = row_of(own, group, choice, o) end
+		for k, choice in ipairs(group.choices) do rows[k] = row_of(own, group, choice, options) end
 		children[#children + 1] = { discriminator = "group", key = "group " .. i, control = { role = "group", name = own.label }, layout_manager = ROWS, children = rows }
 	end
 	local back = { discriminator = "drawing", width = 0, height = 0, draw = draw_panel_background, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px * 1.5 }, background_corner_radius = colors.corner_radius_px * 1.5 } --: is(back, elements.Element)
 	local all = { discriminator = "group", key = "all", layout_manager = PARTS, children = children } --: is(all, elements.Element)
-	local most, bar = o.max_panel_size, o.scroll_bar_state
+	local most, bar = options.max_panel_size, options.scroll_bar_state
 	if not most or not bar then return { discriminator = "group", key = "panel", layout_manager = PANEL_LAYOUT, children = { back, all } } end
 	local pale = colors.secondary_text_color
 	local part = elements.create_part("bar", function()

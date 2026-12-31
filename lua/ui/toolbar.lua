@@ -174,16 +174,16 @@ function M.get_waveform_draw_function(wave)
 	end
 	-- Returns the outline for a track in a drawing.
 	local outlines = {} --: is(outlines, List(WaveformOutline))
-	local function get_outline(long, h)
-		--: is(long, Number); is(h, Number)
+	local function get_outline(long, height)
+		--: is(long, Number); is(height, Number)
 		--: returns(WaveformOutline)
 		for _, outline in ipairs(outlines) do
-			if outline.track_width_px == long and outline.height_px == h then return outline end
+			if outline.track_width_px == long and outline.height_px == height then return outline end
 		end
 		local columns = max(1, floor(long))
-		local levels, middle, half = compute_sample_ranges(columns), h / 2, h / 2 - 1
+		local levels, middle, half = compute_sample_ranges(columns), height / 2, height / 2 - 1
 		local known, each = #levels / 2, long / columns
-		local outline = { track_width_px = long, height_px = h, point_count = 0, xs = {}, top_ys = {}, bottom_ys = {}, top_points = {}, bottom_points = {}, known_end_x = KNOB_RADIUS_PX + known * each } --: is(outline, WaveformOutline)
+		local outline = { track_width_px = long, height_px = height, point_count = 0, xs = {}, top_ys = {}, bottom_ys = {}, top_points = {}, bottom_points = {}, known_end_x = KNOB_RADIUS_PX + known * each } --: is(outline, WaveformOutline)
 		local function add(x, low, high)
 			--: is(x, Number); is(low, Number); is(high, Number)
 			--: returns()
@@ -284,8 +284,8 @@ end
 -- Draws the sound levels in a rectangle. Uses the values after values[from].
 -- "spectrum": the first half of the values are bars from 0 to 1, and the second half are the marks for their peaks. "smooth": the same as a
 -- filled curve, with a line for the peaks. "oscilloscope": samples from -1 to 1, as a line.
-function M.draw_sound_levels(list, x, y, w, h, kind, color, peak_color, values, from)
-	--: is(list, display_lists.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(kind, String); is(color, Number)
+function M.draw_sound_levels(display_list, x, y, w, height, kind, color, peak_color, values, from)
+	--: is(display_list, display_lists.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(height, Number); is(kind, String); is(color, Number)
 	--: is(peak_color, Number); is(values, List(Number)); is(from, Number)
 	--: returns()
 	local count = #values - from
@@ -294,9 +294,9 @@ function M.draw_sound_levels(list, x, y, w, h, kind, color, peak_color, values, 
 		local each = w / max(1, bars)
 		for i = 1, bars do
 			local level, peak = values[from + i] or 0, values[from + bars + i] or 0
-			local left, high = x + (i - 1) * each, max(1, level * h)
-			list:fill(left, y + h - high, max(1, each - 1), high, color)
-			if peak > level then list:fill(left, y + h - max(1, peak * h), max(1, each - 1), 1, peak_color) end
+			local left, high = x + (i - 1) * each, max(1, level * height)
+			display_list:fill(left, y + height - high, max(1, each - 1), high, color)
+			if peak > level then display_list:fill(left, y + height - max(1, peak * height), max(1, each - 1), 1, peak_color) end
 		end
 	elseif kind == "smooth" then
 		local bars = floor(count / 2)
@@ -311,24 +311,24 @@ function M.draw_sound_levels(list, x, y, w, h, kind, color, peak_color, values, 
 			local place = min(places - 1, max(0, (x + column + 0.5 - first) / max(1e-9, width)))
 			local before = floor(place)
 			local low, high = heights[before + 1] or 0, heights[min(places, before + 2)] or 0
-			local tall = max(1, (low + (high - low) * (place - before)) * h)
-			list:fill(x + column, y + h - tall, 1, tall, color)
+			local tall = max(1, (low + (high - low) * (place - before)) * height)
+			display_list:fill(x + column, y + height - tall, 1, tall, color)
 		end
-		local above, is_held = { x, y + h - max(1, (peaks[1] or 0) * h) }, false --: is(above, List(Number))
+		local above, is_held = { x, y + height - max(1, (peaks[1] or 0) * height) }, false --: is(above, List(Number))
 		for i, peak in ipairs(peaks) do
-			above[#above + 1], above[#above + 2] = first + (i - 1) * width, y + h - max(1, peak * h)
-			is_held = is_held or (peak - (heights[i] or 0)) * h > 1
+			above[#above + 1], above[#above + 2] = first + (i - 1) * width, y + height - max(1, peak * height)
+			is_held = is_held or (peak - (heights[i] or 0)) * height > 1
 		end
-		above[#above + 1], above[#above + 2] = x + w, y + h - max(1, (peaks[#peaks] or 0) * h)
+		above[#above + 1], above[#above + 2] = x + w, y + height - max(1, (peaks[#peaks] or 0) * height)
 		-- If no peak is above its bar, the line would only thicken the edge.
-		if is_held then list:stroke(above, 1, peak_color) end
+		if is_held then display_list:stroke(above, 1, peak_color) end
 	elseif count > 1 then
 		local line = {} --: is(line, List(Number))
 		for i = 1, count do
 			line[#line + 1] = x + (i - 1) * w / (count - 1)
-			line[#line + 1] = y + h / 2 - (values[from + i] or 0) * h / 2
+			line[#line + 1] = y + height / 2 - (values[from + i] or 0) * height / 2
 		end
-		list:stroke(line, 1.2, color)
+		display_list:stroke(line, 1.2, color)
 	end
 end
 -- args: 1 for "spectrum", 2 for "smooth" or 0 for "oscilloscope", the color, that of the peaks, and then the values.
@@ -400,31 +400,31 @@ end
 local toolbar_layouts_by_width = {} --: is(toolbar_layouts_by_width, Map(Number, elements.LayoutManager))
 
 -- Returns the value at the position of the pointer.
-function M.value_from_pointer_input(p)
-	--: is(p, controls.PointerInput)
+function M.value_from_pointer_input(pointer_input)
+	--: is(pointer_input, controls.PointerInput)
 	--: returns(Number)
-	return max(0, min(1, (p.x - KNOB_RADIUS_PX) / max(1, p.element_width - 2 * KNOB_RADIUS_PX)))
+	return max(0, min(1, (pointer_input.x - KNOB_RADIUS_PX) / max(1, pointer_input.element_width - 2 * KNOB_RADIUS_PX)))
 end
 
-local function create_slider_element(part, o)
-	--: is(part, ToolbarSlider); is(o, ToolbarOptions)
+local function create_slider_element(part, options)
+	--: is(part, ToolbarSlider); is(options, ToolbarOptions)
 	--: returns(elements.Element)
-	local colors, width = o.colors, part.width_px
+	local colors, width = options.colors, part.width_px
 	local tip, left = part.get_tip, part.on_pointer_leave
-	local is = { role = "slider", name = part.label, value_text = part.get_value_text(), cursor_shape = "pointer", on_pointer_input = function(p)
+	local control = { role = "slider", name = part.label, value_text = part.get_value_text(), cursor_shape = "pointer", on_pointer_input = function(p)
 		if p.discriminator == "wheel" then
-			o.on_slider_wheel(part.id)
+			options.on_slider_wheel(part.id)
 			return true
 		end
 		if p.discriminator == "press" and p.button ~= "left" then return false end
 		local value = M.value_from_pointer_input(p)
 		if p.discriminator == "press" or p.discriminator == "move" and p.button == "left" then part.set_value(value, true) elseif p.discriminator == "release" then part.set_value(value, false) end
-		if tip then o.on_hovered_tip_changed(function() return tip(value) end) end
+		if tip then options.on_hovered_tip_changed(function() return tip(value) end) end
 		return true
 	end, on_pointer_leave = tip and function()
-		o.on_hovered_tip_changed(nil)
+		options.on_hovered_tip_changed(nil)
 		if left then left() end
-	end or nil } --: is(is, controls.ControlProperties)
+	end or nil } --: is(control, controls.ControlProperties)
 	local arrange = FLEXIBLE_SLIDER_LAYOUT --: is(arrange, elements.LayoutManager)
 	if width then
 		arrange = slider_layouts_by_width[width] or create_centering_layout(width, TOOLBAR_HEIGHT_PX - 4, false)
@@ -433,49 +433,49 @@ local function create_slider_element(part, o)
 	local wave, live = part.get_waveform and part.get_waveform(), part.get_live_value
 	local drawing = { discriminator = "drawing", width = 0, height = 0, draw = wave and M.get_waveform_draw_function(wave) or draw_slider, draw_arguments = { part.get_value(), colors.text_color, colors.border_color, colors.text_halo and colors.text_halo.color or 0 } } --: is(drawing, elements.Element)
 	if live then drawing = M.create_live_slider_drawing(live, wave, { colors.text_color, colors.border_color, colors.text_halo and colors.text_halo.color or 0 }) end
-	return { discriminator = "group", key = part.id, control = is, layout_manager = arrange, children = { drawing } }
+	return { discriminator = "group", key = part.id, control = control, layout_manager = arrange, children = { drawing } }
 end
 
-function M.create_toolbar_element(bar, o)
-	--: is(bar, Toolbar); is(o, ToolbarOptions)
+function M.create_toolbar_element(bar, options)
+	--: is(bar, Toolbar); is(options, ToolbarOptions)
 	--: returns(elements.Element)
-	local colors, children, flexible = o.colors, {}, 0 --: is(children, List(elements.Element)); is(flexible, Number)
+	local colors, children, flexible = options.colors, {}, 0 --: is(children, List(elements.Element)); is(flexible, Number)
 	local function text(which)
 		--: is(which, String)
 		--: returns(elements.Element)
-		return { discriminator = "text", text = which, style = o.user_preferences.get_text_style(FONT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo, is_single_line = true }
+		return { discriminator = "text", text = which, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo, is_single_line = true }
 	end
 	for _, part in ipairs(bar.list_items()) do
-		if part.min_toolbar_width_px and o.width_px < part.min_toolbar_width_px then continue end
+		if part.min_toolbar_width_px and options.width_px < part.min_toolbar_width_px then continue end
 		if part.discriminator == "button" then
-			local id, label, hint = part.id, part.label, o.on_hint_changed
-			local is = behaviors.create_button_control({ name = label, press = function() o.run_action(id) end }) --: is(is, controls.ControlProperties)
-			is.cursor_shape = "pointer"
+			local id, label, hint = part.id, part.label, options.on_hint_changed
+			local control = behaviors.create_button_control({ name = label, press = function() options.run_action(id) end }) --: is(control, controls.ControlProperties)
+			control.cursor_shape = "pointer"
 			if hint then
-				is.on_pointer_enter = function() hint(label) end
-				is.on_pointer_leave = function() hint(nil) end
+				control.on_pointer_enter = function() hint(label) end
+				control.on_pointer_leave = function() hint(nil) end
 			end
-			children[#children + 1] = { discriminator = "group", key = id, control = is, layout_manager = BUTTON_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_hover_background, draw_arguments = { colors.corner_radius_px, colors.active_background_color } },
+			children[#children + 1] = { discriminator = "group", key = id, control = control, layout_manager = BUTTON_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_hover_background, draw_arguments = { colors.corner_radius_px, colors.active_background_color } },
 				icons.create_icon_element(part.icon_name, colors.text_color, colors.text_halo and colors.text_halo.color or 0) or { discriminator = "drawing", width = ICON_SIZE_PX, height = ICON_SIZE_PX, draw = draw_toolbar_background, draw_arguments = { colors.text_color, colors.text_halo and colors.text_halo.color or 0 } } } }
 		elseif part.discriminator == "slider" then
-			children[#children + 1] = create_slider_element(part, o)
+			children[#children + 1] = create_slider_element(part, options)
 			if not part.width_px then flexible = #children end
 		elseif part.discriminator == "levels" then
 			local id, width, action = part.id, part.width_px, part.action_id or part.id
-			local is = behaviors.create_button_control({ name = part.label, press = function() o.run_action(action) end }) --: is(is, controls.ControlProperties)
-			is.cursor_shape = "pointer"
+			local control = behaviors.create_button_control({ name = part.label, press = function() options.run_action(action) end }) --: is(control, controls.ControlProperties)
+			control.cursor_shape = "pointer"
 			local arrange = slider_layouts_by_width[width] or create_centering_layout(width, TOOLBAR_HEIGHT_PX - 4, false)
 			slider_layouts_by_width[width] = arrange
 			-- The levels change many times per second, so only this part is created again.
-			children[#children + 1] = { discriminator = "group", key = id, control = is, layout_manager = arrange, children = { elements.create_part("levels", get_levels_drawing_function(part.get_values), ("%s %d %d %d"):format(part.visualization_type, colors.text_color, colors.border_color, width)) } }
+			children[#children + 1] = { discriminator = "group", key = id, control = control, layout_manager = arrange, children = { elements.create_part("levels", get_levels_drawing_function(part.get_values), ("%s %d %d %d"):format(part.visualization_type, colors.text_color, colors.border_color, width)) } }
 		else
 			children[#children + 1] = { discriminator = "group", key = part.id, layout_manager = WIDEST_TEXT_LAYOUT, children = { text(part.text), text(part.widest_text) } }
 		end
 	end
 	local row = row_layouts_by_flexible_index[flexible] or layout_functions.create_row_layout(4, { [flexible] = 1 })
 	row_layouts_by_flexible_index[flexible] = row
-	local arrange = toolbar_layouts_by_width[o.width_px] or create_toolbar_layout(o.width_px)
-	toolbar_layouts_by_width = { [o.width_px] = arrange }
+	local arrange = toolbar_layouts_by_width[options.width_px] or create_toolbar_layout(options.width_px)
+	toolbar_layouts_by_width = { [options.width_px] = arrange }
 	return { discriminator = "group", key = bar.id, control = { role = "toolbar", name = bar.label }, layout_manager = arrange, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_toolbar_background, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", key = "", layout_manager = row, children = children } } }
 end
 

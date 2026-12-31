@@ -28,12 +28,12 @@ local SUBMENU_DELAY_MS = 250
 local Menu = {}
 Menu.__index = Menu
 
-local function create_menu(o)
-	--: is(o, MenuOptions)
+local function create_menu(options)
+	--: is(options, MenuOptions)
 	--: returns(Menu)
 	local subs = {}
 	--: is(subs, Map(String, Menu))
-	return setmetatable({ o = o, items = o.list_items, changes = change_tracking.new(), is_menu_open = false, open_x = nil, open_y = nil, active_key = nil, is_focus_requested = false,
+	return setmetatable({ o = options, items = options.list_items, changes = change_tracking.new(), is_menu_open = false, open_x = nil, open_y = nil, active_key = nil, is_focus_requested = false,
 		parent_menu = nil, submenus = subs, type_ahead = type_ahead.new(), timer = nil, pending_item_key = nil, previous_pointer = nil, key_with_closed_submenu = nil, parent_item_key = nil }, Menu)
 end
 M.new = create_menu
@@ -240,12 +240,12 @@ local function find_item_index(items, key)
 	return 0
 end
 
-local function handle_key(self, e)
+local function handle_key(self, key_event)
 	--: is(self, Menu)
-	--: is(e, controls.Key)
+	--: is(key_event, controls.Key)
 	--: returns(Boolean)
 	local items = self.items()
-	local index, count, key, typed = find_item_index(items, self.active_key), #items, e.key_name, type_ahead.typed_text_from_key_event(e)
+	local index, count, key, typed = find_item_index(items, self.active_key), #items, key_event.key_name, type_ahead.typed_text_from_key_event(key_event)
 	local item = items[index]
 	local into, out = self.o.is_right_to_left and "left" or "right", self.o.is_right_to_left and "right" or "left"
 	local opened = item and item.list_submenu_items and self:get_submenu(item).is_menu_open
@@ -268,22 +268,22 @@ local function handle_key(self, e)
 	elseif key == "home" or key == "end" then
 		local to = items[key == "home" and 1 or count]
 		set_active_item(self, to and to.key)
-	elseif item and (key == "enter" or e.text == " " and not self.type_ahead:is_typing(e.time_ms)) then
-		if not e.is_repeat then run_item(self, item, e.text == " " and item.checked_state ~= nil, "keyboard") end
+	elseif item and (key == "enter" or key_event.text == " " and not self.type_ahead:is_typing(key_event.time_ms)) then
+		if not key_event.is_repeat then run_item(self, item, key_event.text == " " and item.checked_state ~= nil, "keyboard") end
 	elseif item and key == into and item.list_submenu_items then run_item(self, item, false, "keyboard")
 	elseif typed then
 		local source = { count_items = function() return count end,
 			find_key_at = function(i)
-				local one = items[i]
-				return one and one.key
+				local menu_item = items[i]
+				return menu_item and menu_item.key
 			end,
 			find_index_of = function(one) return find_item_index(items, one), true end,
 			get_name = function(one)
-				local found = items[find_item_index(items, one)]
-				return found and found.name or ""
+				local menu_item = items[find_item_index(items, one)]
+				return menu_item and menu_item.name or ""
 			end }
 		--: is(source, controls.ItemSource)
-		local text, later = self.type_ahead:add_typed_text(typed, e.time_ms)
+		local text, later = self.type_ahead:add_typed_text(typed, key_event.time_ms)
 		self.o.item_query_queue:create_queries_for_source(source).find_next_by_name_prefix(text, self.active_key, later, function(found)
 			if found and self.is_menu_open then set_active_item(self, found) end
 		end)

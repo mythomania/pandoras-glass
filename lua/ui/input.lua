@@ -255,23 +255,23 @@ local function find_pressable_node(self, paths)
 end
 
 -- Presses an element. p.x, p.y: in coordinates of the UI. Returns whether the element handled it.
-local function press_node_at(node, p)
+local function press_node_at(node, pointer_input)
 	--: is(node, Optional(element_tree.Node))
-	--: is(p, controls.PointerInput)
+	--: is(pointer_input, controls.PointerInput)
 	--: returns(Boolean)
 	local is = get_control(node)
 	local point = is and is.on_pointer_input
 	if not node or not is or not point or is.is_disabled then return false end
-	local x, y = element_tree.point_to_node_coordinates(node, p.x, p.y)
-	p.x, p.y, p.element_width, p.element_height = x - node.drawn_x, y - node.drawn_y, node.width, node.height
-	return point(p)
+	local x, y = element_tree.point_to_node_coordinates(node, pointer_input.x, pointer_input.y)
+	pointer_input.x, pointer_input.y, pointer_input.element_width, pointer_input.element_height = x - node.drawn_x, y - node.drawn_y, node.width, node.height
+	return point(pointer_input)
 end
 
-local function create_pointer_input(what, x, y, button, how, count, dx, dy)
-	--: is(what, controls.PointerInputType); is(x, Number); is(y, Number); is(button, Optional(String)); is(how, Optional(PointerModifiers))
+local function create_pointer_input(what, x, y, button, modifiers, count, dx, dy)
+	--: is(what, controls.PointerInputType); is(x, Number); is(y, Number); is(button, Optional(String)); is(modifiers, Optional(PointerModifiers))
 	--: is(count, Number); is(dx, Number); is(dy, Number)
 	--: returns(controls.PointerInput)
-	return { discriminator = what, button = button, x = x, y = y, element_width = 0, element_height = 0, scroll_dx = dx, scroll_dy = dy, press_count = count, is_shift_pressed = how ~= nil and how.is_shift_pressed, is_ctrl_pressed = how ~= nil and how.is_ctrl_pressed, device = how and how.device or "mouse" }
+	return { discriminator = what, button = button, x = x, y = y, element_width = 0, element_height = 0, scroll_dx = dx, scroll_dy = dy, press_count = count, is_shift_pressed = modifiers ~= nil and modifiers.is_shift_pressed, is_ctrl_pressed = modifiers ~= nil and modifiers.is_ctrl_pressed, device = modifiers and modifiers.device or "mouse" }
 end
 
 -- Returns the innermost element that takes raw pointer events, unless an element inside of it handles presses.
@@ -326,8 +326,8 @@ function Input:update_hover()
 	return true
 end
 
-local function send_drag_event(node, x, y, start, how, ends)
-	--: is(how, PointerModifiers)
+local function send_drag_event(node, x, y, start, modifiers, ends)
+	--: is(modifiers, PointerModifiers)
 	--: is(node, Optional(element_tree.Node))
 	--: is(x, Number)
 	--: is(y, Number)
@@ -338,7 +338,7 @@ local function send_drag_event(node, x, y, start, how, ends)
 	local to = is and is.on_drag
 	if not node or not to then return end
 	x, y = element_tree.point_to_node_coordinates(node, x, y)
-	to({ x = x - node.drawn_x, y = y - node.drawn_y, element_width = node.width, element_height = node.height, is_start = start, is_end = ends or false, is_ctrl_pressed = how.is_ctrl_pressed, device = how.device })
+	to({ x = x - node.drawn_x, y = y - node.drawn_y, element_width = node.width, element_height = node.height, is_start = start, is_end = ends or false, is_ctrl_pressed = modifiers.is_ctrl_pressed, device = modifiers.device })
 end
 
 -- Several events can arrive between two frames. Each of them must find the UI as updated by the previous one.
@@ -591,8 +591,8 @@ local function add_keyed_descendants(node, nodes)
 end
 
 -- Returns whether the line from x0, y0 to x1, y1 touches a box (Liang–Barsky algorithm).
-local function does_line_touch_box(x0, y0, x1, y1, x, y, w, h)
-	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+local function does_line_touch_box(x0, y0, x1, y1, x, y, width, height)
+	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(x, Number); is(y, Number); is(width, Number); is(height, Number)
 	--: returns(Boolean)
 	local from, to, dx, dy = 0, 1, x1 - x0, y1 - y0
 	local function cut(p, q)
@@ -603,7 +603,7 @@ local function does_line_touch_box(x0, y0, x1, y1, x, y, w, h)
 		if p < 0 then from = max(from, t) else to = min(to, t) end
 		return from <= to
 	end
-	return cut(-dx, x0 - x) and cut(dx, x + w - x0) and cut(-dy, y0 - y) and cut(dy, y + h - y0)
+	return cut(-dx, x0 - x) and cut(dx, x + width - x0) and cut(-dy, y0 - y) and cut(dy, y + height - y0)
 end
 
 -- Returns the paths of the similar controls that the pointer has crossed from x0, y0 to x1, y1, in the siblings of `row` in `within`. rest:
@@ -614,7 +614,7 @@ local function list_crossed_paths(self, within, row, rest, x0, y0, x1, y1)
 	--: returns(List(String))
 	local rows, siblings, out = {}, {}, {} --: is(rows, List(SiblingRow)); is(siblings, List(element_tree.Node)); is(out, List(String))
 	add_keyed_descendants(within, siblings)
-	local own = nil --: is(own, Optional(SiblingRow))
+	local sibling_row = nil --: is(sibling_row, Optional(SiblingRow))
 	for _, child in ipairs(siblings) do
 		local node = rest == "" and child or find_node(self, child.path .. rest)
 		if child.drawn_x ~= -huge and element_tree.compute_node_box(child) and (child == row or has_paintable_value(node)) then
@@ -631,7 +631,7 @@ local function list_crossed_paths(self, within, row, rest, x0, y0, x1, y1)
 				around = around.parent
 			end
 			local one = { path = node and node.path or "", x = x, y = y, width = w, height = h } --: is(one, SiblingRow)
-			if child == row then own = one elseif w > 0 and h > 0 then rows[#rows + 1] = one end
+			if child == row then sibling_row = one elseif w > 0 and h > 0 then rows[#rows + 1] = one end
 		end
 	end
 	local left, _, width = element_tree.compute_visible_box(within)
@@ -640,7 +640,7 @@ local function list_crossed_paths(self, within, row, rest, x0, y0, x1, y1)
 		if one.y <= bottom and one.y + one.height >= top then
 			local x, w = left, width
 			-- If another row is beside it, only the row itself counts.
-			if own and own.y < one.y + one.height and own.y + own.height > one.y then x, w = one.x, one.width end
+			if sibling_row and sibling_row.y < one.y + one.height and sibling_row.y + sibling_row.height > one.y then x, w = one.x, one.width end
 			for _, other_row in ipairs(rows) do
 				if w ~= width then break end
 				if other_row ~= one and other_row.y < one.y + one.height and other_row.y + other_row.height > one.y then x, w = one.x, one.width end
@@ -1069,18 +1069,18 @@ function Input:move_focus(is_backward)
 end
 
 -- Returns the command if the key event is for cut, copy or paste: Ctrl with X, C or V, or the older equivalents.
-local function find_clipboard_command(e)
-	--: is(e, controls.Key)
+local function find_clipboard_command(key_event)
+	--: is(key_event, controls.Key)
 	--: returns(Boolean, Boolean, Boolean)
-	local ctrl, shift, key = e.is_ctrl_pressed and not e.is_alt_pressed and not e.is_super_pressed, e.is_shift_pressed, e.key_name
+	local ctrl, shift, key = key_event.is_ctrl_pressed and not key_event.is_alt_pressed and not key_event.is_super_pressed, key_event.is_shift_pressed, key_event.key_name
 	return ctrl and key == "x" or shift and key == "delete", ctrl and (key == "c" or key == "insert"), ctrl and key == "v" or shift and key == "insert"
 end
 
-local function run_clipboard_command(self, e)
+local function run_clipboard_command(self, key_event)
 	--: is(self, Input)
-	--: is(e, controls.Key)
+	--: is(key_event, controls.Key)
 	--: returns(Boolean)
-	local cut, copy, paste = find_clipboard_command(e)
+	local cut, copy, paste = find_clipboard_command(key_event)
 	if not cut and not copy and not paste then return false end
 	local node = find_node(self, self.ui.tree_state.focused_path)
 	while node do
@@ -1237,21 +1237,21 @@ local HORIZONTAL_SCROLL_DISTANCE_BY_KEY = { left = -40, right = 40 }
 
 -- Passes a key event to the focused element, and then outward until an element handles it. Without a focus, only the outermost element gets
 -- it, like the body of a web page.
-local function dispatch_key(self, e)
+local function dispatch_key(self, key_event)
 	--: is(self, Input)
-	--: is(e, controls.Key)
+	--: is(key_event, controls.Key)
 	--: returns(Boolean)
 	process_pending_updates(self)
-	local is_kept = self:does_focused_element_capture_key(e)
-	if not is_kept and run_clipboard_command(self, e) then return true end
+	local is_kept = self:does_focused_element_capture_key(key_event)
+	if not is_kept and run_clipboard_command(self, key_event) then return true end
 	local top, node = self.ui:find_blocking_overlay(), find_node(self, self.ui.tree_state.focused_path)
 	if not node or top and not element_tree.is_node_inside(node, top) then
 		node = find_outermost_control_node(top or self.ui.root)
 		-- Without a focus, Tab moves the focus into a text field instead of being entered into it.
 		local is = get_control(node)
-		if is and is.text_field and e.key_name == "tab" then node = nil end
+		if is and is.text_field and key_event.key_name == "tab" then node = nil end
 	end
-	if node and not is_kept and (e.key_name == "menu" or e.key_name == "f10" and e.is_shift_pressed) and not e.is_repeat then
+	if node and not is_kept and (key_event.key_name == "menu" or key_event.key_name == "f10" and key_event.is_shift_pressed) and not key_event.is_repeat then
 		-- Opens the context menu below the active item or the focused element.
 		local is, items = node.element.control, node.view_state and node.view_state.nodes_by_item_key
 		local item = is and is.active_item_key and items and items[is.active_item_key] or node
@@ -1263,47 +1263,47 @@ local function dispatch_key(self, e)
 		local is = node.element.control
 		local key = is and is.on_key
 		local path = node.path
-		e.item_delta = find_item_delta(node, e.key_name, self.ui.tree_state.person.is_right_to_left, nil)
-		e.compute_item_delta_from = e.item_delta and function(active)
+		key_event.item_delta = find_item_delta(node, key_event.key_name, self.ui.tree_state.person.is_right_to_left, nil)
+		key_event.compute_item_delta_from = key_event.item_delta and function(active)
 			local now = find_node(self, path)
-			return now and find_item_delta(now, e.key_name, self.ui.tree_state.person.is_right_to_left, active)
+			return now and find_item_delta(now, key_event.key_name, self.ui.tree_state.person.is_right_to_left, active)
 		end or nil
-		if key and is and not is.is_disabled and key(e) then return true end
+		if key and is and not is.is_disabled and key(key_event) then return true end
 		local view = node.element.discriminator == "view" and node or find_node(self, is and is.key_scroll_bar and is.key_scroll_bar.view_path)
-		if view and not e.is_ctrl_pressed and not e.is_alt_pressed and not e.is_super_pressed then
+		if view and not key_event.is_ctrl_pressed and not key_event.is_alt_pressed and not key_event.is_super_pressed then
 			-- As in browsers, keys that no element handles scroll the view.
-			local by = SCROLL_DISTANCE_BY_KEY[e.key_name or ""]
+			local by = SCROLL_DISTANCE_BY_KEY[key_event.key_name or ""]
 			if by and self.ui:scroll_by(view.path, by * (abs(by) == 1 and view.height * 0.9 or 1)) then return true end
-			local across = HORIZONTAL_SCROLL_DISTANCE_BY_KEY[e.key_name or ""]
+			local across = HORIZONTAL_SCROLL_DISTANCE_BY_KEY[key_event.key_name or ""]
 			if across and self.ui:scroll_by(view.path, 0, across) then return true end
 		end
 		if node.element.discriminator == "group" and node.element.should_block_key_propagation then break end
 		node = node.parent
 	end
 	local focus = get_control(find_node(self, self.ui.tree_state.focused_path))
-	if e.key_name == "tab" and (not e.is_ctrl_pressed or focus and focus.should_capture_key) then
-		self:move_focus(e.is_shift_pressed)
+	if key_event.key_name == "tab" and (not key_event.is_ctrl_pressed or focus and focus.should_capture_key) then
+		self:move_focus(key_event.is_shift_pressed)
 		return true
 	end
 	return false
 end
 
 -- Returns whether the focused element receives a key before shortcuts are checked (controls.ControlProperties.should_capture_key).
-function Input:does_focused_element_capture_key(e)
-	--: is(e, controls.Key)
+function Input:does_focused_element_capture_key(key_event)
+	--: is(key_event, controls.Key)
 	--: returns(Boolean)
 	local is = get_control(find_node(self, self.ui.tree_state.focused_path))
 	local keeps = is and is.should_capture_key
-	return keeps ~= nil and keeps(e)
+	return keeps ~= nil and keeps(key_event)
 end
 
 -- Returns whether the focused element uses a key: as a key that it captures, or to copy or paste. The key must not trigger anything outside
 -- of the window's content then.
-function Input:can_focused_element_handle_key(e)
-	--: is(e, controls.Key)
+function Input:can_focused_element_handle_key(key_event)
+	--: is(key_event, controls.Key)
 	--: returns(Boolean)
-	if self:does_focused_element_capture_key(e) then return true end
-	local is, cut, copy, paste = get_control(find_node(self, self.ui.tree_state.focused_path)), find_clipboard_command(e)
+	if self:does_focused_element_capture_key(key_event) then return true end
+	local is, cut, copy, paste = get_control(find_node(self, self.ui.tree_state.focused_path)), find_clipboard_command(key_event)
 	return is ~= nil and ((cut or copy) and is.get_copied_text ~= nil or paste and is.paste_text ~= nil)
 end
 
@@ -1343,11 +1343,11 @@ function Input:cancel_selection_frame_or_painting()
 end
 
 -- Returns whether the key was handled.
-function Input:press_key(e)
-	--: is(e, controls.Key)
+function Input:press_key(key_event)
+	--: is(key_event, controls.Key)
 	--: returns(Boolean)
-	if e.key_name == "escape" and self:cancel_selection_frame_or_painting() then return true end
-	local taken = dispatch_key(self, e)
+	if key_event.key_name == "escape" and self:cancel_selection_frame_or_painting() then return true end
+	local taken = dispatch_key(self, key_event)
 	-- Like :focus-visible in browsers: the focus is only shown when the user uses the keyboard.
 	local hub = self.ui.tree_state
 	local focus = hub.focused_path
@@ -1367,13 +1367,13 @@ end
 -- Returns whether the focused text field uses a key, so that shortcuts for the same key must not be triggered. A field that can be edited
 -- uses all keys. A read-only field uses those for copying and pasting, and those that would delete text, so that they don't delete the file
 -- by mistake. e: nil if there is no key.
-function Input:does_text_field_take_key(e)
-	--: is(e, Optional(controls.Key))
+function Input:does_text_field_take_key(key_event)
+	--: is(key_event, Optional(controls.Key))
 	--: returns(Boolean)
 	local is = get_control(find_node(self, self.ui.tree_state.focused_path))
 	local field = is and is.text_field
 	if not field then return false end
-	return field.edited_text.can_change or e ~= nil and (e.key_name == "delete" or e.key_name == "backspace" or self:can_focused_element_handle_key(e))
+	return field.edited_text.can_change or key_event ~= nil and (key_event.key_name == "delete" or key_event.key_name == "backspace" or self:can_focused_element_handle_key(key_event))
 end
 
 -- Returns the text field with the focus and the position of its text on the screen, or nil.

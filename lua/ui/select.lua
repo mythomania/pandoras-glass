@@ -19,10 +19,10 @@ local huge = math.huge
 local Select = {}
 Select.__index = Select
 
-function M.new(o)
-	--: is(o, SelectOptions)
+function M.new(options)
+	--: is(options, SelectOptions)
 	--: returns(Select)
-	return setmetatable({ o = o, source = o.item_source, changes = change_tracking.new(), is_list_open = false, active_key = nil, scroll_request_id = 0, is_focus_requested = false,
+	return setmetatable({ o = options, source = options.item_source, changes = change_tracking.new(), is_list_open = false, active_key = nil, scroll_request_id = 0, is_focus_requested = false,
 		type_ahead = type_ahead.new() }, Select)
 end
 
@@ -74,12 +74,12 @@ local function select_key(self, key)
 end
 
 -- Handles Home, End and letters, for both the closed and the open list.
-local function handle_jump_key(self, e)
+local function handle_jump_key(self, key_event)
 	--: is(self, Select)
-	--: is(e, controls.Key)
+	--: is(key_event, controls.Key)
 	--: returns(Boolean)
-	local asked, key, typed = self.o.source_queries, e.key_name, type_ahead.typed_text_from_key_event(e)
-	if typed == " " and not self.type_ahead:is_typing(e.time_ms) then typed = nil end
+	local asked, key, typed = self.o.source_queries, key_event.key_name, type_ahead.typed_text_from_key_event(key_event)
+	if typed == " " and not self.type_ahead:is_typing(key_event.time_ms) then typed = nil end
 	if key ~= "home" and key ~= "end" and not typed then return false end
 	if not self.is_list_open then open_list(self) end
 	local function to(found)
@@ -90,7 +90,7 @@ local function handle_jump_key(self, e)
 	if key == "home" then asked.find_key_at_delta(nil, 1, to)
 	elseif key == "end" then asked.find_key_at_delta(nil, huge, to)
 	elseif typed then
-		local text, later = self.type_ahead:add_typed_text(typed, e.time_ms)
+		local text, later = self.type_ahead:add_typed_text(typed, key_event.time_ms)
 		asked.find_next_by_name_prefix(text, self.active_key, later, to)
 	end
 	return true

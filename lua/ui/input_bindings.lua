@@ -188,10 +188,10 @@ function M.run_bound_command(bound, commands, scope, press, is_in_text, event)
 	if held_in and pressed and inputs and held_in.replayed_key ~= pressed then
 		if held_in.deferred_presses[pressed] then return true end
 		local held, is_taken = held_in.commands_by_key[pressed] or {}, false --: is(held, List(Command))
-		for _, one in ipairs(event.is_repeat and {} or inputs) do
-			local command = commands[one.command_id]
+		for _, pointer_input_binding in ipairs(event.is_repeat and {} or inputs) do
+			local command = commands[pointer_input_binding.command_id]
 			local when = command and command.is_available
-			if command and (not when or when()) and command.run({ pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, input = press, held_keys = held_in, key_name = pressed, is_down = true, pointer_input = one.pointer_input }) then
+			if command and (not when or when()) and command.run({ pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, input = press, held_keys = held_in, key_name = pressed, is_down = true, pointer_input = pointer_input_binding.pointer_input }) then
 				held[#held + 1], is_taken = command, true
 			end
 		end
@@ -249,13 +249,13 @@ function M.release_keys(held_keys, key_name)
 	--: returns()
 	local keys = {} --: is(keys, List(String))
 	if key_name then keys[1] = key_name else for one in pairs(held_keys.commands_by_key) do keys[#keys + 1] = one end end
-	for _, one in ipairs(keys) do
-		local commands, late = held_keys.commands_by_key[one], held_keys.deferred_presses[one]
-		held_keys.commands_by_key[one], held_keys.deferred_presses[one] = nil, nil
+	for _, key in ipairs(keys) do
+		local commands, late = held_keys.commands_by_key[key], held_keys.deferred_presses[key]
+		held_keys.commands_by_key[key], held_keys.deferred_presses[key] = nil, nil
 		local is_used = false
-		for _, command in ipairs(commands or {}) do is_used = command.run({ pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, key_name = one, is_down = false }) or is_used end
+		for _, command in ipairs(commands or {}) do is_used = command.run({ pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, key_name = key, is_down = false }) or is_used end
 		if late and key_name and not is_used then
-			held_keys.replayed_key = one
+			held_keys.replayed_key = key
 			late()
 			held_keys.replayed_key = nil
 		end

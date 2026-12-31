@@ -192,23 +192,23 @@ function M.create_layout(style)
 	end
 	for name, under in pairs(style.area_by_overlay_name or {}) do spans[name] = spans[under] or error("the arrangement has no place " .. under .. " for " .. name .. " to lie over", 0) end
 
-	local function span_of(kids, i)
-		--: is(kids, layout_interface.LayoutChildren)
+	local function span_of(children, i)
+		--: is(children, layout_interface.LayoutChildren)
 		--: is(i, Number)
 		--: returns(GridArea)
-		local name = kids.style_names[i] or ""
+		local name = children.style_names[i] or ""
 		return spans[name] or error("the arrangement has no place for " .. name, 0)
 	end
 
-	local function needs(kids)
-		--: is(kids, layout_interface.LayoutChildren)
+	local function needs(children)
+		--: is(children, layout_interface.LayoutChildren)
 		--: returns(List(SpaceRequirement))
 		local list = {}
 		--: is(list, List(SpaceRequirement))
-		for i = 1, kids.count do
-			local s = span_of(kids, i)
-			local a, b = kids.get_intrinsic_widths(i)
-			local says, bare = kids.get_min_and_empty_width(i)
+		for i = 1, children.count do
+			local s = span_of(children, i)
+			local a, b = children.get_intrinsic_widths(i)
+			local says, bare = children.get_min_and_empty_width(i)
 			a = says or a
 			-- As in CSS, the content of a child that covers a flexible column and another one doesn't affect their minimum widths. Only its
 			-- explicit minimum width does, or otherwise its padding.
@@ -265,9 +265,9 @@ function M.create_layout(style)
 	end
 
 	local arrangement = {
-		compute_intrinsic_widths = function(kids)
-			--: is(kids, layout_interface.LayoutChildren)
-			local all = needs(kids)
+		compute_intrinsic_widths = function(children)
+			--: is(children, layout_interface.LayoutChildren)
+			local all = needs(children)
 			local least, most = compute_track_sizes(columns, gap, all)
 			local a, b, one = max(0, count - 1) * gap, max(0, count - 1) * gap, 0
 			-- If the space is unlimited, the column that needs the most in relation to its flex factor determines the size of all flexible
@@ -288,39 +288,39 @@ function M.create_layout(style)
 			end
 			return a, b
 		end,
-		place_children = function(room, kids)
-			--: is(room, layout_interface.AvailableSize)
-			--: is(kids, layout_interface.LayoutChildren)
-			local least, most = compute_track_sizes(columns, gap, needs(kids))
-			local wide = widths(least, most, room.width - max(0, count - 1) * gap)
+		place_children = function(available_size, children)
+			--: is(available_size, layout_interface.AvailableSize)
+			--: is(children, layout_interface.LayoutChildren)
+			local least, most = compute_track_sizes(columns, gap, needs(children))
+			local wide = widths(least, most, available_size.width - max(0, count - 1) * gap)
 			local xs, x, hs, ws, high_needs = {}, 0, {}, {}, {}
 			--: is(xs, List(Number))
 			--: is(hs, List(Number))
 			--: is(ws, List(Number))
 			--: is(high_needs, List(SpaceRequirement))
 			for c = 1, count do xs[c], x = x, x + (wide[c] or 0) + gap end
-			for i = 1, kids.count do
-				local s = span_of(kids, i)
+			for i = 1, children.count do
+				local s = span_of(children, i)
 				local w = (xs[s.last_column] or 0) + (wide[s.last_column] or 0) - (xs[s.first_column] or 0)
-				local h = kids.measure_height(i, w)
+				local h = children.measure_height(i, w)
 				ws[i], hs[i], high_needs[i] = w, h, { first_track = s.first_row, last_track = s.last_row, min_size = h, preferred_size = h }
 			end
 			local highs = compute_track_sizes(rows, gap, high_needs)
 			local height = max(0, #lines - 1) * gap
 			for l = 1, #lines do height = height + (highs[l] or 0) end
-			local more, ys, y = max(0, (room.height or 0) - height) / max(1, #lines), {}, 0
-			if style.should_align_to_end then more, y = 0, max(0, (room.height or 0) - height) end
+			local more, ys, y = max(0, (available_size.height or 0) - height) / max(1, #lines), {}, 0
+			if style.should_align_to_end then more, y = 0, max(0, (available_size.height or 0) - height) end
 			--: is(ys, List(Number))
 			for l = 1, #lines do
 				local h = (highs[l] or 0) + more
 				highs[l], ys[l], y = h, y, y + h + gap
 			end
-			for i = 1, kids.count do
-				local s = span_of(kids, i)
+			for i = 1, children.count do
+				local s = span_of(children, i)
 				local top = ys[s.first_row] or 0
-				kids.place_child(i, xs[s.first_column] or 0, top + ((ys[s.last_row] or 0) + (highs[s.last_row] or 0) - top - (hs[i] or 0)) / 2, ws[i] or 0, nil)
+				children.place_child(i, xs[s.first_column] or 0, top + ((ys[s.last_row] or 0) + (highs[s.last_row] or 0) - top - (hs[i] or 0)) / 2, ws[i] or 0, nil)
 			end
-			return style.should_align_to_end and max(height, room.height or 0) or height + more * #lines
+			return style.should_align_to_end and max(height, available_size.height or 0) or height + more * #lines
 		end,
 		create_css_declarations = function()
 			local names, tracks = {}, {}
