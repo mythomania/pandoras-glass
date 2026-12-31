@@ -175,10 +175,10 @@ function M.new(o)
 				picture:close()
 				return told(results.failed("The image would be too large."))
 			end
-			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.parse_jpeg(bytes), crop_rectangle = { x = own_part.x, y = own_part.y, width = own_part.width, height = own_part.height }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { quality_preset = wanted.quality_preset, most_bytes = wanted.most_bytes, number = wanted.number }, should_remove_hidden_data = false, render_overlay = over }, function(new, why)
+			cropping.crop({ picture = picture, bytes = bytes, crop_rectangle = { x = own_part.x, y = own_part.y, width = own_part.width, height = own_part.height }, output_format = wanted.format or wanted.is_png and "png" or wanted.is_jpeg and "jpeg" or nil, quality = { quality_preset = wanted.quality_preset, most_bytes = wanted.most_bytes, number = wanted.number }, should_remove_hidden_data = false, render_overlay = over }, function(new, why)
 				picture:close()
 				if not new then return told(results.failed("Can't apply the edit" .. (why and ": " .. why or "."))) end
-				local out = { bytes = new.bytes, is_png = new.is_png, format = new.format, said = new.data_loss_message, from = text_files.digest(bytes) } --: is(out, Rendered)
+				local out = { bytes = new.bytes, is_png = new.format == "png", format = new.format, said = new.data_loss_message, from = text_files.digest(bytes) } --: is(out, Rendered)
 				told(results.success(out))
 			end)
 		end)

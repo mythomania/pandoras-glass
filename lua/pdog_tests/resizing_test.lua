@@ -115,7 +115,7 @@ end
 local function test_file(name) return assert(support.files.read_file(support.root .. "/data/tests/picture/" .. name)) end
 local function resized(bytes, dimensions, format, more)
 	local picture = assert(wait(function(done) its.open({ bytes = bytes }, done) end))
-	local wanted = { picture = picture, bytes = bytes, jpeg = cropping.parse_jpeg(bytes), crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = format == "png", is_jpeg = format == "jpeg", format = format, should_remove_hidden_data = false, part_dimensions = dimensions }
+	local wanted = { picture = picture, bytes = bytes, crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, output_format = format, should_remove_hidden_data = false, part_dimensions = dimensions }
 	for key, value in pairs(more or {}) do wanted[key] = value end
 	local new = assert(wait(function(done) cropping.crop(wanted, done) end))
 	picture:close()
@@ -193,6 +193,46 @@ function T.what_is_drawn_over_it_is_resized_with_it()
 	eq(image.w, 20)
 	near(image, 4, 10, { 255, 255, 0, 0 }, 1)
 	near(image, 15, 10, { 255, 0, 0, 0 }, 1)
+end
+
+function T.a_crop_says_its_format_and_refuses_unknown_ones()
+	local four = test_file("four.jpg")
+	local _, new = resized(four, nil, nil)
+	eq(new.format, "jpeg")
+	_, new = resized(four, nil, "png")
+	eq(new.format, "png")
+	local picture = assert(wait(function(done) its.open({ bytes = four }, done) end))
+	local made, why = wait(function(done) cropping.crop({ picture = picture, bytes = four, crop_rectangle = { x = 0, y = 0, width = 48, height = 32 }, output_format = "tga", should_remove_hidden_data = false }, done) end)
+	eq(made, nil)
+	eq(why, "this format can't be written here")
+	picture:close()
+end
+
+-- The encoder is a stand-in that records what it gets, as the library with the real ones doesn't come with the program.
+function T.an_animation_goes_to_the_encoder_frame_by_frame()
+	local begun, frames = nil, {}
+	local write = { has = function() return true end, missing = function() return nil end, begin = function(what)
+		begun = what
+		return { add = function(pixels, duration_ms)
+			local offset = (5 * what.width + 5) * 4
+			frames[#frames + 1] = ("%d ms: %d %d %d %d"):format(math.floor(duration_ms + 0.5), pixels:get(offset), pixels:get(offset + 1), pixels:get(offset + 2), pixels:get(offset + 3))
+			return true
+		end, finish = function(callback) callback("the file") end, drop = function() error("it was dropped") end }
+	end }
+	local own = crop_files.new({ memory = memory, metadata_reader = reading, now_ms = support.now_ms, schedule = sockets.schedule, quality = function() return nil end, write = write })
+	local bytes = test_file("anim.gif")
+	local picture = assert(wait(function(done) its.open({ bytes = bytes }, done) end))
+	local new = assert(wait(function(done) own.crop({ picture = picture, bytes = bytes, crop_rectangle = { x = 2, y = 0, width = 10, height = 10 }, output_format = "webp", should_remove_hidden_data = false }, done) end))
+	picture:close()
+	eq(new.bytes, "the file")
+	eq(new.format, "webp")
+	eq(begun.format .. " " .. begun.width .. "x" .. begun.height, "webp 10x10")
+	eq(#frames, 3)
+	for i, wanted in ipairs({ { 200, { 255, 255, 0, 0 } }, { 500, { 255, 0, 255, 0 } }, { 1000, { 255, 0, 0, 255 } } }) do
+		local duration, r, g, b, a = frames[i]:match("^(%d+) ms: (%d+) (%d+) (%d+) (%d+)$")
+		eq(tonumber(duration), wanted[1])
+		for k, value in ipairs({ a, r, g, b }) do assert(math.abs(tonumber(value) - wanted[2][k]) <= 3, "frame " .. i .. ": " .. frames[i]) end
+	end
 end
 
 return T

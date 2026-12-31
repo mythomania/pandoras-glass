@@ -272,7 +272,7 @@ function M.new(o, cropping, png_chunk)
 			end
 			if not picture then return fail(because("Can't be read", reason), false) end
 			own.opened_picture = picture
-			local wanted = { picture = picture, bytes = bytes, jpeg = cropping.parse_jpeg(bytes), crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = how.format == "png", is_jpeg = how.format == "jpeg", format = how.format,
+			local wanted = { picture = picture, bytes = bytes, crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, output_format = how.format,
 				quality = { quality_preset = how.quality_preset, most_bytes = how.most_bytes, number = how.number }, should_remove_hidden_data = false, render_overlay = nil, part_dimensions = how.wanted_dimensions } --: is(wanted, crop_files.Wanted)
 			cropping.crop(wanted, function(new, reason_)
 				if own.is_given_up then return end

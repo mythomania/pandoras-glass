@@ -123,9 +123,9 @@ return function(o)
 					end)
 				end
 				if part or over then
-					return o.cropping.crop({ picture = picture, bytes = bytes, jpeg = o.cropping.parse_jpeg(bytes), crop_rectangle = part or { x = 0, y = 0, width = w, height = h }, is_png = false, should_remove_hidden_data = true, render_overlay = over }, function(new, trouble)
+					return o.cropping.crop({ picture = picture, bytes = bytes, crop_rectangle = part or { x = 0, y = 0, width = w, height = h }, should_remove_hidden_data = true, render_overlay = over }, function(new, trouble)
 						picture:close()
-						if new then verify(new.bytes, new.is_png, w, h) else callback(nil, false, FAILED .. (trouble or "") .. ".") end
+						if new then verify(new.bytes, new.format == "png", w, h) else callback(nil, false, FAILED .. (trouble or "") .. ".") end
 					end)
 				end
 				picture:close()

@@ -132,9 +132,9 @@ return function(o)
 			local function run(of, its, after)
 				--: is(of, pictures.Picture); is(its, pictures.ImageRectangle); is(after, Function({}, {}))
 				--: returns()
-				o.cropping.crop({ picture = of, bytes = bytes, jpeg = jpeg, crop_rectangle = its, is_png = as ~= nil and as.format == "png", is_jpeg = as ~= nil and as.format == "jpeg", format = as and as.format, quality = as and { quality_preset = as.quality_preset, most_bytes = as.most_bytes, number = as.number }, should_remove_hidden_data = false, render_overlay = over_of(shapes, of.enlargement_factor) }, function(made, why)
+				o.cropping.crop({ picture = of, bytes = bytes, crop_rectangle = its, output_format = as and as.format, quality = as and { quality_preset = as.quality_preset, most_bytes = as.most_bytes, number = as.number }, should_remove_hidden_data = false, render_overlay = over_of(shapes, of.enlargement_factor) }, function(made, why)
 					after()
-					give(made and { content = made.bytes, is_png = made.is_png, format = made.format, data_loss_message = made.data_loss_message }, why)
+					give(made and { content = made.bytes, is_png = made.format == "png", format = made.format, data_loss_message = made.data_loss_message }, why)
 				end)
 			end
 			if by <= 1 then return run(picture, part, function() end) end

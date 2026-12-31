@@ -1200,7 +1200,7 @@ lua/pdog/clipboard_actions.lua Copying: from running told
 lua/pdog/clipboard_actions.lua Cut: all numbers thing
 lua/pdog/remote_image_edits.lua Area: x y width height
 lua/pdog/remote_image_edits.lua Jpeg: width height step_x step_y
-lua/pdog/remote_image_edits.lua ImageFormatInfo: is_png is_jpeg formats jpeg
+lua/pdog/remote_image_edits.lua ImageFormatInfo: is_png is_jpeg formats
 lua/pdog/remote_image_edits.lua Wanted: file crop_rectangle is_png is_jpeg format quality_preset most_bytes number shapes
 lua/pdog/remote_image_edits.lua Made: id is_png format message
 lua/pdog/remote_image_edits.lua ToAdd: id folder name
@@ -3265,8 +3265,8 @@ lua/image/colors.lua Change: matrix out is_gray known
 lua/image/crop_file.lua Other: name steps usual is_moving has_alpha keeps
 lua/image/crop_file.lua Options: memory metadata_reader now_ms schedule quality write
 lua/image/crop_file.lua Quality: quality_preset most_bytes number
-lua/image/crop_file.lua Wanted: picture bytes jpeg crop_rectangle is_png is_jpeg format quality render_overlay
-lua/image/crop_file.lua New: bytes is_png format data_loss_message
+lua/image/crop_file.lua Wanted: picture bytes crop_rectangle quality render_overlay
+lua/image/crop_file.lua New: bytes format data_loss_message
 lua/image/crop_file.lua Cropping: grid is_jpeg formats crop
 lua/image/background_pixels.lua Source: width height frame_count read
 lua/image/background_pixels.lua Wanted: memory crop_rectangle render_overlay mode is_named_nine timers
