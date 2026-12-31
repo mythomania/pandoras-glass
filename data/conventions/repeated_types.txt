@@ -457,8 +457,6 @@ lua/search/item_list.lua: Row Listing
 lua/search/property.lua: Property Condition
 lua/folders/folder.lua: NewFile NewLink Folder Link Entry
 lua/folders/disk_folder.lua: DiskFolders
-lua/folders/sftp_folder.lua: EventLoopWithRandom
-lua/folders/webdav_folder.lua: EventLoopWithRandom
 lua/font/characters.lua: Section
 lua/font/font_face.lua: Axis Style Feature Face
 lua/font/opentype_features.lua: Shown
@@ -1073,9 +1071,7 @@ lua/wayland/toplevel_tag_pinning.lua: On
 lua/wayland/text_input.lua: Connection Sent
 lua/wayland/touch.lua: Event Waiting
 lua/wayland/window.lua: System Queue Held Pending Size Here Target
-lua/web/shared_object_server.lua: WebSocketConnection
 lua/web/server.lua: Connection Listener
-lua/web/event_stream.lua: WebSocketConnection
 lua/model_weights/gguf.lua: Value Pair Header Kind
 lua/model_weights/model_weights.lua: Facts Read
 lua/model_weights/safetensors.lua: Pair Header

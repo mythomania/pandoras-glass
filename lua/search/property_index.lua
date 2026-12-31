@@ -194,7 +194,8 @@ function M.create_property_index(options)
 	return setmetatable({ query_from_sql = options.query_from_sql, get_name_id = options.get_name_id, list_name_ids = options.list_name_ids, now_ms = options.now_ms }, PropertyIndex)
 end
 
-function PropertyIndex:get_query(name)
+local function get_query(self, name)
+	--: is(self, PropertyIndex)
 	--: is(name, String)
 	--: returns(sqlite_database.Query)
 	return self.query_from_sql(SQL[name] or error("no such query: " .. name))
@@ -204,7 +205,7 @@ end
 function PropertyIndex:read_record(item_id)
 	--: is(item_id, Number)
 	--: returns(Optional(List(property.Property)))
-	local query = self:get_query("read_record")
+	local query = get_query(self, "read_record")
 	if not query:read_first_row({ item_id }) then return nil end
 	return index_protocol.create_reader(index_protocol.decode_texts(query:text(1) or ""), 1).read_next_properties()
 end
@@ -216,7 +217,7 @@ end
 function PropertyIndex:read_original_properties(item_id, requested_names)
 	--: is(item_id, Number); is(requested_names, Set(String))
 	--: returns(List(property.Property))
-	local properties, query = {}, self:get_query("read_record") --: is(properties, List(property.Property))
+	local properties, query = {}, get_query(self, "read_record") --: is(properties, List(property.Property))
 	if not query:read_first_row({ item_id }) then return properties end
 	local record_texts = index_protocol.decode_texts(query:text(1) or "")
 	local folded_properties, originals_start = index_protocol.create_reader(record_texts, 1).read_next_properties(), 2 + 3 * (tonumber(record_texts[1]) or 0)
@@ -238,7 +239,8 @@ function PropertyIndex:read_original_properties(item_id, requested_names)
 end
 
 -- Returns the index rows for these properties, without duplicates, and their units.
-function PropertyIndex:create_rows_and_units(properties)
+local function create_rows_and_units(self, properties)
+	--: is(self, PropertyIndex)
 	--: is(properties, List(property.Property))
 	--: returns(Map(String, IndexRow), IndexedUnits)
 	local rows_by_id, units, seen_units = {}, { unit_texts = {}, name_ids_by_unit = {} }, {}
@@ -271,21 +273,23 @@ function PropertyIndex:create_rows_and_units(properties)
 	return rows_by_id, units
 end
 
-function PropertyIndex:find_word_id(word)
+local function find_word_id(self, word)
+	--: is(self, PropertyIndex)
 	--: is(word, String)
 	--: returns(Optional(Number))
-	local query = self:get_query("find_word_id")
+	local query = get_query(self, "find_word_id")
 	return query:read_first_row({ sqlite_database.bytes(word) }) and query:number(1) or nil
 end
 
 -- Returns the text for an item in the table `postings`. Adds the ID of each unit to word_ids.
-function PropertyIndex:create_postings_text(units, word_ids)
+local function create_postings_text(self, units, word_ids)
+	--: is(self, PropertyIndex)
 	--: is(units, IndexedUnits); is(word_ids, Map(String, Number))
 	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
 	for _, unit in ipairs(units.unit_texts) do
-		local word_id = word_ids[unit] or self:find_word_id(unit)
+		local word_id = word_ids[unit] or find_word_id(self, unit)
 		if word_id then
 			word_ids[unit] = word_id
 			parts[#parts + 1] = ("%d"):format(word_id)
@@ -312,14 +316,14 @@ function PropertyIndex:set_properties(item_id, properties)
 			if text and new_property.name ~= property.names.text and #text <= MAX_ORIGINAL_TEXT_BYTES and text ~= property.list_texts({ new_properties[i] }, new_property.name)[1] then original_properties[#original_properties + 1] = new_property end
 		end
 		if #original_properties > 0 then index_protocol.append_properties(record_texts, original_properties) end
-		self:get_query("insert_record"):run({ item_id, sqlite_database.bytes(index_protocol.encode_texts(record_texts)) })
-	else self:get_query("delete_record"):run({ item_id }) end
-	local old_rows, old_units = self:create_rows_and_units(old_properties)
-	local new_rows, new_units = self:create_rows_and_units(new_properties)
+		get_query(self, "insert_record"):run({ item_id, sqlite_database.bytes(index_protocol.encode_texts(record_texts)) })
+	else get_query(self, "delete_record"):run({ item_id }) end
+	local old_rows, old_units = create_rows_and_units(self, old_properties)
+	local new_rows, new_units = create_rows_and_units(self, new_properties)
 	local function change_row(index_row, query_prefix)
 		--: is(index_row, IndexRow); is(query_prefix, String)
 		--: returns()
-		local query = self:get_query(query_prefix .. index_row.index_table_name)
+		local query = get_query(self, query_prefix .. index_row.index_table_name)
 		if index_row.index_table_name == "has" then query:run({ index_row.name_id, item_id })
 		elseif index_row.index_table_name == "texts" then query:run({ sqlite_database.bytes(index_row.text_prefix), index_row.name_id, item_id })
 		else query:run({ index_row.name_id, index_row.amount_type, index_row.amount, item_id }) end
@@ -328,17 +332,17 @@ function PropertyIndex:set_properties(item_id, properties)
 	for row_id, new_row in pairs(new_rows) do if not old_rows[row_id] then change_row(new_row, "insert_into_") end end
 	local word_ids = {}
 	--: is(word_ids, Map(String, Number))
-	if #old_units.unit_texts > 0 then self:get_query("delete_postings"):run({ item_id, self:create_postings_text(old_units, word_ids) }) end
-	local count_query = self:get_query("change_word_count")
+	if #old_units.unit_texts > 0 then get_query(self, "delete_postings"):run({ item_id, create_postings_text(self, old_units, word_ids) }) end
+	local count_query = get_query(self, "change_word_count")
 	for _, unit in ipairs(new_units.unit_texts) do
 		if old_units.name_ids_by_unit[unit] then continue end
-		local word_id = self:find_word_id(unit)
+		local word_id = find_word_id(self, unit)
 		if not word_id then
-			local insert_query = self:get_query("insert_word")
+			local insert_query = get_query(self, "insert_word")
 			insert_query:read_first_row({ sqlite_database.bytes(unit) })
 			local new_word_id = insert_query:number(1) or 0
 			word_id = new_word_id
-			for_each_suffix(unit, function(suffix) self:get_query("insert_suffix"):run({ sqlite_database.bytes(suffix), new_word_id }) end)
+			for_each_suffix(unit, function(suffix) get_query(self, "insert_suffix"):run({ sqlite_database.bytes(suffix), new_word_id }) end)
 		end
 		word_ids[unit] = word_id
 		count_query:run({ 1, word_id })
@@ -347,11 +351,11 @@ function PropertyIndex:set_properties(item_id, properties)
 		local word_id = word_ids[unit]
 		if new_units.name_ids_by_unit[unit] or not word_id then continue end
 		count_query:run({ -1, word_id })
-		if self:get_query("delete_unused_word"):read_first_row({ word_id }) then
-			for_each_suffix(unit, function(suffix) self:get_query("delete_suffix"):run({ sqlite_database.bytes(suffix), word_id }) end)
+		if get_query(self, "delete_unused_word"):read_first_row({ word_id }) then
+			for_each_suffix(unit, function(suffix) get_query(self, "delete_suffix"):run({ sqlite_database.bytes(suffix), word_id }) end)
 		end
 	end
-	if #new_units.unit_texts > 0 then self:get_query("insert_postings"):run({ item_id, self:create_postings_text(new_units, word_ids) }) end
+	if #new_units.unit_texts > 0 then get_query(self, "insert_postings"):run({ item_id, create_postings_text(self, new_units, word_ids) }) end
 end
 
 -- Creates a cursor from a query that continues after the last item it returned. query_next(max_count, callback) has to get the query again
@@ -400,12 +404,13 @@ local function mark_uncertain(cursor)
 	end }
 end
 
-function PropertyIndex:create_postings_cursor(is_certain, match_expression)
+local function create_postings_cursor(self, is_certain, match_expression)
+	--: is(self, PropertyIndex)
 	--: is(is_certain, Boolean); is(match_expression, String)
 	--: returns(CandidateCursor)
 	local last_item_id = 0
 	return create_cursor(is_certain, function(max_count, callback)
-		local query = self:get_query("find_postings")
+		local query = get_query(self, "find_postings")
 		for_each_row(query, { match_expression, last_item_id, max_count }, function()
 			last_item_id = query:number(1) or last_item_id
 			callback(last_item_id)
@@ -422,7 +427,8 @@ end
 
 -- Returns a cursor for all items that have any of the units. read_word_ids(max_count): Returns the next IDs of units, or an empty list
 --   after the last.
-function PropertyIndex:create_words_cursor(name_id, read_word_ids)
+local function create_words_cursor(self, name_id, read_word_ids)
+	--: is(self, PropertyIndex)
 	--: is(name_id, Optional(Number)); is(read_word_ids, Function({ Number }, { List(Number) }))
 	--: returns(CandidateCursor)
 	return concatenate_cursors(function()
@@ -435,16 +441,17 @@ function PropertyIndex:create_words_cursor(name_id, read_word_ids)
 				terms[#terms + 1] = fts_term(word_id, name_id)
 			end
 		end
-		return self:create_postings_cursor(true, table.concat(terms, " OR "))
+		return create_postings_cursor(self, true, table.concat(terms, " OR "))
 	end)
 end
 
-function PropertyIndex:create_prefix_word_reader(prefix)
+local function create_prefix_word_reader(self, prefix)
+	--: is(self, PropertyIndex)
 	--: is(prefix, String)
 	--: returns(Function({ Number }, { List(Number) }))
 	local last_word = ""
 	return function(max_count)
-		local word_ids, query = {}, self:get_query("find_words_starting_with")
+		local word_ids, query = {}, get_query(self, "find_words_starting_with")
 		--: is(word_ids, List(Number))
 		for_each_row(query, { sqlite_database.bytes(prefix), sqlite_database.bytes(prefix_upper_bound(prefix)), sqlite_database.bytes(last_word), max_count }, function()
 			last_word = query:text(1) or last_word
@@ -455,41 +462,43 @@ function PropertyIndex:create_prefix_word_reader(prefix)
 end
 
 -- For text that is indexed as character pairs: returns a cursor for the items that have all of its pairs.
-function PropertyIndex:create_pairs_cursor(name_id, text)
+local function create_pairs_cursor(self, name_id, text)
+	--: is(self, PropertyIndex)
 	--: is(name_id, Optional(Number)); is(text, String)
 	--: returns(CandidateCursor)
 	local terms, is_missing, pair_count = {}, false, 0
 	--: is(terms, List(String)); is(is_missing, Boolean)
 	for_each_pair(text, true, function(pair)
-		local word_id = self:find_word_id(pair)
+		local word_id = find_word_id(self, pair)
 		pair_count = pair_count + 1
 		if word_id then terms[#terms + 1] = fts_term(word_id, name_id) else is_missing = true end
 	end)
-	if pair_count == 0 then return self:create_words_cursor(name_id, self:create_prefix_word_reader(PAIR_PREFIX .. text)) end
+	if pair_count == 0 then return create_words_cursor(self, name_id, create_prefix_word_reader(self, PAIR_PREFIX .. text)) end
 	if is_missing then return join_cursors({}) end
-	return self:create_postings_cursor(pair_count == 1, table.concat(terms, " AND "))
+	return create_postings_cursor(self, pair_count == 1, table.concat(terms, " AND "))
 end
 
 -- Returns a cursor for one piece of the search text. may_continue_left, may_continue_right: Whether the word may be longer on that side,
 --   which is the case at the start and the end of the search text.
-function PropertyIndex:create_piece_cursor(name_id, piece_type, text, may_continue_left, may_continue_right)
+local function create_piece_cursor(self, name_id, piece_type, text, may_continue_left, may_continue_right)
+	--: is(self, PropertyIndex)
 	--: is(name_id, Optional(Number)); is(piece_type, String); is(text, String); is(may_continue_left, Boolean); is(may_continue_right, Boolean)
 	--: returns(CandidateCursor)
-	if piece_type == "character pairs" then return self:create_pairs_cursor(name_id, text) end
+	if piece_type == "character pairs" then return create_pairs_cursor(self, name_id, text) end
 	local function create_exact_word_reader()
 		local is_read = false
 		return function()
-			local word_id = not is_read and self:find_word_id(text) or nil
+			local word_id = not is_read and find_word_id(self, text) or nil
 			is_read = true
 			return { word_id }
 		end
 	end
-	if piece_type == "punctuation" then return self:create_words_cursor(name_id, create_exact_word_reader()) end
+	if piece_type == "punctuation" then return create_words_cursor(self, name_id, create_exact_word_reader()) end
 	local read_word_ids
 	if may_continue_left then
 		local last_suffix, last_word_id = "", 0
 		read_word_ids = function(max_count)
-			local word_ids, query = {}, self:get_query(may_continue_right and "find_words_containing" or "find_words_ending_with")
+			local word_ids, query = {}, get_query(self, may_continue_right and "find_words_containing" or "find_words_ending_with")
 			--: is(word_ids, List(Number))
 			for_each_row(query, may_continue_right and { sqlite_database.bytes(text), sqlite_database.bytes(prefix_upper_bound(text)), sqlite_database.bytes(last_suffix), last_word_id, max_count } or { sqlite_database.bytes(text), last_word_id, max_count }, function()
 				last_suffix, last_word_id = query:text(1) or "", query:number(2) or 0
@@ -497,9 +506,9 @@ function PropertyIndex:create_piece_cursor(name_id, piece_type, text, may_contin
 			end)
 			return word_ids
 		end
-	elseif may_continue_right then read_word_ids = self:create_prefix_word_reader(text)
+	elseif may_continue_right then read_word_ids = create_prefix_word_reader(self, text)
 	else read_word_ids = create_exact_word_reader() end
-	return join_cursors({ self:create_words_cursor(name_id, read_word_ids), self:create_pairs_cursor(name_id, text) })
+	return join_cursors({ create_words_cursor(self, name_id, read_word_ids), create_pairs_cursor(self, name_id, text) })
 end
 
 -- Returns cursors for a condition with case-folded texts, each of which returns all items that match. The list is empty if the index can't
@@ -529,7 +538,7 @@ function PropertyIndex:create_condition_cursors(condition)
 		local text, piece_cursors = condition.text, {}
 		--: is(piece_cursors, List({ piece_cursor = CandidateCursor, sort_length = Number }))
 		split_into_pieces(text, function(piece_type, piece, start_position, end_position)
-			local cursor = self:create_piece_cursor(name_id, piece_type, piece, start_position == 1, end_position == #text)
+			local cursor = create_piece_cursor(self, name_id, piece_type, piece, start_position == 1, end_position == #text)
 			-- The index doesn't have the positions of units, so matches are uncertain if there are several pieces.
 			piece_cursors[#piece_cursors + 1] = { piece_cursor = #piece == #text and cursor or mark_uncertain(cursor), sort_length = piece_type == "punctuation" and 0 or #piece }
 		end)
@@ -544,7 +553,7 @@ function PropertyIndex:create_condition_cursors(condition)
 		local text_prefix = sqlite_database.bytes(condition.text:sub(1, TEXT_PREFIX_BYTES))
 		local last_name_id, last_item_id = -1, 0
 		return { create_cursor(#condition.text < TEXT_PREFIX_BYTES, function(max_count, callback)
-			local named_query, any_name_query = self:get_query("find_by_text_and_name"), self:get_query("find_by_text")
+			local named_query, any_name_query = get_query(self, "find_by_text_and_name"), get_query(self, "find_by_text")
 			if name_id then
 				for_each_row(named_query, { text_prefix, name_id, last_item_id, max_count }, function()
 					last_item_id = named_query:number(1) or last_item_id
@@ -561,7 +570,7 @@ function PropertyIndex:create_condition_cursors(condition)
 	if condition.discriminator == "has" then
 		local last_item_id = 0
 		return { create_cursor(true, function(max_count, callback)
-			local query = self:get_query("find_by_name")
+			local query = get_query(self, "find_by_name")
 			for_each_row(query, { name_id or 0, last_item_id, max_count }, function()
 				last_item_id = query:number(1) or last_item_id
 				callback(last_item_id)
@@ -581,7 +590,7 @@ function PropertyIndex:create_condition_cursors(condition)
 		local last_amount, last_item_id = min_amount, -1
 		-- The query includes the end of the time range, which the condition excludes, so matches are uncertain.
 		cursors[#cursors + 1] = create_cursor(condition.discriminator ~= "time from before", function(max_count, callback)
-			local query = self:get_query("find_by_amount")
+			local query = get_query(self, "find_by_amount")
 			for_each_row(query, { searched_name_id, amount_type, max_amount, last_amount, last_item_id, max_count }, function()
 				last_amount, last_item_id = query:number(1) or last_amount, query:number(2) or last_item_id
 				callback(last_item_id)
@@ -604,7 +613,7 @@ function PropertyIndex:search(conditions, list_unread_texts, scope)
 		--: returns(CandidateCursor)
 		local last_item_id = 0
 		return create_cursor(true, function(max_count, callback)
-			local query = self:get_query("list_items")
+			local query = get_query(self, "list_items")
 			for_each_row(query, { last_item_id, max_count }, function()
 				last_item_id = query:number(1) or last_item_id
 				callback(last_item_id)
@@ -642,7 +651,7 @@ function PropertyIndex:search(conditions, list_unread_texts, scope)
 					-- The candidates for a single letter can be more in total than all items, because of repetitions. checked_item_ids
 					-- prevents duplicates after switching.
 					if not covers_all_items and read_count > MIN_COUNT_BEFORE_COMPARISON and not is_end then
-						local count_query = self:get_query("count_items")
+						local count_query = get_query(self, "count_items")
 						if count_query:read_first_row({}) and read_count > (count_query:number(1) or 0) then chosen_cursor, covers_all_items = create_all_items_cursor(), true end
 						read_count = 0
 					end
@@ -666,7 +675,7 @@ end
 function PropertyIndex:count_true_values(name_id)
 	--: is(name_id, Number)
 	--: returns(Number)
-	local query = self:get_query("count_true_values")
+	local query = get_query(self, "count_true_values")
 	return query:read_first_row({ name_id }) and query:number(1) or 0
 end
 

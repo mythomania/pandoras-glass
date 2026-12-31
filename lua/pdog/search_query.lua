@@ -52,8 +52,8 @@ end
 local function taken(value)
 	--: is(value, String)
 	--: returns(Optional(List(property.Condition)))
-	local name, bounds = NAMES.taken, property_kind.parse_comparison(value, property_kind.parse_utc_date_range)
-	return name and bounds and property_kind.time_conditions_from_bounds(name, bounds) or nil
+	local name = NAMES.taken
+	return name and property_kind.time_conditions_from_comparison(name, value) or nil
 end
 
 return function(text, kind_of)

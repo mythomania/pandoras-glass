@@ -21,10 +21,8 @@ local results = require("results")
 local services = require("net.service")
 local sftp = require("services.sftp")
 
---: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
---: extends(EventLoopWithRandom, results.EventLoop)
 -- path: The path on the server; "." is the login folder.
---: SftpFolderOptions = { event_loop = EventLoopWithRandom, connection = services.Connection, path = String }
+--: SftpFolderOptions = { event_loop = results.EventLoopWithRandom, connection = services.Connection, path = String }
 --: local Operation = results.Operation
 --: local NoValue = results.NoValue
 --: local Attributes = sftp.ATTRS

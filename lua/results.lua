@@ -26,7 +26,9 @@ local M = {}
 -- Something that a successful operation couldn't keep or read.
 -- content: User-written text that identifies it. It must not be repeated in lost_item_description or reason, so that logs can omit it.
 -- changes_missing_since_unix_seconds: Only changes since then can be missing.
---: DataLoss = { lost_item_description = String, identifying_content = Optional(Content(String)), reason = String, changes_missing_since_unix_seconds = Optional(Number) }
+-- recognized_cause: For losses that callers react to. "unlisted folder": A folder couldn't be listed; identifying_content is its path.
+--   "unsearched contents": Files were only searched by name. nil for all others.
+--: DataLoss = { recognized_cause = Optional(OneOf("unlisted folder", "unsearched contents")), lost_item_description = String, identifying_content = Optional(Content(String)), reason = String, changes_missing_since_unix_seconds = Optional(Number) }
 --: function WithDataLosses(T) return { value = T, data_losses = List(DataLoss) } end
 -- The functions from Content to Unobserved mark types in annotations. The type checker treats each as its argument.
 -- lua/watching_from_annotations and lua/web/codecs_from_annotations read them.
@@ -56,12 +58,19 @@ local M = {}
 --: function ContentWriter(T) return { write = Function({ Content(String), ResultCallback(NoValue) }, { Operation }), finish = Function({ ResultCallback(T) }, { Operation }), cancel = Function({ ResultCallback(NoValue) }, { Operation }) } end
 -- can_have_missed_events: Whether events may have been missed since the interruption.
 --: SubscriptionStart = { can_have_missed_events = Boolean }
+-- The beginning and the interruption of a subscription as values, for events that are sent or logged.
+--: SubscriptionStarted = { discriminator = "started", can_have_missed_events = Boolean }
+--: extends(SubscriptionStarted, SubscriptionStart)
+--: SubscriptionInterrupted = { discriminator = "interrupted", error_message = String }
 -- on_started: Called when listening begins, and again after each interruption.
 -- on_interrupted: Called with the reason when nothing can be received for now. Listening resumes by itself.
 --: function EventListener(T) return { on_event = Function({ T }, {}), on_interrupted = Function({ String }, {}), on_started = Function({ SubscriptionStart }, {}) } end
 -- The value of an operation that succeeds without a result.
 --: NoValue = {}
 --: EventLoop = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+-- random_bytes(count): From a source that can't be predicted.
+--: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
+--: extends(EventLoopWithRandom, EventLoop)
 -- Several operations, one after another, as one Operation.
 -- set_current_operation(operation): Sets the one that cancel() reaches. Cancels it at once if the sequence was canceled before.
 --: OperationSequence = { set_current_operation = Function({ Operation }, {}), operation = Operation, is_canceled = Function({}, { Boolean }) }

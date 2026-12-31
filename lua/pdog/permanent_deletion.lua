@@ -154,11 +154,17 @@ function M.new(o)
 				next_(i + 1)
 			end
 			--: is(told, trashes.TrashCompletionCallback)
-			if o.trash.is_in_trash(item.path) then steps.set_current_operation(o.trash.delete(item.path, seen, told))
+			if o.trash.is_in_trash(item.path) then
+				if not seen then return told("It's unknown whether “" .. (name or item.path) .. "” is still the same item.") end
+				steps.set_current_operation(o.trash.delete(item.path, seen, told))
 			else
-				steps.set_current_operation(folders.remove_entry_with_contents_if_unchanged(o.folder(parent or "/"), name or "", seen, function(removed)
+				local containing_folder, entry_name = o.folder(parent or "/"), name or ""
+				local function on_removed(removed)
+					--: is(removed, results.Result(results.NoValue))
 					told(removed.discriminator ~= "done" and results.error_message_from_result(removed) or nil)
-				end))
+				end
+				--: is(on_removed, results.ResultCallback(results.NoValue))
+				steps.set_current_operation(seen and folders.remove_entry_with_contents_if_unchanged(containing_folder, entry_name, seen, on_removed) or folders.remove_entry_with_contents_by_name(containing_folder, entry_name, on_removed))
 			end
 		end
 		next_(1)

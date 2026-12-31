@@ -23,13 +23,6 @@ local M = {}
 -- A previous state that can be restored, such as the set of all programs that a user had installed.
 --: RestorableState = { name = String, made_at_unix_seconds = Optional(Number), is_current = Boolean, plan_restore = Function({ results.ResultCallback(ChangePlan) }, { results.Operation }) }
 
--- Returns whether there is nothing to do, as far as that is known.
-function M.is_empty(plan)
-	--: is(plan, ChangePlan)
-	--: returns(Boolean)
-	return #plan.changes == 0 and #plan.unknown_effects == 0
-end
-
 -- Returns an apply_changes function that fails when it's called again. For implementations of ChangePlan.
 function M.create_single_use_apply(event_loop, apply_changes)
 	--: is(event_loop, results.EventLoop)

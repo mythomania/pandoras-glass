@@ -24,9 +24,6 @@ local M = {}
 -- again.
 --: RemainingWork = { folder_names = List(String), list = Optional(RequestEntryPage), search_results = List(FolderSearchResult), start_index = Number, next_work = Optional(RemainingWork) }
 
--- The lost_item_description of a folder that can't be listed. The `content` of this data loss is the folder's path.
-M.UNREADABLE_FOLDER_DESCRIPTION = "the content of a folder"
-
 -- The version of the file properties from files.file_search. Indexes read their files again when it changes. Since 2, text values that can
 -- be parsed as another type are also included as that type.
 local FILE_PROPERTIES_VERSION = " own 2"
@@ -66,7 +63,7 @@ function M.create_recursive_lister(event_loop, folder)
 			if result.discriminator == "stopped" then return callback(result) end
 			if result.discriminator ~= "done" then
 				if #folder_names == 0 then return callback(result) end
-				return callback(create_page(remaining_work.next_work, { { lost_item_description = M.UNREADABLE_FOLDER_DESCRIPTION, identifying_content = table.concat(folder_names, "/"), reason = results.error_message_from_result(result) } }))
+				return callback(create_page(remaining_work.next_work, { { recognized_cause = "unlisted folder", lost_item_description = "the content of a folder", identifying_content = table.concat(folder_names, "/"), reason = results.error_message_from_result(result) } }))
 			end
 			local entry_page = result.value
 			--: is(entry_page, results.ListPage(folders.Entry))
@@ -281,7 +278,7 @@ function M.create_index_source(options)
 				--: is(stamped_keys, List(change_detection.StampedKey)); is(search_results_by_path, Map(String, FolderSearchResult)); is(change_set, change_detection.ChangeSet(FolderSearchResult))
 				change_set.data_losses = page_result.value.data_losses
 				for _, data_loss in ipairs(page_result.value.data_losses) do
-					if data_loss.lost_item_description == M.UNREADABLE_FOLDER_DESCRIPTION and data_loss.identifying_content then change_set.unknown_key_prefixes[#change_set.unknown_key_prefixes + 1] = data_loss.identifying_content .. "/" else change_set.is_complete = false end
+					if data_loss.recognized_cause == "unlisted folder" and data_loss.identifying_content then change_set.unknown_key_prefixes[#change_set.unknown_key_prefixes + 1] = data_loss.identifying_content .. "/" else change_set.is_complete = false end
 				end
 				for i, item in ipairs(page_result.value.items) do
 					local path, entry = path_from_search_result(item), item.entry

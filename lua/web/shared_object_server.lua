@@ -5,6 +5,7 @@
 -- An invalid message closes the connection of its page. An error in a called function doesn't: it is logged, and the page only learns that
 -- the call failed.
 local changes = require("object_store.change_tracking")
+local event_stream = require("web.event_stream")
 local json = require("web.json")
 local json_validation = require("web.json_validation")
 
@@ -65,8 +66,6 @@ local INVALID_MESSAGE_CODE, UNAUTHORIZED_CODE, REPLACED_CODE, OTHER_BUILD_CODE, 
 -- delete_pages(device_id, page_id): Deletes all pages of the device if page_id is nil.
 --: PageStateStore = { load_pages = Function({ String }, { Map(String, PageState) }), record_change_start = Function({ String, String, Number, ChangeResultCallback }, {}),
 --:     save_page = Function({ String, String, PageState, Function({}, {}) }, {}), delete_pages = Function({ String, Optional(String) }, {}) }
--- As in web.event_stream.
---: WebSocketConnection = { read_message = Function({}, { Optional(String) }), send = Function({ String }, {}), get_unsent_byte_count = Function({}, { Number }), close = Function({ Number }, {}) }
 -- last_sent_entry: As JSON.
 -- evaluate_reading(): Returns the entry with the current value as JSON, or "" if the value isn't available yet.
 --: ActiveReading = { reader = changes.ChangeReader, last_sent_entry = String, evaluate_reading = Function({}, { String }) }
@@ -180,7 +179,7 @@ end
 -- Adds the connection of a page. The caller has to have checked that the device is authorized.
 function SharedObjectServer:connect(device_id, websocket)
 	--: is(device_id, String)
-	--: is(websocket, WebSocketConnection)
+	--: is(websocket, event_stream.WebSocketConnection)
 	--: returns(Connection)
 	local readings, pending_entries, queued_changes, now_ms = {}, {}, {}, self.now_ms()
 	--: is(readings, Map(Number, ActiveReading))

@@ -342,9 +342,9 @@ function Lasting:get_unconstrained_size()
 	--: returns(Number, Number)
 	return self.inner:get_unconstrained_size()
 end
-function Lasting:get_modifiers()
-	--: returns(Boolean, Boolean, Boolean, Boolean)
-	return self.inner:get_modifiers()
+function Lasting:get_pressed_modifiers()
+	--: returns(selections.PressedModifiers)
+	return self.inner:get_pressed_modifiers()
 end
 function Lasting:discard_saved_position() self.inner:discard_saved_position() end
 function Lasting:report_placement_change()
@@ -364,10 +364,14 @@ function Lasting:request_activation(token)
 	--: returns()
 	if not self.lost_at then self.inner:request_activation(token) end
 end
-function Lasting:set_maximized(whether)
-	--: is(whether, Optional(Boolean))
+function Lasting:set_maximized(is_maximized)
+	--: is(is_maximized, Boolean)
 	--: returns()
-	self.inner:set_maximized(whether)
+	self.inner:set_maximized(is_maximized)
+end
+function Lasting:toggle_maximized()
+	--: returns()
+	self.inner:toggle_maximized()
 end
 function Lasting:show_window_menu(x, y)
 	--: is(x, Number); is(y, Number)

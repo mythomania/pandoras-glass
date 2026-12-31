@@ -324,11 +324,14 @@ function M.number_conditions_from_bounds(name, bounds)
 	return conditions
 end
 
--- The bounds have to come from parse_utc_date_range, whose ranges end with the first second after them. "time from before" excludes that
--- second, so inclusive_max is used as its exclusive end, and a range after exclusive_min starts there.
-function M.time_conditions_from_bounds(name, bounds)
-	--: is(name, String); is(bounds, ComparisonBounds)
-	--: returns(List(property.Condition))
+-- Returns the conditions for a comparison (see parse_comparison) with dates (see parse_utc_date_range), or nil if it isn't one.
+function M.time_conditions_from_comparison(name, comparison)
+	--: is(name, String); is(comparison, String)
+	--: returns(Optional(List(property.Condition)))
+	local bounds = M.parse_comparison(comparison, M.parse_utc_date_range)
+	if not bounds then return nil end
+	-- The ranges of parse_utc_date_range end with the first second after them, and "time from before" excludes that second. So inclusive_max
+	-- is an exclusive end here, and a range after exclusive_min starts there.
 	local conditions = { { discriminator = "time from before", name = name, from_unix_seconds = bounds.inclusive_min or bounds.exclusive_min, before_unix_seconds = bounds.inclusive_max or bounds.exclusive_max } } --: is(conditions, List(property.Condition))
 	return conditions
 end
@@ -350,8 +353,7 @@ function M.conditions_from_search_value(property_type, name, input)
 		local bounds = M.parse_comparison(input, parse_number_range)
 		return bounds and M.number_conditions_from_bounds(name, bounds) or nil
 	elseif property_type.discriminator == "date" then
-		local bounds = M.parse_comparison(input, M.parse_utc_date_range)
-		return bounds and M.time_conditions_from_bounds(name, bounds) or nil
+		return M.time_conditions_from_comparison(name, input)
 	elseif property_type.discriminator == "yes or no" then
 		local folded_input = fold(input)
 		if not TRUE_WORDS[folded_input] and not FALSE_WORDS[folded_input] then return nil end

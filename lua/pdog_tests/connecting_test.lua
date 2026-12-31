@@ -1,6 +1,7 @@
 -- The window with the link that lets a device in: the picture to scan, and what there is to see and to do.
 local handed = require("pdog_tests.handed")
 local connecting = require("web.device_connection_view")
+local event_stream = require("web.event_stream")
 local hash = require("web.hash")
 local images = require("text.glyphs")
 local keeping = require("ui.persistent_state")
@@ -174,7 +175,7 @@ function T.who_is_connected_can_be_ended()
 	local ended = {}
 	--: is(ended, List(Number))
 	local wire = { read_message = function() return nil end, send = function() end, get_unsent_byte_count = function() return 0 end, close = function(code) ended[#ended + 1] = code end }
-	--: is(wire, lines.WebSocketConnection)
+	--: is(wire, event_stream.WebSocketConnection)
 	local page = handing.shared_object_server:connect(device.id, wire) t:settle() eq(says(t, device.id), "Connected 1 minute ago, open now")
 	page:on_connection_closed() t:settle() eq(says(t, device.id), "Connected 1 minute ago")
 	handing.shared_object_server:connect(device.id, wire) t:settle()

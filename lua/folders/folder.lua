@@ -76,7 +76,7 @@ function M.subfolder_from_folder(name, folder, subfolder_only_fields)
 end
 
 -- is_link_target_outside(folder_path, link_target): Returns whether a link in this folder leads out of the outermost folder.
---   Absolute targets always do.
+--   Absolute targets always do. Only compares the texts, so it doesn't notice if a part of the target is itself a link that leads out.
 -- folder_path: Relative to the outermost folder: "" or "a/b".
 function M.is_link_target_outside(folder_path, link_target)
 	--: is(folder_path, String)
@@ -239,7 +239,8 @@ function M.move_file_by_copying(file_entry, destination, callback)
 end
 
 -- copy_folder(source_folder, destination, max_bytes, callback): Copies recursively and reports progress. The data losses list links that
---   the destination doesn't support or that lead out of the folder, special files, hard links, and what copy_file loses.
+--   the destination doesn't support or that lead out of the folder, special files, hard links, entries that couldn't be listed, and what
+--   copy_file loses. A caller that removes the original afterwards has to keep it if there are any.
 --   If it fails, the files that were already copied remain.
 -- max_bytes: Fails if the files contain more than this in total. nil: no limit.
 function M.copy_folder(source_folder, destination, max_bytes, callback)
@@ -281,10 +282,11 @@ function M.copy_folder(source_folder, destination, max_bytes, callback)
 		--: is(relative_path, String)
 		--: is(continuation, Function({}, {}))
 		--: returns()
-		operation_sequence.set_current_operation(results.list_all_ignoring_data_losses(source.list, function(result)
-			--: is(result, results.Result(List(Entry)))
+		operation_sequence.set_current_operation(results.list_all_with_data_losses(source.list, function(result)
+			--: is(result, results.Result(results.WithDataLosses(List(Entry))))
 			if result.discriminator ~= "done" then return callback(result) end
-			local remaining_entries = result.value
+			for _, data_loss in ipairs(result.value.data_losses) do add_data_loss(relative_path .. data_loss.lost_item_description, data_loss.reason) end
+			local remaining_entries = result.value.value
 			local function copy_next_entry()
 				--: returns()
 				if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
@@ -388,16 +390,12 @@ function M.get_entry_if_unchanged(folder, name, expected_entity_tag, callback)
 	end)
 end
 
--- remove_entry_with_contents_if_unchanged(folder, name, expected_entity_tag, callback): Like get_entry_if_unchanged, but removes the entry, and
---   folders recursively.
-function M.remove_entry_with_contents_if_unchanged(folder, name, expected_entity_tag, callback)
-	--: is(folder, Folder)
-	--: is(name, String)
-	--: is(expected_entity_tag, Optional(String))
+local function remove_requested_entry(request_entry, callback)
+	--: is(request_entry, Function({ results.ResultCallback(Entry) }, { Operation }))
 	--: is(callback, results.ResultCallback(NoValue))
 	--: returns(Operation)
 	local operation_sequence = results.create_operation_sequence()
-	operation_sequence.set_current_operation(M.get_entry_if_unchanged(folder, name, expected_entity_tag, function(result)
+	operation_sequence.set_current_operation(request_entry(function(result)
 		if result.discriminator ~= "done" then return callback(result) end
 		local entry, remove = result.value, nil
 		--: is(remove, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
@@ -409,6 +407,27 @@ function M.remove_entry_with_contents_if_unchanged(folder, name, expected_entity
 		operation_sequence.set_current_operation(remove(callback))
 	end))
 	return operation_sequence.operation
+end
+
+-- remove_entry_with_contents_if_unchanged(folder, name, expected_entity_tag, callback): Like get_entry_if_unchanged, but removes the entry, and
+--   folders recursively. Always requires the entity tag, because the name alone can belong to a different entry by now.
+function M.remove_entry_with_contents_if_unchanged(folder, name, expected_entity_tag, callback)
+	--: is(folder, Folder)
+	--: is(name, String)
+	--: is(expected_entity_tag, String)
+	--: is(callback, results.ResultCallback(NoValue))
+	--: returns(Operation)
+	return remove_requested_entry(function(on_entry) return M.get_entry_if_unchanged(folder, name, expected_entity_tag, on_entry) end, callback)
+end
+
+-- remove_entry_with_contents_by_name(folder, name, callback): Removes whatever has this name now, and folders recursively. Only for
+--   folders whose entries have no entity tag.
+function M.remove_entry_with_contents_by_name(folder, name, callback)
+	--: is(folder, Folder)
+	--: is(name, String)
+	--: is(callback, results.ResultCallback(NoValue))
+	--: returns(Operation)
+	return remove_requested_entry(function(on_entry) return M.get_entry_by_name(folder, name, on_entry) end, callback)
 end
 
 return M
