@@ -209,7 +209,7 @@ function M.new(tools, picture, part, plan)
 			end)
 		end }, area, is_deep, function(pixels, why)
 			if not pixels then return done(nil, why) end
-			done({ px = pixels.argb_pixels, rgba16_pixels = pixels.deep_channels, w = area.width, h = area.height, number = wanted.number or 0, length = length, lengths = lengths, width = plan.result_width, height = plan.result_height, image_info = nil }, nil)
+			done({ px = pixels.argb_pixels, rgba16_pixels = pixels.deep_channels, w = area.width, h = area.height, number = wanted.number or 0, length = length, lengths = lengths, full_width = plan.result_width, full_height = plan.result_height, image_info = nil }, nil)
 		end)
 	end
 	return { resize_plan = plan, read_resized = read_resized }

@@ -352,9 +352,9 @@ T.subtitles_that_are_pictures = function()
 			if n < 3 or track == 1 then
 				eq(one.w, 40 + n) eq(one.h, 20) eq(#line.pictures, n == 3 and 2 or 1)
 				assert(near(line.length, track == 1 and 1.5 or 2, 0.0011))
-				assert(near(one.left, (100 + 10 * n) / 720, 1e-6) and near(one.width, (40 + n) / 720, 1e-6))
+				assert(near(one.left, (100 + 10 * n) / 720, 1e-6) and near(one.width_fraction, (40 + n) / 720, 1e-6))
 				-- 88 lines are missing above.
-				assert(near(one.top, (476 - 88) / 400, 1e-6) and near(one.height, 20 / 400, 1e-6))
+				assert(near(one.top, (476 - 88) / 400, 1e-6) and near(one.height_fraction, 20 / 400, 1e-6))
 				eq(one.px:size(), one.w * one.h)
 				eq(one.px:get(0), edge) eq(one.px:get(one.w * 19 + 7), edge) eq(one.px:get(one.w * 2 - 1), edge)
 				local red = one.px:get(one.w * 5 + 5)

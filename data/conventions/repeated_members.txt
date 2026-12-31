@@ -1782,7 +1782,7 @@ lua/video/video.lua Size: width height
 lua/video/video.lua Pictures: width height rate codec count
 lua/video/video.lua Sound: rate channels codec length is_measured
 lua/video/video.lua Text: codec is_text
-lua/video/video.lua Drawn: left top width height
+lua/video/video.lua Drawn: left top
 lua/video/video.lua Line: start_seconds length text parts place event pictures
 lua/video/video.lua Chapter: start_seconds title
 lua/video/video.lua Problem: error_message
@@ -3343,7 +3343,7 @@ lua/image/image.lua Drawings: limits prepare
 lua/image/image.lua Size: width height
 lua/image/image.lua ImageReadOptions: number crop_rectangle size fit is_stored is_deep
 lua/image/image.lua ImageInfo: width height count has_alpha finest
-lua/image/image.lua Image: number length lengths width height image_info
+lua/image/image.lua Image: number length lengths image_info
 lua/image/image.lua Job: request fit run failed
 lua/image/image.lua Pool: waiting
 lua/image/tiled_image.lua Held: used is_wanted forget

@@ -83,7 +83,7 @@ local FINEST = -9
 --: local Limits = processes.SandboxLimits
 --: ImageReadOptions = { number = Optional(Number), crop_rectangle = Optional(ImageRectangle), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), should_average_pixels = Optional(Boolean), is_deep = Optional(Boolean) }
 --: ImageInfo = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Optional(Number) }
---: Image = { rgba16_pixels = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), width = Number, height = Number, image_info = Optional(ImageInfo) }
+--: Image = { rgba16_pixels = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), full_width = Number, full_height = Number, image_info = Optional(ImageInfo) }
 --: extends(Image, raster.Image)
 
 -- Of whoever asked for something. ends: what cancelling does besides, or nil.
@@ -512,7 +512,7 @@ function read_with(self, process, options, request, done)
 
 	local function finish_all()
 		local number, lengths, outer = options.number or 0, self.lengths, self.outer
-		done({ rgba16_pixels = deep, px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, lengths = lengths, width = outer and outer.width or self.width, height = outer and outer.height or self.height,
+		done({ rgba16_pixels = deep, px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, lengths = lengths, full_width = outer and outer.width or self.width, full_height = outer and outer.height or self.height,
 			image_info = not outer and { width = self.width, height = self.height, count = self.count, has_alpha = self.has_alpha, finest = self.finest } or nil })
 	end
 	-- Goes through count rows, a few at a time.

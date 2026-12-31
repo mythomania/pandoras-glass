@@ -111,7 +111,7 @@ function Request:cancel() self.is_cancelled = true end
 --: Pictures = { width = Number, height = Number, rate = Optional(Number), rotation_degrees_clockwise = Number, codec = String, count = Optional(Number) }
 --: Sound = { rate = Number, channels = Number, language = String, title = String, codec = String, length = Optional(Number), is_measured = Boolean }
 --: Text = { language = String, title = String, codec = String, is_text = Boolean }
---: Drawn = { px = memories.UInt32s, w = Number, h = Number, left = Number, top = Number, width = Number, height = Number }
+--: Drawn = { px = memories.UInt32s, w = Number, h = Number, left = Number, top = Number, width_fraction = Number, height_fraction = Number }
 --: extends(Drawn, raster.Image)
 --: Line = { start_seconds = Number, length = Optional(Number), text = String, parts = List(styled.Part), place = Number, event = String, pictures = List(Drawn) }
 --: Chapter = { start_seconds = Number, title = String }
@@ -566,8 +566,8 @@ local function read_lines(room, texts, start, worker, nothing)
 			local left, top, width, height, w, h, next_at = all:match("^(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%d+)%z(%d+)%z()", after)
 			local wide, high = tonumber(w), tonumber(h)
 			if not wide or not high or wide < 1 or high < 1 or pixels_at + wide * high + COLORS * 4 > room:size() then return nil end
-			local drawn = { px = nothing, w = wide, h = high, left = tonumber(left) or 0, top = tonumber(top) or 0, width = tonumber(width) or 0,
-				height = tonumber(height) or 0 }
+			local drawn = { px = nothing, w = wide, h = high, left = tonumber(left) or 0, top = tonumber(top) or 0, width_fraction = tonumber(width) or 0,
+				height_fraction = tonumber(height) or 0 }
 			--: is(drawn, Drawn)
 			local later = { drawn = drawn, from = pixels_at }
 			--: is(later, Unpainted)
