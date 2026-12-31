@@ -22,7 +22,7 @@ function Cropped:read(wanted, done)
 	--: is(wanted, pictures.ImageReadOptions)
 	--: is(done, pictures.ImageReadCallback)
 	local part, of = self.part, wanted.crop_rectangle
-	local all = { frame_number = wanted.frame_number, output_size = wanted.output_size, max_output_size = wanted.max_output_size, should_keep_stored_colors = wanted.should_keep_stored_colors, should_average_pixels = wanted.should_average_pixels,
+	local all = { frame_number = wanted.frame_number, output_size = wanted.output_size, max_output_size = wanted.max_output_size, should_keep_stored_colors = wanted.should_keep_stored_colors, should_average_pixels = wanted.should_average_pixels, should_read_16_bit_channels = wanted.should_read_16_bit_channels,
 		crop_rectangle = { x = part.x + (of and of.x or 0), y = part.y + (of and of.y or 0), width = of and of.width or part.width, height = of and of.height or part.height } }
 	--: is(all, pictures.ImageReadOptions)
 	return self.of:read(all, done)

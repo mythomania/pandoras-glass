@@ -6,6 +6,7 @@
 -- Display P3. anim.*: 20x10, red, green and blue, for 0.2, 0.5 and 1 second. grid.avif is made of four tiles. bits.bmp: 9x7, one bit
 -- for a pixel, all white but 3, 2.
 local colors = require("image.colors")
+local cropped_reader = require("image.cropped_reader")
 local pictures = require("image.image")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
@@ -183,6 +184,20 @@ function T.a_picture_made_of_tiles()
 	local some = read(picture, { crop_rectangle = { x = 40, y = 3, width = 17, height = 5 } })
 	for y = 0, 4 do
 		for x = 0, 16 do is_near(at(some, x, y), at(image, x + 40, y + 3), 0, "a part at " .. x .. " " .. y) end
+	end
+	picture:close()
+end
+
+function T.a_cropped_image_is_read_with_all_options()
+	local picture = open("four.jpg")
+	local cropped = cropped_reader.new(picture, { x = 24, y = 0, width = 24, height = 16 })
+	local image = read(cropped, { should_read_16_bit_channels = true })
+	local channels = assert(image.rgba16_pixels, "it has no pixels with 16 bits per channel")
+	-- The upper right quarter is green.
+	local offset = (8 * 24 + 12) * 4
+	for i = 0, 3 do
+		local value = math.floor(channels:get(offset + i) / 257 + 0.5)
+		assert(math.abs(value - ({ 30, 180, 60, 255 })[i + 1]) <= 3, "channel " .. i .. " is " .. value)
 	end
 	picture:close()
 end
