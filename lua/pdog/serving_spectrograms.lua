@@ -1,6 +1,6 @@
--- audio_analysis.spectrograms for a device, from what pdog.sound_spectrograms measures: the picture as a window sees it first, in one piece.
+-- audio_analysis.spectrogram_images for a device, from what pdog.sound_spectrograms measures: the picture as a window sees it first, in one piece.
 --
---   serving_spectrograms.new({ path_of, open, tiles, look, written, tools }) -> a Spectrograms
+--   serving_spectrograms.new({ path_of, open, tiles, look, written, tools }) -> a SpectrogramImages
 --     path_of(file): where one of the files that the device got is, or nil. open: linux.system's open_film. tiles: pdog.sound_spectrograms' Service
 --     look() -> scale, colors: what the settings say. written: a image.encoded_image_cache. tools: now_ms and wake
 --
@@ -11,7 +11,7 @@ local films = require("video.video")
 local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local sound_spectrograms = require("pdog.sound_spectrograms")
-local spectrograms = require("audio_analysis.spectrograms")
+local spectrograms = require("audio_analysis.spectrogram_images")
 local timers = require("ui.timer")
 local writtens = require("image.encoded_image_cache")
 
@@ -38,7 +38,7 @@ local STAYS_MS = 10000
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(spectrograms.Spectrograms)
+	--: returns(spectrograms.SpectrogramImages)
 	local now_ms, wake = o.tools.now_ms, o.tools.schedule
 	local clock = timers.new()
 	local function run()
@@ -96,11 +96,11 @@ function M.new(o)
 			if is_over then return end
 			if not there then return told(results.failed(why or "the audio can't be read")) end
 			local of, scale = there.of, o.look()
-			local look = { width = of.width, height = of.height, seconds = of.width * of.per / of.rate, rate = of.rate, scale = scale } --: is(look, spectrograms.SpectrogramInfo)
+			local look = { width_px = of.width, height_px = of.height, duration_seconds = of.width * of.per / of.rate, samples_per_second = of.rate, frequency_scale = scale } --: is(look, spectrograms.SpectrogramInfo)
 			told(results.success(look))
 		end)
 		return { cancel = function() is_over = true end }
-	end, read = function(file, told)
+	end, read_image = function(file, told)
 		local is_over, stop = false, nil --: is(stop, Optional(Function({}, {})))
 		with(file, function(there, why)
 			if is_over then return end
@@ -120,7 +120,7 @@ function M.new(o)
 			is_over = true
 			if stop then stop() end
 		end }
-	end } --: is(own, spectrograms.Spectrograms)
+	end } --: is(own, spectrograms.SpectrogramImages)
 	return own
 end
 

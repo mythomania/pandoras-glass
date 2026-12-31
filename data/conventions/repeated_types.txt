@@ -599,7 +599,7 @@ lua/media/lua_player.lua: Options Shown Chunk
 lua/media/rendering.lua: NoiseStep MixedStep Step Painter
 lua/media/image_savers.lua: Program Arguments Options
 lua/media/images.lua: Kernel Font Stop Given Plain Gradient Noise Text Framed Moved Turned InTime Laid Mixed Part Sequence Picture
-lua/media/playing.lua: Choice Seen Player
+lua/media/playing.lua: Choice Seen
 lua/media/ffprobe_output.lua: Stream Facts
 lua/media/saved_projects.lua: Fields Names Things Reader
 lua/media/saving.lua: Exact NewFile Cut
@@ -749,8 +749,6 @@ lua/geography/nominatim.lua: Options
 lua/geography/open_meteo.lua: Options
 lua/geography/osrm.lua: Options
 lua/geography/geographic_location.lua: Position Place Places Step Way By Ways
-lua/players/mpd.lua: Answer
-lua/players/player.lua: Phase Playing Player
 lua/power/power_control.lua: Hold Happening Computer
 lua/power/logind.lua: Options
 lua/printers/ipp.lua: Known
@@ -786,7 +784,7 @@ lua/schedules/cron_times.lua: Fixed Times
 lua/schedules/listed_services.lua: Options Known
 lua/schedules/local_times.lua: Moment Zone Change
 lua/schedules/runit_services.lua: EventLoopWithUnixTime Options
-lua/schedules/service.lua: Phase Counted Service
+lua/schedules/service.lua: Counted Service
 lua/schedules/service_rows.lua: Row Changes Listing
 lua/schedules/service_sources.lua: Seen Source Known
 lua/schedules/systemd_service_source.lua: Known
@@ -811,10 +809,7 @@ lua/software/nixos_configuration.lua: Options Names Token Frame Binding
 lua/software/pacman.lua: Options
 lua/software/software_rows.lua: Row Changes Listing
 lua/software/software_source.lua: Package Update Source Disk
-lua/audio_analysis/bars.lua: Shown
 lua/audio_io/pulse_sound_output.lua: Options
-lua/audio_analysis/spectrogram.lua: Reader Row
-lua/audio_analysis/spectrograms.lua: Spectrograms
 lua/audio_io/alsa_devices.lua: Options
 lua/audio_io/port_connections.lua: Port
 lua/audio_io/mixed_sound_output.lua: Options

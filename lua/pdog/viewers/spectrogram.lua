@@ -23,7 +23,7 @@ local larges = require("image.large_image")
 local layouts = require("text.layout")
 local on_plane = require("pdog.zoomable_viewer")
 local also = require("pdog.viewers.alternative_views")
-local scales = require("audio_analysis.scales")
+local scales = require("audio_analysis.spectrogram_axes")
 local shown = require("ui.window_renderer")
 local sound_spectrograms = require("pdog.sound_spectrograms")
 local spectrogram = require("audio_analysis.spectrogram")
@@ -150,19 +150,19 @@ return function(o)
 				--: is(list, display_list.DisplayList); is(rows, String); is(w, Number); is(h, Number); is(part, controls.Box)
 				--: returns()
 				local rate, right, bottom = of.rate, part.x + part.w, part.y + part.h
-				local low = scales.frequency(rows, rate, max(0, min(1, 1 - bottom / h)))
-				local high = scales.frequency(rows, rate, max(0, min(1, 1 - part.y / h)))
+				local low = scales.frequency_from_height(rows, rate, max(0, min(1, 1 - bottom / h)))
+				local high = scales.frequency_from_height(rows, rate, max(0, min(1, 1 - part.y / h)))
 				local function place(hz)
 					--: is(hz, Number)
 					--: returns(Number)
-					return (1 - scales.height(rows, rate, hz)) * h
+					return (1 - scales.height_from_frequency(rows, rate, hz)) * h
 				end
-				local values = rows == "linear" and scales.even(scales.FREQUENCIES, low, high, APART_HZ * rate / 2 / h) or scales.rounds(low, high, place, APART_HZ)
+				local values = rows == "linear" and scales.list_multiples(scales.FREQUENCY_STEPS_HZ, low, high, APART_HZ * rate / 2 / h) or scales.list_round_numbers(low, high, place, APART_HZ)
 				for _, hz in ipairs(values) do
 					local y = place(hz)
 					-- The highest ones leave the corner to the times.
 					if y >= part.y + BELOW + 2 * TEXT + MARK and y <= bottom - TEXT / 2 then
-						local text = laid(scales.hertz(hz))
+						local text = laid(scales.format_frequency(hz))
 						local ink = text:ink()
 						mark(list, part.x, y - 0.5, MARK, 1)
 						list:text(text, part.x + MARK + 3, y - (ink.y0 + ink.y1) / 2, LINE, nil, HALO)
@@ -170,9 +170,9 @@ return function(o)
 				end
 				local seconds = width * of.per / rate / w
 				local last = min(right * seconds, width * of.per / rate)
-				for _, time in ipairs(scales.even(scales.TIMES, part.x * seconds, last, APART_TIME * seconds)) do
+				for _, time in ipairs(scales.list_multiples(scales.TIME_STEPS_SECONDS, part.x * seconds, last, APART_TIME * seconds)) do
 					local x = time / seconds
-					local text = laid(scales.clock(time, APART_TIME * seconds <= 0.5))
+					local text = laid(scales.format_time(time, APART_TIME * seconds <= 0.5))
 					local ink = text:ink()
 					if x + 3 + ink.x1 <= right then
 						mark(list, x - 0.5, part.y + BELOW, 1, MARK)
@@ -226,7 +226,7 @@ return function(o)
 					end)
 				end
 				-- Silence has this color, and so has what isn't measured yet.
-				list:fill(0, 0, w, h, spectrogram.colors(colors)[1] or 0)
+				list:fill(0, 0, w, h, spectrogram.get_color_map(colors)[1] or 0)
 				now:draw(list, w, h, part, scale)
 				local x, wide = playing.position() * of.rate / of.per * w / width, 1 / max(1, scale)
 				list:fill(x - EDGE - wide / 2, 0, wide + 2 * EDGE, h, DARK)
@@ -257,7 +257,7 @@ return function(o)
 					end
 					local rows = o.look()
 					-- Tenths where a pixel is less than half a second.
-					local text = scales.hertz(scales.frequency(rows, of.rate, 1 - y / height)) .. " · " .. scales.clock(x * of.per / of.rate, of.per / of.rate / on.plane:get_scale() < 0.5)
+					local text = scales.format_frequency(scales.frequency_from_height(rows, of.rate, 1 - y / height)) .. " · " .. scales.format_time(x * of.per / of.rate, of.per / of.rate / on.plane:get_scale() < 0.5)
 					return text, true
 				end, actions = function()
 					-- All but what changes the live display, which isn't seen here.

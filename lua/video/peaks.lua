@@ -36,7 +36,7 @@ local BURST, JUMPS_FROM = 0.25, 2
 local ROUNDS = { 64, 16, 4, 1 }
 -- A time that is later than what was counted by more (seconds) is a gap, which stays silent.
 local SLACK = 0.01
--- A sample this far from zero is at full scale: the same as audio_analysis.spectrogram's CLIPPED.
+-- A sample this far from zero is at full scale: the same as audio_analysis.spectrogram's CLIPPING_THRESHOLD.
 local FULL = 0.999
 -- What each of two channels counts in FFmpeg's mix to one: the square root of a half.
 local HALF = 0.5 ^ 0.5

@@ -18,7 +18,7 @@ local floor, max, min = math.floor, math.max, math.min
 local function levels_of(peaks)
 	--: is(peaks, films.Peaks)
 	--: returns(List(Number))
-	local out, pairs, count, columns = {}, peaks.pairs, peaks.count, waveforms.COLUMNS --: is(out, List(Number))
+	local out, pairs, count, columns = {}, peaks.pairs, peaks.count, waveforms.COLUMN_COUNT --: is(out, List(Number))
 	for column = 0, columns - 1 do
 		local low, high = 127, -127
 		for at = floor(column * count / columns), max(floor(column * count / columns), floor((column + 1) * count / columns) - 1) do
@@ -33,7 +33,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(waveforms.Waveforms)
-	local own = { read = function(file, told)
+	local own = { read_waveform = function(file, told)
 		local path, is_told = o.path_of(file), false
 		if not path then
 			told(results.failed("not a file on this computer"))
@@ -45,7 +45,7 @@ function M.new(o)
 			if is_told or not is_settled then return end
 			is_told = true
 			if not peaks or peaks.count == 0 then return told(results.failed("the audio can't be read")) end
-			local waveform = { levels = levels_of(peaks), seconds = peaks.count * peaks.per / peaks.rate } --: is(waveform, waveforms.Waveform)
+			local waveform = { sample_ranges = levels_of(peaks), duration_seconds = peaks.count * peaks.per / peaks.rate } --: is(waveform, waveforms.Waveform)
 			told(results.success(waveform))
 		end
 		look(function() look(nil) end)

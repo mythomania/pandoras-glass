@@ -359,8 +359,6 @@ lua/pdog_tests/pieces_test.lua: T.edits_give_what_they_give_on_a_string T.edits_
 lua/pdog_tests/png_test.lua: T.reference_images T.premultiply_rounding T.sixteen_bit_rounding T.chunks_split_and_ancillary_skipped T.refuses_bad_files
 lua/persistent_processes/client.lua: return
 lua/persistent_processes/server.lua: return
-lua/players/mpd.lua: return
-lua/players/mpris.lua: return
 lua/power/upower.lua: return
 lua/power/virtual.lua: return
 lua/printers/ipp.lua: return

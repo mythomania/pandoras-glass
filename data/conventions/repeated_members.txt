@@ -1759,7 +1759,7 @@ lua/files/trashed.lua Changes: changed_rows gone
 lua/files/trashed.lua Listing: list find_row_by_key subscribe_to_changes
 lua/files/decompressed_random_access.lua Tools: memory
 lua/files/decompressed_random_access.lua Stream: read close
-lua/video/container_metadata.lua Facts: container length_seconds width_px height_px
+lua/video/container_metadata.lua Facts: container width_px height_px
 lua/video/container_metadata.lua Line: label text
 lua/video/container_metadata.lua Track: number codec width height
 lua/video/container_metadata.lua Head: length tracks first
@@ -1772,11 +1772,11 @@ lua/video/video.lua Text: codec is_text
 lua/video/video.lua Drawn: left top
 lua/video/video.lua Line: start_seconds length text parts place event pictures
 lua/video/video.lua Chapter: start_seconds title
-lua/video/video.lua Problem: error_message
+lua/video/video.lua Problem: error_message position_seconds
 lua/video/video.lua Picture: at length tick has_alpha planes
 lua/video/video.lua Question: word numbers most_ms answered request
 lua/video/video.lua Worker: word track process questions is_busy problems is_told
-lua/video/video.lua Peaks: pairs clipped count per rate is_complete
+lua/video/video.lua Peaks: pairs count per rate is_complete
 lua/video/video.lua Unpainted: drawn from
 lua/video/libraries.lua Libraries: broken
 lua/video/libraries.lua Options: files root architecture folder
@@ -3372,10 +3372,6 @@ lua/change_plans/change_plan.lua PlannedChange: discriminator label
 lua/change_plans/change_plan.lua IrreversibleLoss: lost_item_description reason
 lua/change_plans/change_plan.lua ChangePlan: changes discard
 lua/change_plans/change_plan.lua RestorableState: name made_at_unix_seconds is_current
-lua/players/mpd.lua Answer: key content
-lua/players/player.lua Playing: is_now title address length_seconds at_seconds volume
-lua/players/player.lua Player: name play pause stop follow
-lua/players/player.lua Players: list
 lua/power/power_control.lua Hold: let_go
 lua/power/power_control.lua Computer: turn_off restart follow
 lua/power/kernel_supply.lua KernelPowerSupply: name texts numbers
@@ -3632,15 +3628,11 @@ lua/software/software_source.lua ChangeRequirements: declaration restart
 lua/software/software_source.lua Update: key version
 lua/software/software_source.lua Source: id name list install remove update
 lua/software/software_source.lua Disk: read_file read_beginning list find_file_type size real origin
-lua/audio_analysis/bars.lua Shown: levels peaks
 lua/audio_io/pulse_sound_output.lua Options: connect read_cookie watch schedule now_ms memory log app_name app_id
-lua/audio_analysis/spectrogram.lua Strip: columns levels clipped is_complete
-lua/audio_analysis/spectrogram.lua Reader: measure
-lua/audio_analysis/spectrogram.lua Row: first last share
-lua/audio_analysis/spectrograms.lua SpectrogramInfo: width height seconds rate scale
-lua/audio_analysis/spectrograms.lua Spectrograms: read_info read
-lua/audio_analysis/waveforms.lua Waveform: levels seconds
-lua/audio_analysis/waveforms.lua Waveforms: read
+lua/audio_analysis/spectrogram.lua SpectrogramStrip: column_count levels is_complete
+lua/audio_analysis/spectrogram_images.lua SpectrogramInfo: width_px height_px duration_seconds samples_per_second
+lua/audio_analysis/spectrogram_images.lua SpectrogramImages: read_info read_image
+lua/audio_analysis/waveforms.lua Waveform: duration_seconds
 lua/audio_io/alsa_devices.lua Options: files recordings process event_loop
 lua/audio_io/alsa_devices.lua DeviceUser: process_id device_name program_name
 lua/audio_io/connection_store.lua EndpointIdentity: is_source endpoint_type executable_name icon_name
@@ -4923,3 +4915,6 @@ lua/extensions/extensible.lua ExtensibleProgram: app_name
 lua/key_sounds/decoded_sounds.lua DecodedSound: sample_count
 lua/persistent_processes/message_client.lua TalkBasics: has_ended
 lua/extensions/vscode_relatives.lua Relative: command_name
+lua/players/mpd.lua ResponseField: key value
+lua/players/player.lua PlaybackState: title address duration_seconds position_seconds volume
+lua/players/player.lua MediaPlayer: name play pause stop set_volume

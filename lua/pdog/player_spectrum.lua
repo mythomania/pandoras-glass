@@ -7,7 +7,7 @@ local spectrum = require("audio_analysis.spectrum")
 
 -- How many samples a spectrum is made of: 46 ms at 44.1 kHz, which tells apart tones that are 43 Hz from each other.
 local SIZE = 2048
-local measure = spectrum.new(SIZE)
+local measure = spectrum.create_spectrum_analyzer(SIZE)
 
 return function(player)
 	--: is(player, players.Player)
