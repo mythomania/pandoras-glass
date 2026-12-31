@@ -1,19 +1,5 @@
--- Keeps the state behind a UI description between updates: identities, sizes, drawings, and which parts have to
--- be rebuilt. It also draws. input.lua dispatches events to the elements.
---
---   tree.new(options) -> ui
---   ui:update(now): rebuilds what has changed. ui:draw(surface) -> the device rectangles that were drawn; the surface has to contain
---     the result of the previous call
---   ui:resize(w, h, scale); ui:set_active(active): whether the window has the keyboard focus
---   ui:set_focus(path, by_key); ui:point(hovered, pressed): the paths of the hovered and the pressed element
---   ui:scroll(path, dy, dx) -> whether that view has moved, down and to the right
---   ui:show(path) -> whether this element or item exists; scrolls it into view
---   tree.step(key), tree.key_of(step): convert between a key and a component of a path
---   ui:take_errors() -> the errors since the last call, as text: a part that failed (it still shows its previous
---     content), or two elements with the same name
---   ui:close(): it isn't used any more. Without this, whatever its parts have read would keep telling them, and keep all that they hold
---   ui:missed() -> what a part or a view should show but doesn't, because something was read or written without reporting
---     it. It rebuilds everything, so it's for tests; ui/test_window.lua calls it each time.
+-- Holds the current state of a UI that is described by elements (ui.elements): which elements exist, where they are, and what has to be
+-- rebuilt, measured or drawn again. It also draws them. ui.input passes keyboard and pointer events to the elements.
 local change_tracking = require("object_store.change_tracking")
 local display_lists = require("draw.display_list")
 local text_editor = require("text.editor")
@@ -42,26 +28,32 @@ local floor, ceil, max, min, abs, huge = math.floor, math.ceil, math.max, math.m
 local Node = {}
 Node.__index = Node
 
--- kept: where focus and scroll positions are stored; each window has its own. w, h: logical pixels; scale: device
--- pixels per logical pixel.
--- opens: the window has just been opened, so an element in it gets the focus, and shows it, as if the user had pressed Tab.
--- clear: the window is transparent where nothing is drawn.
+-- width, height: logical pixels. scale: device pixels per logical pixel.
+-- ui_state: stores the focus and the scroll positions. Each window has its own.
+-- should_focus_first_element: true for a window that has just been opened. Its first focusable element gets the focus and shows it, as if
+-- the user had pressed Tab.
 --: ElementTreeOptions = {
 --:   should_focus_first_element = Optional(Boolean), person = elements.UserPreferences, ui_state = persistent_state.UiState, create_root_element = Function({ String }, { elements.Element }),
 --:   width = Number, height = Number, scale = Number,
 --: }
 
 --: NodesWithSamePath = { older_node = Node, newer_node = Node }
--- State shared by all nodes of a UI.
---   waiting: parts to rebuild; unfilled: views to fill again. by_path: the newest node of each path.
---   damage: what has to be drawn again, device pixels; spoiled: the number of these rectangles. stale: whether anything may look
---   different. came_from: which element had the focus before the current one. twins: elements that may have the same path.
---   wants: which element has requested the focus; show: which one has got it by keyboard and has to be scrolled into view. child(node): the node as seen by arrangements.
---   tops: the groups above the others, oldest first. opened: a modal one that is new.
---   wholes: the number of groups that are drawn as one picture.
---   guests: the parts with a ui.persistent_state of their own, by path.
---   is_anew: the root or the page was rebuilt since the last update. sized: the number of resizes.
---   page: the path of the part that has the page: how much room that has is what a look's `below` and `above` mean.
+-- The state that all nodes of a UI share.
+-- parts_to_rebuild, views_to_fill: the work for the next update.
+-- nodes_by_path: the newest node of each path. nodes_with_same_path: elements that may have the same path; update() reports those that
+-- still exist.
+-- damage_rects: the areas to draw again, in device pixels. damage_rect_count: the number of areas reported since the last frame.
+-- is_redraw_needed: whether anything may look different.
+-- previous_focus_by_path: for each element that got the focus, the one that had it before.
+-- requested_focus_path: the element that requested the focus. path_to_scroll_into_view: the element that got the focus from the keyboard
+-- and isn't scrolled into view yet.
+-- create_layout_child: returns a node as layouts see it.
+-- overlays: the groups that are drawn above everything else, oldest first. opened_modal_overlay: a modal one that is new since the last
+-- update.
+-- picture_count: the number of groups that are drawn as one picture.
+-- nested_ui_contexts_by_path: the parts that have a ui.persistent_state of their own.
+-- is_root_or_page_rebuilt: whether the root or the page was rebuilt since the last update. resize_count: how often the UI was resized.
+-- page_path: the part with the page. The conditions of a style sheet that depend on the page's width refer to its width.
 --: TreeState = {
 --:   page_path = Optional(String), nested_ui_contexts_by_path = Map(String, elements.NestedUiContext), should_focus_first_element = Boolean, is_root_or_page_rebuilt = Boolean, resize_count = Number,
 --:   picture_count = Number, overlays = List(Node), opened_modal_overlay = Optional(Node), person = elements.UserPreferences, ui_state = persistent_state.UiState, parts_to_rebuild = List(Node),
@@ -71,12 +63,20 @@ Node.__index = Node
 --:   node_count = Number, long_text_nodes = Set(Node), create_layout_child = Function({ Node }, { elements.LayoutChild }), interaction_state = interaction_states.InteractionState,
 --: }
 
--- State of views.
---   items: the existing item nodes, by key. at: the scroll position; place: the same, shared with others. version: the last processed version of the place's
---     changes. first, last: the indexes of the visible items; was_first: the first one that began in the visible area when `reveal` was set.
---   pass: the number of times it was filled. due: it has to be filled again; filling: that is in progress. reveal: the key of an item to scroll into view.
---   sheet, sized: elements.View's holds, and hub.sized, at the time when it got its height. over, under: as in elements.Room. is_moved: it's being placed so that its content stays in place, even beyond its beginning or end. has_gone: it's being filled because it was scrolled.
---   past_end: somebody scrolled a text further than its estimated end; it stays at the end while the lines there turn out higher.
+-- The state of a view.
+-- nodes_by_item_key: the nodes of the items that currently exist.
+-- scroll_anchor: the scroll position. scroll_position: the same, shared with others. scroll_version: the last version of scroll_position
+-- that this view has applied.
+-- first_index, last_index: the visible items. first_index_before_reveal: the first item that started in the visible area when
+-- item_key_to_reveal was set.
+-- fill_count: how often the view was filled. needs_fill: it has to be filled again. is_filling: it's being filled right now.
+-- item_key_to_reveal: the item to scroll into view.
+-- anchored_style_sheet, resize_count_when_sized: the style sheet and the resize_count when the view got its height.
+-- max_overscroll_before, max_overscroll_after: as in elements.AvailableSpace.
+-- is_content_held_in_place: the view is being placed so that its content doesn't move, even beyond its start or end.
+-- is_filled_after_scrolling: it's being filled because the user scrolled.
+-- stays_at_end: the user scrolled a text beyond its estimated end. The view stays at the end while the lines there turn out to be higher
+-- than estimated.
 --: ViewState = {
 --:   selection_frame = Optional(DrawnSelectionFrame), item_height_estimates = item_height_estimates.ItemHeightEstimates, measured_width = Number, stays_at_end = Boolean, anchored_style_sheet = Optional(style_sheets.StyleSheet), resize_count_when_sized = Number,
 --:   max_overscroll_before = Number, max_overscroll_after = Number, is_content_held_in_place = Boolean, is_filled_after_scrolling = Boolean, nodes_by_item_key = Map(String, Node), scroll_anchor = scroll_positions.ScrollAnchor,
@@ -86,10 +86,10 @@ Node.__index = Node
 
 -- Paths and names --------------------------------------------------------------
 
--- An element without a name isn't part of the paths below it, so adding or removing one around other elements doesn't change their
--- identity. Its key is its position among its siblings.
+-- The start of the key of an element without a name, followed by its position among its siblings. Such an element isn't part of the paths
+-- of the elements inside it. So these keep their identity when an unnamed element is added or removed around them.
 local UNNAMED_KEY_PREFIX = "\1"
--- The key of a placeholder for an item that isn't loaded, before its index.
+-- The start of the key of the placeholder for an item that isn't loaded, followed by the item's index.
 local PLACEHOLDER_KEY_PREFIX = "\2"
 
 local function path_component_from_key(key)
@@ -109,16 +109,19 @@ end
 
 -- Nodes --------------------------------------------------------------------------
 
--- The position where something was last drawn.
--- What is drawn over a view while items are chosen with a frame: at: relative to the view.
+-- A selection frame over a view. position: relative to the view.
 --: DrawnSelectionFrame = { position = DrawnPosition, display_list = display_lists.DisplayList }
+-- Where something was last drawn, in logical pixels.
 --: DrawnPosition = { x = Number, y = Number, width = Number, height = Number }
--- State of editable texts. slide: how far the text is scrolled to the left to show the caret, or less than 0 for line numbers; top, bottom: which part of a multiline
--- text is in the node's list. stamp: of the field when the caret was last scrolled into view.
--- aside: the column of the base, if it's shown beside this text (text.comparison): where its text begins, where it ends, and where the column of this text begins.
+-- The columns when a text is shown beside its base (text.comparison). text_x, end_x: where the text of the base starts and where its column
+-- ends. changed_text_x: where the column of the current text starts.
 --: BaseTextColumn = { text_x = Number, end_x = Number, changed_text_x = Number }
--- across: how far a text whose lines aren't wrapped is scrolled sideways; nil: they are.
--- drop: where in the text something that is held over it would be inserted.
+-- The state of a text element with an editor.
+-- drop_byte_offset: where the text that is being dragged over it would be inserted.
+-- hidden_start_width: how far the text is scrolled to the left to show the caret. Negative if there are line numbers beside the text.
+-- horizontal_scroll_position: how far a text without line wrapping is scrolled sideways. nil if lines are wrapped.
+-- first_drawn_y, last_drawn_y: the part of a multiline text that the node's display list contains.
+-- shown_caret_revision: the edit revision when the caret was last scrolled into view.
 --: TextViewState = {
 --:   drop_byte_offset = Optional(Number), hidden_start_width = Number, horizontal_scroll_position = Optional(Number), base_text_column = Optional(BaseTextColumn), first_drawn_y = Number, last_drawn_y = Number,
 --:   shown_caret_revision = Optional(Number),
@@ -143,7 +146,7 @@ local function get_overlay_placement(el)
 	return nil
 end
 
--- Whether an arrangement can ignore this node.
+-- Returns whether layouts ignore this node, because it's drawn above the others.
 local function is_overlay(node)
 	--: is(node, Node)
 	--: returns(Boolean)
@@ -151,7 +154,7 @@ local function is_overlay(node)
 	return get_overlay_placement(node.element) ~= nil or node.element.discriminator == "part" and child ~= nil and is_overlay(child)
 end
 
--- The outermost element with an `is`.
+-- Returns the outermost element with a `control`, which can be the node itself.
 local function find_outermost_control_element(node)
 	--: is(node, Node)
 	--: returns(Optional(Node))
@@ -190,14 +193,14 @@ local function device_rect_from_position(at, scale)
 	--: is(at, DrawnPosition)
 	--: is(scale, Number)
 	--: returns(regions.PixelBounds)
-	-- Drawings can extend one pixel beyond their box if it isn't aligned to pixels.
+	-- Drawings that aren't aligned to pixels can extend one pixel beyond their box.
 	return { floor(at.x * scale) - 2, floor(at.y * scale) - 2, ceil((at.x + at.width) * scale) + 2, ceil((at.y + at.height) * scale) + 2 }
 end
 
--- The maximum number of separate rectangles to draw again; more are combined into one.
+-- The maximum number of separate areas to draw again. If there are more, they are combined into one.
 local MAX_DAMAGE_RECT_COUNT = 64
 
--- Marks this area to be drawn again.
+-- Marks an area to be drawn again.
 local function add_damage(hub, at)
 	--: is(hub, TreeState)
 	--: is(at, DrawnPosition)
@@ -220,7 +223,7 @@ local function create_empty_node_list()
 	return nodes
 end
 
--- path: its identity. name: that of the nearest named element, including itself.
+-- path: identifies the element. name: that of the nearest element with a name, which can be the node itself.
 local function new_node(hub, parent, key, el)
 	--: is(hub, TreeState)
 	--: is(parent, Optional(Node))
@@ -234,16 +237,17 @@ local function new_node(hub, parent, key, el)
 		path = above .. "/" .. path_component_from_key(key)
 		name = path
 	end
-	-- x, y: relative to the parent; y is -huge for an item that exists but isn't visible. given_w, given_h: the available space for
-	-- which w and h were computed, -1 for unlimited; fits: whether they're still valid. narrow, wide: -1 if unknown. sx, sy: the last
-	-- position on the screen. back: what had the focus when a group above the others was opened. part: which part of a drawing was visible.
-	-- Scrolling creates thousands of these, and a table with more than 32 fields takes twice as much memory.
+	-- x, y: relative to the parent. y is -huge for an item that exists but isn't visible.
+	-- measured_for_width, measured_for_height: the available space for which width and height were computed, -1 if unlimited.
+	-- min_content_width, max_content_width: -1 if unknown.
+	-- drawn_x, drawn_y: the last position in the UI, or in the picture that the node is part of.
+	-- Scrolling creates thousands of nodes, and a table with more than 32 fields needs twice as much memory.
 	local node = setmetatable({ tree_state = hub, parent = parent, key = key, path = path, name = name, element = el, children = create_empty_node_list(),
 		x = 0, y = 0, width = 0, height = 0, measured_for_width = -1, measured_for_height = -1, is_size_valid = false, min_content_width = -1, max_content_width = -1, text_layout = nil, display_list = nil,
 		change_reader = nil, view_state = nil, text_view_state = nil, drawn_position = nil, picture = nil, clipped_drawings = nil, fill_number = 0, focus_path_before_overlay = nil, drawn_x = -huge, drawn_y = 0, visible_box = nil }, Node)
 	--: is(node.visible_box, Optional(controls.Box))
 	local before = hub.nodes_by_path[path]
-	-- Usually the old node is removed right after this; update() checks that.
+	-- Usually, the old node is removed right after this. update() checks that.
 	if before then hub.nodes_with_same_path[#hub.nodes_with_same_path + 1] = { older_node = before, newer_node = node } end
 	hub.nodes_by_path[path] = node
 	hub.node_count = hub.node_count + 1
@@ -270,14 +274,14 @@ local function fits_its_content(el)
 	return el.discriminator == "view" and el.should_fit_content == true
 end
 
--- Whether the height of its items affects the layout around it.
+-- Returns whether the height of the view's items can change the layout around the view.
 local function affects_surrounding_layout(el)
 	--: is(el, elements.Element)
 	--: returns(Boolean)
 	return el.discriminator == "view" and (el.should_fit_content or el.reports_content_height) == true
 end
 
--- Marks the view to be filled again. Repeated calls have no further effect.
+-- Marks a view to be filled again.
 local function request_fill(node)
 	--: is(node, Node)
 	--: returns()
@@ -287,18 +291,17 @@ local function request_fill(node)
 	node.tree_state.views_to_fill[#node.tree_state.views_to_fill + 1] = node
 end
 
--- Its size may have changed, and with it those of its ancestors, up to the next view whose size doesn't depend on its
--- content.
+-- Marks the size of a node as outdated, and those of its ancestors up to the next view whose size doesn't depend on its content.
 local function invalidate_size(node)
 	--: is(node, Node)
 	--: returns()
 	node.min_content_width, node.is_size_valid = -1, false
 	if get_overlay_placement(node.element) then return end
-	-- Don't stop at an ancestor that is already marked: a view may have stopped this below its own ancestors earlier.
+	-- Continue even if an ancestor is already marked: the marking may have stopped at a view below it.
 	local above = node.parent
 	while above do
 		local seen = above.view_state
-		-- Changes while a view is being filled are included in the current measurement, so its ancestors stay valid.
+		-- A view that is being filled measures its content anyway, so the sizes of its ancestors stay valid.
 		if seen and seen.is_filling then return end
 		if seen then
 			request_fill(above)
@@ -310,7 +313,7 @@ local function invalidate_size(node)
 	end
 end
 
--- The innermost guest that the element at path is in, the path of its part, and the path from there on.
+-- Returns the innermost nested UI that contains the element at path, the path of its part, and the rest of the path inside of it.
 local function find_nested_ui(hub, path)
 	--: is(hub, TreeState)
 	--: is(path, String)
@@ -322,7 +325,7 @@ local function find_nested_ui(hub, path)
 	return found, at, path:sub(#at + 1)
 end
 
--- Whether an element at path may get the focus because it asks for it.
+-- Returns whether the element at path may get the focus when it requests it.
 local function may_request_focus(hub, path)
 	--: is(hub, TreeState)
 	--: is(path, String)
@@ -331,7 +334,7 @@ local function may_request_focus(hub, path)
 	return not guest or not guest.is_quiet or hub.focused_path ~= nil and text_operations.starts(hub.focused_path, at .. "/")
 end
 
--- The node is now above the others, or no longer is.
+-- Adds a node to the groups that are drawn above everything else, or removes it.
 local function set_overlay_listed(node, up)
 	--: is(node, Node)
 	--: is(up, Boolean)
@@ -399,7 +402,7 @@ end
 
 local apply_element_change
 
--- The node for el at this position: the previous one if it has the same kind and name.
+-- Returns the node for an element at this position: the previous node if it has the same kind and name, otherwise a new one.
 local function reuse_or_create_node(hub, parent, old, key, el)
 	--: is(hub, TreeState)
 	--: is(parent, Optional(Node))
@@ -455,7 +458,7 @@ end
 local function nothing() end
 --: is(nothing, elements.DrawFunction)
 
--- Rebuilds a part.
+-- Creates the content of a part again.
 local function rebuild_part(node)
 	--: is(node, Node)
 	--: returns()
@@ -467,7 +470,7 @@ local function rebuild_part(node)
 		node.change_reader = reader
 	end
 	local result, error_message = change_tracking.track_reads(reader, function() return el.create_element(el.argument) end)
-	-- A window puts a frame around its page, so that isn't always the root.
+	-- The page isn't always the root, because a window puts a frame around it.
 	local is_page = false --: is(is_page, Boolean)
 	if result and result.discriminator == "part" then is_page = result.is_page_root == true and not find_nested_ui(hub, node.path .. "/") else end
 	if is_page then hub.page_path = node.path end
@@ -481,7 +484,7 @@ local function rebuild_part(node)
 	set_children(node, { result })
 end
 
--- before: the state of the view when it used a different place.
+-- before: the state of the view when it had a different scroll position object.
 local function initialize_view_state(node, at, before)
 	--: is(node, Node)
 	--: is(at, scroll_positions.ScrollPosition)
@@ -499,15 +502,16 @@ local function initialize_view_state(node, at, before)
 	end)
 end
 
--- Whether its drawing depends on the status of the element that it belongs to: drawings receive it, and fields show a caret.
+-- Returns whether the drawing depends on the status of the control that it belongs to. Drawings receive this status, and fields show a
+-- caret.
 local function depends_on_control_state(el)
 	--: is(el, elements.Element)
 	--: returns(Boolean)
 	return el.discriminator == "drawing" or el.discriminator == "text" and el.editor ~= nil
 end
 
--- Draws the parts again that show the status of the element at path.
--- active: only those of the view's item with this key.
+-- Marks the drawings that show the status of the element at path to be drawn again.
+-- active: only those of the item with this key.
 local function invalidate_control_state(hub, path, active)
 	--: is(hub, TreeState)
 	--: is(path, Optional(String))
@@ -555,7 +559,7 @@ local function apply_text_change(node, el, old)
 	end
 	if not other then return end
 	node.text_layout = nil
-	-- The size of a single-line field doesn't depend on its text.
+	-- The size of a one-line field doesn't depend on its text.
 	if not el.editor or el.editor ~= old.editor or el.style ~= old.style then invalidate_size(node) end
 end
 
@@ -569,7 +573,8 @@ local function apply_drawing_change(node, el, old)
 	if el.draw ~= old.draw or not are_draw_arguments_equal(el.draw_arguments, old.draw_arguments) then node.display_list = nil end
 end
 
--- Whether a group places its children as before, a part is made as before, or a view shows the same.
+-- Returns whether two elements have the same content: a group lays out its children in the same way, a part is created in the same way, or
+-- a view shows the same items.
 local function is_content_unchanged(el, old)
 	--: is(el, elements.Element)
 	--: is(old, Optional(elements.Element))
@@ -600,12 +605,12 @@ local function apply_view_change(node, el, old)
 	if not seen or seen.scroll_position ~= spot then initialize_view_state(node, spot, seen) end
 	seen = node.view_state
 	if seen and is and was and was.active_item_key ~= is.active_item_key then
-		-- The active item is drawn like a focused one, so both items have to be drawn again.
+		-- The active item looks like a focused element, so draw the old and the new one again.
 		invalidate_control_state(node.tree_state, node.path, was.active_item_key)
 		invalidate_control_state(node.tree_state, node.path, is.active_item_key)
 	end
 	if seen and is and is.active_item_key and was and (was.active_item_key ~= is.active_item_key or was.scroll_request_id ~= is.scroll_request_id) then
-		-- Remember the first item now, because the view may be filled again before the item is revealed.
+		-- Store the first item now, because the view may be filled again before the item is revealed.
 		seen.item_key_to_reveal, seen.first_index_before_reveal = is.active_item_key, seen.first_index
 		for n, child in ipairs(node.children) do
 			if child.y > -1 then
@@ -614,7 +619,7 @@ local function apply_view_change(node, el, old)
 			end
 		end
 	end
-	-- A view that was only moved keeps the user's scroll position. A new one scrolls to its active item.
+	-- A view that only moved keeps the user's scroll position. A new one scrolls to its active item.
 	if seen and is and is.active_item_key and not was and (is.is_focus_requested or is.should_reveal_active_item) then seen.item_key_to_reveal = is.active_item_key end
 	request_fill(node)
 end
@@ -641,7 +646,7 @@ end
 
 
 
--- Processes the change from the element `old` to node.el, which has the same kind; nil: the node is new.
+-- Applies the change from the element `old` to the node's current element, which has the same kind. old: nil if the node is new.
 function apply_element_change(node, old)
 	--: is(node, Node)
 	--: is(old, Optional(elements.Element))
@@ -660,7 +665,7 @@ function apply_element_change(node, old)
 		if not are_group_effects_equal(el.effects, before) then
 			hub.picture_count, hub.is_redraw_needed = hub.picture_count + (el.effects and 1 or 0) - (before and 1 or 0), true
 			if node.drawn_position then add_damage(hub, node.drawn_position) end
-			-- It isn't drawn as one picture any more, or in a different way.
+			-- The group isn't drawn as one picture anymore, or its effects have changed.
 			node.drawn_position, node.display_list = nil, nil
 		end
 		set_children(node, el.children)
@@ -674,7 +679,7 @@ function apply_element_change(node, old)
 	if is and is.is_focus_requested and hub.focused_path ~= node.path and may_request_focus(hub, node.path) then hub.requested_focus_path = node.path end
 end
 
--- The editor of a text element, only if it has several lines.
+-- Returns the editor of a text element if the text can have several lines.
 local function get_multiline_editor(el)
 	--: is(el, elements.Element)
 	--: returns(Optional(text_editor.Editor))
@@ -689,10 +694,9 @@ local function get_long_text_editor(el)
 	return nil
 end
 
--- The width of a caret.
 local CARET_WIDTH_PX = 2
 
--- The layouts of line numbers, by style; cleared when there are too many.
+-- The layouts of line numbers. Cleared when there are too many.
 local line_number_layouts_by_style = weak_map()
 --: LineNumberLayouts = { layout_count = Number, layouts_by_number = Map(Number, text_layouts.Layout) }
 --: is(line_number_layouts_by_style, Map(text_layouts.TextStyle, LineNumberLayouts))
@@ -714,14 +718,14 @@ local function get_line_number_layout(style, number)
 	return layout
 end
 
--- The gap between the line numbers and the text.
+-- Returns the width of the space between the line numbers and the text.
 local function get_line_number_gap(style)
 	--: is(style, text_layouts.TextStyle)
 	--: returns(Number)
 	return ceil(style.size)
 end
 
--- The width of the line numbers beside a text, including the gap.
+-- Returns the width of the line numbers beside a text, including the space after them.
 local function compute_gutter_width(el, on)
 	--: is(el, elements.TextElement)
 	--: is(on, text_editor.Editor)
@@ -730,14 +734,15 @@ local function compute_gutter_width(el, on)
 	if not el.line_number_color then return (comparison or on.folding) and get_line_number_gap(el.style) or 0 end
 	local lines = (piece_tree.measured(on.edited_text.content, piece_tree.lines)[1] or 0) + 1
 	if comparison then lines = max(lines, (piece_tree.measured(comparison.base, piece_tree.lines)[1] or 0) + 1) end
-	-- 8 is one of the widest digits in fonts where the widths differ. At least three digits, so that a short text doesn't move with every tenth line.
+	-- In fonts whose digits differ in width, 8 is one of the widest. Reserve space for at least three digits, so that a short text doesn't
+	-- move at every tenth line.
 	return ceil(get_line_number_layout(el.style, tonumber(("8"):rep(max(3, #("%d"):format(lines)))) or 0).width) + get_line_number_gap(el.style)
 end
 
--- A text and its base are shown side by side if each has space for lines of this many letters.
+-- A text and its base are shown side by side if there is space for this many letters per line in each column.
 local MIN_COLUMN_WIDTH_IN_LETTERS = 80
 
--- Arranges a long text in the width w: next to its line numbers, and next to its base if there is enough space.
+-- Lays out a multiline text for the width w, beside its line numbers, and beside its base if there is enough space.
 local function layout_long_text(node, el, on, w)
 	--: is(node, Node); is(el, elements.TextElement); is(on, text_editor.Editor); is(w, Number)
 	--: returns()
@@ -759,7 +764,7 @@ end
 
 -- Sizes ---------------------------------------------------------------------------
 
--- How much less than its preferred width a text can get before it wraps, because sums of lengths aren't exact.
+-- How much narrower than its preferred width a text can be before it wraps. Sums of widths have rounding errors.
 local WRAP_TOLERANCE_PX = 0.01
 
 local function text_layout(node, el)
@@ -780,7 +785,7 @@ local function text_layout(node, el)
 	return layout
 end
 
--- The children of a node, as an arrangement gets them.
+-- Returns the children of a node as layouts see them.
 local function create_layout_children(node)
 	--: is(node, Node)
 	--: returns(elements.LayoutChildren)
@@ -800,7 +805,7 @@ local function create_layout_children(node)
 	return items
 end
 
--- The first item of a view, created if it doesn't exist.
+-- Returns the first item of a view. Creates its node if necessary.
 local function get_or_create_first_item(node)
 	--: is(node, Node)
 	--: returns(Optional(Node))
@@ -813,13 +818,13 @@ local function get_or_create_first_item(node)
 	local child = reuse_or_create_node(node.tree_state, node, seen.nodes_by_item_key[key], key, el.single_element or elements.create_part(key, el.create_item_element, key))
 	seen.is_filling = filling
 	if not seen.nodes_by_item_key[key] then
-		-- Until it's placed.
+		-- Not visible until the item is placed.
 		seen.nodes_by_item_key[key], child.y, child.fill_number = child, huge, seen.fill_count
 	end
 	return child
 end
 
--- The minimum width, and the preferred width with unlimited space.
+-- Returns the minimum width, and the preferred width without a limit.
 function Node:measure_intrinsic_widths()
 	--: returns(Number, Number)
 	if self.min_content_width >= 0 then return self.min_content_width, self.max_content_width end
@@ -858,7 +863,7 @@ function Node:get_min_and_empty_width()
 	return nil, 0
 end
 
--- The key of the item that has the focus, or contains the focused element.
+-- Returns the key of the item that has the focus or contains the focused element.
 local function find_focused_item_key(node)
 	--: is(node, Node)
 	--: returns(Optional(String))
@@ -867,7 +872,7 @@ local function find_focused_item_key(node)
 	return key_from_path_component(focus:sub(#node.path + 2):match("^[^/]*") or "")
 end
 
--- Whether only a menu of that item, or something else above the others, has the focus. This item can be different from the active one.
+-- Returns whether the focus is in an overlay that belongs to an item, such as its menu. This item can be different from the active one.
 local function is_focus_in_overlay_of_item(node)
 	--: is(node, Node)
 	--: returns(Boolean)
@@ -879,9 +884,10 @@ local function is_focus_in_overlay_of_item(node)
 	return false
 end
 
--- The visible part of the whole, from 0 to 1, by height: that of the items that have been in view is known (ui.item_height_estimates), and the others count as high as those on average, so a
--- few high items among many low ones don't change how large the part is while it moves. Items at the same height form a row, and each of them counts as an equal part of it, so
--- this works for any arrangement that scrolls vertically.
+-- Returns the start and end of the visible part, as fractions of the whole content.
+-- The heights of items that have been visible are known (ui.item_height_estimates). The others count with the average height, so a few high
+-- items among many low ones don't change the size of the visible part during scrolling. Items at the same y form a row and share its height
+-- equally, so this works for every layout that scrolls vertically.
 local function estimate_visible_range(known, nodes, first, count, h)
 	--: is(known, item_height_estimates.ItemHeightEstimates)
 	--: is(nodes, List(Node))
@@ -891,7 +897,7 @@ local function estimate_visible_range(known, nodes, first, count, h)
 	--: returns(Number, Number)
 	local top, bottom = nodes[1], nodes[#nodes]
 	if not top or not bottom then return 0, 1 end
-	-- Each row is as high as the next one is further down; the last one as its highest item.
+	-- A row ends where the next one starts. The height of the last row is that of its highest item.
 	local from, y, height = 1, top.y, 0
 	for n, child in ipairs(nodes) do
 		if child.y ~= y then
@@ -907,16 +913,15 @@ local function estimate_visible_range(known, nodes, first, count, h)
 		if is_start and is_end then return 0, 1 end
 		local part = min(1, h / max(whole, h))
 		if is_end then return 1 - part, 1 end
-		-- Not at the end, so it doesn't say that it is.
+		-- The view isn't at its end, so don't return exactly the end.
 		local start = is_start and 0 or min(max(0, (above - top.y) / whole), 1 - part - 1e-6)
 		return max(0, start), max(0, start) + part
 	end
-	-- Nothing in it has a height.
+	-- No item has a height.
 	return 0, 1
 end
 
--- Places the visible items, and removes those that are no longer visible, except for one with the focus, which has to
--- keep receiving keys.
+-- Places the visible items and removes the others, except for an item with the focus, which must keep receiving keys.
 local function place_view_items(node, seen, el)
 	--: is(node, Node)
 	--: is(seen, ViewState)
@@ -932,7 +937,7 @@ local function place_view_items(node, seen, el)
 		--: is(key, String)
 		--: returns(Node)
 		local child = reuse_or_create_node(hub, node, seen.nodes_by_item_key[key], key, el.single_element or elements.create_part(key, item, key))
-		-- It's only visible if it gets placed below.
+		-- Not visible unless the item is placed below.
 		seen.nodes_by_item_key[key], child.y = child, huge
 		return child
 	end
@@ -955,7 +960,7 @@ local function place_view_items(node, seen, el)
 	--: is(items, elements.LayoutChildren)
 	local room = { width = node.width, height = node.height, is_right_to_left = hub.person.is_right_to_left, horizontal_scroll_position = at.horizontal_offset_px, max_overscroll_before = seen.is_content_held_in_place and huge or seen.max_overscroll_before, max_overscroll_after = seen.is_content_held_in_place and huge or seen.max_overscroll_after }
 	--: is(room, elements.AvailableSpace)
-	-- If the item at the scroll position no longer exists, the one that replaced it goes to the same position.
+	-- If the item at the scroll position doesn't exist anymore, the item that replaced it takes its position.
 	local index, stays = at.item_index, source.find_scroll_anchor
 	if stays then
 		local other, is_start = stays(at.item_key or "")
@@ -964,7 +969,7 @@ local function place_view_items(node, seen, el)
 		elseif other then at = { item_key = other, item_index = index, item_offset_px = there and there.y > -huge and there.y < huge and there.y or at.item_offset_px, horizontal_offset_px = at.horizontal_offset_px } end
 		index = at.item_index
 	end
-	-- Until its new index is known, use the old one.
+	-- Use the previous index until the new one is known.
 	if at.item_key then index = source.find_index_of(at.item_key) or index end
 	local first, offset = el.scrolling_layout.place_visible_items(items, room, max(1, min(index, count)), at.item_offset_px)
 	local shown, i = create_empty_node_list(), first
@@ -980,8 +985,8 @@ local function place_view_items(node, seen, el)
 	if #shown == 0 then seen.last_index = first - 1 end
 	node.children, seen.first_index, seen.item_count = shown, first, count
 	if el.anchored_style_sheet then
-		-- Once the user has scrolled past this extra space, it's removed. If content only grows temporarily, such as a line whose title is being
-		-- edited, the space stays, otherwise the lines would move at the end of that.
+		-- The extra space is removed as soon as the user has scrolled past it. It isn't removed when the content grows, because the content
+		-- may shrink again, such as when the title of a card is edited, and the items would then move.
 		local bottom, over = 0, first == 1 and offset - (el.scrolling_layout.leading_space_px or 0) or -huge
 		for _, child in ipairs(shown) do bottom = max(bottom, child.y + child.height) end
 		local under = over < 0 and seen.last_index == count and max(0, node.height - bottom - (el.scrolling_layout.trailing_space_px or 0)) or 0
@@ -990,9 +995,9 @@ local function place_view_items(node, seen, el)
 	seen.is_filled_after_scrolling = false
 	local focused, is = find_focused_item_key(node), el.control
 	local on_it = not is_focus_in_overlay_of_item(node) and focused or nil
-	-- The item that keeps its position when others change: the active one if it's visible, or the focused one, or else the first whose start
-	-- is visible. One that begins above may still grow, which must not move what is below it. Fractions of a pixel, which a page
-	-- can't scroll by, are ignored.
+	-- Choose the item that keeps its position when others change: the active item if it's visible, otherwise the focused one, otherwise the
+	-- first one whose start is visible. An item that starts above the visible area could still grow, and the items below it must not move
+	-- then. Ignore fractions of a pixel, because a page can't scroll by them.
 	local hold, is_active = 1, false
 	for n, child in ipairs(shown) do
 		if child.y > -1 then
@@ -1002,13 +1007,14 @@ local function place_view_items(node, seen, el)
 	end
 	local line = shown[hold]
 	for n, child in ipairs(shown) do
-		-- If several are side by side, prefer the previous one, so that switching to fewer columns and back restores the position.
+		-- If several items are side by side, prefer the previous anchor, so that the position is restored when the number of columns
+		-- changes and changes back.
 		local is_whole = child.y > -1 and child.y + child.height < node.height + 1
 		if is_whole and is and is.active_item_key == child.key then hold, is_active = n, true
 		elseif not is_active and (is_whole and on_it == child.key or line and child.key == at.item_key and child.y == line.y) then hold = n end
 	end
 	local held = shown[hold]
-	-- Without a key, the index is used.
+	-- An item without a key is identified by its index.
 	seen.scroll_anchor = { item_key = held and held.key:sub(1, 1) ~= PLACEHOLDER_KEY_PREFIX and held.key or nil, item_index = first + hold - 1, item_offset_px = held and held.y or offset, horizontal_offset_px = room.horizontal_scroll_position }
 	spot:set_scroll_anchor(seen.scroll_anchor)
 	if focused then
@@ -1024,7 +1030,7 @@ local function place_view_items(node, seen, el)
 	local bar = el.scroll_bar_state
 	if bar then
 		bar.changes:read("wanted")
-		-- Another width wraps the items anew.
+		-- Items wrap differently in another width.
 		if seen.measured_width ~= node.width then seen.item_height_estimates, seen.measured_width = item_height_estimates.new(), node.width end
 		bar:set_visible_range(node.path, estimate_visible_range(seen.item_height_estimates, shown, first, count, node.height))
 	end
@@ -1041,7 +1047,7 @@ local function fill_view(node)
 	--: returns()
 	local el, seen, reader, hub = node.element, node.view_state, node.change_reader, node.tree_state
 	if el.discriminator ~= "view" or not seen or not reader then return end
-	-- Nodes that are created below don't need to be marked again.
+	-- Nodes that are created below don't have to be marked again.
 	seen.needs_fill, seen.is_filling, hub.is_redraw_needed = true, true, true
 	local filled, error_message = change_tracking.track_reads(reader, function()
 		place_view_items(node, seen, el)
@@ -1051,7 +1057,8 @@ local function fill_view(node)
 	seen.needs_fill, seen.is_filling = false, false
 end
 
--- Scrolls so that the item with this key begins at offset, and notifies others that share the place. x: nil: unchanged.
+-- Scrolls so that the item with this key starts at offset, and notifies the others that share the scroll position.
+-- x: the horizontal position. nil: unchanged.
 local function set_scroll_anchor(node, seen, key, index, offset, x)
 	--: is(node, Node)
 	--: is(seen, ViewState)
@@ -1063,7 +1070,7 @@ local function set_scroll_anchor(node, seen, key, index, offset, x)
 	local at = { item_key = key, item_index = index, item_offset_px = offset, horizontal_offset_px = x or seen.scroll_anchor.horizontal_offset_px }
 	--: is(at, scroll_positions.ScrollAnchor)
 	local spot = seen.scroll_position
-	-- It's filled right here, so its own notification can be skipped.
+	-- The view is filled right here, so skip its own notification.
 	seen.scroll_anchor, seen.needs_fill, seen.is_filled_after_scrolling, seen.stays_at_end = at, true, true, false
 	spot:set_scroll_anchor(at)
 	spot.changes:record_change("")
@@ -1071,7 +1078,7 @@ local function set_scroll_anchor(node, seen, key, index, offset, x)
 	fill_view(node)
 end
 
--- Scrolls as little as necessary to show the item with this key.
+-- Scrolls as little as possible to make the item with this key visible.
 local function scroll_item_into_view(node, key)
 	--: is(node, Node)
 	--: is(key, String)
@@ -1085,20 +1092,20 @@ local function scroll_item_into_view(node, key)
 	local first = seen.first_index_before_reveal or seen.first_index
 	seen.first_index_before_reveal = nil
 	if index <= first or child and child.y > -huge and child.y < 0 then
-		-- If it's the first item, include the space above it.
+		-- Include the space above the first item.
 		return set_scroll_anchor(node, seen, key, index, index == 1 and huge or 0)
 	end
-	-- Its height is only known once it exists. Assume that of another item, and correct it afterwards if necessary.
+	-- The height of an item is only known once it exists. Assume the height of another item, and correct the position afterwards.
 	local other_node = node.children[#node.children]
 	set_scroll_anchor(node, seen, key, index, node.height - (other_node and other_node.height or 1))
 	local found = seen.nodes_by_item_key[key]
 	if found and found.y + found.height ~= node.height then
-		-- If it's higher than the view, show its start.
+		-- If the item is higher than the view, show its start.
 		set_scroll_anchor(node, seen, key, index, max(0, node.height - found.height))
 	end
 end
 
--- Scrolls to this fraction of the whole (extent). The heights there are only known once the view is filled.
+-- Scrolls to a fraction of the whole content. The heights there are only known once the view is filled.
 local function scroll_view_to_fraction(node, from)
 	--: is(node, Node)
 	--: is(from, Number)
@@ -1108,14 +1115,14 @@ local function scroll_view_to_fraction(node, from)
 	local whole = seen.item_height_estimates:estimate_total_height()
 	local at, inside = seen.item_height_estimates:find_item_at_height(from * (whole or 0))
 	if from > 0 and whole and at and inside then
-		-- As extent measures it. Whether this is the end shows when it's filled.
+		-- Uses the same estimate as estimate_visible_range. Filling the view shows whether this is the end.
 		return set_scroll_anchor(node, seen, el.item_source.find_key_at(at), at, -inside)
 	end
 	local index = min(seen.item_count, floor(from * seen.item_count) + 1)
 	set_scroll_anchor(node, seen, el.item_source.find_key_at(index), index, from == 0 and huge or 0)
 	if from == 0 then return end
 	local top = node.children[1]
-	-- If it didn't get that far, this is the end.
+	-- The view didn't get that far, so this is the end.
 	if not top or top.y ~= 0 then return end
 	local row, high = 0, top.height
 	for _, child in ipairs(node.children) do
@@ -1129,7 +1136,7 @@ local function scroll_view_to_fraction(node, from)
 	if hidden > 0 then set_scroll_anchor(node, seen, top.key, seen.first_index, -hidden * high) end
 end
 
--- Whether the caret is in this node and visible there. In the last line it is right at the edge, and sums of heights aren't exact.
+-- Returns whether the caret is in this node and visible. At the last line it's exactly at the edge, so allow for rounding errors.
 local function is_caret_visible_in_node(self)
 	--: is(self, Node)
 	--: returns(Boolean)
@@ -1186,13 +1193,13 @@ function Node:measure(w, h)
 		local new_h = h or fits_its_content(el) and huge or 0
 		if seen and holds then
 			local by, top = old_h - new_h, self.children[1]
-			-- A text whose beginning is visible keeps showing it: nothing would tell that its first lines are hidden.
-			-- Neither do rows keep their place for the pointer while a field beside them, such as the one of a search, gets what is typed.
+			-- A text whose start is visible keeps its start visible, because nothing would show that its first lines are hidden. Rows also
+			-- don't keep their position under the pointer while the user types in a field beside them, such as a search field.
 			local focused = self.tree_state.focused_path and self.tree_state.nodes_by_path[self.tree_state.focused_path]
 			local is_led = focused ~= nil and get_multiline_editor(focused.element) ~= nil and not is_node_inside(focused, self)
 			local is_start = (el.single_element ~= nil or is_led and seen.first_index == 1) and top ~= nil and top.y >= 0
 			if by ~= 0 and not is_start and self.tree_state.is_root_or_page_rebuilt and seen.anchored_style_sheet == holds and seen.resize_count_when_sized == self.tree_state.resize_count then
-				-- First apply the changes in its content with the previous height.
+				-- Apply the changes of the content with the previous height first.
 				fill_view(self)
 				if is_caret_visible_in_node(self) then self.tree_state.path_to_scroll_into_view = self.tree_state.focused_path end
 				self.height, seen.is_content_held_in_place = new_h, true
@@ -1216,6 +1223,7 @@ function Node:measure(w, h)
 	return self.width, self.height
 end
 
+-- Returns the height of the content if all of it is visible and lower than the node, or nil.
 function Node:get_content_height()
 	--: returns(Optional(Number))
 	local el, seen, last = self.element, self.view_state, self.children[#self.children]
@@ -1241,10 +1249,9 @@ end
 
 -- UI ------------------------------------------------------------------------------
 
--- A drawing, and its visible area in device pixels.
--- Rounded corners that clip the content of an element. around: the next enclosing ones.
+-- The rounded corners of an element that clip its content. enclosing_clip: the next rounded corners around it.
 --: RoundedClip = { x = Number, y = Number, width = Number, height = Number, corner_radius_px = Number, enclosing_clip = Optional(RoundedClip) }
--- list: `of` after clipping. x, y: where that is drawn.
+-- A display list after clipping. x, y: the position of the clip shape, relative to the display list.
 --: ClippedDrawing = { unclipped_list = display_lists.DisplayList, x = Number, y = Number, width = Number, height = Number, corner_radius_px = Number, clipped_list = display_lists.DisplayList }
 --: PlacedDisplayList = { x = Number, y = Number, display_list = display_lists.DisplayList, clip_left_px = Number, clip_top_px = Number, clip_right_px = Number, clip_bottom_px = Number }
 
@@ -1266,21 +1273,25 @@ function M.new(options)
 	return setmetatable({ tree_state = hub, root = root, width = options.width, height = options.height }, UI)
 end
 
+-- Must be called when the UI isn't used anymore. Otherwise everything that its parts have read keeps notifying them, and keeps them in
+-- memory.
 function UI:close() remove_node(self.root) end
 
 function UI:resize(width, height, scale)
 	--: is(scale, Number)
 	--: returns()
 	local hub = self.tree_state
-	-- One to the same size doesn't reach the views inside, as nothing is measured again.
+	-- If the size is the same, nothing is measured again, so the views inside don't notice.
 	if width ~= self.width or height ~= self.height then hub.resize_count = hub.resize_count + 1 end
 	local by_w = width - self.width
 	self.width, self.height, hub.scale, hub.is_redraw_needed = width, height, scale, true
-	-- What is beside the page keeps its width until it has been arranged again.
+	-- Content beside the page keeps its width until the next layout.
 	hub.interaction_state:set_width(hub.interaction_state.width + by_w)
 	hub.damage_rects = { { 0, 0, ceil(width * scale), ceil(height * scale) } }
 end
 
+-- Returns the messages of the errors since the last call: a part that failed and still shows its previous content, or two elements with the
+-- same name.
 function UI:take_errors()
 	local errors, none = self.tree_state.errors, {}
 	--: is(none, List(String))
@@ -1288,7 +1299,7 @@ function UI:take_errors()
 	return errors
 end
 
--- Whether its content is never drawn outside of it.
+-- Returns whether an element clips everything that is drawn inside of it.
 local function clips_its_content(el)
 	--: is(el, elements.Element)
 	--: returns(Boolean)
@@ -1296,6 +1307,7 @@ local function clips_its_content(el)
 	return el.discriminator == "view" or el.discriminator == "group" and el.clip_border ~= nil
 end
 
+-- Sets whether the window has the keyboard focus.
 function UI:set_active(is_active)
 	--: is(is_active, Boolean)
 	--: returns()
@@ -1303,7 +1315,7 @@ function UI:set_active(is_active)
 	invalidate_control_state(self.tree_state, self.tree_state.focused_path)
 end
 
--- The names of all enclosing elements of path, including itself, up to a group above the others.
+-- Returns the paths of an element and all elements around it, up to an overlay.
 local function list_enclosing_paths(hub, path)
 	--: is(hub, TreeState)
 	--: is(path, Optional(String))
@@ -1318,7 +1330,7 @@ local function list_enclosing_paths(hub, path)
 	return names
 end
 
--- Those of the names that are in the part at this path, from there on.
+-- Returns those of the paths that are inside the part at this path, relative to it.
 local function set_of_paths_inside(names, at)
 	--: is(names, interaction_states.PathSet)
 	--: is(at, String)
@@ -1328,7 +1340,8 @@ local function set_of_paths_inside(names, at)
 	return out
 end
 
--- over, held: the innermost hovered and pressed elements, whether or not they react to it.
+-- Sets the hovered and the pressed control. innermost_hovered_path, innermost_pressed_path: the innermost elements there, which don't have
+-- to react to the pointer.
 function UI:set_pointer_state(hovered_path, pressed_path, innermost_hovered_path, innermost_pressed_path)
 	--: is(hovered_path, Optional(String))
 	--: is(pressed_path, Optional(String))
@@ -1351,7 +1364,7 @@ function UI:set_pointer_state(hovered_path, pressed_path, innermost_hovered_path
 	end
 end
 
--- The nearest element at or around path that can have the focus.
+-- Returns the path of the nearest element that can have the focus, which can be the element at path itself.
 local function find_focusable_ancestor(hub, path)
 	--: is(hub, TreeState)
 	--: is(path, String)
@@ -1366,7 +1379,7 @@ local function find_focusable_ancestor(hub, path)
 	return nil
 end
 
--- Tells ui.interaction_state which element has the focus.
+-- Updates which element has the focus in ui.interaction_state.
 local function update_interaction_focus(hub)
 	--: is(hub, TreeState)
 	--: returns()
@@ -1391,6 +1404,7 @@ local function refill_views_around(hub, old)
 	end
 end
 
+-- Moves the focus. path: nil removes it. is_by_keyboard: whether the element shows that it has the focus, and is scrolled into view.
 function UI:set_focus(path, is_by_keyboard)
 	--: is(path, Optional(String))
 	--: is(is_by_keyboard, Boolean)
@@ -1430,7 +1444,7 @@ local function report_duplicate_names(hub)
 	end
 end
 
--- Scrolls the enclosing views as little as necessary to show the part of node that begins at y and is h high.
+-- Scrolls the views around a node as little as possible to make the part of the node from y with the height h visible.
 local function scroll_ancestors_to_show(node, y, h)
 	--: is(node, Node)
 	--: is(y, Number)
@@ -1447,7 +1461,7 @@ local function scroll_ancestors_to_show(node, y, h)
 			local by = 0
 			if y + h > above.height then by = above.height - y - h end
 			if y + by < 0 then by = -y end
-			-- After a jump into another part, what is around it is seen, too.
+			-- After a jump to a distant part, center it, so that its surroundings are visible too.
 			if abs(by) > above.height / 2 and h < above.height then by = (above.height - h) / 2 - y end
 			if by ~= 0 then
 				set_scroll_anchor(above, seen, seen.scroll_anchor.item_key, seen.scroll_anchor.item_index, seen.scroll_anchor.item_offset_px + by)
@@ -1458,7 +1472,7 @@ local function scroll_ancestors_to_show(node, y, h)
 	end
 end
 
--- How wide the lines of a text are that are laid out, and the room for them.
+-- Returns the width of the widest line that is laid out, and the space for the lines.
 local function measure_visible_line_width(node, on)
 	--: is(node, Node); is(on, text_editor.Editor)
 	--: returns(Number, Number)
@@ -1467,7 +1481,7 @@ local function measure_visible_line_width(node, on)
 	return widest + CARET_WIDTH_PX, max(1, node.width - ((typing.horizontal_scroll_position or 0) - typing.hidden_start_width))
 end
 
--- Scrolls a text whose lines aren't wrapped sideways. How far is known from the lines that are laid out. Returns whether it moved.
+-- Scrolls a text without line wrapping sideways. The width is only known for the lines that are laid out. Returns whether the text moved.
 local function scroll_text_sideways(node, on, across)
 	--: is(node, Node); is(on, text_editor.Editor); is(across, Number)
 	--: returns(Boolean)
@@ -1481,7 +1495,7 @@ local function scroll_text_sideways(node, on, across)
 	node.tree_state.is_redraw_needed = true
 	return true
 end
--- Does what the bar for scrolling sideways asks for, and tells it which part is visible.
+-- Applies the position that the horizontal scroll bar requests, and tells the scroll bar which part is visible.
 local function sync_horizontal_scroll_bar(node, on)
 	--: is(node, Node); is(on, text_editor.Editor)
 	--: returns()
@@ -1491,7 +1505,7 @@ local function sync_horizontal_scroll_bar(node, on)
 	local wanted, across = bar.requested_visible_start, get_text_view_state(node).horizontal_scroll_position
 	bar.requested_visible_start = nil
 	if not across then return bar:set_visible_range(node.path, 0, 1) end
-	-- Lines that were wider can be gone.
+	-- Wider lines may not exist anymore.
 	width = max(width, across + room)
 	if wanted then
 		scroll_text_sideways(node, on, wanted * width)
@@ -1500,7 +1514,7 @@ local function sync_horizontal_scroll_bar(node, on)
 	bar:set_visible_range(node.path, across / width, (across + room) / width)
 end
 
--- So that the caret is visible, with some letters beside it.
+-- Scrolls sideways so that the caret is visible with some letters beside it.
 local function scroll_caret_into_view_sideways(node, on)
 	--: is(node, Node); is(on, text_editor.Editor)
 	--: returns()
@@ -1519,7 +1533,7 @@ local function get_caret_revision(el)
 	return nil
 end
 
--- Scrolls to the caret after it has moved, and to an element that got the focus by keyboard.
+-- Scrolls to the caret after it has moved, and to an element that got the focus from the keyboard.
 local function scroll_focus_into_view(hub)
 	--: is(hub, TreeState)
 	--: returns()
@@ -1531,7 +1545,7 @@ local function scroll_focus_into_view(hub)
 		if on and on.wants_sight then
 			on.wants_sight = false
 			local _, y, h = on:caret_rect()
-			-- With some of what is around it.
+			-- Include some of the surroundings.
 			if y and h then
 				scroll_ancestors_to_show(long, y - 3 * h, 7 * h)
 				scroll_caret_into_view_sideways(long, on)
@@ -1555,7 +1569,7 @@ local function scroll_focus_into_view(hub)
 	end
 end
 
--- The visible part of a node, from top to bottom; nil if none is.
+-- Returns the top and bottom of the visible part of a node, or nil if it isn't visible.
 local function get_visible_vertical_range(node)
 	--: is(node, Node)
 	--: returns(Optional(Number), Optional(Number))
@@ -1573,12 +1587,12 @@ local function get_visible_vertical_range(node)
 	return top, bottom
 end
 
--- Long texts are only laid out where they are visible, which can change their height and which part is visible. Returns whether that happened.
+-- Lays out the visible parts of long texts. This can change their height, and so which part is visible. Returns whether it did.
 local function layout_visible_long_texts(hub)
 	--: is(hub, TreeState)
 	--: returns(Boolean)
 	local is_other, longs = false, {} --: is(longs, List(Node))
-	-- The loop can add more of them by scrolling.
+	-- Scrolling in the loop can add more nodes.
 	for node in pairs(hub.long_text_nodes) do longs[#longs + 1] = node end
 	for _, node in ipairs(longs) do
 		local on = hub.nodes_by_path[node.path] == node and node.parent and get_long_text_editor(node.element)
@@ -1596,7 +1610,7 @@ local function layout_visible_long_texts(hub)
 			else
 				is_other, node.display_list = true, nil
 				invalidate_size(node)
-				-- If the view keeps a different item in place, this one's position doesn't need correction.
+				-- If the view keeps a different item in place, this item's position doesn't need a correction.
 				if view and seen and seen.stays_at_end then
 					set_scroll_anchor(view, seen, seen.scroll_anchor.item_key, seen.scroll_anchor.item_index, -huge)
 					seen.stays_at_end = true
@@ -1609,7 +1623,7 @@ local function layout_visible_long_texts(hub)
 	return is_other
 end
 
--- The position of a node in the UI, even if it hasn't been drawn there yet; nil if it isn't visible.
+-- Returns the box of a node in the UI, even if it hasn't been drawn there yet, or nil if it isn't visible.
 local function compute_node_box(node)
 	--: is(node, Node)
 	--: returns(Optional(controls.Box))
@@ -1641,8 +1655,8 @@ local function place_overlays(self)
 	end
 end
 
--- The focusable elements in node, in the order of the description, except for those in groups above the others.
--- Adds the elements where Tab stops, and in any case the one with the path focus.
+-- Adds the paths of the elements in a node where Tab stops, in the order of the description, except for those in overlays. Always adds the
+-- path `focus`.
 local function collect_tab_stops(node, found, focus)
 	--: is(node, Node)
 	--: is(found, List(String))
@@ -1662,7 +1676,7 @@ local function blocks_outside_input(top)
 	return above ~= nil and above.on_outside_press ~= nil or is ~= nil and is.is_modal == true
 end
 
--- The newest group above the others that blocks everything outside of it.
+-- Returns the newest overlay that blocks the input for everything outside of it.
 function UI:find_blocking_overlay()
 	--: returns(Optional(Node))
 	local tops = self.tree_state.overlays
@@ -1673,7 +1687,7 @@ function UI:find_blocking_overlay()
 	return nil
 end
 
--- Whether the user can currently interact with it.
+-- Returns whether the user can currently interact with a node.
 function UI:is_node_reachable(node)
 	--: is(node, Node)
 	--: returns(Boolean)
@@ -1681,7 +1695,7 @@ function UI:is_node_reachable(node)
 	return not top or is_node_inside(node, top)
 end
 
--- The first focusable element in the group with `begins`, or else in the whole UI.
+-- Returns the first focusable element of the group with `has_initial_focus`, or else of the whole UI.
 local function find_initial_focus(root)
 	--: is(root, Node)
 	--: returns(Optional(String))
@@ -1702,16 +1716,16 @@ local function find_initial_focus(root)
 	return found[1]
 end
 
--- The maximum number of update rounds, because parts can invalidate others while they're being made.
+-- Parts can invalidate other parts while they are created, so updates are repeated, but only this many times.
 local MAX_UPDATE_ROUND_COUNT = 10
 
--- Processes requests that were made while handling an event (ui.item_queries). For ui.input, and other code that dispatches presses.
+-- Processes the item queries (ui.item_queries) that were made while an event was handled. Must be called by code that handles events.
 function UI:process_item_queries()
 	self.tree_state.ui_state:get_item_query_queue():process_queries()
 	for _, guest in pairs(self.tree_state.nested_ui_contexts_by_path) do guest.item_query_queue:process_queries() end
 end
 
--- As ui.timer's run, for all timers in this UI.
+-- Runs the due timers of this UI and its nested UIs. Returns when the next one is due, as TimerQueue:run_due_timers does.
 function UI:run_due_timers(now)
 	--: is(now, Number)
 	--: returns(Optional(Number))
@@ -1724,7 +1738,7 @@ function UI:run_due_timers(now)
 	return least
 end
 
--- What the page and the guests know of their size, and what guests want of the focus.
+-- Updates what the page and the nested UIs know about their size, and applies the focus requests of nested UIs.
 local function update_nested_uis(hub)
 	--: is(hub, TreeState)
 	--: returns()
@@ -1735,7 +1749,7 @@ local function update_nested_uis(hub)
 		if node and state.width ~= node.width then state:set_width(node.width) end
 		local wants = state.requested_focus_path
 		state.requested_focus_path = nil
-		-- "": the first element in the guest that can have the focus.
+		-- An empty path stands for the first focusable element of the nested UI.
 		if wants == "" then
 			local inside = {} --: is(inside, List(String))
 			if node then collect_tab_stops(node, inside, nil) end
@@ -1746,13 +1760,14 @@ local function update_nested_uis(hub)
 	end
 end
 
+-- Rebuilds and lays out everything that has changed.
 function UI:update()
 	local hub, root = self.tree_state, self.root
 	for _ = 1, MAX_UPDATE_ROUND_COUNT do
 		while #hub.parts_to_rebuild > 0 do
 			local waiting = hub.parts_to_rebuild
 			hub.parts_to_rebuild = {}
-			-- From the outside in, because rebuilding a part can remove or rebuild those inside it.
+			-- Start with the outer parts, because rebuilding a part can remove or rebuild those inside it.
 			table.sort(waiting, function(a, b)
 				--: is(a, Node)
 				--: is(b, Node)
@@ -1765,7 +1780,7 @@ function UI:update()
 		end
 		root:measure(self.width, self.height)
 		place_overlays(self)
-		-- Views that weren't filled by the layout above.
+		-- Fill the views that the layout above didn't fill.
 		local unfilled = hub.views_to_fill
 		if #unfilled > 0 then hub.views_to_fill = {} end
 		for _, node in ipairs(unfilled) do
@@ -1817,7 +1832,7 @@ end
 
 -- Drawing -----------------------------------------------------------------------------
 
--- Whether owner is the active item of the focused view.
+-- Returns whether a node is the active item of the focused view.
 local function is_active_item(hub, owner)
 	--: is(hub, TreeState)
 	--: is(owner, Node)
@@ -1854,7 +1869,7 @@ local function draw_drop_position(list, node, el, on, left)
 	if x and y and h then draw_caret(list, el, x + left, y, h, el.caret_color or el.color) end
 end
 
--- The layouts of signs for whole lines: for added and removed ones, and the number of folded ones.
+-- The layouts of the signs beside whole lines: those for added and removed lines, and the number of folded lines.
 local sign_layouts_by_style = weak_map()
 --: is(sign_layouts_by_style, Map(text_layouts.TextStyle, Map(String, text_layouts.Layout)))
 local function get_sign_layout(style, text)
@@ -1867,24 +1882,24 @@ local function get_sign_layout(style, text)
 	return layout
 end
 
--- dx: how far to the right of where they say they are.
+-- dx: how far to the right of their coordinates the rectangles are drawn.
 local function draw_selection(list, el, rects, dx)
 	--: is(list, display_lists.DisplayList); is(el, elements.TextElement); is(rects, List(text_layouts.Rect)); is(dx, Number)
 	--: returns()
 	local edge = el.selection_outline_color
-	-- All of it first, so that nothing is between the lines of one selection.
+	-- Draw the whole outline first, so that it doesn't separate the lines of one selection.
 	if edge then for _, r in ipairs(rects) do list:fill(r.x + dx - 1, r.y - 1, r.w + 2, r.h + 2, edge) end end
 	for _, r in ipairs(rects) do list:fill(r.x + dx, r.y, r.w, r.h, el.selection_color or el.color) end
 end
 
--- In the middle of the gap beside the text.
+-- Centered in the space beside the text.
 local function compute_sign_x(el, sign, left)
 	--: is(el, elements.TextElement); is(sign, text_layouts.Layout); is(left, Number)
 	--: returns(Number)
 	return left - (get_line_number_gap(el.style) + sign.width) / 2
 end
 
--- top, ascent: of the line that it belongs to.
+-- top, ascent: those of the line of text.
 local function draw_line_number(list, el, number, left, top, ascent, color)
 	--: is(list, display_lists.DisplayList); is(el, elements.TextElement); is(number, Number); is(left, Number); is(top, Number); is(ascent, Number)
 	--: is(color, Number)
@@ -1894,7 +1909,6 @@ local function draw_line_number(list, el, number, left, top, ascent, color)
 	list:text(digits, left - get_line_number_gap(el.style) - digits.width, top + ascent - (line and line.ascent or 0), color, nil, el.text_halo)
 end
 
--- Draws the background of a removed row.
 local function draw_removed_row_background(list, node, row, left, mild)
 	--: is(list, display_lists.DisplayList); is(node, Node); is(row, text_editor.ShownRow); is(left, Number); is(mild, code_colors.DiffBackgroundColors)
 	--: returns()
@@ -1933,11 +1947,12 @@ local function draw_removed_row(list, node, el, row, left)
 	end
 end
 
--- The kinds of problems differ in the line below them and not only in color: a wave for a mistake, dashes for a doubt, dots for a hint.
+-- Underlines a problem. The kinds of problems differ not only in color but also in the line: a wave for a mistake, dashes for a doubt, dots
+-- for a hint.
 local function draw_problem_underline(list, kind, x, y, w, color)
 	--: is(list, display_lists.DisplayList); is(kind, String); is(x, Number); is(y, Number); is(w, Number); is(color, Number)
 	--: returns()
-	-- Something without a width, such as the end of a line, is still seen.
+	-- Make problems without a width visible, such as one at the end of a line.
 	w = max(w, 6)
 	local at = 0
 	if kind == "mistake" then
@@ -1958,7 +1973,8 @@ local function draw_problem_underline(list, kind, x, y, w, color)
 	end
 end
 
--- What is folded, and, while the pointer is over the text, what can be. inside: for what is within the lines; list: for the signs beside them.
+-- Draws the signs for folded lines, and for lines that can be folded while the pointer is over the text. inside: receives what is drawn
+-- within the lines. list: receives the signs beside the lines.
 local function draw_fold_signs(list, inside, node, el, on, first, last, left, gutter)
 	--: is(inside, display_lists.DisplayList); is(gutter, Number)
 	--: is(list, display_lists.DisplayList); is(node, Node); is(el, elements.TextElement); is(on, text_editor.Editor); is(first, Number); is(last, Number)
@@ -1972,7 +1988,7 @@ local function draw_fold_signs(list, inside, node, el, on, first, last, left, gu
 	for _, fold_mark in ipairs(on:fold_marks(first, last)) do
 		if fold_mark.is_folded then
 			local dots = get_sign_layout(el.style, "⋯")
-			-- An eighth of the text's color, so that it's seen on any background.
+			-- One eighth of the text color, so that it's visible on every background.
 			inside:round_rect(fold_mark.x + left, fold_mark.y + 1, fold_mark.w, fold_mark.h - 2, 3, el.color % 0x1000000 + 0x20000000)
 			inside:text(dots, fold_mark.x + left + (fold_mark.w - dots.width) / 2, fold_mark.y, el.color, nil, el.text_halo)
 		end
@@ -1983,13 +1999,14 @@ local function draw_fold_signs(list, inside, node, el, on, first, last, left, gu
 	end
 end
 
--- Beside the lines that differ from an earlier version. Their shapes differ as well as their colors: a line for what was added, one with gaps for what was changed, and one across where something was removed.
+-- The marks beside lines that differ from an earlier version. They differ in shape as well as in color: a solid line for added lines, a
+-- dashed one for changed lines, and a horizontal one where lines were removed.
 local CHANGE_MARK_WIDTH_PX, CHANGE_MARK_DASH_PX, CHANGE_MARK_GAP_PX = 3, 5, 3
 local function draw_change_marks(list, el, on, first, last, gutter)
 	--: is(list, display_lists.DisplayList); is(el, elements.TextElement); is(on, text_editor.Editor); is(first, Number); is(last, Number); is(gutter, Number)
 	--: returns()
 	local by_kind = code_colors.get_change_mark_colors(el.color)
-	-- Between the numbers and the signs for folding; without these, in the space beside the text.
+	-- Between the line numbers and the signs for folding. Without line numbers, in the space beside the text.
 	local x = gutter > 0 and gutter - get_line_number_gap(el.style) + 1 or -2 * CHANGE_MARK_WIDTH_PX
 	for _, change_mark in ipairs(on:change_marks(first, last)) do
 		if change_mark.change_category == "removed" then list:fill(x, max(0, change_mark.y - 1), 3 * CHANGE_MARK_WIDTH_PX, 2, by_kind.removed)
@@ -2004,14 +2021,14 @@ local function draw_change_marks(list, el, on, first, last, gutter)
 	end
 end
 
--- For signs that stand for something in the text, such as a space.
+-- Returns the color for signs that represent characters of the text, such as spaces.
 local function set_sign_opacity(color)
 	--: is(color, Number)
 	--: returns(Number)
 	return color % 0x1000000 + 0x70000000
 end
 
--- How far the plate of a token reaches beyond its letters at each side, which is within the blank beside it, and how round its corners are (logical pixels).
+-- How far the background of a token extends beyond its letters on each side, inside the space beside it, and its corner radius.
 local TOKEN_MARGIN_PX, TOKEN_CORNER_RADIUS_PX = 1, 4
 
 local function draw_token_backgrounds(list, el, on, first, last, left)
@@ -2024,7 +2041,8 @@ local function draw_token_backgrounds(list, el, on, first, last, left)
 	for _, r in ipairs(names) do list:round_rect(r.x + left - TOKEN_MARGIN_PX, r.y + 1, r.w + TOKEN_MARGIN_PX, r.h - 2, TOKEN_CORNER_RADIUS_PX, fill) end
 end
 
--- Only draws the lines from node.top to node.bottom, because texts can have any length.
+-- Draws the lines of a text from top to bottom. Texts can have any length, so it only draws the part that the node's text_view_state
+-- contains.
 local function draw_visible_lines(list, node, el, on)
 	--: is(list, display_lists.DisplayList)
 	--: is(node, Node)
@@ -2034,7 +2052,7 @@ local function draw_visible_lines(list, node, el, on)
 	local layout, typing = on.layout, get_text_view_state(node)
 	local shown = on:visible(max(0, typing.first_drawn_y), max(0, typing.last_drawn_y))
 	local left = -typing.hidden_start_width
-	-- Where the text begins if it isn't scrolled sideways. Then the lines are cut off there.
+	-- Where the text starts if it isn't scrolled sideways. If it's scrolled, the lines are clipped there.
 	local gutter, beside = left + (typing.horizontal_scroll_position or 0), list
 	if typing.horizontal_scroll_position then list = display_lists.new() end
 	local shows = el.display_options
@@ -2140,7 +2158,7 @@ local function draw_text(list, node, el)
 	local room, typing = max(0, node.width - CARET_WIDTH_PX), get_text_view_state(node)
 	local slide = typing.hidden_start_width
 	if layout.width <= room then
-		-- All of it fits, so it's aligned to the side where reading starts.
+		-- The whole text fits, so align it to the side where reading starts.
 		slide = node.tree_state.person.is_right_to_left and layout.width - room or 0
 	else
 		slide = max(0, min(slide, layout.width - room))
@@ -2159,7 +2177,8 @@ local function draw_text(list, node, el)
 	draw_drop_position(list, node, el, on, -slide)
 end
 
--- list: its content, which can extend beyond its box, for example with shadows.
+-- Stores where a node is drawn, and marks its old and new area to be drawn again if necessary.
+-- list: the content of the node. It can extend beyond its box, for example with shadows.
 local function update_drawn_position(hub, node, x, y, fresh, list)
 	--: is(hub, TreeState)
 	--: is(node, Node)
@@ -2185,7 +2204,7 @@ local function update_drawn_position(hub, node, x, y, fresh, list)
 	add_damage(hub, at)
 end
 
--- For an item that exists but isn't visible any more.
+-- Marks an item that exists but isn't visible anymore as hidden.
 local function mark_hidden(hub, node)
 	--: is(hub, TreeState)
 	--: is(node, Node)
@@ -2197,14 +2216,14 @@ local function mark_hidden(hub, node)
 	for _, child in ipairs(node.children) do mark_hidden(hub, child) end
 end
 
--- Something that is drawn after its siblings.
+-- A node that is drawn after its siblings.
 --: DeferredNode = {
 --:   node = Node, owner = Optional(Node), rounded_clip = Optional(RoundedClip), x = Number, y = Number, clip_left_px = Number, clip_top_px = Number, clip_right_px = Number,
 --:   clip_bottom_px = Number,
 --: }
--- Collects the drawings (leaves). later: groups with `as`, and those with `last`. whole: they are all combined into one picture, so
--- they don't mark areas to draw again themselves.
--- corners: the rounded corners that currently clip.
+-- Collects the display lists to draw. nodes_with_effects, nodes_drawn_last: groups with `effects` or `is_drawn_last`.
+-- is_one_picture: everything is combined into one picture, so the nodes don't mark areas to be drawn again.
+-- rounded_clip: the rounded corners that currently clip.
 --: DrawingPass = { placed_lists = List(PlacedDisplayList), nodes_with_effects = List(DeferredNode), nodes_drawn_last = List(DeferredNode), is_one_picture = Boolean, rounded_clip = Optional(RoundedClip) }
 
 local function create_drawing_pass(leaves, whole)
@@ -2217,7 +2236,7 @@ local function create_drawing_pass(leaves, whole)
 	return { placed_lists = leaves, nodes_with_effects = later, nodes_drawn_last = last, is_one_picture = whole, rounded_clip = nil }
 end
 
--- The content of node at x, y, clipped by the rounded corners around it. Most drawings aren't near any.
+-- Returns the display list of a node at x, y, clipped by the rounded corners around it. Most drawings aren't near any.
 local function clip_to_rounded_corners(node, list, corners, x, y)
 	--: is(node, Node)
 	--: is(list, display_lists.DisplayList)
@@ -2252,9 +2271,10 @@ local function clip_to_rounded_corners(node, list, corners, x, y)
 	return display_list
 end
 
--- Adds the drawings of node to on.leaves, in order. x, y: the origin of the parent on the screen, or in the picture that it's part of; x0 to
--- y1: the visible area, in device pixels. owner: the nearest element with an `is`, including node itself. now: it was
--- deferred, and is drawn now.
+-- Adds the drawings of a node to on.placed_lists, from back to front.
+-- owner: the nearest element with a `control`, which can be the node itself.
+-- x, y: the origin of the parent, in the UI or in the picture that it's part of. x0 to y1: the visible area, in device pixels.
+-- now: true when a deferred node is drawn.
 local function collect_drawings(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 	--: is(hub, TreeState)
 	--: is(on, DrawingPass)
@@ -2283,7 +2303,7 @@ local function collect_drawings(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 		local border = el.discriminator == "group" and el.clip_border and el.clip_border.border_width_px or 0
 		local left, w, around = x + border, node.width - 2 * border, node.view_state and node.parent
 
-		-- What extends beyond the sides of a view, such as the shadows of its items, is visible up to the edge of its parent.
+		-- What extends beyond the sides of a view, such as the shadows of its items, is visible up to the edge of the view's parent.
 		if around then
 			local off = node.x
 			while around.element.discriminator == "part" and around.parent do around, off = around.parent, off + around.x end
@@ -2297,7 +2317,7 @@ local function collect_drawings(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 		if get_long_text_editor(el) then
 			local top, bottom, typing = max(0, y0 / scale - y), min(node.height, y1 / scale - y), get_text_view_state(node)
 			if not node.display_list or top < typing.first_drawn_y or bottom > typing.last_drawn_y then
-				-- Draws one more visible height above and below, so that it isn't needed for each scroll step.
+				-- Also draw one visible height above and below, so that not every scroll step draws the text again.
 				node.display_list, typing.first_drawn_y, typing.last_drawn_y = nil, top - (bottom - top), 2 * bottom - top
 			end
 		end
@@ -2323,13 +2343,13 @@ local function collect_drawings(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 			node.display_list = list
 		end
 		if not on.is_one_picture then update_drawn_position(hub, node, x, y, fresh, list) end
-		-- The marks beside changed lines (draw_changes) are in the space around the text, unless something else hides its edge.
+		-- The marks beside changed lines are in the space around the text, unless its left edge is clipped by something else.
 		local has_marks = el.discriminator == "text" and el.editor ~= nil and el.editor.differs ~= nil
 		if has_marks and x0 == floor(x * scale + 0.5) then x0 = x0 - ceil(2 * CHANGE_MARK_WIDTH_PX * scale) end
 		local leaves = on.placed_lists
 		leaves[#leaves + 1] = { x = x, y = y, display_list = clip_to_rounded_corners(node, list, on.rounded_clip, x, y), clip_left_px = x0, clip_top_px = y0, clip_right_px = x1, clip_bottom_px = y1 }
 	else
-		-- The view itself can newly become visible, which its unchanged content wouldn't report.
+		-- The view itself can become visible, and its unchanged content doesn't report that.
 		if node.view_state and not on.is_one_picture then update_drawn_position(hub, node, x, y, false) end
 		local clip, corners = el.discriminator == "group" and el.clip_border, on.rounded_clip
 		local inside = corners
@@ -2341,7 +2361,7 @@ local function collect_drawings(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 		for _, child in ipairs(node.children) do
 			if child.element.discriminator == "drawing" then on.rounded_clip = corners else on.rounded_clip = inside end
 			if get_overlay_placement(child.element) then
-				-- Groups above the others are drawn at the end.
+				-- Overlays are drawn at the end.
 			elseif clip and child.element.discriminator == "drawing" then collect_drawings(hub, on, child, owner, x, y, a, b, c, d, false)
 			else collect_drawings(hub, on, child, owner, x, y, x0, y0, x1, y1, false) end
 		end
@@ -2351,7 +2371,7 @@ local function collect_drawings(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 	end
 end
 
--- The transformation for the rotation and scale in `as`, around the center of a box of that size; nil if there is none.
+-- Returns the transformation for the rotation and scale of a group, around the center of a box of this size, or nil if it has none.
 local function compute_effect_transform(as, w, h)
 	--: is(as, elements.GroupEffects)
 	--: is(w, Number)
@@ -2390,12 +2410,12 @@ local function are_placed_lists_equal(a, b)
 	return true
 end
 
--- The maximum extent of a picture in each direction, device pixels.
+-- The maximum extent of a picture in each direction, in device pixels.
 local MAX_PICTURE_EXTENT_PX = 1e6
 
 local draw_deferred_nodes
 
--- Draws node as one picture, with positions relative to it, so that it doesn't have to be drawn again when its surroundings move.
+-- Draws a node as one picture with positions relative to it, so that it doesn't have to be drawn again when it moves.
 local function collect_picture(hub, on, l, as)
 	--: is(hub, TreeState)
 	--: is(on, DrawingPass)
@@ -2438,7 +2458,6 @@ local function collect_picture(hub, on, l, as)
 	out[#out + 1] = { x = x, y = y, display_list = clip_to_rounded_corners(node, list, l.rounded_clip, x, y), clip_left_px = l.clip_left_px, clip_top_px = l.clip_top_px, clip_right_px = l.clip_right_px, clip_bottom_px = l.clip_bottom_px }
 end
 
--- Draws the deferred nodes.
 function draw_deferred_nodes(hub, on)
 	--: is(hub, TreeState)
 	--: is(on, DrawingPass)
@@ -2455,7 +2474,8 @@ function draw_deferred_nodes(hub, on)
 	end
 end
 
--- The current content as one list, and the areas that differ from the previous one, in device pixels; nil if nothing has changed.
+-- Updates the UI. Returns its whole content as one display list, and the areas in device pixels that differ from the previous one. Returns
+-- nil and an empty list if nothing has changed.
 function UI:create_frame()
 	--: returns(Optional(display_lists.DisplayList), List(regions.PixelBounds))
 	self:update()
@@ -2486,6 +2506,8 @@ end
 
 -- Scrolling -----------------------------------------------------------------------------
 
+-- Scrolls the view at path down by dy and to the right by dx. In a right-to-left UI, positive values of dx scroll to the left. Returns
+-- whether it moved.
 function UI:scroll_by(path, dy, dx)
 	--: is(path, String)
 	--: is(dy, Number)
@@ -2506,6 +2528,7 @@ function UI:scroll_by(path, dy, dx)
 	return seen.scroll_anchor.item_key ~= key or seen.scroll_anchor.item_offset_px ~= offset or seen.scroll_anchor.horizontal_offset_px ~= x
 end
 
+-- Scrolls an element or an item of a view into view. Returns whether it exists.
 function UI:scroll_into_view(path)
 	--: is(path, String)
 	--: returns(Boolean)
@@ -2537,7 +2560,7 @@ local function are_controls_different(a, b)
 		or a.is_expanded ~= b.is_expanded or a.popup_role ~= b.popup_role or a.is_modal ~= b.is_modal
 end
 
--- What is different between el, which was just created, and the current state of node; nil: nothing.
+-- Returns how an element that was just created differs from the current state of a node, or nil if it doesn't.
 local function describe_difference(node, el)
 	--: is(node, Node)
 	--: is(el, elements.Element)
@@ -2588,6 +2611,8 @@ local function describe_view_difference(node, el)
 	return nil
 end
 
+-- Returns descriptions of everything that a part or a view should show but doesn't, because something was read or written without reporting
+-- it (object_store.change_tracking). Creates the whole content again, so it's for tests. ui.test_window calls it after each update.
 function UI:list_missed_changes()
 	local found = {}
 	--: is(found, List(String))
@@ -2607,7 +2632,7 @@ end
 
 -- Coordinates in pictures ------------------------------------------------------------------
 
--- The nearest enclosing group that is drawn as one picture; the node's sx and sy are relative to it.
+-- Returns the nearest group around a node that is drawn as one picture. The drawn_x and drawn_y of the node are relative to it.
 local function find_enclosing_picture(node)
 	--: is(node, Node)
 	--: returns(Optional(Node))
@@ -2621,7 +2646,7 @@ local function find_enclosing_picture(node)
 	return nil
 end
 
--- Converts coordinates from those around whole to those inside of it, undoing its transformation.
+-- Converts a point around a picture to a point inside of it, by inverting the picture's transformation.
 local function point_to_picture_coordinates(whole, x, y)
 	--: is(whole, Node)
 	--: is(x, Number)
@@ -2638,7 +2663,7 @@ local function point_to_picture_coordinates(whole, x, y)
 	return (d * x - c * y) / det, (a * y - b * x) / det
 end
 
--- Converts a point of the UI to the coordinates of node.sx and node.sy.
+-- Converts a point in the UI to the coordinates of node.drawn_x and node.drawn_y.
 function M.point_to_node_coordinates(node, x, y)
 	--: is(node, Node)
 	--: is(x, Number)
@@ -2650,7 +2675,7 @@ function M.point_to_node_coordinates(node, x, y)
 	return point_to_picture_coordinates(whole, x, y)
 end
 
--- The bounding box in the UI of a box in the coordinates of node.sx and node.sy.
+-- Returns the bounding box in the UI of a box in the coordinates of node.drawn_x and node.drawn_y.
 function M.compute_bounding_box(node, x, y, w, h)
 	--: is(node, Node)
 	--: is(x, Number)
@@ -2676,7 +2701,8 @@ end
 
 --: ElementBackground = { x = Number, y = Number, width = Number, height = Number, corner_radius_px = Number }
 
--- Where the backgrounds in it lie (elements' ground), from back to front. Without those that are transformed.
+-- Returns the boxes of all backgrounds (elements.DrawingElement.background_corner_radius), from back to front, except for those that are
+-- transformed.
 function UI:list_backgrounds()
 	--: returns(List(ElementBackground))
 	local out = {} --: is(out, List(ElementBackground))
@@ -2693,21 +2719,21 @@ function UI:list_backgrounds()
 	return out
 end
 
--- The bounding box of its visible form.
+-- Returns the bounding box in the UI of a node, including its transformation.
 function M.compute_visible_box(node)
 	--: is(node, Node)
 	--: returns(Number, Number, Number, Number)
 	local as = get_group_effects(node.element)
 	local x, y, w, h = node.drawn_x, node.drawn_y, node.width, node.height
 	if as and (as.rotation_radians or as.scale) then
-		-- Uses a child, because its coordinates include the node's own transformation.
+		-- Uses a child, because the coordinates of a child include the node's own transformation.
 		local child = node.children[1]
 		if child then return M.compute_bounding_box(child, 0, 0, w, h) end
 	end
 	return M.compute_bounding_box(node, x, y, w, h)
 end
 
--- Whether a point in whole, from inward, is inside its cut shape.
+-- Returns whether a point in the coordinates of a picture is inside the picture's clip shape.
 local function is_inside_clip_shape(whole, x, y)
 	--: is(whole, Node)
 	--: is(x, Number)
@@ -2750,7 +2776,7 @@ local function add_pictures(node, nodes, last)
 	end
 end
 
--- The nodes in node that are drawn as one picture, without nested ones, in drawing order.
+-- Returns the nodes in a node that are drawn as one picture, in drawing order, without nested ones.
 local function list_pictures_in(node)
 	--: is(node, Node)
 	--: returns(List(Node))
@@ -2771,7 +2797,7 @@ M.get_overlay_placement = get_overlay_placement
 M.find_outermost_control_element = find_outermost_control_element
 M.is_merged_with_inner_control = is_merged_with_inner_control
 M.is_hover_tracked = is_hover_tracked
--- Shows in a text where something that is held over it would be inserted; at: nil: nowhere any more.
+-- Shows in a text where something that is dragged over it would be inserted. byte_offset: nil removes the mark.
 function M.set_drop_position(node, byte_offset)
 	--: is(node, Node); is(byte_offset, Optional(Number))
 	--: returns()
@@ -2780,7 +2806,7 @@ function M.set_drop_position(node, byte_offset)
 	typing.drop_byte_offset, node.display_list, node.tree_state.is_redraw_needed = byte_offset, nil, true
 end
 
--- Draws a frame over a view (controls.Frame), from one corner to the other, in coordinates of the UI; nil: none any more.
+-- Draws a selection frame over a view, from one corner to the opposite one in coordinates of the UI. selection_frame: nil removes it.
 function M.set_selection_frame(node, selection_frame, from_x, from_y, to_x, to_y)
 	--: is(node, Node); is(selection_frame, Optional(controls.SelectionFrame)); is(from_x, Number); is(from_y, Number); is(to_x, Number); is(to_y, Number)
 	--: returns()
@@ -2811,8 +2837,8 @@ function M.set_selection_frame(node, selection_frame, from_x, from_y, to_x, to_y
 	add_damage(hub, { x = x + at.x, y = y + at.y, width = at.width, height = at.height })
 end
 
--- Whether something that is in an element is drawn at this x (in the UI, from M.place_in), at whatever height: a line of a text, a field, a view, or what something in it draws.
--- What the element draws itself, such as its background, isn't.
+-- Returns whether the content of an element has something at this x (in the UI), at any height: a line of a text, a field, a view, or a
+-- drawing of an element inside of it. The element's own drawings, such as its background, don't count.
 function M.has_content_at_x(node, x)
 	--: is(node, Node); is(x, Number)
 	--: returns(Boolean)
@@ -2836,7 +2862,7 @@ function M.has_content_at_x(node, x)
 	return has(node)
 end
 
--- How far the text of a field is scrolled to the left to show its caret; less than 0 if there are line numbers beside it.
+-- Returns how far the text of a field is scrolled to the left to show its caret. Negative if there are line numbers beside it.
 function M.get_hidden_start_width(node)
 	--: is(node, Node)
 	--: returns(Number)

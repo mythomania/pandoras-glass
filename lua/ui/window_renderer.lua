@@ -1,9 +1,6 @@
--- Shows a description (ui.page_description) in a window, with the look that it names: the same that ui.page writes as HTML and CSS.
--- What a word of a look means is said twice, in ui.window_styles and in ui.page.
---
---   shown.new({ person, kept, page, pictures, documents, open }) -> root, for ui.element_tree and ui.window. page(): the description;
---     it is asked again when something that it read has changed. kept: the one of this window. pictures(name): what the program
---     has under that name; large(name): the same for a plane, if it is read as it's seen, such as by image.large_image. open(address): a link was followed.
+-- Shows a page (ui.page_description) in a window, styled by its style sheet. ui.page creates HTML and CSS from the same description.
+-- ui.window_styles and ui.style_sheet_css each implement the properties of style sheets, so a change to one usually needs the same change
+-- in the other.
 local layout_functions = require("ui.layout_functions")
 local changes = require("object_store.change_tracking")
 local scroll_bars = require("ui.bar")
@@ -35,20 +32,28 @@ local text_field_renderer = require("ui.text_field_renderer")
 
 local M = {}
 
--- Which bar a key opens (ui.search), where nothing else takes it.
+-- The shortcuts that open the search bar (ui.search) if nothing else uses them.
 local SEARCH_MODES_BY_SHORTCUT = { ["ctrl+f"] = "find", ["ctrl+h"] = "replace", ["ctrl+g"] = "line" } --: is(SEARCH_MODES_BY_SHORTCUT, Map(String, String))
 
 local max, min, huge = math.max, math.min, math.huge
 
--- draw(list, w, h, seen, scale): what is there of it by now, as large as w and h; seen: which part of that is, scale: how many device pixels
--- a logical one has. changes: "" when it would draw something else.
+-- draw(list, width, height, visible_box, pixels_per_unit): draws what is available so far of the image, scaled to width and height.
+-- visible_box: the part that is visible. changes: reports "" when draw() would draw something different.
 --: LargeImage = { changes = changes.Changes, draw = Method({ display_lists.DisplayList, Number, Number, controls.Box, Number }, {}) }
--- A document: its element, which if the second argument says so is only as high as what is in it, and the bar that it shows where it is with. pages.document_element's Part is one.
--- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched. is_still: it's as large as it says and never scrolls, so it has no bar.
+-- A view of a document that a page can contain.
+-- create_element(key, should_fit_content): returns its element. should_fit_content: make it only as high as its content.
+-- scroll_bar_state: the scroll bar that shows its position.
+-- searchable_content: what Ctrl+F searches, unless a button or the menu of the page uses this shortcut. nil: it can't be searched.
+-- has_fixed_size: it always has the same size and never scrolls, so it has no scroll bar.
 --: DocumentView = {
 --:   create_element = Method({ String, Boolean }, { elements.Element }), scroll_bar_state = scroll_bars.ScrollBarState, searchable_content = Optional(search_bars.SearchableContent),
 --:   has_fixed_size = Optional(Boolean),
 --: }
+-- get_page: returns the page. It's called again when something that it has read has changed.
+-- ui_state: that of the window.
+-- find_picture: returns the image with a name. find_large_image: the same for the image of a plane that is only loaded where it's visible,
+-- such as one of image.large_image.
+-- open_link: called when the user follows a link.
 --: WindowRendererOptions = {
 --:   find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), user_preferences = elements.UserPreferences, ui_state = persistent_state.UiState,
 --:   get_page = Function({}, { page_descriptions.Page }), find_picture = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })),
@@ -61,49 +66,50 @@ local max, min, huge = math.max, math.min, math.huge
 --: local Worn = window_styles.ElementStyle
 --: ElementSurroundings = { backdrop = Optional(elements.GroupBackdrop), inherited_text_style = Ink, path = String, style_context = Optional(Near) }
 
--- What is kept of a table from one description to the next. sign: what else its rows were made with. shown: how often something was to be brought into view
--- when it was described last.
+-- What is kept of a table when the page is described again. context_signature: what else its rows depend on. revealed_scroll_request_id:
+-- the last scroll request that was carried out.
 --: CachedTable = {
 --:   page_element = page_descriptions.TableElement, column_names_key = String, style_rule = style_sheets.StyleRule, prepared_style_sheet = Dress, inherited_text_style = Ink, style_context = Optional(Near), context_signature = String,
 --:   scroll_bar_state = scroll_bars.ScrollBarState, create_view = Function({ String }, { elements.Element }), create_scroll_bar_thumb = Function({ String }, { elements.Element }),
 --:   menu = menus.Menu, menu_element = elements.Element, context_menu_row_key = Optional(String), revealed_scroll_request_id = Optional(Number),
 --: }
--- And of a menu, by the place of what it belongs to; items: as they are now.
+-- What is kept of a menu when the page is described again. list_page_items: returns the current items.
 --: CachedMenu = { menu = menus.Menu, list_page_items = Function({}, { List(page_descriptions.MenuItem) }) }
--- option: makes the element of one that can be chosen; it is another function if anything that it says may be different.
+-- What is kept of a control that selects one option. create_option_element: creates the element of an option. It's replaced by a new
+-- function when any option may have changed.
 --: CachedSelect = {
 --:   page_element = page_descriptions.SingleChoiceElement, select = selects.Select, radio_group = radios.RadioGroup, scroll_bar_state = scroll_bars.ScrollBarState,
 --:   create_option_element = Function({ String }, { elements.Element }), prepared_style_sheet = Dress, inherited_text_style = Ink, style_context = Near, selected_key = Optional(String),
 --: }
 
--- A picture as it was handed over last; it can be another one under the same name.
+-- A picture as it was last provided. The same name can stand for a different picture later.
 --: CachedPicture = { image = pixel_images.PixelImage, draw = elements.DrawFunction }
 --: CachedPlanePicture = { large_image = Optional(LargeImage), image = Optional(pixel_images.PixelImage), draw = elements.DrawFunction }
 
--- What is kept of a plane; el: as it was described last. dress, ink, sign: what else its marks were made with, as for a table. arranged: for the places that `places` says.
+-- What is kept of a plane when the page is described again. context_signature: what else its marks depend on. content_layout: the layout
+-- for the positions in placement_signature.
 --: CachedPlane = {
 --:   page_element = page_descriptions.PlaneElement, prepared_style_sheet = Dress, inherited_text_style = Ink, context_signature = String, style_context = Near, placement_signature = String, content_layout = elements.LayoutManager,
 --:   horizontal_scroll_bar_state = scroll_bars.ScrollBarState, scrolling_layout = elements.ScrollingLayout, compute_content_size = window_styles.ComputeContentSizeFunction, create_content = Function({ String }, { elements.Element }),
 --: }
 
--- How small the thumb of a scroll bar gets, logical pixels.
+-- In logical pixels.
 local MIN_THUMB_SIZE_PX, SCROLL_BAR_WIDTH_PX = 28, window_styles.SCROLL_BAR_WIDTH_PX
--- Heights of the text: how wide a field and what opens a list can be, and would like to be; how high a field of several lines
--- is, a list that opens gets, and a table that isn't the page's main.
+-- In heights of the text: the minimum and preferred width of a text field or a select button, and the heights of a multiline field, of an
+-- open list of options, and of a table that isn't the main element of the page.
 local MIN_FIELD_WIDTH_EM, FIELD_WIDTH_EM, MULTILINE_FIELD_HEIGHT_EM, MAX_OPTION_LIST_HEIGHT_EM, MAX_TABLE_HEIGHT_EM = 3, 12, 10, 15, 20
--- Between a text and what belongs to it.
+-- The space between a text and its icon.
 local ICON_GAP_EM = 0.5
--- A box that can be ticked.
 local CHECKBOX_SIZE_EM = 1.125
--- How high a slider is.
 local SLIDER_HEIGHT_EM = 1.5
--- How thick the bar of a meter is, in the room of a slider.
+-- Smaller than the height of the meter's element, which is the same as that of a slider.
 local METER_THICKNESS_EM = 0.375
 
 local NO_STYLE_RULE = {}
 --: is(NO_STYLE_RULE, style_sheets.StyleRule)
 local NO_STYLE_NAMES = window_styles.NO_STYLE_NAMES
--- For what is held on a plane and drawn scaled around its middle: its only child has the size w, h, around the middle of the room.
+-- Returns a layout for an element that is placed on a plane and scaled around its center. Gives its only child this size, centered in the
+-- available space.
 local function create_centered_layout(child_width, child_height)
 	--: is(child_width, Number); is(child_height, Number)
 	--: returns(elements.LayoutManager)
@@ -116,7 +122,7 @@ local function create_centered_layout(child_width, child_height)
 		return room.width, height
 	end }
 end
--- Each child fills the room.
+-- Every child fills the available space.
 local FILL_LAYOUT = { measure_intrinsic_widths = function() return 0, 0 end, place_children = function(children, room)
 	for i = 1, children.count do
 		children.get_child(i):measure(room.width, room.height)
@@ -126,7 +132,7 @@ local FILL_LAYOUT = { measure_intrinsic_widths = function() return 0, 0 end, pla
 end } --: is(FILL_LAYOUT, elements.LayoutManager)
 local BLACK = style_sheets.create_color("ink", 0xff000000)
 
--- Of the thumb of a scroll bar. args: from and to, and the color of the text
+-- Draws the thumb of a scroll bar. args: its start, its end, and the text color.
 local function draw_vertical_thumb(list, w, h, args, status)
 	local from, to = args[1] or 0, args[2] or 1
 	if to - from >= 1 then return end
@@ -144,10 +150,10 @@ local function draw_horizontal_thumb(list, w, h, args, status)
 end
 --: is(draw_horizontal_thumb, elements.DrawFunction)
 
--- Two pieces that a window with a title bar has: what is always there, and what is left.
+-- HEADER_AND_MAIN_LAYOUT: for the header of a page and the rest below it.
 local HEADER_AND_MAIN_LAYOUT, SINGLE_ROW_LAYOUT, UNPADDED_LAYOUT = layout_functions.create_column_layout(0, { 0, 1 }), layout_functions.create_column_layout(0, { 1 }), layout_functions.create_padded_layout(0, 0)
 
--- What scrolls by itself, with its bar beside it. most: how high it can be; nil: it is as high as the room.
+-- Returns the layout for a document that scrolls by itself, with its scroll bar beside it. max_height: nil for the available height.
 local function create_scrolling_document_layout(max_height)
 	--: is(max_height, Optional(Number))
 	--: returns(elements.LayoutManager)
@@ -167,8 +173,7 @@ local function create_scrolling_document_layout(max_height)
 end
 local FULL_HEIGHT_DOCUMENT_LAYOUT, INLINE_DOCUMENT_LAYOUT, FIXED_SIZE_DOCUMENT_LAYOUT = create_scrolling_document_layout(nil), create_scrolling_document_layout(MAX_TABLE_HEIGHT_EM * 16), layout_functions.create_padded_layout(0, 0)
 
--- In a box of w by h. A mark without corners is a dot.
--- halo: the color of a line around it, or 0 for none.
+-- Draws a symbol in a box. A symbol without corners is a dot. halo_color: the color of the line around it, 0 for none.
 local function draw_symbol(list, symbol, width, height, color, halo_color)
 	--: is(list, display_lists.DisplayList)
 	--: is(symbol, control_symbols.ControlSymbol)
@@ -199,7 +204,7 @@ local function create_empty_element()
 	return { discriminator = "drawing", width = 0, height = 0, draw = draw_nothing, draw_arguments = {} }
 end
 
--- "ctrl+shift+z", as things say which keys they take.
+-- Returns the shortcut of a key event in the format of page descriptions, such as "ctrl+shift+z".
 local function format_shortcut(event)
 	--: is(event, controls.Key)
 	--: returns(String)
@@ -216,7 +221,7 @@ local function contains(names, name)
 	return false
 end
 
--- The first button of which ok says so.
+-- Returns the first button that matches, also inside of other elements.
 local function find_button(page_elements, matches)
 	--: is(page_elements, List(page_descriptions.PageElement))
 	--: is(matches, Function({ page_descriptions.ButtonElement }, { Boolean }))
@@ -231,13 +236,13 @@ local function find_button(page_elements, matches)
 			local button = el.is_open and find_button({ el.content }, matches) or nil
 			if button then return button end
 		else
-			-- In a table there can be any number, of which most aren't here.
+			-- A table can have any number of rows, and most of them don't exist.
 		end
 	end
 	return nil
 end
 
--- Whether Tab gets to anything in it.
+-- Returns whether Tab stops at an element inside.
 local function contains_focusable_element(page_element)
 	--: is(page_element, page_descriptions.PageElement)
 	--: returns(Boolean)
@@ -251,8 +256,8 @@ local function contains_focusable_element(page_element)
 	return page_element.discriminator ~= "heading" and page_element.discriminator ~= "text" and page_element.discriminator ~= "picture"
 end
 
--- Things on one line, `gap` apart, centered on each other: one gives way if there isn't enough room, and one stands at the far
--- end. Logical pixels.
+-- Returns a layout that places elements on one line, vertically centered, with a gap between them in logical pixels. If there isn't enough
+-- space, the element at shrinking_index gets narrower. The element at end_aligned_index is at the end of the line.
 local function create_line_layout(gap, shrinking_index, end_aligned_index)
 	--: is(gap, Number)
 	--: is(shrinking_index, Number)
@@ -317,7 +322,7 @@ function M.new(options)
 	--: is(symbol_draw_functions, Map(String, elements.DrawFunction))
 	--: is(cached_pictures, Map(String, CachedPicture))
 
-	-- A thing's own mark for conditions.
+	-- Returns what the conditions of a style rule can ask about an element.
 	local function create_style_context(kind, style_rule, surroundings, path, is_disabled, state_names)
 		--: is(kind, String)
 		--: is(style_rule, Optional(style_sheets.StyleRule))
@@ -329,7 +334,7 @@ function M.new(options)
 		return { element_kind = kind, style_name = style_rule and style_rule.name, path = path, is_selected_or_checked = false, is_open = false, is_disabled = is_disabled or false, state_names = state_names, parent_context = surroundings.style_context }
 	end
 
-	-- Always the same for the same numbers.
+	-- Returns the same layout object for the same arguments.
 	local function get_line_layout(gap, shrinking_index, end_aligned_index)
 		--: is(gap, Number)
 		--: is(shrinking_index, Number)
@@ -341,7 +346,8 @@ function M.new(options)
 		return made
 	end
 
-	-- What draws a mark (ui.control_symbols) into its square; args: the color, and that of its halo or 0
+	-- Returns the function that draws a symbol (ui.control_symbols) in a square. Its arguments are the color of the symbol, and that of its
+	-- halo or 0.
 	local function get_symbol_draw_function(name)
 		--: is(name, String)
 		--: returns(elements.DrawFunction)
@@ -356,7 +362,7 @@ function M.new(options)
 		return draw
 	end
 
-	-- name: nil for only the room of one.
+	-- name: nil reserves the space of a symbol without drawing one.
 	local function create_symbol_element(name, text_style)
 		--: is(name, Optional(String))
 		--: is(text_style, Ink)
@@ -367,7 +373,7 @@ function M.new(options)
 
 	-- Pictures ---------------------------------------------------------------------------------------
 
-	-- Draws the picture as large as it fits.
+	-- Draws a picture as large as it fits.
 	local function get_picture_draw_function(name)
 		--: is(name, String)
 		--: returns(elements.DrawFunction)
@@ -385,7 +391,7 @@ function M.new(options)
 		return draw
 	end
 
-	-- look: nil for one that belongs to a button or a link.
+	-- style_rule: nil for the picture of a button or a link.
 	local function create_picture_element(prepared_style_sheet, surroundings, name, accessible_name, style_rule, state_names, key)
 		--: is(prepared_style_sheet, Dress)
 		--: is(surroundings, ElementSurroundings)
@@ -405,7 +411,7 @@ function M.new(options)
 
 	-- Texts ------------------------------------------------------------------------------------------
 
-	-- A text with what its rule says about a box, if it says anything of that.
+	-- Returns a text element. If the style rule has properties for a box, the text is inside of one.
 	local function create_styled_text_element(prepared_style_sheet, surroundings, kind, style_rule, state_names, key, text, control, font_family)
 		--: is(prepared_style_sheet, Dress)
 		--: is(surroundings, ElementSurroundings)
@@ -423,7 +429,7 @@ function M.new(options)
 		end
 		local text_style = derive_text_style(surroundings.inherited_text_style, get_resolved_rule(element_style, active_conditions))
 		if text == "" and not element_style.needs_box and not element_style.is_hover_tracked then
-			-- As in a page, where a paragraph without words has no line.
+			-- As in browsers, a paragraph without text has no height.
 			return { discriminator = "group", key = key, control = control, layout_manager = UNPADDED_LAYOUT, children = {} }
 		end
 		if not element_style.needs_box and not element_style.is_hover_tracked then return create_text_element(text, text_style, key, control, font_family) end
@@ -433,7 +439,7 @@ function M.new(options)
 		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = key, control = control, child_style_names = NO_STYLE_NAMES, children = children })
 	end
 
-	-- What can be pressed and is called something, with a picture before that and a mark after it. above: what it opens.
+	-- An element that can be pressed, with a text, an optional picture before the text, and an optional symbol after it.
 	--: PressableOptions = {
 	--:   key = Optional(String), text = String, picture_name = Optional(String), symbol_name = Optional(String), control = controls.ControlProperties,
 	--:   overlay_element = Optional(elements.Element),
@@ -459,7 +465,7 @@ function M.new(options)
 			names = NO_STYLE_NAMES
 		end
 		children[#children + 1] = pressable_options.overlay_element
-		-- Browsers have the text of a button in the middle of its height, but not that of a link.
+		-- Browsers center the text of a button vertically, but not that of a link.
 		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = pressable_options.key, control = pressable_options.control, child_style_names = names, is_vertically_centered = picture ~= nil or pressable_options.control.role ~= "link", has_opaque_content = picture ~= nil, children = children })
 	end
 
@@ -473,10 +479,9 @@ function M.new(options)
 		return bar
 	end
 
-	-- The thumb of the bar at path; a part of its own, as it changes with each step.
+	-- Functions that create the thumb of a scroll bar, by path. The thumb is a part of its own, because it changes with each scroll step.
 	local scroll_bar_thumb_functions = {}
 	--: is(scroll_bar_thumb_functions, Map(String, Function({ String }, { elements.Element })))
-	-- across: it goes from side to side.
 	local function create_scroll_bar_thumb(name, scroll_bar_state, text_style, path, is_horizontal)
 		--: is(is_horizontal, Optional(Boolean))
 		--: is(name, String)
@@ -500,7 +505,7 @@ function M.new(options)
 		return elements.create_part(is_horizontal and "across" or "bar", make)
 	end
 
-	-- What of a rule holds for what is scrolled in the box that has the rest of it.
+	-- The properties of a style rule that apply to the scrolled content. The others apply to the box around it.
 	local inner_styles = {}
 	--: is(inner_styles, Map(style_sheets.StyleRule, Worn))
 	local function get_inner_style(prepared_style_sheet, rule)
@@ -530,7 +535,7 @@ function M.new(options)
 		return out
 	end
 
-	-- The menu of what is at path, whose items are these at the moment.
+	-- Returns the menu of the element at a path, and updates its items.
 	local function get_menu(path, name, items)
 		--: is(path, String)
 		--: is(name, String)
@@ -551,8 +556,9 @@ function M.new(options)
 		return menu.menu
 	end
 
-	-- One item of a menu or of what can be chosen. mark: "" for only its room.
-	-- letters: the family of fonts that the text is written in; nil: that of everything else. one_line: cut off if it doesn't fit, for rows that are all as high as each other
+	-- Returns the element of an item of a menu or a list of options. symbol_name: "" only reserves the space.
+	-- font_family: nil for the font of the other elements. is_single_line: cut off text that doesn't fit, for items that all have the same
+	-- height.
 	local function create_item_element(prepared_style_sheet, surroundings, path, key, text, symbol_name, control, is_disabled, is_checked, overlay_element, font_family, is_single_line, state_names)
 		--: is(state_names, Optional(List(String)))
 		--: is(is_single_line, Boolean)
@@ -582,7 +588,7 @@ function M.new(options)
 		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = key, control = control, child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, children = children })
 	end
 
-	-- A menu that is open, above everything else. path: of what it belongs to.
+	-- Returns the element of an open menu, which is above everything else. path: that of the element that the menu belongs to.
 	local function create_menu_element(prepared_style_sheet, surroundings, menu, path)
 		--: is(prepared_style_sheet, Dress)
 		--: is(surroundings, ElementSurroundings)
@@ -619,7 +625,7 @@ function M.new(options)
 		return styler.create_scrolling_box(element_style, active_conditions, deferred_conditions, inside.inherited_text_style, { key = "menu", control = menu:get_menu_control(), is_blending_isolated = prepared_style_sheet.has_blend_modes, has_side_padding = false, is_limited_to_available_width = true, scroll_bar_state = bar,
 			scroll_bar_thumb = create_scroll_bar_thumb(menu.o.name, bar, inside.inherited_text_style, path),
 			scrolling_view = elements.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, inside.inherited_text_style, { child_style_names = names, children = children }), layout_functions.scrolling_list_layout, bar, true),
-			-- A press beside it only closes it.
+			-- A press outside of the menu only closes it.
 			overlay = { measure_and_place = menu.parent_menu and layout_functions.place_beside or x and y and layout_functions.create_placement_at_point(x, y) or layout_functions.place_below, on_outside_press = not menu.parent_menu and away or nil } })
 	end
 
@@ -659,7 +665,7 @@ function M.new(options)
 		if several and not field.edited_text.password then field.open_search = function(how) open_field_search(page_element.accessible_name, field, how) end end
 		local selection, selection_line = style_sheets.compute_selection_colors(text_style.text_color.value, text_style.text_halo and text_style.text_halo.color)
 		if rule.selected_text_background_color then selection, selection_line = rule.selected_text_background_color.value, rule.selected_text_outline_color and rule.selected_text_outline_color.value or nil end
-		-- For lines that aren't wrapped.
+		-- Only lines that don't wrap need a horizontal scroll bar.
 		local across = several and page_element.display_options and not page_element.display_options.should_wrap_lines and get_scroll_bar_state(path .. "/across") or nil
 		local text = { discriminator = "text", key = "field", text = several and "" or field.edited_text:text(), style = style, color = text_style.text_color.value, text_halo = text_style.text_halo, editor = ed,
 			editor_revision = field:get_edit_revision(), highlight_revision = field:get_highlight_revision(), highlight_colors = field.live_highlighting and (page_element.highlight_colors or code_colors.get_syntax_colors(text_style.text_color.value)) or nil, selection_color = selection, selection_outline_color = selection_line, caret_color = field:is_editable() and text_style.text_color.value or nil, horizontal_scroll_bar = across, display_options = several and page_element.display_options or nil, line_number_color = several and page_element.has_line_numbers and window_styles.apply_opacity(text_style.text_color.value, 0.6) or nil,
@@ -675,7 +681,7 @@ function M.new(options)
 			scroll_bar_thumb = create_scroll_bar_thumb(page_element.accessible_name, bar, text_style, path), bottom_scroll_bar_thumb = across and create_scroll_bar_thumb(page_element.accessible_name, across, text_style, path, true) })
 	end
 
-	-- What is ticked. mark: nil if it isn't. path: of the check that it belongs to.
+	-- Returns the box of a checkbox or radio button. symbol_name: nil if it isn't checked. path: that of the control it belongs to.
 	local function create_tick_box(prepared_style_sheet, surroundings, path, symbol_name, is_disabled, is_checked, state_names)
 		--: is(prepared_style_sheet, Dress)
 		--: is(surroundings, ElementSurroundings)
@@ -693,7 +699,7 @@ function M.new(options)
 		return styler.create_square_box(element_style, active_conditions, deferred_conditions, text_style, size, { discriminator = "drawing", width = 0, height = 0, draw = symbol_name and get_symbol_draw_function(symbol_name) or draw_nothing, draw_arguments = { text_style.text_color.value, text_style.text_halo and text_style.text_halo.color or 0 } })
 	end
 
-	-- A box and what it means.
+	-- A checkbox or radio button with its label.
 	--: CheckboxOptions = {
 	--:   key = String, text = String, style_rule = Optional(style_sheets.StyleRule), state_names = List(String), symbol_name = Optional(String), is_checked = Boolean,
 	--:   is_disabled = Boolean, control = controls.ControlProperties,
@@ -755,17 +761,17 @@ function M.new(options)
 		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, control = is, child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, intrinsic_widths = { size * MIN_FIELD_WIDTH_EM, size * FIELD_WIDTH_EM }, children = { { discriminator = "group", layout_manager = arranged, children = { drawing } } } })
 	end
 
-	-- args: the value, its color, that of the rest, that of the outline or 0, and how thick the bar is.
+	-- args: the value, its color, the color of the rest, that of the outline or 0, and the thickness of the bar.
 	local function draw_meter(list, w, h, args)
 		local value, color, line, outline, thick = args[1] or 0, args[2] or 0, args[3] or 0, args[4] or 0, args[5] or 0
 		local y, filled = h / 2 - thick / 2, w * max(0, min(1, value))
 		if outline ~= 0 then list:round_rect(-1.5, y - 1.5, w + 3, thick + 3, thick / 2 + 1.5, outline) end
 		list:round_rect(0, y, w, thick, thick / 2, line)
-		-- A share too small for round ends is still seen as one.
+		-- A value that is too small for round ends must still be visible.
 		if filled > 0 then list:round_rect(is_right_to_left and w - max(thick, filled) or 0, y, max(thick, filled), thick, thick / 2, color) end
 	end
 	--: is(draw_meter, elements.DrawFunction)
-	-- As a slider's room, so that a line with one or the other is as high. Nothing of it can be pressed, and the keys don't go there.
+	-- Has the same height as a slider, so that lines with one or the other have the same height. It can't be pressed or focused.
 	local function create_meter_element(prepared_style_sheet, surroundings, page_element)
 		--: is(prepared_style_sheet, Dress); is(surroundings, ElementSurroundings); is(page_element, page_descriptions.MeterElement)
 		--: returns(elements.Element)
@@ -789,7 +795,7 @@ function M.new(options)
 		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, control = is, child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, intrinsic_widths = { size * MIN_FIELD_WIDTH_EM, size * FIELD_WIDTH_EM }, children = { { discriminator = "group", layout_manager = arranged, children = { drawing } } } })
 	end
 
-	-- Text and mark: the text gets all the room but that for the mark, and what doesn't fit isn't seen.
+	-- Layouts for a text and a symbol. The text gets the space that the symbol doesn't need, and is cut off if it doesn't fit.
 	local select_button_layouts = {}
 	--: is(select_button_layouts, Map(Number, elements.LayoutManager))
 	local function get_select_button_layout(size)
@@ -833,7 +839,7 @@ function M.new(options)
 				local one = cached_selects[path]
 				return one and one.page_element or page_element
 			end
-			-- It asks for its source and value anew each time.
+			-- These functions read the current source and value each time.
 			local whole = { count_items = function() return now().item_source.count_items() end, find_key_at = function(i) return now().item_source.find_key_at(i) end,
 				find_index_of = function(key) return now().item_source.find_index_of(key) end, get_name = function(key) return now().item_source.get_name(key) end, get_font_family = function(key)
 					local letters = now().item_source.get_font_family
@@ -901,7 +907,7 @@ function M.new(options)
 
 	-- Planes -----------------------------------------------------------------------------------------
 
-	-- The picture of one, as large as there is room.
+	-- Returns the element with the picture of a plane, as large as the available space.
 	local function create_plane_picture(page_element)
 		--: is(page_element, page_descriptions.PlaneElement)
 		--: returns(elements.Element)
@@ -928,7 +934,8 @@ function M.new(options)
 		return { discriminator = "drawing", width = 0, height = 0, needs_visible_box = large ~= nil, draw_arguments = { version }, draw = known.draw }
 	end
 
-	-- All that rows and marks are made with beyond what they read: what is so of those around them.
+	-- Returns a text that is different if rows and marks have to be created again for another reason than what they read: the state of the
+	-- elements around them.
 	local function compute_context_signature(context)
 		--: is(context, Optional(Near))
 		--: returns(String)
@@ -940,7 +947,7 @@ function M.new(options)
 		return out
 	end
 
-	-- The picture and the marks. path: of all of it.
+	-- Returns the element with the picture and the marks of a plane. path: that of the whole plane.
 	local function create_plane_content(plane, path)
 		--: is(plane, CachedPlane)
 		--: is(path, String)
@@ -954,9 +961,9 @@ function M.new(options)
 		local scale = el.placed_elements and el.placed_elements[1] and el.plane_view:get_scale() or 1
 		for _, placed_element in ipairs(el.placed_elements or {}) do
 			local inside = { placed_element.element } --: is(inside, List(elements.Element))
-			-- An empty element that the pointer is over covers the one behind it (ui.input), and what it's over is then the plane.
+			-- An empty element covers the one behind it (ui.input), so that the pointer is over the plane.
 			if not placed_element.takes_pointer then inside[2] = { discriminator = "group", key = "cover", is_hover_tracked = true, layout_manager = FILL_LAYOUT, children = {} } end
-			-- It's laid out at the size that it has at 100 %, and drawn at the scale of the plane, so that zooming doesn't wrap its text differently.
+			-- Lay it out at 100 % and scale the result, so that zooming doesn't change how text wraps.
 			local whole = { discriminator = "group", key = "whole", layout_manager = FILL_LAYOUT, clip_border = { border_width_px = 0, corner_radius_px = 0 }, effects = scale ~= 1 and { scale = scale } or nil, children = inside } --: is(whole, elements.Element)
 			children[#children + 1], places[#places + 1] = { discriminator = "group", key = "held " .. placed_element.key, layout_manager = create_centered_layout(placed_element.width, placed_element.height), should_block_key_propagation = true, children = { whole } }, { x = placed_element.x, y = placed_element.y, width = placed_element.width, height = placed_element.height }
 		end
@@ -980,12 +987,12 @@ function M.new(options)
 		--: is(texts, List(String))
 		for i, at in ipairs(places) do texts[i] = ("%g %g %g %g"):format(at.x, at.y, at.width, at.height) end
 		local text = table.concat(texts, "\n")
-		-- Always the same one for the same places.
+		-- Only create a new layout if the positions have changed.
 		if plane.placement_signature ~= text then plane.placement_signature, plane.content_layout = text, layout_functions.create_plane_content_layout(places, el.content_width, el.content_height) end
 		return { discriminator = "group", layout_manager = plane.content_layout, children = children }
 	end
 
-	-- All that says where held elements are.
+	-- Returns a text that identifies the positions of the elements on a plane.
 	local function describe_placed_elements(placed_elements)
 		--: is(placed_elements, Optional(List(zoomable_planes.PlacedElement)))
 		--: returns(String)
@@ -994,7 +1001,7 @@ function M.new(options)
 		return table.concat(parts, "\0")
 	end
 
-	-- All that says where marks are and how they look.
+	-- Returns a text that identifies the positions and the appearance of marks.
 	local function describe_marks(marks)
 		--: is(marks, Optional(List(zoomable_planes.PlaneMark)))
 		--: returns(String)
@@ -1006,7 +1013,7 @@ function M.new(options)
 		return table.concat(parts, "\0")
 	end
 
-	-- The rule of a plane with what it's filled with. The same one for the same list, as what is made of a rule is kept.
+	-- Style rules of planes with their picture layers. The same list always gives the same rule, because other caches use rules as keys.
 	local plane_style_rules = weak_map() --: is(plane_style_rules, Map(List(style_sheets.PictureLayer), style_sheets.StyleRule))
 	local function get_plane_style_rule(page_element)
 		--: is(page_element, page_descriptions.PlaneElement)
@@ -1055,7 +1062,7 @@ function M.new(options)
 
 	local document_names_by_path = {}
 	--: is(document_names_by_path, Map(String, String))
-	-- The documents and texts of a page that can be searched.
+	-- Returns the documents and texts of a page that can be searched.
 	local function list_searchable_sections(page)
 		--: is(page, page_descriptions.Page)
 		--: returns(List(SearchableSection))
@@ -1081,7 +1088,7 @@ function M.new(options)
 		return found
 	end
 
-	-- What the program describes, and the bar while something in there is searched.
+	-- Returns the page, with the search bar while something in the page is being searched.
 	local function get_page_with_search_bar()
 		--: returns(page_descriptions.Page)
 		local page = options.get_page()
@@ -1097,7 +1104,8 @@ function M.new(options)
 		return { list_menu_items = page.list_menu_items, title = page.title, style_sheet = page.style_sheet, header_elements = top, main_element = page.main_element, sidebar = page.sidebar, dialogs = page.dialogs }
 	end
 
-	-- What is searched already, or the document that has the focus, or else the first; whether there is one that can be searched. A text with the focus opens it itself (ui.text_commands).
+	-- Opens the search bar for what is already being searched, or else for the document with the focus, or else for the first document.
+	-- Returns whether there is one that can be searched. A text field with the focus opens the search bar itself (ui.text_commands).
 	local function open_search(mode)
 		--: is(mode, String)
 		--: returns(Boolean)
@@ -1128,7 +1136,7 @@ function M.new(options)
 
 	local create_page_element
 
-	-- What a table shows of one thing.
+	-- Returns the element of a table cell.
 	local function create_cell_element(prepared_style_sheet, surroundings, cell, role)
 		--: is(prepared_style_sheet, Dress)
 		--: is(surroundings, ElementSurroundings)
@@ -1153,7 +1161,7 @@ function M.new(options)
 		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = name, control = { role = role }, child_style_names = NO_STYLE_NAMES, children = { inside } })
 	end
 
-	-- path: of the table's view.
+	-- path: that of the table's view.
 	local function create_row_element(cached, path, id)
 		--: is(cached, CachedTable)
 		--: is(path, String)
@@ -1179,7 +1187,7 @@ function M.new(options)
 		if list and el.list_menu_items then
 			local choice, menu = list.list_options.list_selection, cached.menu
 			is.open_context_menu = function(p)
-				-- As file managers do: beside what is chosen, it is about the one under the pointer.
+				-- As in file managers, a context menu outside of the selection is for the item under the pointer.
 				if not choice:is_key_selected(id) then choice:set_selected_keys_and_activate_first({ id }) end
 				cached.context_menu_row_key = id
 				menu:open_at(p.x, p.y)
@@ -1204,7 +1212,7 @@ function M.new(options)
 		return fill
 	end
 
-	-- is_main: it has the whole page below what is always there.
+	-- is_main: the table fills the page below the header.
 	local function create_table_element(prepared_style_sheet, surroundings, page_element, is_main)
 		--: is(prepared_style_sheet, Dress)
 		--: is(surroundings, ElementSurroundings)
@@ -1242,19 +1250,19 @@ function M.new(options)
 				local now = cached_tables[path]
 				return now and create_row_element(now, inside, id) or create_text_element("", text_style, nil, nil)
 			end
-			-- A part, as another song that is active changes nothing else on the page.
+			-- A part, so that only this part is created again when another item becomes active.
 			local list, fill = page_element.list_box, get_scrolling_layout(rule)
 			local function view()
 				--: returns(elements.Element)
 				local is = list and list:get_grid_control() or { role = "table", name = page_element.accessible_name }
 				--: is(is, controls.ControlProperties)
 				is.column_names = names
-				-- Gray is seen on everything that text with a halo can be on.
+				-- Gray is visible on every background on which text with a halo is readable.
 				local line, halo = text_style.text_color.value, text_style.text_halo and text_style.text_halo.color
 				local frame = list and list:create_selection_frame(halo and 0x50808080 or line % 2 ^ 24 + 0x28 * 2 ^ 24, line, halo)
 				if frame then frame.can_start_in_items = not (rule.layout and rule.layout.discriminator == "tiles") end
 				is.selection_frame = frame
-				-- What was asked for together with showing something else, such as by an undo that ends a search.
+				-- A scroll request that came together with other content, such as when undo ends a search.
 				local now = cached_tables[path]
 				if now then
 					is.should_reveal_active_item = now.revealed_scroll_request_id ~= nil and is.scroll_request_id ~= nil and now.revealed_scroll_request_id ~= is.scroll_request_id
@@ -1277,7 +1285,7 @@ function M.new(options)
 		if not is_main then
 			return styler.create_scrolling_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, has_side_padding = true, scroll_bar_state = bar, max_height = MAX_TABLE_HEIGHT_EM * em_px, scrolling_view = part, scroll_bar_thumb = thumb,
 				intrinsic_widths = { 0, MAX_TABLE_HEIGHT_EM * em_px }, is_focusable = scrolled,
-				-- Without anything that takes the keys in it, it has to take them itself to be scrolled by them.
+				-- If nothing inside can have the focus, it has to be focusable itself so that keys can scroll it.
 				control = scrolled and { role = "group", name = page_element.accessible_name, is_focusable = true, key_scroll_bar = bar } or nil })
 		end
 		local arranged = main_table_layouts[rule] or styler.get_main_area_layout(element_style, active_conditions)
@@ -1303,7 +1311,7 @@ function M.new(options)
 		return children, names
 	end
 
-	-- Things, arranged as the rule of what is around them says.
+	-- Returns a group whose children are arranged by its style rule.
 	local function create_group_element(prepared_style_sheet, surroundings, kind, page_element)
 		--: is(prepared_style_sheet, Dress)
 		--: is(surroundings, ElementSurroundings)
@@ -1365,7 +1373,7 @@ function M.new(options)
 		return create_box(element_style, active_conditions, deferred_conditions, inside.inherited_text_style, { key = page_element.key, child_style_names = page_element.is_open and { "summary", "inside" } or { "summary" }, children = children })
 	end
 
-	-- The dialog of that key, if there is one and it is open.
+	-- Returns the dialog with this key if it's open.
 	local function find_open_dialog(key)
 		--: is(key, String)
 		--: returns(Optional(page_descriptions.DialogElement))
@@ -1375,7 +1383,7 @@ function M.new(options)
 		return nil
 	end
 
-	-- What the page passes on to what is in it.
+	-- Returns what the page passes on to the elements inside.
 	local function create_page_surroundings(prepared_style_sheet)
 		--: is(prepared_style_sheet, Dress)
 		--: returns(ElementSurroundings, Worn, Number, Number)
@@ -1387,13 +1395,13 @@ function M.new(options)
 		return { backdrop = element_style.has_background and { draw = element_style.draw_background, draw_arguments = { active_conditions, deferred_conditions, text_style.text_color.value, 0 } } or nil, inherited_text_style = text_style, path = "", style_context = style_context }, element_style, active_conditions, deferred_conditions
 	end
 
-	-- path: of the element around it.
+	-- path: that of the element around it.
 	local function create_dialog_element(prepared_style_sheet, path, page_element)
 		--: is(prepared_style_sheet, Dress)
 		--: is(path, String)
 		--: is(page_element, page_descriptions.DialogElement)
 		--: returns(elements.Element)
-		-- In a page it stands after all others, wherever it was opened from.
+		-- In a page, a dialog comes after all other elements, wherever it was opened from.
 		local above = create_page_surroundings(prepared_style_sheet)
 		path = path .. "/" .. element_trees.path_component_from_key(page_element.key)
 		local element_style = get_element_style(prepared_style_sheet, "dialog", page_element.style_rule)
@@ -1409,7 +1417,7 @@ function M.new(options)
 			scroll_bar_thumb = create_scroll_bar_thumb(page_element.accessible_name, bar, text_style, path), is_blending_isolated = prepared_style_sheet.has_blend_modes, overlay = { measure_and_place = layout_functions.place_centered, on_outside_press = nil } })
 	end
 
-	-- The first button that opens the dialog of that key.
+	-- Returns the first button that opens the dialog with this key.
 	local function find_dialog_opener(key)
 		--: is(key, String)
 		--: returns(Optional(page_descriptions.ButtonElement))
@@ -1437,7 +1445,7 @@ function M.new(options)
 			local is = menu:get_button_control()
 			is.is_disabled = page_element.is_disabled
 			return create_pressable_element(prepared_style_sheet, inside, element_style, active_conditions, deferred_conditions, { key = page_element.key, text = page_element.text, picture_name = page_element.picture_name, symbol_name = "down", control = is,
-				-- In a page it stands beside the button and not in it.
+				-- In a page, the menu is beside the button and not inside of it.
 				overlay_element = menu:get_open_state() and create_menu_element(prepared_style_sheet, surroundings, menu, path) or nil })
 		end
 		local dialog, above = page_element.opened_dialog_key and find_open_dialog(page_element.opened_dialog_key), nil
@@ -1500,8 +1508,8 @@ function M.new(options)
 
 	-- The page ---------------------------------------------------------------------------------------
 
-	-- What the page is and looks like, for what is in it.
-	-- path: of the elements around what is in it.
+	-- Reads the page and returns it with its prepared style sheet, for the elements inside.
+	-- path: that of the elements around the page.
 	local function resolve_page(path)
 		--: is(path, String)
 		local page = get_page_with_search_bar()
@@ -1511,7 +1519,7 @@ function M.new(options)
 		return { page = page, dress = dress, worn = element_style, mask = active_conditions, may = deferred_conditions, around = around }
 	end
 
-	-- A main that isn't a table scrolls as a whole, so it is the only item of a view.
+	-- A main element that isn't a table scrolls as a whole, so it's the only item of a view.
 	local SINGLE_ITEM_SOURCE = { count_items = function() return 1 end, find_key_at = function() return "all" end, find_index_of = function(key) return 1, key == "all" end,
 		get_name = function() return "" end }
 	--: is(SINGLE_ITEM_SOURCE, controls.ItemSource)
@@ -1536,7 +1544,7 @@ function M.new(options)
 		--: is(children, List(elements.Element))
 		if main.discriminator == "table" then children[2] = create_table_element(dress, p.around, main, true)
 		elseif main.discriminator == "field" and main.text_field.edited_text.multiline then
-			-- What sticks out of it as it is turned or larger doesn't lie over the top.
+			-- If the main element is rotated or enlarged, the parts that extend beyond its box must not cover the header.
 			children[2] = { discriminator = "group", layout_manager = SINGLE_ROW_LAYOUT, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { create_field_element(dress, p.around, main, true) } }
 		elseif main.discriminator == "plane" then
 			children[2] = { discriminator = "group", layout_manager = SINGLE_ROW_LAYOUT, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { create_plane_element(dress, p.around, main, true) } }
@@ -1587,7 +1595,8 @@ function M.new(options)
 			end } })
 	end)
 	root_element.key, root_element.is_page_root = nil, true
-	-- Made again only for another description, and not because somebody points at something: elements.View's holds.
+	-- Created again only when the page is described again, and not when the pointer moves, because the view keeps its scroll position for
+	-- the same style sheet (elements.ViewElement.anchored_style_sheet).
 	return function()
 		get_page_with_search_bar()
 		return root_element

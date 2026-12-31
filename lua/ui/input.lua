@@ -1,23 +1,11 @@
--- Dispatches pointer, wheel and key events to elements.
+-- Passes pointer, wheel and key events to the elements of a UI (ui.element_tree). Coordinates are logical pixels in the UI.
 --
--- A gesture starts when a button or finger goes down. Candidates are all elements at that point, from the inside out. The first one that
--- claims the gesture gets it until it ends, and no others are notified. Text selection and scrolling by finger claim it once the
--- pointer has moved far enough. An element with `drag` claims it immediately, or once the pointer has moved that far if it can also be pressed. A press only happens on release,
--- so scrolling never presses anything. Gestures
--- refer to elements by path and not by node, because the UI can be updated in the meantime. If the element disappears, the gesture ends.
---
---   input.new(ui, now_ms, clipboard, dragged) -> input; coordinates are logical pixels in the UI
---     dragged(what): called when the pointer was moved while pressed and no element here uses that; or when it was pressed on selected text and moved. what: { text } with
---     that text, or { paths } of the elements where it was pressed. Returns true if the system handles the drag from now on. nil: not needed
---   input:down(x, y, button, how) -> whether a menu was opened for the right button; input:move(x, y), input:up(x, y, button), input:cancel(), input:leave()
---   input:keeps(e) -> whether the focused element wants this key before key bindings are checked (controls.Is)
---   input:uses(e) -> whether the focused element has its own function for this key, so that it shouldn't be used outside of the window's content
---   input:wheel(x, y, dy, dx, ctrl) -> whether something scrolled; input:key(e) -> whether the key was handled
---   input:give_up() -> whether a selection frame or a stroke that paints a value was going on, which is given up: for Escape, before anything else gets the key
---   input:pans(is_on): from now on a drag with the left button moves what is shown instead of doing what it does otherwise, or no longer; one that is going on goes on. -> is_on: whether something
---     under the pointer can be moved, and nothing is different if not; otherwise whether there was such a drag
---   input:hover(): has to be called after drawing, because a different element may be under the pointer; -> whether that's the case
---   input:field() -> the focused field and the position of its text on the screen; or nil
+-- A gesture starts when a button or finger goes down. Every element at that point can claim it, from the inside out. The first element that
+-- does gets the whole gesture, and the others aren't notified. Text selection and scrolling with a finger claim it when the pointer has
+-- moved far enough. An element with `on_drag` claims it immediately, or if it can also be pressed, when the pointer has moved that far. A
+-- press only happens on release, so scrolling never presses anything.
+-- Gestures identify elements by path and not by node, because the UI can be updated in the meantime. If the element disappears, the gesture
+-- ends.
 local controls = require("ui.control")
 local text_fields = require("ui.text_field")
 local element_tree = require("ui.element_tree")
@@ -29,73 +17,88 @@ local abs, floor, max, min, huge = math.abs, math.floor, math.max, math.min, mat
 
 local M = {}
 
--- How far a pointer has to move to start a drag, and a finger to start scrolling, in logical pixels.
+-- How far a pointer has to move to start a drag, or a finger to start scrolling, in logical pixels.
 local DRAG_THRESHOLDS_PX = { mouse = 4, pen = 6, touch = 10 }
 --: is(DRAG_THRESHOLDS_PX, Map(String, Number))
 local MULTI_PRESS_INTERVAL_MS, WHEEL_TARGET_HOLD_MS = 400, 150
 
--- which: "clipboard" or "primary", the selection that a middle click pastes.
+-- The first parameter of each function is "clipboard" or "primary", the selection that a middle click pastes.
 --: ClipboardAccess = {
 --:   set_text = Function({ String, String }, {}), read_text = Function({ String, Function({ Optional(String) }, {}) }, {}),
 --:   set_data_source = Optional(Function({ String, data_exchange.DataSource }, {})),
 --:   get_data_offer = Optional(Function({ String }, { Optional(data_exchange.DataOffer) })),
 --: }
--- time: as for keys.
+-- time_ms: as for keys.
 --: PointerModifiers = { device = String, is_shift_pressed = Boolean, is_ctrl_pressed = Boolean, is_alt_pressed = Optional(Boolean), time_ms = Number }
--- paths: from the inside out.
+-- text: the selected text that is dragged. element_paths: the elements where the pointer was pressed, from the inside out.
 --: DraggedContent = { text = Optional(String), element_paths = List(String) }
 
--- The element that gets raw pointer events until the button is released.
+-- The element that receives raw pointer events until the button is released.
 --: RawPointerPress = { path = String, button = String, modifiers = PointerModifiers }
 
--- What a drag moves: paths, from the inside out, of which the first that can gets each movement.
+-- A drag that moves the content. paths: from the inside out. Each movement goes to the first of them that can move.
 --: PanGesture = { paths = List(String), x = Number, y = Number }
 
 local Input = {}
 Input.__index = Input
 
--- paths: the elements under the pointer, from the inside out. selecting: the field; scrolling: the view; dragging: the element with `drag`.
--- was: the initial position of the pressed element, nil if it wasn't there. is_loose: it can move among its siblings, like an item;
--- the press then only counts while the element is at `at`, the position after the press took effect.
--- lifting: the field whose selected text was pressed. The selection is only changed on release if the pointer hasn't moved.
--- Items are being chosen with a frame. x, y: where it began, which moves along with the items. boxes: where they were the last time. has: those that it touches; one that has been scrolled out of sight stays as it was.
+-- A selection frame that is being drawn. start_x, start_y: where it started. This point moves along with the items when they scroll.
+-- item_boxes_by_path: the last known boxes of the items. is_touched_by_path: whether the frame touches them. An item that was scrolled out
+-- of view keeps its state.
 --: SelectionFrameGesture = {
 --:   path = String, start_x = Number, start_y = Number, item_boxes_by_path = Map(String, controls.Box), is_touched_by_path = Map(String, Boolean), scroll_timer = Optional(timers.Timer),
 --: }
--- A value is being painted (below, "Painting a value"). path: the element that was pressed; so: the value. within: the element whose rows it goes by, once the pointer has reached one, and rest: the path of the pressed element
--- from its row on. x, y: where the pointer was last. was: what those that were changed had, by path, and order: these in the order of their change. stroke: ui.persistent_state's, of where it's made.
+-- A stroke that sets a value ("Painting a value" below).
+-- pressed_path: the element that was pressed. painted_value: the value that it got.
+-- row_container_path: the element whose rows are used, known when the pointer has reached one. path_from_row: the path of the pressed
+-- element from its row on.
+-- previous_values_by_path: the previous values of the changed elements. changed_paths: these elements in the order of their change.
+-- set_stroke_phase: that of ui.persistent_state for the pressed element.
 --: PaintGesture = {
 --:   pressed_path = String, painted_value = Boolean, row_container_path = Optional(String), path_from_row = String, last_x = Number, last_y = Number, previous_values_by_path = Map(String, String),
 --:   changed_paths = List(String), set_stroke_phase = Function({ controls.StrokePhase }, {}),
 --: }
+-- paths: the elements under the pointer when it was pressed, from the inside out.
+-- selecting_field_path, scrolling_view_path, dragging_path: set if the gesture selects text, scrolls a view, or drags an element with
+-- `on_drag`.
+-- field_path_with_pressed_selection: the field whose selected text was pressed. The selection only changes on release, if the pointer
+-- hasn't moved.
+-- box_at_start: the box of the pressed element, nil if it wasn't there. box_after_press: its box after the press took effect.
+-- can_move_among_siblings: the pressed element can change its position, like an item of a list. Then the press only counts if the element
+-- is still at box_after_press.
 --: Gesture = {
 --:   paint_gesture = Optional(PaintGesture), selection_frame_gesture = Optional(SelectionFrameGesture), field_path_with_pressed_selection = Optional(String), modifiers = PointerModifiers, x = Number, y = Number,
 --:   last_y = Number, paths = List(String), selecting_field_path = Optional(String), scrolling_view_path = Optional(String), dragging_path = Optional(String),
 --:   is_finished = Boolean, press_count = Number, box_at_start = Optional(controls.Box), box_after_press = Optional(controls.Box), can_move_among_siblings = Boolean,
 --: }
 
+-- start_drag: called when the pointer moves while pressed and no element uses the movement, or when it drags selected text. Returns true if
+-- the system handles the drag from then on. nil: nothing can be dragged out of the UI.
 function M.new(ui, now_ms, clipboard, start_drag)
 	--: is(ui, element_tree.UI)
 	--: is(now_ms, Function({}, { Number }))
 	--: is(clipboard, ClipboardAccess)
 	--: is(start_drag, Optional(Function({ DraggedContent }, { Boolean })))
 	--: returns(Input)
-	-- lifted: the field whose selected text was dragged last, and what was in it. dropping: the text over which something is held
-	return setmetatable({ dragged_text_source = nil, drop_target_path = nil, start_drag = start_drag, ui = ui, now_ms = now_ms, clipboard = clipboard, gesture = nil, last_press_time_ms = -huge, last_press_x = 0,
+	-- dragged_text_source: the field whose selected text was last dragged, and its content. drop_target_path: the text over which something
+	-- is being dragged.
+	local self = setmetatable({ dragged_text_source = nil, drop_target_path = nil, start_drag = start_drag, ui = ui, now_ms = now_ms, clipboard = clipboard, gesture = nil, last_press_time_ms = -huge, last_press_x = 0,
 		last_press_y = 0, last_press_count = 0, panning_mode = nil, pan_gesture = nil, wheel_target_path = nil, last_wheel_time_ms = -huge, is_pointer_inside = false, x = 0, y = 0, innermost_hovered_path = nil, innermost_pressed_path = nil, raw_pointer_press = nil }, Input)
+	--: is(self.pan_gesture, Optional(PanGesture))
+	return self
 end
 
--- x, y: from tree.place_in.
+-- x, y: as returned by element_tree.point_to_node_coordinates().
 local function is_point_in_node(node, x, y)
 	--: is(node, element_tree.Node)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(Boolean)
-	-- Uses the last drawn position, because users react to what they see.
+	-- Use the position that was last drawn, because users react to what they see.
 	return x >= node.drawn_x and y >= node.drawn_y and x < node.drawn_x + node.width and y < node.drawn_y + node.height
 end
 
--- Adds node, after the elements found inside of it.
+-- Adds a node after the nodes inside of it.
 local function add_node_after_descendants(node, nodes)
 	--: is(node, element_tree.Node)
 	--: is(nodes, List(element_tree.Node))
@@ -107,7 +110,7 @@ end
 
 local add_nodes_in_picture
 
--- Leaves out elements that are composited as a whole.
+-- Adds the nodes at a point, except for those in groups that are drawn as one picture.
 local function add_nodes_outside_pictures(node, x, y, nodes)
 	--: is(node, element_tree.Node)
 	--: is(x, Number)
@@ -126,8 +129,8 @@ local function add_nodes_outside_pictures(node, x, y, nodes)
 	if inside then add_node_after_descendants(node, nodes) end
 end
 
--- Elements in node that are composited as a whole. They are above all others in node, the last one on top. Returns true if there is
--- one at x, y: it covers everything behind it even if nothing in it takes input, as in browsers.
+-- Adds the nodes at a point in groups that are drawn as one picture. These are above everything else in the node, the last one on top.
+-- Returns whether there is one at the point. As in browsers, it covers everything behind it, even if nothing inside of it takes input.
 local function add_nodes_in_pictures(node, x, y, nodes)
 	--: is(node, element_tree.Node)
 	--: is(x, Number)
@@ -193,7 +196,7 @@ local function is_ui_point_in_node(node, x, y)
 	return is_point_in_node(node, x, y)
 end
 
--- The elements at x, y that take input or have an `is`, from the inside out.
+-- Returns the elements at a point that take input or have a `control`, from the inside out.
 function Input:list_nodes_at(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -224,9 +227,9 @@ local function get_control(node)
 	return node and node.element.control
 end
 
--- Whether the pointer is on the pressed element, or on its initial position. The press itself can have moved the element, for example because
--- a focus change affected its surroundings, or because of an unrelated change. But a press on an item belongs to the item and not to the position,
--- so it's ignored if the item has moved since.
+-- Returns whether a release at x, y presses the element: the pointer must be on the element or on its original position. The press can have
+-- moved the element, for example because a change of the focus changed its surroundings. An item of a list may have moved because a
+-- different item is there now, so the press doesn't count then.
 local function does_press_count(node, gesture, x, y)
 	--: is(node, element_tree.Node)
 	--: is(gesture, Gesture)
@@ -239,7 +242,7 @@ local function does_press_count(node, gesture, x, y)
 	return is_ui_point_in_node(node, x + now.x - was.x, y + now.y - was.y)
 end
 
--- The first of paths that handles presses.
+-- Returns the first element of the paths that handles presses.
 local function find_pressable_node(self, paths)
 	--: is(self, Input)
 	--: is(paths, List(String))
@@ -251,7 +254,7 @@ local function find_pressable_node(self, paths)
 	return nil, nil
 end
 
--- p.x, p.y: in coordinates of the UI. Returns whether node handled it.
+-- Presses an element. p.x, p.y: in coordinates of the UI. Returns whether the element handled it.
 local function press_node_at(node, p)
 	--: is(node, Optional(element_tree.Node))
 	--: is(p, controls.PointerInput)
@@ -271,7 +274,7 @@ local function create_pointer_input(what, x, y, button, how, count, dx, dy)
 	return { discriminator = what, button = button, x = x, y = y, element_width = 0, element_height = 0, scroll_dx = dx, scroll_dy = dy, press_count = count, is_shift_pressed = how ~= nil and how.is_shift_pressed, is_ctrl_pressed = how ~= nil and how.is_ctrl_pressed, device = how and how.device or "mouse" }
 end
 
--- The innermost element that takes raw pointer events, unless an element inside of it handles presses.
+-- Returns the innermost element that takes raw pointer events, unless an element inside of it handles presses.
 local function find_raw_pointer_node(self, nodes)
 	--: is(self, Input)
 	--: is(nodes, List(element_tree.Node))
@@ -284,6 +287,7 @@ local function find_raw_pointer_node(self, nodes)
 	return nil
 end
 
+-- Must be called after drawing, because a different element may be under the pointer. Returns whether that is the case.
 function Input:update_hover()
 	local gesture, hub = self.gesture, self.ui.tree_state
 	local hovered, pressed, over, held = nil, nil, nil, nil
@@ -294,7 +298,7 @@ function Input:update_hover()
 		local node = find_node(self, path)
 		if node and (gesture.dragging_path or does_press_count(node, gesture, self.x, self.y)) then hovered, pressed = path, path end
 		if gesture.dragging_path then held = pressed else
-			-- The innermost element that the pointer is still over, including parts that extend beyond its bounds.
+			-- The innermost element that is still under the pointer, including parts that extend beyond its box.
 			local here = {}
 			--: is(here, Map(String, Boolean))
 			for _, node in ipairs(self:list_nodes_at(self.x, self.y)) do here[node.path] = true end
@@ -336,7 +340,7 @@ local function send_drag_event(node, x, y, start, how, ends)
 	to({ x = x - node.drawn_x, y = y - node.drawn_y, element_width = node.width, element_height = node.height, is_start = start, is_end = ends or false, is_ctrl_pressed = how.is_ctrl_pressed, device = how.device })
 end
 
--- Several events can arrive between two frames. Each has to see the UI as updated by the previous one.
+-- Several events can arrive between two frames. Each of them must find the UI as updated by the previous one.
 local function process_pending_updates(self)
 	--: is(self, Input)
 	--: returns()
@@ -361,7 +365,7 @@ local function press_text_field(node, field, x, y, count, extend, adds)
 	field:record_change()
 end
 
--- Whether there is selected text at this position.
+-- Returns whether there is selected text at a point.
 local function is_on_selected_text(node, field, x, y)
 	--: is(node, element_tree.Node)
 	--: is(field, text_fields.Field)
@@ -377,7 +381,8 @@ local function is_on_selected_text(node, field, x, y)
 	return at >= from and at < to
 end
 
--- Notifies the groups above the others that something outside of them was pressed, newest first. Returns whether the press should be processed further.
+-- Tells the overlays that something outside of them was pressed, starting with the newest. Returns whether the press should have its usual
+-- effect too.
 local function notify_overlays_of_outside_press(self, x, y)
 	--: is(self, Input)
 	--: is(x, Number)
@@ -405,7 +410,7 @@ local function notify_overlays_of_outside_press(self, x, y)
 	return true
 end
 
--- Requests a menu at x, y in the UI from the innermost element that has one.
+-- Asks the innermost element that has a context menu to open it. x, y: in coordinates of the UI.
 local function open_context_menu(node, x, y, device)
 	--: is(node, Optional(element_tree.Node))
 	--: is(x, Number)
@@ -437,6 +442,9 @@ local function list_pannable_paths(self, nodes)
 	return false
 end
 
+-- Turns a mode on or off in which dragging with the left button moves the content instead of its usual effect. Turning it off doesn't end a
+-- drag that has started. When turned on, returns whether something under the pointer can be moved, and does nothing if not. When turned
+-- off, returns whether the user dragged anything.
 function Input:set_panning(is_on)
 	--: is(is_on, Boolean)
 	--: returns(Boolean)
@@ -453,22 +461,26 @@ function Input:set_panning(is_on)
 	return was ~= nil and was.is_used
 end
 
+-- Handles a button press. Returns whether an element received it as a raw pointer event or opened a context menu. Otherwise, the caller can
+-- open a menu of its own for the right button.
 function Input:press_button(x, y, button, modifiers)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(button, String)
 	--: is(modifiers, PointerModifiers)
+	--: returns(Boolean)
 	process_pending_updates(self)
 	local now, paths = modifiers.time_ms, {}
 	--: is(paths, List(String))
 	self.x, self.y, self.is_pointer_inside = x, y, modifiers.device ~= "touch"
-	if not notify_overlays_of_outside_press(self, x, y) then return end
+	if not notify_overlays_of_outside_press(self, x, y) then return false end
 	local under = self:list_nodes_at(x, y)
 	for _, node in ipairs(under) do paths[#paths + 1] = node.path end
 	local panning = self.panning_mode
 	if panning and button == "left" and modifiers.device ~= "touch" and list_pannable_paths(self, under) then
-		panning.is_used, self.pan_gesture = true, { paths = paths, x = x, y = y }
-		return
+		local pan_gesture = { paths = paths, x = x, y = y } --: is(pan_gesture, PanGesture)
+		panning.is_used, self.pan_gesture = true, pan_gesture
+		return false
 	end
 	local again = now >= self.last_press_time_ms and now - self.last_press_time_ms < MULTI_PRESS_INTERVAL_MS and abs(x - self.last_press_x) < 4 and abs(y - self.last_press_y) < 4
 	local count, taker = again and self.last_press_count + 1 or 1, find_raw_pointer_node(self, under)
@@ -491,10 +503,10 @@ function Input:press_button(x, y, button, modifiers)
 				if text then paste(text) end
 			end)
 		end
-		return
+		return false
 	end
 	if button == "right" then return open_context_menu(self:list_nodes_at(x, y)[1], x, y, modifiers.device) end
-	if button ~= "left" then return end
+	if button ~= "left" then return false end
 	self.last_press_count = count
 	self.last_press_time_ms, self.last_press_x, self.last_press_y = now, x, y
 	local pressed = find_node(self, (find_pressable_node(self, paths)))
@@ -527,16 +539,24 @@ function Input:press_button(x, y, button, modifiers)
 		now = now.parent
 	end
 	self:update_hover()
+	return false
 end
 
 -- Painting a value --------------------------------------------------------------------------
 --
--- A press on an element that holds a yes or no (controls.Is' set) that is dragged on is a stroke: the element gets the value that the press would give it, at once, and so does every one like it
--- that the pointer crosses from then on, if it has the other value. Those like it are the elements that have its place in a sibling of an element around it: the others in its group, which are its
--- own siblings, or the same control in the other rows of its list, which are in the siblings of its row. Only elements with a key count as being around it, as only they are part of a path.
--- Which of these it is, is settled by the first one that the pointer reaches, the innermost first. The pointer needn't be on the control itself: its row counts, which is that sibling, and where
--- no other row is beside it, all that is beside it in what the rows are in. One that stands for several values ("mixed") is left alone, as `set` couldn't put it back.
--- Escape puts everything back (Input:give_up). What keeps undo steps hears of the stroke through ui.persistent_state's stroke.
+-- When the user presses a control that is on or off (`set_checked`) and moves on with the button pressed, every similar control that the
+-- pointer crosses gets the same value.
+--
+-- The pressed control changes immediately, to the value that a normal press would give it. Similar controls are those at the same place in
+-- a sibling of an element around the pressed one. These are either the other controls of its group, or the same control in the other rows
+-- of a list. The first sibling that the pointer reaches decides which of these it is, starting with the innermost. Only elements with a key
+-- are considered, because the others aren't part of paths.
+--
+-- The pointer doesn't have to be on the control itself. Its row is enough, and if no other row is beside it, so is everything beside the
+-- row in the container. Controls that represent different values ("mixed") aren't changed, because `set_checked` couldn't restore them.
+--
+-- Escape restores all values (cancel_selection_frame_or_painting). `set_stroke_phase` in ui.persistent_state tells the code that records
+-- undo steps about the stroke.
 
 --: SiblingRow = { path = String, x = Number, y = Number, width = Number, height = Number }
 
@@ -548,7 +568,7 @@ local function has_paintable_value(node)
 	return nil
 end
 
--- The nearest element with a key around node; nil beyond a group that is above the others.
+-- Returns the nearest element with a key around a node, or nil if there is none within the same overlay.
 local function find_keyed_ancestor(node)
 	--: is(node, element_tree.Node)
 	--: returns(Optional(element_tree.Node))
@@ -569,7 +589,7 @@ local function add_keyed_descendants(node, nodes)
 	end
 end
 
--- Whether the line from x0, y0 to x1, y1 touches the box (Liang–Barsky).
+-- Returns whether the line from x0, y0 to x1, y1 touches a box (Liang–Barsky algorithm).
 local function does_line_touch_box(x0, y0, x1, y1, x, y, w, h)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
 	--: returns(Boolean)
@@ -585,7 +605,8 @@ local function does_line_touch_box(x0, y0, x1, y1, x, y, w, h)
 	return cut(-dx, x0 - x) and cut(dx, x + w - x0) and cut(-dy, y0 - y) and cut(dy, y + h - y0)
 end
 
--- The elements like the pressed one in the siblings of `row` in `within` that the pointer has crossed on its way from x0, y0 to x1, y1. rest: the path of the pressed one from its row on.
+-- Returns the paths of the similar controls that the pointer has crossed from x0, y0 to x1, y1, in the siblings of `row` in `within`. rest:
+-- the path of the pressed control from its row on.
 local function list_crossed_paths(self, within, row, rest, x0, y0, x1, y1)
 	--: is(self, Input); is(within, element_tree.Node); is(row, element_tree.Node); is(rest, String); is(x0, Number); is(y0, Number); is(x1, Number)
 	--: is(y1, Number)
@@ -597,7 +618,7 @@ local function list_crossed_paths(self, within, row, rest, x0, y0, x1, y1)
 		local node = rest == "" and child or find_node(self, child.path .. rest)
 		if child.drawn_x ~= -huge and element_tree.compute_node_box(child) and (child == row or has_paintable_value(node)) then
 			local x, y, w, h = element_tree.compute_visible_box(child)
-			-- Only what is seen of it.
+			-- Only use the visible part.
 			local around = child.parent
 			while around and around ~= within.parent do
 				if element_tree.clips_its_content(around.element) and around.drawn_x ~= -huge then
@@ -617,7 +638,7 @@ local function list_crossed_paths(self, within, row, rest, x0, y0, x1, y1)
 	for _, one in ipairs(rows) do
 		if one.y <= bottom and one.y + one.height >= top then
 			local x, w = left, width
-			-- With another row beside it, only the row itself counts.
+			-- If another row is beside it, only the row itself counts.
 			if own and own.y < one.y + one.height and own.y + own.height > one.y then x, w = one.x, one.width end
 			for _, other_row in ipairs(rows) do
 				if w ~= width then break end
@@ -629,7 +650,7 @@ local function list_crossed_paths(self, within, row, rest, x0, y0, x1, y1)
 	return out
 end
 
--- Begins a stroke at the pressed element, if that holds a yes or no. Whether it did.
+-- Starts painting if the pressed element is on or off. Returns whether it did.
 local function start_stroke(self, gesture, path)
 	--: is(self, Input); is(gesture, Gesture); is(path, Optional(String))
 	--: returns(Boolean)
@@ -666,7 +687,7 @@ local function end_stroke(self, gesture)
 	self.ui:process_item_queries()
 end
 
--- The pointer has moved to x, y during a stroke.
+-- Handles a movement of the pointer to x, y while painting.
 local function continue_stroke(self, gesture, painting, x, y)
 	--: is(self, Input); is(gesture, Gesture); is(painting, PaintGesture); is(x, Number); is(y, Number)
 	--: returns()
@@ -737,7 +758,8 @@ local function claim_gesture(self, gesture, x, y)
 		end
 	end
 	local path, is = find_pressable_node(self, gesture.paths)
-	-- Beside what an item shows, a drag is one from between the items, where those reach across their view (controls.Frame's in_items).
+	-- A drag that starts beside the content of an item counts as one between the items, if the view allows that
+	-- (controls.SelectionFrame.can_start_in_items).
 	local pressed = find_node(self, path)
 	local item = pressed and pressed.parent
 	if item and item.element.discriminator == "part" then item = item.parent end
@@ -759,7 +781,7 @@ local function claim_gesture(self, gesture, x, y)
 	end
 end
 
--- How far beyond the edge of a view a frame scrolls it, and how often (ms).
+-- How far beyond the edge of a view the pointer has to be for a selection frame to scroll it, and how often it scrolls.
 local FRAME_SCROLL_MARGIN_PX, FRAME_SCROLL_INTERVAL_MS = 24, 16
 
 local function end_frame(self, framing)
@@ -853,7 +875,7 @@ function Input:move_pointer(x, y)
 	if not gesture.selecting_field_path and not gesture.scrolling_view_path and not gesture.dragging_path and not gesture.selection_frame_gesture and not gesture.paint_gesture
 		and max(abs(x - gesture.x), abs(y - gesture.y)) >= (DRAG_THRESHOLDS_PX[gesture.modifiers.device] or 4) then
 		claim_gesture(self, gesture, x, y)
-		-- Once the system handles the drag, this UI ignores it.
+		-- The system handles the drag from now on, so the UI ignores it.
 		if not self.gesture then return self:leave_window() end
 	end
 	if gesture.selection_frame_gesture then return update_selection_frame(self, gesture.selection_frame_gesture) end
@@ -883,7 +905,7 @@ function Input:move_pointer(x, y)
 	self:update_hover()
 end
 
--- button: nil for the left one or a finger.
+-- button: nil for the left button or a finger.
 function Input:release_button(x, y, button)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -920,7 +942,7 @@ function Input:release_button(x, y, button)
 		local text = copy and copy(false)
 		if text then self.clipboard.set_text("primary", text) end
 	elseif node and is and press and not is.is_disabled and does_press_count(node, gesture, x, y) then
-		-- If released elsewhere, nothing is pressed.
+		-- A release somewhere else doesn't press anything.
 		local at_x, at_y = element_tree.point_to_node_coordinates(node, x, y)
 		press({ x = at_x - node.drawn_x, y = at_y - node.drawn_y, element_width = node.width, element_height = node.height, press_count = gesture.press_count, is_shift_pressed = gesture.modifiers.is_shift_pressed,
 			is_ctrl_pressed = gesture.modifiers.is_ctrl_pressed, device = gesture.modifiers.device })
@@ -929,18 +951,19 @@ function Input:release_button(x, y, button)
 	self:update_hover()
 end
 
--- The system canceled the gesture.
+-- Ends the gesture without an effect, because the system canceled it.
 function Input:cancel_gesture()
 	local pointing, gesture = self.raw_pointer_press, self.gesture
 	if gesture and gesture.selection_frame_gesture then end_frame(self, gesture.selection_frame_gesture) end
 	if gesture and gesture.paint_gesture then end_stroke(self, gesture) end
 	self.gesture, self.raw_pointer_press, self.pan_gesture = nil, nil, nil
-	-- An element that got the press would otherwise wait for its release.
+	-- An element that has received the press would otherwise wait for its release.
 	if pointing then press_node_at(find_node(self, pointing.path), create_pointer_input("release", self.x, self.y, pointing.button, pointing.modifiers, 0, 0, 0)) end
 	self:update_hover()
 end
 
--- The pointer's shape: that of the innermost element that takes a press there. What began in it, such as selecting text, keeps the element's own.
+-- Returns the shape of the pointer: that of the innermost element that can be pressed there. During a gesture, such as selecting text, the
+-- shape of its element is kept.
 function Input:get_cursor_shape()
 	--: returns(String)
 	if self.pan_gesture then return "grabbing" elseif self.panning_mode then return "grab" end
@@ -954,12 +977,13 @@ function Input:get_cursor_shape()
 	return at(x - node.drawn_x + (is.text_field and element_tree.get_hidden_start_width(node) or 0), y - node.drawn_y) or own
 end
 
+-- Must be called when the pointer leaves the window.
 function Input:leave_window()
 	self.is_pointer_inside = false
 	self:update_hover()
 end
 
--- Whether the view there handles zooming with Ctrl+wheel itself.
+-- Returns whether an element at a point handles zooming with Ctrl and the wheel itself.
 function Input:can_zoom_at(x, y)
 	--: is(x, Number); is(y, Number)
 	--: returns(Boolean)
@@ -971,6 +995,7 @@ function Input:can_zoom_at(x, y)
 	return false
 end
 
+-- Returns whether anything scrolled.
 function Input:scroll_wheel(x, y, dy, dx, is_ctrl_pressed)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -1014,8 +1039,8 @@ end
 
 -- Keys and focus --------------------------------------------------------------------------
 
--- Moves the focus to the next or previous focusable element, in the order of the description. Also works if the current one has been
--- disabled in the meantime.
+-- Moves the focus to the next or previous focusable element, in the order of the description. Also works if the current element isn't
+-- focusable anymore.
 function Input:move_focus(is_backward)
 	--: is(is_backward, Boolean)
 	--: returns()
@@ -1033,7 +1058,7 @@ function Input:move_focus(is_backward)
 	self.ui:set_focus(found[(at - 1) % #found + 1], true)
 end
 
--- Whether the key is for cut, copy or paste: Ctrl with X, C or V, or the older equivalents.
+-- Returns the command if the key event is for cut, copy or paste: Ctrl with X, C or V, or the older equivalents.
 local function find_clipboard_command(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean, Boolean, Boolean)
@@ -1077,7 +1102,7 @@ local function run_clipboard_command(self, e)
 	return false
 end
 
--- Pastes `given` instead of what is on the clipboard, where the focus is. Whether something there takes it.
+-- Pastes this data at the focus, instead of the content of the clipboard. Returns whether anything accepted it.
 function Input:paste_data_offer(data_offer)
 	--: is(data_offer, data_exchange.DataOffer)
 	--: returns(Boolean)
@@ -1098,7 +1123,7 @@ function Input:paste_data_offer(data_offer)
 	return false
 end
 
--- The text there that something can be dropped into, and where.
+-- Returns the text field at a point into which something can be dropped, and the position in its text.
 local function find_text_drop_target(self, x, y)
 	--: is(self, Input); is(x, Number); is(y, Number)
 	--: returns(Optional(element_tree.Node), Optional(text_fields.Field), Number)
@@ -1113,7 +1138,8 @@ local function find_text_drop_target(self, x, y)
 	return node, field, (text_field_renderer.get_editor(field):position_at(own, at_y - node.drawn_y))
 end
 
--- Something is held over what is here: shows where it would be inserted, if that is a text and it has a text. Returns as which type.
+-- Must be called while something is dragged over the UI. If the point is over a text field that accepts text, shows where it would be
+-- inserted. Returns the accepted media type, or nil.
 function Input:drag_over(x, y, data_offer)
 	--: is(x, Number); is(y, Number); is(data_offer, data_exchange.DataOffer)
 	--: returns(Optional(String))
@@ -1128,14 +1154,14 @@ function Input:drag_over(x, y, data_offer)
 	return as
 end
 
--- It isn't held here any more.
+-- Must be called when nothing is dragged over the UI anymore.
 function Input:end_drag_over()
 	local before = find_node(self, self.drop_target_path)
 	if before then element_tree.set_drop_position(before, nil) end
 	self.drop_target_path = nil
 end
 
--- Inserts what is dropped into the text there. What comes from the same text is moved.
+-- Inserts what was dropped into the text at a point. If it comes from the same text, moves it.
 function Input:drop_data_offer(x, y, data_offer)
 	--: is(x, Number); is(y, Number); is(data_offer, data_exchange.DataOffer)
 	--: returns()
@@ -1159,8 +1185,8 @@ function Input:drop_data_offer(x, y, data_offer)
 	end)
 end
 
--- How many items key moves by, if node is a view whose arrangement supports that key.
--- active: nil for the item that was active when it was last drawn.
+-- Returns by how many items a key moves, or nil if the node isn't a view whose layout supports this key.
+-- active: the active item. nil: the one that was active when the view was last drawn.
 local function find_item_delta(node, key, rtl, active)
 	--: is(node, element_tree.Node)
 	--: is(key, Optional(String))
@@ -1180,7 +1206,7 @@ local function find_item_delta(node, key, rtl, active)
 		active and el.item_source.find_index_of(active) or 0, el.item_source.count_items())
 end
 
--- The outermost element that has an `is`.
+-- Returns the outermost element with a `control`.
 local function find_outermost_control_node(node)
 	--: is(node, element_tree.Node)
 	--: returns(Optional(element_tree.Node))
@@ -1192,14 +1218,14 @@ local function find_outermost_control_node(node)
 	return nil
 end
 
--- In logical pixels, or 1 for almost a full view.
+-- In logical pixels. 1 and -1 stand for almost the height of the view.
 local SCROLL_DISTANCE_BY_KEY = { up = -40, down = 40, page_up = -1, page_down = 1 }
 --: is(SCROLL_DISTANCE_BY_KEY, Map(String, Number))
 local HORIZONTAL_SCROLL_DISTANCE_BY_KEY = { left = -40, right = 40 }
 --: is(HORIZONTAL_SCROLL_DISTANCE_BY_KEY, Map(String, Number))
 
--- Passes the key from the focused element outward until it's handled. Without a focus, only the outermost element gets it, like the body of a
--- web page.
+-- Passes a key event to the focused element, and then outward until an element handles it. Without a focus, only the outermost element gets
+-- it, like the body of a web page.
 local function dispatch_key(self, e)
 	--: is(self, Input)
 	--: is(e, controls.Key)
@@ -1210,12 +1236,12 @@ local function dispatch_key(self, e)
 	local top, node = self.ui:find_blocking_overlay(), find_node(self, self.ui.tree_state.focused_path)
 	if not node or top and not element_tree.is_node_inside(node, top) then
 		node = find_outermost_control_node(top or self.ui.root)
-		-- Tab only moves the focus into a text at first.
+		-- Without a focus, Tab moves the focus into a text field instead of being entered into it.
 		local is = get_control(node)
 		if is and is.text_field and e.key_name == "tab" then node = nil end
 	end
 	if node and not is_kept and (e.key_name == "menu" or e.key_name == "f10" and e.is_shift_pressed) and not e.is_repeat then
-		-- Opens the menu below the active item or the focused element.
+		-- Opens the context menu below the active item or the focused element.
 		local is, items = node.element.control, node.view_state and node.view_state.nodes_by_item_key
 		local item = is and is.active_item_key and items and items[is.active_item_key] or node
 		while not item.element.control and #item.children == 1 do item = item.children[1] or item end
@@ -1251,6 +1277,7 @@ local function dispatch_key(self, e)
 	return false
 end
 
+-- Returns whether the focused element receives a key before shortcuts are checked (controls.ControlProperties.should_capture_key).
 function Input:does_focused_element_capture_key(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
@@ -1259,7 +1286,8 @@ function Input:does_focused_element_capture_key(e)
 	return keeps ~= nil and keeps(e)
 end
 
--- Whether the focused element has its own function for this key, so that it shouldn't be used outside of the window's content: it keeps it, or can copy or paste.
+-- Returns whether the focused element uses a key: as a key that it captures, or to copy or paste. The key must not trigger anything outside
+-- of the window's content then.
 function Input:can_focused_element_handle_key(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
@@ -1268,15 +1296,15 @@ function Input:can_focused_element_handle_key(e)
 	return is ~= nil and ((cut or copy) and is.get_copied_text ~= nil or paste and is.paste_text ~= nil)
 end
 
--- Gives up a selection frame that is being drawn: what was chosen before it is chosen again. Or a stroke that paints a value: all that it changed is as before. Whether there was one. For Escape,
--- before anything else gets it.
+-- Cancels the current selection frame and restores the previous selection, or cancels painting and restores all values. Returns whether
+-- there was one of these. Must be called for Escape before anything else handles the key.
 function Input:cancel_selection_frame_or_painting()
 	--: returns(Boolean)
 	local gesture = self.gesture
 	local framing, painting = gesture and gesture.selection_frame_gesture, gesture and gesture.paint_gesture
 	if painting then
 		self.gesture = nil
-		-- What keeps undo steps takes its own back first; `set` is for what is still different then.
+		-- The code that records undo steps restores its state first. `set_checked` is only called for values that still differ after that.
 		painting.set_stroke_phase("canceled")
 		process_pending_updates(self)
 		for i = #painting.changed_paths, 1, -1 do
@@ -1303,12 +1331,13 @@ function Input:cancel_selection_frame_or_painting()
 	return true
 end
 
+-- Returns whether the key was handled.
 function Input:press_key(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
 	if e.key_name == "escape" and self:cancel_selection_frame_or_painting() then return true end
 	local taken = dispatch_key(self, e)
-	-- Like :focus-visible in browsers: the focus indicator is only shown when the keyboard is used.
+	-- Like :focus-visible in browsers: the focus is only shown when the user uses the keyboard.
 	local hub = self.ui.tree_state
 	local focus = hub.focused_path
 	local is = get_control(find_node(self, focus))
@@ -1317,14 +1346,15 @@ function Input:press_key(e)
 	return taken
 end
 
--- Has to be called for each button press, wherever it is: hides the focus indicator until the keyboard is used again.
+-- Hides the focus indicator until the user uses the keyboard again. Must be called for each button press anywhere in the window.
 function Input:hide_focus_indicator()
 	local hub = self.ui.tree_state
 	if hub.focused_path and hub.is_focused_by_keyboard then self.ui:set_focus(hub.focused_path, false) end
 end
 
--- Whether the focus is in a text that gets this key before what is bound to it elsewhere: one that is edited gets all of them. One that is only read gets those for copying and pasting, and
--- those that would delete something in it, so that nobody deletes the file by mistake. e: nil: no key.
+-- Returns whether the focused text field uses a key, so that shortcuts for the same key must not be triggered. A field that can be edited
+-- uses all keys. A read-only field uses those for copying and pasting, and those that would delete text, so that they don't delete the file
+-- by mistake. e: nil if there is no key.
 function Input:does_text_field_take_key(e)
 	--: is(e, Optional(controls.Key))
 	--: returns(Boolean)
@@ -1334,6 +1364,7 @@ function Input:does_text_field_take_key(e)
 	return field.edited_text.can_change or e ~= nil and (e.key_name == "delete" or e.key_name == "backspace" or self:can_focused_element_handle_key(e))
 end
 
+-- Returns the text field with the focus and the position of its text on the screen, or nil.
 function Input:get_focused_text_field()
 	local node = find_node(self, self.ui.tree_state.focused_path)
 	local is = get_control(node)

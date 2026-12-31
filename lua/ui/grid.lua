@@ -1,44 +1,10 @@
--- Navigation, selection, sorting, filtering and editing for a table of any size. It's independent of the appearance and of the source of the rows (tables.Table), so it's the same in a window and in a page.
--- Only the rows and columns near the visible area are requested. Answers arrive later, and never block anything.
+-- Handles navigation, selection, sorting, filtering and editing in a table of any size. Doesn't depend on how the table is displayed or
+-- where its rows come from (tables.Table), so windows and pages share it.
 --
---   grids.new({ tools, table, copy, open, writes, is_small }) -> Grid
---     is_small: only the first rows are read and shown
---     copy(text): puts text on the clipboard, if it couldn't be returned immediately
---     open(key, column): Enter or a double click, if they have no other use there; nil: nothing happens
---     writes: receives changes (tables.Writes); nil: read-only. view_only: the message when the user types while grid.can_change is false
---     say(text): shows a hint to the user. saved: a previous out()
---   grid.changes: "" when anything visible changes; "about" when anything returned by about() changes, such as hint, trouble or count
---   grid:out(): sorting, filters, widths, position and active cell, as JSON
---   grid:start(): makes the first cell active if there is no active cell. grid:when_ready(f): calls f once everything requested so far is loaded
---   grid:takes(key): whether key() uses this key, so it must not go to anything else
---   grid:show(table): a different state of the same table, for example after saving. The position is kept
---   grid:again(): the rows of the table have changed
---   grid:heard(what): something was changed (tables.table_edits.What)
---   grid:let_change(so): turns editing on or off. If it's off, typing, pasting and deleting only show why they aren't possible. grid.can_change
---   grid:begin(text): starts editing the active cell with this text, or with its content if nil. grid.typed: the cell being edited, or nil
---   grid:finish(text, how): ends editing. how: "down", "up", "right", "left": moves on; "stay"; "away": the user pressed elsewhere. grid:give_up(): discards the edit
---   grid:empty(what), grid:paste(text), grid:add_row(), grid:remove_rows(): for the selected cells. what: the label of the undo step
---   grid.changing: more than 0 while rows are being read for a change, which can't be saved until then
---   grid:go_to(key, column): makes this cell active
---   grid:sort(column, how): "up", "down" or nil. The previous sorting applies to equal values. grid:only(conditions): only shows rows that meet all of them. grid:say(condition) -> its description for users
---   grid.count: how many rows meet the conditions, grid.total: how many there are; nil while that isn't known
---   grid:common(column, most) -> conditions for the most frequent values of this column among the loaded rows. grids.name_of(column): as users see it. grids.containing(column, text) -> the condition for cells that contain a text, or have this number
---   grid:begin_cut(id) -> whether the selection can be cut. It stays until it's pasted with other:move_here(rows, grid). grid:end_cut(id): it isn't to be moved any more; nil: whichever it is. grid:is_cut(line, column).
---     Sorting, filtering and changes of cells end it, too
---   grid:about() -> what is active, and the number of rows if known
---   grid:values(told): tells the selected values, immediately if they're loaded. grid:text(told): the same as tab-separated text, as spreadsheets exchange it. grids.text_of_values(rows)
---   grid:paste_values(rows): pastes values with their types
---   For the code that displays it:
---   grid:room(rows, letters): the size of the visible area without the headers and row numbers. Widths are in letters and heights in rows, both can be fractions
---   grid:seen() -> Seen: what to show now
---   grid.high(line): the height of a row relative to the default, which the display can set. Call grid:wide() or a similar function after it changes. nil: all are 1
---   grid:span_high(from_number, to_number): the total height of these rows by number, without the last
---   grid:move(rows, letters): scrolls. grid:go(part), grid:go_across(part): scrolls to this fraction of the whole
---   grid:press(row, column, how), grid:drag(row, column): positions as in Seen. column 0: the whole row; row 0: the whole column
---   grid:key(e) -> whether it handled the key
---   grid:is_chosen(line, column), grid:is_row_chosen(line), grid:line_numbered(number)
---   grid:wide(column, letters): sets a width; nil: fits it to the content
---   The keyboard behavior is what the grid pattern of the ARIA Authoring Practices and spreadsheets have in common. Where they differ, it follows ARIA.
+-- It only requests the rows and columns near the visible area. Answers arrive later and never block anything.
+--
+-- The keyboard shortcuts are those that the grid pattern of the ARIA Authoring Practices and spreadsheets have in common. Where these
+-- differ, the grid follows ARIA.
 local change_tracking = require("object_store.change_tracking")
 local controls = require("ui.control")
 local json = require("web.json")
@@ -53,58 +19,74 @@ local M = {}
 
 local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 
+-- copy_text: puts a text on the clipboard that copy_selection() couldn't return immediately.
+-- open_cell(key, column): called for Enter and double clicks that have no other use in the cell.
+-- table_writer: receives the changes. nil: the table is read-only.
+-- is_small: only read and show the first rows.
+-- read_only_message: the hint when the user tries to edit while editing is turned off.
+-- show_message: shows a hint to the user.
+-- saved_state: a previous result of serialize_state().
 --: GridOptions = {
 --:   event_loop = results.EventLoop, table = tables.Table, copy_text = Optional(Function({ String }, {})),
 --:   open_cell = Optional(Function({ String, Number }, {})), table_writer = Optional(tables.TableEditor), is_small = Optional(Boolean),
 --:   read_only_message = Optional(String), show_message = Optional(Function({ String }, {})), saved_state = Optional(json.Json),
 --: }
--- A loaded row. first: the column that its values begin with. fixed: the values of frozen columns, if they aren't included in these. is_after_hidden: the file hides rows directly before it
+-- A loaded row.
+-- first_value_column: the column of the row's first value.
+-- frozen_row: the values of the frozen columns, if `row` doesn't contain them.
+-- is_after_hidden: the file hides rows directly above this one.
 --: GridLine = { row = tables.Row, first_value_column = Number, frozen_row = Optional(tables.Row), is_after_hidden = Boolean }
--- The position of a cell. at: of the row, for comparing the order of rows. column: 0: the whole row
+-- The position of a cell. sort_position: that of the row, for comparing the order of rows. column: 0 for the whole row.
 --: CellPosition = { key = String, sort_position = Number, row_number = Optional(Number), column = Number }
--- A range between two cells. is_rows: whole rows. is_columns: whole columns
+-- The cells between two cells, inclusive. is_rows: whole rows. is_columns: whole columns.
 --: CellRange = { start_cell = CellPosition, end_cell = CellPosition, is_rows = Boolean, is_columns = Boolean }
--- A cell that is at least partly visible. x, w: in letters from the left edge of the visible area. y: in rows from its top, below the headers. is_fixed: it doesn't scroll
+-- A column that is at least partly visible. x, width: in letters, from the left edge of the visible area. is_frozen: it doesn't scroll.
 --: VisibleColumn = {
 --:   index = Number, x = Number, width = Number, is_frozen = Boolean, column = tables.Column, is_selected = Boolean,
 --:   sort_order = Optional(tables.Order),
 --: }
+-- A row that is at least partly visible. y, height: in default row heights, from the top of the visible area, below the header.
 --: VisibleRow = { index = Number, y = Number, height = Number, is_frozen = Boolean, line = GridLine }
--- fixed_high, fixed_letters: the size of the frozen part. merged: the merged cells of the table, if the rows are in their original order
+-- What the grid currently shows. frozen_height, frozen_width: the size of the part that doesn't scroll. merged_ranges: empty if the rows
+-- aren't in their original order.
 --: VisibleCells = {
 --:   columns = List(VisibleColumn), rows = List(VisibleRow), frozen_height = Number, frozen_width = Number, row_number_digits = Number,
 --:   active_cell = Optional(CellPosition), merged_ranges = List(tables.MergedCellRange), error_message = Optional(String), is_empty = Boolean,
 --: }
+-- should_extend: extend the last range to the cell. should_add: keep the other ranges.
 --: SelectionMode = { should_extend = Boolean, should_add = Boolean }
 --: GridStatus = {
 --:   name = String, column_label = String, row_number = Optional(Number), cell_text = String, row_count = Optional(Number), error_message = Optional(String),
 --:   hint = Optional(String), omitted_content_labels = List(String),
 --: }
--- The cell being edited. text: the initial text. column_shown: of the table. problem: why the entered value isn't valid
+-- The cell that is being edited. text: the initial text. column_index: the column in the table. is_new_text: the text replaces the cell's
+-- content. error_message: why the entered value isn't valid.
 --: CellEditState = {
 --:   key = String, sort_position = Number, column_index = Number, column = tables.Column, text = String, row = tables.Row, first_value_column = Number,
 --:   previous_value = tables.Value, is_new_text = Boolean, error_message = Optional(String),
 --: }
--- How often a value occurs among the loaded rows, and in which of them first.
+-- How often a value occurs in the loaded rows, and the first of these rows.
 --: ValueFrequency = { condition = properties.Condition, count = Number, first_line_index = Number }
--- The last copied values, so that pasting them here keeps their types.
--- Cells that are to be moved to where they are pasted.
+-- Cells that will be moved to where they are pasted.
 --: CutRange = { id = String, range = CellRange }
+-- The cells that were copied last. If the same text is pasted, their values keep their types.
 --: CopiedCells = { text = String, values = List(List(tables.Value)) }
 --: GridCommand = Function({ Function({}, {}) }, {})
 
--- How many rows are requested at once, unless three times the visible number is more; how many are kept; how many columns beyond the visible ones are requested. Tables with at most that many columns are loaded completely.
+-- MIN_ROWS_PER_REQUEST: a request also covers at least three times the visible rows. COLUMN_MARGIN: how many columns to request on each
+-- side of the visible ones. MAX_FULLY_LOADED_COLUMN_COUNT: request all columns of tables with at most this many.
 local MIN_ROWS_PER_REQUEST, MAX_LOADED_LINE_COUNT, COLUMN_MARGIN, MAX_FULLY_LOADED_COLUMN_COUNT = 100, 800, 50, 200
--- Letters.
+-- In letters.
 local MIN_FITTED_WIDTH, MAX_FITTED_WIDTH, MAX_THUMBNAIL_COLUMN_WIDTH, MIN_COLUMN_WIDTH = 4, 40, 14, 1
 -- The maximum size of copied text, in bytes.
 local MAX_COPIED_BYTES = 2 ^ 26
 -- The maximum number of cells in one change.
 local MAX_CHANGED_CELL_COUNT = 100000
--- After this time (ms), the user is told what the grid is waiting for.
+-- How long to wait before showing what the grid is waiting for.
 local PROGRESS_DELAY_MS = 400
--- A request for rows that haven't arrived: when it started, and its progress in percent.
+-- The sorting and filters of the rows that are currently loaded.
 --: CompletedQuery = { order = List(tables.Order), conditions = List(properties.Condition) }
+-- A request for rows that haven't arrived yet.
 --: QueryProgress = { query_started_at_ms = Number, percent = Optional(Number) }
 local NO_CONDITIONS = {} --: is(NO_CONDITIONS, List(properties.Condition))
 local NO_SHAPE = { column_widths_in_characters = {}, frozen_row_count = 0, columns_in_sight = 0, hidden = {} } --: is(NO_SHAPE, tables.Shape)
@@ -120,10 +102,7 @@ end
 local Grid = {}
 Grid.__index = Grid
 
--- lines: the loaded rows, without gaps between them. tops: where each begins and the last one ends, in default rows below the first. top: how much of them is above the visible area. is_first, is_last: whether they include the start and end of the table. from, to: which fraction of the whole they are.
--- left: the scroll position in letters. offsets: where each column begins, and the last one ends. first_column, last_column: the requested columns.
--- queue: pending work, processed in order. turn: increased by each new query, so that late answers to previous ones are ignored.
--- saved: the state from an earlier run of the program.
+-- A scroll position and active cell from an earlier run of the program.
 --: SavedGridPosition = { top_row_key = Optional(String), offset_below_top_row = Number, active_key = Optional(String), active_column = Number }
 local function number_or_default(value, other)
 	--: is(value, Optional(json.Json)); is(other, Number)
@@ -201,6 +180,21 @@ local function restore_saved_state(self, saved)
 	end)
 end
 
+-- Fields of the grid that need an explanation:
+-- changes: reports "" when anything visible changes, and "about" when a result of get_status() changes.
+-- lines: the loaded rows, without gaps. line_tops: where each line starts and the last one ends, in default row heights from the top of the
+-- first line. is_first, is_last: whether the lines include the first and the last row of the table. start_fraction, end_fraction: the part
+-- of all rows that the lines cover.
+-- scroll_top: in default row heights from the first line. scroll_left: in letters. column_offsets: where each column starts and the last
+-- one ends.
+-- first_column, last_column: the requested columns.
+-- command_queue: the pending commands, which run in order. query_number: increases with each new query, so that late answers to earlier
+-- ones are ignored.
+-- row_count: how many rows match the filters. total_row_count: how many rows the table has. Both are nil while they aren't known.
+-- edited_cell: nil if no cell is being edited.
+-- pending_change_count: more than 0 while rows are being read for a change. The change can't be saved before that.
+-- compute_line_height: set by the view. Returns the height of a line in default row heights. nil: all lines have the default height. After
+-- its results change, call update_line_heights().
 function M.new(options)
 	--: is(options, GridOptions)
 	--: returns(Grid)
@@ -231,7 +225,7 @@ local function notify_changed(self)
 		self.last_shown_hint = hint
 		if hint and say then say(hint) end
 	end
-	-- Elements around the grid aren't updated for each scrolled row.
+	-- Don't update the elements around the grid for each scrolled row.
 	local active = self.active_cell
 	local now = ("%s\0%s\0%s\0%s\0%d %d %d"):format(self.hint or "", self.error_message or "", self.row_count or "", active and active.column or "", #self.layout_details.omitted_content_labels, #self.order, #self.conditions)
 	if now ~= self.last_status_text then
@@ -280,12 +274,13 @@ local function get_cell_text(row, index, first)
 	local look = looks and looks[index - first + 1]
 	if look and look.text then return look.text end
 	if type(value) == "table" then
-		-- The offsets haven't been calculated since the last change.
+		-- The value hasn't been computed since the last change.
 		if value.discriminator == "formula" and value.cached_value == nil then return "=" .. value.source end
 	end
 	return tables.text(value)
 end
 
+-- Computes the column positions again. Must be called after a column width or the compute_line_height function has changed.
 function Grid:update_column_offsets()
 	local columns, shape, offsets, most = self.table.columns, self.shape, { 0 }, self.grid_options.is_small and MAX_THUMBNAIL_COLUMN_WIDTH or huge
 	--: is(offsets, List(Number))
@@ -299,7 +294,7 @@ function Grid:update_column_offsets()
 	self:update_line_heights()
 end
 
--- The line at a height below the first loaded one.
+-- Returns the index of the line at a height below the top of the first line.
 local function find_line_index_at_height(self, y)
 	--: is(self, Grid); is(y, Number)
 	--: returns(Number)
@@ -316,7 +311,7 @@ local function get_line_height(self, line)
 	local high = self.compute_line_height
 	return high and high(line) or 1
 end
--- Converts a height to a position among all rows, and back.
+-- Converts a height below the first line to a number of rows, with a fraction for a part of a row.
 local function height_to_row_position(self, y)
 	--: is(self, Grid); is(y, Number)
 	--: returns(Number)
@@ -324,6 +319,7 @@ local function height_to_row_position(self, y)
 	local from, to = self.line_tops[index] or 0, self.line_tops[index + 1] or 0
 	return index - 1 + (to > from and min(1, (y - from) / (to - from)) or 0)
 end
+-- Converts a number of rows to the height below the first line.
 local function row_position_to_height(self, rows)
 	--: is(self, Grid); is(rows, Number)
 	--: returns(Number)
@@ -332,7 +328,7 @@ local function row_position_to_height(self, rows)
 	return from + (to - from) * min(1, rows - index + 1)
 end
 
--- Recalculates the heights of the loaded lines. The first visible line stays in place.
+-- Computes the heights of the loaded lines again. The first visible line keeps its position.
 function Grid:update_line_heights()
 	--: returns()
 	local index = find_line_index_at_height(self, self.scroll_top)
@@ -348,6 +344,8 @@ function Grid:update_line_heights()
 	self.scroll_top = self.scroll_top + (tops[index] or 0) - before
 end
 
+-- Returns the total height of the rows from from_number up to, but not including, to_number, in default row heights. The numbers are those
+-- that the user sees.
 function Grid:compute_rows_height(from_number, to_number)
 	--: is(from_number, Number); is(to_number, Number)
 	--: returns(Number)
@@ -356,7 +354,7 @@ function Grid:compute_rows_height(from_number, to_number)
 		local index = self.line_index_by_row_number[number]
 		local line = index and self.lines[index] or nil
 		if not line then for _, one in ipairs(self.frozen_lines) do if one.row.number == number then line = one end end end
-		-- Hidden rows aren't loaded and take no space.
+		-- Hidden rows aren't loaded, and they take no space.
 		if line then all = all + get_line_height(self, line) end
 	end
 	return all
@@ -369,7 +367,7 @@ local function find_column_order(self, column)
 	return nil
 end
 
--- The width that fits the loaded content. most: nil: no maximum
+-- Returns the column width that fits the loaded content. most: nil means no maximum.
 local function compute_fitted_width(self, index, lines, most)
 	--: is(self, Grid); is(index, Number); is(lines, List(GridLine)); is(most, Optional(Number))
 	--: returns(Optional(Number))
@@ -382,7 +380,7 @@ local function compute_fitted_width(self, index, lines, most)
 	return min(width, most or huge)
 end
 
--- Widens columns for new lines. Columns never get narrower, to avoid movement.
+-- Widens the columns to fit new lines. Never makes them narrower, to avoid movement.
 local function widen_columns(self, lines)
 	--: is(self, Grid); is(lines, List(GridLine))
 	--: returns()
@@ -398,6 +396,7 @@ local function widen_columns(self, lines)
 	if is_other then self:update_column_offsets() end
 end
 
+-- Sets the width of a column. letters: nil fits the width to the content.
 function Grid:set_column_width(index, letters)
 	--: is(index, Number); is(letters, Optional(Number))
 	--: returns()
@@ -406,7 +405,7 @@ function Grid:set_column_width(index, letters)
 	notify_changed(self)
 end
 
--- The column at this distance in letters from the start of the first one.
+-- Returns the column at a distance in letters from the start of the first column.
 local function find_column_at(self, x)
 	--: is(self, Grid); is(x, Number)
 	--: returns(Number)
@@ -418,7 +417,7 @@ local function find_column_at(self, x)
 	return low
 end
 
--- The number of frozen columns and rows: as set by the table, unless less than half of the visible area would remain.
+-- Returns how many columns are frozen: the number that the table specifies, or 0 if that would leave less than half of the visible area.
 local function count_frozen_columns(self)
 	--: is(self, Grid)
 	--: returns(Number)
@@ -444,7 +443,7 @@ local function get_loaded_height(self)
 	--: returns(Number)
 	return self.line_tops[#self.lines + 1] or 0
 end
--- The number of loaded lines below and above the visible area.
+-- Returns how many loaded lines are below the visible area.
 local function count_lines_below(self)
 	--: is(self, Grid)
 	--: returns(Number)
@@ -467,7 +466,7 @@ local function clamp_scroll_position(self)
 	if self.is_first or self.scroll_top < 0 then self.scroll_top = max(self.scroll_top, 0) end
 end
 
--- The columns to request.
+-- Returns the first and last column to request.
 local function compute_column_span(self)
 	--: is(self, Grid)
 	--: returns(Number, Number)
@@ -476,7 +475,8 @@ local function compute_column_span(self)
 	return max(1, find_column_at(self, self.scroll_left) - COLUMN_MARGIN), min(count, find_column_at(self, self.scroll_left + self.view_width) + COLUMN_MARGIN)
 end
 
--- next_(the result, as lines without hidden ones). Not called if there has been another query since.
+-- Requests rows and passes them to next_, together with their lines, which don't include hidden rows. next_ isn't called if another query
+-- has started since.
 local function request_lines(self, place, count, next_, done)
 	--: is(self, Grid); is(place, tables.RowPosition); is(count, Number); is(next_, Function({ tables.RowPage, List(GridLine) }, {}))
 	--: is(done, Function({}, {}))
@@ -497,7 +497,7 @@ local function request_lines(self, place, count, next_, done)
 		local lines, is_after_hidden = {}, false
 		--: is(lines, List(GridLine))
 		for i, row in ipairs(rows.rows) do
-			-- Empty rows can match conditions for missing values, but they aren't useful results.
+			-- Conditions for missing values match empty rows, but those aren't useful results.
 			if row.is_hidden or #self.conditions > 0 and #row.values == 0 and first == 1 then is_after_hidden = row.is_hidden or false
 			else
 				lines[#lines + 1] = { row = row, first_value_column = first, frozen_row = fixed and fixed[i] or nil, is_after_hidden = is_after_hidden }
@@ -541,7 +541,7 @@ local function replace_lines(self, rows, lines)
 	widen_columns(self, lines)
 end
 
--- Loads more lines before or after the loaded ones. next_(by how much the indexes of the lines have changed)
+-- Loads more lines after or before the loaded ones. next_ receives how much the indexes of the lines have changed.
 local function load_more_lines(self, is_after, next_, done)
 	--: is(self, Grid); is(is_after, Boolean); is(next_, Function({ Number }, {})); is(done, Function({}, {}))
 	--: returns()
@@ -564,7 +564,7 @@ local function load_more_lines(self, is_after, next_, done)
 			local top = self.scroll_top
 			self:update_line_heights()
 			self.scroll_top = top
-			-- All of them are hidden.
+			-- All of the rows are hidden.
 			if #lines == 0 and not self.is_last and #rows.rows > 0 then
 				local last = rows.rows[#rows.rows]
 				return request_lines(self, { discriminator = "after", key = last and last.key or "" }, compute_request_size(self), add, done)
@@ -596,7 +596,7 @@ end
 local run_next_command = nil
 --: is(run_next_command, Optional(Function({ Grid }, {})))
 
--- Loads what is missing around the visible area.
+-- Loads the lines that are missing around the visible area.
 local function load_missing_lines(self, done)
 	--: is(self, Grid); is(done, Function({}, {}))
 	--: returns()
@@ -666,7 +666,7 @@ local function queue_command(self, command)
 	process_commands(self)
 end
 
--- Starts a new query, which makes all previous ones obsolete.
+-- Starts a new query. All earlier ones become obsolete.
 local function restart_query(self, place, next_)
 	--: is(self, Grid); is(place, tables.RowPosition); is(next_, Optional(Function({}, {})))
 	--: returns()
@@ -725,7 +725,7 @@ local function count_rows(self)
 	end)
 end
 
--- Makes a row active, even if it isn't loaded.
+-- Activates a row that may not be loaded yet.
 local function activate_by_key(self, key, column)
 	--: is(self, Grid); is(key, String); is(column, Number)
 	--: returns()
@@ -756,7 +756,7 @@ local function read_layout_details(self)
 	end)
 end
 
--- Calls next_() once the layout and the frozen rows are known, so that the first frame already has the column widths of the file.
+-- Calls next_ when the layout and the frozen rows are known, so that the first frame already uses the column widths of the file.
 local function read_shape(self, next_)
 	--: is(self, Grid); is(next_, Function({}, {}))
 	--: returns()
@@ -788,7 +788,7 @@ local function read_shape(self, next_)
 	end)
 end
 
--- Starts over once the layout is known. Requests made until then are processed after that.
+-- Loads the rows again when the layout is known. Commands that are queued until then run afterwards.
 local function restart_with_shape(self, begin_now)
 	--: is(self, Grid); is(begin_now, Function({}, {}))
 	--: returns()
@@ -797,7 +797,7 @@ local function restart_with_shape(self, begin_now)
 	if running then running.cancel() end
 	local turn = self.query_number
 	read_shape(self, function()
-		-- For example if it was sorted meanwhile.
+		-- For example, the grid was sorted in the meantime.
 		if turn ~= self.query_number then return end
 		local waiting = self.command_queue
 		begin_now()
@@ -822,7 +822,7 @@ local function load_initially(self)
 	end)
 end
 
--- Whether all columns of a condition still exist. Their ids change when the first row is used as their names.
+-- Returns whether all columns of a condition still exist. Their ids change when the first row becomes the header.
 local function do_condition_columns_exist(condition, is_there)
 	--: is(condition, properties.Condition); is(is_there, Set(String))
 	--: returns(Boolean)
@@ -835,7 +835,8 @@ local function do_condition_columns_exist(condition, is_there)
 	return name == nil or is_there[name] == true
 end
 
--- Maps the previous column numbers to the current ones. If an id no longer exists, a new column at the same position counts as the same one, renamed.
+-- Returns the new column index for each previous one. If the id of a column doesn't exist anymore, a new column at the same position is
+-- considered the same column with a new name.
 local function map_column_indexes(before, now)
 	--: is(before, List(tables.Column)); is(now, List(tables.Column))
 	--: returns(Map(Number, Number))
@@ -850,6 +851,7 @@ local function map_column_indexes(before, now)
 	return out
 end
 
+-- Shows a new version of the same table, for example after it was saved. Keeps the position.
 function Grid:show_table(table_)
 	--: is(table_, tables.Table)
 	--: returns()
@@ -857,7 +859,7 @@ function Grid:show_table(table_)
 	self.table, self.active_cell, self.selected_ranges, self.edited_cell, self.cut_range = table_, nil, {}, nil, nil
 	local is_same_shape = #before.columns == #table_.columns and before.name == table_.name
 	if not is_same_shape then self.shape, self.layout_details, self.frozen_lines = NO_SHAPE, NO_EXTRAS, {} end
-	-- Widths and the active cell move with their columns.
+	-- Column widths and the active cell move along with their columns.
 	local at, by_hand, fitting = map_column_indexes(before.columns, table_.columns), {}, {}
 	--: is(by_hand, Map(Number, Number)); is(fitting, Map(Number, Number))
 	if before.name == table_.name then
@@ -885,7 +887,7 @@ function Grid:show_table(table_)
 	self.is_started = true
 	if not self.grid_options.is_small then count_rows(self) end
 	local first, key = now_called(top and top.row.key), now_called(active and active.key)
-	-- The previous rows stay visible until the new ones are loaded, and so does the active cell, if it's the same in both.
+	-- The previous rows stay visible until the new ones are loaded. So does the active cell if both tables have it.
 	if active and key == active.key and is_same_shape and active_column == active.column then self.active_cell, self.selected_ranges = active, { create_cell_range(active, active, false, false) } end
 	restart_with_shape(self, function()
 		restart_query(self, first and { discriminator = "from", key = first } or { discriminator = "first" }, function() if first then self.scroll_top = turned end end)
@@ -894,6 +896,7 @@ function Grid:show_table(table_)
 	notify_changed(self)
 end
 
+-- Reads the rows again. Must be called when the rows of the table have changed.
 function Grid:reload()
 	--: returns()
 	local index = find_line_index_at_height(self, self.scroll_top)
@@ -905,7 +908,7 @@ function Grid:reload()
 		if not active then return end
 		local lines, index = self.lines, 1
 		for i, one in ipairs(lines) do if (one.row.sort_position or 0) <= active.sort_position then index = i end end
-		-- If the row no longer exists, use the closest one.
+		-- If the row doesn't exist anymore, use the closest one.
 		local now = lines[index]
 		if now and now.row.key ~= active.key and (index > 1 and index < #lines or self.is_first and self.is_last) then
 			local own = cell_position_from_line(now, active.column)
@@ -914,6 +917,7 @@ function Grid:reload()
 	end)
 end
 
+-- Calls f when everything that was requested so far is loaded.
 function Grid:run_when_ready(f)
 	--: is(f, Function({}, {}))
 	--: returns()
@@ -923,6 +927,7 @@ function Grid:run_when_ready(f)
 	end)
 end
 
+-- Returns the sorting, filters, column widths, position and active cell.
 function Grid:serialize_state()
 	--: returns(json.Json)
 	local order, conditions, widths, active, top = {}, {}, {}, self.active_cell, self.lines[find_line_index_at_height(self, self.scroll_top)]
@@ -937,6 +942,8 @@ function Grid:serialize_state()
 	return { discriminator = "object", fields = out }
 end
 
+-- Sets the size of the visible area without the header and the row numbers. height: in default row heights. width: in letters. Both can
+-- have fractions. The first call starts loading.
 function Grid:set_view_size(height, width)
 	--: is(height, Number); is(width, Number)
 	--: returns()
@@ -951,12 +958,13 @@ end
 
 -- Scrolling -------------------------------------------------------------------------------------------------------------------------
 
+-- Scrolls down by dy default row heights and to the right by dx letters. Returns whether the grid moved.
 function Grid:scroll_by(dy, dx)
 	--: is(dy, Number); is(dx, Number)
 	--: returns(Boolean)
 	local top, left = self.scroll_top, self.scroll_left
 	self.scroll_top, self.scroll_left = top + dy, left + dx
-	-- Rows that aren't loaded can't be scrolled to yet, but are being loaded.
+	-- The grid can't scroll to rows that aren't loaded yet. They are being requested.
 	self.scroll_top = max(0, min(self.scroll_top, max(0, get_loaded_height(self) - self.view_height)))
 	clamp_scroll_position(self)
 	process_commands(self)
@@ -965,6 +973,7 @@ function Grid:scroll_by(dy, dx)
 	return true
 end
 
+-- Returns the start and end of the visible rows, as fractions of all rows.
 function Grid:get_visible_row_range()
 	--: returns(Number, Number)
 	local count = max(1, #self.lines)
@@ -973,12 +982,14 @@ function Grid:get_visible_row_range()
 	local from = self.start_fraction + count_lines_above(self) * part
 	return from, self.is_first and self.is_last and get_loaded_height(self) <= self.view_height and 1 or min(1, self.start_fraction + height_to_row_position(self, self.scroll_top + max(0, self.view_height - held)) * part)
 end
+-- Returns the start and end of the visible columns, as fractions of the total width.
 function Grid:get_visible_column_range()
 	--: returns(Number, Number)
 	local all, held = max(1, self.column_offsets[#self.column_offsets] or 1), 0
 	return (self.scroll_left + held) / all, min(1, (self.scroll_left + self.view_width) / all)
 end
 
+-- Scrolls to a fraction of all rows.
 function Grid:scroll_to_row_fraction(fraction)
 	--: is(fraction, Number)
 	--: returns()
@@ -994,6 +1005,7 @@ function Grid:scroll_to_row_fraction(fraction)
 		clamp_scroll_position(self)
 	end)
 end
+-- Scrolls to a fraction of the total width.
 function Grid:scroll_to_column_fraction(fraction)
 	--: is(fraction, Number)
 	--: returns()
@@ -1035,7 +1047,7 @@ local function scroll_cell_into_view(self, index, column)
 	clamp_scroll_position(self)
 end
 
--- how: is_more: extends the last range to this cell. is_further: adds to the selection.
+-- Activates a cell of a loaded line and updates the selection.
 local function activate_line_cell(self, index, column, how)
 	--: is(self, Grid); is(index, Number); is(column, Number); is(how, SelectionMode)
 	--: returns()
@@ -1053,7 +1065,7 @@ local function activate_line_cell(self, index, column, how)
 	notify_changed(self)
 end
 
--- The starting point for the next key: the end of the range that is being extended, or the active cell.
+-- Returns the cell from which the next key press moves: the end of the range that is being extended, or the active cell.
 local function get_moving_position(self, how)
 	--: is(self, Grid); is(how, SelectionMode)
 	--: returns(Optional(CellPosition))
@@ -1061,7 +1073,7 @@ local function get_moving_position(self, how)
 	return how.should_extend and last and last.end_cell or self.active_cell
 end
 
--- Calls next_(index) once this line, or the closest existing one, is loaded.
+-- Calls next_ with the index of a line as soon as it is loaded, or with the index of the closest line that exists.
 local function load_line_at(self, index, next_, done)
 	--: is(self, Grid); is(index, Number); is(next_, Function({ Number }, {})); is(done, Function({}, {}))
 	--: returns()
@@ -1071,7 +1083,7 @@ local function load_line_at(self, index, next_, done)
 	next_(max(1, min(index, count)))
 end
 
--- Calls next_(index) for the row with this key, once it and the rows around it are loaded.
+-- Calls next_ with the line index of the row with this key as soon as the row and those around it are loaded.
 local function load_row_by_key(self, key, next_, done)
 	--: is(self, Grid); is(key, String); is(next_, Function({ Number }, {})); is(done, Function({}, {}))
 	--: returns()
@@ -1083,7 +1095,7 @@ local function load_row_by_key(self, key, next_, done)
 			self.scroll_top = 0
 			return next_(1)
 		end
-		-- Don't show anything until both are loaded.
+		-- Don't show anything until the rows before and after it are loaded.
 		request_lines(self, { discriminator = "before", key = first.row.key }, compute_request_size(self), function(before, all)
 			local count = #all
 			for _, line in ipairs(lines) do all[#all + 1] = line end
@@ -1123,7 +1135,7 @@ local function move_by_cells(self, rows, columns, how)
 		load_row_by_key(self, from.key, function(found) load_line_at(self, found + rows, arrive, done) end, done)
 	end
 	--: is(go, GridCommand)
-	-- Don't load rows that aren't needed for this.
+	-- Don't load rows that this doesn't need.
 	local from = get_moving_position(self, how)
 	local index = find_line_index(self, from)
 	if index and #self.command_queue == 0 and index + rows >= 1 and index + rows <= #self.lines then
@@ -1160,7 +1172,7 @@ local function is_filled(line, column)
 	return value ~= nil and tables.text(value) ~= ""
 end
 
--- To the last filled cell before an empty one, or else to the next filled one, as in spreadsheets.
+-- Moves like Ctrl+arrow in spreadsheets: to the last filled cell before an empty one, or otherwise to the next filled cell.
 local function move_to_data_edge(self, rows, columns, how)
 	--: is(self, Grid); is(rows, Number); is(columns, Number); is(how, SelectionMode)
 	--: returns()
@@ -1201,7 +1213,7 @@ local function move_to_data_edge(self, rows, columns, how)
 						activate_line_cell(self, here, column, how)
 						return done()
 					end
-					-- Allows the skipped rows to be unloaded.
+					-- Allows the grid to unload the rows that were skipped.
 					self.scroll_top = self.line_tops[here] or 0
 					load_more_lines(self, rows > 0, function(by)
 						here = here + by
@@ -1217,13 +1229,14 @@ local function move_to_data_edge(self, rows, columns, how)
 	end)
 end
 
--- Makes the first visible cell active if there is no active cell.
+-- Activates the first visible cell if no cell is active.
 function Grid:activate_first_visible_cell()
 	--: returns()
 	local plain = { should_extend = false, should_add = false } --: is(plain, SelectionMode)
 	if not self.active_cell then move_by_cells(self, 0, 0, plain) end
 end
 
+-- Selects a cell. row: an index of get_visible_cells(). row 0 selects the whole column, column 0 the whole row, and both the whole table.
 function Grid:select_at(row, column, mode)
 	--: is(row, Number); is(column, Number); is(mode, SelectionMode)
 	--: returns()
@@ -1257,6 +1270,7 @@ function Grid:select_at(row, column, mode)
 	notify_changed(self)
 end
 
+-- Extends the last range to a cell, for example while the user drags. row, column: as in select_at().
 function Grid:extend_selection_to(row, column)
 	--: is(row, Number); is(column, Number)
 	--: returns()
@@ -1279,7 +1293,7 @@ local function select_whole_rows_or_columns(self, is_rows, is_columns)
 	notify_changed(self)
 end
 
--- from_at, to_at, from_column, to_column
+-- Returns the first and last sort position and the first and last column of a range.
 local function compute_range_bounds(self, area)
 	--: is(self, Grid); is(area, CellRange)
 	--: returns(Number, Number, Number, Number)
@@ -1312,7 +1326,7 @@ function Grid:is_row_selected(line)
 	return false
 end
 
--- The loaded line with this row number, as shown to users.
+-- Returns the loaded line with a row number as the user sees it.
 function Grid:find_line_by_row_number(number)
 	--: is(number, Number)
 	--: returns(Optional(GridLine))
@@ -1321,6 +1335,7 @@ function Grid:find_line_by_row_number(number)
 	return index and self.lines[index] or nil
 end
 
+-- Returns whether handle_key() uses a key, so that it must not trigger anything else.
 function Grid:can_handle_key(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
@@ -1331,13 +1346,14 @@ function Grid:can_handle_key(e)
 	if key == "page_up" or key == "page_down" then return not e.is_ctrl_pressed end
 	if key == "space" or e.text == " " then return e.is_shift_pressed ~= e.is_ctrl_pressed or not e.is_ctrl_pressed end
 	if key == "enter" then return is_plain and (self.can_change or self.grid_options.open_cell ~= nil and self.active_cell ~= nil) end
-	-- In a table, these keys apply to its cells and never to the file.
+	-- In a table, these keys always apply to the cells and never to the file.
 	if key == "delete" or key == "backspace" then return true end
 	if key == "f2" or key == "insert" then return self.can_change end
 	if e.is_ctrl_pressed then return key == "a" end
 	return e.text ~= nil and key ~= "tab" and key ~= "escape"
 end
 
+-- Performs the action of a key. Returns whether there was one.
 function Grid:handle_key(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
@@ -1390,10 +1406,11 @@ local function requery(self, next_)
 	-- A range would contain different rows afterwards.
 	self.selected_ranges = {}
 	restart_query(self, { discriminator = "first" }, next_)
-	-- The new position of the active row.
+	-- The active row has a new position.
 	if active then activate_by_key(self, active.key, active.column) end
 end
 
+-- Sorts by a column. Rows with equal values keep the previous sorting. how: nil stops sorting by this column.
 function Grid:sort(column, how)
 	--: is(column, Number); is(how, Optional(OneOf("up", "down")))
 	--: returns()
@@ -1403,22 +1420,23 @@ function Grid:sort(column, how)
 	--: is(order, List(tables.Order))
 	if how then order[1] = { column = own.id, is_descending = how == "down" } end
 	for _, one in ipairs(self.order) do if one.column ~= own.id then order[#order + 1] = one end end
-	-- An area consists of other rows afterwards.
+	-- A range would contain different rows afterwards.
 	self.order, self.cut_range = order, nil
 	requery(self, nil)
 	notify_changed(self)
 end
 
+-- Only shows the rows that match all conditions.
 function Grid:set_filter_conditions(conditions)
 	--: is(conditions, List(properties.Condition))
 	--: returns()
 	self.conditions, self.row_count, self.cut_range = conditions, nil, nil
-	-- Do this last, because it goes through all rows as well.
+	-- Do this last, because it also reads all rows.
 	requery(self, function() count_rows(self) end)
 	notify_changed(self)
 end
 
--- What currently takes long, and its progress in percent if known; nil: nothing.
+-- Returns a text for the user about what is taking long, and its progress in percent if known. Returns nil if nothing is.
 function Grid:get_query_progress()
 	--: returns(Optional(String), Optional(Number))
 	local waits, answered = self.query_progress, self.completed_query
@@ -1427,7 +1445,7 @@ function Grid:get_query_progress()
 	return #self.conditions > 0 and is_other and "Filtering…" or "Sorting…", waits.percent
 end
 
--- Restores the sorting and filters of the rows that are still visible.
+-- Cancels the current sorting or filtering, and returns to the sorting and filters of the rows that are still visible.
 function Grid:cancel_query()
 	--: returns()
 	if not self.query_progress then return end
@@ -1438,7 +1456,7 @@ function Grid:cancel_query()
 	notify_changed(self)
 end
 
--- The condition for rows with this value in this column, or nil if it can't be searched for.
+-- Returns the condition that matches rows with this value in a column, or nil if there is none.
 local function condition_from_value(column, value)
 	--: is(column, tables.Column); is(value, tables.Value)
 	--: returns(Optional(properties.Condition))
@@ -1467,7 +1485,7 @@ local function get_line_value(line, index)
 	return tables.value_or_nothing(line.row.values[index - line.first_value_column + 1])
 end
 
--- The same for the active cell, or nil without one.
+-- Returns the condition that matches rows with the value of the active cell, or nil if there is none.
 function Grid:condition_from_active_cell()
 	--: returns(Optional(properties.Condition))
 	local active = self.active_cell
@@ -1477,6 +1495,7 @@ function Grid:condition_from_active_cell()
 	return condition_from_value(column, get_line_value(line, active.column))
 end
 
+-- Returns conditions for the most frequent values of a column in the loaded rows, the most frequent one first.
 function Grid:list_common_conditions(index, max_count)
 	--: is(index, Number); is(max_count, Number)
 	--: returns(List(properties.Condition))
@@ -1508,6 +1527,7 @@ function Grid:list_common_conditions(index, max_count)
 	return conditions
 end
 
+-- Returns the condition that matches cells that contain a text or, if the text is a number, have this value.
 function M.create_contains_condition(column, text)
 	--: is(column, tables.Column); is(text, String)
 	--: returns(properties.Condition)
@@ -1526,6 +1546,7 @@ local function format_date_time(seconds)
 	return rest == 0 and text or text .. (" %02d:%02d"):format(floor(rest / 3600), floor(rest / 60) % 60)
 end
 
+-- Returns the description of a condition for the user.
 function Grid:describe_condition(condition)
 	--: is(condition, properties.Condition)
 	--: returns(String)
@@ -1557,7 +1578,7 @@ end
 
 -- Copying ---------------------------------------------------------------------------------------------------------------------------
 
--- The lines of a range, or nil if some aren't loaded.
+-- Returns the rows of a range, or nil if some of them aren't loaded.
 local function list_loaded_rows(self, area)
 	--: is(self, Grid); is(area, CellRange)
 	--: returns(Optional(List(tables.Row)))
@@ -1583,7 +1604,8 @@ local function copy_row_values(row, offset, first, last)
 	return out
 end
 
--- The selection, if all of it is loaded. If there are several ranges, only the last one, because spreadsheets can't paste several either.
+-- Returns the values of the selection, or nil if some of them aren't loaded. If there are several ranges, returns only the last one,
+-- because spreadsheets can't paste several ranges either.
 local function get_loaded_selected_values(self)
 	--: is(self, Grid)
 	--: returns(Optional(List(List(tables.Value))))
@@ -1597,7 +1619,7 @@ local function get_loaded_selected_values(self)
 	return out
 end
 
--- These cells as tab-separated text, as spreadsheets exchange it. For a single cell, only its text.
+-- Returns cells as tab-separated text, the format in which spreadsheets exchange them. For a single cell, returns only its text.
 local function text_from_values(rows)
 	--: is(rows, List(List(tables.Value)))
 	--: returns(String)
@@ -1614,6 +1636,7 @@ local function text_from_values(rows)
 	return table.concat(parts)
 end
 
+-- Passes the values of the last selected range to the callback. If they are loaded, does so before it returns.
 function Grid:read_selected_values(callback)
 	--: is(callback, results.ResultCallback(List(List(tables.Value))))
 	--: returns(results.Operation)
@@ -1651,6 +1674,7 @@ function Grid:read_selected_values(callback)
 	return steps.operation
 end
 
+-- Passes the last selected range to the callback as tab-separated text. If it's loaded, does so before it returns.
 function Grid:read_selected_text(callback)
 	--: is(callback, results.ResultCallback(String))
 	--: returns(results.Operation)
@@ -1660,6 +1684,8 @@ function Grid:read_selected_text(callback)
 	end)
 end
 
+-- Returns the last selected range as tab-separated text. If it isn't loaded yet, returns nil and later passes the text to the `copy_text`
+-- option.
 function Grid:copy_selection()
 	--: returns(Optional(String))
 	local values, copy = get_loaded_selected_values(self), self.grid_options.copy_text
@@ -1680,6 +1706,7 @@ end
 
 -- Editing ---------------------------------------------------------------------------------------------------------------------------
 
+-- Shows a message to the user. text: nil removes the current one.
 function Grid:show_hint(text)
 	--: is(text, Optional(String))
 	--: returns()
@@ -1692,7 +1719,7 @@ local function show_hint(self, text)
 	self:show_hint(text)
 end
 
--- What accepts changes at the moment, or nil, in which case the user is told why.
+-- Returns the writer of the table, or nil if it can't be edited at the moment. In that case, tells the user why.
 local function get_table_editor(self)
 	--: is(self, Grid)
 	--: returns(Optional(tables.TableEditor))
@@ -1704,6 +1731,7 @@ local function get_table_editor(self)
 	return writes
 end
 
+-- Turns editing on or off. While it's off, attempts to edit only show why that isn't possible.
 function Grid:set_editable(is_editable)
 	--: is(is_editable, Boolean)
 	--: returns()
@@ -1712,6 +1740,7 @@ function Grid:set_editable(is_editable)
 	notify_changed(self)
 end
 
+-- Must be called when the table was changed through its writer. what: as in tables.table_edits.
 function Grid:handle_table_change(what)
 	--: is(what, OneOf("cells", "rows", "table", "said"))
 	--: returns()
@@ -1719,7 +1748,7 @@ function Grid:handle_table_change(what)
 	if not writes then return end
 	if what == "table" then return self:show_table(writes.table()) end
 	if what == "cells" or what == "rows" then
-		-- Pasting would remove what was typed since.
+		-- Pasting would undo what was entered since.
 		self.cut_range = nil
 		for _, all in ipairs({ self.lines, self.frozen_lines }) do
 			for _, line in ipairs(all) do
@@ -1734,6 +1763,7 @@ function Grid:handle_table_change(what)
 	notify_changed(self)
 end
 
+-- Starts editing the active cell. text: the initial text. nil: the content of the cell.
 function Grid:begin_cell_edit(text)
 	--: is(text, Optional(String))
 	--: returns()
@@ -1773,12 +1803,16 @@ function Grid:begin_cell_edit(text)
 	end)
 end
 
+-- Discards the entered text.
 function Grid:cancel_cell_edit()
 	--: returns()
 	self.edited_cell, self.is_focus_requested = nil, true
 	notify_changed(self)
 end
 
+-- Enters the text in the edited cell. If it isn't valid, the cell stays in edit mode and shows why.
+-- direction: which cell to activate next. "stay": none. "away": the user has moved the focus elsewhere, so an invalid text is discarded
+-- with a message.
 function Grid:finish_cell_edit(text, direction)
 	--: is(text, String); is(direction, String)
 	--: returns()
@@ -1792,7 +1826,7 @@ function Grid:finish_cell_edit(text, direction)
 			error_message = problem
 		end
 		if error_message then
-			-- If the user has moved on, don't take them back to the cell, only show the message.
+			-- The user has moved on, so don't take them back to the cell.
 			if direction == "away" then self.edited_cell = nil show_hint(self, "“" .. text .. "” wasn't entered: " .. error_message) return end
 			typed.error_message = error_message
 			return notify_changed(self)
@@ -1804,7 +1838,8 @@ function Grid:finish_cell_edit(text, direction)
 	notify_changed(self)
 end
 
--- told(rows, first, next_key): all rows of a range, including those that aren't loaded. first: the column that their values begin with
+-- Reads all rows of a range, including those that aren't loaded, and passes them to the callback, together with the key of the row after
+-- them.
 local function read_range_rows(self, area, from_column, to_column, most, callback)
 	--: is(self, Grid); is(area, CellRange); is(from_column, Number); is(to_column, Number); is(most, Number)
 	--: is(callback, Function({ List(tables.Row), Optional(String) }, {}))
@@ -1836,7 +1871,7 @@ local function read_range_rows(self, area, from_column, to_column, most, callbac
 	go(from == -huge and { discriminator = "first" } or { discriminator = "from", key = begins.key })
 end
 
--- told(puts, refused): what empties these areas, or why that isn't possible.
+-- Passes the edits that clear these ranges to the callback, or why they can't be cleared.
 local function collect_clearing_edits(self, areas, callback)
 	--: is(self, Grid); is(areas, List(CellRange)); is(callback, Function({ List(tables.CellEdit), Optional(String) }, {}))
 	--: returns()
@@ -1864,19 +1899,23 @@ local function collect_clearing_edits(self, areas, callback)
 	go(1)
 end
 
+-- undo_label: the name of the undo step.
 function Grid:clear_selected_cells(undo_label)
 	--: is(undo_label, String)
 	--: returns()
 	local writes = get_table_editor(self)
 	if not writes then return end
 	collect_clearing_edits(self, self.selected_ranges, function(puts, refused)
-		-- All or nothing, as with pasting.
+		-- Either clear all of the cells or none, as when pasting.
 		if refused then return show_hint(self, "Can't clear these cells: " .. refused) end
 		local _, error_message = writes.set(undo_label, puts, {})
 		show_hint(self, error_message)
 	end)
 end
 
+-- Marks the last selected range to be moved to where it is pasted (move_cut_cells). Returns false if the cells can't be edited. The mark is
+-- removed when they are pasted, and by sorting, filtering and changes of cells.
+-- id: identifies this cut for end_cut().
 function Grid:begin_cut(id)
 	--: is(id, String)
 	--: returns(Boolean)
@@ -1887,6 +1926,7 @@ function Grid:begin_cut(id)
 	notify_changed(self)
 	return true
 end
+-- Removes the mark of the cells to move. id: only if they were marked with this id. nil: in any case.
 function Grid:end_cut(id)
 	--: is(id, Optional(String))
 	--: returns()
@@ -1895,6 +1935,7 @@ function Grid:end_cut(id)
 	self.cut_range = nil
 	notify_changed(self)
 end
+-- Returns whether a cell is marked to be moved.
 function Grid:is_cut(line, column)
 	--: is(line, GridLine); is(column, Number)
 	--: returns(Boolean)
@@ -1904,10 +1945,12 @@ function Grid:is_cut(line, column)
 	return at >= from and at <= to and column >= first and column <= last
 end
 
--- values: the same with types, if known. as_typed: the cells whose text is interpreted as if it had been typed, by row and column.
--- puts: what empties the cells that are being moved. from: the grid that they are in
+-- The cells that a move takes away. clearing_edits: the edits that clear them. source_grid: the grid that contains them.
 --: MovedCells = { clearing_edits = List(tables.CellEdit), source_grid = Grid }
--- moved: what is to be emptied once that has worked.
+-- Pastes cells at the active cell or into the selection.
+-- given: the texts of the cells. values: their values with types, if known. as_typed: for each row, the columns whose text is parsed as if
+-- the user had typed it.
+-- moved: what to clear after the cells were pasted.
 local function paste_cells(self, given, values, as_typed, moved)
 	--: is(moved, Optional(MovedCells)); is(self, Grid); is(given, List(List(String))); is(values, Optional(List(List(tables.Value))))
 	--: is(as_typed, List(Map(Number, Boolean)))
@@ -1923,12 +1966,12 @@ local function paste_cells(self, given, values, as_typed, moved)
 	end
 	local _, _, first, last = 0, 0, 1, 1
 	if area then _, _, first, last = compute_range_bounds(self, area) end
-	-- If the pasted cells fit evenly into the selection, repeat them to fill it.
+	-- If the selection is an exact multiple of the pasted cells, repeat them to fill it.
 	local across = (last - first + 1) % width == 0 and last - first + 1 or width
 	last = first + across - 1
 	if last > #columns then return show_hint(self, ("Can't paste here: too few columns (%d)"):format(#columns)) end
 	if high * across > MAX_CHANGED_CELL_COUNT then return show_hint(self, "Too many cells to change at once") end
-	-- Determines the new value of each cell, or why pasting isn't possible.
+	-- Returns the new value of a cell, or nil and why it can't be pasted.
 	local function meant(row, index, before)
 		--: is(row, Number); is(index, Number); is(before, tables.Value)
 		--: returns(Optional(tables.Value), Optional(String))
@@ -1940,10 +1983,10 @@ local function paste_cells(self, given, values, as_typed, moved)
 			if column.is_fixed then return nil, "“" .. column.name .. "” is a calculated column" end
 			local by_hand = as_typed[i]
 			if by_hand and by_hand[k] then return tables.parse_input(tables.text(value), column, kinds, before) end
-			-- A formula would refer to other cells there, so its result is pasted.
+			-- A formula would refer to other cells here, so paste its result.
 			if type(value) == "table" then if value.discriminator == "formula" then value = tables.value_or_nothing(value.cached_value) else value = tables.value_or_nothing(value) end end
 			if tables.get_value_type(before) == "nested" then return tables.parse_input("", column, kinds, before) end
-			-- The displayed content is only a shortened preview.
+			-- The cell only shows a shortened preview of its value.
 			if tables.get_value_type(value) == "nested" then return nil, "a nested value can't be pasted into a cell" end
 			for _, kind in ipairs(kinds) do if kind == tables.get_value_type(value) then return value, nil end end
 			if tables.get_value_type(value) == "null" then return tables.parse_input("", column, kinds, tables.NOTHING) end
@@ -1970,7 +2013,7 @@ local function paste_cells(self, given, values, as_typed, moved)
 		end
 		if #added > 0 and not self.table.adds then return show_hint(self, ("Can't paste here: too few rows (%d), and rows can't be added"):format(#rows)) end
 		if moved and moved.source_grid == self then
-			-- One step to undo. The two areas can overlap.
+			-- Clear and paste in one undo step. The two ranges can overlap.
 			local is_target = {} --: is(is_target, Set(String))
 			for _, cell_edit in ipairs(puts) do is_target[cell_edit.column .. " " .. cell_edit.row.key] = true end
 			for _, cell_edit in ipairs(moved.clearing_edits) do if not is_target[cell_edit.column .. " " .. cell_edit.row.key] then puts[#puts + 1] = cell_edit end end
@@ -1992,7 +2035,7 @@ local function paste_cells(self, given, values, as_typed, moved)
 		show_hint(self, error_message)
 	end
 	if not area then return put({}, high) end
-	-- This includes cells below the selection.
+	-- Includes the cells below the selection.
 	local function from_here()
 		--: returns()
 		local begins = area.start_cell.sort_position <= area.end_cell.sort_position and area.start_cell or area.end_cell
@@ -2009,18 +2052,21 @@ local function paste_cells(self, given, values, as_typed, moved)
 		put(chosen, #chosen)
 	end)
 end
+-- Pastes tab-separated text.
 function Grid:paste(text)
 	--: is(text, String)
 	--: returns()
 	local known = self.last_copied_cells
 	paste_cells(self, tab_separated_cells.read(text), known and known.text == text and known.values or nil, {}, nil)
 end
+-- Pastes values with their types. is_typed_by_row: for each row, the columns whose text is parsed as if the user had typed it.
 function Grid:paste_values(rows, is_typed_by_row)
 	--: is(rows, List(List(tables.Value))); is(is_typed_by_row, Optional(List(Map(Number, Boolean))))
 	--: returns()
 	paste_cells(self, {}, rows, is_typed_by_row or {}, nil)
 end
 
+-- Pastes the rows and removes them from source_grid. If the cells aren't marked as cut there anymore, only pastes them.
 function Grid:move_cut_cells(rows, source_grid)
 	--: is(rows, List(List(tables.Value))); is(source_grid, Grid)
 	--: returns()
@@ -2028,12 +2074,13 @@ function Grid:move_cut_cells(rows, source_grid)
 	if not cut then return paste_cells(self, {}, rows, {}, nil) end
 	collect_clearing_edits(source_grid, { cut.range }, function(puts, refused)
 		if refused then return show_hint(self, "Can't move these cells: " .. refused) end
-		-- It can have been changed while its rows were read.
+		-- The cells may have changed while they were read.
 		if source_grid.cut_range ~= cut then return show_hint(self, "Not moved: the cells changed") end
 		paste_cells(self, {}, rows, {}, { clearing_edits = puts, source_grid = source_grid })
 	end)
 end
 
+-- Activates a cell. key: that of the row, which doesn't have to be loaded.
 function Grid:activate_cell(key, column)
 	--: is(key, String); is(column, Number)
 	--: returns()
@@ -2045,7 +2092,7 @@ function Grid:activate_cell(key, column)
 	end)
 end
 
--- Before the active row if the table supports that, otherwise at the end.
+-- Adds an empty row before the active one, or at the end if the table doesn't support that.
 function Grid:add_row()
 	--: returns()
 	local writes, active = get_table_editor(self), self.active_cell
@@ -2059,6 +2106,7 @@ function Grid:add_row()
 	self:activate_cell(key, 1)
 end
 
+-- Removes the rows of the last selected range.
 function Grid:remove_rows()
 	--: returns()
 	local writes, area = get_table_editor(self), self.selected_ranges[#self.selected_ranges]
@@ -2162,6 +2210,7 @@ end
 
 -- Display ---------------------------------------------------------------------------------------------------------------------------
 
+-- Returns the active cell and the numbers of rows, for a status bar.
 function Grid:get_status()
 	--: returns(GridStatus)
 	local active, columns = self.active_cell, self.table.columns
@@ -2171,17 +2220,19 @@ function Grid:get_status()
 	return { name = self.table.name, column_label = column and get_column_label(column) or "", row_number = active and active.row_number, cell_text = text, row_count = self.row_count, error_message = self.error_message, hint = self.hint, omitted_content_labels = self.layout_details.omitted_content_labels }
 end
 
--- Converts between a loaded line and its number among all rows, from 1.
+-- Returns the position of a loaded line among all rows, starting at 1.
 function Grid:row_number_from_line_index(index)
 	--: is(index, Number)
 	--: returns(Number)
 	return floor(self.start_fraction * (self.row_count or 0) + 0.5) + index
 end
+-- Returns the loaded line at a position among all rows, starting at 1.
 function Grid:find_line_by_absolute_row(row)
 	--: is(row, Number)
 	--: returns(Optional(GridLine))
 	return self.lines[row - self:row_number_from_line_index(0)]
 end
+-- Returns the index of the loaded line with this row key.
 function Grid:find_line_index_by_key(key)
 	--: is(key, String)
 	--: returns(Optional(Number))
@@ -2192,19 +2243,20 @@ function Grid:find_line_index_by_key(key)
 	return nil
 end
 
--- The row and column at a point of the visible area, for press() and drag().
+-- Returns the row and column at a point of the visible area, as in select_at(). y: in default row heights. x: in letters.
 function Grid:find_cell_at(y, x)
 	--: is(y, Number); is(x, Number)
 	--: returns(Number, Number)
 	local _, held = measure_frozen_rows(self)
 	local held_columns = count_frozen_columns(self)
-	-- The first lines are the frozen ones.
+	-- The frozen lines come first.
 	local at, row = y < held and y or y + self.scroll_top, 1
 	if at >= get_loaded_height(self) then row = #self.lines + 1 else row = find_line_index_at_height(self, at) end
 	local fixed = self.column_offsets[held_columns + 1] or 0
 	return row, find_column_at(self, x < fixed and x or x + self.scroll_left)
 end
 
+-- Returns what to display.
 function Grid:get_visible_cells()
 	--: returns(VisibleCells)
 	self.changes:read("")

@@ -1,15 +1,6 @@
--- What a look (ui.style_sheets) means in a window: which conditions hold, how large the box of a thing is, and what is drawn behind and
--- in front of it. It doesn't know what the things are; ui.window_renderer does. ui.page says the same in CSS.
---
---   dress.new({ person, state, pictures }) -> dresser
---     state: ui.interaction_state of the window; pictures(name): the picture that a look names, or nil
---   dresser.of(sheet) -> dress: a look, prepared
---   dresser.wear(dress, kind, rule) -> worn: what holds for things of that kind that name that rule
---   dresser.met(worn, near) -> mask, may; dresser.rule(worn, mask) -> the rule at the moment
---   dresser.box(worn, mask, may, ink, dressed) -> element: children in a box with all that the rule says
---   dresser.scrolls(worn, mask, may, ink, scrolled) -> element: the same around a view, with a scroll bar where it doesn't fit, or two
---   dresser.ink(size, color, weight, align, halo), dresser.inked(ink, rule), dresser.style(ink, letters, tab, hangs): what is passed on to texts inside
---   dresser.text(words, ink, key, is) -> element
+-- Applies style sheets (ui.style_sheets) in a window: evaluates conditions, computes the sizes of boxes, and draws their backgrounds and
+-- foregrounds. It only knows the kinds of elements, and ui.window_renderer creates the elements. ui.style_sheet_css does the same for
+-- pages, in CSS.
 local scroll_bars = require("ui.bar")
 local display_lists = require("draw.display_list")
 local controls = require("ui.control")
@@ -29,62 +20,76 @@ local M = {}
 
 local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, math.rad
 
+-- interaction_state: that of the window. find_picture: returns the image with a name that a style sheet uses.
 --: WindowStylerOptions = {
 --:   user_preferences = elements.UserPreferences, interaction_state = interaction_states.InteractionState, find_picture = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })),
 --: }
 
--- What is passed on to what is inside.
+-- The text properties that an element passes on to the elements inside of it.
 --: InheritedTextStyle = { font_size_rem = Number, text_color = style_sheets.Color, font_weight = Number, text_align = String, text_halo = Optional(display_lists.Halo) }
--- What conditions ask about a thing, and about those around it. name: of the rule that it names itself. path: its name for
+-- What conditions can ask about an element and the elements around it. style_name: the name of its style rule. path: identifies it in
 -- ui.interaction_state.
 --: StyleContext = {
 --:   element_kind = String, style_name = Optional(String), path = String, is_selected_or_checked = Boolean, is_open = Boolean, is_disabled = Boolean,
 --:   state_names = Optional(List(String)), parent_context = Optional(StyleContext),
 --: }
 
--- A condition of a rule. fluid: it is only about the pointer and the focus and changes no size, so that the drawing can
--- see to it by itself, and nothing is described anew when the pointer moves.
+-- A condition of a style rule. is_resolved_when_drawn: the condition only depends on the pointer or the focus and doesn't change any sizes.
+-- It's evaluated while drawing, so that pointer movements don't create the elements again.
 --: StyleCondition = { conditional_style = style_sheets.ConditionalStyle, is_resolved_when_drawn = Boolean }
--- names: of the rules of what is in it. more: what else its place depends on. bar: of what scrolls; size: of what scrolls both ways (Across).
+-- A layout for children with these style names. variant_key: the other options that the layout depends on. scroll_bar_state: for scrolling
+-- boxes. compute_content_size: for boxes that scroll in both directions.
 --: CachedLayout = { child_style_names = List(String), variant_key = String, scroll_bar_state = Optional(scroll_bars.ScrollBarState), compute_content_size = Optional(ComputeContentSizeFunction), layout_manager = elements.LayoutManager }
--- A rule with the conditions that are met. boxes: its arrangements, one for each row of names. bare: how wide it is with nothing in
--- it, logical pixels; least: how narrow it can be, if it says so.
+-- A style rule with the conditions that are met. empty_width_px: the width without any content. min_width_px: nil if the rule doesn't
+-- specify it. In logical pixels.
 --: ResolvedStyle = {
 --:   rule = style_sheets.StyleRule, cached_layouts = List(CachedLayout), group_effects = Optional(elements.GroupEffects), clip_border = elements.ClipBorder, empty_width_px = Number, min_width_px = Optional(Number),
 --: }
--- nows: by the numbers of the conditions that are met, as bits.
+-- resolved_styles_by_mask: by the met conditions, as a bit mask.
 --: ConditionalStyleRule = { rule = style_sheets.StyleRule, conditions = List(StyleCondition), resolved_styles_by_mask = Map(Number, ResolvedStyle) }
--- A rule as things of one kind wear it. plate: whether it can have anything behind it; front: or in front; boxed: whether it has any use for
--- a box; felt: whether it asks for the pointer. rings: whether it can have a ring; full: which always lies over what is inside.
--- shows: whether it says itself that the keys go there.
+-- A style rule applied to a kind of element.
+-- has_background, has_foreground, has_outline: whether it can have them under some condition.
+-- is_outline_above_content: the outline is always drawn above the content.
+-- needs_box: whether any property needs a box around the content.
+-- is_hover_tracked: whether it depends on the pointer.
+-- has_custom_focus_style: whether the rule itself defines how the element shows the focus.
 --: ElementStyle = {
 --:   conditional_rule = ConditionalStyleRule, style_name = Optional(String), has_background = Boolean, has_foreground = Boolean, has_outline = Boolean, is_outline_above_content = Boolean, needs_box = Boolean,
 --:   is_hover_tracked = Boolean, has_custom_focus_style = Boolean, draw_background = elements.DrawFunction, draw_outline = elements.DrawFunction, draw_foreground = elements.DrawFunction,
 --: }
--- A look, prepared. watched: the names of rules around that something inside asks about, and whether for the pointer. blends:
--- something can blend with what is behind it.
+-- A style sheet with its cached styles. tracks_pointer_by_style_name: the names of the style rules that conditions of inner elements refer
+-- to, and whether these conditions depend on the pointer. has_blend_modes: whether anything is blended with what is behind it.
 --: PreparedStyleSheet = { style_sheet = style_sheets.StyleSheet, element_styles_by_kind = Map(String, Map(style_sheets.StyleRule, ElementStyle)), tracks_pointer_by_style_name = Map(String, Boolean), has_blend_modes = Boolean }
 
--- One element around children. own: widths of its own, whatever is in it; mark: what a mark takes up in it in any case. middle: what stands alone in it is in the middle of
--- its height. start: what is in it stays as high as it is where there is more room. least: how narrow it can be made, if that isn't as its rule says. ring: it can have the focus itself, though
--- its kind usually doesn't. full: something in it would hide a ring that it has. names: of the rules of the children, for arrangements that go by them; none: only the first
--- child counts.
+-- A box around children.
+-- child_style_names: the names of the children's style rules, for layouts that place children by name. If it's empty, only the first child
+-- is laid out.
+-- intrinsic_widths: the minimum and preferred width, regardless of the content. reserved_width: the width that a symbol always needs.
+-- min_width_px: only used if the style rule doesn't specify one.
+-- is_vertically_centered: center an only child vertically. should_keep_content_height: don't stretch the content if there is more space.
+-- is_focusable: the element can have the focus, although its kind usually can't. has_opaque_content: a child would cover the outline.
 --: BoxOptions = {
 --:   key = Optional(String), control = Optional(controls.ControlProperties), child_style_names = List(String), children = List(elements.Element),
 --:   is_vertically_centered = Optional(Boolean), should_keep_content_height = Optional(Boolean), is_merged_with_inner_control = Optional(Boolean), intrinsic_widths = Optional(List(Number)), reserved_width = Optional(Number),
 --:   min_width_px = Optional(Number), overlay = Optional(elements.OverlayPlacement), is_focusable = Optional(Boolean), has_opaque_content = Optional(Boolean),
 --:   is_drawn_last = Optional(Boolean), is_blending_isolated = Optional(Boolean), backdrop = Optional(elements.GroupBackdrop),
 --: }
--- alone: what blends in it sees nothing of what is behind it, as in a page, but for `behind` if its rule has no fill.
--- view: what scrolls; its rule's room around is seen to: at the sides by this, above and below by what is in it.
--- most: how high it gets if the rule doesn't say it, logical pixels. sides: whether there is room at the sides.
--- across: it can also be scrolled from side to side; thumb: of the bar for that; size: how large all of it is in so much room.
--- below: the thumb of a bar below the view, for a view whose content scrolls sideways by itself. It always has its room, so that nothing moves
--- when a wide line comes into view.
--- high: how high it is if nobody says it. within: whether it is never wider than the room, whatever its rule says. over: what is open there, above everything else.
+-- Receives the available width and height, and returns those of the content.
 --: ComputeContentSizeFunction = Function({ Number, Number }, { Number, Number })
--- lies_over: the bars are drawn over what is seen instead of beside it, so that its room is always the same.
+-- For boxes that scroll in both directions. has_overlaid_scroll_bars: draw the scroll bars over the content instead of beside it, so that
+-- the available space is always the same.
 --: HorizontalScrolling = { scroll_bar_thumb = elements.Element, compute_content_size = ComputeContentSizeFunction, has_overlaid_scroll_bars = Optional(Boolean) }
+-- A box around a view.
+-- scrolling_view: the content that scrolls. The box applies the horizontal padding of the style rule, and the content applies the vertical
+-- padding.
+-- horizontal_scrolling: set if the box also scrolls horizontally.
+-- bottom_scroll_bar_thumb: for a view whose content scrolls horizontally by itself. Always reserves the space of the scroll bar, so that
+-- nothing moves when a wide line appears.
+-- max_height, default_height: in logical pixels, used if the style rule doesn't specify them.
+-- has_side_padding: whether there is space for the horizontal padding.
+-- is_limited_to_available_width: never make it wider than the available space, even if the style rule does.
+-- popup_element: an open popup, drawn above everything else.
+-- is_blending_isolated: content with a blend mode isn't blended with what is behind the box, as in a page.
 --: ScrollingBoxOptions = {
 --:   horizontal_scrolling = Optional(HorizontalScrolling), bottom_scroll_bar_thumb = Optional(elements.Element), key = Optional(String), control = Optional(controls.ControlProperties),
 --:   scrolling_view = elements.Element, scroll_bar_state = scroll_bars.ScrollBarState, scroll_bar_thumb = elements.Element, is_merged_with_inner_control = Optional(Boolean), intrinsic_widths = Optional(List(Number)),
@@ -92,6 +97,8 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 --:   overlay = Optional(elements.OverlayPlacement), is_focusable = Optional(Boolean), is_blending_isolated = Optional(Boolean),
 --: }
 
+-- Creates elements from style sheets. The two numbers after an ElementStyle are the results of evaluate_conditions().
+-- em_px: the unit of lengths in style sheets.
 --: WindowStyler = {
 --:   em_px = Number, find_picture = Function({ String }, { Optional(pixel_images.PixelImage) }), prepare_style_sheet = Function({ style_sheets.StyleSheet }, { PreparedStyleSheet }),
 --:   get_element_style = Function({ PreparedStyleSheet, String, Optional(style_sheets.StyleRule) }, { ElementStyle }), evaluate_conditions = Function({ ElementStyle, StyleContext }, { Number, Number }),
@@ -105,7 +112,6 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 --:   get_layout_text_style = Function({ InheritedTextStyle, Optional(String), Optional(Number), Optional(Boolean) }, { text_layouts.TextStyle }),
 --:   create_text_element = Function({ String, InheritedTextStyle, Optional(String), Optional(controls.ControlProperties), Optional(String) }, { elements.Element }),
 --: }
--- How wide the scroll bar of a window is.
 M.SCROLL_BAR_WIDTH_PX = 14
 local SCROLL_BAR_WIDTH_PX = M.SCROLL_BAR_WIDTH_PX
 
@@ -133,7 +139,7 @@ local function same_names(names, other_names)
 	return true
 end
 
--- A color, seen through: how much of it is left, 0 to 1.
+-- Returns a color whose opacity is multiplied by a factor from 0 to 1.
 function M.apply_opacity(color, opacity)
 	--: is(color, Number)
 	--: is(opacity, Number)
@@ -141,21 +147,21 @@ function M.apply_opacity(color, opacity)
 	return floor(255 * opacity + 0.5) * 2 ^ 24 + color % 2 ^ 24
 end
 
--- Whether it is drawn as one picture.
+-- Returns whether an element with these properties is drawn as one picture.
 local function needs_group_effects(declarations)
 	--: is(declarations, style_sheets.ConditionalStyle)
 	--: returns(Boolean)
 	return (declarations.opacity or declarations.rotation_degrees or declarations.scale or declarations.blend_mode or declarations.clip_shape or declarations.foreground_layers) ~= nil
 end
 
--- Whether something other than what is painted behind or in front of it can change.
+-- Returns whether a condition changes more than the background and the foreground.
 local function affects_more_than_background(declarations, rule)
 	--: is(declarations, style_sheets.ConditionalStyle)
 	--: is(rule, style_sheets.StyleRule)
 	--: returns(Boolean)
 	return (declarations.layout or declarations.padding_inline_rem or declarations.padding_block_rem or declarations.padding_inline_start_rem or declarations.padding_inline_end_rem or declarations.padding_top_rem or declarations.padding_bottom_rem or declarations.min_width_rem or declarations.max_width_rem or declarations.min_height_rem or declarations.max_height_rem or declarations.font_size_rem
 		or declarations.font_weight or declarations.text_color or declarations.text_halo or declarations.text_align) ~= nil or needs_group_effects(declarations)
-		-- A border takes up room, but another color of it doesn't.
+		-- Adding a border takes up space, but changing its color doesn't.
 		or declarations.border_color ~= nil and rule.border_color == nil
 end
 
@@ -220,7 +226,7 @@ end
 
 -- Sizes -------------------------------------------------------------------------------------------
 
--- What a rule says about the size of a box, in logical pixels.
+-- The sizes of a box in logical pixels, as specified by a style rule.
 --: BoxMetrics = {
 --:   border_width = Number, start_inset = Number, end_inset = Number, top_inset = Number, bottom_inset = Number, min_width = Number, max_width = Number, min_height = Number,
 --:   max_height = Number,
@@ -237,13 +243,13 @@ local function compute_box_metrics(rule, em_px, intrinsic_widths)
 		min_height = (rule.min_height_rem or 0) * em_px, max_height = rule.max_height_rem and rule.max_height_rem * em_px or huge }
 end
 
--- plate: whether the first child is drawn behind the others. overs: how many of the last ones are drawn over them.
+-- has_background: the first child is the background. overlay_count: how many of the last children are drawn above the others.
 --: BoxStructure = {
 --:   em_px = Number, is_right_to_left = Boolean, has_background = Boolean, overlay_count = Number, is_vertically_centered = Boolean, should_keep_content_height = Optional(Boolean),
 --:   intrinsic_widths = Optional(List(Number)), reserved_width = Optional(Number),
 --: }
 
--- The drawings before and after the others.
+-- Places the background and the overlays.
 local function place_decorations(children, width, height, box_structure)
 	--: is(children, elements.LayoutChildren)
 	--: is(width, Number)
@@ -262,7 +268,7 @@ local function place_decorations(children, width, height, box_structure)
 	end
 end
 
--- The arrangement of a thing with room, border and drawings.
+-- Returns the layout for a box with padding, a border, a background and overlays.
 local function create_box_layout(rule, child_style_names, box_structure)
 	--: is(rule, style_sheets.StyleRule)
 	--: is(child_style_names, List(String))
@@ -272,7 +278,7 @@ local function create_box_layout(rule, child_style_names, box_structure)
 	local s = compute_box_metrics(rule, em, own)
 	local before, after, top, bottom, least_w, most_w, least_h, most_h = s.start_inset, s.end_inset, s.top_inset, s.bottom_inset, s.min_width, s.max_width, s.min_height, s.max_height
 	local left = rtl and after or before
-	-- What stands alone in it needs none.
+	-- A single child doesn't need a layout of its own.
 	local lay = rule.layout and #child_style_names > 0 and layout_styles.get_layout(rule.layout) or #child_style_names > 0 and layout_styles.DEFAULT_LAYOUT or nil
 
 	local function kids_of(children, w)
@@ -341,8 +347,8 @@ local function create_box_layout(rule, child_style_names, box_structure)
 	return arrangement
 end
 
--- A view as high as what is in it, up to a limit; beyond that with a scroll bar, which takes up room then, as in browsers on
--- a desktop. children: the plate if there is one, the view, the bar, what is in front.
+-- Returns the layout for a view that is as high as its content up to a limit, and then shows a scroll bar that takes up space, as in
+-- desktop browsers. children: the background if there is one, the view, the scroll bar, the overlays.
 local function create_scrolling_box_layout(rule, scroll_bar_state, box_structure, options)
 	--: is(rule, style_sheets.StyleRule)
 	--: is(scroll_bar_state, scroll_bars.ScrollBarState)
@@ -378,7 +384,8 @@ local function create_scrolling_box_layout(rule, scroll_bar_state, box_structure
 				h = high_
 				return scroll_bar_state.visible_end - scroll_bar_state.visible_start < 1 and inside > SCROLL_BAR_WIDTH_PX
 			end
-			-- First as it was the last time: in another width a text has another height, and a view at its end would be scrolled to the end of that.
+			-- Start with the previous result. In a different width the text has a different height, and a view at its end would scroll to
+			-- the end of that.
 			local before_ = scroll_bar_state.visible_end - scroll_bar_state.visible_start < 1 and inside > SCROLL_BAR_WIDTH_PX
 			local scrolls = tries(before_)
 			if scrolls ~= before_ then
@@ -407,7 +414,8 @@ local function create_scrolling_box_layout(rule, scroll_bar_state, box_structure
 	return arrangement
 end
 
--- The same around what is scrolled both ways: the plate if there is one, the view, both bars, what is in front.
+-- Returns the same for a view that scrolls in both directions. children: the background if there is one, the view, both scroll bars, the
+-- overlays.
 local function create_two_way_scrolling_box_layout(rule, box_structure, options, compute_content_size)
 	--: is(rule, style_sheets.StyleRule)
 	--: is(box_structure, BoxStructure)
@@ -418,7 +426,7 @@ local function create_two_way_scrolling_box_layout(rule, box_structure, options,
 	local border, lies_over = s.border_width, options.horizontal_scrolling ~= nil and options.horizontal_scrolling.has_overlaid_scroll_bars == true
 	local arrangement = {
 		measure_intrinsic_widths = function()
-			-- What a plane would like to have is said without its border there.
+			-- The width that a plane wants doesn't include its border.
 			local a = max(s.min_width, min(s.max_width, own and own[1] or 0))
 			return a, max(a, min(s.max_width, (own and own[2] or 0) + 2 * border))
 		end,
@@ -426,7 +434,7 @@ local function create_two_way_scrolling_box_layout(rule, box_structure, options,
 			local w, view, down, across = max(s.min_width, min(s.max_width, room.width), 2 * border), children.get_child(first + 1), children.get_child(first + 2), children.get_child(first + 3)
 			local height = max(s.min_height, min(s.max_height, natural or room.height or 0), 2 * border)
 			local inside, inner = w - 2 * border, height - 2 * border
-			-- A bar takes up room, so that the other one can be needed, too.
+			-- Each scroll bar takes up space, so one can make the other necessary.
 			local beside, below = 0, 0
 			if lies_over then
 				local width, tall = compute_content_size(inside, inner)
@@ -460,8 +468,7 @@ local function create_two_way_scrolling_box_layout(rule, box_structure, options,
 	return arrangement
 end
 
--- What a picture is as large as when its width and height each have to be within limits: its shape is kept as long as they
--- allow it (CSS 2.2, 10.4).
+-- Returns the size of a picture within limits for its width and height. Keeps its aspect ratio as far as the limits allow (CSS 2.2, 10.4).
 local function constrain_picture_size(w, h, least_w, most_w, least_h, most_h)
 	--: is(w, Number)
 	--: is(h, Number)
@@ -484,7 +491,7 @@ local function constrain_picture_size(w, h, least_w, most_w, least_h, most_h)
 	return w, h
 end
 
--- A picture of w by h logical pixels, never wider than there is room.
+-- Returns the layout for a picture with this size in logical pixels. It's never wider than the available space.
 local function create_picture_layout(rule, w, h, box_structure)
 	--: is(rule, style_sheets.StyleRule)
 	--: is(w, Number)
@@ -516,7 +523,7 @@ local function create_picture_layout(rule, w, h, box_structure)
 	return arrangement
 end
 
--- A box that is as wide as it is high, whatever is in it, unless its rule says something else.
+-- Returns the layout for a box whose width and height are the same unless the style rule specifies others.
 local function create_square_layout(rule, size, box_structure)
 	--: is(rule, style_sheets.StyleRule)
 	--: is(size, Number)
@@ -538,8 +545,9 @@ local function create_square_layout(rule, size, box_structure)
 	return arrangement
 end
 
--- What the page is about: a view that is as high as there is room, and its bar at the edge of the window, however wide the rule
--- lets it be. Room above and below is in the view. What is drawn behind it and in front ends where its content does.
+-- Returns the layout for the main area of a page: a view that uses the available height, with its scroll bar at the edge of the window,
+-- even if the style rule limits the width. The vertical padding is inside of the view. The background and the foreground end where the
+-- content ends.
 local function create_main_area_layout(rule, box_structure)
 	--: is(rule, style_sheets.StyleRule)
 	--: is(box_structure, BoxStructure)
@@ -599,7 +607,7 @@ local function create_color_stops(gradient_stops, text_color)
 	return out
 end
 
--- base: what of the box is painted, w by h with its border.
+-- painted_shape: the area to paint. box_width, box_height: the size of the box including its border.
 local function draw_layer(list, layer, painted_shape, box_width, box_height, em_px, text_color, find_picture)
 	--: is(list, display_lists.DisplayList)
 	--: is(layer, style_sheets.BackgroundLayer)
@@ -627,7 +635,7 @@ local function draw_layer(list, layer, painted_shape, box_width, box_height, em_
 		local cut, sides = {}, {}
 		--: is(cut, List(Number)); is(sides, List(Number))
 		for i, inset in ipairs(layer.slice_insets_px or {}) do
-			-- The image can have fewer pixels than the picture.
+			-- The image can have a lower resolution than the size of the picture.
 			cut[i], sides[i] = floor(inset * (i % 2 == 0 and image.width / own_w or image.height / own_h) + 0.5), inset * scale
 		end
 		for i, side in ipairs(layer.border_widths_rem or {}) do sides[i] = side * em_px end
@@ -637,13 +645,13 @@ local function draw_layer(list, layer, painted_shape, box_width, box_height, em_
 	local paint = { discriminator = "image", image = image, x = x, y = y, width = width, height = height, is_tiled = object_fit.is_tiled(mode) or nil }
 	--: is(paint, paints.Paint)
 	if mode ~= "fit" and mode ~= "center" then return list:shape(painted_shape, paint) end
-	-- Beside the picture there is nothing, but its paint goes on.
+	-- The picture ends here, but its last pixels continue to the edge.
 	local inside = display_lists.new()
 	inside:shape({ x = x, y = y, width = width, height = height }, paint)
 	list:group(inside, { clip_shape = painted_shape })
 end
 
--- What lies in a box so much further in.
+-- Returns a shape that is smaller by a distance on each side.
 local function inset_shape(shape, distance)
 	--: is(shape, shapes.FilledShape)
 	--: is(distance, Number)
@@ -652,7 +660,7 @@ local function inset_shape(shape, distance)
 	return { x = s.x, y = s.y, width = s.width, height = s.height, corners = s.corners }
 end
 
--- One shadow of a box with round corners. under: whether something solid lies over it, below whose edge it has to reach.
+-- Draws one shadow of a box with rounded corners. is_below_opaque_box: the shadow has to extend below the edge of the box.
 local function draw_shadow(list, shadow, width, height, corner_radius, border_width, em_px, text_color, is_below_opaque_box)
 	--: is(list, display_lists.DisplayList)
 	--: is(shadow, style_sheets.Shadow)
@@ -679,7 +687,7 @@ local function draw_shadow(list, shadow, width, height, corner_radius, border_wi
 		resolve_color(shadow.color, text_color))
 end
 
--- All that lies behind what is in a box. ring: whether that, too, lies behind it.
+-- Draws everything that is behind the content of a box. should_draw_outline: also draw the outline, behind the content.
 local function draw_background(list, rule, width, height, em_px, text_color, find_picture, should_draw_outline)
 	--: is(list, display_lists.DisplayList)
 	--: is(rule, style_sheets.StyleRule)
@@ -703,7 +711,7 @@ local function draw_background(list, rule, width, height, em_px, text_color, fin
 	else
 		local box = { x = 0, y = 0, width = width, height = height, corner_radius = round }
 		--: is(box, shapes.Shape)
-		-- Something solid over it hides where it ends.
+		-- An opaque border covers the edge of the background.
 		local base = line and is_opaque(line) and inset_shape(box, 0.5) or box
 		if fill then list:shape(base, fill) end
 		local function shade()
@@ -711,7 +719,7 @@ local function draw_background(list, rule, width, height, em_px, text_color, fin
 				if one.is_inset then draw_shadow(list, one, width, height, round, border, em_px, text_color, false) end
 			end
 		end
-		-- A frame takes the place of the line, so such a shadow falls below it.
+		-- A nine-patch picture replaces the border, so the inner shadow is below it.
 		local last = behind[#behind]
 		local framed = last ~= nil and style_sheets.is_nine_patch_layer(last)
 		for i, layer in ipairs(behind) do
@@ -724,26 +732,26 @@ local function draw_background(list, rule, width, height, em_px, text_color, fin
 	if should_draw_outline and rule.outline_color and rule.outline_color ~= style_sheets.NONE then list:round_rect(0, 0, width, height, round, 0, 2, resolve_color(rule.outline_color, text_color)) end
 end
 
--- The kinds that say themselves how they are drawn while the pointer is over them, as nothing in them can be pressed.
+-- The kinds that decide while they are drawn whether the pointer is over them, because nothing inside of them can be pressed.
 local HOVER_DRAWN_KINDS = { link = true, button = true, field = true, item = true, check = true, box = true, one_of = true, range = true, summary = true }
 --: is(HOVER_DRAWN_KINDS, Map(String, Boolean))
--- Those that always show that the keys go there. The others only do while the keys are used, and not after a press of the pointer.
+-- The kinds that always show the focus. The others only show it while the user is using the keyboard.
 local ALWAYS_SHOWS_FOCUS = { field = true, item = true }
 --: is(ALWAYS_SHOWS_FOCUS, Map(String, Boolean))
--- Those that ask while they are drawn whether the keys go there, as that changes with each key.
+-- The kinds that decide while they are drawn whether they have the focus, because it changes with each key press.
 local FOCUS_DRAWN_KINDS = { field = true, row = true, item = true }
 --: is(FOCUS_DRAWN_KINDS, Map(String, Boolean))
--- Those that can't have the focus themselves, but what is in them can.
+-- The kinds that can't have the focus themselves, but can contain elements that have it.
 local CONTAINER_KINDS = { group = true, table = true, plane = true, cell = true, dialog = true, unfold = true, choices = true }
 --: is(CONTAINER_KINDS, Map(String, Boolean))
--- Those with other things in them, over which a ring has to lie.
+-- The kinds that contain other elements, over which the outline must be drawn.
 local OUTLINE_ABOVE_CONTENT_KINDS = { top = true, page = true, group = true, table = true, plane = true, row = true, cell = true, dialog = true, unfold = true, choices = true, menu = true, picture = true, check = true }
 --: is(OUTLINE_ABOVE_CONTENT_KINDS, Map(String, Boolean))
 
--- For telling arrangements apart by how many drawings lie over what they arrange.
+-- Tells cached layouts apart by their number of overlays.
 local OVERLAY_COUNT_SUFFIXES = { "", " 1", " 2" }
 --: is(OVERLAY_COUNT_SUFFIXES, List(String))
--- One thing, as large as what it lies over.
+-- Makes its only child as large as the element that it covers.
 local FILL_LAYOUT = {
 	measure_intrinsic_widths = function() return 0, 0 end,
 	place_children = function(children, room)
@@ -774,7 +782,7 @@ function M.new(options)
 	--: is(options, WindowStylerOptions)
 	--: returns(WindowStyler)
 	local person, state, rtl, pictures = options.user_preferences, options.interaction_state, options.user_preferences.is_right_to_left, options.find_picture or find_no_picture
-	-- Lengths of looks are in heights of the person's text.
+	-- The unit of lengths in style sheets is the size of the user's text.
 	local em = person.em_px or person.get_text_style(16).size
 	local dresses, inks, styles, halos = {}, {}, {}, {}
 	--: is(halos, Map(String, display_lists.Halo))
@@ -782,7 +790,7 @@ function M.new(options)
 	--: is(inks, Map(String, InheritedTextStyle))
 	--: is(styles, Map(String, { base = text_layouts.TextStyle, style = text_layouts.TextStyle }))
 
-	-- The same one for the same values, as others tell by that whether it is another.
+	-- Returns the same object for the same values, because other caches compare it by identity.
 	local function get_text_halo(halo)
 		--: is(halo, style_sheets.TextHalo)
 		--: returns(Optional(display_lists.Halo))
@@ -818,8 +826,8 @@ function M.new(options)
 		return get_inherited_text_style(rule.font_size_rem or ink.font_size_rem, color and color ~= style_sheets.INK and color or ink.text_color, rule.font_weight or ink.font_weight, rule.text_align or ink.text_align, halo)
 	end
 
-	-- At which edge lines begin is a matter of the page and not of the language that a text is in.
-	-- letters, tab, hangs: as a field has them (ui.page_description).
+	-- Whether text is aligned to the left or right depends on the direction of the page and not on the language of the text.
+	-- font_family, tab_width, should_indent_wrapped_lines: as in page_description.FieldElement.
 	local function get_layout_text_style(ink, letters, tab, hangs)
 		--: is(ink, InheritedTextStyle)
 		--: is(letters, Optional(String))
@@ -860,7 +868,7 @@ function M.new(options)
 		return dress
 	end
 
-	-- look: the rule that lies over that of the kind.
+	-- Returns the style of an element kind with a rule. The properties of the rule take precedence over those of the kind.
 	local function get_element_style(dress, kind, look)
 		--: is(dress, PreparedStyleSheet)
 		--: is(kind, String)
@@ -890,7 +898,7 @@ function M.new(options)
 		local felt = dress.tracks_pointer_by_style_name[name or kind] == true or dress.tracks_pointer_by_style_name[kind] == true
 		for i, w in ipairs(rule.conditional_styles or {}) do
 			local pointer, alone = w.is_hovered or w.is_pressed, HOVER_DRAWN_KINDS[kind] == true
-			-- A drawing isn't told of what is inside.
+			-- Drawings don't know the state of the elements inside.
 			local fluid = not w.ancestor_style_name and not (w.is_focused and CONTAINER_KINDS[kind]) and (pointer and alone or w.is_focused and not pointer) and (not w.is_focused or FOCUS_DRAWN_KINDS[kind] or alone) and not affects_more_than_background(w, rule)
 			conditions[i] = { conditional_style = w, is_resolved_when_drawn = fluid or false }
 			plate, front, rings, boxed = plate or affects_background(w), front or w.foreground_layers ~= nil, rings or w.outline_color ~= nil, boxed or affects_box(w)
@@ -899,7 +907,7 @@ function M.new(options)
 		local always = ALWAYS_SHOWS_FOCUS[kind] == true
 		local rules = { rule = rule, conditions = conditions, resolved_styles_by_mask = {} }
 		--: is(rules, ConditionalStyleRule)
-		-- args: the conditions that are met, the fluid ones that may be, and the color of the text there
+		-- args: the met conditions, the conditions that are met if the pointer or the focus is there, and the text color.
 		local function rule_at(args, status)
 			--: is(args, List(Number))
 			--: is(status, elements.DrawingStatus)
@@ -916,10 +924,10 @@ function M.new(options)
 			end
 			return resolve_rule(rules, mask, em).rule
 		end
-		-- args[4]: 1 if the ring is drawn by itself, over what is inside
+		-- args[4]: 1 if the outline is drawn separately, above the content.
 		local function draw(list, w, h, args, status) draw_background(list, rule_at(args, status), w, h, em, args[3] or 0, pictures, args[4] ~= 1) end
 		--: is(draw, elements.DrawFunction)
-		-- args[4]: 1 if it can have the focus itself
+		-- args[4]: 1 if the element itself can have the focus.
 		local function draw_ring(list, w, h, args, status)
 			local r = rule_at(args, status)
 			local ring = r.outline_color or args[4] == 1 and status.is_focused and status.is_focused_by_keyboard and style_sheets.INK or nil
@@ -947,8 +955,8 @@ function M.new(options)
 		return worn
 	end
 
-	-- Whether what w asks about the thing itself or one around it is so. pointer: whether to ask for the pointer and the
-	-- focus, too.
+	-- Returns whether an element or an element around it meets a condition. pointer: also check the conditions for the pointer and the
+	-- focus.
 	local function does_context_meet_condition(w, on, pointer)
 		--: is(w, style_sheets.ConditionalStyle)
 		--: is(on, StyleContext)
@@ -978,7 +986,7 @@ function M.new(options)
 		return met
 	end
 
-	-- Which conditions are met, and which fluid ones may be, as bits.
+	-- Returns the met conditions as a bit mask, and those that are met if the pointer or the focus is there as another one.
 	local function evaluate_conditions(worn, near)
 		--: is(worn, ElementStyle)
 		--: is(near, StyleContext)
@@ -999,7 +1007,7 @@ function M.new(options)
 		return resolve_rule(worn.conditional_rule, mask, em).rule
 	end
 
-	-- The arrangement of now for these names; make(): if there is none yet.
+	-- Returns a cached layout for these children, or creates it.
 	local function get_cached_layout(now, names, more, bar, make, size)
 		--: is(now, ResolvedStyle)
 		--: is(names, List(String))
@@ -1016,7 +1024,8 @@ function M.new(options)
 		return made
 	end
 
-	-- ring: whether it can have the focus itself. full: whether something in it would hide a ring.
+	-- Returns how many drawings are above the content. ring: whether the element can have the focus itself. full: whether the content would
+	-- cover the outline.
 	local function count_overlays(worn, ring, full)
 		--: is(worn, ElementStyle)
 		--: is(ring, Boolean)
@@ -1041,13 +1050,13 @@ function M.new(options)
 			children[#children + 1] = { discriminator = "drawing", width = 0, height = 0, draw = worn.draw_outline, draw_arguments = { mask, may, ink.text_color.value, ring and 1 or 0 } }
 		end
 		if worn.has_foreground then
-			-- Over what in it is a picture of its own as well.
+			-- The content is also drawn as a picture of its own, so draw this last.
 			children[#children + 1] = { discriminator = "group", layout_manager = FILL_LAYOUT, is_drawn_last = true, children = {
 				{ discriminator = "drawing", width = 0, height = 0, draw = worn.draw_foreground, draw_arguments = { mask, may, ink.text_color.value } } } }
 		end
 	end
 
-	-- ink: of the texts in it.
+	-- Returns an element with a box around children. ink: the text properties for the content.
 	local function create_box(worn, mask, may, ink, d)
 		--: is(worn, ElementStyle)
 		--: is(mask, Number)
@@ -1058,7 +1067,7 @@ function M.new(options)
 		local now, own, middle, ring, full = resolve_rule(worn.conditional_rule, mask, em), d.intrinsic_widths, d.is_vertically_centered == true, d.is_focusable == true, d.has_opaque_content == true
 		local rule = now.rule
 		local above = count_overlays(worn, ring, full)
-		-- own is as wide as other rules have it, so it can be another for the same names.
+		-- The widths depend on other style rules, so there can be several layouts for the same names.
 		local arranged = get_cached_layout(now, d.child_style_names, (own and table.concat(own, " ") .. (middle and " m" or "") or middle and "m" or d.should_keep_content_height and "s" or "") .. (OVERLAY_COUNT_SUFFIXES[above + 1] or ""), nil, function()
 			return create_box_layout(rule, d.child_style_names, { em_px = em, is_right_to_left = rtl, has_background = worn.has_background, overlay_count = above, is_vertically_centered = middle, should_keep_content_height = d.should_keep_content_height, intrinsic_widths = own, reserved_width = d.reserved_width })
 		end)
@@ -1076,7 +1085,7 @@ function M.new(options)
 		--: returns(elements.Element)
 		local now, own, ring = resolve_rule(worn.conditional_rule, mask, em), d.intrinsic_widths, d.is_focusable == true
 		local rule, bar, both = now.rule, d.scroll_bar_state, d.horizontal_scrolling
-		-- The arrangement asks the bar and the size, so there is one for each.
+		-- The layout reads the scroll bar and the content size, so each combination needs its own.
 		local arranged = get_cached_layout(now, NO_STYLE_NAMES, (own and table.concat(own, " ") or "") .. (d.bottom_scroll_bar_thumb and " below" or "") .. (OVERLAY_COUNT_SUFFIXES[count_overlays(worn, ring, false) + 1] or ""), bar, function()
 			local shape = { em_px = em, is_right_to_left = rtl, has_background = worn.has_background, overlay_count = count_overlays(worn, ring, false), is_vertically_centered = false, intrinsic_widths = own }
 			--: is(shape, BoxStructure)
@@ -1088,14 +1097,14 @@ function M.new(options)
 		add_decorations(worn, mask, may, ink, ring, children, false)
 		children[#children + 1] = d.popup_element
 		return { discriminator = "group", key = d.key, control = d.control, layout_manager = arranged, children = children, is_merged_with_inner_control = d.is_merged_with_inner_control, is_hover_tracked = worn.is_hover_tracked, overlay = d.overlay,
-			-- What scrolls can be as narrow as there is room, as in a page.
+			-- As in a page, scrolling content can be as narrow as the available space.
 			min_width_px = now.min_width_px or max(own and own[1] or 0, now.empty_width_px), empty_width_px = now.empty_width_px, clip_border = now.clip_border, effects = get_group_effects(now, d.is_blending_isolated, nil) }
 	end
 
 	local SHARP = {}
 	--: is(SHARP, List(Number))
-	-- key, is: as for elements; w, h: its size in logical pixels; draw: draws it; its args: the radii of its corners across and
-	-- down, as draw.shape has them, if they are round.
+	-- A picture with this size in logical pixels. draw_picture: receives the corner radii as arguments, in the format of draw.shape, or
+	-- nothing if the corners aren't rounded.
 	--: PictureBoxOptions = { key = String, control = Optional(controls.ControlProperties), width = Number, height = Number, draw_picture = elements.DrawFunction }
 	local function create_picture_box(worn, mask, may, ink, d)
 		--: is(worn, ElementStyle)
@@ -1121,7 +1130,7 @@ function M.new(options)
 			min_width_px = now.min_width_px or now.empty_width_px, empty_width_px = now.empty_width_px }
 	end
 
-	-- size: logical pixels; drawing: what is in it.
+	-- Returns a square element. size: in logical pixels. drawing: its content.
 	local function create_square_box(worn, mask, may, ink, size, drawing)
 		--: is(worn, ElementStyle)
 		--: is(mask, Number)
@@ -1139,11 +1148,12 @@ function M.new(options)
 		add_decorations(worn, mask, may, ink, false, children, false)
 		local s = compute_box_metrics(now.rule, em, nil)
 		return { discriminator = "group", layout_manager = arranged, children = children, is_hover_tracked = worn.is_hover_tracked, effects = now.group_effects,
-			-- It never gets narrower, wherever it stands.
+			-- Never make it narrower.
 			min_width_px = max(s.min_width, min(s.max_width, size)) }
 	end
 
-	-- The arrangement of what the page is about: a plate if there is one, a view, its bar, and what is in front.
+	-- Returns the layout for the main area of a page. Its children are the background if there is one, the view, its scroll bar, and the
+	-- overlays.
 	local function get_main_area_layout(worn, mask)
 		--: is(worn, ElementStyle)
 		--: is(mask, Number)
@@ -1154,7 +1164,7 @@ function M.new(options)
 		end)
 	end
 
-	-- What the page is about, with a view and its bar as children.
+	-- Returns the main area of a page. children: the view and its scroll bar.
 	local function create_main_area(worn, mask, may, ink, key, children, arranged)
 		--: is(worn, ElementStyle)
 		--: is(mask, Number)

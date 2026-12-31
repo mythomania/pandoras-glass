@@ -457,7 +457,7 @@ lua/ui/element_tree.lua: UI.close UI.resize UI.take_errors UI.process_item_queri
 lua/ui/field_help.lua: do_nothing Help.prepare_for_editing Help.close_popup Help.show_explanation Help.show_fixes Help.go_to_definition Help.list_uses Help.show_completions Help.handle_field_change Help.close
 lua/ui/grid.lua: Grid.update_column_offsets
 lua/ui/help_popup.lua: HelpPopup.close HelpPopup.update_popup HelpPopup.is_drawn
-lua/ui/input.lua: Input.update_hover Input.press_button Input.move_pointer Input.release_button Input.cancel_gesture Input.leave_window Input.scroll_wheel Input.end_drag_over Input.hide_focus_indicator Input.get_focused_text_field
+lua/ui/input.lua: Input.update_hover Input.move_pointer Input.release_button Input.cancel_gesture Input.leave_window Input.scroll_wheel Input.end_drag_over Input.hide_focus_indicator Input.get_focused_text_field
 lua/ui/key_navigation_steps.lua: return
 lua/ui/layout_functions.lua: M.place_centered
 lua/ui/layouts/column.lua: return

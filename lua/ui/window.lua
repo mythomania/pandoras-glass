@@ -1,18 +1,4 @@
--- Shows UIs in windows: turns a window's events into those of ui.input, and draws when something is different.
---
---   window.new(system, reader, heard_copy) -> windows; system: what linux.system gives. reader: ui.atspi's, or nil. heard_copy(offered): called for whatever is copied in any of the windows, for a clipboard history; nil: nobody wants to know
---   windows:open(options, where) -> opened, or nil and why there is none; also while they run. options: as below. where: window.window_role' Where; nil: an ordinary window
---   windows:problem_with(where) -> why no window can be there on this desktop, or nil
---   opened.put(where) -> whether it can, and why not: from now on it's there, with all it shows and what was done in it
---   opened.set_title(title): what it's called from now on, also in the frame
---   opened.close(): as if the person did; opened.copy(offered): to the clipboard, from there
---   opened.copied(hear): hear(what is on the clipboard, or nil), once this window has the keyboard, as Wayland doesn't tell it otherwise. Not at all if it doesn't get it soon
---   windows:copy(text): to the clipboard, from the window that is being used
---   windows:when_used(fn): calls fn(win) once, before the next key or press in any of the windows is handled. Compositors only let a window set the clipboard in answer to one
---   windows:clear_clipboard(): afterwards it's empty
---   windows:run(): until the person has closed the last of them. windows:is_open(): whether there is one
---   windows:close_all(): each as if the person did. The program ends with it, so none can be opened afterwards: what was still being prepared would keep it running
---   windows:insides() -> what somebody adds to a window has of each of them
+-- Shows UIs in windows: passes the events of a window to ui.input, and draws the window when something has changed.
 local bit = require("bit")
 local backdrop_renderer = require("backdrop.backdrop_renderer")
 local window_fade = require("ui.window_fade")
@@ -44,6 +30,8 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 
 local M = {}
 
+-- What the operating system provides (linux.system).
+-- create_idle_garbage_collector, collect_garbage_for_ms: give back memory while the program has nothing else to do.
 --: WindowSystem = {
 --:   now_ms = Function({}, { Number }),
 --:   open_window = Function({ windows.WindowOptions, Optional(window_roles.WindowRole) }, { Optional(windows.Window), Optional(String) }),
@@ -51,26 +39,17 @@ local M = {}
 --:   create_idle_garbage_collector = Optional(Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) })),
 --:   collect_garbage_for_ms = Optional(Function({ Number }, { Boolean })),
 --: }
--- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
---   role "title bar" moves the window.
--- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.window_border), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
--- nothing; has_none: the desktop draws no edge around it. behind(can_blur, is_free): how round the corners are of what is to be blurred behind it; nil: nothing is
--- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(lost): the window is gone, by the person, or because the compositor is, for the reason `lost`. log: told what goes wrong.
--- size(w, h) -> how large it would like to be (logical pixels), nil for the usual. w, h: how much room there is on its screen, nil: nobody knows; asked again after each time that something changed, and it gets that size when
---   it's another one than before. Once somebody has resized it, or if it began with another size, it stays as it is, unless it has a shape. min_w, min_h: how small it can be.
--- first: how large it is to begin with, whatever size() says; w and h in logical pixels. session: as window.window's.
--- shape() -> how many times as wide as high it stays while somebody resizes it, or nil: any. What it gets where the desktop says how large it is, as when it fills the screen, can be another.
--- takes_keys: what is typed in the other windows before this one has the focus is meant for it.
--- bare: only what root draws, and what is behind the window elsewhere. floats: as window.window has it.
--- menu: what the right button and the menu key open, if nothing in it has a use for them, with its look; it can be larger than the window.
--- passing: what goes from here to other programs and comes from them.
+-- A menu for the right button and the menu key where nothing else in the window uses them. It can extend beyond the window.
 --: WindowMenu = { style_sheet = style_sheets.StyleSheet, list_items = Function({}, { List(page_description.MenuItem) }) }
--- lifted(paths): what is to go along with the pointer, which was pressed on those (tree's paths, from the inside out), and the path of what it
---   is a picture of, "" for all; or nil.
--- under(paths, x, y): told where what is dragged is, before takes and take are asked, from the inside out.
--- copied(): what Ctrl+C copies where no text is selected, or nil. takes(given, is_dragged): as which type it would take that, or nil. Of what is dragged it's asked
---   again whenever that moves. over(is_over): something that it takes is held over it. take(given, x, y): it was dropped there, or pasted, then without a point, and given.done() is
---   to be called once it's read.
+-- The exchange of data with other programs. Element paths are listed from the inside out.
+-- on_drag_moved: receives the position of what is being dragged over the window, before the functions below are called.
+-- find_draggable_content: receives the paths of the elements where the pointer was pressed. Returns what to drag, and the path of the
+-- element to show as its picture, "" for the whole window. Returns nil if nothing can be dragged.
+-- create_clipboard_data_source: returns what Ctrl+C copies when no text is selected, or nil.
+-- find_accepted_media_type: returns the type in which it accepts the data, or nil. The second argument is true for data that is being
+-- dragged. In that case, it's called again after each movement.
+-- on_drag_over_changed: receives whether acceptable data is being dragged over the window.
+-- on_drop_or_paste: receives the data, and the position for a drop. Must call done() of the data offer after reading it.
 --: DataTransferCallbacks = {
 --:   on_drag_moved = Optional(Function({ List(String), Number, Number }, {})),
 --:   find_draggable_content = Function({ List(String) }, { Optional(data_exchange.DataSource), Optional(String) }),
@@ -79,19 +58,13 @@ local M = {}
 --:   on_drag_over_changed = Function({ Boolean }, {}),
 --:   on_drop_or_paste = Function({ data_exchange.DataOffer, Optional(Number), Optional(Number) }, {}),
 --: }
--- What somebody adds to a window from outside, such as a menu around the pointer, what stands beside the thing, or what the keys do.
--- Inside: what it has of the window. copy_text(which, text): to the "clipboard" or the "primary" selection, so that the clipboard history hears of it. at(x, y): the paths of what lies there, from the inside out, in logical pixels. box(is_it), boxes(is_it): where that lies; the outermost one, or all of them. field(): whether a text is being typed.
---   drawn(): how often the window was drawn by now. list(): what it shows, or nil before that
---   drag(offered, popup): as window.window's, with a small picture of the whole window. cursor(shape): the pointer's over the window, until it moves
--- With: event(e): each event before anybody else gets it; whether it was for it. after(e): each key and press that nobody else had a use for. show, is_drawn, next_ms: as those of ui.attached_popup.
---   field(): a field of its own that the keys go to, where its text starts, and in which popup
---   backs(): where popups lie over the window, and what is done to its content there
---   hide(): the window shows something else from now on, so nothing of this is to be seen until its show() is called again; nil: there is nothing
---   paste(given) -> whether something took it: as Ctrl+V, but with this instead of what is on the clipboard
---   wanted_cursor(): the pointer's, as this window would have it. send(e): as if the event had come from the desktop; what needs a press of the desktop's, such as moving the window, doesn't work with it
---   over(overlay): what lies over everything in the window, such as a lens; nil: nothing. One at a time. is_over(): whether there is one that uses the pointer
--- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. after(e): each key that nobody in the window had a use for; whether it had. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
---   before, in device pixels. is_stale(): whether it has to be drawn again although the list is the same
+-- Something that covers the whole window, such as a magnifier.
+-- uses_pointer: whether it handles the pointer instead of the window.
+-- on_unhandled_key: receives each key press that nothing in the window has handled. Returns whether it used the key.
+-- choose_cursor_shape: receives the shape that the window wants. Returns the one to show.
+-- filter_event: receives each event before anything else. Returns the event for the window, or nil to drop it.
+-- draw_over: receives the window's display list and the areas that have changed, in device pixels. Returns both for the result.
+-- is_redraw_needed: whether it has to be drawn again although the window's display list is the same.
 --: WindowOverlay = {
 --:   uses_pointer = Boolean, on_unhandled_key = Function({ windows.KeyPressEvent }, { Boolean }),
 --:   choose_cursor_shape = Function({ String }, { String }), filter_event = Function({ windows.WindowEvent }, { Optional(windows.WindowEvent) }),
@@ -101,7 +74,18 @@ local M = {}
 --: Box = { x = Number, y = Number, width = Number, height = Number }
 --: DataSourceCallback = Function({ data_exchange.DataSource }, { data_exchange.DataSource })
 --: PendingUseCallbacks = { callbacks = List(Function({ windows.Window }, {})) }
---   scale_at(x, y): Is.scale of what is at that point, in device pixels; nil: nothing there has one
+-- What an extension can use of its window. Positions are in logical pixels, and element paths are listed from the inside out.
+-- get_pixels_per_unit_at: returns get_pixels_per_unit() of the element at this point in device pixels, or nil if none has this function.
+-- find_element_box, list_element_boxes: find elements whose path matches: the outermost one, or all.
+-- copy_text: copies to the "clipboard" or the "primary" selection, and reports clipboard copies to the clipboard history.
+-- set_cursor_shape: sets the shape of the pointer until it moves.
+-- get_draw_count: how often the window was drawn. get_display_list: what the window shows, or nil before it was drawn.
+-- start_drag: starts dragging, with a small picture of the whole window.
+-- set_overlay: shows an overlay instead of the current one. nil removes it.
+-- paste_data_offer: does the same as Ctrl+V, but with this data. Returns whether anything accepted it.
+-- get_cursor_shape: returns the shape that the window wants.
+-- dispatch_event: handles an event as if it had come from the desktop. Actions for which the desktop requires a real press, such as moving
+-- the window, don't work.
 --: WindowContext = {
 --:   get_pixels_per_unit_at = Function({ Number, Number }, { Optional(Number) }), window = windows.Window, ui = element_tree.UI, input = input_handlers.Input,
 --:   now_ms = Function({}, { Number }), list_element_paths_at = Function({ Number, Number }, { List(String) }),
@@ -112,7 +96,15 @@ local M = {}
 --:   has_pointer_overlay = Function({}, { Boolean }), paste_data_offer = Function({ data_exchange.DataOffer }, { Boolean }),
 --:   get_cursor_shape = Function({}, { String }), dispatch_event = Function({ windows.WindowEvent }, {}),
 --: }
--- holes(): where the content is fainter (ui.window_fade).
+-- Something that is added to a window from outside of its content, such as a menu around the pointer.
+-- list_faded_areas: the areas where the content is fainter (ui.window_fade).
+-- hide: called when the window shows other content. Nothing of the extension may be visible until draw_if_changed() is called again.
+-- handle_event: receives each event before anything else. Returns whether the event was for the extension.
+-- on_unhandled_event: receives each key press and button press that nothing else has handled.
+-- draw_if_changed, is_drawn, get_ms_until_next_event: as in ui.attached_popup.
+-- get_focused_text_field: returns the extension's text field that receives the keys, the position of its text, and the popup that contains
+-- it.
+-- list_backdrop_areas: where popups cover the window, and how the content there is changed.
 --: WindowExtension = {
 --:   list_faded_areas = Optional(Function({}, { List(window_fade.FadedArea) })), hide = Optional(Function({}, {})),
 --:   handle_event = Function({ windows.WindowEvent }, { Boolean }), on_unhandled_event = Function({ windows.WindowEvent }, {}),
@@ -121,6 +113,25 @@ local M = {}
 --:   list_backdrop_areas = Optional(Function({}, { List(backdrop_renderer.BackdropArea) })),
 --: }
 --: InitialSize = { width = Number, height = Number }
+-- wrap_in_frame(element, close, title): adds a title bar, for compositors that don't draw one. A press on an element with the role "title
+-- bar" moves the window.
+-- wrap_in_border(element, is_free, has_none): adds what separates an undecorated window from the windows behind it (ui.window_border). nil:
+-- nothing is needed. is_free: the window doesn't touch anything, so it draws its own corners. has_none: the desktop doesn't draw a border
+-- around it.
+-- get_blur_corner_radius_px(can_blur, is_free): returns the corner radius of the area behind the window that is to be blurred, or nil for
+-- no blur.
+-- on_focus_lost: called when the user switches to another window, which is a good time to save. on_events_handled: called after the user
+-- did something in the window. on_closed: called when the window is gone. It receives the reason if the connection to the compositor was lost.
+-- log: receives errors.
+-- compute_size(max_width, max_height): returns the preferred size in logical pixels. nil: the window gets the usual size. The arguments are the space
+-- on the screen, nil if it isn't known. It's called again after each change, and the window gets the new size if it's different. That ends
+-- when the user resizes the window, unless get_aspect_ratio is set. It also doesn't happen if the window started with a different size.
+-- initial_size: the size at the start, regardless of compute_size(). In logical pixels.
+-- session: as in window.window.
+-- get_aspect_ratio: returns the ratio of width to height to keep while the user resizes the window, or nil for any. The desktop can still
+-- choose another size, such as for a maximized window.
+-- receives_keys_before_focus: keys that the user presses in other windows before this one has the focus are meant for it.
+-- is_undecorated: only show the root element, without a frame or a background. prefers_floating: as in window.window.
 --: UiWindowOptions = {
 --:   receives_keys_before_focus = Optional(Boolean), create_extension = Optional(Function({ WindowContext }, { WindowExtension })),
 --:   compute_size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), initial_size = Optional(InitialSize),
@@ -134,20 +145,20 @@ local M = {}
 --:   on_events_handled = Optional(Function({}, {})), on_closed = Function({ Optional(String) }, {}), log = Function({ String }, {}),
 --: }
 
--- How far a wheel step scrolls, logical pixels.
+-- In logical pixels.
 local WHEEL_STEP_PX = 108
--- How large what goes along with the pointer is at most, logical pixels.
+-- The maximum size of the picture that is shown while dragging, in logical pixels.
 local MAX_DRAG_PICTURE_SIZE_PX = 160
--- How near to its edge a window without borders of the compositor's is resized.
+-- How close to its edge a window without a frame of the compositor can be resized.
 local RESIZE_EDGE_PX = 6
--- Two presses on the title bar are a double click if they are so close, in ms and logical pixels.
+-- Two presses on the title bar within this time and distance are a double click.
 local DOUBLE_CLICK_INTERVAL_MS, DOUBLE_CLICK_DISTANCE_PX = 400, 8
--- For how long a window waits for the keyboard, such as after a menu, to see the clipboard.
+-- How long to wait until a window has the keyboard focus and can read the clipboard.
 local CLIPBOARD_FOCUS_TIMEOUT_MS = 1000
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
 
--- The edge or corner at x, y, or nil.
+-- Returns the edge or corner at x, y, or nil if the point isn't at the edge.
 local function find_resize_edge(x, y, w, h)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -158,7 +169,7 @@ local function find_resize_edge(x, y, w, h)
 	return edge ~= "" and edge or nil
 end
 
--- What of a list lies in x, y, w, h, at most ALONG large.
+-- Returns a picture of a part of a display list, reduced to at most MAX_DRAG_PICTURE_SIZE_PX in each direction.
 local function create_drag_picture(list, x, y, w, h)
 	--: is(list, display_lists.DisplayList)
 	--: is(x, Number)
@@ -173,7 +184,7 @@ local function create_drag_picture(list, x, y, w, h)
 	return { w = ceil(w * by), h = ceil(h * by), display_list = small }
 end
 
--- The editor's own tables for what an input method says.
+-- Converts the uncommitted text of an input method from window.window to the format of the editor.
 local function preedit_from_event(e)
 	--: is(e, text_input.InputMethodEvent)
 	--: returns(text_editor.Update)
@@ -188,7 +199,7 @@ local function preedit_from_event(e)
 	return update
 end
 
--- And the window's own for where text is typed.
+-- Returns the state of a text field in the format in which window.window passes it to input methods.
 local function text_input_from_field(on)
 	--: is(on, text_editor.Input)
 	--: returns(windows.FocusedTextField)
@@ -197,13 +208,15 @@ local function text_input_from_field(on)
 		multiline = on.multiline, purpose = on.purpose }
 end
 
+-- A clipboard read that waits until the window has the keyboard focus, because Wayland doesn't reveal the clipboard before.
 --: PendingClipboardRead = { callback = data_exchange.DataOfferCallback, deadline_ms = Number }
--- inside: what somebody adds to it from outside has of it. show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
--- Stands: how the window stood when its content was replaced: x, y: where the pointer was in it, in device pixels; nil: not over it.
+-- How the window was when its content was replaced. pointer_x, pointer_y: in device pixels. nil if the pointer wasn't over the window.
 --: WindowInputState = { has_keyboard = Boolean, pointer_x = Optional(Number), pointer_y = Optional(Number) }
--- Native: what stays when a window gets another content. o: of what is in it now, for what the desktop tells about the window.
--- count: how many contents it holds, of which one is shown. is_closing: the desktop or the person closes the window, with all that is in it.
--- place: where the desktop last said it is; nil: it hasn't. opens_behind: what is opened in it now takes the place of a content that isn't shown, so nothing of the window is its.
+-- What stays the same when a window shows other content.
+-- options: those of the current content. content_count: the number of contents, of which one is shown.
+-- is_closing: the desktop or the user is closing the window with all of its contents.
+-- placement: where the desktop last said the window is. nil if it hasn't.
+-- opens_behind: a content that is being opened replaces a hidden one, so it must not change the window.
 --: SharedWindow = {
 --:   opens_behind = Optional(Boolean),
 --:   window = windows.Window,
@@ -213,9 +226,12 @@ end
 --:   is_closing = Boolean,
 --:   placement = Optional(saved_positions.WindowPlacement),
 --: }
+-- A new window that receives the keys of the other windows until it has the focus or the time is up.
 --: NewWindowAwaitingFocus = { window_content = WindowContent, deadline_ms = Number }
--- behind: the other contents of the window, which aren't shown: each is what open_one gave for it. o: the options of the one that is shown.
--- rest(): something else is shown in its window from now on. wake(stands): it's shown again.
+-- One of the contents of a window.
+-- hidden_contents: the other contents of the same window. options: those of this content.
+-- on_hidden: called when the window shows other content. on_shown: called when the window shows this content again.
+-- can_wait_for_events: returns whether there is nothing left to draw.
 --: WindowContent = {
 --:   hidden_contents = Optional(List(WindowContent)), options = UiWindowOptions, on_hidden = Function({}, {}), on_shown = Function({ WindowInputState }, {}), is_closed = Boolean,
 --:   shared_window = SharedWindow, get_input_state = Function({}, { WindowInputState }), window_context = Optional(WindowContext), ui = element_tree.UI, window = windows.Window,
@@ -224,11 +240,24 @@ end
 --:   can_wait_for_events = Function({}, { Boolean }), on_closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}),
 --:   get_ms_until_next_event = Function({}, { Optional(Number) }),
 --: }
--- What whoever opened it has of it.
--- size(), forget(), go_to(): as window.window's own_size, forget and go_to. reshape(within, cannot): as its reshape. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
--- add(options): something else is in the same window as well, and is what the window shows; what was shown stays, behind it. come(): the window shows this one of its contents. is_front(): whether it does. Closing one of several leaves the window open,
---   and when it was the one shown, another one is.
--- replace(options): something else is in the same window from now on, which takes the size that options.first or else options.size asks for if it holds nothing else. What was in it is closed (options.closed), and its Opened does nothing to the window any more. One that isn't shown is replaced where it is, and the window goes on showing what it shows. nil and why: the window was closed, or something else has replaced this already
+-- What the code that opened a window can do with it. After replace(), the previous handle doesn't affect the window anymore.
+-- add_content: opens further content in the same window and shows it. The previous content stays, hidden. Returns nil and an error message
+-- if that fails.
+-- show_content: shows this content of the window. is_content_shown: returns whether it's the one that is shown.
+-- replace: closes this content and opens other content in its place. If the window has no other content, it gets the size that
+-- `initial_size` or `compute_size` specifies. If the content isn't shown, the window keeps showing the current one. Returns nil and an
+-- error message if the window was closed, or if this content was already replaced.
+-- close: closes this content, and the window if it has no other content. Otherwise, the window shows another one.
+-- switch_to_window, move_and_resize, get_size, discard_saved_position: as in window.window.
+-- request_activation: moves the window in front of the others, if the desktop allows it, on behalf of the window that was used last.
+-- allow_next_window_activation: lets the next window that opens or comes forward do so on behalf of this one, even if this one is closed
+-- first.
+-- set_window_role: turns the window into one with another role and keeps its content. Returns whether that is possible, and an error
+-- message if it isn't.
+-- set_title: also changes the title in the frame.
+-- set_clipboard: copies to the clipboard.
+-- read_clipboard: passes the content of the clipboard to the callback, or nil if it's empty, as soon as the window has the keyboard focus.
+-- If it doesn't get the focus soon, the callback isn't called.
 --: WindowContentHandle = {
 --:   add_content = Function({ UiWindowOptions }, { Optional(WindowContentHandle), Optional(String) }), show_content = Function({}, {}),
 --:   is_content_shown = Function({}, { Boolean }),
@@ -240,14 +269,14 @@ end
 --:   read_clipboard = Function({ data_exchange.DataOfferCallback }, {}),
 --: }
 
--- The only way from here to the clipboard, so that all copies are heard of. Selected text ("primary") isn't.
+-- All copies to the clipboard must use this function, so that they are reported. Selected text ("primary") isn't reported.
 local function set_data_source(win, heard, which, offered)
 	--: is(win, windows.Window); is(heard, Optional(DataSourceCallback)); is(which, String); is(offered, data_exchange.DataSource)
 	--: returns()
 	win:set_data_source(which, heard and which == "clipboard" and heard(offered) or offered)
 end
 
--- native: the window that it's to be in, or nil for a new one.
+-- native: the window in which the content opens. nil opens a new window.
 local function open_content(system, o, where, heard, uses, native)
 	--: is(native, Optional(SharedWindow))
 	--: is(uses, PendingUseCallbacks)
@@ -259,16 +288,16 @@ local function open_content(system, o, where, heard, uses, native)
 	local first_w, first_h = 720, 640
 	--: is(first_w, Number)
 	--: is(first_h, Number)
-	-- What size() was last told that there's room for.
+	-- The last arguments of compute_size().
 	local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
 	local size = o.compute_size
-	-- The side that is pulled here, "" for a corner and for what the desktop does by itself.
+	-- The edge that the user is dragging, "" for a corner and for a resize by the desktop.
 	local pulled = ""
 	local held = native
 	local function fit(w, h)
 		--: is(w, Number); is(h, Number)
 		--: returns(Number, Number)
-		-- The size is the window's, not that of one of several contents.
+		-- The size belongs to the window and not to one of its contents.
 		if held and held.content_count > 1 then return w, h end
 		local now = held and held.options or o
 		local shape = now.get_aspect_ratio and now.get_aspect_ratio()
@@ -306,7 +335,7 @@ local function open_content(system, o, where, heard, uses, native)
 	local win, open, frame, title = opened, true, change_tracking.new(), o.title
 	--: is(win, windows.Window)
 	local lasting = held or { window = win, options = o, input_state = { has_keyboard = false }, content_count = 0, is_closing = false, placement = nil --[=[ not heard yet ]=] } --: is(lasting, SharedWindow)
-	-- The window was moved while it showed something else: the place is the window's.
+	-- The position belongs to the window, which may have moved while it showed other content.
 	local function tell_place()
 		--: returns()
 		local place, to = lasting.placement, o.session
@@ -316,9 +345,10 @@ local function open_content(system, o, where, heard, uses, native)
 	lasting.content_count = lasting.content_count + 1
 	if native and not is_behind then win:set_title(title) end
 	local function close() open = false end
-	-- Whether the window shows this one of its contents.
+	-- Whether the window shows this content.
 	local is_front = not is_behind
-	-- Whether its corners are its own: not where it touches something, nor where the desktop draws what is around windows, and with that their corners.
+	-- Returns whether the window draws its own corners: it doesn't touch anything, and the desktop doesn't draw a border with corners
+	-- around it.
 	local function is_free()
 		--: returns(Boolean)
 		return win.uses_client_side_decorations and not win.is_size_determined_by_desktop
@@ -343,9 +373,9 @@ local function open_content(system, o, where, heard, uses, native)
 	local with = nil --: is(with, Optional(WindowExtension))
 	local ui = element_tree.new({ should_focus_first_element = true, person = o.person, ui_state = o.ui_state, create_root_element = root,
 		width = win.w / win.scale, height = win.h / win.scale, scale = win.scale })
-	-- over_is_new: it's another overlay than when the window was drawn last, or there is none any more
+	-- over_is_new: the overlay was added, replaced or removed since the window was last drawn.
 	local overlay, over_is_new = nil, false --: is(overlay, Optional(WindowOverlay)); is(over_is_new, Boolean)
-	-- What was shown last, without the overlay
+	-- What the window last showed, without the overlay.
 	local display_list = nil
 	--: is(display_list, Optional(display_lists.DisplayList))
 	local input = input_handlers.new(ui, system.now_ms, {
@@ -390,7 +420,7 @@ local function open_content(system, o, where, heard, uses, native)
 			list_items = asked.list_items, anchor_rect = { x = x, y = y, w = 1, h = 1 } })
 		if problem then o.log(problem) end
 	end
-	-- What size() said last, and what it got for that.
+	-- The last result of compute_size(), and the size that the window got for it.
 	local wanted_w, wanted_h, given_w, given_h = first_w, first_h, first_w, first_h
 	if native and size then
 		room_w, room_h = win:get_available_size()
@@ -404,7 +434,8 @@ local function open_content(system, o, where, heard, uses, native)
 		local one = { callback = callback, deadline_ms = system.now_ms() + CLIPBOARD_FOCUS_TIMEOUT_MS } --: is(one, PendingClipboardRead)
 		waiting[#waiting + 1] = one
 	end
-	-- Where the window is isn't known, only that a new one is usually put in the middle; and it grows to the right and down. So it only grows by itself as far as what began there stays on the screen.
+	-- Limits a size so that the window stays on the screen when it grows. The position of the window isn't known. Assume that it opened in
+	-- the middle of the screen, because most desktops do that, and that it grows to the right and downward.
 	local function within_screen(wanted, room, first)
 		--: is(wanted, Number); is(room, Optional(Number)); is(first, Number)
 		--: returns(Number)
@@ -412,7 +443,7 @@ local function open_content(system, o, where, heard, uses, native)
 	end
 	local function resize()
 		if not size or lasting.content_count > 1 then return end
-		-- Only what is in it changes the size, not that it's on another screen.
+		-- Only content changes the size, not a move to another screen.
 		local w, h = size(room_w, room_h)
 		if w == wanted_w and h == wanted_h then return end
 		room_w, room_h = win:get_available_size()
@@ -421,11 +452,11 @@ local function open_content(system, o, where, heard, uses, native)
 		if not o.get_aspect_ratio then w, h = within_screen(w, room_w, first_w), within_screen(h, room_h, first_h) end
 		local now_w, now_h = win:get_unconstrained_size()
 		local is_followed = o.get_aspect_ratio ~= nil or math.abs(now_w - given_w) < 1 and math.abs(now_h - given_h) < 1
-		-- Tiled, it stays as it is.
+		-- A tiled window keeps its size.
 		if is_followed and win:resize(w, h) then ui:resize(win.w / win.scale, win.h / win.scale, win.scale) end
 		wanted_w, wanted_h, given_w, given_h = asked_w, asked_h, w, h
 	end
-	-- Whether it was one of those that are about what the window is, and not about who has the focus in it.
+	-- Returns whether a key concerns the whole window and not the element with the focus.
 	local function key_for_all(e)
 		--: is(e, windows.KeyPressEvent)
 		--: returns(Boolean)
@@ -454,7 +485,7 @@ local function open_content(system, o, where, heard, uses, native)
 		local x, y, under = e.x / win.scale, e.y / win.scale, passing.on_drag_moved
 		if under then under(paths_at(x, y), x, y) end
 		local as = passing.find_accepted_media_type(e.data_offer, true)
-		-- A text takes texts, but not files, even if those have a name as text.
+		-- Text fields accept text but not files, even if the files are also offered as text.
 		local text = (not as or as == data_exchange.find_text_type(e.data_offer.types)) and input:drag_over(x, y, e.data_offer) or nil
 		if text then
 			passing.on_drag_over_changed(false)
@@ -470,10 +501,10 @@ local function open_content(system, o, where, heard, uses, native)
 		e.data_offer.accept_type(as)
 		passing.on_drag_over_changed(as ~= nil)
 	end
-	-- has_pointer: the pointer is in this window, and not in something beside it (ui.attached_popup), which then says the shape itself.
+	-- has_pointer: the pointer is in this window and not in one of its popups (ui.attached_popup), which set the shape themselves.
 	local shape, has_pointer = "", false
 	local pointer_x, pointer_y = 0, 0
-	-- After a frame, as only then it is known where things are.
+	-- Called after drawing, because the positions of elements are only known then.
 	local function show_cursor()
 		if not has_pointer then return end
 		local edge = (win.uses_client_side_decorations or win.needs_client_side_resize_edges) and not win.is_maximized and find_resize_edge(input.x, input.y, ui.width, ui.height)
@@ -527,7 +558,8 @@ local function open_content(system, o, where, heard, uses, native)
 			if not left then return show_cursor() end
 			e = left
 		end
-		-- Several events can come between two frames. Who has the focus is what the one before has led to, and not what was drawn last.
+		-- Several events can arrive between two frames. Which element has the focus depends on the previous event and not on what was last
+		-- drawn.
 		local is_typed = e.discriminator == "key" or e.discriminator == "ime"
 		local hearing = uses.callbacks
 		local is_use = e.discriminator == "key" or e.discriminator == "pointer_button" and e.is_pressed
@@ -539,7 +571,7 @@ local function open_content(system, o, where, heard, uses, native)
 		if e.discriminator == "pointer_button" then
 			if e.is_pressed and not e.popup then input:hide_focus_indicator() end
 		else
-			-- Only a press says that somebody goes on with the pointer.
+			-- Only a press shows that the user has gone back to using the pointer.
 		end
 		if with and with.handle_event(e) then return end
 		if menu and menu:handle_event(e) then
@@ -562,7 +594,7 @@ local function open_content(system, o, where, heard, uses, native)
 			end
 			if not e.is_window_focused then o.on_focus_lost() end
 		elseif e.discriminator == "pointer_move" then
-			-- While the desktop has the pointer for resizing, nothing of it comes here.
+			-- While the desktop handles the pointer for resizing, the window doesn't receive its events.
 			pulled = ""
 			has_pointer, pointer_x, pointer_y = true, e.x, e.y
 			input:move_pointer(e.x / win.scale, e.y / win.scale)
@@ -576,7 +608,7 @@ local function open_content(system, o, where, heard, uses, native)
 			local steps, across, pressed = e.steps_y, e.steps_x, win:get_pressed_modifiers()
 			local shift, ctrl = pressed.shift, pressed.ctrl
 			local dx, dy = across and across * WHEEL_STEP_PX or e.dx / win.scale, steps and steps * WHEEL_STEP_PX or e.dy / win.scale
-			-- As in browsers.
+			-- As in browsers, Shift makes the wheel scroll sideways.
 			if shift and dx == 0 then dx, dy = dy, 0 end
 			input:scroll_wheel(e.x / win.scale, e.y / win.scale, dy, dx, ctrl)
 		elseif e.discriminator == "key" then
@@ -594,7 +626,7 @@ local function open_content(system, o, where, heard, uses, native)
 				field:record_change()
 			end
 		else
-			-- A frame can be drawn again, or a resize follows.
+			-- A frame may be drawn again, or a resize follows.
 		end
 	end
 	local drawn, below, backs_are_new, fainter = 0, backdrop_renderer.new(), false, window_fade.new()
@@ -614,7 +646,7 @@ local function open_content(system, o, where, heard, uses, native)
 		local behind = o.get_blur_corner_radius_px
 		if behind then
 			local round = behind(win.can_blur, is_free())
-			-- It counts from the next drawing on.
+			-- The blur takes effect with the next frame.
 			if win:set_background_blur(round and ui.width or nil, ui.height, round or 0) then ui.tree_state.is_redraw_needed = true end
 		end
 		local backs = with and with.list_backdrop_areas
@@ -638,7 +670,7 @@ local function open_content(system, o, where, heard, uses, native)
 				backs_are_new = false
 				win:present_frame(list, changed)
 				drawn = drawn + 1
-				-- Another element may lie under the pointer now.
+				-- A different element may be under the pointer now.
 				input:update_hover()
 				show_cursor()
 			end
@@ -652,7 +684,7 @@ local function open_content(system, o, where, heard, uses, native)
 		end
 		local told = field and field.edited_text.can_change and text_input_from_field(text_field_renderer.get_editor(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil
 		if told then told.popup = popup end
-		-- A field that was just made has no place until it's drawn, and is told then.
+		-- A field that was just created has no position until it's drawn. Report it then.
 		if not told or math.abs(told.rect.x) < math.huge and math.abs(told.rect.y) < math.huge then win:set_text_input(told) end
 	end
 	local shown = { options = o, on_hidden = function() end, on_shown = function() end, is_closed = false, shared_window = lasting, get_input_state = function() return { has_keyboard = has_keyboard, pointer_x = has_pointer and pointer_x or nil, pointer_y = has_pointer and pointer_y or nil } end, ui = ui, window = win, read_clipboard = copied, draw_if_changed = show, close = close, set_title = function(new)
@@ -669,13 +701,13 @@ local function open_content(system, o, where, heard, uses, native)
 			o.on_closed(win.disconnect_reason)
 			ui:close()
 		end,
-		-- goes_on(e): somebody else has it.
+		-- goes_on(event): returns whether something else has handled the event.
 		handle_events = function(events, goes_on)
 			for _, e in ipairs(events) do if not goes_on(e) then handle(e) end end
 			if #events > 0 and o.on_events_handled then o.on_events_handled() end
 			return open
 		end,
-		-- What hovering changed is drawn with the next frame, which an event announces.
+		-- An event announces the next frame, which draws the changes from hovering.
 		can_wait_for_events = function() return not (is_stale() and win:can_draw_frame()) and (not menu or menu:is_drawn()) and (not with or with.is_drawn()) end }
 	--: is(shown, WindowContent)
 	local inside = { window = win, ui = ui, input = input, now_ms = system.now_ms, list_element_paths_at = paths_at, get_pixels_per_unit_at = function(x, y)
@@ -737,7 +769,7 @@ local function open_content(system, o, where, heard, uses, native)
 		is_front, lasting.options = true, o
 		tell_place()
 		win:set_title(title)
-		-- The window may have another size by now, and shows something else.
+		-- The size of the window may have changed while it showed other content.
 		ui:resize(win.w / win.scale, win.h / win.scale, win.scale)
 		ui.tree_state.is_redraw_needed, over_is_new, shape = true, true, ""
 		stand(before)
@@ -746,17 +778,20 @@ local function open_content(system, o, where, heard, uses, native)
 	return shown, nil
 end
 
--- For how long the desktop may take to give a new window the focus. If it never does, the keys go where they went before.
+-- How long to wait until the desktop gives a new window the focus. After that, keys go to the window where they are pressed.
 local NEW_WINDOW_FOCUS_TIMEOUT_MS = 1000
--- Memory is given back after so long without events. If there is no such pause for LONGEST_MS, for example while a film is playing, it's given back in steps of
--- at most STEP_MS between two frames instead.
+-- Memory is freed after IDLE_COLLECTION_DELAY_MS without events. If there is no such pause for MAX_COLLECTION_INTERVAL_MS, for example
+-- while a film is playing, it's freed between frames, in steps of at most COLLECTION_STEP_MS.
 local IDLE_COLLECTION_DELAY_MS, MAX_COLLECTION_INTERVAL_MS, COLLECTION_STEP_MS = 400, 10000, 3
--- How long after a window was closed its memory is given back once more.
+-- How long after closing a window its memory is freed a second time.
 local SECOND_COLLECTION_DELAY_MS = 2000
 
 local Windows = {}
 Windows.__index = Windows
 
+-- on_data_copied: receives everything that is copied in any of the windows, such as for a clipboard history. Returns what to put on the
+-- clipboard.
+-- screen_reader: nil if there is no accessibility bus.
 function M.new(system, screen_reader, on_data_copied)
 	--: is(system, WindowSystem)
 	--: is(on_data_copied, Optional(DataSourceCallback))
@@ -765,9 +800,12 @@ function M.new(system, screen_reader, on_data_copied)
 	local all = {}
 	--: is(all, List(WindowContent))
 	local uses = { callbacks = {} } --: is(uses, PendingUseCallbacks)
-	return setmetatable({ system = system, reader = screen_reader, on_data_copied = on_data_copied, pending_use_callbacks = uses, window_contents = all, last_used_window = nil, activation_token = nil, new_window_awaiting_focus = nil, are_all_closed = false }, Windows)
+	local self = setmetatable({ system = system, reader = screen_reader, on_data_copied = on_data_copied, pending_use_callbacks = uses, window_contents = all, last_used_window = nil, activation_token = nil, new_window_awaiting_focus = nil, are_all_closed = false }, Windows)
+	--: is(self.new_window_awaiting_focus, Optional(NewWindowAwaitingFocus))
+	return self
 end
 
+-- Returns why this desktop can't show windows with a role, or nil if it can.
 function Windows:find_window_role_error(window_role)
 	--: is(window_role, window_roles.WindowRole)
 	--: returns(Optional(String))
@@ -778,7 +816,7 @@ function Windows:find_window_role_error(window_role)
 	return window_role.discriminator == "pinned" and "here are only ordinary windows" or nil
 end
 
--- What is shown in a window, apart from the window: so that something else can be shown there, and this again later.
+-- Copies the fields that belong to the content and not to the window, so that the content can be shown again later.
 local function copy_content(shown)
 	--: is(shown, WindowContent)
 	--: returns(WindowContent)
@@ -786,7 +824,7 @@ local function copy_content(shown)
 		can_wait_for_events = shown.can_wait_for_events, on_closed = shown.on_closed, close = shown.close, set_title = shown.set_title, get_ms_until_next_event = shown.get_ms_until_next_event }
 end
 
--- From now on the window shows this content.
+-- Shows a content in the window.
 local function show_content(shown, new)
 	--: is(shown, WindowContent); is(new, WindowContent)
 	--: returns()
@@ -795,8 +833,7 @@ local function show_content(shown, new)
 	shown.can_wait_for_events, shown.on_closed, shown.close, shown.set_title, shown.get_ms_until_next_event = new.can_wait_for_events, new.on_closed, new.close, new.set_title, new.get_ms_until_next_event
 end
 
--- What whoever opened it has of what is in a window now.
--- of: the content, if it isn't the one that the window shows now.
+-- of: the content that the handle is for. nil: the one that the window currently shows.
 local function create_content_handle(self, shown, title, of)
 	--: is(self, Windows); is(shown, WindowContent); is(title, String); is(of, Optional(WindowContent))
 	--: returns(WindowContentHandle)
@@ -807,7 +844,7 @@ local function create_content_handle(self, shown, title, of)
 		return shown.ui == ui
 	end
 	return { close = mine.close, switch_to_window = function() win:switch_to_window() end, move_and_resize = function(within, cannot)
-		-- The size is the window's, not that of one of several contents.
+		-- The size belongs to the window and not to one of its contents.
 		if is_in() and shown.shared_window.content_count == 1 then win:move_and_resize(within, cannot) else cannot() end
 	end, get_size = function() return win:get_unconstrained_size() end, discard_saved_position = function() if is_in() then win:discard_saved_position() end end, request_activation = function()
 		local from = self.last_used_window or win
@@ -821,7 +858,7 @@ local function create_content_handle(self, shown, title, of)
 	end, set_clipboard = function(offered) set_data_source(win, self.on_data_copied, "clipboard", offered) end, read_clipboard = mine.read_clipboard, replace = function(o)
 		if shown.is_closed then return nil, "the window was closed" end
 		if not is_in() then
-			-- Among those that aren't shown: the new one is there instead, and the window goes on showing what it shows.
+			-- The content isn't shown. Replace it among the hidden ones, and keep showing the current one.
 			for i, one in ipairs(shown.hidden_contents or {}) do
 				if one.ui == ui then
 					local native = shown.shared_window
@@ -855,7 +892,7 @@ local function create_content_handle(self, shown, title, of)
 		if self.reader then self.reader:add_window(new.ui, o.title) end
 		closed()
 		shown.shared_window.content_count = shown.shared_window.content_count - 1
-		-- Alone in the window, the new content gets the size that it asks for, as in a window of its own: options.first before options.size, as there.
+		-- If the content is the only one in the window, it gets the size that it wants, as in a window of its own.
 		local size, first = o.compute_size, o.initial_size
 		if (size or first) and shown.shared_window.content_count == 1 then
 			local now_w, now_h = win:get_unconstrained_size()
@@ -875,13 +912,13 @@ local function create_content_handle(self, shown, title, of)
 			shown.shared_window.options = front.options
 			return nil, error_message
 		end
-		-- After the new one has taken the place, so that the window never stands without the keyboard.
+		-- Do this after the new content is shown, so that the window always has something that receives the keys.
 		front.on_hidden()
 		local behind = shown.hidden_contents or {}
 		behind[#behind + 1] = front
 		shown.hidden_contents = behind
 		show_content(shown, new)
-		-- The window was moved before this was in it: the place is the window's.
+		-- The position belongs to the window, which may have moved before it had this content.
 		local place, session = shown.shared_window.placement, o.session
 		if place and session then session.on_placement_changed(place) end
 		if self.reader then self.reader:add_window(new.ui, o.title) end
@@ -902,6 +939,7 @@ local function create_content_handle(self, shown, title, of)
 	end }
 end
 
+-- Opens a window, also while run() is running. window_role: nil opens an ordinary window. Returns nil and an error message if that fails.
 function Windows:open_window(options, window_role)
 	--: is(options, UiWindowOptions)
 	--: is(window_role, Optional(window_roles.WindowRole))
@@ -910,18 +948,23 @@ function Windows:open_window(options, window_role)
 	local shown, error_message = open_content(self.system, options, window_role, self.on_data_copied, self.pending_use_callbacks, nil)
 	if not shown then return nil, error_message end
 	self.window_contents[#self.window_contents + 1] = shown
-	if options.receives_keys_before_focus then self.new_window_awaiting_focus = { shown = shown, until_ms = self.system.now_ms() + NEW_WINDOW_FOCUS_TIMEOUT_MS } end
+	if options.receives_keys_before_focus then
+		local awaiting = { window_content = shown, deadline_ms = self.system.now_ms() + NEW_WINDOW_FOCUS_TIMEOUT_MS } --: is(awaiting, NewWindowAwaitingFocus)
+		self.new_window_awaiting_focus = awaiting
+	end
 	if self.reader then self.reader:add_window(shown.ui, options.title) end
 	return create_content_handle(self, shown, options.title, nil), nil
 end
 
--- What comes forward now, before anything else is waited for, does so in the name of whoever got this token from the desktop, such as the program that started this one, and not in that of the window used last.
+-- Activates the next window with a token that the desktop issued, for example to the program that started this one, instead of on behalf of
+-- the window that was used last. Only applies until the next events are read.
 function Windows:set_activation_token(token)
 	--: is(token, String)
 	--: returns()
 	self.activation_token = token
 end
 
+-- Copies a text to the clipboard on behalf of the window that is being used.
 function Windows:copy_text(text)
 	--: is(text, String)
 	--: returns()
@@ -929,6 +972,8 @@ function Windows:copy_text(text)
 	if win then set_data_source(win, self.on_data_copied, "clipboard", data_exchange.create_text_source(text)) end
 end
 
+-- Calls the callback once, before the next key or button press in any window is handled. Compositors only allow a window to set the
+-- clipboard in response to one of these.
 function Windows:run_at_next_use(callback)
 	--: is(callback, Function({ windows.Window }, {}))
 	--: returns()
@@ -938,21 +983,24 @@ end
 function Windows:clear_clipboard()
 	local win = self.last_used_window
 	if not win then return end
-	-- Only its owner can take something away.
+	-- Only the owner of the clipboard can clear it.
 	win:set_data_source("clipboard", data_exchange.create_text_source(""))
 	win:set_data_source("clipboard", nil)
 end
 
--- Before the program writes down where its windows are, for the last time.
+-- Reports the position of each window again. Must be called before the program saves the positions for the last time.
 function Windows:report_window_placements()
 	for _, one in ipairs(self.window_contents) do one.window:report_placement_change() end
 end
 
+-- Closes all windows as if the user did. No window can be opened after this, because something that is still loading could otherwise keep
+-- the program running.
 function Windows:close_all()
 	self.are_all_closed = true
 	for _, one in ipairs(self.window_contents) do one.close() end
 end
 
+-- Returns the contexts of the current contents of all windows.
 function Windows:list_window_contexts()
 	--: returns(List(WindowContext))
 	local list = {} --: is(list, List(WindowContext))
@@ -963,7 +1011,7 @@ function Windows:list_window_contexts()
 	return list
 end
 
--- Whether an event of this window goes to the one that was opened last and has no focus yet.
+-- Passes a key press to a new window that doesn't have the focus yet. Returns whether it did.
 local function redirect_key_to_new_window(self, shown, e)
 	--: is(self, Windows)
 	--: is(shown, WindowContent)
@@ -971,17 +1019,17 @@ local function redirect_key_to_new_window(self, shown, e)
 	--: returns(Boolean)
 	local heir = self.new_window_awaiting_focus
 	if not heir then return false end
-	if heir.shown == shown then
+	if heir.window_content == shown then
 		local has_focus = false
 		if e.discriminator == "focus" then has_focus = e.is_window_focused else
-			-- Only that ends it.
+			-- Nothing else ends the wait.
 		end
 		if has_focus then self.new_window_awaiting_focus = nil end
 		return false
 	end
 	if e.discriminator ~= "key" then return false end
-	local inside = heir.shown.window_context
-	if not inside or self.system.now_ms() > heir.until_ms then
+	local inside = heir.window_content.window_context
+	if not inside or self.system.now_ms() > heir.deadline_ms then
 		self.new_window_awaiting_focus = nil
 		return false
 	end
@@ -989,29 +1037,31 @@ local function redirect_key_to_new_window(self, shown, e)
 	return true
 end
 
--- Whether there is a window; run() goes on for one that was opened after it was over.
+-- Returns whether there is a window. A window that is opened after run() has returned needs another call of run().
 function Windows:has_open_windows()
 	--: returns(Boolean)
 	return #self.window_contents > 0
 end
 
--- Something large isn't needed any more, as after closing a window: its memory is given back before the next wait.
+-- Frees memory before the next wait. Must be called when something large isn't needed anymore.
 function Windows:request_memory_release() self.has_freed = true end
 
+-- Handles events until the last window is closed.
 function Windows:run()
-	-- used_ms: when something last happened. clean_ms: when memory was last given back. is_clean: whether memory was given back since.
-	-- again_ms: memory is given back a second time then, as what a closed window has begun only ends at its next turn, and keeps what it needs until then.
-	-- giving: gives back memory, a step at each turn that has nothing else to do.
+	-- used_ms: the time of the last event. clean_ms: when memory was last freed. is_clean: whether memory was freed since the last event.
+	-- again_ms: when to free memory a second time. The work that a closed window has started only ends at its next step and keeps its data
+	-- until then.
+	-- giving: frees memory in steps while there is nothing else to do.
 	local giving = nil --: is(giving, Optional(Function({ Number }, { Boolean })))
 	local has_closed, used_ms, clean_ms, is_clean, again_ms = false, self.system.now_ms(), self.system.now_ms(), true, nil --: is(again_ms, Optional(Number))
 	while #self.window_contents > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
 		for i, shown in ipairs(self.window_contents) do nexts[i] = shown.ui:run_due_timers(time) end
-		-- What one of them changed, another may show.
+		-- A change in one window can affect the others.
 		for _, shown in ipairs(self.window_contents) do shown.draw_if_changed() end
 		if self.reader then self.reader:report_changes() end
-		-- Waiting for one wakes up for the others too, but not for the times when they have something to do.
+		-- Waiting for the events of one window also returns for those of the others, but not at the times when they have something to do.
 		local wait, now = -1, self.system.now_ms()
 		for i, shown in ipairs(self.window_contents) do
 			local at, next_ms = shown.window:get_next_poll_deadline_ms(), nexts[i]
@@ -1026,14 +1076,14 @@ function Windows:run()
 		if self.has_freed then self.has_freed, has_closed, is_clean = false, true, false end
 		local collect_for = self.system.collect_garbage_for_ms
 		if collect_for and not is_clean and now - clean_ms >= MAX_COLLECTION_INTERVAL_MS and now - used_ms < IDLE_COLLECTION_DELAY_MS and wait ~= 0 then
-			-- At most half of the time that is left, so that what comes next isn't late.
+			-- Use at most half of the remaining time, so that the next task isn't late.
 			local before = now
 			local is_through = collect_for(wait < 0 and COLLECTION_STEP_MS or min(COLLECTION_STEP_MS, wait / 2))
 			now = self.system.now_ms()
 			if is_through then clean_ms = now end
 			if wait > 0 then wait = max(0, ceil(wait - (now - before))) end
 		end
-		-- That can take longer than a frame, so it's only done in a pause.
+		-- This can take longer than a frame, so only do it during a pause.
 		local clean_at = again_ms
 		if not is_clean then clean_at = used_ms + IDLE_COLLECTION_DELAY_MS end
 		if wait ~= 0 and before_waiting and clean_at then
@@ -1048,7 +1098,7 @@ function Windows:run()
 		if giving and wait ~= 0 then
 			if giving(COLLECTION_STEP_MS) then giving = nil else wait = 0 end
 		end
-		-- ipairs also comes to those that are opened meanwhile.
+		-- The loop includes windows that are opened during it.
 		local left = {}
 		--: is(left, List(WindowContent))
 		for i, shown in ipairs(self.window_contents) do
@@ -1060,7 +1110,7 @@ function Windows:run()
 			end
 			local handle, is_open = shown.handle_events, true
 			is_open = handle(events, function(e)
-				-- An event before this one has put something else into the window, which has the rest.
+				-- An earlier event has changed the content of the window. The new content gets the remaining events.
 				local new = shown.handle_events ~= handle and shown.window_context
 				if new then
 					new.dispatch_event(e)
@@ -1083,7 +1133,7 @@ function Windows:run()
 						self.has_freed = true
 					end
 				end
-				-- The one that was shown is closed, and the window goes on with another one.
+				-- The current content was closed, so show another one.
 				local next = not is_open and table.remove(behind)
 				if next then
 					local stands, closed = shown.get_input_state(), shown.on_closed
@@ -1099,12 +1149,12 @@ function Windows:run()
 				left[#left + 1] = shown
 			else
 				local heir = self.new_window_awaiting_focus
-				if heir and heir.shown == shown then self.new_window_awaiting_focus = nil end
+				if heir and heir.window_content == shown then self.new_window_awaiting_focus = nil end
 				if self.reader then self.reader:remove_window(shown.ui) end
 				shown.is_closed = true
 				shown.on_closed()
 				shown.window:close()
-				-- Whoever is remembered keeps its whole view.
+				-- Don't keep a reference to the closed window, because that would keep all of its content in memory.
 				self.last_used_window, has_closed, is_clean = nil, true, false
 			end
 		end
