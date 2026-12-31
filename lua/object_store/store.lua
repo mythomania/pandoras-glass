@@ -1235,7 +1235,8 @@ local function asked(scope, query)
 	for _, one in ipairs(property.case_fold_conditions(query.conditions or {})) do
 		if with_parts and is_about_all(one) then of_all[#of_all + 1], has_more = one, true else
 			conditions[#conditions + 1] = one
-			if kept.values:create_condition_cursors(one)[1] then leading[#leading + 1] = { condition = one, number = #conditions } else has_more = true end
+			-- Creating cursors already queries the index of the whole store. For a smaller store, even the time that takes would reveal something.
+			if not root and kept.values:create_condition_cursors(one)[1] then leading[#leading + 1] = { condition = one, number = #conditions } else has_more = true end
 		end
 	end
 	-- One of the links, or, after them, of the conditions: whether this thing by itself has it.

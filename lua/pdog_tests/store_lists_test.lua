@@ -365,8 +365,9 @@ function T.a_smaller_store_looks_for_words_only_in_itself()
 		local ocr = keeper.for_program(OCR, page)
 		finish(keeper)
 		local StoreDatabase = require("object_store.store_database").StoreDatabase
+		local PropertyIndex = getmetatable(require("search.property_index").create_property_index({}))
 		local call_counts, originals = {}, {}
-		for name, class in pairs({ for_each_sorted_object = StoreDatabase, list_unindexed_objects = StoreDatabase }) do
+		for name, class in pairs({ create_condition_cursors = PropertyIndex, for_each_sorted_object = StoreDatabase, list_unindexed_objects = StoreDatabase }) do
 			local original = assert(class[name], name)
 			call_counts[name], originals[name] = 0, { class = class, method = original }
 			class[name] = function(...) call_counts[name] = call_counts[name] + 1 return original(...) end
@@ -376,7 +377,7 @@ function T.a_smaller_store_looks_for_words_only_in_itself()
 			eq(ocr.find_objects({ object_type = "part", order = "size" }).key_at(1), mark.id)
 			for name, count in pairs(call_counts) do eq(count, 0, name) end
 			eq(store.find_objects({ conditions = text_has("secret") }).key_at(1), diary.id)
-			assert(call_counts.for_each_sorted_object + call_counts.list_unindexed_objects > 0)
+			assert(call_counts.create_condition_cursors > 0)
 		end)
 		for name, one in pairs(originals) do one.class[name] = one.method end
 		if not ok then error(why, 0) end
