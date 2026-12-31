@@ -22,10 +22,8 @@ local path_locations = require("folders.path_locations")
 local results = require("results")
 local services = require("net.service")
 
---: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
---: extends(EventLoopWithRandom, results.EventLoop)
 -- path: The path on the server, not escaped, with "/" at both ends.
---: WebdavFolderOptions = { event_loop = EventLoopWithRandom, connection = services.Connection, path = String }
+--: WebdavFolderOptions = { event_loop = results.EventLoopWithRandom, connection = services.Connection, path = String }
 --: local Operation = results.Operation
 --: local NoValue = results.NoValue
 -- content_tag: Changes with the content. strong_etag: For conditions; nil if the server doesn't provide a strong ETag.

@@ -449,6 +449,16 @@ function CHECKS.copying(world, own, eq)
 	world.value(function(told) return inner.add_link({ name = "to b", link_target = "deep/b" }, told) end)
 	world.value(function(told) return deep.add_link({ name = "back", link_target = "../deep/b" }, told) end)
 	for name, leads_to in pairs({ out = "../large", ["far out"] = "/etc" }) do world.value(function(told) return inner.add_link({ name = name, link_target = leads_to }, told) end) end
+	local incomplete = { find_entry_by_name = inner.find_entry_by_name, list = function(told)
+		return inner.list(function(listed)
+			if listed.discriminator ~= "done" then return told(listed) end
+			told(results.success_with_list_page(listed.value.items, listed.value.list_more, { { lost_item_description = "an entry", reason = "it can't be read" } }))
+		end)
+	end } --: is(incomplete, folders.Folder)
+	local partial, is_reported = world.value(function(told) return folders.copy_folder(incomplete, { folder = folder, name = "partial" }, nil, told) end), false
+	for _, loss in ipairs(partial.data_losses) do is_reported = is_reported or loss.lost_item_description == "an entry" end
+	eq(is_reported, true, "what couldn't be listed is reported")
+	world.value(function(told) return folders.remove_with_contents(partial.value, told) end)
 	local whole = world.value(function(told) return folders.copy_folder(inner, { folder = folder, name = "whole" }, nil, told) end)
 	if folder.add_link then
 		eq(#whole.data_losses, 2)

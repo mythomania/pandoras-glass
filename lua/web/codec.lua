@@ -21,9 +21,7 @@ local M = {}
 --: BytesSuccess = { discriminator = "bytes", bytes = String, sensitivity = Sensitivity }
 --: EncodedResult = OneOf(EncodedSuccess, BytesSuccess, results.Failed, results.Unavailable, results.UnknownOutcome, results.Canceled)
 --: EncodedEvent = { discriminator = "heard", value = String, sensitivity = Sensitivity }
---: SubscriptionStarted = { discriminator = "started", can_have_missed_events = Boolean }
---: SubscriptionInterrupted = { discriminator = "interrupted", error_message = String }
---: EncodedSubscriptionEvent = OneOf(EncodedEvent, SubscriptionStarted, SubscriptionInterrupted)
+--: EncodedSubscriptionEvent = OneOf(EncodedEvent, results.SubscriptionStarted, results.SubscriptionInterrupted)
 -- item_method_name: For a method that returns a list: the method that returns one item of it by key, so that finding an item doesn't need
 -- the
 --   whole list.
@@ -41,7 +39,7 @@ local M = {}
 --: DecodedSuccess = { discriminator = "done", value = Optional(Json), type_name = Optional(String) }
 --: DecodedResult = OneOf(DecodedSuccess, results.Failed, results.Unavailable, results.UnknownOutcome, results.Canceled)
 --: DecodedEvent = { discriminator = "heard", value = Json }
---: DecodedSubscriptionEvent = OneOf(DecodedEvent, SubscriptionStarted, SubscriptionInterrupted)
+--: DecodedSubscriptionEvent = OneOf(DecodedEvent, results.SubscriptionStarted, results.SubscriptionInterrupted)
 -- What differs between the computer and the page.
 -- register_object(path, type_name, fields_json, remote_methods): Gives an object an address. Only on the computer. fields_json is like
 --   `"name":"a","size_bytes":3`.
@@ -136,14 +134,17 @@ end
 
 M.data_loss = { write = function(value)
 	local content, since_unix_seconds = value.identifying_content, value.changes_missing_since_unix_seconds
-	return '{"what":' .. json.serialize_surrogateescape_text(value.lost_item_description) .. ',"why":' .. json.serialize_surrogateescape_text(value.reason) .. (content and ',"content":' .. serialize_content(content) or "") .. (since_unix_seconds and ',"since_unix_seconds":' .. json.serialize_number(since_unix_seconds) or "") .. "}"
+	local recognized_cause = value.recognized_cause
+	return '{"what":' .. json.serialize_surrogateescape_text(value.lost_item_description) .. (recognized_cause and ',"cause":' .. json.serialize_surrogateescape_text(recognized_cause) or "") .. ',"why":' .. json.serialize_surrogateescape_text(value.reason) .. (content and ',"content":' .. serialize_content(content) or "") .. (since_unix_seconds and ',"since_unix_seconds":' .. json.serialize_number(since_unix_seconds) or "") .. "}"
 end, read = function(value)
 	local f = json_validation.expect_fields(value)
 	local content = nil --: is(content, Optional(String))
 	if not json_validation.is_null_or_missing(f.content) then content = json_validation.expect_text(f.content) end
 	local since_unix_seconds = nil --: is(since_unix_seconds, Optional(Number))
 	if not json_validation.is_null_or_missing(f.since_unix_seconds) then since_unix_seconds = json_validation.expect_number(f.since_unix_seconds) end
-	return { lost_item_description = json_validation.expect_text(f.what), identifying_content = content, reason = json_validation.expect_text(f.why), changes_missing_since_unix_seconds = since_unix_seconds }
+	-- Newer versions can send causes that this one doesn't know.
+	local recognized_cause = f.cause == "unlisted folder" and "unlisted folder" or f.cause == "unsearched contents" and "unsearched contents" or nil
+	return { recognized_cause = recognized_cause, lost_item_description = json_validation.expect_text(f.what), identifying_content = content, reason = json_validation.expect_text(f.why), changes_missing_since_unix_seconds = since_unix_seconds }
 end, key_from_value = no_key, types_hash = "" } --: is(M.data_loss, JsonCodec(results.DataLoss))
 
 function M.list(item_codec, endpoint)

@@ -45,9 +45,9 @@ local M = {}
 --: FoundKeys = { keys = List(String), is_complete = Boolean }
 -- findable: Returns the same results as checking each item. Each result has just been fetched from the source again and still matches. The
 --   data losses say what isn't indexed yet and, if there may be changes since the last check, the time of that check.
--- find_items_by_key_prefix(key_prefix, conditions, callback, accepts_indexed_state): Like findable, only for items whose keys start with
---   key_prefix. accepts_indexed_state: Returns the items that matched when they were indexed, without checking them again. For properties
---   from the source's list_properties_found_while_reading.
+-- find_items_by_key_prefix(key_prefix, conditions, callback): Like findable, only for items whose keys start with key_prefix.
+-- find_items_by_key_prefix_without_rechecking(key_prefix, conditions, callback): Returns the items that matched when they were indexed. For
+--   properties from the source's list_properties_found_while_reading.
 -- find_indexed_keys(key_prefix, conditions, max_count, callback): Returns the keys of items that matched when they were indexed. Doesn't access the
 --   source, so it's fast. Suitable if the keys themselves have what is needed, such as a file name.
 -- list_keys_not_indexed(max_count, callback): Returns the keys of items whose current texts aren't in the index. To search these, they have
@@ -62,7 +62,7 @@ local M = {}
 -- erase_deleted_items(keys, callback): For items that were just permanently deleted. Calls back when their data can't be recovered from the
 --   index file anymore.
 -- delete_index(callback): Closes the index and deletes its file. close(): Stops indexing, but keeps the file for the next time.
---: function IndexedSource(T) return { get_index_state_with_data_losses = Function({}, { IndexStateWithDataLosses }), list_pending_keys = Function({}, { List(String) }), queue_keys = Function({ List(String) }, {}), find_indexed_keys = Function({ String, List(property.Condition), Number, results.ResultCallback(FoundKeys) }, { Operation }), find_items_by_key_prefix = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(T)), Optional(Boolean) }, { Operation }), get_index_state = Function({}, { IndexState }), list_keys_not_indexed = Function({ Number, results.ResultCallback(List(String)) }, { Operation }),
+--: function IndexedSource(T) return { get_index_state_with_data_losses = Function({}, { IndexStateWithDataLosses }), list_pending_keys = Function({}, { List(String) }), queue_keys = Function({ List(String) }, {}), find_indexed_keys = Function({ String, List(property.Condition), Number, results.ResultCallback(FoundKeys) }, { Operation }), find_items_by_key_prefix = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(T)) }, { Operation }), find_items_by_key_prefix_without_rechecking = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(T)) }, { Operation }), get_index_state = Function({}, { IndexState }), list_keys_not_indexed = Function({ Number, results.ResultCallback(List(String)) }, { Operation }),
 --:     count_items = Function({ List(String), results.ResultCallback(index_process.IndexedItemCounts) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), find_items_by_keys = index_source.FindItemsByKeys(T), searchable_source = searchable.SearchableSource(T), refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), erase_deleted_items = Function({ List(String), results.ResultCallback(results.NoValue) }, { Operation }),
 --:     delete_index = Function({ results.ResultCallback(results.NoValue) }, { Operation }), close = Function({}, {}),
 --:     read_indexed_items = Function({ List(String), List(String), results.ResultCallback(List(index_file.IndexedItem)) }, { Operation }) } end
@@ -425,8 +425,8 @@ function M.create_indexed_source(options)
 		local state = { has_completed_pass = has_completed_pass, is_up_to_date = is_up_to_date, is_notified_immediately = source.is_notified_immediately(), is_working = is_busy, error_message = last_error_message, data_losses = listing_losses } --: is(state, IndexStateWithDataLosses)
 		return state
 	end
-	local function find_below(key_prefix, conditions, callback, accepts_indexed_state)
-		--: is(accepts_indexed_state, Optional(Boolean)); is(key_prefix, String); is(conditions, List(property.Condition)); is(callback, results.ResultCallback(results.ListPage(T)))
+	local function find_by_prefix(accepts_indexed_state, key_prefix, conditions, callback)
+		--: is(accepts_indexed_state, Boolean); is(key_prefix, String); is(conditions, List(property.Condition)); is(callback, results.ResultCallback(results.ListPage(T)))
 		--: returns(Operation)
 		local function create_search_callback(operation_sequence, page_callback, is_first)
 			--: is(operation_sequence, results.OperationSequence); is(page_callback, results.ResultCallback(results.ListPage(T))); is(is_first, Boolean)
@@ -510,7 +510,7 @@ function M.create_indexed_source(options)
 	local function find_items(conditions, callback)
 		--: is(conditions, List(property.Condition)); is(callback, results.ResultCallback(results.ListPage(T)))
 		--: returns(Operation)
-		return find_below("", conditions, callback)
+		return find_by_prefix(false, "", conditions, callback)
 	end
 	local function list_keys(key_prefix, conditions, max_count, callback)
 		--: is(key_prefix, String); is(conditions, List(property.Condition)); is(max_count, Number); is(callback, results.ResultCallback(FoundKeys))
@@ -563,7 +563,7 @@ function M.create_indexed_source(options)
 		for _, callback in ipairs(callbacks) do callback({ discriminator = "stopped" }) end
 		notify_pass_callbacks({ discriminator = "stopped" })
 	end
-	return { get_index_state_with_data_losses = get_state_with_losses, list_pending_keys = list_pending_keys, queue_keys = queue_keys, find_indexed_keys = list_keys, find_items_by_keys = source.find_items_by_keys, find_items_by_key_prefix = find_below, get_index_state = function()
+	return { get_index_state_with_data_losses = get_state_with_losses, list_pending_keys = list_pending_keys, queue_keys = queue_keys, find_indexed_keys = list_keys, find_items_by_keys = source.find_items_by_keys, find_items_by_key_prefix = function(key_prefix, conditions, callback) return find_by_prefix(false, key_prefix, conditions, callback) end, find_items_by_key_prefix_without_rechecking = function(key_prefix, conditions, callback) return find_by_prefix(true, key_prefix, conditions, callback) end, get_index_state = function()
 		local state = get_state_with_losses()
 		return { has_completed_pass = state.has_completed_pass, is_up_to_date = state.is_up_to_date, is_notified_immediately = state.is_notified_immediately, is_working = state.is_working, error_message = state.error_message }
 	end, count_items = index_client.count_items, read_indexed_items = function(keys, names, callback)

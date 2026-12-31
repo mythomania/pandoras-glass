@@ -45,7 +45,7 @@
 --: DataTransferItem = { kind = String, getAsFile = Function({}, { Optional(File) }), webkitGetAsEntry = Function({}, { Optional(FileSystemEntry) }) }
 -- The data can only be read and written while the event is being handled.
 --: DataTransfer = { types = List(String), items = List(DataTransferItem), dropEffect = String, effectAllowed = String, getData = Function({ String }, { String }), setData = Function({ String, String }, {}) }
---: DragEvent = { stopPropagation = Function({}, {}), ctrlKey = Boolean, shiftKey = Boolean, altKey = Boolean, defaultPrevented = Boolean, target = Optional(EventTarget), relatedTarget = Optional(EventTarget), preventDefault = Function({}, {}), clientX = Number, clientY = Number, dataTransfer = Optional(DataTransfer) }
+--: DragEvent = { stopPropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, defaultPrevented = Boolean, target = Optional(EventTarget), relatedTarget = Optional(EventTarget), preventDefault = Function({}, {}), clientX = Number, clientY = Number, dataTransfer = Optional(DataTransfer) }
 --: ClipboardEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), clipboardData = Optional(DataTransfer) }
 --: EventTarget = {}
 --: NodeEvents = { click = Listen(ClickEvent), contextmenu = Listen(MouseEvent), mousedown = Listen(MouseEvent), mouseup = Listen(MouseEvent), wheel = Listen(WheelEvent), touchstart = Listen(TouchEvent), touchmove = Listen(TouchEvent), touchend = Listen(TouchEvent), touchcancel = Listen(TouchEvent),

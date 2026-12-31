@@ -1920,12 +1920,10 @@ lua/folders/remote_folders.lua ServerConnection: token host
 lua/folders/remote_folders.lua RemoteFolders: close
 lua/folders/remote_address.lua RemoteAddress: scheme user host port path
 lua/folders/s3_folder.lua S3FolderOptions: event_loop connection bucket
-lua/folders/sftp_folder.lua EventLoopWithRandom: random_bytes
 lua/folders/sftp_folder.lua SftpFolderOptions: event_loop connection path
 lua/folders/sftp_folder.lua LatestAttributes: attributes
 lua/folders/ssh_prompts.lua SshPrompt: title description is_hidden
 lua/folders/entity_tags.lua EntityTagParts: file_type
-lua/folders/webdav_folder.lua EventLoopWithRandom: random_bytes
 lua/folders/webdav_folder.lua WebdavFolderOptions: event_loop connection path
 lua/folders/webdav_folder.lua WebdavItem: path is_folder size_bytes changed_at_unix_seconds content_tag
 lua/font/characters.lua Section: name count
@@ -3533,10 +3531,12 @@ lua/results.lua WithDataLosses: value data_losses
 lua/results.lua Credentials: user_name password
 lua/results.lua ListPage: items data_losses list_more
 lua/results.lua ContentWriter: write finish cancel
-lua/results.lua SubscriptionStart: can_have_missed_events
 lua/results.lua EventListener: on_event
 lua/results.lua EventLoop: now_ms schedule
 lua/results.lua OperationSequence: is_canceled
+lua/results.lua SubscriptionStarted: discriminator
+lua/results.lua SubscriptionInterrupted: discriminator error_message
+lua/results.lua EventLoopWithRandom: random_bytes
 lua/processes/podman.lua Options: tools program place environment
 lua/processes/podman.lua Known: id started
 lua/processes/process_rows.lua Options: event_loop numbers read_file program user_name interval_ms
@@ -4612,9 +4612,7 @@ lua/call_observer.lua RetainedContent: discriminator text
 lua/call_observer.lua OmittedContent: discriminator size_bytes
 lua/call_observer.lua RedactedCredentials: user_name
 lua/call_observer.lua ObservedListPage: items data_losses has_more
-lua/call_observer.lua SubscriptionStartedEvent: discriminator
 lua/call_observer.lua ValueReceivedEvent: discriminator value
-lua/call_observer.lua SubscriptionInterruptedEvent: discriminator error_message
 lua/call_observer.lua SubscriptionCanceledEvent: discriminator
 lua/call_observer.lua ReturnValue: value
 lua/call_observer.lua CallLogEntry: call
@@ -4688,8 +4686,6 @@ lua/web/call_registry.lua CallRegistryOptions: now_ms random_bytes schedule_proc
 lua/web/codec.lua EncodedSuccess: discriminator value sensitivity
 lua/web/codec.lua BytesSuccess: discriminator bytes sensitivity
 lua/web/codec.lua EncodedEvent: discriminator value sensitivity
-lua/web/codec.lua SubscriptionStarted: discriminator can_have_missed_events
-lua/web/codec.lua SubscriptionInterrupted: discriminator error_message
 lua/web/codec.lua RemoteMethod: side_effects can_destroy_data call subscribe_to_events
 lua/web/codec.lua RegisteredObject: address type_name sensitivity
 lua/web/codec.lua CallRequest: address side_effects types_hash
@@ -4726,7 +4722,6 @@ lua/web/json.lua JsonObject: discriminator fields
 lua/web/shared_object_server.lua ReadMethod: discriminator prepare
 lua/web/shared_object_server.lua QueryMethod: discriminator prepare
 lua/web/shared_object_server.lua ChangeMethod: discriminator prepare
-lua/web/shared_object_server.lua WebSocketConnection: send close
 lua/web/shared_object_server.lua ActiveReading: reader
 lua/web/shared_object_server.lua SharedObjectServerOptions: has_running_changes page_build_id now_ms log schedule_processing page_state_store create_shared_objects
 lua/web/qr_code.lua QrCode: size
@@ -4742,6 +4737,7 @@ lua/web/server.lua SiteOptions: port page_build_id page_state_store has_running_
 lua/web/server.lua ContentTransfer: read_byte_range
 lua/web/server.lua IncompleteRequest: request parts
 lua/web/event_stream.lua EventStreamOptions: now_ms log schedule_processing
+lua/web/event_stream.lua WebSocketConnection: send close
 lua/web/weak_map.lua WeakTable: get set
 lua/web/hash.lua Sha256Digest: finish
 lua/model_weights/gguf.lua Value: type json text number count texts numbers
@@ -4772,8 +4768,8 @@ lua/window/popup.lua Margin: top right bottom left
 lua/window/popup.lua PopupPlacement: rect w h anchor gravity dx dy constraint_adjustments grab margin is_pointer_transparent
 lua/window/popup.lua Popup: w h scale margin can_draw_frame present_frame open_popup move set_background_blur close
 lua/window/data_exchange.lua DataSource: types types_to_store
-lua/window/data_exchange.lua PressedModifiers: ctrl shift alt
-lua/window/data_exchange.lua DataOffer: types read
+lua/window/data_exchange.lua PressedModifiers: ctrl shift alt super
+lua/window/data_exchange.lua DataOffer: types read get_pressed_modifiers
 lua/window/window_stack.lua WindowGeometry: x y w h order is_filling is_visible
 lua/window/window_stack.lua StackedWindow: id x y w h is_filling
 lua/window/desktop_window_positions.lua DesktopScreen: name x y w h
@@ -4807,7 +4803,7 @@ lua/window/window.lua KeyPressEvent: discriminator key text time_ms shift ctrl a
 lua/window/window.lua ModifierPressEvent: discriminator key time_ms
 lua/window/window.lua KeyReleaseEvent: discriminator key time_ms
 lua/window/window.lua VisiblePopup: grab display_list x y box
-lua/window/window.lua Window: move_and_resize tag switch_to_window w h scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close
+lua/window/window.lua Window: move_and_resize tag switch_to_window w h scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers
 lua/windows/commands.lua Options: c memory turns files random_bytes notes now_ms environment log
 lua/windows/commands.lua Seen: size mtime mtime_nsec
 lua/windows/commands.lua Snapshot: files is_whole

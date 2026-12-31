@@ -195,7 +195,7 @@ function M.open(options)
 		--: returns(Operation)
 		local reason_conditions = {} --: is(reason_conditions, List(property.Condition))
 		for condition_index, skip_reason in ipairs(skip_reasons) do reason_conditions[condition_index] = { discriminator = "is so", name = property_name_from_skip_reason(skip_reason), is_true = true } end
-		return results.list_all_ignoring_data_losses(function(page_callback) return opened_index.find_items_by_key_prefix(folder_prefix, { { discriminator = "any of", conditions = reason_conditions } }, page_callback, true) end, callback)
+		return results.list_all_ignoring_data_losses(function(page_callback) return opened_index.find_items_by_key_prefix_without_rechecking(folder_prefix, { { discriminator = "any of", conditions = reason_conditions } }, page_callback) end, callback)
 	end
 
 	local function find_names(folder_prefix, words, max_keys, callback)

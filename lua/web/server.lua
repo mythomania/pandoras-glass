@@ -30,7 +30,6 @@ local results = require("results")
 local event_stream = require("web.event_stream")
 
 --: extends(shared_object_server.Connection, event_stream.ConnectionListener)
---: extends(event_stream.WebSocketConnection, shared_object_server.WebSocketConnection)
 
 local M = {}
 

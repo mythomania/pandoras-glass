@@ -8,7 +8,6 @@ local M = {}
 
 -- MIN_VISIBLE_LENGTH: How much of a window's top edge always stays inside the area, so that it can be dragged.
 local MIN_WIDTH, MIN_HEIGHT, MIN_VISIBLE_LENGTH = 320, 160, 64
-M.MIN_WIDTH, M.MIN_HEIGHT = MIN_WIDTH, MIN_HEIGHT
 -- GAP: The distance of new windows from the edges and from each other. CASCADE_OFFSET: The offset if there is no space beside the active
 -- one.
 local GAP, CASCADE_OFFSET = 16, 32

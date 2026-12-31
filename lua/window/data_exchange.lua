@@ -12,7 +12,7 @@ local latin1 = require("window.latin1")
 -- allows_move: For dragged files: other programs may move them if the user asks for it. nil: they may only copy them.
 -- types_to_store: The types from which a clipboard history can restore the others; nil: all types.
 --: DataSource = { types = List(String), provide_data = Function({ String, Function({ Optional(String) }, {}) }, {}), on_offer_ended = Optional(Function({ Boolean, Boolean }, {})), allows_move = Optional(Boolean), types_to_store = Optional(List(String)) }
---: PressedModifiers = { ctrl = Boolean, shift = Boolean, alt = Boolean }
+--: PressedModifiers = { ctrl = Boolean, shift = Boolean, alt = Boolean, super = Boolean }
 -- Data offered by any program. All callbacks run during the window's poll.
 -- read(type, callback): Calls callback(bytes), or callback(nil) if it failed.
 -- read_with_limit(type, max_byte_count, callback): Like read, but calls callback(nil) as soon as there is more data than that. Returns a

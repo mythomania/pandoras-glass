@@ -14,13 +14,6 @@ local M = {}
 --: Observance = { offset_seconds = Number, start_rule = Optional(TransitionRule) }
 --: PosixTimeZoneRule = { standard_time = Observance, daylight_time = Optional(Observance) }
 
--- Returns a zone whose offset never changes.
-function M.create_fixed_zone(name, offset_seconds)
-	--: is(name, String)
-	--: is(offset_seconds, Number)
-	--: returns(TimeZone)
-	return { name = name, get_offset_seconds = function() return offset_seconds end, posix_tz_string = nil }
-end
 M.utc = { name = "UTC", get_offset_seconds = function() return 0 end, posix_tz_string = "UTC0" } --: is(M.utc, TimeZone)
 
 -- Returns a zone with the offsets of find_offset_seconds(unix_seconds). Where that returns nil, before the first change,

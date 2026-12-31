@@ -588,13 +588,17 @@ function Window:begin_resize(edge, shape)
 	self.sys.c.win_window_grab(pane.window, own)
 end
 
-function Window:set_maximized(whether)
-	--: is(whether, Optional(Boolean))
+function Window:toggle_maximized()
+	--: returns()
+	self:set_maximized(not self.is_maximized)
+end
+
+function Window:set_maximized(is_maximized)
+	--: is(is_maximized, Boolean)
 	--: returns()
 	local pane = self.pane
-	if whether == nil then whether = not self.is_maximized end
 	if not pane or self.window_role.discriminator ~= "ordinary" then return end
-	self.sys.c.win_window_fill(pane.window, whether and 1 or 0)
+	self.sys.c.win_window_fill(pane.window, is_maximized and 1 or 0)
 	self:measure(false)
 end
 
@@ -732,9 +736,10 @@ end
 
 -- What it's asked for ------------------------------------------------------------------
 
-function Window:get_modifiers()
+function Window:get_pressed_modifiers()
+	--: returns(selections.PressedModifiers)
 	local held = self.sys.c.win_modifiers()
-	return bit.band(held, 1) ~= 0, bit.band(held, 2) ~= 0, bit.band(held, 4) ~= 0, bit.band(held, 8) ~= 0
+	return { shift = bit.band(held, 1) ~= 0, ctrl = bit.band(held, 2) ~= 0, alt = bit.band(held, 4) ~= 0, super = bit.band(held, 8) ~= 0 }
 end
 
 function Window:get_next_poll_deadline_ms()

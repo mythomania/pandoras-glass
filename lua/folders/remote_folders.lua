@@ -17,7 +17,7 @@ local streams = require("net.streams")
 local M = {}
 
 --: RemoteFoldersDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
---: extends(RemoteFoldersDependencies, sftp_folder.EventLoopWithRandom)
+--: extends(RemoteFoldersDependencies, results.EventLoopWithRandom)
 --: extends(RemoteFoldersDependencies, reconnecting_session.EventLoop)
 -- create_ssh_connector(arguments, token): Returns a connector that starts `ssh` with these arguments. token: Identifies the server in the
 --   prompts of this `ssh` (find_server_by_token).

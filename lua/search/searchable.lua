@@ -169,7 +169,7 @@ function M.combine_sources(event_loop, sources)
 						waiting_results[#waiting_results + 1] = found_item
 					end
 					for _, loss in ipairs(result.value.data_losses) do
-						local data_loss = { lost_item_description = source.name .. ": " .. loss.lost_item_description, identifying_content = loss.identifying_content, reason = loss.reason, changes_missing_since_unix_seconds = loss.changes_missing_since_unix_seconds } --: is(data_loss, results.DataLoss)
+						local data_loss = { recognized_cause = loss.recognized_cause, lost_item_description = source.name .. ": " .. loss.lost_item_description, identifying_content = loss.identifying_content, reason = loss.reason, changes_missing_since_unix_seconds = loss.changes_missing_since_unix_seconds } --: is(data_loss, results.DataLoss)
 						losses[#losses + 1] = data_loss
 					end
 					list_more_by_source[source_index] = result.value.list_more

@@ -275,8 +275,7 @@ local function setup(conn, system, opts, where)
 			if under then push(queue, { discriminator = "drag", drag_phase = what, data_offer = given, x = x * under.scale, y = y * under.scale, popup = popup }) end
 		end, function()
 			if not self.keyboard_on then return nil end
-			local shift, ctrl, alt = self:get_modifiers()
-			return { ctrl = ctrl, shift = shift, alt = alt }
+			return self:get_pressed_modifiers()
 		end)
 		-- Hyprland 0.57.2 tells no "leave" when what is dragged goes where no surface is, and a drop there comes to the surface that it left last.
 		if system.hyprland then present.selections:check_drops(function(on, told)
@@ -1138,16 +1137,19 @@ function Window:show_window_menu(x, y)
 	grab(self, 4, u32(floor(x / self.scale)) .. u32(floor(y / self.scale))) -- show_window_menu
 end
 
-function Window:set_maximized(whether)
-	--: is(whether, Optional(Boolean))
+function Window:set_maximized(is_maximized)
+	--: is(is_maximized, Boolean)
 	--: returns()
-	local toplevel, own = self.toplevel, self.placer
-	if whether == nil then
-		-- Hyprland says "maximized" to every window, but has no position for one that really is.
-		if self.own and own then return own.place(function(now) self:set_maximized(now ~= nil) end) end
-		whether = not self.is_maximized
-	end
-	if toplevel then self.conn:send(toplevel, whether and 9 or 10) end -- set_maximized or unset_maximized
+	local toplevel = self.toplevel
+	if toplevel then self.conn:send(toplevel, is_maximized and 9 or 10) end -- set_maximized or unset_maximized
+end
+
+function Window:toggle_maximized()
+	--: returns()
+	local own = self.placer
+	-- Hyprland says "maximized" to every window, but has no position for one that really is.
+	if self.own and own then return own.place(function(now) self:set_maximized(now ~= nil) end) end
+	self:set_maximized(not self.is_maximized)
 end
 
 function Window:begin_resize(edge, shape)
@@ -1165,9 +1167,11 @@ end
 
 -- Pointer ---------------------------------------------------------------------
 
-function Window:get_modifiers()
-	if self.kb then return self.kb:modifiers() end
-	return false, false, false, false
+function Window:get_pressed_modifiers()
+	--: returns(window_selections.PressedModifiers)
+	if not self.kb then return { shift = false, ctrl = false, alt = false, super = false } end
+	local shift, ctrl, alt, super = self.kb:modifiers()
+	return { shift = shift, ctrl = ctrl, alt = alt, super = super }
 end
 
 -- Devices can be added and removed. A wl_pointer, wl_keyboard or wl_touch is released when the
@@ -1203,7 +1207,10 @@ function Window:seat_capabilities(seat, caps)
 	end
 	local touch, fingers = self.touch, self.fingers
 	if has_touch and not touch then
-		local new = touches(function(id) return self:find(id) end, function() return self:get_modifiers() end,
+		local new = touches(function(id) return self:find(id) end, function()
+			local pressed = self:get_pressed_modifiers()
+			return pressed.shift, pressed.ctrl, pressed.alt, pressed.super
+		end,
 			function(e) push(self.queue, e) end)
 		touch = conn:new_id(function(opcode, m)
 			if opcode == 0 then
@@ -1305,9 +1312,9 @@ function Window:pointer_event(seat, opcode, m)
 		local button, on = BUTTONS[read_u32(m, 8)], self:pointed()
 		if button and on then
 			local x, y = self:pointer_position(on)
-			local shift, ctrl, alt, super = self:get_modifiers()
+			local pressed = self:get_pressed_modifiers()
 			push(self.queue, { discriminator = "pointer_button", button = button, is_pressed = down, x = x, y = y, time_ms = read_u32(m, 4),
-				shift = shift, ctrl = ctrl, alt = alt, is_super_pressed = super, popup = on.popup })
+				shift = pressed.shift, ctrl = pressed.ctrl, alt = pressed.alt, is_super_pressed = pressed.super, popup = on.popup })
 		end
 	elseif opcode == 4 then -- axis
 		scrolling.any, scrolling.time = true, read_u32(m, 0)
@@ -1407,8 +1414,8 @@ function Window:keyboard_event(opcode, m, fd)
 		self.mods = mods
 		if self.kb then set_modifiers(self.kb, mods) end
 		-- Compositors move windows by keys and drags that begin with one of these, and tell nobody.
-		local _, _, alt, super = self:get_modifiers()
-		self.popups.is_carried = alt or super or false
+		local pressed = self:get_pressed_modifiers()
+		self.popups.is_carried = pressed.alt or pressed.super
 		self.popups:may_be_misplaced()
 		local seat = self.seat
 		if seat then seat.selections:keys_changed() end
@@ -1598,8 +1605,7 @@ function Window:start_drag(offered, icon, popup)
 	self.icon = nil
 	local along = icon and surfaces(self.shared, icon.w, icon.h, self.scale, true) or nil
 	if along then along:resized() end
-	local shift, ctrl, alt = self:get_modifiers()
-	local keys = { ctrl = ctrl, shift = shift, alt = alt } --: is(keys, window_selections.PressedModifiers)
+	local keys = self:get_pressed_modifiers()
 	if not seat.selections:drag(offered, serial, on and on.surface.id or self.surface.id, along and along.id, keys) then
 		if along then along:close() end
 		return false

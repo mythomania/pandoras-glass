@@ -37,12 +37,9 @@ local M = {}
 --: ObservedContent = OneOf(RetainedContent, OmittedContent)
 --: RedactedCredentials = { user_name = String }
 --: function ObservedListPage(T) return { items = List(T), data_losses = List(ObservedDataLoss), has_more = Boolean } end
---: SubscriptionStartedEvent = { discriminator = "started", can_have_missed_events = Boolean }
---: extends(SubscriptionStartedEvent, results.SubscriptionStart)
 --: function ValueReceivedEvent(T) return { discriminator = "heard", value = T } end
---: SubscriptionInterruptedEvent = { discriminator = "interrupted", error_message = String }
 --: SubscriptionCanceledEvent = { discriminator = "stopped" }
---: function SubscriptionEvent(T) return OneOf(SubscriptionStartedEvent, ValueReceivedEvent(T), SubscriptionInterruptedEvent, SubscriptionCanceledEvent) end
+--: function SubscriptionEvent(T) return OneOf(results.SubscriptionStarted, ValueReceivedEvent(T), results.SubscriptionInterrupted, SubscriptionCanceledEvent) end
 -- value: nil if the function returned nil.
 --: function ReturnValue(T) return { value = T } end
 --: function CallLogEntry(C) return { call_number = Number, started_at_ms = Number, updated_at_ms = Number, call = C } end

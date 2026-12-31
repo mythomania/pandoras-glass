@@ -98,7 +98,7 @@ local function searched(tools, look, others)
 				add(out)
 			end, function(is_left_out)
 				local losses = {} --: is(losses, List(results.DataLoss))
-				if is_left_out then losses[1] = { lost_item_description = "contents", identifying_content = nil, reason = "Folders without an index are only searched by name.", changes_missing_since_unix_seconds = nil } end
+				if is_left_out then losses[1] = { recognized_cause = "unsearched contents", lost_item_description = "contents", identifying_content = nil, reason = "Folders without an index are only searched by name.", changes_missing_since_unix_seconds = nil } end
 				ended(nil, losses)
 			end, wanted.content_search_mode)
 		end)

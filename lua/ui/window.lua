@@ -445,7 +445,7 @@ local function open_one(system, o, where, heard, uses, native)
 				title_pressed = nil
 				if name == "right" then return win:show_window_menu(e.x, e.y) end
 				if name ~= "left" then return end
-				if before and (e.time_ms - before.time) % 2 ^ 32 < DOUBLE_MS and math.abs(x - before.x) + math.abs(y - before.y) < DOUBLE_NEAR then return win:set_maximized(not win.is_maximized) end
+				if before and (e.time_ms - before.time) % 2 ^ 32 < DOUBLE_MS and math.abs(x - before.x) + math.abs(y - before.y) < DOUBLE_NEAR then return win:toggle_maximized() end
 				title_pressed = { x = x, y = y, time = e.time_ms }
 				win:begin_move()
 				return
@@ -514,7 +514,8 @@ local function open_one(system, o, where, heard, uses, native)
 		elseif e.discriminator == "pointer_button" then
 			button(e)
 		elseif e.discriminator == "scroll" then
-			local steps, across, shift, ctrl = e.steps_y, e.steps_x, win:get_modifiers()
+			local steps, across, pressed = e.steps_y, e.steps_x, win:get_pressed_modifiers()
+			local shift, ctrl = pressed.shift, pressed.ctrl
 			local dx, dy = across and across * STEP or e.dx / win.scale, steps and steps * STEP or e.dy / win.scale
 			-- As in browsers.
 			if shift and dx == 0 then dx, dy = dy, 0 end

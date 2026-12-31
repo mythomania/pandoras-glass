@@ -918,7 +918,8 @@ local function open_window(o, options, over, is_added)
 		local function wheel_event(e, on)
 			--: is(e, windows.PointerScrollEvent); is(on, Optional(String))
 			--: returns(Boolean)
-			local shift, ctrl, alt, super = win:get_modifiers()
+			local pressed = win:get_pressed_modifiers()
+			local shift, ctrl, alt, super = pressed.shift, pressed.ctrl, pressed.alt, pressed.super
 			local x, y, steps = e.x / win.scale, e.y / win.scale, e.steps_y
 			if not on and ctrl and given.input:zooms(x, y) then
 				turned = 0
@@ -1157,8 +1158,8 @@ local function open_window(o, options, over, is_added)
 		end, saved_placement = place, initial_position = options.spot, on_placement_changed = function(now) options.remember("place", placed.json_from_placement(now)) end, on_placement_restored = function(workspace) if workspace then options.restored(workspace) end end }, shape = view.shape and function()
 			local win = inside and inside.win
 			if win then
-				local shift, ctrl, alt, super = win:get_modifiers()
-				for name, is_held in pairs({ shift = shift, ctrl = ctrl, alt = alt, super = super }) do
+				local pressed = win:get_pressed_modifiers()
+				for name, is_held in pairs({ shift = pressed.shift, ctrl = pressed.ctrl, alt = pressed.alt, super = pressed.super }) do
 					if is_held and bindings.is_bound(o.bindings, "any shape", "resize", name) then return nil end
 				end
 			end
@@ -1219,7 +1220,7 @@ local function open_window(o, options, over, is_added)
 				all.move()
 			end
 			return win ~= nil
-		end, maximize = function() if inside then inside.win:set_maximized(nil) end end, drag = function(offered, on)
+		end, maximize = function() if inside then inside.win:toggle_maximized() end end, drag = function(offered, on)
 			local near = on and beside and beside:find_attached_popup(on)
 			return inside ~= nil and inside.drag(offered, near and near.popup or nil)
 		end, presentation_actions = tools }, nil

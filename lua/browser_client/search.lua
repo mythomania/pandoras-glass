@@ -41,7 +41,7 @@ function M.new(o)
 			local is_left_out, list_more = false, result.value.list_more
 			add(result.value.items)
 			if list_more then return steps.set_current_operation(list_more(hear)) end
-			for _, loss in ipairs(result.value.data_losses) do is_left_out = is_left_out or loss.lost_item_description == "contents" end
+			for _, loss in ipairs(result.value.data_losses) do is_left_out = is_left_out or loss.recognized_cause == "unsearched contents" end
 			ended(is_left_out)
 		end
 		--: is(hear, results.ResultCallback(results.ListPage(searches.Match)))
