@@ -274,7 +274,7 @@ local function request_frame(self, track_process, request, request_name, timesta
 				chroma_shift_y = format.chroma_shift_y, chroma_siting_x = format.chroma_siting_x, chroma_siting_y = format.chroma_siting_y, matrix_index = format.matrix_index, has_full_range = format.has_full_range }
 		end
 		local frame_ticks, duration_ticks = response_numbers[2] or 0, response_numbers[3] or -1
-		callback({ pixels = pixels, width = format and format.width or width, height = format and format.height or height, planes = frame_planes, has_alpha = frame_kind == 1, timestamp_ticks = frame_ticks, timestamp_seconds = frame_ticks * track_process.time_base_numerator / track_process.time_base_denominator - self.start_seconds,
+		callback({ pixels = pixels, width = format and format.width or width, height = format and format.height or height, planes = frame_planes, has_alpha = frame_kind == 1 or frame_kind == 4, timestamp_ticks = frame_ticks, timestamp_seconds = frame_ticks * track_process.time_base_numerator / track_process.time_base_denominator - self.start_seconds,
 			duration_seconds = duration_ticks >= 0 and duration_ticks * track_process.time_base_numerator / track_process.time_base_denominator or nil })
 	end)
 	return request

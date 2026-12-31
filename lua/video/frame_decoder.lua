@@ -27,9 +27,10 @@ local SCALER_THREADS = 4
 -- - "key_frame": a key frame at or before the time, which is found faster.
 -- `can_return_planes`: the frame is written as it was decoded, in its own size, if draw.video_frame_planes supports the format.
 --: FrameSearch = { mode = OneOf("at", "after", "key_frame"), timestamp_ticks = Number, width = Number, height = Number, can_return_planes = Boolean, seek_count = Number }
--- `duration_ticks` is -1 if it's unknown. "alpha" means that the frame can have transparent pixels. For "planes", the packed values are
--- those of pack_format() in draw.video_frame_planes. "none" means that there is no frame after the time, and nothing was written.
---: FoundFrame = { timestamp_ticks = Number, duration_ticks = Number, discriminator = OneOf("opaque", "alpha", "planes", "none"), packed_format = Number, packed_size = Number }
+-- `duration_ticks` is -1 if it's unknown. "alpha" and "premultiplied_alpha" mean that the frame can have transparent pixels. For "planes",
+-- the packed values are those of pack_format() in draw.video_frame_planes. "none" means that there is no frame after the time, and nothing
+-- was written.
+--: FoundFrame = { timestamp_ticks = Number, duration_ticks = Number, discriminator = OneOf("opaque", "alpha", "premultiplied_alpha", "planes", "none"), packed_format = Number, packed_size = Number }
 
 local FrameDecoder = {}
 FrameDecoder.__index = FrameDecoder
@@ -217,7 +218,7 @@ local function write_frame(self, frame, search)
 	--: is(self, FrameDecoder)
 	--: is(frame, ffmpeg.AVFrame)
 	--: is(search, FrameSearch)
-	--: returns(OneOf("opaque", "alpha", "planes"), Number, Number)
+	--: returns(OneOf("opaque", "alpha", "premultiplied_alpha", "planes"), Number, Number)
 	local f = self.ffmpeg
 	-- If the file doesn't state a matrix, it's guessed from the size, as mpv does (video/csputils.c, mp_csp_guess_colorspace). FFmpeg would
 	-- use the matrix for standard definition for all sizes.
@@ -261,7 +262,8 @@ local function write_frame(self, frame, search)
 	self.write_response(response_bytes)
 	local pixel_format = f.av_pix_fmt_desc_get(f.AVFrame_format(frame))
 	local flags = pixel_format and f.AVPixFmtDescriptor_flags(pixel_format) or 0
-	return flags % (2 * f.AV_PIX_FMT_FLAG_ALPHA) >= f.AV_PIX_FMT_FLAG_ALPHA and f.AVFrame_alpha_mode(frame) ~= f.AVALPHA_MODE_PREMULTIPLIED and "alpha" or "opaque", 0, 0
+	if flags % (2 * f.AV_PIX_FMT_FLAG_ALPHA) < f.AV_PIX_FMT_FLAG_ALPHA then return "opaque", 0, 0 end
+	return f.AVFrame_alpha_mode(frame) == f.AVALPHA_MODE_PREMULTIPLIED and "premultiplied_alpha" or "alpha", 0, 0
 end
 
 -- Sets what continue_search() searches.

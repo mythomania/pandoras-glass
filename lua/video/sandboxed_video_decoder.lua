@@ -11,7 +11,8 @@
 -- library is of no use for the file, because it has video or because none of its sound can be decoded. In that case, nothing is written.
 -- - "select_video_track", "select_sound_track", "select_subtitle_track" stream_index: chooses the track for the following requests.
 -- - "read_frame_at", "read_frame_after", "read_key_frame" timestamp, width, height, can_return_planes: timestamp, duration, kind, format,
--- size. `kind` is 0 for opaque, 1 for alpha, 2 for none and 3 for planes. Writes the frame (video.frame_decoder).
+-- size. `kind` is 0 for opaque, 1 for alpha, 2 for none, 3 for planes and 4 for premultiplied_alpha. Writes the frame
+-- (video.frame_decoder).
 -- - "read_samples" first_sample, sample_count: end_sample. Writes the samples (video.sound_decoder).
 -- - "read_peaks" expected_sample_count: pair_count, samples_per_pair, progress, samples_per_second, decoded_pair_count. Writes the pairs
 -- (video.peak_finder). It responds with what it has every quarter of a second, and the same request continues.
@@ -266,7 +267,7 @@ return function(sys)
 				selected_decoder:start_search(mode, arguments[1] or 0, arguments[2] or 0, arguments[3] or 0, arguments[4] == 1)
 				continue_request = function(is_slice_over)
 					local found_frame = selected_decoder:continue_search(is_slice_over)
-					return found_frame and { found_frame.timestamp_ticks, found_frame.duration_ticks, ({ opaque = 0, alpha = 1, none = 2, planes = 3 })[found_frame.discriminator], found_frame.packed_format, found_frame.packed_size }
+					return found_frame and { found_frame.timestamp_ticks, found_frame.duration_ticks, ({ opaque = 0, alpha = 1, none = 2, planes = 3, premultiplied_alpha = 4 })[found_frame.discriminator], found_frame.packed_format, found_frame.packed_size }
 				end
 				return nil
 			end

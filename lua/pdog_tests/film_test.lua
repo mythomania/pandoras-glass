@@ -7,9 +7,10 @@
 --   uneven.mp4: without pictures 20 to 30, 3, 10, 17 and so on; those before a key frame can need the time before it
 --   counted.avi: only says in which order the pictures are read; rare.vob: only says the time of some pictures
 --   long.ogg: 4 seconds of a tone that rises, 8000 Hz. cover.flac: 1.5 seconds of the same, with a red picture of 16x8 that belongs to it
---   half.mov: 32x16, half transparent. turned.mp4: 48x32, with pixels 4:3 as wide as high, to be turned. odd.mov: says
---   that its colors are number 13 of ITU-T H.273, which is reserved. A damaged ProRes film said so, and FFmpeg 9.1 ended the process when it converted the
---   picture. texts.mkv: 200 seconds of nothing; its first subtitles are lines 0 to 39, line n from 5n + 1 for 2 seconds, or for
+--   half.mov: 32x16, half transparent. premultiplied.mov: the same, with colors that are already multiplied by their alpha.
+--   turned.mp4: 48x32, with pixels 4:3 as wide as high, to be turned. odd.mov: says that its colors are number 13 of ITU-T H.273,
+--   which is reserved. A damaged ProRes film said so, and FFmpeg 9.1 ended the process when it converted the picture.
+--   texts.mkv: 200 seconds of nothing; its first subtitles are lines 0 to 39, line n from 5n + 1 for 2 seconds, or for
 --   8 if it ends with 0; its second ones have styles. texts.mp4: the same without the second ones; there, no two lines overlap.
 --   comb.mkv: 12 interlaced pictures of 96x48, 25 a second, the even lines first: a bright bar 16 wide, whose left edge is at 4 + 3k in half k.
 --   drawn.mkv: 20 seconds of gray, 720x400, whose black edges were cut off, as its subtitles are for 720x576: number n of 0 to 3 has 40 + n by 20 pixels,
@@ -167,7 +168,14 @@ T.its_size_and_what_it_covers = function()
 	film:close()
 	film = open("half.mov")
 	-- 0x804020 at half its strength.
-	eq(picture(film, 0).pixels:get(100), 0x7f402010)
+	local straight = picture(film, 0)
+	eq(straight.pixels:get(100), 0x7f402010)
+	eq(straight.has_alpha, true)
+	film:close()
+	film = open("premultiplied.mov")
+	local premultiplied = picture(film, 0)
+	eq(premultiplied.pixels:get(100), 0x7f402010)
+	eq(premultiplied.has_alpha, true)
 	film:close()
 end
 
