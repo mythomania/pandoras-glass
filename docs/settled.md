@@ -227,6 +227,8 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - **LuaJIT** is changed in our "own fork". Our choice: as patches in this repository, and the source still runs on the stock one.
 - **Tests:** "no useless tests, we can bring back tests that don't assert that the feature is the feature". What guards the checker against becoming unsound
   is kept and run.
+- **Migrations aren't kept permanently:** "old migrations = poisoning". One goes as soon as no data from before it can be left. Our choice: data that is
+  too old is then refused with a clear message and isn't changed.
 
 ## Working on it
 
