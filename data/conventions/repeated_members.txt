@@ -1909,27 +1909,21 @@ lua/folders/ssh_prompts.lua SshPrompt: title description is_hidden
 lua/folders/entity_tags.lua EntityTagParts: file_type
 lua/folders/webdav_folder.lua WebdavFolderOptions: event_loop connection path
 lua/folders/webdav_folder.lua WebdavItem: path is_folder size_bytes changed_at_unix_seconds content_tag
-lua/font/characters.lua Section: name count
-lua/font/font_face.lua Axis: tag name min default max is_hidden
-lua/font/font_face.lua Style: name axes
-lua/font/font_face.lua Feature: tag name
-lua/font/font_face.lua Face: family style version description glyphs characters units ascender descender ranges axes styles features sample letters
-lua/font/opentype_features.lua Shown: tag label is_usual
+lua/font/characters.lua BlockSection: character_count
+lua/font/font_face.lua VariationAxis: is_hidden
+lua/font/font_face.lua FaceDescription: version description character_count ascender descender
 lua/font/font_thumbnail.lua PositionedGlyph: glyph x y
 lua/font/font_thumbnail.lua Bounds: x0 y0 x1 y1
-lua/font/font_metadata.lua Options: reader path_from_address names
+lua/font/font_metadata.lua FontMetadataOptions: reader path_from_address
 lua/font/properties.lua Tools: memory
 lua/font/properties.lua Place: at size packed
-lua/font/font_reader.lua Laid: height glyphs
-lua/font/font_reader.lua Character: code glyph
-lua/font/font_reader.lua Colored: image left top
-lua/font/font_reader.lua Font: faces names face set lay characters glyph color close
-lua/font/font_reader.lua FontReader: open
-lua/font/font_reader.lua Options: start files memory root schedule now_ms
+lua/font/font_reader.lua LaidOutText: height_px
+lua/font/font_reader.lua ColorGlyphImage: image left_px top_px
+lua/font/font_reader.lua FontReaderOptions: files memory schedule now_ms
 lua/font/samples.lua Sample: languages text letters
-lua/font/tables.lua Feature: tag name
-lua/font/tables.lua Axis: tag name is_hidden
-lua/font/tables.lua Style: name values
+lua/font/tables.lua FeatureRecord: tag name
+lua/font/tables.lua AxisRecord: tag name is_hidden
+lua/font/tables.lua InstanceRecord: name values
 lua/font/tables.lua Variations: axes styles
 lua/font/view.lua Colors: ink secondary_text_color line fill
 lua/font/view.lua Options: font face names timers person colors copy show_message controls set_axis
@@ -3699,7 +3693,7 @@ lua/audio_io/remembered_connections.lua Options: graph event_loop read write
 lua/audio_io/sound_devices.lua Level: volume is_muted
 lua/audio_io/sound_devices.lua Plug: name is_plugged_in is_used choose
 lua/audio_io/sound_devices.lua Levels: change_volume
-lua/audio_io/sound_devices.lua SoundDevice: name is_usual levels
+lua/audio_io/sound_devices.lua SoundDevice: name levels
 lua/audio_io/sound_devices.lua Playing: program_name about levels move_to
 lua/audio_io/sound_devices.lua Recording: program_name about from_name stop
 lua/audio_io/sound_devices.lua SoundDevices: follow
@@ -4019,7 +4013,7 @@ lua/text/editor.lua Input: text cursor anchor rect multiline purpose
 lua/text/folding.lua Fold: start_byte end_byte lines
 lua/text/folding.lua Reach: from to
 lua/text/folding.lua Open: indent from line
-lua/text/font_choice.lua Choice: family size weight features axes
+lua/text/font_choice.lua Choice: family size weight axes
 lua/text/font_file.lua File: bytes size close
 lua/text/font_names.lua NameRecord: id language text
 lua/text/font_names.lua Face: names
@@ -4061,7 +4055,7 @@ lua/text/fonts.lua Family: name is_fixed
 lua/text/fonts.lua Fonts: face family_face list system_face families files_of name family preferred_face
 lua/text/fonts.lua FontListOptions: is_italic primary system weight families
 lua/text/glyphs.lua Entry: image bytes
-lua/text/harfbuzz.lua Axis: tag min default max
+lua/text/harfbuzz.lua Axis: tag default max
 lua/text/harfbuzz.lua Colors: paint layers png
 lua/text/harfbuzz.lua LineExtents: ascender descender line_gap
 lua/text/harfbuzz.lua Extents: width height

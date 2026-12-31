@@ -1,6 +1,5 @@
--- WOFF 2.0 files (https://www.w3.org/TR/WOFF2/): the tables of a font or of a collection, compressed together with Brotli, some of them after a transform.
---
---   woff2.read(bytes, brotli, memory) -> the font file in them, or nil and why. brotli: brotli(memory, dictionary)
+-- Unpacks WOFF 2.0 files (https://www.w3.org/TR/WOFF2/), in which all tables of a font or a collection are compressed together with Brotli,
+-- some of them after a transform. The sections in comments are those of this specification.
 local bit = require("bit")
 local create_brotli = require("brotli")
 local font_file = require("text.font_file")
@@ -13,13 +12,13 @@ local M = {}
 local band, rshift = bit.band, bit.rshift
 
 local HEADER = 48
--- Section 4.1, by their numbers from 0 on.
+-- Section 4.1: the known table tags, by their numbers from 0.
 local TAGS = {} --: is(TAGS, List(String))
 for tag in ("cmap head hhea hmtx maxp name OS/2 post cvt_ fpgm glyf loca prep CFF_ VORG EBDT EBLC gasp hdmx kern LTSH PCLT VDMX vhea vmtx BASE GDEF GPOS GSUB EBSC JSTF MATH CBDT CBLC COLR CPAL SVG_ sbix acnt avar bdat bloc bsln cvar fdsc feat fmtx fvar gvar hsty just lcar mort morx opbd prop trak Zapf Silf Glat Gloc Feat Sill"):gmatch("%S+") do
 	TAGS[#TAGS + 1] = (tag:gsub("_", " "))
 end
 local OTHER_TAG, NO_TRANSFORM = 63, 3
--- What all tables may be together (bytes), and how many there may be of them and of fonts.
+-- Limits for the size of all tables together, in bytes, and for the number of tables and of fonts.
 local MOST, MOST_TABLES, MOST_FONTS = 2 ^ 28, 4096, 4096
 local DAMAGED = "it's damaged"
 
@@ -193,7 +192,8 @@ local function outlines(memory, table_)
 			local has_instructions, more = false, true
 			while more do
 				local own = parts:short()
-				-- Flags of the glyf table: ARG_1_AND_2_ARE_WORDS, WE_HAVE_A_SCALE, WE_HAVE_AN_X_AND_Y_SCALE, WE_HAVE_A_TWO_BY_TWO, MORE_COMPONENTS, WE_HAVE_INSTRUCTIONS
+				-- Flags of the glyf table: ARG_1_AND_2_ARE_WORDS, WE_HAVE_A_SCALE, WE_HAVE_AN_X_AND_Y_SCALE, WE_HAVE_A_TWO_BY_TWO,
+				-- MORE_COMPONENTS, WE_HAVE_INSTRUCTIONS
 				local size = 2 + (band(own, 1) ~= 0 and 4 or 2) + (band(own, 8) ~= 0 and 2 or band(own, 64) ~= 0 and 4 or band(own, 128) ~= 0 and 8 or 0)
 				out:need(2 + size)
 				out:short(own)
@@ -253,7 +253,8 @@ local function outlines(memory, table_)
 			out:short(size)
 			out:text(instructions:text(size))
 			local has_overlap = overlaps ~= nil and bit_of(overlaps, glyph)
-			-- Flags of the glyf table: ON_CURVE_POINT 1, X_SHORT_VECTOR 2, Y_SHORT_VECTOR 4, X_IS_SAME_OR_POSITIVE_X_SHORT_VECTOR 16, the same for y 32, OVERLAP_SIMPLE 64
+			-- Flags of the glyf table: ON_CURVE_POINT 1, X_SHORT_VECTOR 2, Y_SHORT_VECTOR 4, X_IS_SAME_OR_POSITIVE_X_SHORT_VECTOR 16, the
+			-- same for y 32, OVERLAP_SIMPLE 64
 			for i = 0, total - 1 do
 				local dx, dy = xs:get(i), ys:get(i)
 				local flag = on:get(i) + (dx == 0 and 16 or dx > 0 and dx < 256 and 18 or dx < 0 and dx > -256 and 2 or 0) + (dy == 0 and 32 or dy > 0 and dy < 256 and 36 or dy < 0 and dy > -256 and 4 or 0)
@@ -278,7 +279,7 @@ local function outlines(memory, table_)
 	return { glyf = out.bytes:text(0, out.at), loca = loca.bytes:text(0, loca.at), first_x = first_x, count = count }
 end
 
--- Section 5.4. wide: how many glyphs have a width of their own, numberOfHMetrics of the hhea table
+-- Section 5.4. wide: numberOfHMetrics of the hhea table, the number of glyphs with a width of their own.
 local function metrics(memory, table_, of, wide)
 	--: is(memory, memories.Memory); is(table_, String); is(of, Outlines); is(wide, Number)
 	--: returns(String)
@@ -295,10 +296,11 @@ local function metrics(memory, table_, of, wide)
 	return out.bytes:text(0, out.at)
 end
 
--- version: of its transform. size: in the data
+-- version: The version of the transform. size: The number of bytes in the decompressed data.
 --: Entry = { tag = String, version = Number, size = Number }
 
-function M.read(bytes, brotli, memory)
+-- Returns the bytes of the font file, or nil and an error message.
+function M.unpack_woff2(bytes, brotli, memory)
 	--: is(bytes, View); is(brotli, create_brotli.brotli); is(memory, memories.Memory)
 	--: returns(Optional(String), Optional(String))
 	local worked, value_or_why = pcall(function()

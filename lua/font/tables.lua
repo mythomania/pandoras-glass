@@ -1,25 +1,26 @@
--- What a font's own tables say that HarfBuzz isn't asked for: its features and what its axes and named styles are called.
---
---   tables.features(all) -> the features of GSUB and GPOS, by tag, each once: { tag, name }. name: the id of its name in the name table; nil: none
---   tables.variations(fvar) -> { axes, styles }. axes: the id of each axis's name, and whether it's hidden. styles: { name, values }, values in the order of the axes
--- https://learn.microsoft.com/typography/opentype/spec/chapter2 and /fvar. A table that ends early has fewer of them.
+-- Reads what HarfBuzz isn't used for from the tables of a font: the OpenType features, and the names of axes and named instances. If a
+-- table is truncated, the results have fewer items.
+-- https://learn.microsoft.com/typography/opentype/spec/chapter2 and https://learn.microsoft.com/typography/opentype/spec/fvar
 local font_file = require("text.font_file")
 local memories = require("bind.memory")
 
 local M = {}
 
---: Feature = { tag = String, name = Optional(Number) }
---: Axis = { tag = String, name = Number, is_hidden = Boolean }
---: Style = { name = Number, values = List(Number) }
---: Variations = { axes = List(Axis), styles = List(Style) }
+-- name: In all of these types, an ID in the name table. Is nil for features without a name.
+--: FeatureRecord = { tag = String, name = Optional(Number) }
+--: AxisRecord = { tag = String, name = Number, is_hidden = Boolean }
+-- values: In the order of the axes.
+--: InstanceRecord = { name = Number, values = List(Number) }
+--: Variations = { axes = List(AxisRecord), styles = List(InstanceRecord) }
 
 local MOST_FEATURES, MOST_AXES, MOST_STYLES = 4096, 64, 1000
 local number = font_file.number
 
-function M.features(all)
+-- Returns the features of the tables GSUB and GPOS, sorted by tag, each of them once.
+function M.list_features(all)
 	--: is(all, List(memories.View))
-	--: returns(List(Feature))
-	local out, by_tag = {}, {} --: is(out, List(Feature)); is(by_tag, Map(String, Feature))
+	--: returns(List(FeatureRecord))
+	local out, by_tag = {}, {} --: is(out, List(FeatureRecord)); is(by_tag, Map(String, FeatureRecord))
 	for _, view in ipairs(all) do
 		local list = number(view, 6, 2)
 		local count = list and list > 0 and number(view, list, 2) or 0
@@ -29,7 +30,7 @@ function M.features(all)
 			if not offset then break end
 			local tag = view:text(record, 4)
 			local known = by_tag[tag]
-			local one = known or { tag = tag, name = nil } --: is(one, Feature)
+			local one = known or { tag = tag, name = nil } --: is(one, FeatureRecord)
 			local feature = (list or 0) + offset
 			local parameters = number(view, feature, 2)
 			-- Stylistic sets have a version and a name there, character variants a format and a name.
@@ -44,7 +45,7 @@ function M.features(all)
 	return out
 end
 
--- 16.16, signed.
+-- Reads a signed 16.16 fixed-point number.
 local function fixed(view, at)
 	--: is(view, memories.View); is(at, Number)
 	--: returns(Optional(Number))
@@ -52,10 +53,10 @@ local function fixed(view, at)
 	return value and (value >= 2 ^ 31 and value - 2 ^ 32 or value) / 65536 or nil
 end
 
-function M.variations(fvar)
+function M.read_variations(fvar)
 	--: is(fvar, memories.View)
 	--: returns(Variations)
-	local axes, styles = {}, {} --: is(axes, List(Axis)); is(styles, List(Style))
+	local axes, styles = {}, {} --: is(axes, List(AxisRecord)); is(styles, List(InstanceRecord))
 	local at, count, wide, how_many, style_wide = number(fvar, 4, 2) or 0, number(fvar, 8, 2) or 0, number(fvar, 10, 2) or 0, number(fvar, 12, 2) or 0, number(fvar, 14, 2) or 0
 	if count > MOST_AXES or wide < 20 then return { axes = axes, styles = styles } end
 	for i = 0, count - 1 do

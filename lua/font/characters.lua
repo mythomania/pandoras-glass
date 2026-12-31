@@ -1,24 +1,24 @@
--- The characters of a font by the blocks of Unicode. A character's place counts from 1, in the order of the code points.
---
---   characters.sections(ranges, blocks) -> those blocks that the font has something of: name, first: the place of its first character, count. ranges: as in font.font_reader's Face; blocks: of unicode.character_names
---   characters.at(ranges, place) -> its code point
+-- Lists the characters of a font by Unicode block. Character indices count from 1, in the order of the code points.
 local names = require("unicode.character_names")
 
 local M = {}
 
---: Section = { name = String, first_character_index = Number, count = Number }
+-- The characters of a font in one block. first_character_index: The index of the first one.
+--: BlockSection = { section_block_name = String, first_character_index = Number, character_count = Number }
 
 local UNKNOWN = "Other"
 
-function M.sections(ranges, blocks)
+-- Returns the blocks that the font has characters of. Characters outside all blocks are in sections called "Other".
+-- ranges: The first and last code point of each range, as in FaceDescription. blocks: In the order of their code points.
+function M.list_block_sections(ranges, blocks)
 	--: is(ranges, List(Number)); is(blocks, List(names.UnicodeBlock))
-	--: returns(List(Section))
-	local out, place, block = {}, 1, 1 --: is(out, List(Section)); is(place, Number)
+	--: returns(List(BlockSection))
+	local out, place, block = {}, 1, 1 --: is(out, List(BlockSection)); is(place, Number)
 	local function add(name, count)
 		--: is(name, String); is(count, Number)
 		--: returns()
 		local last = out[#out]
-		if last and last.name == name then last.count = last.count + count else out[#out + 1] = { name = name, first_character_index = place, count = count } end
+		if last and last.section_block_name == name then last.character_count = last.character_count + count else out[#out + 1] = { section_block_name = name, first_character_index = place, character_count = count } end
 		place = place + count
 	end
 	for i = 1, #ranges, 2 do
@@ -45,6 +45,7 @@ function M.sections(ranges, blocks)
 	return out
 end
 
+-- Returns 0 if the font has fewer characters.
 function M.code_point_at_index(ranges, place)
 	--: is(ranges, List(Number)); is(place, Number)
 	--: returns(Number)

@@ -1,8 +1,6 @@
--- The text that a font is first shown with: a sentence in a script that it covers, or else some of its own characters.
+-- Chooses the text that a font is first shown with: a sentence in a script that it supports, or else some of its own characters.
 --
---   samples.of(ranges, languages) -> the text. ranges: the code points that it has, as text.harfbuzz' unicodes gives them; languages: as text.font_names has them
---   samples.letters(ranges, languages) -> one or two characters, for a preview
---   samples.has(ranges, code) -> whether the code point is in them
+-- ranges: The first and last code point of each range, as text.harfbuzz returns them. languages: As text.font_names returns them.
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -10,7 +8,8 @@ local M = {}
 -- languages: tags that a font can declare: the canonical ones of localized names, and those of code pages and the meta table
 --: Sample = { languages = List(String), text = String, letters = String }
 
--- Each uses all letters of its alphabet, or common ones where there are too many. A font for Chinese, Japanese or Korean also has Latin letters, but those aren't what it's for.
+-- Each uses all letters of its alphabet, or common ones where there are too many. A font for Chinese, Japanese or Korean also has Latin
+-- letters, but those aren't what it's for.
 local WIDE = {
 	{ languages = { "ja", "Jpan" }, text = "いろはにほへと ちりぬるを 色は匂へど 散りぬるを", letters = "あ永" },
 	{ languages = { "ko", "Kore" }, text = "다람쥐 헌 쳇바퀴에 타고파", letters = "한글" },
@@ -101,7 +100,8 @@ function M.get_sample_text(ranges, languages)
 	return one and one.text or has_all(ranges, EMOJI) and EMOJI or own(ranges, COUNT)
 end
 
-function M.letters(ranges, languages)
+-- Returns one or two characters for a preview.
+function M.get_sample_letters(ranges, languages)
 	--: is(ranges, List(Number)); is(languages, Map(String, Number))
 	--: returns(String)
 	local one = best(ranges, languages)

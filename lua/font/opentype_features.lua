@@ -1,13 +1,14 @@
--- What the features of OpenType are called for people, and which of them can be chosen (https://learn.microsoft.com/typography/opentype/spec/featurelist).
---
---   features.shown(all) -> those that can be switched: tag, label, is_usual: whether text has it unless somebody turns it off. all: of a face, as font.font_reader has them
+-- The names of OpenType features, and which of them a user can turn on or off:
+-- https://learn.microsoft.com/typography/opentype/spec/featurelist
 local faces = require("font.font_face")
 
 local M = {}
 
---: Shown = { tag = String, label = String, is_usual = Boolean }
+-- is_on_by_default: Whether text uses the feature unless the user turns it off.
+--: SelectableFeature = { selectable_feature_tag = String, feature_label = String, is_on_by_default = Boolean }
 
--- Without these, text in some scripts is written wrongly, or they're only for vertical text or chosen by the layout itself.
+-- Features that can't be turned off, because text in some scripts would be wrong without them, because they only apply to vertical text, or
+-- because the layout selects them itself.
 local NEEDED = "ccmp locl mark mkmk rlig rclt rvrn curs init medi fina isol med2 fin2 fin3 abvf abvm abvs blwf blwm blws pref pres pstf psts half haln akhn rphf rkrf vatu cjct nukt cfar dist ljmo vjmo tjmo stch ltra ltrm rtla rtlm size aalt vert vrt2 vkrn vpal vhal valt vkna vrtr vchw"
 local needed = {} --: is(needed, Set(String))
 for tag in NEEDED:gmatch("%S+") do needed[tag] = true end
@@ -26,14 +27,14 @@ local LABELS = {
 --: is(LABELS, Map(String, String))
 
 function M.list_selectable_features(all)
-	--: is(all, List(faces.Feature))
-	--: returns(List(Shown))
-	local out = {} --: is(out, List(Shown))
+	--: is(all, List(faces.FontFeature))
+	--: returns(List(SelectableFeature))
+	local out = {} --: is(out, List(SelectableFeature))
 	for _, one in ipairs(all) do
-		if not needed[one.tag] then
-			local set, variant = one.tag:match("^ss0?(%d+)$"), one.tag:match("^cv0?(%d+)$")
-			local label = one.name ~= "" and one.name or LABELS[one.tag] or set and "Stylistic set " .. set or variant and "Character variant " .. variant or one.tag
-			out[#out + 1] = { tag = one.tag, label = label, is_usual = USUAL[one.tag] == true }
+		if not needed[one.feature_tag] then
+			local set, variant = one.feature_tag:match("^ss0?(%d+)$"), one.feature_tag:match("^cv0?(%d+)$")
+			local label = one.feature_name ~= "" and one.feature_name or LABELS[one.feature_tag] or set and "Stylistic set " .. set or variant and "Character variant " .. variant or one.feature_tag
+			out[#out + 1] = { selectable_feature_tag = one.feature_tag, feature_label = label, is_on_by_default = USUAL[one.feature_tag] == true }
 		end
 	end
 	return out

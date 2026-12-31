@@ -1,19 +1,27 @@
--- What a locked process does with a font file, with HarfBuzz and the program's own layout: sandboxed_process.process starts it, and font.font_reader asks. Nothing here can be relied on by the side that asks,
--- since a broken file may have taken this over.
+-- Reads and draws a font file in a sandboxed process, with HarfBuzz and the program's own layout. font.font_reader sends the requests, and
+-- validates all answers, because a malicious file may have taken over this process.
 --
--- Questions, each a word and numbers. `->`: the numbers of the answer. Written: what is in the shared memory then, from its first byte on. Faces and glyphs count from 0.
---   "open" size -> 1, count of faces; or 0, why: NO_FONT or FAILED. size: of the file in bytes
---   "face" index -> bytes. All that follows is about this face, at the defaults of its axes and features. Written: a JSON object, see `described`
---   "names" -> bytes. Written: a JSON list with the name of each face, as many as SLICE_MS is enough for
---   "axis TAG" value, "feature TAG" value -> nothing. TAG: its four bytes in hex. An axis in 65536ths. "usual" -> nothing: all at their defaults again
---   "text TEXT" is_first -> nothing. TEXT: UTF-8 in hex, which comes after what is there already, unless is_first is 1
---   "lay" size, width -> count, height, doubles: the text in lines no wider than width, all in 64ths of a pixel. Written: 3 doubles per glyph: its number, and x and y of its origin, in pixels from the top left; then
---     outlines, of the glyphs that haven't been written since "face" or the last change of an axis
---   "characters" first, count -> count, doubles: characters of the face from this one on in the order of their code points, as many as SLICE_MS is enough for, at least one. Written: 2 doubles each:
---     code point, glyph; then outlines
---   "forget" -> nothing: all outlines are written again when they're needed
---   "color" glyph, size, color -> w, h, left, top; or 0: a glyph that has colors of its own, size pixels per em, with text color 0xAARRGGBB. Written: its pixels, premultiplied. left, top: where they are from its origin, y up
--- Outlines: how many glyphs there are; for each its number, how many contours it has, or COLORED; for each contour how many points; for each point x, y and its kind, as text.harfbuzz has them, in units of the face
+-- A request is a text with a command, and numbers. An answer is a list of numbers, and for some commands data at the start of the shared
+-- memory. Faces and glyphs are numbered from 0. "doubles" is the number of doubles in the shared memory.
+--   "open" file_size -> 1, face count; or 0, NO_FONT or FAILED
+--   "face" index -> byte count of the JSON object that `described` writes. Selects the face for all other commands, with the defaults of
+--     its axes and features.
+--   "names" -> byte count of a JSON list with the names of the faces, or as many as can be read in SLICE_MS
+--   "axis TAG" value * 65536, "feature TAG" value -> nothing. TAG is the tag in hexadecimal digits.
+--   "usual" -> nothing. Resets all axes and features to their defaults.
+--   "text TEXT" is_first -> nothing. TEXT is UTF-8 in hexadecimal digits. It's appended to the previous text, unless is_first is 1.
+--   "lay" size, width -> glyph count, height, doubles. Lays out the text in lines that fit into the width, all in 64ths of a pixel. The
+--     data is the ID of each glyph and the x and y of its origin, in pixels from the top left, then outlines.
+--   "characters" first, count -> count, doubles. Lists characters of the face in the order of their code points: at least one, and as many
+--     as can be read in SLICE_MS. The data is the code point and the glyph of each, then outlines.
+--   "forget" -> nothing. Makes the process send all outlines again.
+--   "color" glyph, size, color -> width, height, left, top; or 0 if it can't be drawn. Draws a glyph with colors at `size` pixels per em,
+--     with the text color 0xAARRGGBB. The data is its premultiplied pixels. left and top are their position from the origin, with y
+--     pointing up.
+--
+-- Outlines are only sent for glyphs that weren't sent since the last "face", "axis", "usual" or "forget". The data is the number of glyphs,
+-- and for each its ID and the number of its contours, or COLORED; for each contour the number of its points; for each point x, y and its
+-- kind, as in text.harfbuzz, in font units.
 local brotli = require("brotli")
 local child = require("sandboxed_process.child")
 local c_harfbuzz = require("c.harfbuzz")
@@ -34,7 +42,9 @@ local woff = require("font.woff")
 local woff2 = require("font.woff2")
 
 --: System = child.ModulePlatform({ harfbuzz = c_harfbuzz.Library })
--- list: of the face with these axes and features, made when it's needed. tables: of the file. ranges: its characters, count: how many. given: the glyphs whose outlines were written
+-- The selected face. list: A list with only this face, at the current axes and features, or nil until it's needed. tables: Those of the
+-- file.
+-- ranges: The first and last code point of each range. count: The number of characters. given: The glyphs whose outlines were sent.
 --: Own = { index = Number, tables = font_file.Tables, face = fonts.Face, list = Optional(fonts.FontList), ranges = List(Number), count = Number, given = Set(Number) }
 --: local Json = json.Json
 --: extends(fonts.FontList, layouts.Fonts)
@@ -42,19 +52,20 @@ local woff2 = require("font.woff2")
 local NO_FONT, FAILED = 1, 2
 local COLORED = -1
 local SLICE_MS = 20
--- What a file that means harm could make endless: the points of a glyph, all doubles of an answer, a text in bytes, one name, and the pixels of a glyph's side.
+-- Limits against malicious files: the points of a glyph, the doubles of an answer, the bytes of a text and of a name, and the pixels of a
+-- glyph's side.
 local MOST_POINTS, MOST_DOUBLES, MOST_TEXT, MOST_NAME, MOST_SIDE = 2 ^ 17, 2 ^ 22, 2 ^ 14, 2 ^ 14, 1024
--- Of a compressed file, which is read as a whole.
+-- The largest compressed file, in bytes, because it has to be read as a whole.
 local MOST_PACKED = 2 ^ 27
 -- RFC 7932, appendix A.
 local BROTLI_DICTIONARY_SIZE = 122784
 local NAME = "font"
 
--- Names of the name table that are shown, by their ids there.
+-- The name IDs of the texts in the description.
 local SHOWN = { version = 5, manufacturer = 8, designer = 9, description = 10, license = 13, license_url = 14, copyright = 0 }
 --: is(SHOWN, Map(String, Number))
 
--- Bytes that are in memory as a file, and the file that the process may read.
+-- Font files in memory (InMemory), and the input file of the process (Film).
 local InMemory = {}
 InMemory.__index = InMemory
 function InMemory:bytes(from, count)
@@ -167,8 +178,10 @@ local function work(sys)
 		out[at] = count
 	end
 
-	-- family, style, version and so on as SHOWN has them; glyphs, units, ascender, descender, characters: how many. ranges: first and last code point of each. sample, letters: of font.samples
-	-- axes: { tag, name, min, default, max, is_hidden }. styles: { name, axes: value by tag }. features: { tag, name }. In English where the font has that
+	-- family, style, version and so on as SHOWN has them; glyphs, units, ascender, descender, characters: how many. ranges: first and last
+	-- code point of each. sample, letters: of font.samples
+	-- axes: { tag, name, min, default, max, is_hidden }. styles: { name, axes: value by tag }. features: { tag, name }. In English where
+	-- the font has that
 	local function described(one)
 		--: is(one, Own)
 		--: returns(String)
@@ -194,7 +207,7 @@ local function work(sys)
 		local ranges, all_axes, styles, all_features = {}, {}, {}, {} --: is(ranges, List(Json)); is(all_axes, List(Json)); is(styles, List(Json)); is(all_features, List(Json))
 		for i, value in ipairs(one.ranges) do ranges[i] = value end
 		local fvar = one.tables.fvar and one.tables.fvar:read_all_bytes()
-		local varied = fvar and tables_of.variations(fvar) or { axes = {}, styles = {} } --: is(varied, tables_of.Variations)
+		local varied = fvar and tables_of.read_variations(fvar) or { axes = {}, styles = {} } --: is(varied, tables_of.Variations)
 		for i, axis in ipairs(hb_face:axes()) do
 			local more = varied.axes[i]
 			all_axes[#all_axes + 1] = { discriminator = "object", fields = { tag = text(axis.tag), name = text(more and by_id[more.name] or ""), min = axis.min, default = axis.default, max = axis.max, is_hidden = more ~= nil and more.is_hidden } }
@@ -213,11 +226,11 @@ local function work(sys)
 			local view = found and found:read_all_bytes()
 			if view then lists[#lists + 1] = view end
 		end
-		for _, feature in ipairs(tables_of.features(lists)) do
+		for _, feature in ipairs(tables_of.list_features(lists)) do
 			all_features[#all_features + 1] = { discriminator = "object", fields = { tag = text(feature.tag), name = text(feature.name and by_id[feature.name] or "") } }
 		end
 		out.ranges, out.axes, out.styles, out.features = { discriminator = "list", items = ranges }, { discriminator = "list", items = all_axes }, { discriminator = "list", items = styles }, { discriminator = "list", items = all_features }
-		out.sample, out.letters = samples.get_sample_text(one.ranges, languages), samples.letters(one.ranges, languages)
+		out.sample, out.letters = samples.get_sample_text(one.ranges, languages), samples.get_sample_letters(one.ranges, languages)
 		return json.serialize({ discriminator = "object", fields = out })
 	end
 
@@ -251,7 +264,7 @@ local function work(sys)
 			if size > MOST_PACKED then return FAILED end
 			local bytes = whole:bytes(0, size)
 			if not bytes or bytes:size() ~= size then return FAILED end
-			local unpacked = tag == "wOFF" and woff.read(bytes, inflater) or tag == "wOF2" and woff2.read(bytes, brotli(memory, dictionary), memory) or nil
+			local unpacked = tag == "wOFF" and woff.unpack_woff(bytes, inflater) or tag == "wOF2" and woff2.unpack_woff2(bytes, brotli(memory, dictionary), memory) or nil
 			if not unpacked then return FAILED end
 			whole = in_memory(memory.view(unpacked))
 		end

@@ -439,14 +439,9 @@ lua/search/item_list.lua: Row Listing
 lua/search/property.lua: Property Condition
 lua/folders/folder.lua: NewFile NewLink Folder Link Entry
 lua/folders/disk_folder.lua: DiskFolders
-lua/font/characters.lua: Section
-lua/font/font_face.lua: Axis Style Feature Face
-lua/font/opentype_features.lua: Shown
-lua/font/font_metadata.lua: Options
 lua/font/properties.lua: Tools Place
-lua/font/font_reader.lua: Glyph Laid Character Font Options
 lua/font/samples.lua: Sample
-lua/font/tables.lua: Feature Axis Style Variations
+lua/font/tables.lua: Variations
 lua/font/view.lua: Colors Options Size Chunk Drawn Row
 lua/font/woff2.lua: Entry
 lua/font/sandboxed_font_reader.lua: System Own
@@ -896,7 +891,7 @@ lua/text/font_names.lua: Face
 lua/text/fontconfig.lua: Element Open Text Num Truth Value Property Choice Expr Bound Pattern Test Edit Step Rule Item Files Handler Selection Plain Given Exported Options
 lua/text/fonts.lua: Box Face Record Database System Files Opened Options Language Declared Cluster Stretch Family Fonts
 lua/text/glyphs.lua: Entry
-lua/text/harfbuzz.lua: Axis Colors Take Point Color Stop Stops Solid Picture Linear Radial Paint Variations
+lua/text/harfbuzz.lua: Colors Take Point Color Stop Stops Solid Picture Linear Radial Paint Variations
 lua/text/language.lua: Tag
 lua/text/layout.lua: Fonts Stops Style Begun Glyph Shaped Item Line Origin Piece Segment Cluster Rect
 lua/text/line_edits.lua: Block Marks Blocks Line

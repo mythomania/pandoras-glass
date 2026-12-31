@@ -263,7 +263,7 @@ return function(opts)
 			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, schedule = turns.wake, now_ms = now_ms, languages = list, log = log, unpack_grammars = unpack_languages })
 		end,
 		pdf_support = require("pdf.open_pdf")({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms, platform = "windows-x86_64", folder = (own_path("data")) and (own_path("data") or "") .. "/libraries" }),
-		font_reader = require("font.font_reader").new({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms }),
+		font_reader = require("font.font_reader").create_font_reader({ start_sandboxed_process = start_locked, files = disk, memory = memory, program_folder_path = opts.root, schedule = turns.wake, now_ms = now_ms }),
 		open_image_source = picture.open_image,
 		read_image = picture.read_image,
 		play_video = players({ memory = memory, sound = output, schedule = turns.wake, now_ms = now_ms }),

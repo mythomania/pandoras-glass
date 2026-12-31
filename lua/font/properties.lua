@@ -1,9 +1,6 @@
--- A font file's family and style as properties (search.property), read from its name table alone, without the process that draws fonts: for the index, the search and the columns of
--- folders, which read many files. They are chosen as the font's own window chooses them (text.font_names): the typographic family before the family, English first.
---
---   properties.find_by({ memory }, others) -> a files.file_search ReadProperties: font_family and font_style of files named as fonts, of a collection its first font; what `others` reads of the rest
---     TrueType, OpenType, collections and WOFF. Not WOFF2, whose tables are compressed as one, so that all of the file would be unpacked for a name
---   properties.names(bytes) -> the entries of a name table that say a family or a style: id, language ("en", "" or "x": another one), text
+-- Reads the family and style of a font file as properties (search.property), for the index, the search and the columns of folders. Because
+-- these read many files, this only reads the name table, without a process. Like the font viewer, it prefers the typographic family to the
+-- family, and English names (text.font_names).
 -- https://learn.microsoft.com/typography/opentype/spec/name, https://www.w3.org/TR/WOFF/
 local file_finding = require("files.file_search")
 local files = require("files.file")
@@ -19,14 +16,14 @@ local M = {}
 --: Tools = {
 --:   memory = memories.Memory,
 --: }
--- Where a table is in the file. packed: how many bytes it has there, if they are compressed.
+-- The position of a table in the file, in bytes. packed: Its compressed size, or nil if it isn't compressed.
 --: Place = {
 --:   at = Number,
 --:   size = Number,
 --:   packed = Optional(Number),
 --: }
 
--- The names of one font, as text.font_names takes them from a face.
+-- Offers the names of a font as text.font_names expects them from a face.
 local Named = {}
 Named.__index = Named
 function Named:names()
@@ -40,9 +37,9 @@ function Named:meta(_)
 end
 --: extends(Named, font_names.Face)
 
--- A font's table directory fits in this at up to 250 tables; a name table is read up to MOST_NAMES (bytes).
+-- HEAD: Bytes to read for the table directory, enough for 250 tables. MOST_NAMES: The largest name table to read, in bytes.
 local HEAD, MOST_NAMES = 4096, 2 ^ 20
--- The ids of the names that say a family or a style.
+-- The name IDs of families and styles.
 local WANTED = { [1] = true, [2] = true, [16] = true, [17] = true, [21] = true }
 --: is(WANTED, Map(Number, Boolean))
 
@@ -69,7 +66,7 @@ local function utf8_of(code)
 	return char(0xF0 + floor(code / 262144), 0x80 + floor(code / 4096) % 64, 0x80 + floor(code / 64) % 64, 0x80 + code % 64)
 end
 
--- UTF-16, big-endian; nil: it isn't.
+-- Converts from big-endian UTF-16. Returns nil if it's invalid.
 local function from_utf16(s)
 	--: is(s, String)
 	--: returns(Optional(String))
@@ -88,7 +85,8 @@ local function from_utf16(s)
 	return table.concat(out)
 end
 
-function M.names(bytes)
+-- Returns the families and styles in a name table. Their language is "en", "" if unknown, or "x" for any other.
+function M.parse_name_table(bytes)
 	--: is(bytes, String)
 	--: returns(List(font_names.NameRecord))
 	local out, count, texts_at = {}, u16(bytes, 2), u16(bytes, 4) --: is(out, List(font_names.NameRecord))
@@ -112,7 +110,8 @@ function M.names(bytes)
 	return out
 end
 
--- Where the name table of the font is whose table directory begins at `from` in `head`; entry: the size of an entry, and where in it the offset is and the sizes are.
+-- Finds the name table in a table directory that begins at `from` in `head`. entry: The size of an entry. at_in, packed_in, size_in: The
+-- offsets of the fields in an entry.
 local function place_in(head, from, count, entry, at_in, packed_in, size_in)
 	--: is(head, String); is(from, Number); is(count, Number); is(entry, Number); is(at_in, Number); is(packed_in, Optional(Number)); is(size_in, Number)
 	--: returns(Optional(Place))
@@ -128,7 +127,9 @@ local function place_in(head, from, count, entry, at_in, packed_in, size_in)
 	return nil
 end
 
-function M.find_by(o, others)
+-- Returns a reader of font_family and font_style for TrueType, OpenType and WOFF files, and for the first font of a collection. Files that
+-- aren't named like fonts are passed to `others`. WOFF2 isn't supported, because all of the file would have to be decompressed.
+function M.create_property_reader(o, others)
 	--: is(o, Tools); is(others, file_finding.ReadProperties)
 	--: returns(file_finding.ReadProperties)
 	local inflater = inflate(o.memory)
@@ -154,7 +155,7 @@ function M.find_by(o, others)
 			part(place.at, place.packed or place.size, function(bytes)
 				local whole = place.packed and inflater.decompress(bytes, place.size) or bytes
 				if not whole or #whole ~= place.size then return told(nothing) end
-				local all = M.names(whole)
+				local all = M.parse_name_table(whole)
 				local families, style = font_names.names(setmetatable({ all = all }, Named), nil)
 				local out, family = {}, families[1] --: is(out, List(property.Property))
 				if family then out[#out + 1] = { discriminator = "text", name = "font_family", text = family } end

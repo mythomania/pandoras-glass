@@ -1,11 +1,4 @@
--- Shows a font: a text in it at several sizes, then its characters by the blocks of Unicode. Pressing one copies it.
---
---   view.new({ font, face, names, timers, person, colors, controls, copy, said, set_axis }) -> View, for a `document` of ui.window_renderer
---     font, face: of font.font_reader. names: of unicode.character_names. colors() -> ink, pale, line, over: of letters, of small ones, of the edge of a hint and behind a character under the pointer; fill: of the hint
---     controls(): of ui.marking_menu, for the sliders of its axes. set_axis(tag, value): one was moved; whoever has this calls set()
---     copy(text): to the clipboard. said(text): tells the user
---   View: element, bar, searched: as ui.window_renderer has them. set_text(text). set(axes, features): as font.font_reader's. set_face(face): after the font has another one. trouble(): why it can't be drawn, or nil. close(): the font's as well
---     changes: "" when that has changed
+-- Shows a font: a text at several sizes, and its characters by Unicode block. Clicking a character copies it.
 local faces = require("font.font_face")
 local arrange = require("ui.layout_functions")
 local bars = require("ui.bar")
@@ -27,10 +20,14 @@ local M = {}
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
+-- ink: Of glyphs. secondary_text_color: Of labels. line, fill: Of the border and the background of a tooltip. hover_background_color:
+-- Behind the character under the pointer.
 --: Colors = { ink = Number, secondary_text_color = Number, line = Number, hover_background_color = Number, fill = Number }
+-- set_axis(tag, value): Is called when the user moves the slider of an axis. The caller then calls View:set.
+-- copy(text): Copies to the clipboard. controls: Returns the colors of the sliders.
 --: Options = {
---:   font = readings.Font,
---:   face = faces.Face,
+--:   font = readings.OpenedFont,
+--:   face = faces.FaceDescription,
 --:   names = names.CharacterNames,
 --:   timers = timers.Timers,
 --:   person = elements.Person,
@@ -40,21 +37,22 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   controls = Function({}, { markings.Colors }),
 --:   set_axis = Function({ String, Number }, {}),
 --: }
--- w, epoch: for which width and which axes, features and text. tries: how often it was asked for in this epoch.
---: Size = { size = Number, laid = Optional(readings.Laid), stamp = Number, w = Number, epoch = Number, tries = Number, draw = elements.Draw }
--- CHUNK characters from place first on.
+-- A text size. w, epoch: The width and the epoch for which it was requested. The epoch changes with the axes, the features and the text.
+-- tries: The number of requests in this epoch.
+--: Size = { size = Number, laid = Optional(readings.LaidOutText), stamp = Number, w = Number, epoch = Number, tries = Number, draw = elements.Draw }
+-- CHUNK consecutive characters. first: The index of the first one.
 --: Chunk = { first = Number, stamp = Number, epoch = Number, tries = Number, glyphs = List(Number) }
 --: Drawn = { list = display.DisplayList, ink = Number, x0 = Number, x1 = Number }
--- axis: its number. section: its heading. first: the place of the first character of a row
---: Row = { discriminator = OneOf("axis", "size", "section", "cells"), size = Number, section = Optional(characters.Section), first = Number, count = Number }
+-- first: The index of the axis, or of the first character of a section or of a row of cells. section: The section that the row is in.
+--: Row = { discriminator = OneOf("axis", "size", "section", "cells"), size = Number, section = Optional(characters.BlockSection), first = Number, count = Number }
 
 -- Logical pixels.
 local SIZES = { 14, 18, 24, 36, 48, 72 } --: is(SIZES, List(Number))
 local MARGIN, CELL, GLYPH, LABEL, BETWEEN, HINT = 16, 52, 28, 12, 14, 13
 local CHUNK, TRIES = 64, 3
--- Heights of a line, until it's laid out.
+-- The height of a text before it's laid out, relative to its size.
 local HIGH = 1.4
--- How wide the sliders of the axes are at most.
+-- The largest width of the sliders.
 local SLIDER = 560
 
 local View = {}
@@ -75,7 +73,7 @@ local function space() end
 
 local request
 
--- Asks for what is missing, once what is drawn now is done.
+-- Requests what is missing after the current drawing is finished.
 local function soon(self)
 	--: is(self, View)
 	--: returns()
@@ -87,13 +85,13 @@ local function soon(self)
 	end)
 end
 
--- One question after the other, for what was drawn last.
+-- Sends one request at a time, for what was drawn last.
 function request(self)
 	--: is(self, View)
 	--: returns()
 	if self.is_busy or self.is_closed then return end
 	local font, epoch = self.options.font, self.epoch
-	font.set(self.axes, self.features)
+	font.set_axes_and_features(self.axes, self.features)
 	local function done(why)
 		--: is(why, Optional(String))
 		--: returns()
@@ -111,7 +109,7 @@ function request(self)
 			self.wanted_sizes[one.size] = nil
 			if one.epoch ~= epoch then one.tries = 0 end
 			self.is_busy, one.w, one.epoch, one.tries = true, w, epoch, one.tries + 1
-			return font.lay(self.text, one.size, w, function(laid, why)
+			return font.lay_out_text(self.text, one.size, w, function(laid, why)
 				if laid then
 					one.laid, one.stamp = laid, one.stamp + 1
 					self.changes:record_change("size " .. one.size)
@@ -127,15 +125,15 @@ function request(self)
 		local got = {} --: is(got, List(Number))
 		local function more()
 			--: returns()
-			local wanted = min(CHUNK, self.face.characters - first + 1) - #got
+			local wanted = min(CHUNK, self.face.character_count - first + 1) - #got
 			if wanted <= 0 then
 				chunk.glyphs, chunk.stamp = got, chunk.stamp + 1
 				self.changes:record_change("chunk " .. first)
 				return done(nil)
 			end
-			font.characters(first + #got, wanted, function(all, why)
+			font.read_characters(first + #got, wanted, function(all, why)
 				if not all then return done(why) end
-				for _, one in ipairs(all) do got[#got + 1] = one.glyph end
+				for _, one in ipairs(all) do got[#got + 1] = one.character_glyph_id end
 				more()
 			end)
 		end
@@ -144,7 +142,7 @@ function request(self)
 	for key, one in pairs(self.wanted_colors) do
 		self.wanted_colors[key] = nil
 		self.is_busy = true
-		return font.color(one.glyph, one.size, one.color, function(colored)
+		return font.draw_color_glyph(one.glyph, one.size, one.color, function(colored)
 			self.colored[key] = { picture = colored }
 			self.painted[one.glyph] = (self.painted[one.glyph] or 0) + 1
 			self.paintings = self.paintings + 1
@@ -155,13 +153,14 @@ function request(self)
 	end
 end
 
--- A glyph with its origin at x, y, `size` logical pixels per em. centered: in the middle of so much space after x instead. Returns false if it isn't there yet.
+-- Draws a glyph with its origin at x, y, at `size` logical pixels per em. centered: If set, centers it in this width after x instead.
+-- Returns false if the glyph isn't loaded yet.
 local function draw_glyph(self, list, id, x, y, size, centered, dense)
 	--: is(self, View); is(list, display.DisplayList); is(id, Number); is(x, Number); is(y, Number); is(size, Number); is(centered, Optional(Number)); is(dense, Number)
 	--: returns(Boolean)
-	local glyph, ink = self.options.font.glyph(id), self.options.colors().ink
+	local glyph, ink = self.options.font.get_glyph_outline(id), self.options.colors().ink
 	if not glyph then return false end
-	local contours, scale = glyph.contours, size / self.face.units
+	local contours, scale = glyph.contours, size / self.face.units_per_em
 	if not contours then
 		local px = max(1, min(1024, floor(size * dense + 0.5)))
 		local key = ("%d %d %d %d"):format(self.epoch, id, px, ink)
@@ -174,7 +173,7 @@ local function draw_glyph(self, list, id, x, y, size, centered, dense)
 		local picture = known.picture
 		if picture then
 			local w = picture.image.width / dense
-			list:image(picture.image, centered and x + (centered - w) / 2 or x + picture.left / dense, y - picture.top / dense, w, picture.image.height / dense, false)
+			list:image(picture.image, centered and x + (centered - w) / 2 or x + picture.left_px / dense, y - picture.top_px / dense, w, picture.image.height / dense, false)
 		end
 		return true
 	end
@@ -198,7 +197,7 @@ local function new_size(self, size)
 	local one = { size = size, laid = nil, stamp = 0, w = 0, epoch = -1, tries = 0, draw = function() end } --: is(one, Size)
 	one.draw = function(list, w, _, _, status)
 		local laid, is_whole = one.laid, true
-		local glyphs = laid and laid.glyphs or {} --: is(glyphs, List(Number))
+		local glyphs = laid and laid.glyph_positions or {} --: is(glyphs, List(Number))
 		for i = 1, #glyphs, 3 do
 			if not draw_glyph(self, list, glyphs[i] or 0, glyphs[i + 1] or 0, glyphs[i + 2] or 0, size, nil, status.scale or 1) then is_whole = false end
 		end
@@ -222,7 +221,7 @@ local function chunk_at(self, place)
 	return chunk
 end
 
--- args: the place of the character, then what has to be drawn again when it changes.
+-- The first item of args is the index of the character. The others only make it draw again when they change.
 local function new_cell(self)
 	--: is(self, View)
 	--: returns(elements.Draw)
@@ -231,7 +230,7 @@ local function new_cell(self)
 		local chunk = chunk_at(self, place)
 		local id, is_there = chunk.glyphs[place - chunk.first + 1], false
 		if id then
-			local face, scale = self.face, GLYPH / self.face.units
+			local face, scale = self.face, GLYPH / self.face.units_per_em
 			is_there = draw_glyph(self, list, id, 0, (h + (face.ascender + face.descender) * scale) / 2, GLYPH, w, status.scale or 1)
 		end
 		if chunk.epoch ~= self.epoch or not is_there and chunk.tries < TRIES then
@@ -241,7 +240,7 @@ local function new_cell(self)
 	end
 end
 
--- Which rows there are, for so many characters side by side.
+-- Updates the rows for the current number of columns.
 local function rows_of(self)
 	--: is(self, View)
 	--: returns()
@@ -251,12 +250,12 @@ local function rows_of(self)
 		--: returns()
 		rows[#rows + 1], index[key] = key, row
 	end
-	for i, axis in ipairs(self.face.axes) do if not axis.is_hidden and axis.max > axis.min then add("axis " .. axis.tag, { discriminator = "axis", size = 0, section = nil, first = i, count = 0 }) end end
+	for i, axis in ipairs(self.face.variation_axes) do if not axis.is_hidden and axis.max_axis_value > axis.min_axis_value then add("axis " .. axis.axis_tag, { discriminator = "axis", size = 0, section = nil, first = i, count = 0 }) end end
 	for _, size in ipairs(SIZES) do add("size " .. size, { discriminator = "size", size = size, section = nil, first = 0, count = 0 }) end
 	for _, section in ipairs(self.sections) do
 		add("section " .. section.first_character_index, { discriminator = "section", size = 0, section = section, first = section.first_character_index, count = 0 })
-		for at = 0, section.count - 1, self.columns do
-			add("cells " .. section.first_character_index + at, { discriminator = "cells", size = 0, section = section, first = section.first_character_index + at, count = min(self.columns, section.count - at) })
+		for at = 0, section.character_count - 1, self.columns do
+			add("cells " .. section.first_character_index + at, { discriminator = "cells", size = 0, section = section, first = section.first_character_index + at, count = min(self.columns, section.character_count - at) })
 		end
 	end
 	self.keys, self.rows, self.places = rows, index, {}
@@ -280,7 +279,7 @@ local function cell(self, place)
 	--: is(self, View); is(place, Number)
 	--: returns(elements.Element)
 	return elements.create_part("cell " .. place, function()
-		local code = characters.code_point_at_index(self.face.ranges, place)
+		local code = characters.code_point_at_index(self.face.code_point_ranges, place)
 		local colors, words = self.options.colors(), said(self.options.names, code)
 		self.changes:read("over " .. place)
 		local chunk = chunk_at(self, place)
@@ -315,20 +314,20 @@ local function written(value)
 	return ("%g"):format(floor(value * 10 + 0.5) / 10)
 end
 
--- The slider of an axis, with its name before it and where it is behind it.
+-- Returns the slider of an axis between its name and its value.
 local function axis_row(self, axis)
-	--: is(self, View); is(axis, faces.Axis)
+	--: is(self, View); is(axis, faces.VariationAxis)
 	--: returns(elements.Element)
 	self.changes:read("epoch")
-	local value, range = self.axes[axis.tag] or axis.default, axis.max - axis.min
-	local label, widest = axis.name ~= "" and axis.name or axis.tag, "" --: is(widest, String)
-	for _, one in ipairs(self.face.axes) do
-		local name = one.name ~= "" and one.name or one.tag
+	local value, range = self.axes[axis.axis_tag] or axis.default_axis_value, axis.max_axis_value - axis.min_axis_value
+	local label, widest = axis.axis_name ~= "" and axis.axis_name or axis.axis_tag, "" --: is(widest, String)
+	for _, one in ipairs(self.face.variation_axes) do
+		local name = one.axis_name ~= "" and one.axis_name or one.axis_tag
 		if #name > #widest then widest = name end
 	end
 	local bar = { id = "axis", label = label, is_idle_hidden = function() return false end, list_items = function()
-		return { { discriminator = "text", id = "name", text = label, widest = widest, min_toolbar_width_px = nil }, { discriminator = "slider", id = "value", label = label, width_px = nil, value = function() return (value - axis.min) / range end, text = function() return written(value) end,
-			set = function(part) self.options.set_axis(axis.tag, axis.min + part * range) end, tip = nil, on_pointer_leave = nil, min_toolbar_width_px = nil }, { discriminator = "text", id = "said", text = written(value), widest = written(-axis.max - 0.1), min_toolbar_width_px = nil } }
+		return { { discriminator = "text", id = "name", text = label, widest = widest, min_toolbar_width_px = nil }, { discriminator = "slider", id = "value", label = label, width_px = nil, value = function() return (value - axis.min_axis_value) / range end, text = function() return written(value) end,
+			set = function(part) self.options.set_axis(axis.axis_tag, axis.min_axis_value + part * range) end, tip = nil, on_pointer_leave = nil, min_toolbar_width_px = nil }, { discriminator = "text", id = "said", text = written(value), widest = written(-axis.max_axis_value - 0.1), min_toolbar_width_px = nil } }
 	end } --: is(bar, toolbars.Toolbar)
 	return toolbars.create_toolbar_element(bar, { person = self.options.person, colors = self.options.controls(), width_px = max(200, min(SLIDER, self.w - 2 * MARGIN)), run = function() end, on_hovered_tip_changed = function() end, wheel = function() end })
 end
@@ -342,7 +341,7 @@ local function item(self, key)
 		if not row then return { discriminator = "drawing", w = 0, h = 0, draw = space, args = {} } end
 		local section = row.section
 		if row.discriminator == "axis" then
-			local axis = self.face.axes[row.first]
+			local axis = self.face.variation_axes[row.first]
 			if not axis then return { discriminator = "drawing", w = 0, h = 0, draw = space, args = {} } end
 			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, children = { axis_row(self, axis), { discriminator = "drawing", key = "below", w = 0, h = 4, draw = space, args = {} } } } } }
 		elseif row.discriminator == "size" then
@@ -355,13 +354,13 @@ local function item(self, key)
 			local laid = one.laid
 			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, is = { role = "img", name = ("%s, %d px"):format(self.text, row.size) }, children = {
 				text(self, "label", ("%d px"):format(row.size), LABEL, colors.secondary_text_color),
-				{ discriminator = "drawing", key = "sample", w = 0, h = ceil(laid and laid.height or row.size * HIGH), draw = one.draw, args = { colors.ink, one.stamp, self.epoch, self.paintings }, parted = true },
+				{ discriminator = "drawing", key = "sample", w = 0, h = ceil(laid and laid.height_px or row.size * HIGH), draw = one.draw, args = { colors.ink, one.stamp, self.epoch, self.paintings }, parted = true },
 				{ discriminator = "drawing", key = "below", w = 0, h = BETWEEN, draw = space, args = {} },
 			} } } }
 		elseif row.discriminator == "section" and section then
-			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, is = { role = "heading", name = section.name }, children = {
+			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, is = { role = "heading", name = section.section_block_name }, children = {
 				{ discriminator = "drawing", key = "above", w = 0, h = BETWEEN, draw = space, args = {} },
-				text(self, "name", section.name, HINT + 1, colors.ink), text(self, "count", section.count == 1 and "1 character" or ("%d characters"):format(section.count), LABEL, colors.secondary_text_color),
+				text(self, "name", section.section_block_name, HINT + 1, colors.ink), text(self, "count", section.character_count == 1 and "1 character" or ("%d characters"):format(section.character_count), LABEL, colors.secondary_text_color),
 			} } } }
 		end
 		local cells = {} --: is(cells, List(elements.Element))
@@ -380,7 +379,7 @@ function View:element(key)
 		return #self.keys
 	end, key_at = function(index) return self.keys[index] end, index_of = function(name) return self.places[name], self.places[name] ~= nil end, name = function(name) return name end }
 	--: is(source, controls.Source)
-	local own = { discriminator = "view", key = key, bar = self.bar, source = source, item = function(name) return item(self, name) end, is = { role = "document", name = self.face.family, focusable = true },
+	local own = { discriminator = "view", key = key, bar = self.bar, source = source, item = function(name) return item(self, name) end, is = { role = "document", name = self.face.family_name, focusable = true },
 		fill = { leading_space_px = MARGIN, tail = MARGIN, find_item_delta_for_key = ROWS.find_item_delta_for_key, fill = function(items, room, index, offset)
 			self.w = room.w
 			local columns = max(1, floor((room.w - 2 * MARGIN) / CELL))
@@ -421,39 +420,42 @@ function View:set(axes, features)
 	again(self)
 end
 
+-- Call this after the font has selected another face.
 function View:set_face(face)
-	--: is(face, faces.Face)
+	--: is(face, faces.FaceDescription)
 	--: returns()
 	self.face, self.chunks, self.over, self.axes, self.features = face, {}, nil, {}, {}
 	for _, one in ipairs(self.sizes) do one.laid = nil end
-	self.sections = characters.sections(face.ranges, self.options.names.blocks)
+	self.sections = characters.list_block_sections(face.code_point_ranges, self.options.names.blocks)
 	rows_of(self)
 	self.changes:record_change("rows")
 	again(self)
 end
 
+-- Returns why the font can't be drawn, or nil.
 function View:get_error_message()
 	--: returns(Optional(String))
 	self.changes:read("")
 	return self.why
 end
 
+-- Also closes the font.
 function View:close()
 	self.is_closed = true
-	self.options.font.close()
+	self.options.font.close_font()
 end
 
-function M.new(o)
+function M.create_font_view(o)
 	--: is(o, Options)
 	--: returns(View)
-	local self = setmetatable({ options = o, face = o.face, text = o.face.sample, bar = bars.new(), changes = changes.new(), searched = nil, has_fixed_size = nil, sections = characters.sections(o.face.ranges, o.names.blocks), columns = 16, epoch = 0, w = 600, axes = {}, features = {},
+	local self = setmetatable({ options = o, face = o.face, text = o.face.sample_text, bar = bars.new(), changes = changes.new(), searched = nil, has_fixed_size = nil, sections = characters.list_block_sections(o.face.code_point_ranges, o.names.blocks), columns = 16, epoch = 0, w = 600, axes = {}, features = {},
 		sizes = {}, chunks = {}, wanted_sizes = {}, wanted_chunks = {}, wanted_colors = {}, colored = {}, painted = {}, paintings = 0, drawn = weak_map(), keys = {}, rows = {}, places = {}, over = nil, why = nil, own = nil,
 		is_busy = false, is_waiting = false, is_closed = false, draw_cell = space }, View)
 	--: is(self.searched, Optional(searching.Searched)); is(self.has_fixed_size, Optional(Boolean))
 	--: is(self.axes, Map(String, Number)); is(self.features, Map(String, Number)); is(self.sizes, List(Size)); is(self.chunks, Map(Number, Chunk)); is(self.wanted_sizes, Map(Number, Number)); is(self.wanted_chunks, Map(Number, Chunk))
-	--: is(self.wanted_colors, Map(String, { glyph = Number, size = Number, color = Number })); is(self.colored, Map(String, { picture = Optional(readings.Colored) }))
+	--: is(self.wanted_colors, Map(String, { glyph = Number, size = Number, color = Number })); is(self.colored, Map(String, { picture = Optional(readings.ColorGlyphImage) }))
 	--: is(self.painted, Map(Number, Number))
-	--: is(self.drawn, Map(readings.Glyph, Drawn)); is(self.keys, List(String)); is(self.rows, Map(String, Row)); is(self.places, Map(String, Number))
+	--: is(self.drawn, Map(readings.GlyphOutline, Drawn)); is(self.keys, List(String)); is(self.rows, Map(String, Row)); is(self.places, Map(String, Number))
 	--: is(self.over, Optional(Number)); is(self.why, Optional(String)); is(self.own, Optional(elements.Element)); is(self.draw_cell, elements.Draw)
 	for i, size in ipairs(SIZES) do self.sizes[i] = new_size(self, size) end
 	self.draw_cell = new_cell(self)

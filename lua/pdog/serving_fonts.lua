@@ -75,7 +75,7 @@ function M.new(o)
 	end
 	-- Tells one of the two, later. then_(font, face, its text, close): close() comes before what is told, as the font can't be used after it.
 	local function with_face(file, index, steps, lost, then_)
-		--: is(file, files.File); is(index, Number); is(steps, results.OperationSequence); is(lost, Function({ results.ErrorResult }, {})); is(then_, Function({ readings.Font, faces.Face, String, Function({}, {}) }, {}))
+		--: is(file, files.File); is(index, Number); is(steps, results.OperationSequence); is(lost, Function({ results.ErrorResult }, {})); is(then_, Function({ readings.OpenedFont, faces.FaceDescription, String, Function({}, {}) }, {}))
 		--: returns()
 		line.waits[#line.waits + 1] = function()
 			local function over()
@@ -95,21 +95,21 @@ function M.new(o)
 				return lost({ discriminator = "stopped" })
 			end
 			if not path then return fail("it can't be read here") end
-			o.reader.open(path, function(font, why)
+			o.reader.open_font_file(path, function(font, why)
 				if not font then return fail(why or "it can't be read") end
 				local own = font
 				local function close()
 					--: returns()
-					own.close()
+					own.close_font()
 					over()
 				end
-				if index % 1 ~= 0 or index < 1 or index > own.faces then
-					own.close()
+				if index % 1 ~= 0 or index < 1 or index > own.face_count then
+					own.close_font()
 					return fail("there's no such font in this file")
 				end
-				own.face(index, function(face, trouble, text)
+				own.select_face(index, function(face, trouble, text)
 					if face and text then return then_(own, face, text, close) end
-					own.close()
+					own.close_font()
 					fail(trouble or "it can't be read")
 				end)
 			end)
@@ -124,12 +124,12 @@ function M.new(o)
 				--: is(all, List(String))
 				--: returns()
 				local sections = {} --: is(sections, List(views.Section))
-				for i, one in ipairs(characters.sections(face.ranges, o.names().blocks)) do sections[i] = { name = one.name, first = one.first_character_index, count = one.count } end
-				local out = { faces = font.faces, names = all, face = text, sections = sections } --: is(out, views.FontDescription)
+				for i, one in ipairs(characters.list_block_sections(face.code_point_ranges, o.names().blocks)) do sections[i] = { name = one.section_block_name, first = one.first_character_index, count = one.character_count } end
+				local out = { faces = font.face_count, names = all, face = text, sections = sections } --: is(out, views.FontDescription)
 				close()
 				told(results.success(out))
 			end
-			if font.faces > 1 then font.names(tell) else tell({}) end
+			if font.face_count > 1 then font.read_face_names(tell) else tell({}) end
 		end)
 		return steps.operation
 	end, names = function(wanted, told)
@@ -141,9 +141,9 @@ function M.new(o)
 	end, letters = function(file, told)
 		local steps = results.create_operation_sequence()
 		with_face(file, 1, steps, told, function(font, face, _, close)
-			letters.outlined(font, face, function(placed, bounds, colored_id)
-				local out = { text = colored_id and face.letters or "", path = "", left = 0, top = 0, width = 0, height = 0 } --: is(out, views.Letters)
-				if placed and bounds then out = { text = face.letters, path = path_of_letters(placed, letters.SIZE / face.units), left = bounds.x0, top = bounds.y0, width = bounds.x1 - bounds.x0, height = bounds.y1 - bounds.y0 } end
+			letters.lay_out_sample_letters(font, face, function(placed, bounds, colored_id)
+				local out = { text = colored_id and face.sample_letters or "", path = "", left = 0, top = 0, width = 0, height = 0 } --: is(out, views.Letters)
+				if placed and bounds then out = { text = face.sample_letters, path = path_of_letters(placed, letters.PIXELS_PER_EM / face.units_per_em), left = bounds.x0, top = bounds.y0, width = bounds.x1 - bounds.x0, height = bounds.y1 - bounds.y0 } end
 				close()
 				told(results.success(out))
 			end)

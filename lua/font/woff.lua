@@ -1,6 +1,4 @@
--- WOFF 1.0 files (https://www.w3.org/TR/WOFF/): a font file whose tables are each compressed with zlib.
---
---   woff.read(bytes, inflate) -> the font file in them, or nil and why. inflate: inflate(memory)
+-- Unpacks WOFF 1.0 files (https://www.w3.org/TR/WOFF/), in which each table of a font is compressed with zlib.
 local font_file = require("text.font_file")
 local inflate = require("inflate")
 local memories = require("bind.memory")
@@ -8,10 +6,11 @@ local memories = require("bind.memory")
 local M = {}
 
 local HEADER, ENTRY = 44, 20
--- What all tables may be together (bytes), and how many there may be.
+-- Limits for the size of all tables together, in bytes, and for their number.
 local MOST, MOST_TABLES = 2 ^ 28, 4096
 
-function M.read(bytes, inflater)
+-- Returns the bytes of the font file, or nil and an error message.
+function M.unpack_woff(bytes, inflater)
 	--: is(bytes, memories.View); is(inflater, inflate.inflate)
 	--: returns(Optional(String), Optional(String))
 	local number = font_file.number

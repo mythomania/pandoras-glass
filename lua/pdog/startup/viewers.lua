@@ -340,7 +340,7 @@ return function(o)
 		-- Only reached where models can't be drawn, or this one can't.
 		avatar_ways.shown,
 		also.new(data_way, { alternative_views = { card, chat }, return_action_id = "as_structure" }),
-		require("pdog.viewers.metadata")({ reading = metadata, read_font = require("font.font_metadata").new({ reader = sys.font_reader, path_from_address = on_disk.path_of, names = o.character_names }), data = data_way, set = properties_set and properties_set.of }),
+		require("pdog.viewers.metadata")({ reading = metadata, read_font = require("font.font_metadata").create_font_metadata_reader({ reader = sys.font_reader, path_from_address = on_disk.path_of, get_character_names = o.character_names }), data = data_way, set = properties_set and properties_set.of }),
 		weights_ways.asked,
 		avatar_ways.asked,
 		executable_ways.asked,

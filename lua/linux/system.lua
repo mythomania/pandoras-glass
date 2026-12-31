@@ -481,7 +481,7 @@ return function(opts)
 		},
 		sound_output_device = output,
 		pdf_support = require("pdf.open_pdf")({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
-		font_reader = require("font.font_reader").new({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms }),
+		font_reader = require("font.font_reader").create_font_reader({ start_sandboxed_process = start, files = on_disk, memory = memory, program_folder_path = opts.root, schedule = socket.schedule, now_ms = process.now_ms }),
 		user_font_folder_path = path.join(base("data"), "fonts"),
 		open_video = media.open_film,
 		open_image_source = media.open_picture,
