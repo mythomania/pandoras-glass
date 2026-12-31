@@ -151,7 +151,7 @@ return function(o, of)
 			local all, i = number_of(item)
 			local own = item and item.thing
 			if item and own then return own.versioned_address .. " " .. own.type_name .. " " .. item.mark end
-			return item and all and all.mark(i) .. " " .. item.mark or nil
+			return item and all and i > 0 and all.mark(i) .. " " .. item.mark or nil
 		end, name = function(key)
 			local item = items[key]
 			return item and item.called or called_then[key] or key
