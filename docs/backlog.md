@@ -389,6 +389,9 @@ might as well think carefully about it".
 - **On a phone alone,** with the computer off: Termux, by the user's answer "no and termux".
 - **An LLM app** that isn't bound to one program: "VERY difficult to design". Nothing of SillyTavern in particular goes in, except reading its files.
 - **Files of proprietary programs,** converted by those programs where the person has them.
+- **Profiler traces** of the tools that people actually use: "profiler traces for various formats", "browsers, qml, gdb, tools people actually use, etc". What gdb is
+  meant to contribute is open, as it's a debugger and makes no profiles. Formats to look at first, the assistant's list, not checked: Chrome's performance traces and
+  `.cpuprofile`, Firefox Profiler, `qmlprofiler`, `perf`, pprof, Callgrind, heaptrack.
 
 ## LuaJIT
 
