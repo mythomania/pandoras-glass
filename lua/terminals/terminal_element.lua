@@ -809,7 +809,7 @@ local function layer()
 	local made = { boxes = {}, draw = function() end }
 	--: is(made, Layer)
 	made.draw = function(list)
-		for _, box in ipairs(made.boxes) do list:shape({ x = box.x, y = box.y, w = box.w, h = box.h }, { discriminator = "picture", image = box.image, x = box.own_x, y = box.own_y, w = box.own_w, h = box.own_h }) end
+		for _, box in ipairs(made.boxes) do list:shape({ x = box.x, y = box.y, width = box.w, height = box.h }, { discriminator = "picture", image = box.image, x = box.own_x, y = box.own_y, width = box.own_w, height = box.own_h }) end
 	end
 	return made
 end

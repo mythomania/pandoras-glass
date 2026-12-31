@@ -557,7 +557,7 @@ return function(outside, start)
 			return place and on_disk.folder_address_from_path(reach, place == "" and "/" or place)
 		end, picture_of = function(list, w, h) 
 			local surface = picture_of(list, w, h, 1)
-			local image = { pixels = surface.px, width = surface.w, height = surface.h } --: is(image, pixel_images.PixelImage)
+			local image = { pixels = surface.pixels, width = surface.width, height = surface.height } --: is(image, pixel_images.PixelImage)
 			return image
 		end })
 

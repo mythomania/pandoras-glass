@@ -26,8 +26,8 @@ local floor, ceil, min, max, sqrt, abs, huge = math.floor, math.ceil, math.min, 
 --: local Affine = harfbuzz.Affine
 --: local Contour = harfbuzz.Contour
 --: local Painter = painters.Painter
---: FilledShape = { x = Optional(Number), y = Optional(Number), w = Optional(Number), h = Optional(Number), corner_radius = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)) }
---: Shape = { x = Optional(Number), y = Optional(Number), w = Optional(Number), h = Optional(Number), corner_radius = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)), border = Optional(OneOf(Number, List(Number))), hole = Optional(FilledShape) }
+--: FilledShape = { x = Optional(Number), y = Optional(Number), width = Optional(Number), height = Optional(Number), corner_radius = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)) }
+--: Shape = { x = Optional(Number), y = Optional(Number), width = Optional(Number), height = Optional(Number), corner_radius = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)), border = Optional(OneOf(Number, List(Number))), hole = Optional(FilledShape) }
 --: local Place = painters.ContentPlacement
 
 --: extends(Shape, FilledShape)
@@ -49,7 +49,7 @@ end
 local function box_of(shape)
 	--: is(shape, FilledShape)
 	--: returns(covers.RoundedBox)
-	local x, y, w, h = shape.x, shape.y, shape.w, shape.h
+	local x, y, w, h = shape.x, shape.y, shape.width, shape.height
 	if not (x and y and w and h) then error("a shape needs x, y, w and h, or a path", 0) end
 	local r, corners = shape.corner_radius or 0, shape.corners
 	return { x0 = x, y0 = y, x1 = x + w, y1 = y + h, corners = corners or r > 0 and { r, r, r, r, r, r, r, r } or nil }
@@ -113,7 +113,7 @@ function M.inset_box(shape, by)
 		if by < 0 and v < grown then grown = grown * (1 + (v / grown - 1) ^ 3) end
 		corners[i] = max(0, v + grown)
 	end
-	return { x = b.x0 + by, y = b.y0 + by, w = b.x1 - b.x0 - 2 * by, h = b.y1 - b.y0 - 2 * by, corners = corners, blur = shape.blur }
+	return { x = b.x0 + by, y = b.y0 + by, width = b.x1 - b.x0 - 2 * by, height = b.y1 - b.y0 - 2 * by, corners = corners, blur = shape.blur }
 end
 
 -- A quarter of an ellipse as a cubic curve.
@@ -157,7 +157,7 @@ function M.create_outline_coverage(on, contours, by, x0, y0, x1, y1)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: returns(covers.Coverage)
 	local a, b, c, d = affines.transform_bounds(by, x0, y0, x1, y1)
-	return on.cover:create_outline(contours, by, max(0, floor(a)), max(on.y0, floor(b)), min(on.w, ceil(c)), min(on.y1, ceil(d)))
+	return on.cover:create_outline(contours, by, max(0, floor(a)), max(on.y0, floor(b)), min(on.width, ceil(c)), min(on.y1, ceil(d)))
 end
 
 local function straight(by)
@@ -275,13 +275,13 @@ local function put(paint, place)
 	local snap = place.pixel_alignment
 	if paint.discriminator == "steps" and snap then
 		local k, x, y = snap.scale, round((snap.origin_x + paint.x) * snap.scale), round((snap.origin_y + paint.y) * snap.scale)
-		local there = { discriminator = "steps", image_pyramid = paint.image_pyramid, number = paint.number, x = x, y = y, w = round((snap.origin_x + paint.x + paint.w) * k) - x,
-			h = round((snap.origin_y + paint.y + paint.h) * k) - y, visible_source_box = paint.visible_source_box, scaling = paint.scaling }
+		local there = { discriminator = "steps", image_pyramid = paint.image_pyramid, number = paint.number, x = x, y = y, width = round((snap.origin_x + paint.x + paint.width) * k) - x,
+			height = round((snap.origin_y + paint.y + paint.height) * k) - y, visible_source_box = paint.visible_source_box, scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	elseif paint.discriminator == "planes" and snap then
 		local k, x, y = snap.scale, round((snap.origin_x + paint.x) * snap.scale), round((snap.origin_y + paint.y) * snap.scale)
-		local there = { discriminator = "planes", planes = paint.planes, next_planes = paint.next_planes, x = x, y = y, w = round((snap.origin_x + paint.x + paint.w) * k) - x, h = round((snap.origin_y + paint.y + paint.h) * k) - y,
+		local there = { discriminator = "planes", planes = paint.planes, next_planes = paint.next_planes, x = x, y = y, width = round((snap.origin_x + paint.x + paint.width) * k) - x, height = round((snap.origin_y + paint.y + paint.height) * k) - y,
 			scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
@@ -289,9 +289,9 @@ local function put(paint, place)
 		-- Whole pixels, so that a picture in its original size isn't resampled.
 		local k, x, y, w, h = snap.scale, round((snap.origin_x + paint.x) * snap.scale), round((snap.origin_y + paint.y) * snap.scale), 0, 0
 		if paint.is_tiled and not paint.nine_slice_insets then
-			w, h = paint.w * k, paint.h * k
+			w, h = paint.width * k, paint.height * k
 		else
-			w, h = round((snap.origin_x + paint.x + paint.w) * k) - x, round((snap.origin_y + paint.y + paint.h) * k) - y
+			w, h = round((snap.origin_x + paint.x + paint.width) * k) - x, round((snap.origin_y + paint.y + paint.height) * k) - y
 		end
 		local sides, wide = paint.nine_slice_border_widths, nil
 		if sides then
@@ -299,7 +299,7 @@ local function put(paint, place)
 			--: is(wide, List(Number))
 			for i, v in ipairs(sides) do wide[i] = edge(v * k) end
 		end
-		local there = { discriminator = "picture", image = paint.image, x = x, y = y, w = w, h = h, is_tiled = paint.is_tiled, nine_slice_insets = paint.nine_slice_insets, nine_slice_border_widths = wide, scaling = paint.scaling }
+		local there = { discriminator = "picture", image = paint.image, x = x, y = y, width = w, height = h, is_tiled = paint.is_tiled, nine_slice_insets = paint.nine_slice_insets, nine_slice_border_widths = wide, scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	end

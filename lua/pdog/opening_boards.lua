@@ -248,7 +248,7 @@ function M.new(o)
 				local function draw()
 					--: returns(Boolean)
 					list = display.new()
-					list:shape({ x = 0, y = 0, w = wide, h = high }, 0xffffffff)
+					list:shape({ x = 0, y = 0, width = wide, height = high }, 0xffffffff)
 					return painter.draw(list, board, x, y, scale, { x = x, y = y, w = w, h = h }, look)
 				end
 				if draw() then return end

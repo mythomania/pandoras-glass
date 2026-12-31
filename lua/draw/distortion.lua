@@ -11,7 +11,7 @@
 local abs, ceil, floor, huge, log, max, min = math.abs, math.ceil, math.floor, math.huge, math.log, math.max, math.min
 
 -- by: how many times larger than the content it's drawn. x, y: which of its own pixels is the first; w, h: how many it has. left to bottom: where the cells that use it are
---: DistortionLevel = { scale = Number, x = Number, y = Number, w = Number, h = Number, left = Number, top = Number, right = Number, bottom = Number }
+--: DistortionLevel = { scale = Number, x = Number, y = Number, width = Number, height = Number, left = Number, top = Number, right = Number, bottom = Number }
 -- x, y: the top left of the first cell. across, down: how many cells there are. us, vs: the points of the content at their corners, row by row, across + 1 each. which: the index of the level of each cell; 0: it shows nothing
 --: Distortion = { x = Number, y = Number, cell_size = Number, column_count = Number, row_count = Number, corner_us = List(Number), corner_vs = List(Number), level_index_by_cell = List(Number), levels = List(DistortionLevel) }
 --: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
@@ -82,7 +82,7 @@ return function(at, content, x0, y0, x1, y1, is_coarse)
 		local box, by = boxes[k], 2 ^ k
 		if box then
 			local x, y = floor((box[1] or 0) * by) - MARGIN, floor((box[2] or 0) * by) - MARGIN
-			levels[#levels + 1] = { scale = by, x = x, y = y, w = ceil((box[3] or 0) * by) + MARGIN - x, h = ceil((box[4] or 0) * by) + MARGIN - y,
+			levels[#levels + 1] = { scale = by, x = x, y = y, width = ceil((box[3] or 0) * by) + MARGIN - x, height = ceil((box[4] or 0) * by) + MARGIN - y,
 				left = x0 + (box[5] or 0) * CELL_SIZE, top = y0 + (box[6] or 0) * CELL_SIZE, right = x0 + (box[7] or 0) * CELL_SIZE, bottom = y0 + (box[8] or 0) * CELL_SIZE }
 			numbers[k] = #levels
 		end

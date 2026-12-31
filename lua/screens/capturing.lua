@@ -12,7 +12,7 @@
 local pixel_images = require("draw.pixel_image")
 local results = require("results")
 
---: ScreenRectangle = { x = Number, y = Number, w = Number, h = Number }
+--: ScreenRectangle = { x = Number, y = Number, width = Number, height = Number }
 --: ScreenImage = { image = pixel_images.PixelImage, screen_name = Optional(String), logical_rectangle = Optional(ScreenRectangle) }
 --: ScreenCapture = { screen_images = List(ScreenImage) }
 --: CaptureRequest = { capture_source = String, includes_pointer = Boolean }

@@ -37,8 +37,8 @@ local HALVES, BITS, PAIR, SHARES = 0x400040, 7, 0xff00ff, scalings.INTEGER_WEIGH
 -- A picture in steps, as implemented by image.tiled_image's Viewer and Stepped. is_animated: it's soon replaced by another one, so it's drawn as requested at once, or it would flicker.
 --: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = changes.Changes, request_visible_tiles = Function({ steps.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ steps.Tile }, { Optional(pixel_images.PixelImage) }) }
 -- x to h: the box of the whole picture. seen: the part of it that can be visible at any position, in its own pixels. number: the index if there are several pictures
---: ImagePyramidPaint = { discriminator = "steps", image_pyramid = ImagePyramid, number = Number, x = Number, y = Number, w = Number, h = Number, visible_source_box = Optional(steps.Box), scaling = Optional(Scaling) }
---: ScaledImagePaint = { discriminator = "picture", image = pixel_images.PixelImage, has_unreadable_pixels = Optional(Boolean), x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
+--: ImagePyramidPaint = { discriminator = "steps", image_pyramid = ImagePyramid, number = Number, x = Number, y = Number, width = Number, height = Number, visible_source_box = Optional(steps.Box), scaling = Optional(Scaling) }
+--: ScaledImagePaint = { discriminator = "picture", image = pixel_images.PixelImage, has_unreadable_pixels = Optional(Boolean), x = Number, y = Number, width = Number, height = Number, scaling = Optional(Scaling) }
 -- is_on_card: the image's pixels aren't here, so it can't be halved.
 -- What cells are cached for: an image or a picture in steps.
 --: CellSource = {}
@@ -59,7 +59,7 @@ Scaler.__index = Scaler
 -- A tile's pixels with a margin. has: a bit mask of the neighbors that were available
 --: ImageWithMargin = { image = pixel_images.PixelImage, edge = Number, has = Number }
 -- images: the numbers of the images it was calculated from
---: Cell = { is_opaque = Boolean, px = Pixels, images = List(Number), used = Number }
+--: Cell = { is_opaque = Boolean, pixels = Pixels, images = List(Number), used = Number }
 -- The cached cells of one picture. They're shared by maps that only differ by a translation in whole pixels.
 --: Grid = { by = Affine, scaling = Scaling, cells = Map(Number, Cell) }
 
@@ -188,8 +188,8 @@ function Scaler:plan(paint, by, where)
 	--: is(of, Optional(ImagePyramid)); is(image, Optional(pixel_images.PixelImage)); is(seen, Optional(steps.Box))
 	if paint.discriminator == "steps" then of, seen = paint.image_pyramid, paint.visible_source_box else image = paint.image end
 	local width, height = of and of.width or image and image.width or 0, of and of.height or image and image.height or 0
-	if width <= 0 or height <= 0 or paint.w <= 0 or paint.h <= 0 then return nil end
-	local across, down = width / paint.w, height / paint.h
+	if width <= 0 or height <= 0 or paint.width <= 0 or paint.height <= 0 then return nil end
+	local across, down = width / paint.width, height / paint.height
 	local map = { a = by.a * across, b = by.b * down, c = by.c * across, d = by.d * down, e = (by.e - paint.x) * across, f = (by.f - paint.y) * down }
 	--: is(map, Affine)
 	local forth = affines.invert(map)
@@ -646,7 +646,7 @@ function CachedRows:find(column, row)
 		if not grid.cells[number] then scaler.count = scaler.count + 1 end
 		local all = 0xffffffff
 		for i = 0, CELL * CELL - 1 do all = band(all, px:get(i)) end
-		local cell = { is_opaque = rshift(all, 24) == 255, px = px, images = images, used = scaler.clock }
+		local cell = { is_opaque = rshift(all, 24) == 255, pixels = px, images = images, used = scaler.clock }
 		--: is(cell, Cell)
 		grid.cells[number] = cell
 		return cell
@@ -683,7 +683,7 @@ function CachedRows:write_row(y, out, x0, x1)
 		end
 		self.is_opaque = self.is_opaque and cell.is_opaque
 		local from, to = max(x0, left + column * CELL), min(x1, left + (column + 1) * CELL)
-		out:copy(from, cell.px, line * CELL + from - left - column * CELL, to - from)
+		out:copy(from, cell.pixels, line * CELL + from - left - column * CELL, to - from)
 	end
 end
 

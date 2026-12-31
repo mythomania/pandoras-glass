@@ -768,10 +768,10 @@ local function draw_page(self, page, list, w, h, status)
 		local from, to = selected_on(self, page, #known.letters.codes)
 		mark(from, to, SELECTED)
 	end
-	list:shape({ x = 0, y = 0, w = w, h = h, corner_radius = 0, border = 1 }, EDGE)
+	list:shape({ x = 0, y = 0, width = w, height = h, corner_radius = 0, border = 1 }, EDGE)
 end
 
-local function ring(list, w, h, args, status) if status.focused and status.is_focused_by_keyboard then list:shape({ x = -2, y = -2, w = w + 4, h = h + 4, corner_radius = 3, border = 2 }, args[1] or 0xFF3584E4) end end
+local function ring(list, w, h, args, status) if status.focused and status.is_focused_by_keyboard then list:shape({ x = -2, y = -2, width = w + 4, height = h + 4, corner_radius = 3, border = 2 }, args[1] or 0xFF3584E4) end end
 --: is(ring, elements.Draw)
 
 local function item(self, key)

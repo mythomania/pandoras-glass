@@ -25,5 +25,5 @@ return function(s, list, changed, scale, glyphs, is_translucent)
 		end
 		list:draw_on_surface(s, 0, 0, scale, glyphs)
 	end
-	raster.set_clip(s, 0, 0, s.w, s.h)
+	raster.set_clip(s, 0, 0, s.width, s.height)
 end

@@ -148,7 +148,7 @@ local function take_all(o, with_pointer, told)
 				local x, y = 0, 0
 				local id = conn:new_id(function(event, content)
 					if event == 0 then x, y = read_i32(content, 0), read_i32(content, 4) -- logical_position
-					elseif event == 1 then output.logical = { x = x, y = y, w = read_i32(content, 0), h = read_i32(content, 4) } end -- logical_size, which comes after it
+					elseif event == 1 then output.logical = { x = x, y = y, width = read_i32(content, 0), height = read_i32(content, 4) } end -- logical_size, which comes after it
 				end)
 				conn:send(places_id, 1, u32(id) .. u32(output.id)) -- get_xdg_output
 			end
@@ -222,7 +222,7 @@ function M.capturing(connect, shared_memory, memory)
 			for _, one in ipairs(outputs) do
 				local picture = one.picture
 				if picture then
-					local place = one.logical or { x = one.x, y = one.y, w = picture.width / one.scale, h = picture.height / one.scale } --: is(place, capturing.ScreenRectangle)
+					local place = one.logical or { x = one.x, y = one.y, width = picture.width / one.scale, height = picture.height / one.scale } --: is(place, capturing.ScreenRectangle)
 					parts[#parts + 1] = { image = picture, screen_name = one.name, logical_rectangle = place }
 				end
 			end

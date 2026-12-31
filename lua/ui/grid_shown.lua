@@ -296,7 +296,7 @@ local function draw_value(list, known, m, colors, value, look, column, text, x, 
 		local own, top = display.new(), y + down_in(m, look, h, whole.height)
 		draw_text(own, whole, x + m.gap, top, color, is_old or look.is_slanted == true, is_bold and m.again or 0, halo)
 		if top + whole.height <= y + h then return list:group(own, {}) end
-		return list:group(own, { clip_shape = { x = x, y = y, w = w, h = h } })
+		return list:group(own, { clip_shape = { x = x, y = y, width = w, height = h } })
 	end
 	local line_high = 2 * (m.line / 2 - m.pad)
 	draw_text(list, layout, at, y + down_in(m, look, h, line_high) + line_high / 2 + m.base - base_of(layout), color, is_old or look ~= nil and look.is_slanted == true, is_bold and m.again or 0, halo)
@@ -553,7 +553,7 @@ local function draw_cells(self, list, region, is_focused)
 						list:fill(left, up, wide, high, colors.solid)
 						local clipped = display.new()
 						clipped:text(layout, left + m.gap, up + m.line * 0.17, colors.ink)
-						list:group(clipped, { clip_shape = { x = left, y = up, w = wide, h = high } })
+						list:group(clipped, { clip_shape = { x = left, y = up, width = wide, height = high } })
 						return list:round_rect(left, up, wide, high, 2, nil, is_focused and 2 or 1, is_focused and colors.accent or thin(colors.ink, 0.4))
 					end
 					list:round_rect(place(x, w) - 1, top - 1, w + 1, h + 1, 2, nil, is_focused and 2 or 1, is_focused and colors.accent or thin(colors.ink, 0.4))

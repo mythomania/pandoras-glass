@@ -70,7 +70,7 @@ local function without_hole(list, box)
 	--: is(list, display.DisplayList); is(box, Stand)
 	--: returns(display.DisplayList)
 	local new = display.new()
-	new:group(list, { clip_shape = { x = -FAR, y = -FAR, w = 2 * FAR, h = 2 * FAR, hole = { x = box.x, y = box.y, w = box.w, h = box.h } } })
+	new:group(list, { clip_shape = { x = -FAR, y = -FAR, width = 2 * FAR, height = 2 * FAR, hole = { x = box.x, y = box.y, width = box.w, height = box.h } } })
 	return new
 end
 
@@ -218,7 +218,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		for _, stand in ipairs(standing.windows) do
 			local inside = mine_of(stand)
 			local list = inside and inside.list()
-			if list then all:group(list, { translation_xy = { stand.x, stand.y }, clip_rect = { x = 0, y = 0, w = stand.w, h = stand.h } }) end
+			if list then all:group(list, { translation_xy = { stand.x, stand.y }, clip_rect = { x = 0, y = 0, width = stand.w, height = stand.h } }) end
 		end
 		shown = all
 		return all
@@ -287,7 +287,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 				for _, one in ipairs(all) do if (one[1] or 0) < (one[3] or 0) and (one[2] or 0) < (one[4] or 0) then seen[#seen + 1] = one end end
 				if not hole.is_in then return list, seen end
 				local out = display.new()
-				out:group(list, { clip_shape = { x = 0, y = 0, w = inside.win.w / s, h = inside.win.h / s, hole = { x = hole.x - r, y = hole.y - r, w = 2 * r, h = 2 * r, corner_radius = r } } })
+				out:group(list, { clip_shape = { x = 0, y = 0, width = inside.win.w / s, height = inside.win.h / s, hole = { x = hole.x - r, y = hole.y - r, width = 2 * r, height = 2 * r, corner_radius = r } } })
 				return out, seen
 			end }
 		--: is(overlay, shows.Overlay)
@@ -420,7 +420,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		lens:draw_frame(all)
 		local out = display.new()
 		-- Some desktops show it beyond its screen, where the window on the next one is as well.
-		out:group(all, { translation_xy = { -x, -y }, clip_rect = { x = screen.x, y = screen.y, w = screen.w, h = screen.h } })
+		out:group(all, { translation_xy = { -x, -y }, clip_rect = { x = screen.x, y = screen.y, width = screen.w, height = screen.h } })
 		return out, changed
 	end
 

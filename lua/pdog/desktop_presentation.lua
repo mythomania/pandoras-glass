@@ -523,7 +523,7 @@ local function open_window(o, options, over, is_added)
 		local picture = tip.picture
 		if picture and inside then
 			local w, h = picture.width / inside.win.scale, picture.height / inside.win.scale
-			lines[1] = { discriminator = "group", arrange = arranges.row(0), children = { { discriminator = "drawing", w = w, h = h, draw = function(list) list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = picture, x = 0, y = 0, w = w, h = h }) end, args = {} } } }
+			lines[1] = { discriminator = "group", arrange = arranges.row(0), children = { { discriminator = "drawing", w = w, h = h, draw = function(list) list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "picture", image = picture, x = 0, y = 0, width = w, height = h }) end, args = {} } } }
 		end
 		for text in tip.text:gmatch("[^\n]+") do lines[#lines + 1] = { discriminator = "group", arrange = WRAPPED, children = { { discriminator = "text", text = text, style = person.style(13), color = colors.ink, halo = colors.text_halo } } } end
 		return { discriminator = "group", arrange = PADDED, is = { role = "tooltip", name = tip.text }, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", arrange = arranges.column(4), children = lines } } }

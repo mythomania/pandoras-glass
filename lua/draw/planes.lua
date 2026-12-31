@@ -24,9 +24,9 @@ local pixel_images = require("draw.pixel_image")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: VideoFrameFormat = { w = Number, h = Number, depth = Number, shift = Number, chroma_sample_stride = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
+--: VideoFrameFormat = { width = Number, height = Number, depth = Number, shift = Number, chroma_sample_stride = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
 --:   matrix = Number, is_full = Boolean }
---: VideoFramePlanes = { sample_data = memories.UInt32s, clockwise_quarter_turns = Number, w = Number, h = Number, depth = Number, shift = Number, chroma_sample_stride = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
+--: VideoFramePlanes = { sample_data = memories.UInt32s, clockwise_quarter_turns = Number, width = Number, height = Number, depth = Number, shift = Number, chroma_sample_stride = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
 --:   matrix = Number, is_full = Boolean }
 --: extends(VideoFramePlanes, VideoFrameFormat)
 -- bytes: per sample. pitch: from row to row. at_u, at_v: where the chroma planes begin. pitch_color, color_w, color_h: of the chroma planes. size: of all
@@ -47,9 +47,9 @@ function M.calculate_layout(p)
 	--: is(p, VideoFrameFormat)
 	--: returns(PlaneLayout)
 	local bytes = p.depth + p.shift > 8 and 2 or 1
-	local w, h = ceil(p.w / 2 ^ p.shift_x), ceil(p.h / 2 ^ p.shift_y)
-	local pitch, color = p.w * bytes, w * bytes * p.chroma_sample_stride
-	local at_u = pitch * p.h
+	local w, h = ceil(p.width / 2 ^ p.shift_x), ceil(p.height / 2 ^ p.shift_y)
+	local pitch, color = p.width * bytes, w * bytes * p.chroma_sample_stride
+	local at_u = pitch * p.height
 	return { bytes = bytes, pitch = pitch, at_u = at_u, at_v = p.chroma_sample_stride == 2 and at_u + bytes or at_u + color * h, pitch_color = color, color_w = w, color_h = h,
 		size = at_u + color * h * (p.chroma_sample_stride == 2 and 1 or 2) }
 end
@@ -65,7 +65,7 @@ function M.pack_format(p)
 	for index, value in ipairs({ p.depth, p.shift, p.chroma_sample_stride, p.shift_x, p.shift_y, p.siting_x, p.siting_y, p.matrix, p.is_full and 1 or 0 }) do
 		format = format + value * 32 ^ (index - 1)
 	end
-	return format, p.w * 2 ^ 16 + p.h
+	return format, p.width * 2 ^ 16 + p.height
 end
 
 function M.unpack_format(format, size)
@@ -81,7 +81,7 @@ function M.unpack_format(format, size)
 	if format < 0 or format >= 32 ^ #FIELDS or w < 1 or w > M.MAX_SIDE_LENGTH or h < 1 then return nil end
 	local depth, shift = values[1] or 8, values[2] or 0
 	if depth + shift > 16 then return nil end
-	return { w = w, h = h, depth = depth, shift = shift, chroma_sample_stride = values[3] or 1, shift_x = values[4] or 0, shift_y = values[5] or 0, siting_x = values[6] or 0,
+	return { width = w, height = h, depth = depth, shift = shift, chroma_sample_stride = values[3] or 1, shift_x = values[4] or 0, shift_y = values[5] or 0, siting_x = values[6] or 0,
 		siting_y = values[7] or 0, matrix = values[8] or 1, is_full = values[9] == 1 }
 end
 
@@ -110,7 +110,7 @@ function M.calculate_converted_size(p, ratio)
 	--: returns(Number, Number)
 	-- The tolerance is for boxes that were rounded to whole pixels.
 	local n = max(1, min(MOST, floor(ratio * 1.005)))
-	local w, h = ceil(p.w / n), ceil(p.h / n)
+	local w, h = ceil(p.width / n), ceil(p.height / n)
 	if p.clockwise_quarter_turns % 2 == 1 then return h, w end
 	return w, h
 end
@@ -140,7 +140,7 @@ function M.convert_to_image(memory, p, across, down)
 		--: returns(Number)
 		return v <= 0 and 0 or v >= 1 and 255 or floor(v * 255 + 0.5)
 	end
-	local size, wider, higher = layout.bytes * p.chroma_sample_stride, p.w / w, p.h / h
+	local size, wider, higher = layout.bytes * p.chroma_sample_stride, p.width / w, p.height / h
 	for y = 0, h - 1 do
 		-- Whole pixels, and the nearest chroma sample, which is faster than interpolating.
 		local row = layout.at_u + floor((y + 0.5) * higher / 2 ^ p.shift_y) * layout.pitch_color

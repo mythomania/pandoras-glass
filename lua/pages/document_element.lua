@@ -518,7 +518,7 @@ local function item(self, key)
 				--: is(list, lists.DisplayList); is(status, elements.Status)
 				if not status.focused or not status.is_focused_by_keyboard then return end
 				local own, at = (viewing:get_block_layout(key) or one).leads[i], area()
-				for _, rect in ipairs(own and own.rects or {}) do list:shape({ x = rect.x - at.x - 2, y = rect.y - at.y - 2, w = rect.w + 4, h = rect.h + 4, corner_radius = 3, border = 2 }, self.options.ring) end
+				for _, rect in ipairs(own and own.rects or {}) do list:shape({ x = rect.x - at.x - 2, y = rect.y - at.y - 2, width = rect.w + 4, height = rect.h + 4, corner_radius = 3, border = 2 }, self.options.ring) end
 			end
 			--: is(ring, elements.Draw)
 			self.draws[name] = ring

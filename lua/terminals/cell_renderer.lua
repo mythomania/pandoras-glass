@@ -276,7 +276,7 @@ function Drawn:row(list, row, shown)
 			list:fill(x + w - 1, 1, 1, high - 2, color)
 		elseif cursor.shape == "block" then
 			list:fill(x, 0, w, high, color)
-			over = { x = x, y = 0, w = w, h = high }
+			over = { x = x, y = 0, width = w, height = high }
 		elseif cursor.shape == "underline" then list:fill(x, high - 2, w, 2, color)
 		else list:fill(x, 0, 2, high, color) end
 	end
@@ -286,11 +286,11 @@ function Drawn:row(list, row, shown)
 		local color = look.is_faint and bor(lshift(FAINT, 24), band(text, 0xFFFFFF)) or solid(text)
 		if color < 0 then color = color + 4294967296 end
 		if not look.is_hidden then
-			local is_covered = over and over.x < x + one.cells * wide and over.x + over.w > x
+			local is_covered = over and over.x < x + one.cells * wide and over.x + over.width > x
 			if one.by == 1 and not look.is_italic then
 				local turned = nil
 				--: is(turned, Optional(display.TextColorOverride))
-				if over and is_covered then turned = { color = back_of(self.colors, changed), recolored_rects = { { x = over.x - x - one.shift, y = -one.top, w = over.w, h = high } } } end
+				if over and is_covered then turned = { color = back_of(self.colors, changed), recolored_rects = { { x = over.x - x - one.shift, y = -one.top, width = over.width, height = high } } } end
 				list:text(one.layout, x + one.shift, one.top, color, turned)
 			else
 				local own, slant = display.new(), look.is_italic and SLANT or 0
@@ -301,7 +301,7 @@ function Drawn:row(list, row, shown)
 					again:text(one.layout, 0, one.top, back_of(self.colors, changed))
 					local cut = display.new()
 					cut:group(again, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, opacity = nil, blend_mode = nil, clip_shape = nil })
-					list:group(cut, { map = nil, opacity = nil, blend_mode = nil, clip_shape = { x = over.x, y = over.y, w = over.w, h = over.h } })
+					list:group(cut, { map = nil, opacity = nil, blend_mode = nil, clip_shape = { x = over.x, y = over.y, width = over.width, height = over.height } })
 				end
 			end
 		end

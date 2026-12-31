@@ -592,15 +592,15 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 			cut[i], sides[i] = floor(inset * (i % 2 == 0 and image.width / own_w or image.height / own_h) + 0.5), inset * scale
 		end
 		for i, side in ipairs(layer.sides or {}) do sides[i] = side * em end
-		return list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = image, x = 0, y = 0, w = w, h = h, nine_slice_insets = cut, nine_slice_border_widths = sides, is_tiled = mode == "tiled_nine_patch" })
+		return list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "picture", image = image, x = 0, y = 0, width = w, height = h, nine_slice_insets = cut, nine_slice_border_widths = sides, is_tiled = mode == "tiled_nine_patch" })
 	end
 	local x, y, wide, high = filling.compute_image_rect(mode, own_w, own_h, w, h, scale)
-	local paint = { discriminator = "picture", image = image, x = x, y = y, w = wide, h = high, is_tiled = filling.is_tiled(mode) or nil }
+	local paint = { discriminator = "picture", image = image, x = x, y = y, width = wide, height = high, is_tiled = filling.is_tiled(mode) or nil }
 	--: is(paint, paints.Paint)
 	if mode ~= "fit" and mode ~= "center" then return list:shape(base, paint) end
 	-- Beside the picture there is nothing, but its paint goes on.
 	local inside = display.new()
-	inside:shape({ x = x, y = y, w = wide, h = high }, paint)
+	inside:shape({ x = x, y = y, width = wide, height = high }, paint)
 	list:group(inside, { clip_shape = base })
 end
 
@@ -610,7 +610,7 @@ local function inside_of(shape, by)
 	--: is(by, Number)
 	--: returns(shapes.Shape)
 	local s = display.inset(shape, by)
-	return { x = s.x, y = s.y, w = s.w, h = s.h, corners = s.corners }
+	return { x = s.x, y = s.y, width = s.width, height = s.height, corners = s.corners }
 end
 
 -- One shadow of a box with round corners. under: whether something solid lies over it, below whose edge it has to reach.
@@ -625,18 +625,18 @@ local function draw_shadow(list, shadow, w, h, round, border, em, ink, under)
 	--: is(ink, Number)
 	--: is(under, Boolean)
 	--: returns()
-	local x, y, blur, spread, box = shadow.x * em, shadow.y * em, shadow.blur * em, (shadow.spread or 0) * em, { x = 0, y = 0, w = w, h = h, corner_radius = round }
+	local x, y, blur, spread, box = shadow.x * em, shadow.y * em, shadow.blur * em, (shadow.spread or 0) * em, { x = 0, y = 0, width = w, height = h, corner_radius = round }
 	--: is(box, shapes.Shape)
 	if shadow.inside then
 		local inner = inside_of(box, border)
-		local hole = display.inset({ x = x + border, y = y + border, w = w - 2 * border, h = h - 2 * border, corner_radius = max(0, round - border) }, spread)
+		local hole = display.inset({ x = x + border, y = y + border, width = w - 2 * border, height = h - 2 * border, corner_radius = max(0, round - border) }, spread)
 		hole.blur = blur
-		if (hole.w or 0) <= 0 or (hole.h or 0) <= 0 then return list:shape(inner, value_of(shadow.color, ink)) end
-		return list:shape({ x = inner.x, y = inner.y, w = inner.w, h = inner.h, corners = inner.corners, hole = hole }, value_of(shadow.color, ink))
+		if (hole.width or 0) <= 0 or (hole.height or 0) <= 0 then return list:shape(inner, value_of(shadow.color, ink)) end
+		return list:shape({ x = inner.x, y = inner.y, width = inner.width, height = inner.height, corners = inner.corners, hole = hole }, value_of(shadow.color, ink))
 	end
-	local all = display.inset({ x = x, y = y, w = w, h = h, corner_radius = round, blur = blur }, -spread)
-	if (all.w or 0) <= 0 or (all.h or 0) <= 0 then return end
-	list:shape({ x = all.x, y = all.y, w = all.w, h = all.h, corners = all.corners, blur = blur, hole = under and display.inset(box, 1) or box },
+	local all = display.inset({ x = x, y = y, width = w, height = h, corner_radius = round, blur = blur }, -spread)
+	if (all.width or 0) <= 0 or (all.height or 0) <= 0 then return end
+	list:shape({ x = all.x, y = all.y, width = all.width, height = all.height, corners = all.corners, blur = blur, hole = under and display.inset(box, 1) or box },
 		value_of(shadow.color, ink))
 end
 
@@ -662,7 +662,7 @@ local function draw_plate(list, r, w, h, em, ink, pictures, ring)
 	if #behind == 0 and not inside then
 		if fill or line then list:round_rect(0, 0, w, h, round, fill or 0, border, line or 0) end
 	else
-		local box = { x = 0, y = 0, w = w, h = h, corner_radius = round }
+		local box = { x = 0, y = 0, width = w, height = h, corner_radius = round }
 		--: is(box, shapes.Shape)
 		-- Something solid over it hides where it ends.
 		local base = line and is_solid(line) and inside_of(box, 0.5) or box
@@ -680,7 +680,7 @@ local function draw_plate(list, r, w, h, em, ink, pictures, ring)
 			draw_layer(list, layer, base, w, h, em, ink, pictures)
 		end
 		if not framed then shade() end
-		if line then list:shape({ x = 0, y = 0, w = w, h = h, corner_radius = round, border = 1 }, line) end
+		if line then list:shape({ x = 0, y = 0, width = w, height = h, corner_radius = round, border = 1 }, line) end
 	end
 	if ring and r.ring and r.ring ~= looks.NONE then list:round_rect(0, 0, w, h, round, 0, 2, value_of(r.ring, ink)) end
 end
@@ -894,7 +894,7 @@ function M.new(o)
 				local border = r.line and 1 or 0
 				local inside, inner_w, inner_h = border == 0 and list or display.new(), max(0, w - 2 * border), max(0, h - 2 * border)
 				for _, layer in ipairs(front) do
-					draw_layer(inside, layer, { x = 0, y = 0, w = inner_w, h = inner_h, corner_radius = round }, inner_w, inner_h, em, ink, pictures)
+					draw_layer(inside, layer, { x = 0, y = 0, width = inner_w, height = inner_h, corner_radius = round }, inner_w, inner_h, em, ink, pictures)
 				end
 				if border > 0 then shifted(list, inside, border, border) end
 			end

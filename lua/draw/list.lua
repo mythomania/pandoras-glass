@@ -33,13 +33,13 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: Layout = { size = Number, lines = List(layouts.Line), ink = Method({}, { fonts.Box }) }
 --: WithFontSize = { size = Number }
 --: extends(layouts.Layout, WithFontSize)
---: Rect = { x = Number, y = Number, w = Number, h = Number }
+--: Rect = { x = Number, y = Number, width = Number, height = Number }
 --: TextColorOverride = { color = Number, recolored_rects = List(Rect) }
 --: local Colored = layouts.ColoredRange
 --: local Glyphs = images.M
 -- Recorded operations, each with its bounds x0, y0, x1, y1.
---: Fill = { discriminator = "fill", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, color = Number }
---: RoundRect = { discriminator = "round_rect", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, r = Number, fill = Optional(Number), bw = Number, border = Optional(Number) }
+--: Fill = { discriminator = "fill", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, width = Number, height = Number, color = Number }
+--: RoundRect = { discriminator = "round_rect", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, width = Number, height = Number, r = Number, fill = Optional(Number), bw = Number, border = Optional(Number) }
 --: Stroke = { discriminator = "stroke", x0 = Number, y0 = Number, x1 = Number, y1 = Number, points = List(Number), t = Number, color = Number }
 --: Text = { discriminator = "text", x0 = Number, y0 = Number, x1 = Number, y1 = Number, layout = Layout, x = Number, y = Number, color = Number, color_override = Optional(TextColorOverride), halo = Optional(Halo) }
 -- An outline around letters that keeps them readable on any background. wide: its width relative to the text size.
@@ -139,7 +139,7 @@ end
 
 function DisplayList:fill(x, y, w, h, color)
 	if w <= 0 or h <= 0 then return end
-	add(self, { discriminator = "fill", x0 = x, y0 = y, x1 = x + w, y1 = y + h, x = x, y = y, w = w, h = h, color = color })
+	add(self, { discriminator = "fill", x0 = x, y0 = y, x1 = x + w, y1 = y + h, x = x, y = y, width = w, height = h, color = color })
 end
 
 -- Corner radius r; fill or border may be nil; border width bw.
@@ -149,7 +149,7 @@ function DisplayList:round_rect(x, y, w, h, r, fill, bw, border)
 	--: is(border, Optional(Number))
 	--: returns()
 	if w <= 0 or h <= 0 then return end
-	add(self, { discriminator = "round_rect", x0 = x, y0 = y, x1 = x + w, y1 = y + h, x = x, y = y, w = w, h = h,
+	add(self, { discriminator = "round_rect", x0 = x, y0 = y, x1 = x + w, y1 = y + h, x = x, y = y, width = w, height = h,
 		r = r, fill = fill, bw = bw or 0, border = border })
 end
 
@@ -256,7 +256,7 @@ function DisplayList:group(list, as)
 	local is_open = not (cut or m or movable) and solid >= 1 and blend == "normal"
 	if within then
 		if cut then error("a group has a cut or a box to be within", 0) end
-		local box = { x = within.x, y = within.y, w = within.w, h = within.h }
+		local box = { x = within.x, y = within.y, width = within.width, height = within.height }
 		--: is(box, shapes.Shape)
 		cut = box
 	end
@@ -290,16 +290,16 @@ end
 function DisplayList:distorted_group(list, box, at, is_moving)
 	--: is(list, DisplayList); is(box, Rect); is(at, MapToSource); is(is_moving, Boolean)
 	--: returns()
-	if box.w <= 0 or box.h <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
-	add(self, { discriminator = "bent", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, contents = close(list), map_to_source = at, is_moving = is_moving })
+	if box.width <= 0 or box.height <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
+	add(self, { discriminator = "bent", x0 = box.x, y0 = box.y, x1 = box.x + box.width, y1 = box.y + box.height, contents = close(list), map_to_source = at, is_moving = is_moving })
 end
 
 -- Draws what a list shows in a box, blurred or with other colors (draw.filter). edge: the box of the list's content, beyond which its outermost pixels go on.
 function DisplayList:filtered_group(list, box, how, edge)
 	--: is(list, DisplayList); is(box, Rect); is(how, filters.ImageFilter); is(edge, Rect)
 	--: returns()
-	if box.w <= 0 or box.h <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
-	add(self, { discriminator = "filtered", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, contents = close(list), filter = how, content_rect = edge })
+	if box.width <= 0 or box.height <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
+	add(self, { discriminator = "filtered", x0 = box.x, y0 = box.y, x1 = box.x + box.width, y1 = box.y + box.height, contents = close(list), filter = how, content_rect = edge })
 end
 
 -- Device pixels that what is drawn within a logical box at origin (ox, oy)
@@ -406,7 +406,7 @@ local function draw_text(on, glyphs, op, ox, oy, scale)
 	if not over then return end
 	local a, b, c, d = on.x0, on.y0, on.x1, on.y1
 	for _, r in ipairs(over.recolored_rects) do
-		local x0, y0, x1, y1 = device_rect(ox + r.x, oy + r.y, r.w, r.h, scale)
+		local x0, y0, x1, y1 = device_rect(ox + r.x, oy + r.y, r.width, r.height, scale)
 		on:clip(max(a, x0), max(b, y0), min(c, x1), min(d, y1))
 		if on.x0 < on.x1 and on.y0 < on.y1 then draw_lines(on, glyphs, op, ox, oy, scale, over.color, true) end
 	end
@@ -453,7 +453,7 @@ local function draw_bent_line(on, glyphs, line, size, x, y, place, usual, colors
 							pictures[m] = new
 						end
 						local left, top, w, h = at + m.left / k, down - m.top / k, m.w / k, m.h / k
-						shapes.draw_shape(on, { x = left, y = top, w = w, h = h }, { discriminator = "picture", image = image, x = left, y = top, w = w, h = h }, place)
+						shapes.draw_shape(on, { x = left, y = top, width = w, height = h }, { discriminator = "picture", image = image, x = left, y = top, width = w, height = h }, place)
 					end
 				else
 					local contours = face.font:outline(g.gid)
@@ -621,7 +621,7 @@ local function draw_filtered(on, op, place, glyphs, depth)
 	local left, top = round(a), round(b)
 	local x0, y0, x1, y1 = max(left, on.x0), max(top, on.y0), min(round(c), on.x1), min(round(d), on.y1)
 	if x0 >= x1 or y0 >= y1 then return end
-	local e, f, g, h = affines.transform_bounds(by, edge.x, edge.y, edge.x + edge.w, edge.y + edge.h)
+	local e, f, g, h = affines.transform_bounds(by, edge.x, edge.y, edge.x + edge.width, edge.y + edge.height)
 	local plan = filters.create_filter_plan(op.filter, sqrt(abs(by.a * by.d - by.b * by.c)), x0, y0, x1, y1, { x0 = e, y0 = f, x1 = g, y1 = h }, left, top)
 	on:draw_filtered_group(plan, x0, y0, x1, y1, function(on)
 		--: is(on, Painter)
@@ -641,14 +641,14 @@ local function draw_bent(on, op, place, glyphs, depth)
 	--: returns()
 	local by = place.to_device
 	if op.discriminator == "fill" then
-		shapes.draw_shape(on, { x = op.x, y = op.y, w = op.w, h = op.h }, op.color, place)
+		shapes.draw_shape(on, { x = op.x, y = op.y, width = op.width, height = op.height }, op.color, place)
 	elseif op.discriminator == "round_rect" then
-		local r, bw, border, fill = max(0, min(op.r, op.w / 2, op.h / 2)), op.bw, op.border, op.fill
+		local r, bw, border, fill = max(0, min(op.r, op.width / 2, op.height / 2)), op.bw, op.border, op.fill
 		if not border then bw = 0 end
 		if fill then
-			shapes.draw_shape(on, { x = op.x + bw, y = op.y + bw, w = op.w - 2 * bw, h = op.h - 2 * bw, corner_radius = max(0, r - bw) }, fill, place)
+			shapes.draw_shape(on, { x = op.x + bw, y = op.y + bw, width = op.width - 2 * bw, height = op.height - 2 * bw, corner_radius = max(0, r - bw) }, fill, place)
 		end
-		if border and bw > 0 then shapes.draw_shape(on, { x = op.x, y = op.y, w = op.w, h = op.h, corner_radius = r, border = bw }, border, place) end
+		if border and bw > 0 then shapes.draw_shape(on, { x = op.x, y = op.y, width = op.width, height = op.height, corner_radius = r, border = bw }, border, place) end
 	elseif op.discriminator == "stroke" then
 		local device, p = {}, op.points
 		for i = 1, #p - 1, 2 do
@@ -679,14 +679,14 @@ local function draw_bent(on, op, place, glyphs, depth)
 		local other = op.color_override
 		if not other then return end
 		for _, r in ipairs(other.recolored_rects) do
-			local cut = { x = op.x + r.x, y = op.y + r.y, w = r.w, h = r.h }
+			local cut = { x = op.x + r.x, y = op.y + r.y, width = r.width, height = r.height }
 			--: is(cut, shapes.Shape)
-			local x0, y0, x1, y1 = box_at(place, op.x + r.x, op.y + r.y, op.x + r.x + r.w, op.y + r.y + r.h)
+			local x0, y0, x1, y1 = box_at(place, op.x + r.x, op.y + r.y, op.x + r.x + r.width, op.y + r.y + r.height)
 			draw_whole(on, x0, y0, x1, y1, place, cut, 1, "normal", false, true, depth, function(on) lines(on, other.color, true) end)
 		end
 	elseif op.discriminator == "image" then
 		local w, h = op.x1 - op.x0, op.y1 - op.y0
-		shapes.draw_shape(on, { x = op.x, y = op.y, w = w, h = h }, { discriminator = "picture", image = op.image, x = op.x, y = op.y, w = w, h = h }, place)
+		shapes.draw_shape(on, { x = op.x, y = op.y, width = w, height = h }, { discriminator = "picture", image = op.image, x = op.x, y = op.y, width = w, height = h }, place)
 	elseif op.discriminator == "shape" then
 		shapes.draw_shape(on, op.shape, op.paint, place)
 	elseif op.discriminator == "bent" then
@@ -706,10 +706,10 @@ local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
 	--: is(glyphs, Glyphs)
 	--: returns()
 	if op.discriminator == "fill" then
-		local x0, y0, x1, y1 = device_rect(ox + op.x, oy + op.y, op.w, op.h, scale)
+		local x0, y0, x1, y1 = device_rect(ox + op.x, oy + op.y, op.width, op.height, scale)
 		on:fill(x0, y0, x1 - x0, y1 - y0, op.color)
 	elseif op.discriminator == "round_rect" then
-		local x0, y0, x1, y1 = device_rect(ox + op.x, oy + op.y, op.w, op.h, scale)
+		local x0, y0, x1, y1 = device_rect(ox + op.x, oy + op.y, op.width, op.height, scale)
 		on:round_rect(x0, y0, x1 - x0, y1 - y0, op.r * scale, op.fill, op.bw * scale, op.border)
 	elseif op.discriminator == "stroke" then
 		local device = {}
@@ -806,7 +806,7 @@ local function overwritten(own, ox, oy, scale, a, b, c, d)
 		elseif op.discriminator == "group" and not op.map and not op.movable and op.solid >= 1 and op.blend == "normal" then
 			local x, y, cut, top, bottom = ox + op.x, oy + op.y, op.clip_shape, b, d
 			if cut then
-				local x0, y0, w, h, r = cut.x, cut.y, cut.w, cut.h, cut.corner_radius or 0
+				local x0, y0, w, h, r = cut.x, cut.y, cut.width, cut.height, cut.corner_radius or 0
 				if not (x0 and y0 and w and h) or cut.corners or cut.blur or cut.border or cut.hole or (x + x0) * scale > a or (x + x0 + w) * scale < c then continue end
 				-- Between the round corners, with a pixel for their rounding.
 				local less = r > 0 and 1 or 0

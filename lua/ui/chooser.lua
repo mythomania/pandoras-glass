@@ -87,7 +87,7 @@ local function sample(list, w, h, args)
 	if halo ~= 0 then list:round_rect(x - 1, y - 1, 2 * r + 2, 2 * r + 2, r + 1, nil, 1, halo) end
 	if color >= 2 ^ 24 then
 		list:round_rect(x, y, 2 * r, 2 * r, r, color)
-		if color < 255 * 2 ^ 24 then list:shape({ x = x, y = y, w = r, h = 2 * r, corners = { r, r, 0, 0, 0, 0, r, r } }, color % 2 ^ 24 + 255 * 2 ^ 24) end
+		if color < 255 * 2 ^ 24 then list:shape({ x = x, y = y, width = r, height = 2 * r, corners = { r, r, 0, 0, 0, 0, r, r } }, color % 2 ^ 24 + 255 * 2 ^ 24) end
 	end
 	list:round_rect(x, y, 2 * r, 2 * r, r, nil, 1, edge)
 	if color < 2 ^ 24 then list:stroke({ x + 0.3 * r, y + 1.7 * r, x + 1.7 * r, y + 0.3 * r }, 1.5, edge) end

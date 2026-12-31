@@ -50,9 +50,9 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --: LinearGradient = { discriminator = "linear", x0 = Number, y0 = Number, x1 = Number, y1 = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
 --: RadialGradient = { discriminator = "radial", x = Number, y = Number, rx = Number, ry = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
 --: ConicGradient = { discriminator = "conic", x = Number, y = Number, angle = Number, color_stops = ColorStops }
---: ImagePaint = { discriminator = "picture", image = pixel_images.PixelImage, x = Number, y = Number, w = Number, h = Number, is_tiled = Optional(Boolean), nine_slice_insets = Optional(List(Number)), nine_slice_border_widths = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
+--: ImagePaint = { discriminator = "picture", image = pixel_images.PixelImage, x = Number, y = Number, width = Number, height = Number, is_tiled = Optional(Boolean), nine_slice_insets = Optional(List(Number)), nine_slice_border_widths = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
 --: local Stepped = scaled.ImagePyramidPaint
---: VideoFramePaint = { discriminator = "planes", planes = planes.VideoFramePlanes, next_planes = Optional(planes.VideoFramePlanes), x = Number, y = Number, w = Number, h = Number, scaling = Optional(scalings.Scaling) }
+--: VideoFramePaint = { discriminator = "planes", planes = planes.VideoFramePlanes, next_planes = Optional(planes.VideoFramePlanes), x = Number, y = Number, width = Number, height = Number, scaling = Optional(scalings.Scaling) }
 --: Paint = OneOf(LinearGradient, RadialGradient, ConicGradient, ImagePaint, Stepped, VideoFramePaint)
 -- is_opaque: whether all pixels of the last row are opaque; nil: unknown.
 --: PaintRows = { is_opaque = Optional(Boolean), write_row = Method({ Number, Pixels, Number, Number }, {}) }
@@ -447,8 +447,8 @@ function PaintRenderer:laid(p, by)
 	local whole = top + right + bottom + left == 0
 	local across_by = p.is_tiled and not whole and (top > 0 and wt / top or bottom > 0 and wb / bottom or 1) or nil
 	local down_by = p.is_tiled and not whole and (left > 0 and wl / left or right > 0 and wr / right or 1) or nil
-	local across = pieces_of(p.x, p.w, image.width, left, right, wl, wr, across_by)
-	local down = pieces_of(p.y, p.h, image.height, top, bottom, wt, wb, down_by)
+	local across = pieces_of(p.x, p.width, image.width, left, right, wl, wr, across_by)
+	local down = pieces_of(p.y, p.height, image.height, top, bottom, wt, wb, down_by)
 	-- by maps from the device to the picture, so the lengths of its columns are the size of a device pixel.
 	local det = abs(by.a * by.d - by.b * by.c)
 	local cells, fewer, w = shrunk(across, sqrt(by.c * by.c + by.d * by.d) / det)
@@ -494,7 +494,7 @@ local function of_scaled(p)
 	--: is(p, ImagePaint)
 	--: returns(Optional(scaled.ScaledImagePaint))
 	if not p.scaling or p.is_tiled or p.nine_slice_insets then return nil end
-	return { discriminator = "picture", image = p.image, x = p.x, y = p.y, w = p.w, h = p.h, scaling = p.scaling }
+	return { discriminator = "picture", image = p.image, x = p.x, y = p.y, width = p.width, height = p.height, scaling = p.scaling }
 end
 
 -- The converted picture has the size at which it's drawn. x, y: its place, in device pixels
@@ -504,21 +504,21 @@ end
 local function of_planes(p, by, where, convert)
 	--: is(p, VideoFramePaint); is(by, Affine); is(where, Where); is(convert, ConvertVideoFrame)
 	--: returns(Optional(scaled.ScaledImagePaint), Optional(Number), Optional(Number))
-	if p.w <= 0 or p.h <= 0 then return nil end
+	if p.width <= 0 or p.height <= 0 then return nil end
 	local scaling, is_across = p.scaling or scalings.linear, p.planes.clockwise_quarter_turns % 2 == 1
-	local width, height = is_across and p.planes.h or p.planes.w, is_across and p.planes.w or p.planes.h
+	local width, height = is_across and p.planes.height or p.planes.width, is_across and p.planes.width or p.planes.height
 	-- Pixels of the film per screen pixel.
-	local across, down = sqrt(by.a * by.a + by.c * by.c) * width / p.w, sqrt(by.b * by.b + by.d * by.d) * height / p.h
+	local across, down = sqrt(by.a * by.a + by.c * by.c) * width / p.width, sqrt(by.b * by.b + by.d * by.d) * height / p.height
 	local w, h, left, top = 0, 0, nil, 0 --: is(left, Optional(Number))
 	w, h = planes.calculate_converted_size(p.planes, min(across, down) / 2 ^ scaling.source_oversampling_log2)
 	-- As large as on the screen at once, if the conversion averages as this scaling does. Not while the size changes all the time.
 	if scaling == scalings.linear and not where.is_content_resizing_or_rotating and by.a > 0 and by.d > 0 and by.b == 0 and by.c == 0 and min(across, down) >= 1 and max(across, down) <= planes.MAX_AVERAGED_PIXELS then
-		local x, y, own_w, own_h = (p.x - by.e) / by.a, (p.y - by.f) / by.d, p.w / by.a, p.h / by.d
+		local x, y, own_w, own_h = (p.x - by.e) / by.a, (p.y - by.f) / by.d, p.width / by.a, p.height / by.d
 		local is_whole = true
 		for _, v in ipairs({ x, y, own_w, own_h }) do is_whole = is_whole and abs(v - floor(v + 0.5)) < 1e-6 end
 		if is_whole then w, h, left, top = floor(own_w + 0.5), floor(own_h + 0.5), floor(x + 0.5), floor(y + 0.5) end
 	end
-	return { discriminator = "picture", image = convert(w, h), x = p.x, y = p.y, w = p.w, h = p.h, scaling = scaling, has_unreadable_pixels = true }, left, top
+	return { discriminator = "picture", image = convert(w, h), x = p.x, y = p.y, width = p.width, height = p.height, scaling = scaling, has_unreadable_pixels = true }, left, top
 end
 
 function PaintRenderer:plan_planes(p, by, where, convert)
@@ -580,7 +580,7 @@ function PaintRenderer:plan(p, by, where)
 		if not t then return nil end
 		return { discriminator = "conic", t = t, by = { a = by.a, b = by.b, c = by.c, d = by.d, e = by.e - p.x, f = by.f - p.y }, angle = p.angle }
 	else
-		if p.w <= 0 or p.h <= 0 or p.image.width <= 0 or p.image.height <= 0 then return nil end
+		if p.width <= 0 or p.height <= 0 or p.image.width <= 0 or p.image.height <= 0 then return nil end
 		return self:laid(p, by)
 	end
 end

@@ -4,7 +4,7 @@ import { ColoredTexts } from "./colored.js";
 import { EditedTexts } from "./edited.js";
 import { HelpedTexts } from "./helped.js";
 import { TokenedTexts } from "./tokened.js";
-import { Over } from "./drawings/over.js";
+import { SvgDisplayList } from "./drawings/svg_display_list.js";
 /** @import { Field } from "./ui/text_field.js" */
 /** @import { PageElement } from "./ui/page_description.js" */
 
@@ -53,9 +53,9 @@ export const native = {
 	when_idle: typeof requestIdleCallback === "function" ? (/** @type {() => void} */ work) => void requestIdleCallback(work) : (/** @type {() => void} */ work) => void setTimeout(work, 50),
 	coalesced: (/** @type {PointerEvent} */ e) => e.getCoalescedEvents?.().slice(0, -1) ?? [],
 	draw_over(/** @type {Element} */ svg, /** @type {{ draw: any }} */ over, /** @type {number} */ w, /** @type {number} */ h, /** @type {unknown} */ seen) {
-		const list = new Over();
+		const list = new SvgDisplayList();
 		over.draw(list, w, h, undefined, { visible_box: seen, scale: devicePixelRatio });
-		list.put(svg);
+		list.update_svg(svg);
 	},
 	texts(/** @type {AbortSignal} */ signal) {
 		const edited = new EditedTexts(), colored = new ColoredTexts(), helped = new HelpedTexts(signal), tokened = new TokenedTexts();

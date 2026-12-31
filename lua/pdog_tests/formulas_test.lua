@@ -134,10 +134,10 @@ function M.a_font_without_a_table_for_formulas()
 		local one = laid(source)
 		assert(one.w > 0 and one.ascent + one.descent > 0 and one.w < 1000 and one.ascent + one.descent < 1000, source)
 		local surface, list = picture_of(one, math.ceil(one.w) + 4, math.ceil(one.ascent + one.descent) + 4, 2, 2 + math.ceil(one.ascent))
-		raster.fill_rectangle(surface, 0, 0, surface.w, surface.h, 0xFFFFFFFF)
+		raster.fill_rectangle(surface, 0, 0, surface.width, surface.height, 0xFFFFFFFF)
 		list:draw_on_surface(surface, 0, 0, 1, support.glyphs())
 		local dark = 0
-		for i = 0, surface.stride * surface.h - 1 do if surface.px:get(i) % 256 < 128 then dark = dark + 1 end end
+		for i = 0, surface.stride * surface.height - 1 do if surface.pixels:get(i) % 256 < 128 then dark = dark + 1 end end
 		assert(dark > 0, "nothing is drawn of " .. source)
 	end
 	local low, high = laid("\\left(x\\right)"), laid("\\left(\\frac{\\frac{a}{b}}{\\frac{c}{d}}\\right)")

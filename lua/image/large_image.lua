@@ -160,9 +160,9 @@ function Large:draw(list, w, h, seen, scale)
 	local box = { x = part.x + x0, y = part.y + y0, w = x1 - x0, h = y1 - y0 }
 	-- Until the first tile is there. Not below one, since transparent parts would show both.
 	local before = self.shared.first
-	if before then list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = before, x = -part.x / across, y = -part.y / down, w = whole.width / across, h = whole.height / down }) end
+	if before then list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "picture", image = before, x = -part.x / across, y = -part.y / down, width = whole.width / across, height = whole.height / down }) end
 	--: is(box, steps.Box)
-	list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "steps", image_pyramid = of, number = self.number, x = -part.x / across, y = -part.y / down, w = whole.width / across, h = whole.height / down,
+	list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "steps", image_pyramid = of, number = self.number, x = -part.x / across, y = -part.y / down, width = whole.width / across, height = whole.height / down,
 		visible_source_box = box, scaling = self.scaling })
 end
 

@@ -14,7 +14,7 @@ local lenses = require("lens.lens")
 --: Value = { name = String, least = Number, most = Number, first = Optional(Number), is_whole = Boolean, about = String }
 -- What somebody has set. values: those that they've set
 --: Effect = { kind = String, method = Optional(String), values = Map(String, Number) }
---: Rect = { x = Number, y = Number, w = Number, h = Number }
+--: Rect = { x = Number, y = Number, width = Number, height = Number }
 --: Kind = { id = String, label = String, methods = Optional(List(String)), values = List(Value), reach = Function({ Effect }, { Number }), lens = Optional(lenses.LensType), draw = Optional(Function({ display.DisplayList, display.DisplayList, Rect, Effect, Rect }, {})), css = Optional(Function({ Effect }, { String })) }
 --: extends(Rect, display.Rect)
 

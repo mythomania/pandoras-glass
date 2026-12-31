@@ -10,7 +10,7 @@ local raster = require("draw.raster")
 
 --: local Rect = popups.Rect
 --: local Bytes = memories.Bytes
---: PixelBuffer = { px = memories.UInt32s, w = Number, h = Number, stride = Number, memory = memories.Memory }
+--: PixelBuffer = { pixels = memories.UInt32s, width = Number, height = Number, stride = Number, memory = memories.Memory }
 --: extends(raster.Surface, PixelBuffer)
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
@@ -75,23 +75,23 @@ end
 local function filled(surface, scale, most)
 	--: is(surface, PixelBuffer); is(scale, Number); is(most, Number)
 	--: returns(Optional(List(Rect)))
-	local px, stride = surface.px, surface.stride
+	local px, stride = surface.pixels, surface.stride
 	local strongest = 0
-	for y = 0, surface.h - 1 do
-		for x = 0, surface.w - 1 do strongest = max(strongest, px:get(y * stride + x)) end
+	for y = 0, surface.height - 1 do
+		for x = 0, surface.width - 1 do strongest = max(strongest, px:get(y * stride + x)) end
 		if strongest >= 255 * 2 ^ 24 then break end
 	end
 	if strongest < LEAST * 2 ^ 24 then return nil end
 	local limit = max(LEAST, floor(floor(strongest / 2 ^ 24) * PART)) * 2 ^ 24
-	local w, h = max(1, floor(surface.w / scale + 0.5)), max(1, floor(surface.h / scale + 0.5))
+	local w, h = max(1, floor(surface.width / scale + 0.5)), max(1, floor(surface.height / scale + 0.5))
 	local seen, cells = surface.memory.Bytes(w * h), surface.memory.Bytes(w * h)
 	local is_all = true
 	for y = 0, h - 1 do
-		local top, bottom = floor(y * scale), min(surface.h, ceil((y + 1) * scale)) - 1
+		local top, bottom = floor(y * scale), min(surface.height, ceil((y + 1) * scale)) - 1
 		for x = 0, w - 1 do
 			local is_there = false
 			for down = top, bottom do
-				for across = floor(x * scale), min(surface.w, ceil((x + 1) * scale)) - 1 do if px:get(down * stride + across) >= limit then is_there = true end end
+				for across = floor(x * scale), min(surface.width, ceil((x + 1) * scale)) - 1 do if px:get(down * stride + across) >= limit then is_there = true end end
 			end
 			if is_there then
 				seen:set(y * w + x, 1)

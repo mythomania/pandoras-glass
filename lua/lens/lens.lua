@@ -157,7 +157,7 @@ end
 local function circle(x, y, r)
 	--: is(x, Number); is(y, Number); is(r, Number)
 	--: returns(shapes.Shape)
-	return { x = x - r, y = y - r, w = 2 * r, h = 2 * r, corner_radius = r, corners = nil, blur = nil, path = nil, border = nil, hole = nil }
+	return { x = x - r, y = y - r, width = 2 * r, height = 2 * r, corner_radius = r, corners = nil, blur = nil, path = nil, border = nil, hole = nil }
 end
 
 -- What of list lies in it, unchanged.
@@ -192,13 +192,13 @@ function Lens:draw_frame(on)
 	local shadow = circle(x, y + 2, out + SHADOW * 2)
 	shadow.hole = circle(x, y, out - 1)
 	on:shape(shadow, shadow_of(x, y + 2, out))
-	on:shape({ x = x - out, y = y - out, w = 2 * out, h = 2 * out, corner_radius = out, border = RIM }, RING)
-	on:shape({ x = x - out, y = y - out, w = 2 * out, h = 2 * out, corner_radius = out, border = 1 }, EDGE)
-	on:shape({ x = x - r - 1, y = y - r - 1, w = 2 * r + 2, h = 2 * r + 2, corner_radius = r + 1, border = 1 }, EDGE)
+	on:shape({ x = x - out, y = y - out, width = 2 * out, height = 2 * out, corner_radius = out, border = RIM }, RING)
+	on:shape({ x = x - out, y = y - out, width = 2 * out, height = 2 * out, corner_radius = out, border = 1 }, EDGE)
+	on:shape({ x = x - r - 1, y = y - r - 1, width = 2 * r + 2, height = 2 * r + 2, corner_radius = r + 1, border = 1 }, EDGE)
 	for _, one in ipairs(BUTTONS) do
 		local bx, by = button_at(self, one.angle)
 		on:shape(circle(bx, by, BUTTON), RING)
-		on:shape({ x = bx - BUTTON, y = by - BUTTON, w = 2 * BUTTON, h = 2 * BUTTON, corner_radius = BUTTON, border = 1 }, EDGE)
+		on:shape({ x = bx - BUTTON, y = by - BUTTON, width = 2 * BUTTON, height = 2 * BUTTON, corner_radius = BUTTON, border = 1 }, EDGE)
 		if one.name == "close" then
 			on:stroke({ bx - 3.5, by - 3.5, bx + 3.5, by + 3.5 }, 1.5, SIGN)
 			on:stroke({ bx + 3.5, by - 3.5, bx - 3.5, by + 3.5 }, 1.5, SIGN)
@@ -210,8 +210,8 @@ function Lens:draw_frame(on)
 	local left, top, wide = said_at(self)
 	local laid = self.laid --: is(laid, Optional(layouts.Layout))
 	if left and laid then
-		on:shape({ x = left, y = top, w = wide, h = HIGH, corner_radius = HIGH / 2 }, RING)
-		on:shape({ x = left, y = top, w = wide, h = HIGH, corner_radius = HIGH / 2, border = 1 }, EDGE)
+		on:shape({ x = left, y = top, width = wide, height = HIGH, corner_radius = HIGH / 2 }, RING)
+		on:shape({ x = left, y = top, width = wide, height = HIGH, corner_radius = HIGH / 2, border = 1 }, EDGE)
 		on:text(laid, left + PAD, top + (HIGH - laid.height) / 2, SIGN)
 	end
 end
@@ -226,7 +226,7 @@ function Lens:draw_through(on, content)
 		on:group(content, { map = { by, 0, 0, by, x - by * x, y - by * y }, clip_shape = circle(x, y, r / by) })
 	else
 		local bent = display.new()
-		bent:distorted_group(content, { x = x - r, y = y - r, w = 2 * r, h = 2 * r }, function(px, py)
+		bent:distorted_group(content, { x = x - r, y = y - r, width = 2 * r, height = 2 * r }, function(px, py)
 			local u, v = kind.map_to_content(px - x, py - y, r, amount)
 			return x + u, y + v
 		end, self.is_held)
@@ -239,7 +239,7 @@ function Lens:draw(on, content, w, h)
 	--: is(on, display.DisplayList); is(content, display.DisplayList); is(w, Number); is(h, Number)
 	--: returns()
 	-- Without the hole, content that isn't opaque would be seen twice.
-	on:group(content, { clip_shape = { x = 0, y = 0, w = w, h = h, hole = circle(self.x, self.y, self.r) } })
+	on:group(content, { clip_shape = { x = 0, y = 0, width = w, height = h, hole = circle(self.x, self.y, self.r) } })
 	self:draw_through(on, content)
 	self:draw_frame(on)
 end

@@ -2085,7 +2085,7 @@ local function draw_lines(list, node, el, on)
 		end
 		for _, one in ipairs(on:folded_problems(shown.first, shown.last)) do draw_problem(list, one.problem_severity, one.fold_mark.x + left, one.fold_mark.y + one.fold_mark.h - 3, one.fold_mark.w, by_kind[one.problem_severity] or el.color) end
 	end
-	if beside ~= list then beside:group(list, { clip_shape = { x = gutter - CARET, y = max(0, typing.top), w = max(0, node.w - gutter + CARET), h = max(0, typing.bottom - max(0, typing.top)), corner_radius = 0 } }) end
+	if beside ~= list then beside:group(list, { clip_shape = { x = gutter - CARET, y = max(0, typing.top), width = max(0, node.w - gutter + CARET), height = max(0, typing.bottom - max(0, typing.top)), corner_radius = 0 } }) end
 	local quiet, parts = el.numbers, on.virtualized_layout
 	if not quiet or not parts then return end
 	local first, own = layout.lines[shown.first], el.caret and parts:line_number(on.edited_text.caret) or 0
@@ -2211,7 +2211,7 @@ local function without_corners(node, list, corners, x, y)
 			local cut = cuts[n]
 			if not cut or cut.of ~= out or cut.x ~= left or cut.y ~= top or cut.w ~= w or cut.h ~= h or cut.round ~= round then
 				local made = display.new()
-				made:group(out, { clip_shape = { x = left, y = top, w = w, h = h, corner_radius = round } })
+				made:group(out, { clip_shape = { x = left, y = top, width = w, height = h, corner_radius = round } })
 				cut = { of = out, x = left, y = top, w = w, h = h, round = round, list = made }
 				--: is(cut, CutOut)
 				cuts[n] = cut
@@ -2342,8 +2342,8 @@ local function cut_of(cut, w, h)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: returns(shapes.Shape)
-	if cut.discriminator == "round" then return { x = 0, y = 0, w = w, h = h, corner_radius = cut.corner_radius_rem }
-	elseif cut.discriminator == "ellipse" then return { x = 0, y = 0, w = w, h = h, corners = { w / 2, h / 2, w / 2, h / 2, w / 2, h / 2, w / 2, h / 2 } } end
+	if cut.discriminator == "round" then return { x = 0, y = 0, width = w, height = h, corner_radius = cut.corner_radius_rem }
+	elseif cut.discriminator == "ellipse" then return { x = 0, y = 0, width = w, height = h, corners = { w / 2, h / 2, w / 2, h / 2, w / 2, h / 2, w / 2, h / 2 } } end
 	local contour = {}
 	--: is(contour, harfbuzz.Contour)
 	for i, p in ipairs(cut.points) do
@@ -2396,14 +2396,14 @@ local function walk_whole(hub, on, l, as)
 			local all, moved = display.new(), display.new()
 			under.draw(all, root.w, root.h, under.args, status_of(hub, nil))
 			moved:group(all, { translation_xy = { -x, -y } })
-			inside:group(moved, { clip_shape = { x = 0, y = 0, w = w, h = h } })
+			inside:group(moved, { clip_shape = { x = 0, y = 0, width = w, height = h } })
 		end
 		for _, leaf in ipairs(leaves) do
 			local into, some = inside, leaf.x0 > -FAR or leaf.y0 > -FAR or leaf.x1 < FAR or leaf.y1 < FAR
 			if some then into = display.new() end
 			into:group(leaf.list, { translation_xy = { leaf.x, leaf.y } })
 			if some then
-				inside:group(into, { clip_shape = { x = leaf.x0 / scale, y = leaf.y0 / scale, w = (leaf.x1 - leaf.x0) / scale, h = (leaf.y1 - leaf.y0) / scale } })
+				inside:group(into, { clip_shape = { x = leaf.x0 / scale, y = leaf.y0 / scale, width = (leaf.x1 - leaf.x0) / scale, height = (leaf.y1 - leaf.y0) / scale } })
 			end
 		end
 		list = display.new()
@@ -2455,7 +2455,7 @@ function UI:frame()
 	local all = display.new()
 	for _, leaf in ipairs(leaves) do
 		local x, y = leaf.x, leaf.y
-		all:group(leaf.list, { translation_xy = { x, y }, clip_rect = { x = leaf.x0 / scale - x, y = leaf.y0 / scale - y, w = (leaf.x1 - leaf.x0) / scale, h = (leaf.y1 - leaf.y0) / scale } })
+		all:group(leaf.list, { translation_xy = { x, y }, clip_rect = { x = leaf.x0 / scale - x, y = leaf.y0 / scale - y, width = (leaf.x1 - leaf.x0) / scale, height = (leaf.y1 - leaf.y0) / scale } })
 	end
 	hub.damage, hub.spoiled, hub.stale = {}, 0, false
 	return all, rects

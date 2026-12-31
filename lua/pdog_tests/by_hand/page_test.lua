@@ -148,10 +148,10 @@ local function box_in(node, seen, at)
 			end
 		elseif op.discriminator == "shape" then
 			local shape, paint = op.shape, op.paint
-			if type(paint) == "table" and paint.discriminator == "picture" and (shape.w or 0) <= 0 then
+			if type(paint) == "table" and paint.discriminator == "picture" and (shape.width or 0) <= 0 then
 				-- Nothing is seen of it.
 			elseif type(paint) == "table" and paint.discriminator == "picture" then
-				local numbers = { node.sx + (shape.x or 0), node.sy + (shape.y or 0), shape.w or 0, shape.h or 0 }
+				local numbers = { node.sx + (shape.x or 0), node.sy + (shape.y or 0), shape.width or 0, shape.height or 0 }
 				--: is(numbers, List(Number))
 				seen[#seen + 1] = { kind = "picture", name = "", numbers = numbers, colors = {} }
 			else
@@ -422,8 +422,8 @@ local function compare_pixels(surface, file, some)
 	--: returns(Optional(String))
 	local image, why = support.png.decode(file)
 	if not image then return "the picture can't be read: " .. (why or "") end
-	if image.width ~= surface.w or image.height ~= surface.h then return ("the picture is %d by %d"):format(image.width, image.height) end
-	local w, h, a, b, stride = image.width, image.height, surface.px, image.pixels, surface.stride
+	if image.width ~= surface.width or image.height ~= surface.height then return ("the picture is %d by %d"):format(image.width, image.height) end
+	local w, h, a, b, stride = image.width, image.height, surface.pixels, image.pixels, surface.stride
 	local function near(p, q)
 		--: is(p, Number)
 		--: is(q, Number)
@@ -753,7 +753,7 @@ local function check(kind, cases, scale)
 			if surface and different and anew then
 				-- If a line hardly fits, a window that is narrower by a hair is as the page.
 				local _, narrower = anew(-HAIR)
-				tight = tight or narrower.w == surface.w and not compare_pixels(narrower, directory.read(i .. ".png"), allowed[name] or SOME)
+				tight = tight or narrower.width == surface.width and not compare_pixels(narrower, directory.read(i .. ".png"), allowed[name] or SOME)
 			end
 			local body = got[1]
 			-- Sometimes only the page says that it is higher.
@@ -766,7 +766,7 @@ local function check(kind, cases, scale)
 					--: is(all, List(String))
 					for n, one in ipairs(want) do all[n] = told(one) end
 					directory.write(i .. ".want", table.concat(all, "\n"))
-					if surface then directory.write(i .. ".bmp", bmp_of(surface.px, surface.w, surface.h, surface.stride)) end
+					if surface then directory.write(i .. ".bmp", bmp_of(surface.pixels, surface.width, surface.height, surface.stride)) end
 				end
 			end
 		end

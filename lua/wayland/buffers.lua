@@ -143,11 +143,11 @@ function Pool:draw_here(b, list, changed, scale)
 	--: returns()
 	local surface, w, h, px = self.surface, b.w, b.h, b.px
 	if not px then error("the processor can't draw into this buffer", 0) end
-	if not surface or surface.w ~= w or surface.h ~= h then
+	if not surface or surface.width ~= w or surface.height ~= h then
 		surface = raster.wrap_pixels(self.new, px, w, h)
 		self.surface = surface
 	end
-	surface.px = px
+	surface.pixels = px
 	for _, other in ipairs(self.list) do region.add_rects(other.stale, changed) end
 	if self.takes_time then self:forget_later(b.stale, w, h) end
 	surface.deferred_render_tasks = self.takes_time and self.later or nil

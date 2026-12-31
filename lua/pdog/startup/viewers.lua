@@ -248,7 +248,7 @@ return function(o)
 	local function pixels_of(items, area, by)
 		--: is(items, List(boards.Item)); is(area, pictures.ImageRectangle); is(by, Number)
 		--: returns(memories.UInt32s)
-		return require("drawings.drawing_pixels").render_drawing_pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, w = area.width, h = area.height }, by, letters)
+		return require("drawings.drawing_pixels").render_drawing_pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, width = area.width, height = area.height }, by, letters)
 	end
 	local pdf_fonts = require("pdf.fonts")()
 	local document_drawing = require("pdog.drawn_document")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory, now_unix_seconds = sys.now_unix_seconds }, colorer = coloring.colorer, languages = function() return sys.syntax_languages end,

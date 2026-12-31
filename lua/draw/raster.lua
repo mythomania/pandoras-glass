@@ -26,7 +26,7 @@ local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.m
 local huge = math.huge
 
 --: local Pixels = memory.UInt32s
---: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.CoverageFactory, memory = memory.Memory, spares = Map(Number, Surface), level = Optional(Surface), painter = Optional(painters.Painter), deferred_render_tasks = Optional(List(scaled.DeferredRenderTask)) }
+--: Surface = { pixels = Pixels, width = Number, height = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.CoverageFactory, memory = memory.Memory, spares = Map(Number, Surface), level = Optional(Surface), painter = Optional(painters.Painter), deferred_render_tasks = Optional(List(scaled.DeferredRenderTask)) }
 
 local M = {}
 
@@ -42,7 +42,7 @@ function M.wrap_pixels(new, px, w, h)
 	--: returns(Surface)
 	local spares = {}
 	--: is(spares, Map(Number, Surface))
-	local s = { px = px, w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w),
+	local s = { pixels = px, width = w, height = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w),
 		covers = new.Doubles(w), colors = new.UInt32s(w), cover = covers.new(new, w), memory = new, spares = spares, level = nil, painter = nil, deferred_render_tasks = nil }
 	--: is(s, Surface)
 	return s
@@ -80,7 +80,7 @@ function M.get_group_surface(s, depth)
 	--: returns(Surface)
 	local spare = s.spares[depth]
 	if not spare then
-		spare = M.new(s.memory, s.w, s.h)
+		spare = M.new(s.memory, s.width, s.height)
 		spare.spares = s.spares
 		s.spares[depth] = spare
 	end
@@ -93,9 +93,9 @@ function M.get_level_surface(s, w, h)
 	--: is(w, Number); is(h, Number)
 	--: returns(Surface)
 	local level = s.level
-	if not level or level.w < w or level.h < h then
+	if not level or level.width < w or level.height < h then
 		-- In steps, so that it isn't made again for each size while something is dragged.
-		level = M.new(s.memory, ceil(max(w, level and level.w or 0) / 256) * 256, ceil(max(h, level and level.h or 0) / 256) * 256)
+		level = M.new(s.memory, ceil(max(w, level and level.width or 0) / 256) * 256, ceil(max(h, level and level.height or 0) / 256) * 256)
 		s.level = level
 	end
 	return level
@@ -108,7 +108,7 @@ function M.set_clip(s, x0, y0, x1, y1)
 	--: returns(Number, Number, Number, Number)
 	local a, b, c, d = s.x0, s.y0, s.x1, s.y1
 	s.x0, s.y0 = max(0, x0), max(0, y0)
-	s.x1, s.y1 = min(s.w, x1), min(s.h, y1)
+	s.x1, s.y1 = min(s.width, x1), min(s.height, y1)
 	return a, b, c, d
 end
 
@@ -146,7 +146,7 @@ function M.fill_rectangle(s, x, y, w, h, color)
 	local x0, y0 = max(s.x0, floor(x + 0.5)), max(s.y0, floor(y + 0.5))
 	local x1, y1 = min(s.x1, floor(x + w + 0.5)), min(s.y1, floor(y + h + 0.5))
 	if x0 >= x1 or y0 >= y1 then return end
-	local px, stride = s.px, s.stride
+	local px, stride = s.pixels, s.stride
 	local a = alpha(color)
 	if a == 255 then
 		local c = bor(color, 0xff000000)
@@ -208,7 +208,7 @@ function M.draw_rounded_rectangle(s, x, y, w, h, r, fill, bw, border)
 	local x0, y0 = max(s.x0, floor(x)), max(s.y0, floor(y))
 	local x1, y1 = min(s.x1, ceil(x + w)), min(s.y1, ceil(y + h))
 	if x0 >= x1 or y0 >= y1 then return end
-	local px, stride = s.px, s.stride
+	local px, stride = s.pixels, s.stride
 	local fa, ba = alpha(fill), alpha(border)
 	local cx, cy, hx, hy = x + w / 2, y + h / 2, w / 2 - r, h / 2 - r
 	-- Pixels with qx and qy up to lim lie inside the border and are fully
@@ -290,7 +290,7 @@ function M.draw_polyline(s, points, t, color)
 		ax, ay = bx, by
 	end
 	table.sort(segs, function(a, b) return a.top < b.top end)
-	local px, stride, nearest = s.px, s.stride, s.nearest
+	local px, stride, nearest = s.pixels, s.stride, s.nearest
 	local ca = alpha(color)
 	local active, count = {}, 0 -- the first count segments were active
 	for yy = max(s.y0, floor(top)), min(s.y1, ceil(bottom)) - 1 do
@@ -352,7 +352,7 @@ function M.draw_mask(s, cov, w, h, x, y, color)
 	local ax0, ay0 = max(s.x0, x), max(s.y0, y)
 	local ax1, ay1 = min(s.x1, x + w), min(s.y1, y + h)
 	if ax0 >= ax1 or ay0 >= ay1 then return end
-	local px, stride = s.px, s.stride
+	local px, stride = s.pixels, s.stride
 	local ca = alpha(color)
 	for yy = ay0, ay1 - 1 do
 		local src = (yy - y) * w - x
@@ -378,7 +378,7 @@ function M.draw_image(s, src, w, h, x, y, is_opaque)
 	local ax0, ay0 = max(s.x0, x), max(s.y0, y)
 	local ax1, ay1 = min(s.x1, x + w), min(s.y1, y + h)
 	if ax0 >= ax1 or ay0 >= ay1 then return end
-	local px, stride = s.px, s.stride
+	local px, stride = s.pixels, s.stride
 	if is_opaque then
 		for yy = ay0, ay1 - 1 do px:copy(yy * stride + ax0, src, (yy - y) * w + ax0 - x, ax1 - ax0) end
 		return
@@ -411,7 +411,7 @@ function M.fill_coverage(s, source, x0, y0, x1, y1, color, rows)
 	x0, y0, x1, y1 = max(s.x0, x0), max(s.y0, y0), min(s.x1, x1), min(s.y1, y1)
 	local ca = alpha(color)
 	if x0 >= x1 or y0 >= y1 or not rows and ca == 0 then return end
-	local px, stride, out, colors = s.px, s.stride, s.covers, s.colors
+	local px, stride, out, colors = s.pixels, s.stride, s.covers, s.colors
 	for y = y0, y1 - 1 do
 		local a, b, m0, m1, v = source:write_row(y, out, x0, x1)
 		local row = y * stride
@@ -459,7 +459,7 @@ function M.clear_rectangle(s, x0, y0, x1, y1)
 	--: returns()
 	x0, y0, x1, y1 = max(s.x0, x0), max(s.y0, y0), min(s.x1, x1), min(s.y1, y1)
 	if x0 >= x1 then return end
-	for y = y0, y1 - 1 do s.px:fill(y * s.stride + x0, x1 - x0, 0) end
+	for y = y0, y1 - 1 do s.pixels:fill(y * s.stride + x0, x1 - x0, 0) end
 end
 
 -- Saves to the surface `before` what M.lessen needs later. The rectangle must lie within the clip.
@@ -468,7 +468,7 @@ function M.save_backdrop(s, before, source, solid, x0, y0, x1, y1)
 	--: is(before, Surface)
 	--: is(source, Optional(covers.Coverage))
 	--: returns()
-	local px, to = s.px, before.px
+	local px, to = s.pixels, before.pixels
 	for y = y0, y1 - 1 do
 		local row, m0, m1 = y * s.stride, x1, x1
 		if source and solid >= 1 then
@@ -488,7 +488,7 @@ function M.apply_coverage_since_backdrop(s, before, source, solid, x0, y0, x1, y
 	--: is(before, Surface)
 	--: is(source, Optional(covers.Coverage))
 	--: returns()
-	local px, from, out = s.px, before.px, s.covers
+	local px, from, out = s.pixels, before.pixels, s.covers
 	for y = y0, y1 - 1 do
 		local row = y * s.stride
 		local a, b, m0, m1, v = x0, x1, x0, x1, 1
@@ -540,7 +540,7 @@ function M.composite_layer(s, layer, mode, source, solid, x0, y0, x1, y1)
 	--: is(mode, String)
 	--: is(source, Optional(covers.Coverage))
 	--: returns()
-	local px, from, out = s.px, layer.px, s.covers
+	local px, from, out = s.pixels, layer.pixels, s.covers
 	local separable, whole = blends.separable_functions_by_mode[mode], blends.non_separable_functions_by_mode[mode]
 	local normal = not separable and not whole
 	for y = y0, y1 - 1 do
@@ -568,9 +568,9 @@ function M.draw_distorted_level(s, from, bend, index, size)
 	--: returns()
 	local level = bend.levels[index]
 	if not level then return end
-	local px, own, stride, width, cell = s.px, from.px, s.stride, from.stride, bend.cell_size
+	local px, own, stride, width, cell = s.pixels, from.pixels, s.stride, from.stride, bend.cell_size
 	local us, vs, which, across = bend.corner_us, bend.corner_vs, bend.level_index_by_cell, bend.column_count
-	local by, left, top, w, h = level.scale, level.x + 0.5, level.y + 0.5, level.w, level.h
+	local by, left, top, w, h = level.scale, level.x + 0.5, level.y + 0.5, level.width, level.height
 	-- It begins at the same pixels whatever the clip is.
 	local x0, x1, y1 = max(level.left, s.x0 - s.x0 % size), min(level.right, s.x1), min(level.bottom, s.y1)
 	for y = max(level.top, s.y0 - s.y0 % size), y1 - 1, size do
@@ -621,10 +621,10 @@ end
 local function pass_row(out, to, from, before, pass, y, x0, x1)
 	--: is(out, Pixels); is(to, Number); is(from, Surface); is(before, filters.FilterImageArea); is(pass, Pass); is(y, Number); is(x0, Number); is(x1, Number)
 	--: returns()
-	local px, stride, taps, by, edge = from.px, from.stride, pass.samples, pass.source_pixels_per_pixel, pass.sampling_bounds
+	local px, stride, taps, by, edge = from.pixels, from.stride, pass.samples, pass.source_pixels_per_pixel, pass.sampling_bounds
 	-- The first and last pixel that a sample may take, from the corner of `from`.
 	local left, top = max(0, floor(edge.x0) - before.x), max(0, floor(edge.y0) - before.y)
-	local right, bottom = max(left, min(before.w, ceil(edge.x1) - before.x) - 1), max(top, min(before.h, ceil(edge.y1) - before.y) - 1)
+	local right, bottom = max(left, min(before.width, ceil(edge.x1) - before.x) - 1), max(top, min(before.height, ceil(edge.y1) - before.y) - 1)
 	local is_whole = by == 1
 	for i = 1, #taps, 3 do is_whole = is_whole and (taps[i] or 0) % 1 == 0 and (taps[i + 1] or 0) % 1 == 0 end
 	for x = x0, x1 - 1 do
@@ -660,7 +660,7 @@ function M.draw_filter_pass(s, from, before, pass)
 	--: is(s, Surface); is(from, Surface); is(before, filters.FilterImageArea); is(pass, Pass)
 	--: returns()
 	local to = pass.output_area
-	for y = 0, to.h - 1 do pass_row(s.px, y * s.stride, from, before, pass, to.y + y, to.x, to.x + to.w) end
+	for y = 0, to.height - 1 do pass_row(s.pixels, y * s.stride, from, before, pass, to.y + y, to.x, to.x + to.width) end
 end
 
 -- The same for one channel, from 0 to 1, not premultiplied.
@@ -677,7 +677,7 @@ function M.draw_last_filter_pass(s, from, before, pass, plan, x0, y0, x1, y1)
 	--: is(s, Surface); is(from, Surface); is(before, filters.FilterImageArea); is(pass, Pass); is(plan, Plan)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: returns()
-	local px, row, color, noise = s.px, s.colors, plan.color, plan.noise
+	local px, row, color, noise = s.pixels, s.colors, plan.color, plan.noise
 	for y = max(y0, s.y0), min(y1, s.y1) - 1 do
 		local a, b = max(x0, s.x0), min(x1, s.x1)
 		pass_row(row, a, from, before, pass, y, a, b)
@@ -713,7 +713,7 @@ function M.copy(s, x, y, w, h, dx, dy)
 	local sx0, sy0 = max(x, x - dx), max(y, y - dy)
 	local sx1, sy1 = min(x + w, x + w - dx), min(y + h, y + h - dy)
 	if sx0 >= sx1 or sy0 >= sy1 then return end
-	local px, stride = s.px, s.stride
+	local px, stride = s.pixels, s.stride
 	local first, last, step = sy0, sy1 - 1, 1
 	if dy > 0 then first, last, step = sy1 - 1, sy0, -1 end
 	for yy = first, last, step do

@@ -25,7 +25,7 @@ local function solid(s, x, y)
 			contours[i] = points
 		end
 	end
-	return { x = s.x and s.x + x, y = s.y and s.y + y, w = s.w, h = s.h, corner_radius = s.corner_radius, corners = s.corners, blur = s.blur, path = contours }
+	return { x = s.x and s.x + x, y = s.y and s.y + y, width = s.width, height = s.height, corner_radius = s.corner_radius, corners = s.corners, blur = s.blur, path = contours }
 end
 
 local function shape(s, x, y)
@@ -34,7 +34,7 @@ local function shape(s, x, y)
 	--: is(y, Number)
 	--: returns(shapes.Shape)
 	local at, hole = solid(s, x, y), s.hole
-	return { x = at.x, y = at.y, w = at.w, h = at.h, corner_radius = at.corner_radius, corners = at.corners, blur = at.blur, path = at.path, border = s.border,
+	return { x = at.x, y = at.y, width = at.width, height = at.height, corner_radius = at.corner_radius, corners = at.corners, blur = at.blur, path = at.path, border = s.border,
 		hole = hole and solid(hole, x, y) }
 end
 
@@ -51,11 +51,11 @@ local function paint(p, x, y)
 	elseif p.discriminator == "conic" then
 		return { discriminator = "conic", x = p.x + x, y = p.y + y, angle = p.angle, color_stops = p.color_stops }
 	elseif p.discriminator == "steps" then
-		return { discriminator = "steps", image_pyramid = p.image_pyramid, number = p.number, x = p.x + x, y = p.y + y, w = p.w, h = p.h, visible_source_box = p.visible_source_box, scaling = p.scaling }
+		return { discriminator = "steps", image_pyramid = p.image_pyramid, number = p.number, x = p.x + x, y = p.y + y, width = p.width, height = p.height, visible_source_box = p.visible_source_box, scaling = p.scaling }
 	elseif p.discriminator == "planes" then
-		return { discriminator = "planes", planes = p.planes, next_planes = p.next_planes, x = p.x + x, y = p.y + y, w = p.w, h = p.h, scaling = p.scaling }
+		return { discriminator = "planes", planes = p.planes, next_planes = p.next_planes, x = p.x + x, y = p.y + y, width = p.width, height = p.height, scaling = p.scaling }
 	else
-		return { discriminator = "picture", image = p.image, x = p.x + x, y = p.y + y, w = p.w, h = p.h, is_tiled = p.is_tiled, nine_slice_insets = p.nine_slice_insets, nine_slice_border_widths = p.nine_slice_border_widths }
+		return { discriminator = "picture", image = p.image, x = p.x + x, y = p.y + y, width = p.width, height = p.height, is_tiled = p.is_tiled, nine_slice_insets = p.nine_slice_insets, nine_slice_border_widths = p.nine_slice_border_widths }
 	end
 end
 
@@ -66,8 +66,8 @@ local function shift(into, ops, x, y)
 	--: is(y, Number)
 	--: returns()
 	for _, op in ipairs(ops) do
-		if op.discriminator == "fill" then into:fill(op.x + x, op.y + y, op.w, op.h, op.color)
-		elseif op.discriminator == "round_rect" then into:round_rect(op.x + x, op.y + y, op.w, op.h, op.r, op.fill, op.bw, op.border)
+		if op.discriminator == "fill" then into:fill(op.x + x, op.y + y, op.width, op.height, op.color)
+		elseif op.discriminator == "round_rect" then into:round_rect(op.x + x, op.y + y, op.width, op.height, op.r, op.fill, op.bw, op.border)
 		elseif op.discriminator == "stroke" then
 			local points = {}
 			--: is(points, List(Number))
@@ -81,14 +81,14 @@ local function shift(into, ops, x, y)
 		elseif op.discriminator == "bent" then
 			local list, at = display.new(), op.map_to_source
 			shift(list, op.contents.ops, x, y)
-			into:distorted_group(list, { x = op.x0 + x, y = op.y0 + y, w = op.x1 - op.x0, h = op.y1 - op.y0 }, function(px, py)
+			into:distorted_group(list, { x = op.x0 + x, y = op.y0 + y, width = op.x1 - op.x0, height = op.y1 - op.y0 }, function(px, py)
 				local u, v = at(px - x, py - y)
 				return u + x, v + y
 			end, op.is_moving)
 		elseif op.discriminator == "filtered" then
 			local list, edge = display.new(), op.content_rect
 			shift(list, op.contents.ops, x, y)
-			into:filtered_group(list, { x = op.x0 + x, y = op.y0 + y, w = op.x1 - op.x0, h = op.y1 - op.y0 }, op.filter, { x = edge.x + x, y = edge.y + y, w = edge.w, h = edge.h })
+			into:filtered_group(list, { x = op.x0 + x, y = op.y0 + y, width = op.x1 - op.x0, height = op.y1 - op.y0 }, op.filter, { x = edge.x + x, y = edge.y + y, width = edge.width, height = edge.height })
 		else
 			local map, cut, list = op.map, op.clip_shape, display.new()
 			-- If the group has a map, only the map is changed.

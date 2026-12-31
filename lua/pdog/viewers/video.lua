@@ -402,10 +402,10 @@ return function(o)
 				local planes = picture and one == picture and picture.planes or nil
 				local coming = planes and player and player:find_likely_next_frame() or nil
 				if planes then
-					list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "planes", planes = planes, next_planes = coming and coming.planes, x = 0, y = 0, w = w, h = h })
+					list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "planes", planes = planes, next_planes = coming and coming.planes, x = 0, y = 0, width = w, height = h })
 				elseif one then
 					if one.width == floor(w * scale + 0.5) and one.height == floor(h * scale + 0.5) then list:image(one, 0, 0, w, h, picture ~= nil and not picture.has_alpha)
-					else list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = one, x = 0, y = 0, w = w, h = h }) end
+					else list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "picture", image = one, x = 0, y = 0, width = w, height = h }) end
 				end
 				if one and one.pixels ~= drawn[#drawn] then drawn[#drawn + 1] = one.pixels end
 				local oldest = #drawn > DRAWN and table.remove(drawn, 1)

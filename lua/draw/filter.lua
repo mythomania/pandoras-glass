@@ -18,7 +18,7 @@ local M = {}
 --: ImageFilter = OneOf(BlurFilter, ColorFilter, NoiseFilter)
 --: Edge = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 -- x, y: its first pixel on the grid; w, h: how many it has
---: FilterImageArea = { x = Number, y = Number, w = Number, h = Number }
+--: FilterImageArea = { x = Number, y = Number, width = Number, height = Number }
 -- by: how many pixels of the picture before one of this is wide. taps: dx, dy, weight of each sample, in pixels of the picture before. edge: samples stay in there, in the same
 --: FilterPass = { output_area = FilterImageArea, source_pixels_per_pixel = Number, samples = List(Number), sampling_bounds = Edge }
 -- by: the scale of the first picture, which shows the content. The last pass draws the result, and its color is changed after it
@@ -79,7 +79,7 @@ local SINGLE_SAMPLE = { 0, 0, 1 } --: is(SINGLE_SAMPLE, List(Number))
 local function expand_area(of, x, y)
 	--: is(of, FilterImageArea); is(x, Number); is(y, Number)
 	--: returns(FilterImageArea)
-	return { x = of.x - x, y = of.y - y, w = of.w + 2 * x, h = of.h + 2 * y }
+	return { x = of.x - x, y = of.y - y, width = of.width + 2 * x, height = of.height + 2 * y }
 end
 
 -- What is needed of a picture for one with pixels `by` times as wide, and `more` around it.
@@ -87,7 +87,7 @@ local function calculate_source_area(of, by, more)
 	--: is(of, FilterImageArea); is(by, Number); is(more, Number)
 	--: returns(FilterImageArea)
 	local x, y = floor(of.x * by - more), floor(of.y * by - more)
-	return { x = x, y = y, w = ceil((of.x + of.w) * by + more) - x, h = ceil((of.y + of.h) * by + more) - y }
+	return { x = x, y = y, width = ceil((of.x + of.width) * by + more) - x, height = ceil((of.y + of.height) * by + more) - y }
 end
 
 local function scale_bounds(edge, by)
@@ -141,7 +141,7 @@ end
 function M.create_filter_plan(what, scale, x0, y0, x1, y1, content_bounds, left, top)
 	--: is(what, ImageFilter); is(scale, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(content_bounds, Edge); is(left, Number); is(top, Number)
 	--: returns(FilterPlan)
-	local target = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 } --: is(target, FilterImageArea)
+	local target = { x = x0, y = y0, width = x1 - x0, height = y1 - y0 } --: is(target, FilterImageArea)
 	local plan = { content_scale = 1, content_area = target, passes = {}, color = nil, noise = nil, noise_origin_x = left, noise_origin_y = top } --: is(plan, FilterPlan)
 	local deviation = what.discriminator == "blur" and what.standard_deviation * scale or 0
 	if what.discriminator == "color" then plan.color = what

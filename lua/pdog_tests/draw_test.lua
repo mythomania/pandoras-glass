@@ -17,7 +17,7 @@ local function surface(w, h)
 end
 
 -- How white pixel (x, y) is, 0 to 1.
-local function at(s, x, y) return bit.band(s.px:get(y * s.stride + x), 0xff) / 255 end
+local function at(s, x, y) return bit.band(s.pixels:get(y * s.stride + x), 0xff) / 255 end
 
 -- The distance from (px, py) to the segment (x0, y0)-(x1, y1).
 local function distance(px, py, x0, y0, x1, y1)
@@ -137,7 +137,7 @@ function T.replay_skips_text_outside_the_clip()
 	l:draw_on_surface(part, 0, 0, 1, glyphs)
 	assert(asked > 0 and asked < 40, asked .. " glyphs for 70 x 30 pixels")
 	for y = 60, 89 do
-		for x = 40, 109 do eq(part.px:get(y * 300 + x), whole.px:get(y * 300 + x), "pixel " .. x .. "," .. y) end
+		for x = 40, 109 do eq(part.pixels:get(y * 300 + x), whole.pixels:get(y * 300 + x), "pixel " .. x .. "," .. y) end
 	end
 	raster.set_clip(part, 0, 0, 5, 5)
 	asked = 0

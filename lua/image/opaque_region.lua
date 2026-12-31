@@ -125,7 +125,7 @@ function Solid:rects_of(memory, across, down, w, h, boxes)
 		local row = cell_of(down(y + 0.5), self.height, rows) * columns
 		for x = 0, w - 1 do if seen:get(row + at:get(x)) ~= 0 then px:set(y * w + x, 0xff000000) end end
 	end
-	local drawn = { px = px, w = w, h = h, stride = w, memory = memory } --: is(drawn, filled.PixelBuffer)
+	local drawn = { pixels = px, width = w, height = h, stride = w, memory = memory } --: is(drawn, filled.PixelBuffer)
 	return filled(drawn, 1, MOST_PLACES)
 end
 

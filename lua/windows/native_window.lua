@@ -67,7 +67,7 @@ function Pane:show(list, changed)
 	end
 	frame(surface, list, rects, self.scale, self.sys.glyphs, self.is_translucent)
 	for _, r in ipairs(rects) do
-		local ok, code = c.win_window_draw(self.window, surface.px, w, h, r[1], r[2], r[3], r[4])
+		local ok, code = c.win_window_draw(self.window, surface.pixels, w, h, r[1], r[2], r[3], r[4])
 		if not ok then self.sys.log("cannot show a picture: " .. texts_of(c, self.sys.memory).why(code)) end
 	end
 	if c.win_window_present(self.window) then self.is_pending = true end

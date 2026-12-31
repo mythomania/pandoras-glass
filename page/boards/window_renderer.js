@@ -3,7 +3,7 @@
 import * as painting from "./item_renderer.js";
 import { family } from "../drawings/drawing_pixels.js";
 /** @import { Board, Item } from "./board.js" */
-/** @import { Over } from "../drawings/over.js" */
+/** @import { SvgDisplayList } from "../drawings/svg_display_list.js" */
 
 /** @typedef {painting.Box} Box */
 /** @typedef {painting.ItemTranslation} ItemTranslation */
@@ -188,7 +188,7 @@ function create(_, now_ms) {
 			return left.length === 0;
 		},
 		/**
-		 * @param {Over} list
+		 * @param {SvgDisplayList} list
 		 * @param {Board} board
 		 * @param {number} x @param {number} y @param {number} scale
 		 * @param {Box} area
@@ -213,7 +213,7 @@ function create(_, now_ms) {
 			for (const node of [...all.children]) if (!wanted.has(node)) node.remove();
 			nodes.forEach((node, i) => { if (all.children[i] !== node) all.insertBefore(node, all.children[i] ?? null); });
 			all.setAttribute("transform", `matrix(${scale} 0 0 ${scale} ${at(-x * scale)} ${at(-y * scale)})`);
-			list.node(all);
+			list.add_element(all);
 			return left.length === 0;
 		},
 	};

@@ -53,7 +53,7 @@ local function differ(a, b, i, scale)
 	local cx, cy = ((i - 1) % ACROSS) * CELL * scale, math.floor((i - 1) / ACROSS) * CELL * scale
 	for y = cy, cy + CELL * scale - 1 do
 		for x = cx, cx + CELL * scale - 1 do
-			local p, q, d = a.px:get(y * a.stride + x), b.px:get(y * b.stride + x), 0
+			local p, q, d = a.pixels:get(y * a.stride + x), b.pixels:get(y * b.stride + x), 0
 			for s = 0, 16, 8 do d = math.max(d, math.abs(band(rshift(p, s), 255) - band(rshift(q, s), 255))) end
 			most = math.max(most, d)
 			if d > 1 then more = more + 1 end
@@ -112,7 +112,7 @@ local function compare(scale)
 		assert(ok, said)
 		local image = assert(support.png.decode(directory.read(i .. ".png")))
 		assert(image.width == w * scale and image.height == h * scale, ("%s: the picture is %d by %d"):format(names[i], image.width, image.height))
-		shots[i] = { px = image.pixels, stride = image.width }
+		shots[i] = { pixels = image.pixels, stride = image.width }
 	end
 	local function in_chromium(i, ...)
 		local words = { "--headless", "--hide-scrollbars", "--force-color-profile=srgb", "--force-device-scale-factor=" .. scale, "--allow-file-access-from-files",

@@ -47,7 +47,7 @@ local function shape_of(kind, box, round, border)
 	--: is(kind, String); is(box, Box); is(round, Number); is(border, Optional(Number))
 	--: returns(shapes.Shape)
 	local across, down = box.w / 2, box.h / 2
-	return { x = box.x, y = box.y, w = box.w, h = box.h, corner_radius = kind ~= "ellipse" and round or nil, corners = kind == "ellipse" and { across, down, across, down, across, down, across, down } or nil, border = border }
+	return { x = box.x, y = box.y, width = box.w, height = box.h, corner_radius = kind ~= "ellipse" and round or nil, corners = kind == "ellipse" and { across, down, across, down, across, down, across, down } or nil, border = border }
 end
 
 function M.new(font, now_ms)
@@ -88,10 +88,10 @@ function M.new(font, now_ms)
 				if not words.is_cut or layout.height <= box.h and layout.width <= box.w then return list:text(layout, x, y, color, nil, words.is_bare and halo or nil) end
 				local inside = display.new()
 				inside:text(layout, x, math.max(y, box.y), color, nil, words.is_bare and halo or nil)
-				list:group(inside, { clip_rect = { x = box.x, y = box.y, w = box.w, h = box.h } })
+				list:group(inside, { clip_rect = { x = box.x, y = box.y, width = box.w, height = box.h } })
 			end, picture = function(image, box, part, is_across, is_down)
 				local own, w, h = display.new(), box.w / part.w, box.h / part.h
-				own:shape({ x = box.x, y = box.y, w = box.w, h = box.h }, { discriminator = "picture", image = image, x = box.x - part.x * w, y = box.y - part.y * h, w = w, h = h })
+				own:shape({ x = box.x, y = box.y, width = box.w, height = box.h }, { discriminator = "picture", image = image, x = box.x - part.x * w, y = box.y - part.y * h, width = w, height = h })
 				if not is_across and not is_down then return list:group(own, {}) end
 				list:group(own, { map = { is_across and -1 or 1, 0, 0, is_down and -1 or 1, is_across and 2 * box.x + box.w or 0, is_down and 2 * box.y + box.h or 0 } })
 			end }
@@ -143,7 +143,7 @@ function M.new(font, now_ms)
 			run = nil
 		end
 		left, at, how, how_scale = {}, 1, look, scale
-		if look.background_color then all:shape({ x = area.x, y = area.y, w = area.w, h = area.h }, look.background_color) end
+		if look.background_color then all:shape({ x = area.x, y = area.y, width = area.w, height = area.h }, look.background_color) end
 		for _, item in ipairs(painting.visible(board, area, scale, moved)) do
 			local before, _, make = made(item, look, scale)
 			if make and now_ms() > until_ms then left[#left + 1], is_whole = item, false elseif make then before = make() end

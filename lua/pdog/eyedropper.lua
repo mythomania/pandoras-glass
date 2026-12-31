@@ -126,7 +126,7 @@ local function around(o, own, x, y)
 	local surface = o.picture_of(out, side, side, s)
 	return function(i, j)
 		--: is(i, Number); is(j, Number)
-		return surface.px:get((j + REACH) * surface.stride + i + REACH)
+		return surface.pixels:get((j + REACH) * surface.stride + i + REACH)
 	end
 end
 

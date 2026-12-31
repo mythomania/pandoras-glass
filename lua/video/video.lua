@@ -312,11 +312,11 @@ local function show(self, worker, request, word, tick, size, done, takes_planes)
 		if not process:read_from_shared_memory(0, px:bytes()) then return done(nil, "the frame can't be read") end
 		if is == 1 then multiply(px, w * h) end
 		if format then
-			own = { sample_data = px, clockwise_quarter_turns = (self.pictures and self.pictures.rotation_degrees_clockwise or 0) / 90, w = format.w, h = format.h, depth = format.depth, shift = format.shift, chroma_sample_stride = format.chroma_sample_stride, shift_x = format.shift_x,
+			own = { sample_data = px, clockwise_quarter_turns = (self.pictures and self.pictures.rotation_degrees_clockwise or 0) / 90, width = format.width, height = format.height, depth = format.depth, shift = format.shift, chroma_sample_stride = format.chroma_sample_stride, shift_x = format.shift_x,
 				shift_y = format.shift_y, siting_x = format.siting_x, siting_y = format.siting_y, matrix = format.matrix, is_full = format.is_full }
 		end
 		local at, length = numbers[2] or 0, numbers[3] or -1
-		done({ pixels = px, width = format and format.w or w, height = format and format.h or h, planes = own, has_alpha = is == 1, tick = at, at = at * worker.num / worker.den - self.start,
+		done({ pixels = px, width = format and format.width or w, height = format and format.height or h, planes = own, has_alpha = is == 1, tick = at, at = at * worker.num / worker.den - self.start,
 			length = length >= 0 and length * worker.num / worker.den or nil })
 	end)
 	return request

@@ -25,7 +25,7 @@ local function new(s)
 	--: returns(Painter)
 	local on = s.painter
 	if not on then
-		on = setmetatable({ s = s, x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, w = s.w, cover = s.cover, is_slow_at_distortion = true, is_content_moving = false, is_content_resizing_or_rotating = false }, Processor)
+		on = setmetatable({ s = s, x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, width = s.width, cover = s.cover, is_slow_at_distortion = true, is_content_moving = false, is_content_resizing_or_rotating = false }, Processor)
 	end
 	on.x0, on.y0, on.x1, on.y1 = s.x0, s.y0, s.x1, s.y1
 	s.painter = on
@@ -88,7 +88,7 @@ function Processor:fill_coverage_with_paint(source, paint, by)
 	--: is(by, Affine)
 	--: returns()
 	local s = self.s
-	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = 0, top = 0, right = s.w, bottom = s.h,
+	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = 0, top = 0, right = s.width, bottom = s.height,
 		is_content_moving = self.is_content_moving, is_content_resizing_or_rotating = self.is_content_resizing_or_rotating, deferred_render_tasks = s.deferred_render_tasks }
 	--: is(where, scaled.PaintRegion)
 	local rows = raster.paints(s):rows(paint, by, where)
@@ -128,9 +128,9 @@ function Processor:draw_distorted_group(bend, is_coarse, contents)
 	--: returns()
 	local s = self.s
 	for index, level in ipairs(bend.levels) do
-		local from = raster.get_level_surface(s, level.w, level.h)
-		raster.set_clip(from, 0, 0, level.w, level.h)
-		raster.clear_rectangle(from, 0, 0, level.w, level.h)
+		local from = raster.get_level_surface(s, level.width, level.height)
+		raster.set_clip(from, 0, 0, level.width, level.height)
+		raster.clear_rectangle(from, 0, 0, level.width, level.height)
 		local on = new(from)
 		on.is_content_moving, on.is_content_resizing_or_rotating = self.is_content_moving, self.is_content_resizing_or_rotating
 		contents(on, level)
@@ -143,15 +143,15 @@ function Processor:draw_filtered_group(plan, x0, y0, x1, y1, contents)
 	--: is(plan, filters.FilterPlan); is(contents, Function({ Painter }, {}))
 	--: returns()
 	local s, first, passes = self.s, plan.content_area, plan.passes
-	local w, h = first.w, first.h
+	local w, h = first.width, first.height
 	for index = 1, #passes - 1 do
 		local pass = passes[index]
-		if pass then w, h = math.max(w, pass.output_area.w), math.max(h, pass.output_area.h) end
+		if pass then w, h = math.max(w, pass.output_area.width), math.max(h, pass.output_area.height) end
 	end
 	-- Two pictures that take turns.
 	local from = raster.get_level_surface(s, w, h)
-	raster.set_clip(from, 0, 0, first.w, first.h)
-	raster.clear_rectangle(from, 0, 0, first.w, first.h)
+	raster.set_clip(from, 0, 0, first.width, first.height)
+	raster.clear_rectangle(from, 0, 0, first.width, first.height)
 	local on, before = new(from), first
 	on.is_content_moving, on.is_content_resizing_or_rotating = self.is_content_moving, self.is_content_resizing_or_rotating
 	contents(on)
