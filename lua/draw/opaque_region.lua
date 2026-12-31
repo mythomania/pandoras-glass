@@ -40,7 +40,7 @@ end
 local function rects_of(cells, w, h, cell, most)
 	--: is(cells, Bytes); is(w, Number); is(h, Number); is(cell, Number); is(most, Number)
 	--: returns(Optional(List(Rect)))
-	local out, above = {}, {} --: is(out, List(Rect)); is(above, Map(Number, Rect))
+	local rects, above = {}, {} --: is(rects, List(Rect)); is(above, Map(Number, Rect))
 	local across = ceil(w / cell)
 	local function is_filled(column, top)
 		--: is(column, Number); is(top, Number)
@@ -59,17 +59,17 @@ local function rects_of(cells, w, h, cell, most)
 			local left, right, bottom = first * cell, min(w, column * cell), min(h, top + cell)
 			-- Merge with the rectangle above if it has the same left and right edge.
 			local key = left * 65536 + right
-			local one = above[key]
-			if one then one.h = bottom - one.y else
-				if #out == most then return nil end
+			local rect = above[key]
+			if rect then rect.h = bottom - rect.y else
+				if #rects == most then return nil end
 				local new = { x = left, y = top, w = right - left, h = bottom - top } --: is(new, Rect)
-				one, out[#out + 1] = new, new
+				rect, rects[#rects + 1] = new, new
 			end
-			here[key] = one
+			here[key] = rect
 		end
 		above = here
 	end
-	return out
+	return rects
 end
 
 local function filled(surface, scale, most)

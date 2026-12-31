@@ -156,11 +156,11 @@ function Processor:filtered(plan, x0, y0, x1, y1, contents)
 	on.is_going_on, on.is_bending = self.is_going_on, self.is_bending
 	contents(on)
 	on.is_going_on, on.is_bending = false, false
-	local other = #passes > 1 and raster.level(from, w, h) or from
+	local other_surface = #passes > 1 and raster.level(from, w, h) or from
 	for index, pass in ipairs(passes) do
 		if index < #passes then
-			raster.draw_filter_pass(other, from, before, pass)
-			from, other, before = other, from, pass.to
+			raster.draw_filter_pass(other_surface, from, before, pass)
+			from, other_surface, before = other_surface, from, pass.to
 		else raster.filtered(s, from, before, pass, plan, x0, y0, x1, y1) end
 	end
 end

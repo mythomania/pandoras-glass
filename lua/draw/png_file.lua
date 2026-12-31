@@ -66,20 +66,20 @@ return function(memory)
 		local bytes = memory.Bytes(row * h)
 		-- Stores each row as differences to the previous pixel, which makes both photographs and flat graphics compress better.
 		for y = 0, h - 1 do
-			local at, before_r, before_g, before_b, before_a = y * row, 0, 0, 0, 0
-			bytes:set(at, 1)
-			at = at + 1
+			local offset, before_r, before_g, before_b, before_a = y * row, 0, 0, 0, 0
+			bytes:set(offset, 1)
+			offset = offset + 1
 			for x = 0, w - 1 do
 				local v = px:get(y * w + x)
 				local a, r, g, b = rshift(v, 24), band(rshift(v, 16), 255), band(rshift(v, 8), 255), band(v, 255)
 				if a ~= 255 and a ~= 0 and not is_straight then
 					r, g, b = min(255, floor(r * 255 / a + 0.5)), min(255, floor(g * 255 / a + 0.5)), min(255, floor(b * 255 / a + 0.5))
 				end
-				bytes:set(at, band(r - before_r, 255))
-				bytes:set(at + 1, band(g - before_g, 255))
-				bytes:set(at + 2, band(b - before_b, 255))
-				if not is_opaque then bytes:set(at + 3, band(a - before_a, 255)) end
-				at, before_r, before_g, before_b, before_a = at + size, r, g, b, a
+				bytes:set(offset, band(r - before_r, 255))
+				bytes:set(offset + 1, band(g - before_g, 255))
+				bytes:set(offset + 2, band(b - before_b, 255))
+				if not is_opaque then bytes:set(offset + 3, band(a - before_a, 255)) end
+				offset, before_r, before_g, before_b, before_a = offset + size, r, g, b, a
 			end
 			if pause and y % 32 == 31 then pause() end
 		end

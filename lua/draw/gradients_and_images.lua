@@ -508,9 +508,9 @@ local function of_planes(p, by, where, convert)
 	--: returns(Optional(scaled.Whole), Optional(Number), Optional(Number))
 	if p.w <= 0 or p.h <= 0 then return nil end
 	local scaling, is_across = p.scaling or scalings.linear, p.planes.clockwise_quarter_turns % 2 == 1
-	local wide, high = is_across and p.planes.h or p.planes.w, is_across and p.planes.w or p.planes.h
+	local width, height = is_across and p.planes.h or p.planes.w, is_across and p.planes.w or p.planes.h
 	-- Pixels of the film per screen pixel.
-	local across, down = sqrt(by.a * by.a + by.c * by.c) * wide / p.w, sqrt(by.b * by.b + by.d * by.d) * high / p.h
+	local across, down = sqrt(by.a * by.a + by.c * by.c) * width / p.w, sqrt(by.b * by.b + by.d * by.d) * height / p.h
 	local w, h, left, top = 0, 0, nil, 0 --: is(left, Optional(Number))
 	w, h = planes.fit(p.planes, min(across, down) / 2 ^ scaling.finer)
 	-- As large as on the screen at once, if the conversion averages as this scaling does. Not while the size changes all the time.

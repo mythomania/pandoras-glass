@@ -40,19 +40,19 @@ return function(runner, look)
 		local most = nil --: is(most, Optional(Number))
 		--: is(cable, Cable)
 		--: is(code, String)
-		return { find_share = function(told)
-			--: is(told, results.ResultCallback(Number))
+		return { find_share = function(callback)
+			--: is(callback, results.ResultCallback(Number))
 			return running.queued(runner, function(steps, done)
 				--: is(done, results.ResultCallback(Number))
 				read(steps, cable, code, done, function(level)
 					most = level.most
 					done(results.success(level.now / level.most))
 				end)
-			end, told)
-		end, change = function(share, told)
+			end, callback)
+		end, change = function(share, callback)
 			--: is(share, Number)
-			--: is(told, results.ResultCallback(results.NoValue))
-			if not (share >= 0 and share <= 1) then return results.deliver_later(runner.event_loop, told, results.failed("this is from 0 to 1")) end
+			--: is(callback, results.ResultCallback(results.NoValue))
+			if not (share >= 0 and share <= 1) then return results.deliver_later(runner.event_loop, callback, results.failed("this is from 0 to 1")) end
 			return running.queued(runner, function(steps, done)
 				--: is(done, results.ResultCallback(results.NoValue))
 				local function set(all)
@@ -67,21 +67,21 @@ return function(runner, look)
 					most = level.most
 					set(level.most)
 				end)
-			end, told)
+			end, callback)
 		end }
 	end
 
-	return { list = function(told)
-		--: is(told, results.ResultCallback(List(lights.ScreenLight)))
-		return look(function(found)
-			--: is(found, results.Result(List(Cable)))
-			if found.discriminator ~= "done" then return told(found) end
+	return { list = function(callback)
+		--: is(callback, results.ResultCallback(List(lights.ScreenLight)))
+		return look(function(result)
+			--: is(result, results.Result(List(Cable)))
+			if result.discriminator ~= "done" then return callback(result) end
 			local all = {} --: is(all, List(lights.ScreenLight))
-			for i, cable in ipairs(found.value) do
+			for i, cable in ipairs(result.value) do
 				local own = knob(cable, BRIGHTNESS)
 				all[i] = { screen_name = cable.screen_name, plug_name = cable.plug_name, find_brightness = own.find_share, change_brightness = own.change, contrast = knob(cable, CONTRAST), follow = nil }
 			end
-			told(results.success(all))
+			callback(results.success(all))
 		end)
 	end }
 end

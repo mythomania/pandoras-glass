@@ -325,13 +325,13 @@ function Cards:put_planes(p, w, h)
 	local list = { 0, layout.pitch, layout.at_u, layout.at_v, layout.pitch_color, layout.bytes, p.chroma_sample_stride, p.w, p.h, layout.color_w, layout.color_h, p.shift_x, p.shift_y,
 		p.siting_x, p.siting_y, p.clockwise_quarter_turns % 2 == 1 and h or w, p.clockwise_quarter_turns % 2 == 1 and w or h, p.clockwise_quarter_turns }
 	--: is(list, List(Number))
-	local at, item = words:room(#list + #matrix), words:room(ITEM)
-	for index, value in ipairs(list) do words.own:set(at + index - 1, value) end
-	for index, value in ipairs(matrix) do words.floats:set(at + #list + index - 1, value) end
+	local offset, item = words:room(#list + #matrix), words:room(ITEM)
+	for index, value in ipairs(list) do words.own:set(offset + index - 1, value) end
+	for index, value in ipairs(matrix) do words.floats:set(offset + #list + index - 1, value) end
 	for index = 0, ITEM - 1 do words.own:set(item + index, 0) end
 	words.floats:set(item + 2, w) words.floats:set(item + 3, h)
-	words.own:set(item + 10, at)
-	local sample = { at = at, from = self.pixels_size } --: is(sample, Sample)
+	words.own:set(item + 10, offset)
+	local sample = { at = offset, from = self.pixels_size } --: is(sample, Sample)
 	self.samples[#self.samples + 1] = sample
 	local size = ceil(layout.size / 4)
 	self.pixels[#self.pixels + 1] = p.sample_data:subarray(0, size)
@@ -432,7 +432,7 @@ function Cards:finish()
 	if words.count == 0 then words:room(1) end
 	-- The positions of the items and the pixels are only known now.
 	for _, index in ipairs(self.uploads) do self.before[index] = (self.before[index] or 0) + words.count end
-	for _, one in ipairs(self.samples) do words.own:set(one.at, 4 * (words.count + one.from)) end
+	for _, sample in ipairs(self.samples) do words.own:set(sample.at, 4 * (words.count + sample.from)) end
 	for _, value in ipairs(self.before) do steps[#steps + 1] = value end
 	for _, value in ipairs(self.steps) do steps[#steps + 1] = value == huge and at or value end
 	for _, id in ipairs(self.gone) do orders.code.gone(steps, id) end
@@ -573,8 +573,8 @@ function Target:item(x0, y0, x1, y1, cover, hole, nested, paint, color, solid, m
 	if x0 >= x1 or y0 >= y1 then return end
 	local items, replaces = self.cards.items, behind ~= 0
 	local is_plain = not replaces and PLAIN_COVERS[cover.kind] == true and PLAIN_COVERS[hole.kind] == true and PLAIN_PAINTS[paint.kind] == true
-	local at = items:room(ITEM)
-	local index, taken = at / ITEM, self.taken
+	local offset = items:room(ITEM)
+	local index, taken = offset / ITEM, self.taken
 	-- Items that need no picture can be combined with any others.
 	if taken and self.at + self.count == index and taken.replaces == replaces and taken.is_plain == is_plain and (masks == 0 or taken.masks == 0 or masks == taken.masks)
 		and (picture == 0 or taken.picture == 0 or picture == taken.picture) and behind == taken.behind then
@@ -586,19 +586,19 @@ function Target:item(x0, y0, x1, y1, cover, hole, nested, paint, color, solid, m
 		self.taken, self.at, self.count = { masks = masks, picture = picture, behind = behind, replaces = replaces, is_plain = is_plain }, index, 1
 	end
 	local own, floats = items.own, items.floats
-	floats:set(at, x0) floats:set(at + 1, y0) floats:set(at + 2, x1) floats:set(at + 3, y1)
-	own:set(at + 4, cover.kind) own:set(at + 5, cover.at) own:set(at + 6, hole.kind) own:set(at + 7, hole.at) own:set(at + 8, nested and 1 or 0)
-	own:set(at + 9, paint.kind) own:set(at + 10, paint.at) own:set(at + 11, color % 2 ^ 32)
-	floats:set(at + 12, solid)
+	floats:set(offset, x0) floats:set(offset + 1, y0) floats:set(offset + 2, x1) floats:set(offset + 3, y1)
+	own:set(offset + 4, cover.kind) own:set(offset + 5, cover.at) own:set(offset + 6, hole.kind) own:set(offset + 7, hole.at) own:set(offset + 8, nested and 1 or 0)
+	own:set(offset + 9, paint.kind) own:set(offset + 10, paint.at) own:set(offset + 11, color % 2 ^ 32)
+	floats:set(offset + 12, solid)
 end
 
 function Cards:write_floats(list)
 	--: is(list, List(Number))
 	--: returns(Number)
-	local at = self.records:room(#list)
+	local offset = self.records:room(#list)
 	local floats = self.records.floats
-	for index, value in ipairs(list) do floats:set(at + index - 1, value) end
-	return at
+	for index, value in ipairs(list) do floats:set(offset + index - 1, value) end
+	return offset
 end
 
 -- Writes numbers as records. whole: which of them are integers; the others are floats.
@@ -606,12 +606,12 @@ function Cards:write(list, whole)
 	--: is(list, List(Number))
 	--: is(whole, Map(Number, Boolean))
 	--: returns(Number)
-	local at = self.records:room(#list)
+	local offset = self.records:room(#list)
 	local own, floats = self.records.own, self.records.floats
 	for index, value in ipairs(list) do
-		if whole[index] then own:set(at + index - 1, value % 2 ^ 32) else floats:set(at + index - 1, value) end
+		if whole[index] then own:set(offset + index - 1, value % 2 ^ 32) else floats:set(offset + index - 1, value) end
 	end
-	return at
+	return offset
 end
 
 -- A mask whose top left corner is at x, y.
@@ -619,10 +619,10 @@ function Cards:mask_at(place, x, y)
 	--: is(place, Place)
 	--: is(x, Number); is(y, Number)
 	--: returns(Kind)
-	local at = self.records:room(6)
+	local offset = self.records:room(6)
 	local own = self.records.own
-	own:set(at, x % 2 ^ 32) own:set(at + 1, y % 2 ^ 32) own:set(at + 2, place.x) own:set(at + 3, place.y) own:set(at + 4, place.w) own:set(at + 5, place.h)
-	return { kind = COVERS.mask, at = at }
+	own:set(offset, x % 2 ^ 32) own:set(offset + 1, y % 2 ^ 32) own:set(offset + 2, place.x) own:set(offset + 3, place.y) own:set(offset + 4, place.w) own:set(offset + 5, place.h)
+	return { kind = COVERS.mask, at = offset }
 end
 
 -- The record of a source without a hole, if the card can calculate it; nil for others.
@@ -692,11 +692,11 @@ function Target:masked(source, x0, y0, x1, y1, paint, color, solid, picture, beh
 			middle, after = max(middle, m0), min(after, m1)
 			if value and value ~= v then after = middle end
 			value = v
-			local at = row * across - x0
-			for x = a, min(b, m0) - 1 do alpha:set(at + x, floor(out:get(x) * 255 + 0.5)) end
-			for x = max(a, m1), b - 1 do alpha:set(at + x, floor(out:get(x) * 255 + 0.5)) end
+			local offset = row * across - x0
+			for x = a, min(b, m0) - 1 do alpha:set(offset + x, floor(out:get(x) * 255 + 0.5)) end
+			for x = max(a, m1), b - 1 do alpha:set(offset + x, floor(out:get(x) * 255 + 0.5)) end
 			local even_from, even_to = max(a, m0), min(b, m1)
-			if even_from < even_to then alpha:fill(at + even_from, even_to - even_from, floor(v * 255 + 0.5)) end
+			if even_from < even_to then alpha:fill(offset + even_from, even_to - even_from, floor(v * 255 + 0.5)) end
 		end
 		if first < last then
 			middle, after = max(first, middle), min(last, after)
@@ -994,26 +994,26 @@ function Target:whole(as, contents)
 	end
 	local e, f, g, h = self.x0, self.y0, self.x1, self.y1
 	self:clip(x0, y0, x1, y1)
-	local w, high = x1 - x0, y1 - y0
+	local w, height = x1 - x0, y1 - y0
 	local id = cards:new_id()
-	local layer, scene = new_target(cards, id, x0, y0, w, high, x0, y0, self.w, self.cover), self.scene
+	local layer, scene = new_target(cards, id, x0, y0, w, height, x0, y0, self.w, self.cover), self.scene
 	layer.scene, layer.is_going_on, layer.is_bending = scene, self.is_going_on, self.is_bending
 	layer.all_x0, layer.all_y0, layer.all_x1, layer.all_y1 = self.all_x0, self.all_y0, self.all_x1, self.all_y1
 	-- Copies the current pixels to another picture.
 	local function copy(into)
 		--: is(into, Number)
 		--: returns()
-		orders.code.copy(cards.steps, self.id, into, x0 - self.into_x, y0 - self.into_y, w, high, 0, 0)
+		orders.code.copy(cards.steps, self.id, into, x0 - self.into_x, y0 - self.into_y, w, height, 0, 0)
 	end
 	if as.open then
 		self:close()
-		orders.code.picture(cards.before, id, "color", w, high)
+		orders.code.picture(cards.before, id, "color", w, height)
 		copy(id)
 		layer.is_new = false
 	end
 	contents(layer)
 	if #layer.draws > 0 or layer.count > 0 or not layer.is_new then
-		if not as.open then orders.code.picture(cards.before, id, "color", w, high) end
+		if not as.open then orders.code.picture(cards.before, id, "color", w, height) end
 		if scene then scene.layers[#scene.layers + 1] = id else cards.gone[#cards.gone + 1] = id end
 		layer:close()
 		local list, behind, kind = { x0, y0 }, 0, PAINTS.layer
@@ -1021,7 +1021,7 @@ function Target:whole(as, contents)
 		if as.open or as.blend ~= "normal" then
 			self:close()
 			behind = cards:new_id()
-			orders.code.picture(cards.before, behind, "color", w, high)
+			orders.code.picture(cards.before, behind, "color", w, height)
 			cards.gone[#cards.gone + 1] = behind
 			copy(behind)
 			list[3], list[4], list[5], kind = x0, y0, MODES[as.open and "mixed" or as.blend] or 0, PAINTS.blended
@@ -1340,9 +1340,9 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 		--: is(step, Affine)
 		forth = step
 	else
-		local out = shapes.inverse(scene.place.by)
-		if not out then return end
-		forth, unit = shapes.multiply(now, out), zoom_of(scene.place.by) / zoom_of(now)
+		local affine = shapes.inverse(scene.place.by)
+		if not affine then return end
+		forth, unit = shapes.multiply(now, affine), zoom_of(scene.place.by) / zoom_of(now)
 	end
 	local back = shapes.inverse(forth)
 	if not back then return end

@@ -332,9 +332,9 @@ local function color_at(colors, cp)
 	local from, to = 1, #colors
 	while from <= to do
 		local middle = floor((from + to) / 2)
-		local one = colors[middle]
-		if not one then return nil end
-		if cp < one.first_code_point_index then to = middle - 1 elseif cp > one.last_code_point_index then from = middle + 1 else return one.color end
+		local colored_range = colors[middle]
+		if not colored_range then return nil end
+		if cp < colored_range.first_code_point_index then to = middle - 1 elseif cp > colored_range.last_code_point_index then from = middle + 1 else return colored_range.color end
 	end
 	return nil
 end
@@ -376,19 +376,19 @@ end
 
 -- Draws one line of a layout at (x, y), or all of them.
 -- wide: nil, or the halo's width, to draw the halo instead of the letters.
-local function draw_lines(on, glyphs, op, x, y, scale, color, is_over, wide)
+local function draw_lines(on, glyphs, op, x, y, scale, color, is_over, width)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(op, OneOf(Text, TextLine))
-	--: is(wide, Optional(Number))
+	--: is(width, Optional(Number))
 	--: returns()
 	if op.discriminator == "line" then
-		draw_line(on, glyphs, op.line, op.size * scale, x, y, scale, color, not is_over and op.colors or nil, wide and wide * op.size * scale)
+		draw_line(on, glyphs, op.line, op.size * scale, x, y, scale, color, not is_over and op.colors or nil, width and width * op.size * scale)
 		return
 	end
 	local layout = op.layout
 	for _, line in ipairs(layout.lines) do
-		draw_line(on, glyphs, line, layout.size * scale, x + line.x, y + line.top, scale, color, nil, wide and wide * layout.size * scale)
+		draw_line(on, glyphs, line, layout.size * scale, x + line.x, y + line.top, scale, color, nil, width and width * layout.size * scale)
 	end
 end
 

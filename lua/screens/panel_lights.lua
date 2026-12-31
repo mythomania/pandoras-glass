@@ -23,34 +23,34 @@ function M.lights(tools, look, listen, change)
 	local function light_of(panel)
 		--: is(panel, Panel)
 		--: returns(lights.ScreenLight)
-		local function find(told)
-			--: is(told, results.ResultCallback(Number))
+		local function find(callback)
+			--: is(callback, results.ResultCallback(Number))
 			--: returns(results.Operation)
-			return look(function(found)
-				--: is(found, results.Result(List(Panel)))
-				if found.discriminator ~= "done" then return told(found) end
-				for _, one in ipairs(found.value) do if one.name == panel.name then return told(results.success(one.level / one.max_level)) end end
-				told(results.failed("it no longer exists"))
+			return look(function(result)
+				--: is(result, results.Result(List(Panel)))
+				if result.discriminator ~= "done" then return callback(result) end
+				for _, one in ipairs(result.value) do if one.name == panel.name then return callback(results.success(one.level / one.max_level)) end end
+				callback(results.failed("it no longer exists"))
 			end)
 		end
-		return { screen_name = panel.plug_name or panel.name, plug_name = panel.plug_name, find_brightness = find, change_brightness = function(share, told)
+		return { screen_name = panel.plug_name or panel.name, plug_name = panel.plug_name, find_brightness = find, change_brightness = function(share, callback)
 			--: is(share, Number)
-			--: is(told, results.ResultCallback(results.NoValue))
-			if not (share >= 0 and share <= 1) then return results.deliver_later(tools, told, results.failed("a brightness is from 0 to 1")) end
-			return change(panel.name, math.floor(share * panel.max_level + 0.5), told)
+			--: is(callback, results.ResultCallback(results.NoValue))
+			if not (share >= 0 and share <= 1) then return results.deliver_later(tools, callback, results.failed("a brightness is from 0 to 1")) end
+			return change(panel.name, math.floor(share * panel.max_level + 0.5), callback)
 		end, contrast = nil, follow = function(follower)
 			--: is(follower, results.EventListener(Number))
 			return looked_again.follow(tools, find, listen, tostring, follower)
 		end }
 	end
-	return { list = function(told)
-		--: is(told, results.ResultCallback(List(lights.ScreenLight)))
-		return look(function(found)
-			--: is(found, results.Result(List(Panel)))
-			if found.discriminator ~= "done" then return told(found) end
+	return { list = function(callback)
+		--: is(callback, results.ResultCallback(List(lights.ScreenLight)))
+		return look(function(result)
+			--: is(result, results.Result(List(Panel)))
+			if result.discriminator ~= "done" then return callback(result) end
 			local all = {} --: is(all, List(lights.ScreenLight))
-			for i, panel in ipairs(found.value) do all[i] = light_of(panel) end
-			told(results.success(all))
+			for i, panel in ipairs(result.value) do all[i] = light_of(panel) end
+			callback(results.success(all))
 		end)
 	end }
 end
@@ -58,11 +58,11 @@ end
 function M.by_logind(session)
 	--: is(session, services.ObjectProxy)
 	--: returns(Function({ String, Number, results.ResultCallback(results.NoValue) }, { results.Operation }))
-	return function(name, level, told)
+	return function(name, level, callback)
 		--: is(name, String)
 		--: is(level, Number)
-		--: is(told, results.ResultCallback(results.NoValue))
-		return bus_outcomes.tell_done(function(done) return logind_session.call.SetBrightness(session, "backlight", name, level, { timeout_ms = bus_outcomes.WITHIN_MS }, done) end, told)
+		--: is(callback, results.ResultCallback(results.NoValue))
+		return bus_outcomes.tell_done(function(done) return logind_session.call.SetBrightness(session, "backlight", name, level, { timeout_ms = bus_outcomes.WITHIN_MS }, done) end, callback)
 	end
 end
 

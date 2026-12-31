@@ -57,29 +57,29 @@ function M.items_json(items)
 	--: is(items, List(Item))
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
-	for _, one in ipairs(items) do out[#out + 1] = saved(item_kind.write(one, "")) end
+	for _, item in ipairs(items) do out[#out + 1] = saved(item_kind.write(item, "")) end
 	return { discriminator = "list", items = out }
 end
 function M.items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Item))
-	local out = {} --: is(out, List(Item))
-	for i, one in ipairs(values.expect_items(value)) do out[i] = item_kind.read(saved_board.from_saved(one)) end
-	return out
+	local items = {} --: is(items, List(Item))
+	for i, one in ipairs(values.expect_items(value)) do items[i] = item_kind.read(saved_board.from_saved(one)) end
+	return items
 end
 function M.edits_json(edits)
 	--: is(edits, List(Edit))
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
-	for _, one in ipairs(edits) do out[#out + 1] = saved(edit_kind.write(one, "")) end
+	for _, edit in ipairs(edits) do out[#out + 1] = saved(edit_kind.write(edit, "")) end
 	return { discriminator = "list", items = out }
 end
 function M.edits_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Edit))
-	local out = {} --: is(out, List(Edit))
-	for i, one in ipairs(values.expect_items(value)) do out[i] = edit_kind.read(saved_board.from_saved(one)) end
-	return out
+	local edits = {} --: is(edits, List(Edit))
+	for i, one in ipairs(values.expect_items(value)) do edits[i] = edit_kind.read(saved_board.from_saved(one)) end
+	return edits
 end
 
 -- Before boards ------------------------------------------------------------------------------------------------
@@ -121,9 +121,9 @@ end
 function M.of_shapes(value, measure)
 	--: is(value, Optional(Json)); is(measure, Measure)
 	--: returns(List(Item))
-	local out = {} --: is(out, List(Item))
-	for _, one in ipairs(values.expect_items(value)) do out[#out + 1] = of_shape(one, measure) end
-	return out
+	local items = {} --: is(items, List(Item))
+	for _, one in ipairs(values.expect_items(value)) do items[#items + 1] = of_shape(one, measure) end
+	return items
 end
 
 function M.of_change(value, measure)

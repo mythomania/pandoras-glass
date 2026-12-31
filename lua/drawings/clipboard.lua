@@ -74,22 +74,22 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Clipboard)
-	local function report(count, all, why)
-		--: is(count, Number); is(all, Number); is(why, Optional(String))
+	local function report(count, all, error_message)
+		--: is(count, Number); is(all, Number); is(error_message, Optional(String))
 		--: returns()
-		if count == 0 then o.show_message(why or all == 0 and NOTHING or NOT_HERE)
-		elseif count < all then o.show_message(why or ("Pasted %d of %d items. The others aren't supported here."):format(count, all)) end
+		if count == 0 then o.show_message(error_message or all == 0 and NOTHING or NOT_HERE)
+		elseif count < all then o.show_message(error_message or ("Pasted %d of %d items. The others aren't supported here."):format(count, all)) end
 	end
 	-- more: how many others there were that no item was made of.
-	local function put(source, more, why)
-		--: is(source, Board); is(more, Number); is(why, Optional(String))
+	local function put(source, more, error_message)
+		--: is(source, Board); is(more, Number); is(error_message, Optional(String))
 		--: returns()
 		local box = o.get_visible_box() or { x = 0, y = 0, w = 0, h = 0 } --: is(box, painting.Box)
-		report(o.paste(source, box.x + box.w / 2, box.y + box.h / 2), #source.items + more, why)
+		report(o.paste(source, box.x + box.w / 2, box.y + box.h / 2), #source.items + more, error_message)
 	end
 
-	local function put_came(all, why)
-		--: is(all, List(PastedItem)); is(why, Optional(String))
+	local function put_came(all, error_message)
+		--: is(all, List(PastedItem)); is(error_message, Optional(String))
 		--: returns()
 		local board, items, top, left_out = o.board(), {}, 0, 0 --: is(items, List(Item))
 		if not board then return end
@@ -115,29 +115,29 @@ function M.new(o)
 		local function go(i)
 			--: is(i, Number)
 			--: returns()
-			local one = all[i]
-			if not one then
-				if not items[1] then return report(0, left_out, why) end
-				return put({ items = items, supported_features = board.supported_features, background = nil }, left_out, why)
+			local pasted_item = all[i]
+			if not pasted_item then
+				if not items[1] then return report(0, left_out, error_message) end
+				return put({ items = items, supported_features = board.supported_features, background = nil }, left_out, error_message)
 			end
-			local text, link, picture, path, path_on = one.text, one.link, one.picture, one.path, o.path_on
+			local text, link, picture, path, path_on = pasted_item.text, pasted_item.link, pasted_item.picture, pasted_item.path, o.path_on
 			if not link and text and is_link(text) then link = text end
 			if picture and can("picture") then
-				local seen = o.get_visible_box()
-				local w, h = one.width_px > 0 and one.width_px or UNKNOWN, one.height_px > 0 and one.height_px or UNKNOWN
-				local by = seen and seen.w > 0 and seen.h > 0 and math.min(1, MOST * seen.w / w, MOST * seen.h / h) or 1
+				local box = o.get_visible_box()
+				local w, h = pasted_item.width_px > 0 and pasted_item.width_px or UNKNOWN, pasted_item.height_px > 0 and pasted_item.height_px or UNKNOWN
+				local by = box and box.w > 0 and box.h > 0 and math.min(1, MOST * box.w / w, MOST * box.h / h) or 1
 				add({ discriminator = "picture", address = picture, crop = nil, is_mirrored_across = false, is_mirrored_down = false }, w * by, h * by, nil)
 			elseif path and can("file") and path_on then
 				return path_on(path, function(address, is_vault)
 					if address then add({ discriminator = "file", address = address, subpath = nil }, LINK_WIDE, LINK_WIDE, nil) else
 						left_out = left_out + 1
-						why = why or "Can't paste “" .. one.name .. "”: outside the " .. (is_vault and "vault" or "board's folder") .. "."
+						error_message = error_message or "Can't paste “" .. pasted_item.name .. "”: outside the " .. (is_vault and "vault" or "board's folder") .. "."
 					end
 					go(i + 1)
 				end)
 			elseif path and can("shape") and can("shape text") and can("links") then
-				local w, h = o.measure(one.name, LETTERS)
-				add({ discriminator = "shape", shape = "rectangle", text = one.name }, w + 2 * EDGE, h + 2 * EDGE, link_to(path))
+				local w, h = o.measure(pasted_item.name, LETTERS)
+				add({ discriminator = "shape", shape = "rectangle", text = pasted_item.name }, w + 2 * EDGE, h + 2 * EDGE, link_to(path))
 			elseif link and can("links") then add_text(text and text ~= "" and text or link, link)
 			elseif link and can("address") then add({ discriminator = "address", address = link }, LINK_WIDE, LINK_HIGH, nil)
 			elseif text and text ~= "" then add_text(text, nil)

@@ -33,12 +33,12 @@ function Movable:put(map, is_going_on)
 	--: returns()
 	local a, b, c, d, e, f = map[1], map[2], map[3], map[4], map[5], map[6]
 	if not (a and b and c and d and e and f) then error("a map has six numbers", 0) end
-	local own = { a = a, b = b, c = c, d = d, e = e, f = f }
-	--: is(own, Affine)
+	local affine = { a = a, b = b, c = c, d = d, e = e, f = f }
+	--: is(affine, Affine)
 	local rest = self.rest
-	self.map, self.is_going_on, self.count = own, is_going_on, self.count + 1
+	self.map, self.is_going_on, self.count = affine, is_going_on, self.count + 1
 	self.is_bending = is_going_on and not (rest.a == a and rest.b == b and rest.c == c and rest.d == d)
-	if not is_going_on then self.rest = own end
+	if not is_going_on then self.rest = affine end
 end
 
 function Movable:back(x, y)

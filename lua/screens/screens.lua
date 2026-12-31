@@ -34,21 +34,21 @@ local M = {}
 --: Screens = { list = results.ReadOnly(Function({ results.ResultCallback(List(Screen)) }, { Running })), arrange = results.Idempotent(Function({ List(Placement), results.ResultCallback(Nothing) }, { Running })), check = Optional(results.ReadOnly(Function({ List(Placement), results.ResultCallback(Nothing) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.EventListener(List(Screen)) }, { Running }))), change_whether_asleep = Optional(results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running }))) }
 --: Trial = { keep = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), put_back = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
 
-function M.arrange_for_now(tools, screens, placements, ms, told, put_back_told)
+function M.arrange_for_now(tools, screens, placements, ms, callback, put_back_told)
 	--: is(tools, results.EventLoop)
 	--: is(screens, Screens)
 	--: is(placements, List(Placement))
 	--: is(ms, Number)
-	--: is(told, results.ResultCallback(Trial))
+	--: is(callback, results.ResultCallback(Trial))
 	--: is(put_back_told, results.ResultCallback(Nothing))
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(screens.list(function(before)
 		--: is(before, results.Result(List(Screen)))
-		if before.discriminator ~= "done" then return told(before) end
+		if before.discriminator ~= "done" then return callback(before) end
 		steps.set_current_operation(screens.arrange(placements, function(arranged)
 			--: is(arranged, results.Result(Nothing))
-			if arranged.discriminator ~= "done" then return told(arranged) end
+			if arranged.discriminator ~= "done" then return callback(arranged) end
 			local is_settled = false
 			local function put_back(done)
 				--: is(done, results.ResultCallback(Nothing))
@@ -61,28 +61,28 @@ function M.arrange_for_now(tools, screens, placements, ms, told, put_back_told)
 				is_settled = true
 				return results.deliver_later(tools, done, results.success_without_value)
 			end, put_back = put_back } --: is(trial, Trial)
-			told(results.success(trial))
+			callback(results.success(trial))
 		end))
 	end))
 	return steps.operation
 end
 
-function M.restore_arrangement(screens, before, told)
+function M.restore_arrangement(screens, before, callback)
 	--: is(screens, Screens)
 	--: is(before, List(Screen))
-	--: is(told, results.ResultCallback(Nothing))
+	--: is(callback, results.ResultCallback(Nothing))
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(screens.list(function(now)
 		--: is(now, results.Result(List(Screen)))
-		if now.discriminator ~= "done" then return told(now) end
+		if now.discriminator ~= "done" then return callback(now) end
 		local placements = {} --: is(placements, List(Placement))
-		for _, one in ipairs(now.value) do
+		for _, screen in ipairs(now.value) do
 			for _, old in ipairs(before) do
-				if old.name == one.name and old.model == one.model then placements[#placements + 1] = { screen = one, shown = old.shown } end
+				if old.name == screen.name and old.model == screen.model then placements[#placements + 1] = { screen = screen, shown = old.shown } end
 			end
 		end
-		steps.set_current_operation(screens.arrange(placements, told))
+		steps.set_current_operation(screens.arrange(placements, callback))
 	end))
 	return steps.operation
 end

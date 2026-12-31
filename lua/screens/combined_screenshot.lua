@@ -15,13 +15,13 @@ return function(memory, parts)
 	if not first then return nil, false end
 	if #parts == 1 then return first.picture, false end
 	local placed, beside = {}, 0 --: is(placed, List({ picture = raster.Image, place = capturing.ScreenRectangle }))
-	for _, one in ipairs(parts) do if not one.logical_rectangle then beside = beside + 1 end end
+	for _, part in ipairs(parts) do if not part.logical_rectangle then beside = beside + 1 end end
 	local next_x = 0
-	for _, one in ipairs(parts) do
+	for _, part in ipairs(parts) do
 		-- If the system says of some where they are and of others not, nothing is known about how they lie to each other.
-		local place = beside == 0 and one.logical_rectangle or { x = next_x, y = 0, w = one.picture.w, h = one.picture.h } --: is(place, capturing.ScreenRectangle)
-		next_x = next_x + one.picture.w
-		if place.w > 0 and place.h > 0 then placed[#placed + 1] = { picture = one.picture, place = place } end
+		local place = beside == 0 and part.logical_rectangle or { x = next_x, y = 0, w = part.picture.w, h = part.picture.h } --: is(place, capturing.ScreenRectangle)
+		next_x = next_x + part.picture.w
+		if place.w > 0 and place.h > 0 then placed[#placed + 1] = { picture = part.picture, place = place } end
 	end
 	if #placed == 0 then return first.picture, false end
 	local scale, left, top, right, bottom = 0, math.huge, math.huge, -math.huge, -math.huge

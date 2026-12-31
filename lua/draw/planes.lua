@@ -120,10 +120,10 @@ function M.image(memory, p, across, down)
 	--: returns(Image)
 	local layout, all, bytes = M.layout(p), M.coefficients(p), p.sample_data:bytes()
 	local wide = layout.bytes == 2
-	local function sample(at)
-		--: is(at, Number)
+	local function sample(offset)
+		--: is(offset, Number)
 		--: returns(Number)
-		return wide and bytes:get(at) + 256 * bytes:get(at + 1) or bytes:get(at)
+		return wide and bytes:get(offset) + 256 * bytes:get(offset + 1) or bytes:get(offset)
 	end
 	local ya, r0, g0, b0 = all[1] or 0, all[4] or 0, all[8] or 0, all[12] or 0
 	local rv, gu, gv, bu = all[3] or 0, all[6] or 0, all[7] or 0, all[10] or 0

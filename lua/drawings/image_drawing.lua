@@ -90,8 +90,8 @@ function M.new(o)
 	end, is_drawing = function() return all.in_use() ~= nil end, is_selecting = function() return all.in_use() == "draw_select" end, is_selected = function() return all.selection_tool.get_selected_ids()[1] ~= nil end, select_all = all.selection_tool.choose_all, duplicate = all.selection_tool.duplicate, handle_held_key = function(id, is_down, input) return not (is_down and all.in_use() == nil) and all.selection_tool.handle_drag_key(id, is_down, input) end, boxes = function()
 		local x, y = o.origin()
 		local out = {} --: is(out, List(planes.Area))
-		for _, one in ipairs(now().items) do
-			local box, line = painting.find_bounding_box(drawings.board({ one })), (one.style.line_width or 0) / 2
+		for _, item in ipairs(now().items) do
+			local box, line = painting.find_bounding_box(drawings.board({ item })), (item.style.line_width or 0) / 2
 			if box then out[#out + 1] = { x = box.x - x - line, y = box.y - y - line, w = box.w + 2 * line, h = box.h + 2 * line } end
 		end
 		return out

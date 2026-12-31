@@ -115,14 +115,14 @@ function M.new(o)
 
 	local function chosen()
 		--: returns(List(Item))
-		local board, out = o.board(), {} --: is(out, List(Item))
-		if not board then return out end
+		local board, items = o.board(), {} --: is(items, List(Item))
+		if not board then return items end
 		local numbers = boards.numbers(board)
 		for _, id in ipairs(chosen_ids()) do
-			local one = board.items[numbers[id] or 0]
-			if one then out[#out + 1] = one end
+			local item = board.items[numbers[id] or 0]
+			if item then items[#items + 1] = item end
 		end
-		return out
+		return items
 	end
 	local function size_of(item)
 		--: is(item, Item)
@@ -137,11 +137,11 @@ function M.new(o)
 		local now = first and not ids[2] and first or ""
 		if now ~= known then
 			known = now
-			local one = now ~= "" and chosen()[1] or nil
-			if one then
-				stroke, size = number_of(one.style.color) or stroke, size_of(one) or size
-				local is_shape = one.content.discriminator == "shape"
-				if is_shape then fill = number_of(one.style.fill) or 0 end
+			local item = now ~= "" and chosen()[1] or nil
+			if item then
+				stroke, size = number_of(item.style.color) or stroke, size_of(item) or size
+				local is_shape = item.content.discriminator == "shape"
+				if is_shape then fill = number_of(item.style.fill) or 0 end
 			end
 		end
 		noted:record_change("")
@@ -222,8 +222,8 @@ function M.new(o)
 		--: returns()
 		local is_card = has_cards()
 		if not o.board() then return end
-		local high = is_card and CARD_HIGH or size * o.letters * 1.25
-		ask_for("Text", "", { x = x, y = y, width = is_card and CARD_WIDE or high * 6, height = high, turned_radians = 0 }, function(text)
+		local height = is_card and CARD_HIGH or size * o.letters * 1.25
+		ask_for("Text", "", { x = x, y = y, width = is_card and CARD_WIDE or height * 6, height = height, turned_radians = 0 }, function(text)
 			if text == "" then return end
 			local item = text_item(text, x, y)
 			add(item, "add text")
@@ -240,21 +240,21 @@ function M.new(o)
 		if not old then return false end
 		ask_for(what.discriminator == "group" and "Name" or "Text", old, place, function(new)
 			if new == old then return end
-			local own, out = nil, {} --: is(own, Optional(boards.ItemContent)); is(out, List(Edit))
+			local own, edits = nil, {} --: is(own, Optional(boards.ItemContent)); is(edits, List(Edit))
 			if what.discriminator == "text" then
 				if new == "" then return o.edit(changing.removed(board, { item.id }), "delete item") end
 				own = { discriminator = "text", text = new, is_markdown = what.is_markdown, is_wrapped = what.is_wrapped }
 				local letters = item.style.text_size
 				if letters and not what.is_wrapped then
 					local w, h = o.measure(new, letters)
-					out[#out + 1] = { discriminator = "place", id = item.id, rectangle = { x = place.x, y = place.y, width = w, height = h, turned_radians = place.turned_radians } }
+					edits[#edits + 1] = { discriminator = "place", id = item.id, rectangle = { x = place.x, y = place.y, width = w, height = h, turned_radians = place.turned_radians } }
 				end
 			elseif what.discriminator == "group" then own = { discriminator = "group", text = new }
 			elseif what.discriminator == "shape" then own = { discriminator = "shape", shape = what.shape, text = new ~= "" and new or nil }
 			elseif what.discriminator == "line" then own = { discriminator = "line", relative_points = what.relative_points, source_end = what.source_end, target_end = what.target_end, text = new ~= "" and new or nil, is_square = what.is_square }
 			else end
-			if own then out[#out + 1] = { discriminator = "what", id = item.id, content = own } end
-			o.edit(out, "change text")
+			if own then edits[#edits + 1] = { discriminator = "what", id = item.id, content = own } end
+			o.edit(edits, "change text")
 		end)
 		return true
 	end
@@ -271,10 +271,10 @@ function M.new(o)
 		--: is(what, String); is(text, String)
 		--: returns()
 		if using and using ~= "draw_select" then return end
-		local out = {} --: is(out, List(Edit))
-		for _, one in ipairs(chosen()) do
-			local look, place, letters = one.style, one.rectangle, nil --: is(letters, Optional(Number))
-			local own = one.content
+		local edits = {} --: is(edits, List(Edit))
+		for _, item in ipairs(chosen()) do
+			local look, place, letters = item.style, item.rectangle, nil --: is(letters, Optional(Number))
+			local own = item.content
 			local new = { color = look.color, fill = look.fill, line_width = look.line_width, opacity = look.opacity, text_size = look.text_size, dash = look.dash, align = look.align, is_rounded = look.is_rounded } --: is(new, boards.ItemStyle)
 			if what == "color" then new.color = looks.hex(stroke)
 			elseif what == "fill" then
@@ -286,14 +286,14 @@ function M.new(o)
 				new.text_size = letters
 			elseif own.discriminator == "shape" or own.discriminator == "line" or own.discriminator == "stroke" then new.line_width = size
 			else continue end
-			out[#out + 1] = { discriminator = "look", id = one.id, style = new }
+			edits[#edits + 1] = { discriminator = "look", id = item.id, style = new }
 			local text = own.discriminator == "text" and own or nil
 			if letters and text and not text.is_wrapped then
 				local w, h = o.measure(text.text, letters)
-				out[#out + 1] = { discriminator = "place", id = one.id, rectangle = { x = place.x, y = place.y, width = w, height = h, turned_radians = place.turned_radians } }
+				edits[#edits + 1] = { discriminator = "place", id = item.id, rectangle = { x = place.x, y = place.y, width = w, height = h, turned_radians = place.turned_radians } }
 			end
 		end
-		if #out > 0 then o.edit(out, text) end
+		if #edits > 0 then o.edit(edits, text) end
 	end
 
 	local function point_of(at)
@@ -320,8 +320,8 @@ function M.new(o)
 		local dx, dy = p.x - last.x, p.y - last.y
 		local steps = math.ceil(sqrt(dx * dx + dy * dy) / (NEAR * at.unit)) + 1
 		for i = 0, steps do
-			local one = selecting.top(board, last.x + dx * i / steps, last.y + dy * i / steps, NEAR * at.unit)
-			if one then all[one.id] = true end
+			local item = selecting.top(board, last.x + dx * i / steps, last.y + dy * i / steps, NEAR * at.unit)
+			if item then all[item.id] = true end
 		end
 	end
 
@@ -354,7 +354,7 @@ function M.new(o)
 		draft, erased = nil, nil
 		if all and board then
 			local ids = {} --: is(ids, List(String))
-			for _, one in ipairs(board.items) do if all[one.id] then ids[#ids + 1] = one.id end end
+			for _, item in ipairs(board.items) do if all[item.id] then ids[#ids + 1] = item.id end end
 			if #ids > 0 then o.edit(changing.removed(board, ids), #ids == 1 and "erase item" or ("erase %d items"):format(#ids)) end
 		elseif now and board then
 			local a, b = now.points[1], now.points[#now.points]
@@ -403,19 +403,19 @@ function M.new(o)
 		local is_there = o.enabled_tool_ids == nil
 		for _, one in ipairs(o.enabled_tool_ids or {}) do is_there = is_there or one == id end
 		if not is_there then continue end
-		local own = id == "draw_select" and hands.hand or hand
+		local plane_tool = id == "draw_select" and hands.hand or hand
 		tools[#tools + 1] = { id = id, is_active_after_undo = true, press = press, usage_hint = SAYS[id] or "", activate = function()
 			using = id
 			if id ~= "draw_select" then hands.choose({}) end
-			plane:set_tool(own)
+			plane:set_tool(plane_tool)
 			changed()
 		end, finish = function()
-			own.cancel()
+			plane_tool.cancel()
 			using = nil
 			if not o.is_always then hands.choose({}) end
 			plane:set_tool(o.is_always and hands.hand or nil)
 			changed()
-		end, cancel_current_operation = own.cancel }
+		end, cancel_current_operation = plane_tool.cancel }
 	end
 	hands.hand.key = hands.key
 	if o.is_always then plane:set_tool(hands.hand) end
@@ -463,7 +463,7 @@ function M.new(o)
 		local now, gone = draft, erased
 		if not board or not now and not gone then return board, moved end
 		local all = {} --: is(all, List(Item))
-		for _, one in ipairs(board.items) do if not gone or not gone[one.id] then all[#all + 1] = one end end
+		for _, item in ipairs(board.items) do if not gone or not gone[item.id] then all[#all + 1] = item end end
 		local new = now and now.discriminator ~= "text" and made("", now, board) or nil
 		if new then all[#all + 1] = new end
 		return { items = all, supported_features = board.supported_features, background = board.background }, moved

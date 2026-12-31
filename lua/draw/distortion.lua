@@ -32,7 +32,7 @@ return function(at, content, x0, y0, x1, y1, is_coarse)
 	x0, y0 = floor(x0 / CELL) * CELL, floor(y0 / CELL) * CELL
 	local across, down = ceil((x1 - x0) / CELL), ceil((y1 - y0) / CELL)
 	if across <= 0 or down <= 0 then return nil end
-	local us, vs, which, wide = {}, {}, {}, across + 1
+	local us, vs, which, points_per_row = {}, {}, {}, across + 1
 	--: is(us, List(Number)); is(vs, List(Number)); is(which, List(Number))
 	for j = 0, down do
 		for i = 0, across do us[#us + 1], vs[#vs + 1] = at(x0 + i * CELL, y0 + j * CELL) end
@@ -53,9 +53,9 @@ return function(at, content, x0, y0, x1, y1, is_coarse)
 	end
 	for j = 0, down - 1 do
 		for i = 0, across - 1 do
-			local p = j * wide + i + 1
-			local u0, u1, u2, u3 = us[p] or 0, us[p + 1] or 0, us[p + wide] or 0, us[p + wide + 1] or 0
-			local v0, v1, v2, v3 = vs[p] or 0, vs[p + 1] or 0, vs[p + wide] or 0, vs[p + wide + 1] or 0
+			local p = j * points_per_row + i + 1
+			local u0, u1, u2, u3 = us[p] or 0, us[p + 1] or 0, us[p + points_per_row] or 0, us[p + points_per_row + 1] or 0
+			local v0, v1, v2, v3 = vs[p] or 0, vs[p + 1] or 0, vs[p + points_per_row] or 0, vs[p + points_per_row + 1] or 0
 			local a, b, c, d = min(u0, u1, u2, u3), min(v0, v1, v2, v3), max(u0, u1, u2, u3), max(v0, v1, v2, v3)
 			local k = -huge
 			if a < content.x1 and b < content.y1 and c > content.x0 and d > content.y0 then

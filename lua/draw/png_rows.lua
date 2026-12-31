@@ -33,9 +33,9 @@ return function(memory)
 	return function(o)
 		--: is(o, Options)
 		local bytes, size, a, b, w = memory.Bytes(PART), 0, 1, 0, o.w
-		local out = { "\137PNG\r\n\26\n", chunk("IHDR", four(w) .. four(o.h) .. string.char(o.bits, (o.is_gray and 0 or 2) + (o.has_alpha and 4 or 0)) .. "\0\0\0") } --: is(out, List(String))
-		if not o.has_color then out[#out + 1] = chunk("sRGB", "\0") end
-		for _, one in ipairs(o.chunks) do out[#out + 1] = chunk(one.chunk_type, one.data) end
+		local parts = { "\137PNG\r\n\26\n", chunk("IHDR", four(w) .. four(o.h) .. string.char(o.bits, (o.is_gray and 0 or 2) + (o.has_alpha and 4 or 0)) .. "\0\0\0") } --: is(parts, List(String))
+		if not o.has_color then parts[#parts + 1] = chunk("sRGB", "\0") end
+		for _, one in ipairs(o.chunks) do parts[#parts + 1] = chunk(one.chunk_type, one.data) end
 		local begins = "\120\1"
 		local function flush(is_last)
 			--: is(is_last, Boolean)
@@ -45,7 +45,7 @@ return function(memory)
 				b = b + a
 			end
 			a, b = a % PRIME, b % PRIME
-			out[#out + 1] = chunk("IDAT", begins .. pack(bytes:text(0, size), is_last) .. (is_last and four(b * 65536 + a) or ""))
+			parts[#parts + 1] = chunk("IDAT", begins .. pack(bytes:text(0, size), is_last) .. (is_last and four(b * 65536 + a) or ""))
 			begins, size = "", 0
 		end
 		local function put(value)
@@ -89,7 +89,7 @@ return function(memory)
 			end,
 			finish = function()
 				flush(true)
-				return table.concat(out) .. chunk("IEND", "")
+				return table.concat(parts) .. chunk("IEND", "")
 			end,
 		} --: is(rows, Rows)
 		return rows

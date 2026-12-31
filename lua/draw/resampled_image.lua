@@ -103,11 +103,11 @@ function Scaler:half(image)
 	local known = self.halves[image]
 	if known then return known end
 	local w, h, from = ceil(image.w / 2), ceil(image.h / 2), image.px
-	local px, wide = self.memory.UInt32s(w * h), image.w
+	local px, width = self.memory.UInt32s(w * h), image.w
 	for y = 0, h - 1 do
-		local upper, lower = 2 * y * wide, min(2 * y + 1, image.h - 1) * wide
+		local upper, lower = 2 * y * width, min(2 * y + 1, image.h - 1) * width
 		for x = 0, w - 1 do
-			local i, j = 2 * x, min(2 * x + 1, wide - 1)
+			local i, j = 2 * x, min(2 * x + 1, width - 1)
 			local p, q, r, s = from:get(upper + i), from:get(upper + j), from:get(lower + i), from:get(lower + j)
 			local rb = band(p, 0xff00ff) + band(q, 0xff00ff) + band(r, 0xff00ff) + band(s, 0xff00ff) + 0x20002
 			local ag = band(rshift(p, 8), 0xff00ff) + band(rshift(q, 8), 0xff00ff) + band(rshift(r, 8), 0xff00ff) + band(rshift(s, 8), 0xff00ff) + 0x20002
@@ -139,8 +139,8 @@ function Scaler:with_edges(of, part, edge)
 	local known = self.edged[image]
 	if known and known.edge >= edge and band(has, bit.bnot(known.has)) == 0 then return known.image, known.edge end
 	local w, h = image.w, image.h
-	local wide, high = w + 2 * edge, h + 2 * edge
-	local px = self.memory.UInt32s(wide * high)
+	local width, height = w + 2 * edge, h + 2 * edge
+	local px = self.memory.UInt32s(width * height)
 	-- Converts a coordinate outside of the tile to one in the neighbor; nil if the neighbor doesn't have it.
 	local function there(at, size, length)
 		--: is(at, Number); is(size, Number); is(length, Number)
@@ -160,18 +160,18 @@ function Scaler:with_edges(of, part, edge)
 		return image.px:get(max(0, min(h - 1, y)) * w + max(0, min(w - 1, x)))
 	end
 	for y = -edge, h + edge - 1 do
-		local at = (y + edge) * wide + edge
+		local offset = (y + edge) * width + edge
 		if y >= 0 and y < h then
-			px:copy(at, image.px, y * w, w)
+			px:copy(offset, image.px, y * w, w)
 			for x = 1, edge do
-				px:set(at - x, pixel(-x, y))
-				px:set(at + w - 1 + x, pixel(w - 1 + x, y))
+				px:set(offset - x, pixel(-x, y))
+				px:set(offset + w - 1 + x, pixel(w - 1 + x, y))
 			end
 		else
-			for x = -edge, w + edge - 1 do px:set(at + x, pixel(x, y)) end
+			for x = -edge, w + edge - 1 do px:set(offset + x, pixel(x, y)) end
 		end
 	end
-	local new = { image = { px = px, w = wide, h = high }, edge = edge, has = has }
+	local new = { image = { px = px, w = width, h = height }, edge = edge, has = has }
 	--: is(new, Edged)
 	self.edged[image] = new
 	return new.image, edge
@@ -428,12 +428,12 @@ local function new_lines(memory, by, pieces, x0, x1, known)
 end
 
 -- Writes [from, to) of row y; column x goes to out[at + x].
-function Lines:write(y, out, at, from, to)
+function Lines:write(y, out, offset, from, to)
 	--: is(out, Pixels)
-	--: is(y, Number); is(at, Number); is(from, Number); is(to, Number)
+	--: is(y, Number); is(offset, Number); is(from, Number); is(to, Number)
 	--: returns()
-	out:fill(at + from, to - from, 0)
-	if self.is_upright then return self:write_upright(y, out, at, from, to) end
+	out:fill(offset + from, to - from, 0)
+	if self.is_upright then return self:write_upright(y, out, offset, from, to) end
 	local by = self.by
 	for _, piece in ipairs(self.pieces) do
 		if y >= piece.b and y < piece.d then
@@ -456,7 +456,7 @@ function Lines:write(y, out, at, from, to)
 							end
 						end
 					end
-					out:set(at + x, pack(r, g, b, a))
+					out:set(offset + x, pack(r, g, b, a))
 				end
 			end
 		end
@@ -464,12 +464,12 @@ function Lines:write(y, out, at, from, to)
 end
 
 -- One row of a piece with whole numbers. j, e: the source row and the phase, as find returns them.
-function Lines:write_pairs(one, shares, j, e, out, at, x0, x1)
-	--: is(one, Upright); is(shares, Shares); is(j, Number); is(e, Number); is(out, Pixels); is(at, Number); is(x0, Number); is(x1, Number)
+function Lines:write_pairs(one, shares, j, e, out, offset, x0, x1)
+	--: is(one, Upright); is(shares, Shares); is(j, Number); is(e, Number); is(out, Pixels); is(offset, Number); is(x0, Number); is(x1, Number)
 	--: returns()
 	local left, count, weights = self.x0, one.piece.down.count, shares.down
 	local row, from, to = j + one.piece.down.first, x0 - left, x1 - left - 1
-	at = at + left
+	offset = offset + left
 	if count == 2 then
 		local v, w = weights:get(e * 2), weights:get(e * 2 + 1)
 		local upper = across_pairs(one, shares, v ~= 0 and row or row + 1, left)
@@ -477,7 +477,7 @@ function Lines:write_pairs(one, shares, j, e, out, at, x0, x1)
 		local a, b, c, d = shares.reds_blues[upper], shares.alphas_greens[upper], shares.reds_blues[lower], shares.alphas_greens[lower]
 		if not a or not b or not c or not d then return end
 		for x = from, to do
-			out:set(at + x, bor(band(rshift(a:get(x) * v + c:get(x) * w + HALVES, BITS), PAIR), lshift(band(rshift(b:get(x) * v + d:get(x) * w + HALVES, BITS), PAIR), 8)))
+			out:set(offset + x, bor(band(rshift(a:get(x) * v + c:get(x) * w + HALVES, BITS), PAIR), lshift(band(rshift(b:get(x) * v + d:get(x) * w + HALVES, BITS), PAIR), 8)))
 		end
 		return
 	end
@@ -488,7 +488,7 @@ function Lines:write_pairs(one, shares, j, e, out, at, x0, x1)
 		local ra, rc, re, rg, aa, ac, ae, ah = rb[a], rb[b], rb[c], rb[d], ag[a], ag[b], ag[c], ag[d]
 		if not ra or not rc or not re or not rg or not aa or not ac or not ae or not ah then return end
 		for x = from, to do
-			out:set(at + x, bor(band(rshift(ra:get(x) * v + rc:get(x) * w + re:get(x) * t + rg:get(x) * u + HALVES, BITS), PAIR),
+			out:set(offset + x, bor(band(rshift(ra:get(x) * v + rc:get(x) * w + re:get(x) * t + rg:get(x) * u + HALVES, BITS), PAIR),
 				lshift(band(rshift(aa:get(x) * v + ac:get(x) * w + ae:get(x) * t + ah:get(x) * u + HALVES, BITS), PAIR), 8)))
 		end
 		return
@@ -509,12 +509,12 @@ function Lines:write_pairs(one, shares, j, e, out, at, x0, x1)
 			end
 		end
 	end
-	for x = from, to do out:set(at + x, bor(band(rshift(rb:get(x), BITS), PAIR), lshift(band(rshift(ag:get(x), BITS), PAIR), 8))) end
+	for x = from, to do out:set(offset + x, bor(band(rshift(rb:get(x), BITS), PAIR), lshift(band(rshift(ag:get(x), BITS), PAIR), 8))) end
 end
 
-function Lines:write_upright(y, out, at, from, to)
+function Lines:write_upright(y, out, offset, from, to)
 	--: is(out, Pixels)
-	--: is(y, Number); is(at, Number); is(from, Number); is(to, Number)
+	--: is(y, Number); is(offset, Number); is(from, Number); is(to, Number)
 	--: returns()
 	local by, left, w, sums = self.by, self.x0, self.x1 - self.x0, self.sums
 	local q = by.d * (y + 0.5) + by.f
@@ -525,7 +525,7 @@ function Lines:write_upright(y, out, at, from, to)
 			local j, e = find(q, piece.y, piece.size)
 			local shares = one.shares
 			if shares then
-				self:write_pairs(one, shares, j, e, out, at, x0, x1)
+				self:write_pairs(one, shares, j, e, out, offset, x0, x1)
 				continue
 			end
 			local taps, rows, o, size = piece.down, one.rows, 4 * (x0 - left), 4 * (x1 - x0)
@@ -539,7 +539,7 @@ function Lines:write_upright(y, out, at, from, to)
 			end
 			for x = x0, x1 - 1 do
 				local i = 4 * (x - left)
-				out:set(at + x, pack(sums:get(i), sums:get(i + 1), sums:get(i + 2), sums:get(i + 3)))
+				out:set(offset + x, pack(sums:get(i), sums:get(i + 1), sums:get(i + 2), sums:get(i + 3)))
 			end
 		end
 	end
@@ -563,13 +563,13 @@ function Scaler:grid(source, by, scaling)
 	--: is(by, Affine)
 	--: is(scaling, Scaling)
 	--: returns(Grid, Number, Number)
-	local list, x, y, own = self.grids[source] or {}, 0, 0, by
+	local list, x, y, affine = self.grids[source] or {}, 0, 0, by
 	--: is(list, List(Grid))
 	if by.b == 0 and by.c == 0 then
 		x, y = floor(-by.e / by.a), floor(-by.f / by.d)
 		local near = { a = by.a, b = 0, c = 0, d = by.d, e = by.e + by.a * x, f = by.f + by.d * y }
 		--: is(near, Affine)
-		own = near
+		affine = near
 	end
 	local function near(a, b, size)
 		--: is(a, Number); is(b, Number); is(size, Number)
@@ -578,10 +578,10 @@ function Scaler:grid(source, by, scaling)
 	end
 	for _, grid in ipairs(list) do
 		local g = grid.by
-		if grid.scaling == scaling and abs(g.a - own.a) + abs(g.b - own.b) + abs(g.c - own.c) + abs(g.d - own.d) < 1e-9 * (abs(own.a) + abs(own.b))
-			and near(g.e, own.e, abs(own.a) + abs(own.c)) and near(g.f, own.f, abs(own.b) + abs(own.d)) then return grid, x, y end
+		if grid.scaling == scaling and abs(g.a - affine.a) + abs(g.b - affine.b) + abs(g.c - affine.c) + abs(g.d - affine.d) < 1e-9 * (abs(affine.a) + abs(affine.b))
+			and near(g.e, affine.e, abs(affine.a) + abs(affine.c)) and near(g.f, affine.f, abs(affine.b) + abs(affine.d)) then return grid, x, y end
 	end
-	local new = { by = own, scaling = scaling, cells = {} }
+	local new = { by = affine, scaling = scaling, cells = {} }
 	--: is(new, Grid)
 	list[#list + 1] = new
 	self.grids[source] = list
@@ -669,9 +669,9 @@ function Cells:row(y, out, x0, x1)
 				cell = known
 			elseif make and instead and later then
 				cell = instead:cell(column, row)
-				local one = { x0 = left + column * CELL, y0 = self.y + row * CELL, x1 = left + (column + 1) * CELL, y1 = self.y + (row + 1) * CELL, run = function() self:cell(column, row) end }
-				--: is(one, DeferredRenderTask)
-				later[#later + 1] = one
+				local deferred_render_task = { x0 = left + column * CELL, y0 = self.y + row * CELL, x1 = left + (column + 1) * CELL, y1 = self.y + (row + 1) * CELL, run = function() self:cell(column, row) end }
+				--: is(deferred_render_task, DeferredRenderTask)
+				later[#later + 1] = deferred_render_task
 			elseif make then
 				cell = make()
 			end
@@ -690,8 +690,8 @@ end
 function Cells:cell(column, row)
 	--: is(column, Number); is(row, Number)
 	--: returns(Optional(Cell))
-	local known, make = self:find(column, row)
-	if known then return known end
+	local cell, make = self:find(column, row)
+	if cell then return cell end
 	return make and make() or nil
 end
 
@@ -715,10 +715,10 @@ function Scaler:cells(source, plan, later, quick)
 	if other and later then
 		local by, those = plan.by, {}
 		--: is(those, List(Piece))
-		local wide, high = sqrt(by.a * by.a + by.c * by.c), sqrt(by.b * by.b + by.d * by.d)
+		local width, height = sqrt(by.a * by.a + by.c * by.c), sqrt(by.b * by.b + by.d * by.d)
 		for index, p in ipairs(plan.pieces) do
-			those[index] = { image = p.image, x0 = p.x0, y0 = p.y0, x1 = p.x1, y1 = p.y1, x = p.x, y = p.y, size = p.size, across = scalings.get_taps(self.memory, other, wide / p.size),
-				down = scalings.get_taps(self.memory, other, high / p.size), a = p.a, b = p.b, c = p.c, d = p.d }
+			those[index] = { image = p.image, x0 = p.x0, y0 = p.y0, x1 = p.x1, y1 = p.y1, x = p.x, y = p.y, size = p.size, across = scalings.get_taps(self.memory, other, width / p.size),
+				down = scalings.get_taps(self.memory, other, height / p.size), a = p.a, b = p.b, c = p.c, d = p.d }
 		end
 		local simpler = { discriminator = "scaled", by = by, pieces = those, scaling = other, stands_in = true }
 		--: is(simpler, Plan)

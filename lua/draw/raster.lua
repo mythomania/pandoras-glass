@@ -395,11 +395,11 @@ function M.image(s, src, w, h, x, y, is_opaque)
 end
 
 -- Draws the premultiplied color c over the pixel at `at`, with coverage k (0 to 255).
-local function blend_at(px, at, c, k)
+local function blend_at(px, offset, c, k)
 	--: is(px, Pixels)
 	--: returns()
 	if k < 255 then c = mix(0, c, k) end
-	if rshift(c, 24) == 255 then px:set(at, c) elseif c ~= 0 then px:set(at, over(px:get(at), c)) end
+	if rshift(c, 24) == 255 then px:set(offset, c) elseif c ~= 0 then px:set(offset, over(px:get(offset), c)) end
 end
 
 -- Fills what source (draw.shape_coverage) covers within the rectangle [x0, x1) x [y0, y1) of whole pixels, with color, or with the colors of
@@ -569,7 +569,7 @@ function M.bent(s, from, bend, index, size)
 	--: returns()
 	local level = bend.levels[index]
 	if not level then return end
-	local px, own, stride, wide, cell = s.px, from.px, s.stride, from.stride, bend.cell
+	local px, own, stride, width, cell = s.px, from.px, s.stride, from.stride, bend.cell
 	local us, vs, which, across = bend.us, bend.vs, bend.which, bend.across
 	local by, left, top, w, h = level.by, level.x + 0.5, level.y + 0.5, level.w, level.h
 	-- It begins at the same pixels whatever the clip is.
@@ -595,8 +595,8 @@ function M.bent(s, from, bend, index, size)
 				local iu, iv = rshift(u, 8), rshift(v, 8)
 				-- Beside the level there is nothing, and its margin is empty as well.
 				if u >= 0 and v >= 0 and iu + 1 < w and iv + 1 < h then
-					local at, k, l = iv * wide + iu, band(u, 255), band(v, 255)
-					local c0, c1, c2, c3 = own:get(at), own:get(at + 1), own:get(at + wide), own:get(at + wide + 1)
+					local offset, k, l = iv * width + iu, band(u, 255), band(v, 255)
+					local c0, c1, c2, c3 = own:get(offset), own:get(offset + 1), own:get(offset + width), own:get(offset + width + 1)
 					local rb0 = band(rshift(band(c0, 0xff00ff) * (256 - k) + band(c1, 0xff00ff) * k, 8), 0xff00ff)
 					local rb1 = band(rshift(band(c2, 0xff00ff) * (256 - k) + band(c3, 0xff00ff) * k, 8), 0xff00ff)
 					local ag0 = band(rshift(band(rshift(c0, 8), 0xff00ff) * (256 - k) + band(rshift(c1, 8), 0xff00ff) * k, 8), 0xff00ff)
@@ -642,9 +642,9 @@ local function pass_row(out, to, from, before, pass, y, x0, x1)
 			for i = 1, #taps, 3 do
 				local uu, vv, k = max(left, min(right, u + (taps[i] or 0))), max(top, min(bottom, v + (taps[i + 1] or 0))), taps[i + 2] or 0
 				local iu, iv = floor(uu), floor(vv)
-				local s, t, at = uu - iu, vv - iv, iv * stride + iu
+				local s, t, offset = uu - iu, vv - iv, iv * stride + iu
 				local next_, below = iu < right and 1 or 0, iv < bottom and stride or 0
-				local c0, c1, c2, c3 = px:get(at), px:get(at + next_), px:get(at + below), px:get(at + below + next_)
+				local c0, c1, c2, c3 = px:get(offset), px:get(offset + next_), px:get(offset + below), px:get(offset + below + next_)
 				local k0, k1, k2, k3 = (1 - s) * (1 - t) * k, s * (1 - t) * k, (1 - s) * t * k, s * t * k
 				a = a + rshift(c0, 24) * k0 + rshift(c1, 24) * k1 + rshift(c2, 24) * k2 + rshift(c3, 24) * k3
 				r = r + band(rshift(c0, 16), 255) * k0 + band(rshift(c1, 16), 255) * k1 + band(rshift(c2, 16), 255) * k2 + band(rshift(c3, 16), 255) * k3

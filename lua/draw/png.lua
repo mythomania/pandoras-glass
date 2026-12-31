@@ -90,13 +90,13 @@ end
 -- Reverses the filter of n rows with rb bytes each in p, starting at byte
 -- `at` (each row preceded by its filter byte). bpp: bytes per complete pixel
 -- (at least 1). Returns an error for an unknown filter.
-local function unfilter(p, at, n, rb, bpp)
+local function unfilter(p, offset, n, rb, bpp)
 	--: is(p, Bytes)
 	--: returns(Optional(String))
 	for row = 1, n do
-		local f = p:get(at)
+		local f = p:get(offset)
 		-- The row's first byte, the first byte after its first complete pixel, and the last byte.
-		local first, from, last = at + 1, at + 1 + bpp, at + rb
+		local first, from, last = offset + 1, offset + 1 + bpp, offset + rb
 		-- The distance to the byte above.
 		local up = row > 1 and rb + 1 or 0
 		if f == 1 then
@@ -129,21 +129,21 @@ local function unfilter(p, at, n, rb, bpp)
 		elseif f ~= 0 then
 			return "unknown filter type " .. f
 		end
-		at = at + rb + 1
+		offset = offset + rb + 1
 	end
 	return nil
 end
 
-local function sample16(r, at)
+local function sample16(r, offset)
 	--: is(r, Bytes)
 	--: returns(Number)
-	return r:get(at) * 256 + r:get(at + 1)
+	return r:get(offset) * 256 + r:get(offset + 1)
 end
 
 -- Writes the n pixels of one unfiltered row, whose bytes start at `at` in r,
 -- into out at o, o + step, ... Returns an error for a palette index outside
 -- the palette.
-local function convert(samples, r, at, n, out, o, step)
+local function convert(samples, r, offset, n, out, o, step)
 	--: is(samples, Samples)
 	--: is(r, Bytes)
 	--: is(out, Pixels)
@@ -152,13 +152,13 @@ local function convert(samples, r, at, n, out, o, step)
 	if ct == 6 then
 		if d == 8 then
 			for i = 0, n - 1 do
-				local q = at + i * 4
+				local q = offset + i * 4
 				out:set(o, pack(r:get(q), r:get(q + 1), r:get(q + 2), r:get(q + 3)))
 				o = o + step
 			end
 		else
 			for i = 0, n - 1 do
-				local q = at + i * 8
+				local q = offset + i * 8
 				out:set(o, pack(to8(sample16(r, q)), to8(sample16(r, q + 2)), to8(sample16(r, q + 4)),
 					to8(sample16(r, q + 6))))
 				o = o + step
@@ -168,14 +168,14 @@ local function convert(samples, r, at, n, out, o, step)
 		local tr, tg, tb = samples.r, samples.g, samples.b
 		if d == 8 then
 			for i = 0, n - 1 do
-				local q = at + i * 3
+				local q = offset + i * 3
 				local R, G, B = r:get(q), r:get(q + 1), r:get(q + 2)
 				out:set(o, (R == tr and G == tg and B == tb) and 0 or bor(0xff000000, lshift(R, 16), lshift(G, 8), B))
 				o = o + step
 			end
 		else
 			for i = 0, n - 1 do
-				local q = at + i * 6
+				local q = offset + i * 6
 				local R, G, B = sample16(r, q), sample16(r, q + 2), sample16(r, q + 4)
 				out:set(o, (R == tr and G == tg and B == tb) and 0
 					or bor(0xff000000, lshift(to8(R), 16), lshift(to8(G), 8), to8(B)))
@@ -185,14 +185,14 @@ local function convert(samples, r, at, n, out, o, step)
 	elseif ct == 4 then
 		if d == 8 then
 			for i = 0, n - 1 do
-				local v = r:get(at + i * 2)
-				out:set(o, pack(v, v, v, r:get(at + i * 2 + 1)))
+				local v = r:get(offset + i * 2)
+				out:set(o, pack(v, v, v, r:get(offset + i * 2 + 1)))
 				o = o + step
 			end
 		else
 			for i = 0, n - 1 do
-				local v = to8(sample16(r, at + i * 4))
-				out:set(o, pack(v, v, v, to8(sample16(r, at + i * 4 + 2))))
+				local v = to8(sample16(r, offset + i * 4))
+				out:set(o, pack(v, v, v, to8(sample16(r, offset + i * 4 + 2))))
 				o = o + step
 			end
 		end
@@ -200,7 +200,7 @@ local function convert(samples, r, at, n, out, o, step)
 		local key = samples.gray
 		if d == 16 then
 			for i = 0, n - 1 do
-				local v = sample16(r, at + i * 2)
+				local v = sample16(r, offset + i * 2)
 				out:set(o, v == key and 0 or 0xff000000 + to8(v) * 0x10101)
 				o = o + step
 			end
@@ -209,7 +209,7 @@ local function convert(samples, r, at, n, out, o, step)
 			local mask, scale = lshift(1, d) - 1, 255 / (lshift(1, d) - 1)
 			for i = 0, n - 1 do
 				local b = i * d
-				local v = band(rshift(r:get(at + rshift(b, 3)), 8 - d - band(b, 7)), mask)
+				local v = band(rshift(r:get(offset + rshift(b, 3)), 8 - d - band(b, 7)), mask)
 				out:set(o, v == key and 0 or 0xff000000 + v * scale * 0x10101)
 				o = o + step
 			end
@@ -219,7 +219,7 @@ local function convert(samples, r, at, n, out, o, step)
 		local mask = lshift(1, d) - 1
 		for i = 0, n - 1 do
 			local b = i * d
-			local v = band(rshift(r:get(at + rshift(b, 3)), 8 - d - band(b, 7)), mask)
+			local v = band(rshift(r:get(offset + rshift(b, 3)), 8 - d - band(b, 7)), mask)
 			if v >= npal then return "palette index out of range" end
 			out:set(o, pal:get(v))
 			o = o + step

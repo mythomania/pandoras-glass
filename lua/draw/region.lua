@@ -61,11 +61,11 @@ function M.add_rect(region, r)
 	if not r or r[1] >= r[3] or r[2] >= r[4] then return end
 	local rect = { r[1], r[2], r[3], r[4] }
 	--: is(rect, Rect)
-	local i, other = first_touching(region, rect)
-	while i and other do
+	local i, other_rect = first_touching(region, rect)
+	while i and other_rect do
 		table.remove(region, i)
-		rect = union(other, rect)
-		i, other = first_touching(region, rect)
+		rect = union(other_rect, rect)
+		i, other_rect = first_touching(region, rect)
 	end
 	region[#region + 1] = rect
 	if #region > M.LIMIT then
