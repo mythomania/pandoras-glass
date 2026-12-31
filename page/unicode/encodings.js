@@ -9,9 +9,9 @@ import * as lists from "./encoding_lists.js";
  * @typedef {{ encoding_id: string, code_by_character: Map<string, number>, invalid_code_unit_count: number }} EncodingInfo
  */
 /**
- * The characters of an encoding. A code is a number: one byte, or the first byte * 256 + the second. written_code_by_character: The code that
- * is written if the text doesn't use another one. characters_with_other_codes: Characters that have more than one code, or one that is only
- * read.
+ * The characters of an encoding. A code is a number: one byte, or the first byte * 256 + the second. written_code_by_character: The code
+ * that is written if the text doesn't use another one. characters_with_other_codes: Characters that have more than one code, or one that is
+ * only read.
  * @typedef {{ character_by_code: Map<number, string>, written_code_by_character: Map<string, number>, characters_with_other_codes: Set<string> }} CharacterCodes
  */
 

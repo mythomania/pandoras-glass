@@ -16,7 +16,7 @@
 --     field.folding: which lines are folded (text.folding); nil if it isn't code
 --   field:help_with(help): from ui.field_help, for the same text: problems, suggestions and explanations. The previous one is closed. nil: none. field.help: the current one
 --   field:replace(from, to, text) -> whether it could: puts the text in place of these bytes, with the caret behind it, as one step to undo: for what completes a piece of it
---   field:mark_tokens(read): read(text) -> the parts of it that are each one thing, such as a condition of a search (text.editor's Token), sorted. They're drawn as such, and
+--   field:mark_tokens(read): read(text) -> the parts of it that are each one thing, such as a condition of a search (text.editor's TextToken), sorted. They're drawn as such, and
 --     read again for another text; the text itself stays what is typed, pasted and kept. nil: none. field.tokens: between(from, to), or nil
 --   field:shown() -> a number that changes with each edit; parts that read it are described again
 --   field:ask(): requests the focus; field.asks: true until it has it

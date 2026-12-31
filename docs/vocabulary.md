@@ -313,6 +313,27 @@ Drawing, images and screens:
 | `<unit>_per_<unit>` | a ratio of sizes: `source_pixels_per_pixel`, `pixels_per_unit` |
 | `backdrop` | what is behind something that is drawn |
 
+Text and fonts, with the terms of Unicode, OpenType and HarfBuzz where they exist:
+
+| Term | Meaning |
+|---|---|
+| `code_point`, grapheme cluster | a number of Unicode; what a user sees as one character (UAX #29) |
+| `byte_offset`, `start_byte`, `end_byte` | a place in a text in UTF-8, from 0; the byte at `end_byte` isn't part of the range any more |
+| `caret`, `anchor`, `selection` | the end of a selection that moves; the one that stays; what is between them |
+| `affinity` | at which of two places a caret position is displayed, for example at a wrapped line: "down" or "up" |
+| `preedit` | the text that an input method is composing |
+| `embedding_level`, `base_direction` | as in the bidirectional algorithm (UAX #9) |
+| `break opportunity`, `mandatory break` | where a line can or has to end (UAX #14) |
+| `script_tag`, `language` | an ISO 15924 code; a BCP 47 tag |
+| `face`, `font_file` | one font with chosen axis values and features; the file, which can contain several |
+| `font_list` | faces in the order in which they are asked for a character. `itemize` divides a text into runs with one face each |
+| `glyph_id`, `advance`, `units_per_em` | as in OpenType |
+| `shape` a text | choose and position its glyphs, as HarfBuzz does |
+| `ink_box` | the smallest rectangle around what is drawn, as opposed to the advance and the line height |
+| `viewport_layout` | the part of a long text that is laid out, near what is visible |
+| `edit`, `replacement` | one undo step; what it replaces at one place |
+| `base`, `region` | the version that a text is compared with; whole lines that differ |
+
 Images:
 
 | Term | Meaning |

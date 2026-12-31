@@ -34,7 +34,7 @@ local piece_trees = require("text.piece_tree")
 local segmentation = require("unicode.segmentation")
 local utf8 = require("unicode.utf8")
 
-local editor = {}
+local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
 local one_line = edits.collapse_line_breaks
@@ -217,9 +217,9 @@ local function find_by_mark_name(value_by_mark_name, mark_name)
 	end
 	return value
 end
-editor.find_by_mark_name = find_by_mark_name
+M.find_by_mark_name = find_by_mark_name
 
-function editor.create_editor(edited_text, style)
+function M.create_editor(edited_text, style)
 	--: is(style, layouts.TextStyle)
 	--: is(edited_text, edits.Text)
 	--: returns(TextEditor)
@@ -310,9 +310,9 @@ local function get_colored_ranges_by_line(lines, first_line_index, last_line_ind
 	end
 	return colored_ranges_by_line
 end
-editor.get_colored_ranges_by_line = get_colored_ranges_by_line
+M.get_colored_ranges_by_line = get_colored_ranges_by_line
 
--- Returns the colored ranges by line index, for the lines that have any. color_by_mark_name: See editor.find_by_mark_name.
+-- Returns the colored ranges by line index, for the lines that have any. color_by_mark_name: See find_by_mark_name.
 function TextEditor:get_line_colors(first_line_index, last_line_index, color_by_mark_name)
 	--: is(first_line_index, Number)
 	--: is(last_line_index, Number)
@@ -1618,4 +1618,4 @@ function TextEditor:handle_input_method_update(update)
 	end
 end
 
-return editor
+return M

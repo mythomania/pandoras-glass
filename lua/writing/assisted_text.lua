@@ -4,7 +4,7 @@
 --   own:add(helper, name, folder, waits) -> remove(). name: what the file is called for that Helper, as in its NewText. The Helper stays open
 --     folder: the path of the folder that the Helper names files in; nil: it only knows this text. waits: it's not handed the text before that is needed: once need() is called, the text is changed or somebody asks
 --   own:need(): the text is going to be changed
---   own:replaced(from, to, text): the bytes from `from` to before `to` have just become this text (text.edit's follows)
+--   own:replaced(from, to, text): the bytes from `from` to before `to` have just become this text (as text.edit's subscribe_to_changes says it)
 --   own:ask_again(helper): the Helpers may find something else in the same text now, such as after a schema was downloaded. helper: only this one; nil: all
 --   own.problems: in the order of the text, moved along with the edits since they were found. None are there twice
 --   own:problems_at(at) -> those that a byte is in or that end there. own:problems_between(from, to)

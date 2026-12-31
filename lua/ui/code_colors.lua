@@ -79,7 +79,7 @@ function M.get_search_match_background_color(ink)
 	return is_light(ink) and 0x80a06a00 or 0x90ffcf4d
 end
 
--- The plate of a token (text.editor's): what fills it, which is laid twice under its name, and its line. The ink, mostly transparent.
+-- The plate of a token (text.editor's TextToken): what fills it, which is laid twice under its name, and its line. The ink, mostly transparent.
 function M.token(ink)
 	--: is(ink, Number)
 	--: returns(Number, Number)

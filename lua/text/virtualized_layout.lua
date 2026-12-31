@@ -18,7 +18,7 @@ local piece_trees = require("text.piece_tree")
 local segmentation = require("unicode.segmentation")
 local utf8 = require("unicode.utf8")
 
-local virtualized_layout = {}
+local M = {}
 
 -- The first visible line, and how far below the top of the viewport it begins. A scroll position in pixels would be different in another
 -- layout of the same text, because most heights are estimated.
@@ -43,7 +43,7 @@ local MAX_VIEWPORTS_AWAY = 4
 local MEASURED_COLUMN_COUNTS = { 32, 64, 128, 256, 512, 1024, 2048 }
 
 -- Returns the position of the last byte of the paragraph end that begins at a position (from 1), or nil. Has the same paragraph ends as
--- layout.find_paragraph_end.
+-- text.layout's find_paragraph_end.
 local function get_paragraph_end_at(text, position, last_position)
 	--: is(text, String); is(position, Number); is(last_position, Number)
 	--: returns(Optional(Number))
@@ -122,7 +122,7 @@ VirtualizedLayout.__index = VirtualizedLayout
 --: EstimatedRow = { y = Number, height_reduction = Number }
 
 -- style: See text.layout. previous_layout: Another layout of the same text, whose scroll position is used.
-function virtualized_layout.create_virtualized_layout(content, style, previous_layout)
+function M.create_virtualized_layout(content, style, previous_layout)
 	--: is(content, piece_trees.PieceTree)
 	--: is(style, layouts.TextStyle)
 	--: is(previous_layout, Optional(VirtualizedLayout))
@@ -959,6 +959,6 @@ function VirtualizedLayout:get_line_number(byte_offset)
 	return (piece_trees.get_measured_values_before(self.content, byte_offset, piece_trees.line_and_utf16_measure)[1] or 0) + 1
 end
 
-virtualized_layout.VirtualizedLayout = VirtualizedLayout
+M.VirtualizedLayout = VirtualizedLayout
 
-return virtualized_layout
+return M

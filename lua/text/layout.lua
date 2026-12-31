@@ -23,7 +23,7 @@ local script_properties = require("unicode.scripts")
 local segmentation = require("unicode.segmentation")
 local utf8 = require("unicode.utf8")
 
-local layout = {}
+local M = {}
 
 local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 local LINE_BREAK_CLASS = line_breaking.line_break_class_numbers
@@ -349,7 +349,7 @@ local function measure_indentation(text, style)
 	end
 	return x
 end
-layout.measure_indentation = measure_indentation
+M.measure_indentation = measure_indentation
 
 -- Replaces the faces of emphasized text with bold and italic ones.
 function Paragraph:apply_emphasis(face_runs, script_by_index)
@@ -814,13 +814,13 @@ local IS_ALIGNMENT = { left = true, right = true, center = true, start = true, [
 --   language: A BCP 47 tag for shaping, or nil.
 --
 -- emphasis: The bytes that are bold or italic, in order. replace_text_range removes it from the paragraphs that it changes.
-function layout.create_layout(text, style, emphasis)
+function M.create_layout(text, style, emphasis)
 	--: is(emphasis, Optional(List(Emphasis)))
 	--: is(text, String)
 	--: TextStyle = { fonts = LayoutFonts, size = Number, alignment = Optional(String), direction = Optional(BaseDirection), language = Optional(String), tab_spaces = Optional(Number), should_indent_wrapped_lines = Optional(Boolean) }
 	--: is(style, TextStyle)
 	--: returns(TextLayout)
-	local text_layout = layout.create_partial_layout(style)
+	local text_layout = M.create_partial_layout(style)
 	local paragraph_start, next_emphasis_index = 0, 1
 	for paragraph_index, paragraph_text in ipairs(split_into_paragraphs(text, true)) do
 		local paragraph_emphasis = nil --: is(paragraph_emphasis, Optional(List(Emphasis)))
@@ -842,10 +842,10 @@ function layout.create_layout(text, style, emphasis)
 	return text_layout
 end
 
--- Creates an empty layout for a part of a longer text (text.virtualized_layout). The caller sets `paragraphs` with layout.create_paragraph,
+-- Creates an empty layout for a part of a longer text (text.virtualized_layout). The caller sets `paragraphs` with create_paragraph,
 -- and start_byte and start_y to the position of the first one, and then calls assemble. All positions are those in the longer text.
 -- replace_text_range can't be used, because this layout doesn't have the text.
-function layout.create_partial_layout(style)
+function M.create_partial_layout(style)
 	--: is(style, TextStyle)
 	--: returns(TextLayout)
 	local alignment = style.alignment or "start"
@@ -862,11 +862,11 @@ function layout.create_partial_layout(style)
 	}, TextLayout)
 end
 
-layout.create_paragraph = create_paragraph
-layout.find_paragraph_end = find_paragraph_end
+M.create_paragraph = create_paragraph
+M.find_paragraph_end = find_paragraph_end
 
 -- Breaks lines at this width, or only where they have to break if it is nil. box_width: The width that lines are aligned in, if it is
--- another one. Without both, this is the width of the widest line. To make a box as narrow as the lines, call this again with layout.width
+-- another one. Without both, this is the width of the widest line. To make a box as narrow as the lines, call this again with its width
 -- as box_width; lines aren't broken again then.
 function TextLayout:set_width(max_width, box_width)
 	--: is(max_width, Optional(Number))
@@ -1014,7 +1014,7 @@ function TextLayout:get_line_direction(line)
 end
 
 -- Returns the ascent, the descent (positive) and the height of an empty line. size: Pixels per em.
-function layout.get_line_metrics(fonts, size)
+function M.get_line_metrics(fonts, size)
 	--: is(size, Number)
 	--: is(fonts, LayoutFonts)
 	--: returns(Number, Number, Number)
@@ -1315,7 +1315,7 @@ local function create_empty_box()
 end
 
 -- In font units, y up.
-function layout.get_glyph_ink_box(face, glyph_id)
+function M.get_glyph_ink_box(face, glyph_id)
 	--: is(face, Face)
 	--: is(glyph_id, Number)
 	--: returns(InkBox)
@@ -1333,7 +1333,7 @@ end
 
 -- Returns the box around the glyphs of a line, relative to line.x and line.top. It is a pixel larger than the outlines on each side,
 -- because vertical hinting moves them by half a pixel at most, and antialiasing makes them larger.
-function layout.get_line_ink_box(line, size)
+function M.get_line_ink_box(line, size)
 	--: is(line, DrawableLine)
 	--: is(size, Number)
 	--: returns(InkBox)
@@ -1343,7 +1343,7 @@ function layout.get_line_ink_box(line, size)
 	for _, glyph_run in ipairs(line.glyph_runs) do
 		local pixels_per_unit, pen_x = size / glyph_run.face.units_per_em, glyph_run.x
 		for _, glyph in ipairs(glyph_run.glyphs) do
-			local glyph_box, drawing_offset = layout.get_glyph_ink_box(glyph_run.face, glyph.glyph_id), glyph.drawing_offset
+			local glyph_box, drawing_offset = M.get_glyph_ink_box(glyph_run.face, glyph.glyph_id), glyph.drawing_offset
 			local x, y = pen_x, line.ascent
 			if drawing_offset then x, y = x + drawing_offset.x, y + drawing_offset.y end
 			min_x, max_x = min(min_x, x + glyph_box.x0 * pixels_per_unit), max(max_x, x + glyph_box.x1 * pixels_per_unit)
@@ -1364,7 +1364,7 @@ function TextLayout:get_ink_box()
 	if cached_box then return cached_box end
 	local ink_box = create_empty_box()
 	for _, line in ipairs(self.lines) do
-		local line_box = layout.get_line_ink_box(line, self.size)
+		local line_box = M.get_line_ink_box(line, self.size)
 		ink_box.x0, ink_box.x1 = min(ink_box.x0, line.x + line_box.x0), max(ink_box.x1, line.x + line_box.x1)
 		ink_box.y0, ink_box.y1 = min(ink_box.y0, line.top + line_box.y0), max(ink_box.y1, line.top + line_box.y1)
 	end
@@ -1372,4 +1372,4 @@ function TextLayout:get_ink_box()
 	return ink_box
 end
 
-return layout
+return M
