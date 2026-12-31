@@ -351,12 +351,12 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 					const q = number(parts[1]), question = asked.get(q) ?? wrong();
 					asked.delete(q);
 					calls.push(question.take(parts[2]));
-				} else if (kind === "done" || kind === "refused") {
+				} else if (kind === "done" || kind === "refused" || kind === "unknown") {
 					const n = number(parts[1]), change = unanswered.get(n) ?? wrong();
 					if (n !== known + 1) wrong();
 					known = n;
 					unanswered.delete(n);
-					calls.push(end(change.ended, kind === "done" ? { discriminator: "done" } : { discriminator: "refused", why: text(parts[2]) || FAILED }));
+					calls.push(end(change.ended, kind === "refused" ? { discriminator: "refused", why: text(parts[2]) || FAILED } : { discriminator: kind }));
 				} else if (kind === "failed" && parts[1] === "ask") {
 					asked.delete(number(parts[2]));
 					calls.push(() => say({ discriminator: "failed" }));

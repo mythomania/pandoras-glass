@@ -137,7 +137,7 @@ Each WebSocket text frame is a JSON list of entries that are applied together. `
 | `["hello", last]` | last change processed for this page, or `null` if unknown |
 | `["value", r, value]` | the first value, and each new one |
 | `["answer", q, value]` | |
-| `["done", n]`, `["refused", n, reason]` | exactly one per change. Never sent before the values it changed |
+| `["done", n]`, `["refused", n, reason]`, `["unknown", n]` | exactly one per change. `unknown`: it may or may not have been made. Never sent before the values it changed |
 | `["failed", "read" or "ask", number]` | the function raised an error; details are only in the program's log, because they can contain paths |
 
 **Values** are encoded by type: a missing field is left out, `List` and `Set` are lists, `Map` is a list of pairs, and a `OneOf` must be distinguishable by kind or by a tag. Text must be valid UTF-8 and numbers finite. Functions and class instances can't be sent. Only declared fields are sent.

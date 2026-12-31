@@ -232,7 +232,7 @@ function T.reading_and_changing()
 	desk.songs.titles.a = "Own" desk.songs.changes:record_change("a") eq(say(desk, one, "[]"), '[["value",1,"Own"]]')
 	eq(say(desk, one, '[["change",3,"songs","rename",["a",""]]]'), '[["refused",3,"A title can\'t be empty."]]')
 	-- Why something failed is only for the program's log.
-	eq(say(desk, one, '[["change",4,"songs","rename",["a","boom"]],["read",2,"songs","get",["bad"]]]'), '[["failed","read",2],["refused",4,""]]')
+	eq(say(desk, one, '[["change",4,"songs","rename",["a","boom"]],["read",2,"songs","get",["bad"]]]'), '[["failed","read",2],["unknown",4]]')
 	has(table.concat(desk.log, "\n"), "/home/secret is full") has(table.concat(desk.log, "\n"), "/home/secret can't be read")
 	-- What isn't there yet is said when it is.
 	eq(say(desk, one, '[["read",3,"songs","get",["slow"]]]'), "")
@@ -377,7 +377,7 @@ function T.a_change_that_never_says_how_it_ended()
 	desk.clock.now = 59000 desk.line:process_pending_work() eq(#desk.songs.done, 1) eq(one.code, nil)
 	one.got = {}
 	desk.clock.now = 60000 desk.line:process_pending_work()
-	eq(table.concat(one.got), '[["refused",1,"The connection timed out. The change may or may not have been made."],["done",2]]')
+	eq(table.concat(one.got), '[["unknown",1],["done",2]]')
 	local first = desk.songs.ends[1]
 	assert(first) first(nil)
 	eq(say(desk, one, "[]"), "", "too late")
@@ -402,7 +402,7 @@ function T.a_change_that_takes_very_long()
 	for i = 10, 11 do
 		desk.clock.now = i * 30000 say(desk, one, "[]")
 	end
-	assert((table.concat(one.got):find('["refused",1,"The connection timed out', 1, true))) eq(#desk.songs.done, 2)
+	assert((table.concat(one.got):find('["unknown",1]', 1, true))) eq(#desk.songs.done, 2)
 end
 
 -- Many of them don't fill the memory while the first one takes long.

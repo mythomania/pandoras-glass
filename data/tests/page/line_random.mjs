@@ -113,7 +113,9 @@ async function run(seed) {
 		const how = ended[0]?.discriminator, times = there.done.filter((one) => one === to).length;
 		totals[how]++;
 		expect(ended.length === 1, `"${to}" ended ${ended.length} times`);
-		expect(disturbed > 0 || how === "done" || how === "refused", `"${to}": ${how}, with nothing in its way`);
+		// "boom…" raises an error in the program, and "late" never says how it ended (lua/pdog_tests/page/shared.lua).
+		const is_unclear = to.startsWith("boom") || to === "late";
+		expect(disturbed > 0 || how === "done" || how === "refused" || is_unclear && how === "unknown", `"${to}": ${how}, with nothing in its way`);
 		if (to.startsWith("t")) expect(how === "done" ? times === 1 : how === "refused" ? times === 0 : times <= 1, `"${to}" is ${how} and was done ${times} times`);
 		else expect(how !== "done", `"${to}" is done`);
 	}

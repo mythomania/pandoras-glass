@@ -21,7 +21,6 @@ local KEEP_ALIVE_INTERVAL_MS, SILENCE_TIMEOUT_MS = 15000, 45000
 
 -- How long a change may run without calling back. After that, the page is told that the result is unknown, and its next change can start.
 local CHANGE_TIMEOUT_MS = 60000
-local CHANGE_TIMEOUT_MESSAGE = "The connection timed out. The change may or may not have been made."
 
 local INVALID_MESSAGE_CODE, UNAUTHORIZED_CODE, REPLACED_CODE, OTHER_BUILD_CODE, GOING_AWAY_CODE = 4000, 4001, 4002, 4003, 1001
 
@@ -46,7 +45,8 @@ local INVALID_MESSAGE_CODE, UNAUTHORIZED_CODE, REPLACED_CODE, OTHER_BUILD_CODE, 
 --: SharedObjects = Map(String, Map(String, SharedMethod))
 
 -- change_started_at_ms: When CHANGE_TIMEOUT_MS starts. While has_running_changes() returns true, it is set to the current time.
---: RunningChange = { page_state = PageState, change_started_at_ms = Number, finish_change = ChangeResultCallback }
+-- finish_as_unknown(): Ends the change without knowing whether it was made.
+--: RunningChange = { page_state = PageState, change_started_at_ms = Number, finish_as_unknown = Function({}, {}) }
 -- What is known of the changes of a page, which numbers them from 1.
 -- last_started_change: Only this one can still be running.
 -- last_saved_change: The PageStateStore has the responses up to this one. Later ones aren't sent yet: if the program were killed, the page
@@ -425,14 +425,21 @@ local function handle_change(self, entry)
 		local pages = server.pages_by_device[device_id]
 		if page_state_store and pages and pages[page_id] == page_state then page_state_store.save_page(device_id, page_id, page_state, send_change_response) else send_change_response() end
 	end
-	local function finish_change(refusal_message)
-		--: is(refusal_message, Optional(String))
+	local function finish_with_entry(entry_json)
+		--: is(entry_json, String)
 		if not page_state.is_change_running or page_state.last_started_change ~= change_number then return end
 		page_state.is_change_running = false
-		page_state.change_responses[change_number] = refusal_message and '["refused",' .. json.serialize_number(change_number) .. "," .. json.serialize_text(refusal_message) .. "]" or serialize_done_entry(change_number)
+		page_state.change_responses[change_number] = entry_json
 		if has_returned then save_change_response() end
 	end
+	local function finish_change(refusal_message)
+		--: is(refusal_message, Optional(String))
+		finish_with_entry(refusal_message and '["refused",' .. json.serialize_number(change_number) .. "," .. json.serialize_text(refusal_message) .. "]" or serialize_done_entry(change_number))
+	end
 	--: is(finish_change, ChangeResultCallback)
+	local function finish_as_unknown()
+		finish_with_entry('["unknown",' .. json.serialize_number(change_number) .. "]")
+	end
 	if page_state_store then page_state_store.record_change_start(device_id, page_id, change_number, function(error_message) start_error_message = error_message end) end
 	if start_error_message then
 		finish_change(start_error_message)
@@ -442,11 +449,12 @@ local function handle_change(self, entry)
 		end)
 		if not is_started then
 			server.log("a change failed: " .. error_message)
-			finish_change("")
+			-- It can have changed something before the error.
+			finish_as_unknown()
 		end
 	end
 	if page_state.is_change_running then
-		local running_change = { page_state = page_state, change_started_at_ms = server.now_ms(), finish_change = finish_change }
+		local running_change = { page_state = page_state, change_started_at_ms = server.now_ms(), finish_as_unknown = finish_as_unknown }
 		--: is(running_change, RunningChange)
 		server.running_changes[#server.running_changes + 1] = running_change
 	end
@@ -576,7 +584,7 @@ function SharedObjectServer:process_pending_work()
 		if running_change.page_state.is_change_running and self.has_running_changes() then running_change.change_started_at_ms = now_ms end
 		if running_change.page_state.is_change_running and now_ms - running_change.change_started_at_ms >= CHANGE_TIMEOUT_MS then
 			self.log("a change hasn't said for a minute how it ended")
-			running_change.finish_change(CHANGE_TIMEOUT_MESSAGE)
+			running_change.finish_as_unknown()
 		end
 		if running_change.page_state.is_change_running then remaining_changes[#remaining_changes + 1] = running_change end
 	end
