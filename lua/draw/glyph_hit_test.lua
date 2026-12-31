@@ -28,21 +28,21 @@ end
 function M.find_character_at(contents, x, y)
 	--: is(contents, display.DisplayListContent); is(x, Number); is(y, Number)
 	--: returns(Optional(DrawnCharacter))
-	for i = #contents.ops, 1, -1 do
-		local op = contents.ops[i]
+	for i = #contents.operations, 1, -1 do
+		local op = contents.operations[i]
 		if op and x >= op.x0 and x < op.x1 and y >= op.y0 and y < op.y1 then
 			local character = nil --: is(character, Optional(DrawnCharacter))
 			if op.discriminator == "text" then
 				for _, line in ipairs(op.layout.lines) do
 					if y - op.y >= line.top and y - op.y < line.top + line.height then character = character or find_character_in_line(line, x - op.x - line.x) end
 				end
-			elseif op.discriminator == "line" then character = find_character_in_line(op.line, x - op.x)
-			elseif op.discriminator == "bent" then
+			elseif op.discriminator == "text_line" then character = find_character_in_line(op.line, x - op.x)
+			elseif op.discriminator == "distorted_group" then
 				local u, v = op.map_to_source(x, y)
 				character = M.find_character_at(op.contents, u, v)
-			elseif op.discriminator == "filtered" then character = M.find_character_at(op.contents, x, y)
+			elseif op.discriminator == "filtered_group" then character = M.find_character_at(op.contents, x, y)
 			elseif op.discriminator == "group" then
-				local own_x, own_y, movable, map = x - op.x, y - op.y, op.movable, op.map
+				local own_x, own_y, movable, map = x - op.translation_x, y - op.translation_y, op.movable, op.transform
 				local back = affine.invert(movable and movable.affine or map or { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 })
 				if back then character = M.find_character_at(op.contents, back.a * own_x + back.c * own_y + back.e, back.b * own_x + back.d * own_y + back.f) end
 			else character = nil end

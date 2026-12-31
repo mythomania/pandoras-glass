@@ -635,7 +635,7 @@ function GpuPainter:write_coverage_record(source)
 	if shape_parameters.discriminator == "box" then
 		local bounds, corner_radii = shape_parameters.bounds, shape_parameters.corner_radii
 		return { kind = COVERAGE_KINDS.box, offset = self:write_floats({ bounds.x0, bounds.y0, bounds.x1, bounds.y1, corner_radii.top_left_x, corner_radii.top_left_y, corner_radii.top_right_x, corner_radii.top_right_y, corner_radii.bottom_right_x, corner_radii.bottom_right_y, corner_radii.bottom_left_x, corner_radii.bottom_left_y }) }
-	elseif shape_parameters.discriminator == "soft" and #shape_parameters.slices <= gpu_interface.MOST_SLICES then
+	elseif shape_parameters.discriminator == "blurred_box" and #shape_parameters.slices <= gpu_interface.MOST_SLICES then
 		local values = { #shape_parameters.slices, shape_parameters.blur_standard_deviation }
 		--: is(values, List(Number))
 		for _, slice in ipairs(shape_parameters.slices) do
@@ -803,7 +803,7 @@ function RenderTarget:stroke(points, t, color)
 	local w, h, moved_points = x1 - x0, y1 - y0, {}
 	--: is(moved_points, List(Number))
 	for index, value in ipairs(points) do moved_points[index] = value - (index % 2 == 1 and x0 or y0) end
-	local surface, coverage = raster.memory(gpu_painter.memory, w, h), gpu_painter.memory.Bytes(w * h)
+	local surface, coverage = raster.create_surface(gpu_painter.memory, w, h), gpu_painter.memory.Bytes(w * h)
 	raster.draw_polyline(surface, moved_points, t, 0xffffffff)
 	for index = 0, w * h - 1 do coverage:set(index, surface.pixels:get(index) % 256) end
 	local placement = gpu_painter:put_mask(coverage, w, h, false)
@@ -850,7 +850,7 @@ function RenderTarget:image(px, w, h, x, y)
 	--: is(w, Number); is(h, Number); is(x, Number); is(y, Number)
 	--: returns()
 	if w <= 0 or h <= 0 or max(x, self.x0) >= min(x + w, self.x1) or max(y, self.y0) >= min(y + h, self.y1) then return end
-	local image_plan = { discriminator = "picture", from_device = { a = 1, b = 0, c = 0, d = 1, e = -x, f = -y }, image = { pixels = px, width = w, height = h },
+	local image_plan = { discriminator = "image", from_device = { a = 1, b = 0, c = 0, d = 1, e = -x, f = -y }, image = { pixels = px, width = w, height = h },
 		horizontal_sections = { { box_from = 0, box_to = w, image_from = 0, image_to = w, repeat_count = 1 } }, vertical_sections = { { box_from = 0, box_to = h, image_from = 0, image_to = h, repeat_count = 1 } }, is_tiled = false }
 	--: is(image_plan, paints.ImagePlan)
 	local paint, page_image_id = self.gpu_painter:write_image_record(image_plan)
@@ -899,7 +899,7 @@ function RenderTarget:paint_scaled_image(source, plan)
 	local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
 	-- Relative to a nearby origin, because floats only have 24 bits of precision.
 	local left, top = floor(device_to_source.a * x0 + device_to_source.c * y0 + device_to_source.e), floor(device_to_source.b * x0 + device_to_source.d * y0 + device_to_source.f)
-	for _, image_part in ipairs(plan.pieces) do
+	for _, image_part in ipairs(plan.image_parts) do
 		self:clip(max(x0, image_part.device_x0), max(y0, image_part.device_y0), min(x1, image_part.device_x1), min(y1, image_part.device_y1))
 		if self.x0 < self.x1 and self.y0 < self.y1 then
 			local image, horizontal_taps, vertical_taps = image_part.image, image_part.horizontal_taps, image_part.vertical_taps
@@ -929,7 +929,7 @@ function RenderTarget:fill_coverage_with_paint(source, paint, from_device)
 	--: returns()
 	local gpu_painter = self.gpu_painter
 	local scene = self.scene
-	if scene and paint.discriminator == "steps" then
+	if scene and paint.discriminator == "image_pyramid" then
 		local change_tracker = paint.image_pyramid.changes
 		scene.versions_by_change_tracker[change_tracker] = change_tracker.version
 	else
@@ -938,7 +938,7 @@ function RenderTarget:fill_coverage_with_paint(source, paint, from_device)
 	local region = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = self.visible_x0, top = self.visible_y0, right = self.visible_x1, bottom = self.visible_y1,
 		is_content_moving = self.is_content_moving, is_content_resizing_or_rotating = self.is_content_resizing_or_rotating, deferred_render_tasks = nil }
 	--: is(region, resampled_image.PaintRegion)
-	if paint.discriminator == "planes" then
+	if paint.discriminator == "video_frame" then
 		local frame = paint.planes
 		local frame_plan = gpu_painter.paint_renderer:plan_video_frame(paint, from_device, region, function(w, h) return gpu_painter:convert_video_frame(frame, w, h) end)
 		if not frame_plan then return end
@@ -958,7 +958,7 @@ function RenderTarget:fill_coverage_with_paint(source, paint, from_device)
 	local plan = gpu_painter.paint_renderer:create_plan(paint, from_device, region)
 	if not plan then return end
 	if plan.discriminator == "scaled" then return self:paint_scaled_image(source, plan) end
-	if plan.discriminator == "picture" then
+	if plan.discriminator == "image" then
 		local image_record, page_image_id = gpu_painter:write_image_record(plan)
 		self:paint_coverage(source, image_record, 0, 1, page_image_id, 0)
 		return

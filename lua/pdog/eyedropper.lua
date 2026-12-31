@@ -28,7 +28,7 @@ local M = {}
 --: local Stand = standings.DesktopWindow
 --: local Standing = standings.DesktopSnapshot
 --: Pictures = Map(String, pixel_images.PixelImage)
---: extends(layouts.Layout, display.Layout)
+--: extends(layouts.Layout, display.RecordableTextLayout)
 --: Got = Function({ Optional(Number), Optional(shows.WindowContext) }, {})
 --: Told = Function({ Optional(Number), Optional(String) }, {})
 --: Options = { windows = shows.Windows, person = elements.Person, stands = Function({}, { Optional(standings.DesktopWindowService) }), take_screens = Optional(Function({ Function({ Optional(Pictures), Optional(String) }, {}) }, {})),
@@ -122,7 +122,7 @@ local function around(o, own, x, y)
 	--: returns(Function({ Number, Number }, { Number }))
 	local side, s = 2 * REACH + 1, own.scale
 	local out = display.new()
-	out:group(own.list, { translation_xy = { (REACH - floor(x * s)) / s, (REACH - floor(y * s)) / s } })
+	out:group(own.list, { translation_x = (REACH - floor(x * s)) / s, translation_y = (REACH - floor(y * s)) / s })
 	local surface = o.picture_of(out, side, side, s)
 	return function(i, j)
 		--: is(i, Number); is(j, Number)

@@ -575,7 +575,7 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 		local x0, y0, x1, y1 = display.calculate_css_gradient_line(0, 0, w, h, rad(layer.angle))
 		return list:shape(base, { discriminator = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, color_stops = stops_of(layer.stops, ink), is_repeating = layer.repeats })
 	elseif layer.discriminator == "radial" then
-		return list:shape(base, { discriminator = "radial", x = layer.x * w, y = layer.y * h, rx = layer.rx * w, ry = layer.ry * h, color_stops = stops_of(layer.stops, ink),
+		return list:shape(base, { discriminator = "radial", x = layer.x * w, y = layer.y * h, radius_x = layer.rx * w, radius_y = layer.ry * h, color_stops = stops_of(layer.stops, ink),
 			is_repeating = layer.repeats })
 	elseif layer.discriminator == "conic" then
 		return list:shape(base, { discriminator = "conic", x = layer.x * w, y = layer.y * h, angle = rad(layer.angle), color_stops = stops_of(layer.stops, ink) })
@@ -592,10 +592,10 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 			cut[i], sides[i] = floor(inset * (i % 2 == 0 and image.width / own_w or image.height / own_h) + 0.5), inset * scale
 		end
 		for i, side in ipairs(layer.sides or {}) do sides[i] = side * em end
-		return list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "picture", image = image, x = 0, y = 0, width = w, height = h, nine_slice_insets = cut, nine_slice_border_widths = sides, is_tiled = mode == "tiled_nine_patch" })
+		return list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "image", image = image, x = 0, y = 0, width = w, height = h, nine_slice_insets = cut, nine_slice_border_widths = sides, is_tiled = mode == "tiled_nine_patch" })
 	end
 	local x, y, wide, high = filling.compute_image_rect(mode, own_w, own_h, w, h, scale)
-	local paint = { discriminator = "picture", image = image, x = x, y = y, width = wide, height = high, is_tiled = filling.is_tiled(mode) or nil }
+	local paint = { discriminator = "image", image = image, x = x, y = y, width = wide, height = high, is_tiled = filling.is_tiled(mode) or nil }
 	--: is(paint, paints.Paint)
 	if mode ~= "fit" and mode ~= "center" then return list:shape(base, paint) end
 	-- Beside the picture there is nothing, but its paint goes on.
@@ -609,7 +609,7 @@ local function inside_of(shape, by)
 	--: is(shape, shapes.FilledShape)
 	--: is(by, Number)
 	--: returns(shapes.Shape)
-	local s = display.inset(shape, by)
+	local s = shapes.inset_box(shape, by)
 	return { x = s.x, y = s.y, width = s.width, height = s.height, corners = s.corners }
 end
 
@@ -629,14 +629,14 @@ local function draw_shadow(list, shadow, w, h, round, border, em, ink, under)
 	--: is(box, shapes.Shape)
 	if shadow.inside then
 		local inner = inside_of(box, border)
-		local hole = display.inset({ x = x + border, y = y + border, width = w - 2 * border, height = h - 2 * border, corner_radius = max(0, round - border) }, spread)
+		local hole = shapes.inset_box({ x = x + border, y = y + border, width = w - 2 * border, height = h - 2 * border, corner_radius = max(0, round - border) }, spread)
 		hole.blur = blur
 		if (hole.width or 0) <= 0 or (hole.height or 0) <= 0 then return list:shape(inner, value_of(shadow.color, ink)) end
 		return list:shape({ x = inner.x, y = inner.y, width = inner.width, height = inner.height, corners = inner.corners, hole = hole }, value_of(shadow.color, ink))
 	end
-	local all = display.inset({ x = x, y = y, width = w, height = h, corner_radius = round, blur = blur }, -spread)
+	local all = shapes.inset_box({ x = x, y = y, width = w, height = h, corner_radius = round, blur = blur }, -spread)
 	if (all.width or 0) <= 0 or (all.height or 0) <= 0 then return end
-	list:shape({ x = all.x, y = all.y, width = all.width, height = all.height, corners = all.corners, blur = blur, hole = under and display.inset(box, 1) or box },
+	list:shape({ x = all.x, y = all.y, width = all.width, height = all.height, corners = all.corners, blur = blur, hole = under and shapes.inset_box(box, 1) or box },
 		value_of(shadow.color, ink))
 end
 

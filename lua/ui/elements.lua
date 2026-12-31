@@ -3,6 +3,7 @@ local asking = require("ui.item_queries")
 local bars = require("ui.bar")
 local colorer = require("writing.syntax_highlighter")
 local controls = require("ui.control")
+local blends = require("draw.blend")
 local display = require("draw.list")
 local editor = require("text.editor")
 local looks = require("ui.style_sheets")
@@ -69,7 +70,7 @@ local M = {}
 --: Under = { draw = Draw, args = List(Number) }
 -- ends_keys: a key that nothing in it handles isn't passed on to what is around it, only to what is bound for the whole window.
 -- begins: when a window opens and nothing has or requests the focus, the first focusable element in here gets it. last: drawn above all others. bare: its width when empty, in logical pixels.
---: As = { under = Optional(Under), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(looks.Cut) }
+--: As = { under = Optional(Under), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(blends.BlendMode), cut = Optional(looks.Cut) }
 --: Clip = { border = Number, corner_radius = Number }
 --: Group = { ends_keys = Optional(Boolean), discriminator = "group", key = Optional(String), is = Optional(controls.ControlProperties), children = List(Element), arrange = LayoutManager, overlay = Optional(Above), is_merged_with_inner_control = Optional(Boolean), felt = Optional(Boolean), least = Optional(Number), bare = Optional(Number), clip = Optional(Clip), as = Optional(As), last = Optional(Boolean), begins = Optional(Boolean) }
 -- place: the scroll position, from ui.persistent_state, for views that share one; otherwise it has its own. bar: receives the visible range. waiting(index): the placeholder for an item that isn't loaded.

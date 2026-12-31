@@ -13,7 +13,7 @@ local W, H = 60, 50
 local BLACK, WHITE, NOTHING = 0xff000000, 0xffffffff, 0
 
 local function surface(color)
-	local s = raster.memory(support.memory, W, H)
+	local s = raster.create_surface(support.memory, W, H)
 	s.pixels:fill(0, W * H, color)
 	return s
 end
@@ -77,7 +77,7 @@ function T.a_turned_box()
 	local s = drawn(function(l)
 		local box = list.new()
 		box:shape({ x = 10, y = 12, width = 36, height = 24, corner_radius = 8 }, WHITE)
-		l:group(box, { map = list.create_rotation_scale_affine(28, 24, angle, 1.1, 0.9) })
+		l:group(box, { transform = list.create_rotation_scale_affine(28, 24, angle, 1.1, 0.9) })
 	end)
 	local inside, c, sn = in_box(10, 12, 46, 36, 8, 8), math.cos(angle), math.sin(angle)
 	near(s, counted(function(x, y)
@@ -157,7 +157,7 @@ function T.a_picture_as_large_as_it_is_stays_as_it_is()
 	local image = picture(9, 7, function(x, y) return 0xff000000 + x * 65536 * 20 + y * 30 end)
 	for scale = 1, 2 do
 		local s = drawn(function(l)
-			l:shape({ x = 4, y = 6, width = 9 / scale, height = 7 / scale }, { discriminator = "picture", image = image, x = 4, y = 6, width = 9 / scale, height = 7 / scale })
+			l:shape({ x = 4, y = 6, width = 9 / scale, height = 7 / scale }, { discriminator = "image", image = image, x = 4, y = 6, width = 9 / scale, height = 7 / scale })
 		end, BLACK, scale)
 		for y = 0, 6 do
 			for x = 0, 8 do eq(bit.tobit(s.pixels:get((y + 6 * scale) * W + x + 4 * scale)), bit.tobit(image.pixels:get(y * 9 + x))) end
@@ -167,7 +167,7 @@ end
 
 function T.a_picture_made_smaller_is_its_mean()
 	local image = picture(80, 60, function(x, y) return (x + y) % 2 == 0 and WHITE or BLACK end)
-	local s = drawn(function(l) l:shape({ x = 0, y = 0, width = 20, height = 15 }, { discriminator = "picture", image = image, x = 0, y = 0, width = 20, height = 15 }) end)
+	local s = drawn(function(l) l:shape({ x = 0, y = 0, width = 20, height = 15 }, { discriminator = "image", image = image, x = 0, y = 0, width = 20, height = 15 }) end)
 	for y = 0, 14 do for x = 0, 19 do assert(math.abs(channel(s, x, y, 0) - 127.5) < 1) end end
 end
 
@@ -177,7 +177,7 @@ function T.a_frame_keeps_its_corners()
 		return (x < 2 or x > 5) and (y < 2 or y > 5) and 0xffff0000 or (x < 2 or x > 5 or y < 2 or y > 5) and 0xff00ff00 or 0xff0000ff
 	end)
 	local s = drawn(function(l)
-		l:shape({ x = 0, y = 0, width = 50, height = 40 }, { discriminator = "picture", image = image, x = 0, y = 0, width = 50, height = 40, nine_slice_insets = { 2, 2, 2, 2 },
+		l:shape({ x = 0, y = 0, width = 50, height = 40 }, { discriminator = "image", image = image, x = 0, y = 0, width = 50, height = 40, nine_slice_insets = { 2, 2, 2, 2 },
 			nine_slice_border_widths = { 6, 6, 6, 6 } })
 	end)
 	local function color(x, y) return bit.tohex(s.pixels:get(y * W + x)) end
@@ -252,15 +252,15 @@ local function everything(image, text)
 		local card = list.new()
 		card:shape({ x = 8, y = 10, width = 30, height = 24, corner_radius = 6, blur = 9, hole = { x = 8, y = 8, width = 30, height = 24, corner_radius = 6 } }, 0x80000000)
 		card:shape({ x = 8, y = 8, width = 30, height = 24, corners = { 6, 4, 9, 6, 0, 0, 12, 12 } },
-			{ discriminator = "radial", x = 20, y = 15, rx = 12, ry = 9, color_stops = { { 0, WHITE }, { 1, 0x80ff8000 } }, is_repeating = true })
+			{ discriminator = "radial", x = 20, y = 15, radius_x = 12, radius_y = 9, color_stops = { { 0, WHITE }, { 1, 0x80ff8000 } }, is_repeating = true })
 		card:text(text, 9, 9, 0xff203040, { color = 0xffffffff, recolored_rects = { { x = 6, y = 0, width = 9, height = 20 } } })
 		card:stroke({ 9, 9, 30, 30, 12, 28 }, 2, 0x90ff00ff)
 		card:round_rect(20, 20, 15, 9, 4, 0x80ffffff, 1, 0xff000000)
 		l:shape({ x = 0, y = 0, width = 60, height = 50 }, { discriminator = "conic", x = 30, y = 20, angle = 1, color_stops = { { 0, 0xff80c0ff }, { 1, 0xffffe0a0 } } })
-		l:shape({ x = 2, y = 3, width = 50, height = 20 }, { discriminator = "picture", image = image, x = 5, y = 4, width = 11, height = 13, is_tiled = true })
+		l:shape({ x = 2, y = 3, width = 50, height = 20 }, { discriminator = "image", image = image, x = 5, y = 4, width = 11, height = 13, is_tiled = true })
 		l:group(card, { opacity = 0.7, clip_shape = { x = 5, y = 5, width = 32, height = 40, corner_radius = 10 } })
-		l:group(card, { map = list.create_rotation_scale_affine(23, 20, 0.5, 1.2, 1), blend_mode = "overlay" })
-		l:group(card, { map = { 0.8, 0, 0, 0.8, 20.3, 15.6 }, clip_shape = { path = { { { 5, 5, 1 }, { 50, 10, 1 }, { 20, 45, 1 } } } } })
+		l:group(card, { transform = list.create_rotation_scale_affine(23, 20, 0.5, 1.2, 1), blend_mode = "overlay" })
+		l:group(card, { transform = { a = 0.8, b = 0, c = 0, d = 0.8, e = 20.3, f = 15.6 }, clip_shape = { path = { { { 5, 5, 1 }, { 50, 10, 1 }, { 20, 45, 1 } } } } })
 	end
 end
 
@@ -284,7 +284,7 @@ function T.a_part_drawn_anew_is_the_same_as_all_of_it()
 end
 
 function T.the_bounds_hold_all_of_it()
-	local shadow = group({ map = list.create_rotation_scale_affine(30, 25, 0.7, 1, 1) }, function(l)
+	local shadow = group({ transform = list.create_rotation_scale_affine(30, 25, 0.7, 1, 1) }, function(l)
 		l:shape({ x = 25, y = 22, width = 10, height = 6, blur = 6 }, WHITE)
 	end)
 	local s, l = drawn(shadow, NOTHING)

@@ -30,7 +30,7 @@ local band, bor, floor, lshift, max, min = bit.band, bit.bor, math.floor, bit.ls
 -- found: what is marked
 --: Span = { from = Number, to = Number }
 --: Shown = { found = List(Span), columns = Number, changed = ChangedColors, from = Number, to = Number, cursor = Optional(Cursor), is_used = Boolean }
---: extends(layouts.Layout, display.Layout)
+--: extends(layouts.Layout, display.RecordableTextLayout)
 -- place: of its first cell from the left. by: how much narrower or wider it is drawn, to be as wide as its cells. shift: from there, logical pixels
 --: Piece = { layout = layouts.Layout, place = Number, cells = Number, by = Number, shift = Number, top = Number, look = Look }
 --: Stripe = { place = Number, cells = Number, look = Look }
@@ -261,7 +261,7 @@ function Drawn:row(list, row, shown)
 	for _, one in ipairs(shown.found) do mark(one.from, one.to, self.colors.found) end
 	mark(shown.from, shown.to, self.colors.selection)
 	local cursor, over = shown.cursor, nil
-	--: is(over, Optional(display.Rect))
+	--: is(over, Optional(display.LogicalRect))
 	if cursor then
 		local cells = 1
 		for _, one in ipairs(row.stretches) do
@@ -295,13 +295,13 @@ function Drawn:row(list, row, shown)
 			else
 				local own, slant = display.new(), look.is_italic and SLANT or 0
 				own:text(one.layout, 0, one.top, color)
-				list:group(own, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, opacity = nil, blend_mode = nil, clip_shape = nil })
+				list:group(own, { transform = { a = one.by, b = 0, c = -slant, d = 1, e = x + one.shift + slant * self.ascent, f = 0 }, opacity = nil, blend_mode = nil, clip_shape = nil })
 				if over and is_covered then
 					local again = display.new()
 					again:text(one.layout, 0, one.top, back_of(self.colors, changed))
 					local cut = display.new()
-					cut:group(again, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, opacity = nil, blend_mode = nil, clip_shape = nil })
-					list:group(cut, { map = nil, opacity = nil, blend_mode = nil, clip_shape = { x = over.x, y = over.y, width = over.width, height = over.height } })
+					cut:group(again, { transform = { a = one.by, b = 0, c = -slant, d = 1, e = x + one.shift + slant * self.ascent, f = 0 }, opacity = nil, blend_mode = nil, clip_shape = nil })
+					list:group(cut, { transform = nil, opacity = nil, blend_mode = nil, clip_shape = { x = over.x, y = over.y, width = over.width, height = over.height } })
 				end
 			end
 		end

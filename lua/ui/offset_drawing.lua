@@ -8,5 +8,5 @@ return function(into, list, x, y)
 	--: is(list, display.DisplayList)
 	--: is(x, Number)
 	--: is(y, Number)
-	into:group(list, { translation_xy = { x, y } })
+	into:group(list, { translation_x = x, translation_y = y })
 end

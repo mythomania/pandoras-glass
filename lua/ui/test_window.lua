@@ -46,7 +46,7 @@ function M.new(o)
 		get = function(which, fn) fn(copied[which]) end,
 	})
 	local self = setmetatable({ ui = ui, input = input, clock = clock, copied = copied, came = o.came, glyphs = o.glyphs,
-		surface = raster.memory(o.memory, math.ceil(o.w * scale), math.ceil(o.h * scale)) }, Trial)
+		surface = raster.create_surface(o.memory, math.ceil(o.w * scale), math.ceil(o.h * scale)) }, Trial)
 	self:settle()
 	return self
 end

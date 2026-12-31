@@ -377,7 +377,7 @@ local function letters(list, bit, x, y, color, over, colors, halo)
 		local own = lists.new()
 		own:text_line(sized, bit.drawn, 0, 0, color, nil)
 		if bit.font.is_thickened then own:text_line(sized, bit.drawn, bit.size / 24, 0, color, nil) end
-		list:group(own, { map = { 1, 0, -0.25, 1, x, y } })
+		list:group(own, { transform = { a = 1, b = 0, c = -0.25, d = 1, e = x, f = y } })
 		return
 	end
 	list:text_line(sized, bit.drawn, x, y, color, over, colors, halo)
@@ -417,7 +417,7 @@ local function text(list, content, x, y, options)
 				--: is(over, Optional(lists.TextColorOverride))
 				for _, own in ipairs(overs) do
 					local rects = {}
-					--: is(rects, List(lists.Rect))
+					--: is(rects, List(lists.LogicalRect))
 					for _, rect in ipairs(own.rects) do
 						if rect.y < bit.y + bit.size and rect.y + rect.h > bit.y - bit.size and rect.x < bit.x + bit.w and rect.x + rect.w > bit.x then rects[#rects + 1] = { x = rect.x - bit.x, y = rect.y - bit.y, width = rect.w, height = rect.h } end
 					end
@@ -509,7 +509,7 @@ local function inside(list, one, x, y, options)
 		elseif content.kind == "picture" then
 			local image = options.picture(content.element)
 			if image and one.content_w > 0 and one.content_h > 0 then
-				local paint = { discriminator = "picture", image = image, x = cx, y = cy, width = one.content_w, height = one.content_h }
+				local paint = { discriminator = "image", image = image, x = cx, y = cy, width = one.content_w, height = one.content_h }
 				--: is(paint, paints.ImagePaint)
 				local edges = style and radii(style, one.w, one.h, true, true, true, true)
 				local shape = { x = cx, y = cy, width = one.content_w, height = one.content_h }

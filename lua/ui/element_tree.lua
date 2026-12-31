@@ -33,7 +33,7 @@ local texts = require("unicode.text_operations")
 local region = require("draw.region")
 local shapes = require("draw.shape")
 
---: extends(layouts.Layout, display.Layout)
+--: extends(layouts.Layout, display.RecordableTextLayout)
 
 local M = {}
 
@@ -2395,19 +2395,19 @@ local function walk_whole(hub, on, l, as)
 		if under then
 			local all, moved = display.new(), display.new()
 			under.draw(all, root.w, root.h, under.args, status_of(hub, nil))
-			moved:group(all, { translation_xy = { -x, -y } })
+			moved:group(all, { translation_x = -x, translation_y = -y })
 			inside:group(moved, { clip_shape = { x = 0, y = 0, width = w, height = h } })
 		end
 		for _, leaf in ipairs(leaves) do
 			local into, some = inside, leaf.x0 > -FAR or leaf.y0 > -FAR or leaf.x1 < FAR or leaf.y1 < FAR
 			if some then into = display.new() end
-			into:group(leaf.list, { translation_xy = { leaf.x, leaf.y } })
+			into:group(leaf.list, { translation_x = leaf.x, translation_y = leaf.y })
 			if some then
 				inside:group(into, { clip_shape = { x = leaf.x0 / scale, y = leaf.y0 / scale, width = (leaf.x1 - leaf.x0) / scale, height = (leaf.y1 - leaf.y0) / scale } })
 			end
 		end
 		list = display.new()
-		list:group(inside, { map = map_of(as, w, h), opacity = as.solid, blend_mode = as.blend, clip_shape = as.cut and cut_of(as.cut, w, h) })
+		list:group(inside, { transform = map_of(as, w, h), opacity = as.solid, blend_mode = as.blend, clip_shape = as.cut and cut_of(as.cut, w, h) })
 		node.list, node.whole = list, { leaves = leaves, w = w, h = h, high = root.h }
 	end
 	if not on.whole then drawn_at(hub, node, x, y, fresh, list) end
@@ -2455,7 +2455,7 @@ function UI:frame()
 	local all = display.new()
 	for _, leaf in ipairs(leaves) do
 		local x, y = leaf.x, leaf.y
-		all:group(leaf.list, { translation_xy = { x, y }, clip_rect = { x = leaf.x0 / scale - x, y = leaf.y0 / scale - y, width = (leaf.x1 - leaf.x0) / scale, height = (leaf.y1 - leaf.y0) / scale } })
+		all:group(leaf.list, { translation_x = x, translation_y = y, clip_rect = { x = leaf.x0 / scale - x, y = leaf.y0 / scale - y, width = (leaf.x1 - leaf.x0) / scale, height = (leaf.y1 - leaf.y0) / scale } })
 	end
 	hub.damage, hub.spoiled, hub.stale = {}, 0, false
 	return all, rects
@@ -2608,7 +2608,7 @@ local function inward(whole, x, y)
 	x, y = x - whole.sx, y - whole.sy
 	local map = as and map_of(as, whole.w, whole.h)
 	if not map then return x, y end
-	local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0
+	local a, b, c, d, e, f = map.a, map.b, map.c, map.d, map.e, map.f
 	local det = a * d - b * c
 	if det == 0 then return huge, huge end
 	x, y = x - e, y - f
@@ -2640,7 +2640,7 @@ function M.box_around(node, x, y, w, h)
 		local as = as_of(whole.el)
 		local map = as and map_of(as, whole.w, whole.h)
 		if map then
-			local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0
+			local a, b, c, d, e, f = map.a, map.b, map.c, map.d, map.e, map.f
 			local x0, y0 = a * x + c * y + e, b * x + d * y + f
 			local x1, y1 = x0 + min(0, a * w) + min(0, c * h), y0 + min(0, b * w) + min(0, d * h)
 			x, y, w, h = x1, y1, abs(a * w) + abs(c * h), abs(b * w) + abs(d * h)

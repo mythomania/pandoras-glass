@@ -273,19 +273,19 @@ local function place_paint(paint, placement)
 	--: is(placement, ContentPlacement)
 	--: returns(Optional(paints.Paint), Optional(Affine))
 	local pixel_alignment = placement.pixel_alignment
-	if paint.discriminator == "steps" and pixel_alignment then
+	if paint.discriminator == "image_pyramid" and pixel_alignment then
 		local scale, x, y = pixel_alignment.scale, round_to_whole((pixel_alignment.origin_x + paint.x) * pixel_alignment.scale), round_to_whole((pixel_alignment.origin_y + paint.y) * pixel_alignment.scale)
-		local placed_paint = { discriminator = "steps", image_pyramid = paint.image_pyramid, number = paint.number, x = x, y = y, width = round_to_whole((pixel_alignment.origin_x + paint.x + paint.width) * scale) - x,
+		local placed_paint = { discriminator = "image_pyramid", image_pyramid = paint.image_pyramid, number = paint.number, x = x, y = y, width = round_to_whole((pixel_alignment.origin_x + paint.x + paint.width) * scale) - x,
 			height = round_to_whole((pixel_alignment.origin_y + paint.y + paint.height) * scale) - y, visible_source_box = paint.visible_source_box, scaling = paint.scaling }
 		--: is(placed_paint, paints.Paint)
 		return placed_paint, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
-	elseif paint.discriminator == "planes" and pixel_alignment then
+	elseif paint.discriminator == "video_frame" and pixel_alignment then
 		local scale, x, y = pixel_alignment.scale, round_to_whole((pixel_alignment.origin_x + paint.x) * pixel_alignment.scale), round_to_whole((pixel_alignment.origin_y + paint.y) * pixel_alignment.scale)
-		local placed_paint = { discriminator = "planes", planes = paint.planes, next_planes = paint.next_planes, x = x, y = y, width = round_to_whole((pixel_alignment.origin_x + paint.x + paint.width) * scale) - x, height = round_to_whole((pixel_alignment.origin_y + paint.y + paint.height) * scale) - y,
+		local placed_paint = { discriminator = "video_frame", planes = paint.planes, next_planes = paint.next_planes, x = x, y = y, width = round_to_whole((pixel_alignment.origin_x + paint.x + paint.width) * scale) - x, height = round_to_whole((pixel_alignment.origin_y + paint.y + paint.height) * scale) - y,
 			scaling = paint.scaling }
 		--: is(placed_paint, paints.Paint)
 		return placed_paint, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
-	elseif paint.discriminator == "picture" and pixel_alignment then
+	elseif paint.discriminator == "image" and pixel_alignment then
 		-- Whole pixels, so that a picture in its original size isn't resampled.
 		local scale, x, y, width, height = pixel_alignment.scale, round_to_whole((pixel_alignment.origin_x + paint.x) * pixel_alignment.scale), round_to_whole((pixel_alignment.origin_y + paint.y) * pixel_alignment.scale), 0, 0
 		if paint.is_tiled and not paint.nine_slice_insets then
@@ -299,7 +299,7 @@ local function place_paint(paint, placement)
 			--: is(device_border_widths, List(Number))
 			for index, border_width in ipairs(border_widths) do device_border_widths[index] = snap_border_width(border_width * scale) end
 		end
-		local placed_paint = { discriminator = "picture", image = paint.image, x = x, y = y, width = width, height = height, is_tiled = paint.is_tiled, nine_slice_insets = paint.nine_slice_insets, nine_slice_border_widths = device_border_widths, scaling = paint.scaling }
+		local placed_paint = { discriminator = "image", image = paint.image, x = x, y = y, width = width, height = height, is_tiled = paint.is_tiled, nine_slice_insets = paint.nine_slice_insets, nine_slice_border_widths = device_border_widths, scaling = paint.scaling }
 		--: is(placed_paint, paints.Paint)
 		return placed_paint, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	end

@@ -188,7 +188,7 @@ local function draw_glyph(self, list, id, x, y, size, centered, dense)
 		self.drawn[glyph] = drawn
 	end
 	if centered then x = x + (centered - (drawn.x0 + drawn.x1) * scale) / 2 end
-	list:group(drawn.list, { map = { scale, 0, 0, -scale, x, y } })
+	list:group(drawn.list, { transform = { a = scale, b = 0, c = 0, d = -scale, e = x, f = y } })
 	return true
 end
 

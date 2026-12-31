@@ -32,7 +32,7 @@ local MOST_TEXT = 4000
 --: Colors = { ink = Number, solid = Number, accent = Number, halo = Optional(display.Halo) }
 --: Options = { style = Function({ Number }, { layouts.TextStyle }), colors = Colors }
 --: Curve = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, from_x = Number, from_y = Number, to_x = Number, to_y = Number, bend = Number, color = Number, link = graphs.Link }
---: extends(Curve, boxes.BoundingBox); extends(layouts.Layout, display.Layout)
+--: extends(Curve, boxes.BoundingBox); extends(layouts.Layout, display.RecordableTextLayout)
 -- By detail: 1: boxes, 2: with ports, 3: with texts.
 --: Drawn = Map(Number, display.DisplayList)
 --: Heights = { inputs = List(Number), outputs = List(Number) }
@@ -259,10 +259,10 @@ local function draw(self, list, active, seen, scale)
 		local drawn = self.drawn[node] or {}
 		local own = drawn[detail] or node_list(self, node, detail)
 		drawn[detail], self.drawn[node] = own, drawn
-		inner:group(own, { translation_xy = { node.x, node.y } })
+		inner:group(own, { translation_x = node.x, translation_y = node.y })
 		at = at + 1
 	end
-	list:group(inner, { map = { scale, 0, 0, scale, 0, 0 } })
+	list:group(inner, { transform = { a = scale, b = 0, c = 0, d = scale, e = 0, f = 0 } })
 end
 
 local Shown = {}

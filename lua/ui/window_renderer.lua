@@ -360,7 +360,7 @@ function M.new(o)
 			local x, y, wide, high = filling.compute_image_rect("fit", image.width, image.height, w, h, 1)
 			local round = #corners > 0
 			local into = round and display.new() or list
-			into:shape({ x = x, y = y, width = wide, height = high }, { discriminator = "picture", image = image, x = x, y = y, width = wide, height = high })
+			into:shape({ x = x, y = y, width = wide, height = high }, { discriminator = "image", image = image, x = x, y = y, width = wide, height = high })
 			if round then list:group(into, { clip_shape = { x = 0, y = 0, width = w, height = h, corners = corners } }) end
 		end
 		--: is(draw, elements.Draw)
@@ -890,7 +890,7 @@ function M.new(o)
 			local function draw(list, w, h, _, status)
 				local seen, scale = status.visible_box, status.scale
 				if large and seen and scale then large:draw(list, w, h, seen, scale)
-				elseif image then list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "picture", image = image, x = 0, y = 0, width = w, height = h }) end
+				elseif image then list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "image", image = image, x = 0, y = 0, width = w, height = h }) end
 			end
 			--: is(draw, elements.Draw)
 			known = { large = large, image = image, draw = draw }

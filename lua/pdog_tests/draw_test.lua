@@ -11,7 +11,7 @@ local eq = support.eq
 local BLACK, WHITE = 0xff000000, 0xffffffff
 
 local function surface(w, h)
-	local s = raster.memory(support.memory, w, h)
+	local s = raster.create_surface(support.memory, w, h)
 	raster.fill_rectangle(s, 0, 0, w, h, BLACK)
 	return s
 end

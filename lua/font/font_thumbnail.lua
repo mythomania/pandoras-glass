@@ -35,7 +35,7 @@ local function new(placed, bounds, face, o)
 			if contours and #contours > 0 then
 				local own = display.new()
 				own:shape({ path = contours }, args[1] or 0)
-				list:group(own, { map = { scale, 0, 0, -scale, left + one.x * by, top + one.y * by } })
+				list:group(own, { transform = { a = scale, b = 0, c = 0, d = -scale, e = left + one.x * by, f = top + one.y * by } })
 			end
 		end
 	end

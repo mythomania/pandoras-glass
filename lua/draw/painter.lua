@@ -1,5 +1,6 @@
 -- The interface that draw.list draws with. draw.cpu_painter implements it for surfaces in memory, and draw.gpu_painter for the graphics
 -- card. Both get the same calls in device pixels, so that positions are only calculated in draw.list and draw.shape.
+local blends = require("draw.blend")
 local distortion = require("draw.distortion")
 local filter = require("draw.filter")
 local glyph_rasterizer = require("text.glyph_rasterizer")
@@ -16,14 +17,14 @@ local shape_coverage = require("draw.shape_coverage")
 -- to_device: from the content's coordinates to device pixels. pixel_alignment: nil if boxes aren't aligned to whole pixels.
 --: ContentPlacement = { to_device = Affine, pixel_alignment = Optional(PixelAlignment) }
 -- A table that is the same one as long as the content is.
---: ContentIdentity = { discriminator = "what" }
+--: ContentIdentity = { discriminator = "content_identity" }
 --: DrawContent = Function({ Painter, ContentPlacement }, {})
 -- clip_coverage: nil if the group isn't clipped to a shape.
 -- is_isolated: the content only blends with itself.
 -- blends_with_backdrop: the content blends with what is behind the group, although the group is clipped or translucent.
 -- nesting_depth: the number of groups around the content, including this one.
 --: CompositingOptions = {
---:   clip_coverage = Optional(Coverage), opacity = Number, blend_mode = String, is_isolated = Boolean, blends_with_backdrop = Boolean,
+--:   clip_coverage = Optional(Coverage), opacity = Number, blend_mode = blends.BlendMode, is_isolated = Boolean, blends_with_backdrop = Boolean,
 --:   nesting_depth = Number,
 --: }
 -- x0, y0, x1, y1: the clip, in whole pixels. Everything is only drawn within it.

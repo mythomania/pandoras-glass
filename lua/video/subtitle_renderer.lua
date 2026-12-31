@@ -7,7 +7,7 @@ local layout = require("text.layout")
 
 local M = {}
 
---: extends(layout.Layout, display_list.Layout)
+--: extends(layout.Layout, display_list.RecordableTextLayout)
 --: Options = { x = Number, y = Number, w = Number, h = Number, style = Function({ Number }, { layout.TextStyle }) }
 --: Row = { block = layout.Layout, line = films.Line }
 
@@ -26,7 +26,7 @@ function M.draw(list, lines, o)
 		-- Subtitles that are pictures say where they are.
 		for _, one in ipairs(line.pictures) do
 			local x, y, w, h = o.x + one.left * o.w, o.y + one.top * o.h, one.width_fraction * o.w, one.height_fraction * o.h
-			list:shape({ x = x, y = y, width = w, height = h }, { discriminator = "picture", image = one, x = x, y = y, width = w, height = h })
+			list:shape({ x = x, y = y, width = w, height = h }, { discriminator = "image", image = one, x = x, y = y, width = w, height = h })
 		end
 		local row = rows[floor((line.place - 1) / 3) + 1]
 		if line.text ~= "" and row then

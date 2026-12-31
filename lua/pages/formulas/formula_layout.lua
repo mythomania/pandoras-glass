@@ -20,7 +20,7 @@ local utf8 = require("unicode.utf8")
 --: local Fonts = layouts.Fonts
 --: local Metrics = font.Metrics
 --: local Contour = harfbuzz.Contour
---: extends(layouts.Layout, display.Layout)
+--: extends(layouts.Layout, display.RecordableTextLayout)
 
 local M = {}
 

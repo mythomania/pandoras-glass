@@ -218,7 +218,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		for _, stand in ipairs(standing.windows) do
 			local inside = mine_of(stand)
 			local list = inside and inside.list()
-			if list then all:group(list, { translation_xy = { stand.x, stand.y }, clip_rect = { x = 0, y = 0, width = stand.w, height = stand.h } }) end
+			if list then all:group(list, { translation_x = stand.x, translation_y = stand.y, clip_rect = { x = 0, y = 0, width = stand.w, height = stand.h } }) end
 		end
 		shown = all
 		return all
@@ -414,13 +414,13 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		for _, box in ipairs(clear) do all = without_hole(all, box) end
 		if #above > 0 then
 			local popups_in = display.new()
-			for _, popup in ipairs(above) do popups_in:group(popup.list, { translation_xy = { popup.x, popup.y } }) end
+			for _, popup in ipairs(above) do popups_in:group(popup.list, { translation_x = popup.x, translation_y = popup.y }) end
 			lens:cut_to(all, popups_in)
 		end
 		lens:draw_frame(all)
 		local out = display.new()
 		-- Some desktops show it beyond its screen, where the window on the next one is as well.
-		out:group(all, { translation_xy = { -x, -y }, clip_rect = { x = screen.x, y = screen.y, width = screen.w, height = screen.h } })
+		out:group(all, { translation_x = -x, translation_y = -y, clip_rect = { x = screen.x, y = screen.y, width = screen.w, height = screen.h } })
 		return out, changed
 	end
 

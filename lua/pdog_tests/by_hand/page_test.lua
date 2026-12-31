@@ -136,21 +136,21 @@ local function box_in(node, seen, at)
 	--: returns()
 	local box = { kind = "box", name = node.path, numbers = { node.sx, node.sy, node.w, node.h, 0 }, colors = { hex(nil), hex(nil), hex(nil) } }
 	--: is(box, Seen)
-	local ops = node.list and node.list.ops or {}
+	local ops = node.list and node.list.operations or {}
 	local first = ops[1]
 	-- One with round corners is cut to them.
-	if first and first.discriminator == "group" and first.clip_shape and #ops == 1 then ops = first.contents.ops else end
+	if first and first.discriminator == "group" and first.clip_shape and #ops == 1 then ops = first.contents.operations else end
 	for _, op in ipairs(ops) do
 		if op.discriminator == "round_rect" then
-			if op.bw == 2 then box.colors[3], box.numbers[5] = hex(op.border), op.r else
-				box.colors[1], box.numbers[5] = hex(op.fill), op.r
-				if op.bw == 1 then box.colors[2] = hex(op.border) end
+			if op.border_width == 2 then box.colors[3], box.numbers[5] = hex(op.border_color), op.corner_radius else
+				box.colors[1], box.numbers[5] = hex(op.fill_color), op.corner_radius
+				if op.border_width == 1 then box.colors[2] = hex(op.border_color) end
 			end
 		elseif op.discriminator == "shape" then
 			local shape, paint = op.shape, op.paint
-			if type(paint) == "table" and paint.discriminator == "picture" and (shape.width or 0) <= 0 then
+			if type(paint) == "table" and paint.discriminator == "image" and (shape.width or 0) <= 0 then
 				-- Nothing is seen of it.
-			elseif type(paint) == "table" and paint.discriminator == "picture" then
+			elseif type(paint) == "table" and paint.discriminator == "image" then
 				local numbers = { node.sx + (shape.x or 0), node.sy + (shape.y or 0), shape.width or 0, shape.height or 0 }
 				--: is(numbers, List(Number))
 				seen[#seen + 1] = { kind = "picture", name = "", numbers = numbers, colors = {} }

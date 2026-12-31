@@ -61,7 +61,7 @@ function Pane:show(list, changed)
 	local c, surface, w, h = self.sys.c, self.surface, self.w, self.h
 	local rects = region.clip_to_size(changed, w, h)
 	if not surface then
-		surface = raster.memory(self.sys.memory, w, h)
+		surface = raster.create_surface(self.sys.memory, w, h)
 		self.surface = surface
 		rects = region.clip_to_size({ { 0, 0, w, h } }, w, h)
 	end

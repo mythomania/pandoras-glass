@@ -68,7 +68,7 @@ local function draw_lens(on, content, box, lens, amount)
 	if not own then return end
 	local over = display.new()
 	own(over, 0, 0, r, amount)
-	on:group(over, { map = { a / r, 0, 0, b / r, x, y } })
+	on:group(over, { transform = { a = a / r, b = 0, c = 0, d = b / r, e = x, f = y } })
 end
 
 -- What the content looks like in that box. The last effect only needs the box, but each one before it also what the next one reaches.

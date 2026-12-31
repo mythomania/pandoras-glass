@@ -101,7 +101,7 @@ return function(o)
 						-- A frame of another size, as while the view moves or the window is resized, fills the same place.
 						local smaller = display.new()
 						smaller:image(last, 0, 0, last.width / scale, last.height / scale, false)
-						list:group(smaller, { map = { device_w / last.width, 0, 0, device_h / last.height, 0, 0 } })
+						list:group(smaller, { transform = { a = device_w / last.width, b = 0, c = 0, d = device_h / last.height, e = 0, f = 0 } })
 					end
 				end
 				--: is(draw, elements.Draw)

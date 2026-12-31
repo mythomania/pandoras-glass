@@ -785,7 +785,6 @@ lua/draw/bounding_box_index.lua BoundingBox: x0 y0 x1 y1
 lua/draw/bounding_box_index.lua BoundingBoxLevel: boxes
 lua/draw/shape_coverage.lua RoundedBox: corners
 lua/draw/shape_coverage.lua BlurSlice: top bottom x0 x1
-lua/draw/shape_coverage.lua Extent: x0 y0 x1 y1
 lua/draw/shape_coverage.lua BoxParameters: discriminator bounds
 lua/draw/shape_coverage.lua BlurredBoxParameters: discriminator bounds
 lua/draw/shape_coverage.lua RowsParameters: discriminator bounds
@@ -801,23 +800,23 @@ lua/draw/filter.lua FilterImageArea: x y width height
 lua/draw/filter.lua FilterPass: samples source_pixels_per_pixel
 lua/draw/filter.lua FilterPlan: passes color
 lua/draw/glyph_hit_test.lua DrawnCharacter: face fonts language
-lua/draw/list.lua Layout: size lines ink
+lua/draw/list.lua RecordableTextLayout: size lines ink
 lua/draw/list.lua WithFontSize: size
-lua/draw/list.lua Rect: x y width height
+lua/draw/list.lua LogicalRect: x y width height
 lua/draw/list.lua TextColorOverride: color
-lua/draw/list.lua Fill: discriminator x y width height color
-lua/draw/list.lua RoundRect: discriminator x y width height r fill border
-lua/draw/list.lua Stroke: discriminator points t color
-lua/draw/list.lua Text: discriminator layout x y color color_override halo
+lua/draw/list.lua FillOperation: discriminator x y width height color
+lua/draw/list.lua RoundedRectangleOperation: discriminator x y width height corner_radius
+lua/draw/list.lua StrokeOperation: discriminator points line_width color
+lua/draw/list.lua TextOperation: discriminator layout x y color color_override halo
 lua/draw/list.lua Halo: color width_em
-lua/draw/list.lua TextLine: discriminator size line x y color color_override colors halo
-lua/draw/list.lua Picture: discriminator image x y is_opaque
-lua/draw/list.lua Shape: discriminator shape paint
-lua/draw/list.lua Group: discriminator contents blends is_open x y map movable solid blend clip_shape what
-lua/draw/list.lua DistortedGroup: discriminator contents is_moving
-lua/draw/list.lua FilteredGroup: discriminator contents filter
-lua/draw/list.lua DisplayListContent: x0 y0 x1 y1 is_closed what tree
-lua/draw/list.lua GroupOptions: map movable opacity blend_mode clip_shape
+lua/draw/list.lua TextLineOperation: discriminator size line x y color color_override colors halo
+lua/draw/list.lua ImageOperation: discriminator image x y is_opaque
+lua/draw/list.lua ShapeOperation: discriminator shape paint
+lua/draw/list.lua GroupOperation: discriminator contents blends_with_backdrop translation_x translation_y transform movable opacity blend_mode clip_shape content_identity
+lua/draw/list.lua DistortedGroupOperation: discriminator contents is_moving
+lua/draw/list.lua FilteredGroupOperation: discriminator contents filter
+lua/draw/list.lua DisplayListContent: x0 y0 x1 y1 is_closed identity operations
+lua/draw/list.lua GroupOptions: transform movable opacity blend_mode clip_shape translation_x translation_y
 lua/draw/gpu_painter.lua AtlasPage: id width height bottom
 lua/draw/gpu_painter.lua AtlasShelf: y height
 lua/draw/gpu_painter.lua AtlasPlacement: page x y width height
@@ -828,7 +827,7 @@ lua/draw/gpu_painter.lua RecordedScene: pieces content_identity placement x0 y0 
 lua/draw/gpu_painter.lua PendingScene: content_identity placement x0 y0 x1 y1 top last_used_order
 lua/draw/gpu_painter.lua ShaderRecord: kind offset
 lua/draw/gradients_and_images.lua LinearGradient: discriminator x0 y0 x1 y1 color_stops is_repeating
-lua/draw/gradients_and_images.lua RadialGradient: discriminator x y rx ry color_stops is_repeating
+lua/draw/gradients_and_images.lua RadialGradient: discriminator x y color_stops is_repeating
 lua/draw/gradients_and_images.lua ConicGradient: discriminator x y angle color_stops
 lua/draw/gradients_and_images.lua ImagePaint: discriminator image x y width height scaling is_tiled
 lua/draw/gradients_and_images.lua VideoFramePaint: discriminator planes x y width height scaling
@@ -841,7 +840,7 @@ lua/draw/gradients_and_images.lua GradientColorTable: colors start
 lua/draw/gradients_and_images.lua UnscaledImagePlan: discriminator image x y
 lua/draw/painter.lua PixelAlignment: scale
 lua/draw/painter.lua ContentIdentity: discriminator
-lua/draw/painter.lua CompositingOptions: opacity blend_mode is_isolated
+lua/draw/painter.lua CompositingOptions: opacity blend_mode is_isolated blends_with_backdrop
 lua/draw/painter.lua Painter: x0 y0 x1 y1 width coverage_factory is_content_moving is_content_resizing_or_rotating clip fill stroke mask image
 lua/draw/planes.lua VideoFrameFormat: width height
 lua/draw/planes.lua PlaneLayout: size_bytes
@@ -858,7 +857,7 @@ lua/draw/resampled_image.lua ScaledImagePaint: discriminator image x y width hei
 lua/draw/resampled_image.lua DeferredRenderTask: x0 y0 x1 y1 run
 lua/draw/resampled_image.lua PaintRegion: x0 y0 x1 y1 left top right bottom deferred_render_tasks is_content_moving is_content_resizing_or_rotating
 lua/draw/resampled_image.lua ImagePart: image x0 y0 x1 y1 x y source_pixels_per_pixel
-lua/draw/resampled_image.lua ScaledImagePlan: discriminator pieces scaling
+lua/draw/resampled_image.lua ScaledImagePlan: discriminator scaling
 lua/draw/resampled_image.lua ImageWithMargin: image margin
 lua/draw/resampled_image.lua Cell: is_opaque pixels
 lua/draw/resampled_image.lua Grid: from_device scaling cells
@@ -3007,7 +3006,7 @@ lua/pages/formulas/formula_layout.lua Word: discriminator layout x y color
 lua/pages/formulas/formula_layout.lua Bar: discriminator x y w h color
 lua/pages/formulas/formula_layout.lua Glyph: gid x y across down
 lua/pages/formulas/formula_layout.lua Glyphs: discriminator face list x y color
-lua/pages/formulas/formula_layout.lua Lines: discriminator points t color
+lua/pages/formulas/formula_layout.lua Lines: discriminator points color
 lua/pages/formulas/formula_layout.lua Box: w ascent descent italics pieces inner element color
 lua/pages/formulas/formula_layout.lua Inner: box x y
 lua/pages/formulas/formula_layout.lua Style: size depth is_display is_hidden color
@@ -4417,7 +4416,7 @@ lua/ui/style_sheets.lua Color: name value
 lua/ui/style_sheets.lua Halo: color width_em
 lua/ui/style_sheets.lua Stop: at color
 lua/ui/style_sheets.lua Linear: discriminator angle stops repeats
-lua/ui/style_sheets.lua Radial: discriminator x y rx ry stops repeats
+lua/ui/style_sheets.lua Radial: discriminator x y stops repeats
 lua/ui/style_sheets.lua Conic: discriminator x y angle stops
 lua/ui/style_sheets.lua Picture: discriminator picture mode scale size insets sides
 lua/ui/style_sheets.lua Shadow: x y blur spread color inside

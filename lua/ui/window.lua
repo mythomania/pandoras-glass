@@ -126,7 +126,7 @@ local function along_of(list, x, y, w, h)
 	if w <= 0 or h <= 0 then return nil end
 	local by = 1 / max(1, w / ALONG, h / ALONG)
 	local small = display.new()
-	small:group(list, { clip_rect = { x = x, y = y, width = w, height = h }, map = { by, 0, 0, by, -x * by, -y * by } })
+	small:group(list, { clip_rect = { x = x, y = y, width = w, height = h }, transform = { a = by, b = 0, c = 0, d = by, e = -x * by, f = -y * by } })
 	return { w = ceil(w * by), h = ceil(h * by), display_list = small }
 end
 

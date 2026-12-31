@@ -1,6 +1,9 @@
 -- The blend functions of W3C Compositing and Blending. Their components are from 0 to 1, not premultiplied, in sRGB without linearization.
 local min, max, abs, sqrt = math.min, math.max, math.abs, math.sqrt
 
+--: BlendMode = OneOf(
+--:   "normal", "multiply", "screen", "overlay", "darken", "lighten", "color_dodge", "color_burn", "hard_light", "soft_light",
+--:   "difference", "exclusion", "hue", "saturation", "color", "luminosity")
 -- (backdrop, source) -> result, for one component.
 --: SeparableBlendFunction = Function({ Number, Number }, { Number })
 -- (backdrop red, green, blue, source red, green, blue) -> red, green, blue.
