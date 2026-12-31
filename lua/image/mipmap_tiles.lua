@@ -48,9 +48,9 @@ function M.find_sufficient_level(coarsest_level, scale, min_pixels_per_screen_pi
 	--: is(coarsest_level, Number)
 	--: is(scale, Number)
 	--: is(min_pixels_per_screen_pixel, Number)
-	--: is(finest_level, Optional(Number))
+	--: is(finest_level, Number)
 	--: returns(Number)
-	local mipmap_level = finest_level or 0
+	local mipmap_level = finest_level
 	-- Tolerate a small difference, because displayed sizes are rounded to whole screen pixels.
 	while mipmap_level < coarsest_level and 0.5 ^ (mipmap_level + 1) >= scale * min_pixels_per_screen_pixel * 0.995 do mipmap_level = mipmap_level + 1 end
 	return mipmap_level

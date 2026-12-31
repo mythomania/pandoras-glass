@@ -59,10 +59,11 @@ local function has_rgb_components(jpeg)
 	return r ~= nil and g ~= nil and b ~= nil and r.component_id == 82 and g.component_id == 71 and b.component_id == 66
 end
 
--- create_jpeg_form(jpeg, form_request): Returns the parameters for a new file that is like `jpeg`. jpeg: nil if nothing is known about the old file.
--- write_mcu(form, get_pixel_channels, left, top, width, height, destination, destination_offset): Transforms the MCU whose first pixel is left, top, and
--- writes its coefficients to destination[destination_offset] and the following numbers, first by component. width, height: The size of the image. An MCU that
--- extends beyond it is filled with the pixels at the edge.
+-- create_jpeg_form(jpeg, form_request): Returns the parameters for a new file that is like `jpeg`. jpeg: nil if nothing is known about the
+-- old file.
+-- write_mcu(form, get_pixel_channels, left, top, width, height, destination, destination_offset): Transforms the MCU whose first pixel is
+-- left, top, and writes its coefficients to destination[destination_offset] and the following numbers, first by component. width, height:
+-- The size of the image. An MCU that extends beyond it is filled with the pixels at the edge.
 --: JpegReencoder = { create_jpeg_form = Function({ Optional(jpeg_crop.ParsedJpeg), JpegFormRequest }, { JpegForm }), write_mcu = Function({ JpegForm, GetPixelChannels, Number, Number, Number, Number, memories.Int16s, Number }, {}) }
 
 function M.create_jpeg_reencoder(memory)

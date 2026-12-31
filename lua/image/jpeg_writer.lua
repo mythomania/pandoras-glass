@@ -29,8 +29,8 @@ local RECORDED_SYMBOLS_PER_PART = 2 ^ 18
 -- write_jpeg(content, replay, pause): Returns the bytes of the file. pause(): Called every few ms.
 -- create_block_writer(write_symbol, bits_per_channel): Returns a WriteJpegBlock that sends its symbols to write_symbol.
 -- create_symbol_recorder(): Returns a WriteJpegSymbol that records, and the function that replays the record.
--- copy_density_and_color_segments(jpeg, copy_options): Returns the segments of another file that define its pixel density, and those that define what
--- the colors mean.
+-- copy_density_and_color_segments(jpeg, copy_options): Returns the segments of another file that define its pixel density, and those that
+-- define what the colors mean.
 -- create_segment(marker, data): Returns the bytes of a segment.
 --: JpegWriter = { write_jpeg = Function({ JpegFileContent, ReplayJpegSymbols, Function({}, {}) }, { String }), create_block_writer = Function({ WriteJpegSymbol, Number }, { WriteJpegBlock }), create_symbol_recorder = Function({}, { WriteJpegSymbol, ReplayJpegSymbols }), copy_density_and_color_segments = Function({ JpegSource, CopyColorSegmentsOptions }, { String, String }), create_segment = Function({ Number, String }, { String }) }
 -- lengths, codes: Indexed by symbol.

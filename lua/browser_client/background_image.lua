@@ -126,7 +126,7 @@ function M.new(browser, picture_at, open, wanted)
 		stops[#stops + 1] = function() eye.release() end
 		stops[#stops + 1] = until_done(browser, function()
 			of.changes:read("")
-			local pieces, is_all = eye.select_tiles({ x = seen.x, y = seen.y, w = seen.width, h = seen.height }, by, 0, false)
+			local pieces, is_all = eye.select_tiles({ x = seen.x, y = seen.y, w = seen.width, h = seen.height }, by, 0, false, 0)
 			if not is_all then
 				local trouble = of.get_last_error_message()
 				if trouble then failed(trouble) end

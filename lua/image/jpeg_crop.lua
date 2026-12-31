@@ -28,12 +28,13 @@ local DAMAGED_ERROR = "the image is damaged"
 --: extends(ParsedJpeg, jpeg_writer.JpegSource)
 -- width, height: As stored. mcu_width, mcu_height: Size of an MCU in pixels.
 --: ParsedJpeg = { bytes = String, width = Number, height = Number, mcu_width = Number, mcu_height = Number, bits_per_channel = Number, is_progressive = Boolean, components = List(Component), segments = List(in_jpeg.JpegSegment) }
--- parse_croppable_jpeg(bytes): Returns nil if this isn't a JPEG file or can't be cropped without loss, for example because it has arithmetic coding.
+-- parse_croppable_jpeg(bytes): Returns nil if this isn't a JPEG file or can't be cropped without loss, for example because it has
+-- arithmetic coding.
 -- parse_jpeg_header(bytes): Returns the same for any JPEG file, but the result can't be passed to crop_jpeg.
 -- count_hidden_pixels(jpeg, area): Returns how many pixels beyond the right or bottom edge of the area remain in the new file at most.
--- crop_jpeg(jpeg, area, metadata_segments, pause, replaced_blocks): Returns the bytes of the new file, which also has the pixel density and the color profile
--- of the old one. Raises an error if the file is damaged. area: In pixels as stored. pause(): Called every few ms. replaced_blocks: Used instead of the
--- blocks in the file, or nil.
+-- crop_jpeg(jpeg, area, metadata_segments, pause, replaced_blocks): Returns the bytes of the new file, which also has the pixel density and
+-- the color profile of the old one. Raises an error if the file is damaged. area: In pixels as stored. pause(): Called every few ms.
+-- replaced_blocks: Used instead of the blocks in the file, or nil.
 --: JpegCropper = { parse_croppable_jpeg = Function({ String }, { Optional(ParsedJpeg) }), parse_jpeg_header = Function({ String }, { Optional(ParsedJpeg) }), count_hidden_pixels = Function({ ParsedJpeg, image_orientation.ImageRectangle }, { Number }), crop_jpeg = Function({ ParsedJpeg, image_orientation.ImageRectangle, String, Function({}, {}), Optional(ReplacedBlocks) }, { String }) }
 -- The blocks of a component that are kept. first_value_offset: Where their coefficients start.
 --: ComponentBlocks = { first_column = Number, first_row = Number, column_count = Number, row_count = Number, first_value_offset = Number }

@@ -21,7 +21,7 @@ local M = {}
 
 -- container: nil if the format isn't supported.
 -- pixel_metadata: Metadata that is hidden in the pixels, or nil.
---: ImageMetadata = { container = Optional(containers.MetadataContainer), found_metadata = metadata_blocks.FoundMetadata, pixel_metadata = Optional(stealth_pnginfo.PixelMetadata), sections = List(entries.MetadataEntry), content_labels = List(String) }
+--: ImageMetadata = { container = Optional(containers.MetadataContainer), found_metadata = metadata_blocks.FoundMetadata, pixel_metadata = Optional(stealth_pnginfo.PixelMetadata), sections = List(entries.MetadataEntry), content_labels = List(interpreting.ContentLabel) }
 -- open: nil if images can't be decoded. Then metadata in the pixels isn't found.
 -- flattened_image_reader: nil to not read what files of drawing programs say about themselves.
 --: ImageMetadataReaderOptions = { memory = memories.Memory, open = Optional(Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request })), create_png_chunk = Function({ String, String }, { String }), flattened_image_reader = Optional(flattened_reading.FlattenedImageReader) }

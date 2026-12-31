@@ -22,16 +22,15 @@ local PREFETCH_MARGIN_RATIO = 0.5
 -- fetch_tile(tile, callback): Starts to fetch a tile and returns a function that cancels this. Calls callback(image, error_message) later
 -- and once, or never if it was canceled.
 -- release_image(image): Called when a tile is removed from the cache.
--- finest_mipmap_level: 0 if missing.
---: function TileSource(I) return { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Optional(Number), fetch_tile = Function({ Tile, Function({ Optional(I), Optional(String) }, {}) }, { Function({}, {}) }), release_image = Function({ I }, {}), get_tile_byte_count = Function({ Tile }, { Number }) } end
+--: function TileSource(I) return { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Number, fetch_tile = Function({ Tile, Function({ Optional(I), Optional(String) }, {}) }, { Function({}, {}) }), release_image = Function({ I }, {}), get_tile_byte_count = Function({ Tile }, { Number }) } end
 -- find_tile(tile): Returns the image of a loaded tile, or nil. Returns the same image as long as the tile is loaded. Counts as use.
 -- request_tiles(requester, visible_tiles, upcoming_tiles): Replaces the previous request of this requester. The most urgent tiles come
--- first. Upcoming tiles are only fetched if no visible ones are missing. An empty list ends the request.
+-- first. Upcoming tiles are only fetched if no visible ones are missing. The request ends if there are no visible tiles.
 -- changes: Records the key of each tile that is loaded, and "" when there is something new to draw. This excludes upcoming tiles. For later
 -- frames of an animation, "" is only recorded when all visible tiles of a frame are loaded.
 -- get_last_error_message(): Returns the error of the last fetch, or nil. Tiles that failed aren't fetched again.
 -- release(): Discards all tiles and cancels all fetches.
---: function TiledImage(I) return { width = Number, height = Number, coarsest_mipmap_level = Number, finest_mipmap_level = Number, frame_count = Number, has_alpha = Boolean, find_tile = Function({ Tile }, { Optional(I) }), request_tiles = Function({ TileRequester, List(Tile), Optional(List(Tile)) }, {}), changes = changes.Changes, get_last_error_message = Function({}, { Optional(String) }), release = Function({}, {}) } end
+--: function TiledImage(I) return { width = Number, height = Number, coarsest_mipmap_level = Number, finest_mipmap_level = Number, frame_count = Number, has_alpha = Boolean, find_tile = Function({ Tile }, { Optional(I) }), request_tiles = Function({ TileRequester, List(Tile), List(Tile) }, {}), changes = changes.Changes, get_last_error_message = Function({}, { Optional(String) }), release = Function({}, {}) } end
 --: function TiledImageOptions(I) return { source = TileSource(I), tile_cache = TileCache, max_concurrent_fetches = Number } end
 -- Requesters are distinguished by the identity of this table.
 --: TileRequester = {}
@@ -47,8 +46,8 @@ local PREFETCH_MARGIN_RATIO = 0.5
 --   visible_box: In pixels of the original.
 --   scale: Screen pixels per pixel of the original.
 --   is_moving: The user is zooming, so nothing is fetched for remote images yet.
---   upcoming_frame_count: How many of the next frames to fetch as well. 0 if missing.
---: function TiledImageView(I) return { select_tiles = Function({ Box, Number, Number, Boolean, Optional(Number) }, { List(VisibleTile(I)), Boolean }), release = Function({}, {}) } end
+--   upcoming_frame_count: How many of the next frames to fetch as well.
+--: function TiledImageView(I) return { select_tiles = Function({ Box, Number, Number, Boolean, Number }, { List(VisibleTile(I)), Boolean }), release = Function({}, {}) } end
 -- get_pixels_per_screen_pixel(): Returns how many pixels a level needs per screen pixel. With 1, it's never enlarged.
 -- is_remote: Fetching is expensive, so only visible tiles are fetched.
 --: function TiledImageViewOptions(I) return { tiled_image = TiledImage(I), get_pixels_per_screen_pixel = Function({}, { Number }), is_remote = Boolean } end
@@ -184,11 +183,11 @@ function M.create_tiled_image(options)
 	local function request_tiles(requester, visible_tiles, upcoming_tiles)
 		--: is(requester, TileRequester)
 		--: is(visible_tiles, List(Tile))
-		--: is(upcoming_tiles, Optional(List(Tile)))
+		--: is(upcoming_tiles, List(Tile))
 		--: returns()
 		local new_requests = {}
 		--: is(new_requests, List(RequestedTiles))
-		if #visible_tiles > 0 then new_requests[1] = { requester = requester, visible_tiles = visible_tiles, upcoming_tiles = upcoming_tiles or {} } end
+		if #visible_tiles > 0 then new_requests[1] = { requester = requester, visible_tiles = visible_tiles, upcoming_tiles = upcoming_tiles } end
 		for _, request in ipairs(requests) do if request.requester ~= requester then new_requests[#new_requests + 1] = request end end
 		requests = new_requests
 		for i = #fetches, 1, -1 do
@@ -224,7 +223,7 @@ function M.create_tiled_image(options)
 			source.release_image(entry.image)
 		end
 	end
-	return { width = source.width, height = source.height, coarsest_mipmap_level = coarsest_level, finest_mipmap_level = source.finest_mipmap_level or 0, frame_count = source.frame_count, has_alpha = source.has_alpha, find_tile = find_tile, request_tiles = request_tiles, changes = image_changes,
+	return { width = source.width, height = source.height, coarsest_mipmap_level = coarsest_level, finest_mipmap_level = source.finest_mipmap_level, frame_count = source.frame_count, has_alpha = source.has_alpha, find_tile = find_tile, request_tiles = request_tiles, changes = image_changes,
 		get_last_error_message = function() return last_error_message end, release = release }
 end
 
@@ -303,7 +302,7 @@ function M.create_view(options)
 	end
 
 	local function select_tiles(visible_box, scale, frame_number, is_moving, upcoming_frame_count)
-		--: is(upcoming_frame_count, Optional(Number))
+		--: is(upcoming_frame_count, Number)
 		--: is(visible_box, Box)
 		--: is(scale, Number)
 		--: is(frame_number, Number)
@@ -320,7 +319,7 @@ function M.create_view(options)
 		for _, tile in ipairs(tiles) do requested_tiles[#requested_tiles + 1] = tile end
 		local upcoming_tiles = {} --: is(upcoming_tiles, List(Tile))
 		if #tiles > 0 then
-			for i = 1, min(upcoming_frame_count or 0, tiled_image.frame_count - 1) do
+			for i = 1, min(upcoming_frame_count, tiled_image.frame_count - 1) do
 				for _, tile in ipairs(list_visible_tiles(mipmap_level, visible_box, (frame_number + i) % tiled_image.frame_count)) do upcoming_tiles[#upcoming_tiles + 1] = tile end
 			end
 		end
@@ -344,7 +343,7 @@ function M.create_view(options)
 		for _, tile in ipairs(list_visible_tiles(mipmap_level, visible_box, displayed_frame or frame_number)) do add_tile_or_substitutes(displayed_tiles, tile) end
 		return displayed_tiles, is_complete
 	end
-	return { select_tiles = select_tiles, release = function() tiled_image.request_tiles(requester, {}) end }
+	return { select_tiles = select_tiles, release = function() tiled_image.request_tiles(requester, {}, {}) end }
 end
 
 return M

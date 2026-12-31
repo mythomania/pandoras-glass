@@ -7,9 +7,10 @@ local memories = require("bind.memory")
 local floor, min = math.floor, math.min
 
 
--- write_displayed_row(source, alpha, count, color_conversion, destination, offset, destination_step): Converts `count` stored pixels to premultiplied
--- sRGB, and writes them to destination[offset], destination[offset + destination_step] and so on.
---   source: 0xAARRGGBB, not premultiplied. alpha: The alpha if it's stored separately, or nil. color_conversion: nil if the colors are already sRGB.
+-- write_displayed_row(source, alpha, count, color_conversion, destination, offset, destination_step): Converts `count` stored pixels to
+-- premultiplied sRGB, and writes them to destination[offset], destination[offset + destination_step] and so on.
+--   source: 0xAARRGGBB, not premultiplied. alpha: The alpha if it's stored separately, or nil. color_conversion: nil if the colors are
+--   already sRGB.
 local function write_displayed_row(source, alpha, count, color_conversion, destination, offset, destination_step)
 	--: is(source, memories.UInt32s)
 	--: is(alpha, Optional(memories.Bytes))
@@ -34,7 +35,8 @@ local function write_displayed_row(source, alpha, count, color_conversion, desti
 	end
 end
 
--- write_stored_row(source, alpha, count, destination, offset, destination_step): Writes the pixels in the same way without converting the colors.
+-- write_stored_row(source, alpha, count, destination, offset, destination_step): Writes the pixels in the same way without converting the
+-- colors.
 local function write_stored_row(source, alpha, count, destination, offset, destination_step)
 	--: is(source, memories.UInt32s); is(alpha, Optional(memories.Bytes)); is(count, Number); is(destination, memories.UInt32s); is(offset, Number); is(destination_step, Number)
 	--: returns()

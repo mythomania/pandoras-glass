@@ -3314,7 +3314,6 @@ lua/image/metadata/in_jpeg.lua JpegSegment: marker data_position end_position
 lua/image/metadata/in_png.lua PngChunkPosition: chunk_type start_position byte_count
 lua/image/metadata/in_png.lua -: read_metadata remove_metadata
 lua/image/metadata/in_webp.lua WebpChunk: chunk_type start_position byte_count
-lua/image/metadata/interpreting.lua Named: name text
 lua/image/metadata/interpreting.lua MetadataInterpretation: found_metadata pixel_metadata content_labels sections properties
 lua/image/metadata/interpreting.lua InterpretedMetadata: sections content_labels properties
 lua/image/metadata/image_metadata.lua ImageMetadata: container found_metadata pixel_metadata sections content_labels

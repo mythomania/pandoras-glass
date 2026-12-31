@@ -3,9 +3,11 @@ local byte_functions = require("image.metadata.bytes")
 
 local M = {}
 
--- "other_images" are further images in the same file, "trailing_data" is what follows the end of the image, and "other" is anything unknown.
+-- "other_images" are further images in the same file, "trailing_data" is what follows the end of the image, and "other" is anything
+-- unknown.
 --: MetadataBlockType = OneOf("exif", "xmp", "extended_xmp", "iptc", "icc", "text", "thumbnail", "other_images", "content_credentials", "photoshop_layers", "trailing_data", "other")
--- name: For the user. For "text", the keyword. bytes: Empty for the types from "thumbnail" on, which nothing reads. byte_count: The size in the file.
+-- name: For the user. For "text", the keyword. bytes: Empty for the types from "thumbnail" on, which nothing reads. byte_count: The size in
+-- the file.
 --: MetadataBlock = { block_type = MetadataBlockType, name = String, bytes = String, byte_count = Number }
 -- problem_source: What can't be read. "metadata" includes the file as a whole. part_name: For the user.
 --: MetadataProblem = { problem_source = OneOf("metadata", "color_profile", "pixels"), part_name = String, error_message = String }
@@ -61,7 +63,8 @@ function M.attempt_part(found_metadata, part_name, read_part)
 	if not ok then M.add_problem(found_metadata, part_name, error_message) end
 end
 
--- attempt_color_profile(found_metadata, read_profile): Adds the ICC profile that read_profile() returns. If it raises an error, adds this to the problems.
+-- attempt_color_profile(found_metadata, read_profile): Adds the ICC profile that read_profile() returns. If it raises an error, adds this
+-- to the problems.
 function M.attempt_color_profile(found_metadata, read_profile)
 	--: is(found_metadata, FoundMetadata); is(read_profile, Function({}, { String }))
 	--: returns()

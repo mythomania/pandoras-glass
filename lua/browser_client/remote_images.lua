@@ -197,7 +197,7 @@ function M.new(o)
 			local width, height = look.width, look.height
 			if look.should_display_file then return told({ address = address_at(file, look), width = width }, nil) end
 			local last = steps.get_coarsest_level(width, height)
-			local step = steps.find_sufficient_level(last, math.min(1, wide / width), 1)
+			local step = steps.find_sufficient_level(last, math.min(1, wide / width), 1, 0)
 			while step < last and steps.get_side_length_at_level(width, step) * steps.get_side_length_at_level(height, step) > MOST_PIXELS do step = step + 1 end
 			if step == last then
 				stops[#stops + 1] = small(file, function(address, trouble)

@@ -181,8 +181,8 @@ local function get_scaled_offset(resize_plan)
 	return get_centered_offset(resize_plan.result_width, resize_plan.scaled_width), get_centered_offset(resize_plan.result_height, resize_plan.scaled_height)
 end
 
--- create_resized_image(dependencies, source_image, source_rectangle, resize_plan): Returns this part of the image as the ResizePlan describes it. The result
--- is upright, whatever the EXIF orientation of the file is.
+-- create_resized_image(dependencies, source_image, source_rectangle, resize_plan): Returns this part of the image as the ResizePlan
+-- describes it. The result is upright, whatever the EXIF orientation of the file is.
 function M.create_resized_image(dependencies, source_image, source_rectangle, resize_plan)
 	--: is(dependencies, ResizingDependencies); is(source_image, image_reader.OpenImage); is(source_rectangle, image_orientation.ImageRectangle); is(resize_plan, resizing.ResizePlan)
 	--: returns(ResizedPart)
@@ -218,8 +218,8 @@ function M.create_resized_image(dependencies, source_image, source_rectangle, re
 	return { resize_plan = resize_plan, read_resized = read_resized }
 end
 
--- resize_overlay(dependencies, render_overlay, source_rectangle, resize_plan): Returns a RenderOverlay (image.image_reader) that resizes the result of another one in the same
--- way as the image.
+-- resize_overlay(dependencies, render_overlay, source_rectangle, resize_plan): Returns a RenderOverlay (image.image_reader) that resizes
+-- the result of another one in the same way as the image.
 function M.resize_overlay(dependencies, render_overlay, source_rectangle, resize_plan)
 	--: is(dependencies, ResizingDependencies); is(render_overlay, image_reader.RenderOverlay); is(source_rectangle, image_orientation.ImageRectangle); is(resize_plan, resizing.ResizePlan)
 	--: returns(image_reader.RenderOverlay)

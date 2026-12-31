@@ -145,8 +145,9 @@ local function read_webp(file_size, read_part, callback)
 end
 
 -- read_metadata_segments(file, callback): Returns a shorter file in the same format, which a MetadataContainer (image.metadata.containers)
--- can read, but an image decoder can't. It contains the size of the image if a PNG, JPEG or WebP file has it before the pixels. Previews and
--- data after the image can be missing. The value is nil if the format isn't supported, the metadata is too large, or the start of the file is damaged.
+-- can read, but an image decoder can't. It contains the size of the image if a PNG, JPEG or WebP file has it before the pixels. Previews
+-- and data after the image can be missing. The value is nil if the format isn't supported, the metadata is too large, or the start of the
+-- file is damaged.
 function M.read_metadata_segments(file, callback)
 	--: is(file, files.File); is(callback, results.ResultCallback(Optional(results.Content(String))))
 	--: returns(results.Operation)

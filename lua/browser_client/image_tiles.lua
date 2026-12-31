@@ -128,7 +128,7 @@ local function in_tiles(browser, of, part, source, share)
 			end, RESTS_MS)
 		end
 		scale = now
-		local pieces, is_all = viewer.select_tiles(seen, now, 0, rests ~= nil)
+		local pieces, is_all = viewer.select_tiles(seen, now, 0, rests ~= nil, 0)
 		-- Two that can be seen through can't lie on each other, so all of them come together.
 		local waits, names, has_names = source.has_alpha and not is_all, {}, false --: is(names, Set(String))
 		if not waits or next(all) == nil then

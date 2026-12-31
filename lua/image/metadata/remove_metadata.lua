@@ -8,6 +8,7 @@ local image_reader = require("image.image_reader")
 local png_file = require("draw.png_file")
 local raster = require("draw.raster")
 local image_metadata = require("image.metadata.image_metadata")
+local interpreting = require("image.metadata.interpreting")
 local video_source = require("video.video_source")
 local stealth_pnginfo = require("image.metadata.stealth_pnginfo")
 local tiff_structure = require("image.metadata.tiff")
@@ -27,9 +28,9 @@ local M = {}
 --: RemoveMetadataOptions = { metadata_reader = image_metadata.MetadataReader, open = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }), write_png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), image_cropper = image_cropper.ImageCropper }
 
 -- Listed first, because they matter most to people.
-local FIRST_CONTENTS = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST_CONTENTS, List(String))
+local FIRST_CONTENTS = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST_CONTENTS, List(interpreting.ContentLabel))
 -- Summarized as "other metadata", because most people don't know them, and most of their content has a label of its own.
-local UNNAMED_CONTENTS = { ["other EXIF data"] = true, ["date changed"] = true, XMP = true, IPTC = true, ["other data"] = true } --: is(UNNAMED_CONTENTS, Set(String))
+local UNNAMED_CONTENTS = { ["other EXIF data"] = true, ["date changed"] = true, XMP = true, IPTC = true, ["other data"] = true } --: is(UNNAMED_CONTENTS, Set(interpreting.ContentLabel))
 local NO_METADATA_ERROR, FAILURE_PREFIX = "This image has no metadata.", "Can't remove the metadata: "
 
 local function removal_message_from_metadata(metadata)

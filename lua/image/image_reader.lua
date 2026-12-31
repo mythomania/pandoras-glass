@@ -193,7 +193,7 @@ local function request_image_info(self, process, max_output_size, callback)
 		local is_valid, parse_error = pcall(function()
 			parse_image_info(self, shared_bytes:text(0, info_byte_count), profile_byte_count > 0 and shared_bytes:text(info_byte_count, profile_byte_count) or nil)
 		end)
-		local enlargement_factor = self.from.enlarged
+		local enlargement_factor = self.media_source.enlarged
 		if is_valid and enlargement_factor and finest_mipmap_level < 0 then
 			local enlarged_width, enlarged_height = floor(self.width * enlargement_factor + 0.5), floor(self.height * enlargement_factor + 0.5)
 			if not (enlargement_factor >= 1 and enlarged_width <= 2 ^ 24 and enlarged_height <= 2 ^ 24 and enlarged_width * enlarged_height <= 2 ^ 40) then return callback("the image would be too large", 0) end
@@ -246,7 +246,7 @@ local function start_job(self)
 	if process then stop_process(self) end
 	local input_file, open_error = self.file, nil
 	if not input_file then
-		input_file, open_error = open_media_source(pool.options.files, self.from)
+		input_file, open_error = open_media_source(pool.options.files, self.media_source)
 		if not input_file then return fail_job(open_error) end
 		self.file = input_file
 	end
@@ -668,7 +668,7 @@ local function create_open_image(pool, media_source, is_once, is_embedded)
 	--   has_partly_transparent_pixels: Known after such pixels were found in the reduced image.
 	local jobs = {}
 	--: is(jobs, List(ImageReadJob))
-	local self = setmetatable({ pool = pool, from = media_source, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
+	local self = setmetatable({ pool = pool, media_source = media_source, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
 		width = 0, height = 0, stored_width = 0, stored_height = 0, exif_orientation = 1, format = "", frame_count = 1, frame_durations_seconds = nil, has_alpha = false, bits_per_channel = 8, is_grayscale = false, cicp_color_codes = nil,
 		has_separate_alpha = false, finest_mipmap_level = 0, enlargement_factor = 1, is_drawn = false, is_prepared = false, is_embedded = is_embedded, read_embedded_image = nil, step_ms = MAX_REQUEST_CPU_MS, has_partly_transparent_pixels = false, icc_profile_bytes = nil, color_conversion = nil, display_warning = nil, expected_image_info = nil, is_extracted = false, shows_preview = false, note = nil, full_size = nil }, OpenImage)
 	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(sandboxed_process.SandboxedProcess)); is(self.frame_durations_seconds, Optional(List(Number)))

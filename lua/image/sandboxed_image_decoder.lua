@@ -10,7 +10,8 @@
 --     Opens the image. Writes texts, each followed by a zero byte, which image.image_reader parses, and then the ICC profile.
 --     MAX_WIDTH, MAX_HEIGHT: The size that is needed, or 0 if it isn't known. The image may be decoded at a smaller size then.
 --     HAS_MINIMAL_LIBRARY: 1 if this process has the minimal FFmpeg.
---     MISSING_LIBRARY_CODE: 1 if the minimal FFmpeg doesn't support the format, or 2 if it doesn't support the codec. Nothing is written then.
+--     MISSING_LIBRARY_CODE: 1 if the minimal FFmpeg doesn't support the format, or 2 if it doesn't support the codec. Nothing is written
+--     then.
 --   "select_part" FRAME_NUMBER, X, Y, WIDTH, HEIGHT, OUTPUT_WIDTH, OUTPUT_HEIGHT, FLAGS
 --     Selects what "read_rows" returns. The rectangle is in pixels of the full size, even if the image was decoded at a smaller size.
 --     FLAGS: The sum of 1 to keep the stored colors, 2 to average the pixels that each new one covers, and 4 for 16 bits per channel.

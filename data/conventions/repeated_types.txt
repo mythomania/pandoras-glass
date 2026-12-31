@@ -758,7 +758,6 @@ lua/pdf/sandboxed_pdf_reader.lua: System Font Open Turned
 lua/people/mail_contacts.lua: Options
 lua/people/vcard_address_book.lua: Options
 lua/people/people.lua: Picture Person
-lua/image/metadata/interpreting.lua: Named
 lua/image/image_reader.lua: Image
 lua/image/mipmap_tiles.lua: Box
 lua/image/tiles.lua: Tile

@@ -60,7 +60,8 @@ local function read_hidden_bytes(image, orientation, column_count, height, is_in
 	return table.concat(parts)
 end
 
--- read_pixel_metadata(source_image, inflate, callback): Calls callback(pixel_metadata, error_message). pixel_metadata is nil if there is none.
+-- read_pixel_metadata(source_image, inflate, callback): Calls callback(pixel_metadata, error_message). pixel_metadata is nil if there is
+-- none.
 -- error_message: Why metadata that exists can't be read.
 function M.read_pixel_metadata(source_image, inflate, callback)
 	--: is(source_image, image_reader.OpenImage); is(inflate, byte_functions.Inflate); is(callback, Function({ Optional(PixelMetadata), Optional(String) }, {}))

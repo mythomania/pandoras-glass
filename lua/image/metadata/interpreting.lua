@@ -17,21 +17,21 @@ local xmp_metadata = require("image.metadata.xmp")
 local M = {}
 
 --: local Entry = metadata_entries.MetadataEntry
---: Named = { name = String, text = String }
 -- text_fields: Texts by keyword. If a keyword occurs several times, the first one counts.
---: MetadataInterpretation = { found_metadata = metadata_blocks.FoundMetadata, pixel_metadata = Optional(stealth_pnginfo.PixelMetadata), file_size = Number, tiff_blocks = List(tiff_structure.Tiff), xmp_blocks = List(xmp_metadata.XmpMetadata), iptc_blocks = List(iptc.IptcFields), text_fields = Map(String, String), shown_names = Set(String), shown_tags = Set(tiff_structure.TiffTag), content_labels = List(String), sections = List(Entry), properties = List(property.Property) }
+--: MetadataInterpretation = { found_metadata = metadata_blocks.FoundMetadata, pixel_metadata = Optional(stealth_pnginfo.PixelMetadata), file_size = Number, tiff_blocks = List(tiff_structure.Tiff), xmp_blocks = List(xmp_metadata.XmpMetadata), iptc_blocks = List(iptc.IptcFields), text_fields = Map(String, String), shown_names = Set(String), shown_tags = Set(tiff_structure.TiffTag), content_labels = List(ContentLabel), sections = List(Entry), properties = List(property.Property) }
+--: ContentLabel = OneOf("location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "date changed", "author", "title", "description", "keywords", "copyright", "software", "thumbnail", "comment", "text", "Content Credentials", "data after the image", "XMP", "IPTC", "other EXIF data", "other data")
 -- content_labels: What people call the content, such as "location", "camera" or "prompt", for messages about removed metadata. Empty if
 -- there is no metadata, or only some that defines what the pixels mean.
 -- properties: By which files can be found (search.property): "prompt", "model", "camera", "lens", "description" (also contains the title),
 -- "keywords", "author", "software" and "taken_at". "taken_at" is a Clock (times.days) instead of a time, because cameras usually don't
 -- store a time zone. Negative prompts aren't included, because a search for a word in them would mostly find images without it.
---: InterpretedMetadata = { sections = List(Entry), content_labels = List(String), properties = List(property.Property) }
+--: InterpretedMetadata = { sections = List(Entry), content_labels = List(ContentLabel), properties = List(property.Property) }
 --: MetadataSectionReader = { section_name = String, add_section = Function({ MetadataInterpretation }, {}) }
 
 M.INITIALLY_OPEN_SECTIONS = { "Image generation", "Hidden in the pixels", "Character card", "Summary" } --: is(M.INITIALLY_OPEN_SECTIONS, List(String))
 
 local function add_content_label(interpretation, content_label)
-	--: is(interpretation, MetadataInterpretation); is(content_label, String)
+	--: is(interpretation, MetadataInterpretation); is(content_label, ContentLabel)
 	--: returns()
 	for _, content in ipairs(interpretation.content_labels) do if content == content_label then return end end
 	interpretation.content_labels[#interpretation.content_labels + 1] = content_label
@@ -199,7 +199,7 @@ local function add_summary_section(interpretation)
 	--: returns()
 	local entries = {} --: is(entries, List(Entry))
 	local function add(name, content_label, value)
-		--: is(name, String); is(content_label, String); is(value, Optional(String))
+		--: is(name, String); is(content_label, ContentLabel); is(value, Optional(String))
 		--: returns()
 		if not value or not value:find("%S") then return end
 		metadata_entries.add_text(entries, name, value)
@@ -239,7 +239,7 @@ end
 
 -- Tags that point to other directories, and those that have a section of their own.
 local SEPARATELY_SHOWN_TAGS = { [34665] = true, [34853] = true, [40965] = true, [330] = true, [700] = true, [33723] = true, [34377] = true, [34675] = true } --: is(SEPARATELY_SHOWN_TAGS, Set(Number))
-local CONTENT_LABELS_BY_TAG = { [271] = "camera", [272] = "camera", [37500] = "camera", [42033] = "camera", [42032] = "camera", [36867] = "date taken", [306] = "date changed" } --: is(CONTENT_LABELS_BY_TAG, Map(Number, String))
+local CONTENT_LABELS_BY_TAG = { [271] = "camera", [272] = "camera", [37500] = "camera", [42033] = "camera", [42032] = "camera", [36867] = "date taken", [306] = "date changed" } --: is(CONTENT_LABELS_BY_TAG, Map(Number, ContentLabel))
 
 local function add_exif_section(interpretation)
 	--: is(interpretation, MetadataInterpretation)
@@ -251,9 +251,10 @@ local function add_exif_section(interpretation)
 			local tag_entries = {} --: is(tag_entries, List(Entry))
 			for _, tag in ipairs(directory.tags) do
 				local tag_number = tag.tag_number
+				local tag_label = CONTENT_LABELS_BY_TAG[tag_number]
 				if is_tiff_file and in_tiff.IMAGE_TAGS[tag_number] or not is_tiff_file and tag_number == tiff_structure.ORIENTATION_TAG and directory.name == "Image" then
 					-- It only defines what the pixels mean.
-				elseif CONTENT_LABELS_BY_TAG[tag_number] and not interpretation.shown_tags[tag] then add_content_label(interpretation, CONTENT_LABELS_BY_TAG[tag_number] or "")
+				elseif tag_label and not interpretation.shown_tags[tag] then add_content_label(interpretation, tag_label)
 				elseif directory.name == "GPS" then add_content_label(interpretation, "location")
 				elseif directory.name == "Thumbnail" then add_content_label(interpretation, "thumbnail")
 				elseif not interpretation.shown_tags[tag] and not SEPARATELY_SHOWN_TAGS[tag_number] then add_content_label(interpretation, "other EXIF data") end
@@ -268,7 +269,7 @@ local function add_exif_section(interpretation)
 	end
 end
 
-local CONTENT_LABELS_BY_BLOCK_TYPE = { thumbnail = "thumbnail", content_credentials = "Content Credentials", trailing_data = "data after the image" } --: is(CONTENT_LABELS_BY_BLOCK_TYPE, Map(String, String))
+local CONTENT_LABELS_BY_BLOCK_TYPE = { thumbnail = "thumbnail", content_credentials = "Content Credentials", trailing_data = "data after the image" } --: is(CONTENT_LABELS_BY_BLOCK_TYPE, Map(String, ContentLabel))
 
 local function add_other_sections(interpretation)
 	--: is(interpretation, MetadataInterpretation)

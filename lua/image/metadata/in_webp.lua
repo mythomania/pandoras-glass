@@ -32,8 +32,8 @@ local function list_chunks(s, on_error)
 	return chunks, end_position + 1
 end
 
--- create_webp_container(read_png_chunks): read_png_chunks(found_metadata, s, chunks): Reads the PNG chunks that programs such as chub-mirrorer keep in
--- the chunk "PNGC" when they convert a PNG file.
+-- create_webp_container(read_png_chunks): read_png_chunks(found_metadata, s, chunks): Reads the PNG chunks that programs such as
+-- chub-mirrorer keep in the chunk "PNGC" when they convert a PNG file.
 function M.create_webp_container(read_png_chunks)
 	--: is(read_png_chunks, ReadPngChunks)
 	--: returns(WebpContainer)
